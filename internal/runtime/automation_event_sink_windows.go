@@ -498,6 +498,59 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 // not protect that shared memory, so serialize native reads/writes separately.
 var nativeAutomationEventByRefMemoryMu sync.RWMutex
 
+var nativeAutomationEventByRefCleanupQueue = struct {
+	sync.Mutex
+	items []*nativeAutomationEventByRefReference
+}{}
+
+// enqueueNativeAutomationEventByRefCleanup retains callback-scoped COM leases
+// whose Release failed. The native Invoke stack is ending, so the reference
+// must remain reachable until the owning apartment retries the cleanup.
+func enqueueNativeAutomationEventByRefCleanup(reference *nativeAutomationEventByRefReference) {
+	if reference == nil { return }
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	for _, pending := range nativeAutomationEventByRefCleanupQueue.items {
+		if pending == reference {
+			nativeAutomationEventByRefCleanupQueue.Unlock()
+			return
+		}
+	}
+	nativeAutomationEventByRefCleanupQueue.items = append(nativeAutomationEventByRefCleanupQueue.items, reference)
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+}
+
+// RetryNativeAutomationEventByRefCleanup retries failed callback-scoped COM
+// resource releases on the owning STA. Call it before tearing down that STA.
+func RetryNativeAutomationEventByRefCleanup(apartment *NativeAutomationSTA) error {
+	if apartment == nil { return errors.New("nil COM event cleanup STA") }
+	return apartment.Do(func() error {
+		nativeAutomationEventByRefCleanupQueue.Lock()
+		pending := nativeAutomationEventByRefCleanupQueue.items
+		nativeAutomationEventByRefCleanupQueue.items = nil
+		nativeAutomationEventByRefCleanupQueue.Unlock()
+		var result error
+		var failed []*nativeAutomationEventByRefReference
+		for _, reference := range pending {
+			if err := reference.close(); err != nil {
+				result = errors.Join(result, err)
+				failed = append(failed, reference)
+			}
+		}
+		if len(failed) != 0 {
+			nativeAutomationEventByRefCleanupQueue.Lock()
+			nativeAutomationEventByRefCleanupQueue.items = append(failed, nativeAutomationEventByRefCleanupQueue.items...)
+			nativeAutomationEventByRefCleanupQueue.Unlock()
+		}
+		return result
+	})
+}
+
+func pendingNativeAutomationEventByRefCleanupCount() int {
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	defer nativeAutomationEventByRefCleanupQueue.Unlock()
+	return len(nativeAutomationEventByRefCleanupQueue.items)
+}
+
 type nativeAutomationEventByRefReference struct {
 	mu sync.RWMutex
 	pointer uintptr
@@ -1133,7 +1186,10 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 		references := make([]*nativeAutomationEventByRefReference, 0)
 		defer func() {
 			for _, reference := range references {
-				if err := reference.close(); err != nil { hr = nativeCOMEFail }
+				if err := reference.close(); err != nil {
+					enqueueNativeAutomationEventByRefCleanup(reference)
+					hr = nativeCOMEFail
+				}
 			}
 		}()
 		for i := uint32(0); i < layout.ArgCount; i++ {
