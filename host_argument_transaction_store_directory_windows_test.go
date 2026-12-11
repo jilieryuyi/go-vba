@@ -477,4 +477,38 @@ func TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement
 	if readErr != nil || closeErr != nil || string(got) != "pinned-directory-data" {
 		t.Fatalf("committed marker changed after duplicate publication: data=%q readErr=%v closeErr=%v", got, readErr, closeErr)
 	}
+
+	// Deletion is also handle-relative: a same-named decoy in the replacement
+	// directory must survive cleanup through the retained original directory.
+	if err := os.WriteFile(filepath.Join(root, "cleanup-entry"), []byte("replacement-decoy"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	created, err := createHostArgumentTransactionStoreEntryAt(dir, "cleanup-entry")
+	if err != nil {
+		t.Fatalf("create cleanup entry in pinned directory: %v", err)
+	}
+	if _, err := created.Write([]byte("original-entry")); err != nil {
+		_ = created.Close()
+		t.Fatalf("write cleanup entry: %v", err)
+	}
+	if err := created.Close(); err != nil {
+		t.Fatalf("close cleanup entry: %v", err)
+	}
+	cleanupHandle, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, "cleanup-entry")
+	if err != nil {
+		t.Fatalf("open cleanup entry relative to pinned directory: %v", err)
+	}
+	if err := unlinkHostArgumentTransactionStoreEntryAt(cleanupHandle); err != nil {
+		_ = cleanupHandle.Close()
+		t.Fatalf("unlink cleanup entry through pinned handle: %v", err)
+	}
+	if err := cleanupHandle.Close(); err != nil {
+		t.Fatalf("close cleanup entry handle: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(moved, "cleanup-entry")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("original cleanup entry still exists: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "cleanup-entry")); err != nil || string(got) != "replacement-decoy" {
+		t.Fatalf("replacement directory decoy changed: data=%q err=%v", got, err)
+	}
 }
