@@ -29,4 +29,4 @@ The failed jobs were re-queued once using GitHub Actions' failed-job rerun opera
 - Windows job: `149705307937`.
 - Go test job: `149705308499`.
 
-The retry has not yet exposed execution steps or a result. Validation remains pending; do not claim a pass until the jobs complete with inspectable step outcomes.
+The retry also completed with both jobs failed. The latest-attempt Jobs API still returned `steps: null` and no log URLs for job IDs `149705307937` and `149705308499`. Re-running the jobs did not restore actionable execution evidence. Validation remains pending; no Go command result or test pass can be claimed.
