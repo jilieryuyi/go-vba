@@ -324,3 +324,72 @@ func TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError(t *testi
 		t.Fatalf("nil error produced cleanup subscription %p; want nil", got)
 	}
 }
+
+
+func TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start source STA: %v", err)
+	}
+	defer apartment.Close()
+
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer goruntime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 91}
+	cleanup := &NativeAutomationEventSourceCleanupError{
+		Cause: errors.New("injected Advise failure"),
+		Apartment: apartment,
+		Subscription: subscription,
+		Point: point,
+	}
+
+	oldUnadvise, oldRelease := nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMUnadviseCall, nativeCOMReleaseCall = oldUnadvise, oldRelease
+	}()
+	unadviseCalls := 0
+	releaseCalls := 0
+	nativeCOMUnadviseCall = func(function, gotPoint, cookie uintptr) uintptr {
+		unadviseCalls++
+		if gotPoint != pointPointer || cookie != 91 {
+			t.Errorf("Unadvise point=%#x cookie=%d; want point=%#x cookie=91", gotPoint, cookie, pointPointer)
+		}
+		if unadviseCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer {
+			t.Errorf("unexpected Release pointer=%#x; want %#x", pointer, pointPointer)
+		}
+		releaseCalls++
+	}
+
+	if err := cleanup.RetryCleanup(); err == nil || !strings.Contains(err.Error(), "Unadvise failed") {
+		t.Fatalf("first cleanup retry error=%v; want injected Unadvise failure", err)
+	}
+	if cleanup.Subscription != subscription || cleanup.Point != point || cleanup.Apartment != apartment {
+		t.Fatal("failed Unadvise retry discarded retained cleanup owners")
+	}
+	if subscription.Cookie() != 91 || point.closed || point.pointer != pointPointer {
+		t.Fatal("failed Unadvise retry changed the live cookie or connection point")
+	}
+	if releaseCalls != 0 {
+		t.Fatalf("connection-point Release calls after failed Unadvise=%d; want 0", releaseCalls)
+	}
+
+	if err := cleanup.RetryCleanup(); err != nil {
+		t.Fatalf("second cleanup retry: %v", err)
+	}
+	if unadviseCalls != 2 || releaseCalls != 1 {
+		t.Fatalf("Unadvise calls=%d Release calls=%d; want 2 and 1", unadviseCalls, releaseCalls)
+	}
+	if subscription.Cookie() != 0 || !point.closed || point.pointer != 0 {
+		t.Fatal("successful cleanup retry did not close subscription and connection point")
+	}
+	if cleanup.Subscription != nil || cleanup.Point != nil || cleanup.Apartment != nil {
+		t.Fatal("successful cleanup retry retained COM owners")
+	}
+}
