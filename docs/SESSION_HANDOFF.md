@@ -7589,3 +7589,11 @@ Date: 2026-12-11
 - Injected package-test callbacks remain path-based intentionally, with pre/post identity validation to test replacement behavior deterministically.
 - Commits: `7b7ecf5e`, `309e451a`, `3d1ca1a0`, `49352493`, `f3b21604`.
 - Tests have not been executed in this environment. Obtain actionable Linux and Windows runner logs before marking verification complete.
+
+## Recovery Lease Release gate-close failure — 2026-12-11
+
+- `fileHostArgumentTransactionMutationBatchRecoveryLease.Release` now returns operation-gate close errors.
+- A close failure after marker unlink/sync resets `released` to false. The next Release call therefore reopens the verified root, observes the marker's absence only in the `removalPending` case, and retries directory sync before completing.
+- Added a package-test close injection seam and tests for gate close error propagation, idempotent Close, and the full Release retry after an injected close failure.
+- Commits: `1eead0dc`, `05d406a2`, `9281c38c`, `53a5b171`, `4bf175ee`.
+- Tests are authored but not executed. Continue to require real Linux and Windows CI evidence.
