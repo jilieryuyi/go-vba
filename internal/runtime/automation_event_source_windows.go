@@ -112,6 +112,17 @@ func NewNativeAutomationEventSource(apartment *NativeAutomationSTA, source *Nati
 	return &NativeAutomationEventSource{apartment: apartment, source: source, outgoingIID: outgoingIID, members: byName}, nil
 }
 
+// nativeAutomationAdviseCleanupSubscription extracts the retained cookie
+// from a failed Advise error, including when lease-release errors are joined
+// around the typed NativeAutomationAdviseError.
+func nativeAutomationAdviseCleanupSubscription(err error) *NativeAutomationEventSubscription {
+	var adviseErr *NativeAutomationAdviseError
+	if !errors.As(err, &adviseErr) || adviseErr == nil {
+		return nil
+	}
+	return adviseErr.Subscription
+}
+
 // SubscribeAutomationEvent attaches a synchronous event callback. The
 // returned unsubscribe closure is idempotent and retryable. Since the shared
 // AutomationEventSource contract uses func() rather than func() error, a
@@ -156,10 +167,7 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		// it here so the setup rollback cannot release the connection point or
 		// sink while the failed-Advise registration is still active.
 		if subscription == nil {
-			var adviseErr *NativeAutomationAdviseError
-			if errors.As(err, &adviseErr) && adviseErr != nil {
-				subscription = adviseErr.Subscription
-			}
+			subscription = nativeAutomationAdviseCleanupSubscription(err)
 		}
 		cleanupErr := rollbackNativeAutomationEventSubscription(source.apartment, subscription, point, sink)
 		if cleanupErr != nil {
