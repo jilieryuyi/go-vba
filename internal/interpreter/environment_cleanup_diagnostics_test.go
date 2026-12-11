@@ -216,7 +216,9 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 			}
 		}
 	}
-
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 }
 
 func TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName(t *testing.T) {
