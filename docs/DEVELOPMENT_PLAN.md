@@ -8559,3 +8559,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Add a full fake-COM `SubscribeAutomationEvent` integration regression proving Unadvise retry, point teardown, sink teardown, and STA shutdown after setup failure.
 - [ ] Execute focused Windows tests and full Go 1.23 quality matrix with actionable logs.
 - Evidence: implementation `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`, helper refactor `a3085bd0984fe41962daba2600ace5ee0a402fcf`, regression `2f2a37ed66416a5648148d61a3368d030c70ae1f`; execution unverified.
+
+
+## 2026-12-11 — Failed Advise cleanup retry regression
+
+- [x] Exercise `NativeAutomationEventSourceCleanupError.RetryCleanup` with a retained failed-Advise cookie and fake connection point.
+- [x] Inject first `Unadvise` failure; assert cookie, subscription, connection point, and STA remain retained and no point Release occurs.
+- [x] Retry successfully; assert exactly two Unadvise attempts, exactly one point Release, and all retained owners are cleared only after success.
+- [ ] Add full fake-COM `SubscribeAutomationEvent` integration covering FindConnectionPoint through setup rollback and sink teardown.
+- [ ] Execute focused Windows tests and full Go 1.23 quality matrix with actionable logs.
+- Evidence: regression commit `b00534af02b5ae0264ac4589cff64496f8968dda`; execution unverified.
