@@ -7253,3 +7253,11 @@ Date: 2026-12-11
 - Commits: 8afcbdfe9dc2d5d8377fa58ee8f01c87b59d7a78, a12e387e324affa97dd30978d7d1c70b689a0410.
 - Validation: not run locally; inspect Go 1.23 CI and run focused/full/race/vet/gofmt checks before claiming correctness.
 - Next: check existing Close paths for legitimately pending tokens, resolve any orphaned owner, then run full validation.
+
+
+## 2026-12-11 — Concurrent Context.Close serialization
+
+- Added TestEvaluationContextConcurrentCloseRejectsSecondTeardownPass. It pauses the first Close inside a Host lease cleanup callback, invokes a second Close, expects ErrEvaluationContextCloseReentrant, then releases the first pass and checks one callback invocation and a cleared closeActive flag.
+- Commit: c63bc689419cbfd29247067776d6264d670f5491.
+- Not executed locally; do not claim test or race success.
+- Next: run focused lifecycle tests with -race and full Go 1.23 suite; continue concurrent cleanup ownership transfer audit.
