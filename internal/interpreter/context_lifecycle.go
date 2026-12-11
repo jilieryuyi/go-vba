@@ -886,7 +886,7 @@ func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
 // A context must not be closed while one of its procedures or statements runs.
 // procedureStaticLess provides a stable source-order tie-breaker for
 // procedure Static environments whose names and kinds are identical.
-func procedureStaticLess(left, right *ast.ProcedureDeclaration) bool {
+func procedureStaticLess(left, right *ast.ProcedureDeclaration, leftSequence, rightSequence uint64) bool {
 	if left == nil || right == nil {
 		return left != nil
 	}
@@ -914,7 +914,13 @@ func procedureStaticLess(left, right *ast.ProcedureDeclaration) bool {
 	if left.Access != right.Access {
 		return left.Access < right.Access
 	}
-	return !left.IsStatic && right.IsStatic
+	if left.IsStatic != right.IsStatic {
+		return !left.IsStatic && right.IsStatic
+	}
+	// Registration sequence distinguishes synthetic or generated AST nodes
+	// that have identical source metadata. It is assigned when their persistent
+	// Static environment is first created, not derived from pointer addresses.
+	return leftSequence < rightSequence
 }
 
 func (c *EvaluationContext) Close() error {
@@ -1364,7 +1370,8 @@ func (c *EvaluationContext) Close() error {
 			})
 		}
 		sort.Slice(slots, func(i, j int) bool {
-			return procedureStaticLess(slots[i].procedure, slots[j].procedure)
+			return procedureStaticLess(slots[i].procedure, slots[j].procedure,
+				c.staticLocalSequence[slots[i].procedure], c.staticLocalSequence[slots[j].procedure])
 		})
 		for _, slot := range slots {
 			if c.hasPendingCleanupObligations() {
@@ -1382,6 +1389,7 @@ func (c *EvaluationContext) Close() error {
 				continue
 			}
 			delete(c.staticLocals, slot.procedure)
+			delete(c.staticLocalSequence, slot.procedure)
 		}
 	}
 
@@ -1511,6 +1519,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingTransactionCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
+	c.staticLocalSequence = make(map[*ast.ProcedureDeclaration]uint64)
 	c.openFiles = make(map[int]*vbaOpenFile)
 	c.dirCursor = nil
 	c.withStack = nil
@@ -1735,7 +1744,8 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 	}
 	sort.Slice(contextStaticSlots, func(i, j int) bool {
-		return procedureStaticLess(contextStaticSlots[i].procedure, contextStaticSlots[j].procedure)
+		return procedureStaticLess(contextStaticSlots[i].procedure, contextStaticSlots[j].procedure,
+			c.staticLocalSequence[contextStaticSlots[i].procedure], c.staticLocalSequence[contextStaticSlots[j].procedure])
 	})
 	for _, slot := range contextStaticSlots {
 		name := "<procedure>"
