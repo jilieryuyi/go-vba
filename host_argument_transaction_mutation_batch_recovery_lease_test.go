@@ -1493,3 +1493,46 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure(t
 		t.Fatalf("repeated Release performed unexpected directory sync: calls=%d", calls)
 	}
 }
+
+func TestRecoveryLeaseAcquirePropagatesGateCloseFailureAndRollsBackLease(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-acquire-gate-close-rollback")
+	closeFailure := errors.New("injected acquire gate close failure")
+	closeCalls := 0
+	store.closeGate = func(file *os.File) error {
+		closeCalls++
+		if err := file.Close(); err != nil {
+			return err
+		}
+		if closeCalls == 1 {
+			return closeFailure
+		}
+		return nil
+	}
+
+	lease, err := store.Acquire(context.Background(), request)
+	if !errors.Is(err, closeFailure) {
+		t.Fatalf("Acquire error = %v; want injected gate close failure", err)
+	}
+	if lease != nil {
+		t.Fatal("Acquire returned a live lease together with an error")
+	}
+	if _, statErr := os.Stat(store.leasePath(request)); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("Acquire gate-close rollback left an owner marker: %v", statErr)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("gate close calls = %d; want initial close plus rollback close", closeCalls)
+	}
+
+	store.closeGate = nil
+	lease, err = store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Acquire after gate-close rollback: %v", err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release after gate-close rollback: %v", err)
+	}
+}
