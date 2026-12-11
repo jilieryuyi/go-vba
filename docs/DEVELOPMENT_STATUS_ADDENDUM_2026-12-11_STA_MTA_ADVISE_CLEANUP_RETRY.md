@@ -22,3 +22,12 @@
 4. Continue auditing partial event-source setup rollback and teardown for single-STA transaction boundaries.
 
 No Office server interoperability is established by fake COM vtable seams; Office/VBA differential validation remains separate.
+
+
+## Follow-up regression: Unadvise failure retains failed-Advise ownership
+
+- Extended the shared STA/MTA failed-Advise test fixture so the first `Unadvise` returns injected HRESULT E_FAIL and the second succeeds.
+- After the first failure, the regression asserts the original cookie is retained, ConnectionPoint.Close returns `ErrNativeAutomationConnectionPointHasSubscriptions`, and the sink still has both owner and connection-point references.
+- The second apartment-bound retry must succeed; exactly two Unadvise calls are expected before final sink and point teardown.
+- Test commit: `c9c6336e4774f68050d6eb8a44589508fa941eb8`.
+- This is a Windows/amd64 test addition and has not been executed locally. CI validation remains pending; no pass is claimed.
