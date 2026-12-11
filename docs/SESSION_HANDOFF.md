@@ -7233,3 +7233,13 @@ Date: 2026-12-11
 - Commits: ed7fd4212eef0a426aa2bacd3a926a15666a54f7, 631bd4ca5d94d9d2b74ee6c8b85eebfce964a5d5, 3c7dde7bd9741ea2ed595b9f889b9ef34bdea932, ce00998f948e9cac31ab91f11f04f51a54b405c2, 7f372244aa12875faf0cafcf07203c58d975c5df, a2d3508aed42d26d41d8804274467104d6608b2e.
 - Validation: not run locally. No passing test, race, vet, or formatting claim.
 - Next: verify Go 1.23 CI, add diagnostic sequence boundary invariants, continue Context.Close retry and reentrant callback audit.
+
+
+## 2026-12-11 — Cleanup event sequence exhaustion boundary
+
+- Changed event sequence recording so emitting MaxUint64 immediately marks the sequence space exhausted. Later diagnostic events are ignored without wrapping or mutating retained history.
+- Registry validation now enforces exhaustion/counter agreement, nonempty retained history after issuing any sequence, and equality between the latest retained event and the sequence counter.
+- Added corruption regressions and a MaxUint64 boundary test.
+- Commits: 528e40d1cc2aa79997d72b1aad2658028687e10c, f34e98c5b79fae91a0535d3cdc52c3037086eddb.
+- Validation: not executed locally; do not claim tests passed until Go 1.23 CI provides successful job results.
+- Next: run full validation and audit leftover cleanup tokens across Context.Close retry passes.
