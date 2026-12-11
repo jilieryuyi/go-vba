@@ -1,3 +1,12 @@
+## 2026-12-11 — Successful native event subscription lifecycle
+
+- [x] Add a fake-COM integration test that exercises public Subscribe, a real native IDispatch::Invoke into the event sink, handler dispatch on the owning STA, and public Unsubscribe.
+- [x] Assert Advise/Unadvise cookie identity, one callback, idempotent repeated unsubscribe, connection-point/container/sink release counts, and source IDispatch release.
+- [ ] Run the focused Windows test and full Windows native Automation suite on a functioning Windows runner; no pass is claimed.
+- Evidence: test commits `fc0b3866fdd14781f8167d6d183cb0228bd196db` and `22df2f41812c0e8c4c98135742b6e177124d6aad`. Actions Run #23137 (`48739766946`) has both jobs failed with `steps: null` and no logs; execution remains unverified.
+
+---
+
 ## 2026-12-11 — CI validation-stage isolation
 
 - [x] Make formatting, unit, race, vet, and each Windows architecture compile stage independent.
