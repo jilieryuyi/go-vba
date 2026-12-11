@@ -1,7 +1,7 @@
 package interpreter
 
 import (
-	"errors"\n\t"fmt"
+	"errors"
 	"fmt"
 	"testing"
 )
