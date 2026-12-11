@@ -1,3 +1,14 @@
+## CI runner allocation remains blocked — 2026-12-11
+
+- Re-ran both failed jobs for Actions run [#23011](https://github.com/jilieryuyi/go-vba/actions/runs/48727022687), attempt 2, on commit `e6f7182397b737ced542cccc1106137daed56d66`.
+- Both jobs again completed as failures before exposing any execution evidence: Jobs API reported `runner_id=0`, empty `runner_name`, and `steps=[]`; no logs or artifacts were available.
+- Inspected `.github/workflows/ci.yml`: Linux validation already separates formatting, tests, race, vet, Windows amd64/arm64 cross-compilation, diagnostics, and artifact upload; Windows validation separately runs native tests and vet. There is no workflow-step failure evidence to fix in source.
+- Updated Issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) with the retry evidence and required owner-side Actions/runner investigation.
+- **Acceptance remains blocked.** No formatting, compilation, unit, race, vet, cross-compilation, or Windows-native test result is verified. Do not mark the recent Subscribe regression complete until real runners execute it.
+- Next action: owner must inspect Actions availability/hosted-runner billing limits or provision an authorized self-hosted runner. Once jobs receive nonzero runner IDs and logs, fix actual code/test failures and rerun the full matrix.
+
+---
+
 
 
 ## Failed Advise cleanup failure/retry regression — 2026-12-11
