@@ -21905,3 +21905,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Added `TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose`. It blocks the first native temporary Release callback, verifies a competing duplicate ReleasePointer is rejected, verifies Close cannot tear down the sink while `activeReleases` is nonzero, then resumes and verifies exactly one native release and complete registry cleanup.
 - Commit: `066591c9e586827059e971f0246e09f570cc2b5c`; addendum: `34f36200539d0e0ac4e994b9854ad63e6f555f2c`.
 - Not executed. Actions runner provisioning remains unresolved; no test pass is claimed.
+
+
+## Identity-safe temporary COM event sink lease API — 2026-12-11
+
+- Added `NativeAutomationEventSinkLease` and `NativeAutomationEventSink.AcquireLease()` so each temporary AddRef has an independent release identity. Legacy pointer-based AddRefPointer/ReleasePointer remains for compatibility, but cannot distinguish duplicate release of one lease from release of another when multiple references share a pointer.
+- A lease is consumed after its Release attempt; on native failure the sink owns the pending retry, preventing the same lease object from consuming another outstanding reference.
+- Added regressions for duplicate release isolation and failure ownership transfer.
+- Commits: `afbaaed1`, `56d8931c`, `762eb8cd`; detail: [lease identity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_LEASE_IDENTITY.md).
+- Not executed. No compile, gofmt, test, race, vet, or Windows result is claimed.
