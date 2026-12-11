@@ -1,5 +1,13 @@
 
 
+## Failed Advise cleanup failure/retry regression — 2026-12-11
+
+- Strengthened the shared STA/MTA failed-Advise regression: the first apartment-bound Unadvise retry now returns an injected failing HRESULT; the test asserts the cookie remains live, the connection point refuses Close while the active subscription is retained, and the sink still has the connection-point reference.
+- A second apartment-bound retry succeeds; the test asserts exactly two Unadvise attempts and then verifies sink/connection-point teardown.
+- Test commit: `c9c6336e4774f68050d6eb8a44589508fa941eb8`.
+- Validation is unverified: no Windows Go execution has been obtained; recent Actions jobs fail with `steps=null` and no logs. Do not report test pass.
+
+
 ## Latest development — apartment-bound failed Advise cleanup retry (2026-12-11)
 
 - Added STA/MTA `RetryAdviseCleanup` helpers. Both dispatch the retained failed-Advise subscription through the originating apartment, preserving COM thread affinity.
