@@ -7469,3 +7469,5 @@ Date: 2026-12-11
 - Added concurrent same-lease Release regression with blocked native callback, duplicate attempt, Close rejection during active Release, and final balanced cleanup.
 - Commits: `ccf0ee0df04d87d86afe59d3d5cd65ddd2627500`, `7957ff6b80f370bad28d8ed766bcfc7dd84c70aa`; addendum `de9ab21f75c5e42c31703672df2ad4126bdf3fc5`.
 - Not executed. Next: inspect event source/subscription ownership and add full Advise → Invoke → Unadvise → Close integration coverage; run the Windows test suite when a runner is available.
+
+- Read-back caught an incomplete first patch: STA wrapper migrated, MTA wrapper still used raw pointer API. Corrected MTA in `fab4e4f04f0778f435c1cdb5ab12e2867b077ab5`; subsequent source read-back confirms both wrapper call sites use leases.
