@@ -480,3 +480,35 @@ func TestContextCloseRejectsConcurrentContendersDuringExternalEventCallback(t *t
 	}
 	unsubscribe()
 }
+
+func TestContextSubscribeEventDefensivelyClonesNestedArrayArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	original := runtime.Array([]runtime.Variant{runtime.Long(7)})
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func(arguments []runtime.Variant) error {
+		if len(arguments) != 1 {
+			t.Fatalf("callback argument count = %d, want 1", len(arguments))
+		}
+		if err := arguments[0].SetArrayAt([]int64{0}, runtime.Long(99)); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	if err := source.fire([]runtime.Variant{original}); err != nil {
+		t.Fatalf("fire event: %v", err)
+	}
+	got, err := original.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read original event argument: %v", err)
+	}
+	if value, _ := got.Int64(); value != 7 {
+		t.Fatalf("source event argument changed to %d; want defensive-copy value 7", value)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	unsubscribe()
+}
