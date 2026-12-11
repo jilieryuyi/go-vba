@@ -305,3 +305,22 @@ func TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure(t *tes
 		t.Fatal("successful cleanup retry did not relinquish retained owners")
 	}
 }
+
+
+func TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError(t *testing.T) {
+	subscription := &NativeAutomationEventSubscription{cookie: 91}
+	adviseErr := &NativeAutomationAdviseError{
+		Cause: errors.New("injected Advise HRESULT failure"),
+		Subscription: subscription,
+	}
+	joined := errors.Join(adviseErr, errors.New("temporary sink lease release failure"))
+	if got := nativeAutomationAdviseCleanupSubscription(joined); got != subscription {
+		t.Fatalf("recovered failed-Advise subscription=%p; want retained subscription %p", got, subscription)
+	}
+	if got := nativeAutomationAdviseCleanupSubscription(errors.New("unrelated setup failure")); got != nil {
+		t.Fatalf("unrelated error produced cleanup subscription %p; want nil", got)
+	}
+	if got := nativeAutomationAdviseCleanupSubscription(nil); got != nil {
+		t.Fatalf("nil error produced cleanup subscription %p; want nil", got)
+	}
+}
