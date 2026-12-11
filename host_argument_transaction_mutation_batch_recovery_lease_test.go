@@ -1573,3 +1573,65 @@ func TestRecoveryLeaseStaleCleanupPropagatesGateCloseFailureAndRetries(t *testin
 		t.Fatalf("gate close calls = %d; want 2", closeCalls)
 	}
 }
+
+func TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-gate-close-validation-publish")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	closeFailure := errors.New("injected validation gate close failure")
+	closeCalls := 0
+	store.closeGate = func(file *os.File) error {
+		closeCalls++
+		if err := file.Close(); err != nil {
+			return err
+		}
+		if closeCalls == 1 {
+			return closeFailure
+		}
+		return nil
+	}
+
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request, token, epoch); !errors.Is(err, closeFailure) {
+		t.Fatalf("ValidateActiveRecoveryLease error = %v; want injected close failure", err)
+	}
+
+	publishCalls := 0
+	if err := store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		publishCalls++
+		return nil
+	}); err != nil {
+		t.Fatalf("receipt publication after one-shot validation close failure: %v", err)
+	}
+	if publishCalls != 1 {
+		t.Fatalf("receipt publish calls = %d; want 1", publishCalls)
+	}
+
+	store.closeGate = func(file *os.File) error {
+		if err := file.Close(); err != nil {
+			return err
+		}
+		return closeFailure
+	}
+	if err := store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		publishCalls++
+		return nil
+	}); !errors.Is(err, closeFailure) {
+		t.Fatalf("PublishReceiptWithActiveRecoveryLease error = %v; want injected close failure", err)
+	}
+	if publishCalls != 2 {
+		t.Fatalf("receipt publish calls after close failure = %d; want 2 (publication happened once per invocation)", publishCalls)
+	}
+
+	store.closeGate = nil
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release after validation/publication close failures: %v", err)
+	}
+}
