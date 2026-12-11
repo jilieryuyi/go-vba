@@ -1,3 +1,5 @@
+- [External Event object-argument ownership and lifecycle regressions (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md)
+
 - [External Event object-argument ownership (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md)
 
 ## Latest CI evidence
