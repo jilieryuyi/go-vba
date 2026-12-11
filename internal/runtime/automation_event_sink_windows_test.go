@@ -2379,16 +2379,14 @@ func TestNativeAutomationEventSinkCloseDrainsPendingReleasesIncrementally(t *tes
 	injected := errors.New("injected second pending Release failure")
 	nativeEventSinkTemporaryReleaseCall = func(pointer uintptr) (uintptr, error) {
 		switch calls.Add(1) {
-		case 1:
-			return nativeEventReleaseChecked(pointer)
-		case 2:
+		case 1, 2, 4:
 			return 0, injected
 		default:
 			return nativeEventReleaseChecked(pointer)
 		}
 	}
-	if err := sink.ReleasePointer(first); err != nil { t.Fatal(err) }
-	if err := sink.ReleasePointer(second); err != nil { t.Fatal(err) }
+	if err := sink.ReleasePointer(first); !errors.Is(err, injected) { t.Fatalf("first ReleasePointer error=%v", err) }
+	if err := sink.ReleasePointer(second); !errors.Is(err, injected) { t.Fatalf("second ReleasePointer error=%v", err) }
 	if err := sink.Close(); !errors.Is(err, injected) {
 		nativeEventSinkTemporaryReleaseCall = original
 		t.Fatalf("first Close error=%v; want injected failure", err)
