@@ -8579,3 +8579,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Verify retry cleanup releases the COM-held sink reference, point, container, and sink owner exactly once and removes the native sink registry entry.
 - [ ] Run focused Windows tests and the full Go 1.23 quality matrix with actionable logs; code execution remains unverified.
 - Test code commits: `44b0c371cf94349570146f56fb5ceb060f955420`, `f5a2ba47896152989705abc876bd0255bc4910d0`, compile-audit correction `77fe6f6113558356d0332c069690371cc97e931c`. Tests remain unchecked until an actual Windows run passes.
+
+
+## 2026-12-11 — Recovery Lease root replacement during Release
+
+- [x] Correct stale platform audit: Windows gate, marker, epoch, and temp-cleanup operations already have dedicated NT handle-relative implementations; do not duplicate this migration.
+- [x] Add a cross-platform public lifecycle regression: root rename + same-path replacement must make Release fail closed, preserve the original marker, and leave the replacement directory untouched.
+- [x] Verify the same lease remains retryable after the original root identity is restored; verify repeated Release is idempotent.
+- [ ] Execute the focused regression on Linux and Windows and run the complete Go 1.23 format/test/race/vet/native matrix with actionable logs.
+- [ ] Decide whether a retained native root-directory handle should be owned by the store/lease lifecycle to permit Release against the original directory while its configured path is renamed. Before implementation, trace constructor, Acquire, Release, stale cleanup, store lifetime, and all failure/retry paths; define explicit handle Close semantics and preserve compatibility.
+- Evidence: regression commit `7c5634dea8501597c8666d7e6c1173703bdf33ce`; audit correction `10e707aebe96b6e7e0cbe0bdcf0c2f941eba9f83`. Run #23074 (`48734656795`) and its failed-job rerun returned no job steps/logs; test execution remains unverified.
