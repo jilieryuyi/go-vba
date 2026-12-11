@@ -17,3 +17,10 @@
 
 - Continue the Static alias and cleanup-token audit, with particular attention to partial progress, reentrant callbacks, and whether every test-created tracked Environment has a deterministic owner and close assertion.
 - Keep the full Linux format/test/race/vet and Windows native/cross-compile matrix as acceptance gates.
+
+
+## Latest validation check
+
+- Workflow run #23286 (`48753651892`) for code commit `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23` completed with both jobs failed before runner assignment.
+- Jobs `149875434528` (Linux Go 1.23) and `149875435257` (Windows native Automation Go 1.23) both report `steps: null` and no job log URL.
+- This provides no evidence that formatting, compilation, or tests executed. The four teardown assertions remain unverified by Go tooling.
