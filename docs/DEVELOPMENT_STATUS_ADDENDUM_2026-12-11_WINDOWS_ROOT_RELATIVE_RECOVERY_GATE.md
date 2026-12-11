@@ -89,3 +89,13 @@ Date: 2026-12-11
 - Audited the other recovery-related fallback files; their constraints already exclude Windows.
 - Push workflow #23060 (`48732866664`) completed as failure for both Linux and Windows jobs, but both returned `steps: null` and `logs_url: null`. Thus the correction has not yet been confirmed by a compiler or test runner.
 - Explicit gate: run Linux tests, race detector, vet, Windows amd64/arm64 cross-compilation, and Windows-native tests in a runner that returns usable logs before marking this fix validated.
+
+## Cross-platform recovery-temp cleanup hardening
+
+- Linux cleanup previously discarded `syscall.Close(fd)` and deferred directory close errors. It now aggregates file-stat, file-close, unlink, and directory-close failures with `errors.Join`, and continues across independent entries while retaining failures.
+- Linux and portable fallback cleanup now reject empty operation prefixes. Empty prefixes no longer match every `.tmp` entry.
+- Both implementations validate candidate entry names before pathname/dirfd operations.
+- Portable fallback now reports per-entry stat/remove failures with context and aggregates them rather than silently losing later cleanup diagnostics.
+- Added shared regression test `TestRecoveryTempCleanupIgnoresEmptyPrefix`.
+- Commits: `078f669253539185b9b885843eb800f79e147d6e`, `fa9ad82ee0dbe9fd5848a3617b963aad81e23ef3`, `2af09b2002856017f350dad870eac9836ed4ea78`.
+- Workflow #23064 (`48733280942`) completed as failure; both jobs again returned `steps: null`, `logs_url: null`, and the run had no artifacts. No compile, test, race, vet, or native Windows result is available. Treat these changes as unvalidated until a runner returns actual output.
