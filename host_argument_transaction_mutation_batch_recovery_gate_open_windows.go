@@ -4,7 +4,10 @@ package govba
 
 import (
 	"fmt"
+	"fmt"
 	"os"
+	"runtime"
+	"unsafe"
 	"syscall"
 )
 
@@ -54,4 +57,105 @@ func openHostArgumentTransactionMutationBatchRecoveryGateFile(path string) (*os.
 		return nil, fmt.Errorf("govba: Windows recovery gate is not a regular non-reparse disk file")
 	}
 	return os.NewFile(uintptr(handle), path), nil
+}
+
+
+// openHostArgumentTransactionMutationBatchRecoveryGateAtRoot opens or creates
+// the gate entry relative to a verified directory handle. The returned gate
+// handle deliberately omits FILE_SHARE_DELETE, preserving the cross-process
+// lock identity while the gate is held even if the configured root is renamed.
+func openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root string, expected os.FileInfo, name string) (*os.File, error) {
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+		return nil, err
+	}
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+
+	wide, err := syscall.UTF16FromString(name)
+	if err != nil {
+		return nil, err
+	}
+	byteLength := (len(wide) - 1) * 2
+	u := transactionStoreUnicodeString{Length: uint16(byteLength), MaximumLength: uint16(byteLength), Buffer: &wide[0]}
+	oa := transactionStoreObjectAttributes{
+		Length: uint32(unsafe.Sizeof(transactionStoreObjectAttributes{})),
+		RootDirectory: dir.Fd(),
+		ObjectName: &u,
+		Attributes: transactionStoreObjCaseInsensitive,
+	}
+	var handle syscall.Handle
+	var iosb transactionStoreIOStatusBlock
+	const fileOpenIf = 3
+	const fileAttributeNormal = 0x80
+	const genericRead = 0x80000000
+	const genericWrite = 0x40000000
+	status, _, _ := transactionStoreNtCreateFile.Call(
+		uintptr(unsafe.Pointer(&handle)),
+		uintptr(genericRead|genericWrite),
+		uintptr(unsafe.Pointer(&oa)),
+		uintptr(unsafe.Pointer(&iosb)),
+		0,
+		fileAttributeNormal,
+		transactionStoreShareRead|transactionStoreShareWrite,
+		fileOpenIf,
+		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
+		0,
+		0,
+	)
+	runtime.KeepAlive(wide)
+	runtime.KeepAlive(u)
+	runtime.KeepAlive(oa)
+	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(&handle)
+	if err := windowsTransactionStoreNativeCallError("NtCreateFile relative recovery gate open-if", name, status, &iosb); err != nil {
+		return nil, err
+	}
+	file := os.NewFile(uintptr(handle), name)
+	var native syscall.ByHandleFileInformation
+	if err := syscall.GetFileInformationByHandle(handle, &native); err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(file, "inspect recovery gate", err)
+	}
+	fileType, err := syscall.GetFileType(handle)
+	if err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(file, "inspect recovery gate type", err)
+	}
+	info, statErr := file.Stat()
+	if statErr != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(file, "stat recovery gate", statErr)
+	}
+	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 ||
+		fileType != transactionStoreFileTypeDisk || !info.Mode().IsRegular() {
+		err := fmt.Errorf("govba: Windows recovery gate is not a regular non-reparse disk file")
+		return nil, closeWindowsTransactionStoreFileOnError(file, "reject recovery gate", err)
+	}
+	return file, nil
+}
+
+// validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot
+// compares the locked handle with the gate entry resolved through the same
+// verified directory identity, never by re-resolving the configured pathname.
+func validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root string, expected os.FileInfo, name string, locked *os.File) error {
+	if locked == nil {
+		return fmt.Errorf("govba: Windows recovery gate handle is required")
+	}
+	candidate, err := openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, expected, name)
+	if err != nil {
+		return err
+	}
+	defer candidate.Close()
+	lockedInfo, err := locked.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect locked Windows recovery gate: %w", err)
+	}
+	candidateInfo, err := candidate.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect current Windows recovery gate: %w", err)
+	}
+	if !os.SameFile(lockedInfo, candidateInfo) {
+		return fmt.Errorf("govba: Windows recovery gate identity changed")
+	}
+	return nil
 }
