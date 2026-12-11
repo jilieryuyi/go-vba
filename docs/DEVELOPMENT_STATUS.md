@@ -1,3 +1,9 @@
+# Latest Event ByRef CI evidence — 2026-12-11
+
+Follow-up commit `5291053b9c9b65ed416359838273118e9d1a7f56` fixed the owning-STA argument passed by the cleanup-error retry path. Actions run `48706406923` (#22767) failed both Go 1.23 jobs with `steps: null` and no logs. No Go command execution is evidenced; validation remains unverified.
+
+---
+
 # Event ByRef resource cleanup retry — 2026-12-11
 
 Added retryable retention for COM resources acquired while reading native event ByRef arguments. When a callback-scoped resource scope fails to close during Invoke unwinding, the reference is retained in a pending queue and Invoke reports E_FAIL. Each pending entry is bound to the source's owning STA; attempts to retry it on another STA leave it pending. Normal event unsubscription and cleanup-error retry now drain pending resources on the owning STA before closing the connection point and sink.
