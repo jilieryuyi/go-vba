@@ -1,3 +1,11 @@
+## Native Invoke ByRef partial SAFEARRAY cleanup queue — 2026-12-11
+
+- Added TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTACleanup through nativeEventInvoke (not just the snapshot helper).
+- Fake SAFEARRAY returns VT_DISPATCH then unsupported VARTYPE; first two Release attempts fail. Test asserts E_FAIL, no handler entry, puArgErr, owning-STA queue tagging, wrong-STA isolation, and successful owning-STA retry.
+- Commit: cf26e555e0a362323abaeb641bf43f4cc0a8fb07.
+- Actions run #22782 (48707814927): both Go 1.23 jobs failed with steps=null and no job logs. No local Windows Go execution. No validation pass is established.
+- Next: real NativeAutomationSTA/message pump integration, cleanup before event teardown, and CI runner diagnosis.
+
 ## ByRef partial SAFEARRAY decode cleanup — 2026-12-11
 
 - Added a regression through copyNativeAutomationEventByRefArgument for VT_ARRAY|VT_VARIANT|VT_BYREF.
