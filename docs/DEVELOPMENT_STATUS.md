@@ -1,3 +1,13 @@
+## STA COM teardown panic propagation — 2026-12-11
+
+- Fixed a shutdown reporting gap in `NativeAutomationSTA.Close`: the shutdown task can complete successfully, then deferred `CoUninitialize` can panic. Previously Close waited for the worker to exit but returned nil without re-reading `terminalErr`.
+- Added an injectable STA COM-uninitialization boundary and now read the worker's terminal error after `done` closes.
+- Added `TestNativeAutomationSTACloseReportsCOMUninitializePanic`, asserting Close reports `ErrNativeAutomationSTAWorkerPanicked` and later Do calls are rejected.
+- Commits: `58d5ce09fc638271f34f6b80e2d64354f5b9ba2b` (fix), `49419a694e1dd6c01e9c335d39a2a2b810fab4c8` (test).
+- Validation: Actions run #23188 (`48745510619`) was queued at handoff; no execution result is claimed. The Windows-only regression still requires a real Windows runner. Also run Linux tests/race/vet and Windows amd64/arm64 cross-compilation.
+
+---
+
 ## Native event ByRef write-back through public subscription — 2026-12-11
 
 - Extended `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` so the event metadata declares an `inout Long` parameter.
