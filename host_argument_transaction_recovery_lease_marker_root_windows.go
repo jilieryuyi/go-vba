@@ -13,7 +13,7 @@ import (
 // readRecoveryLeaseMarkerAtRoot opens the marker relative to the verified
 // directory handle. OPEN_REPARSE_POINT is used by the shared entry helper;
 // the metadata checks below reject reparse points and directories.
-func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
+func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return nil, err
 	}
@@ -21,15 +21,11 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 	if err != nil {
 		return nil, err
 	}
-	defer dir.Close()
-
-	file, err := openHostArgumentTransactionStoreEntryAt(dir, name)
+	defer func() {\n\t\tif closeErr := dir.Close(); closeErr != nil {\n\t\t\tretErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory: %w", closeErr))\n\t\t}\n\t}()\n\n\tfile, err := openHostArgumentTransactionStoreEntryAt(dir, name)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
-
-	var native syscall.ByHandleFileInformation
+	defer func() {\n\t\tif closeErr := file.Close(); closeErr != nil {\n\t\t\tretErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker file: %w", closeErr))\n\t\t}\n\t}()\n\n\tvar native syscall.ByHandleFileInformation
 	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); err != nil {
 		return nil, err
 	}
@@ -56,7 +52,7 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 // removeRecoveryEntryAtRoot marks the opened child handle for deletion. The
 // handle was opened relative to the verified root with OPEN_REPARSE_POINT;
 // unlink therefore cannot be redirected by replacing the root pathname.
-func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) error {
+func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) (retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return err
 	}
@@ -64,7 +60,7 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) e
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() {\n\t\tif closeErr := dir.Close(); closeErr != nil {\n\t\t\tretErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory after removal: %w", closeErr))\n\t\t}\n\t}()
 
 	file, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
 	if err != nil {
