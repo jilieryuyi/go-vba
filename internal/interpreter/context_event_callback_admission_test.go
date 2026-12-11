@@ -765,3 +765,46 @@ func TestContextCloseRetriesOnlyFailedEventSubscriptions(t *testing.T) {
 		t.Fatal("stable source callback reappeared after retry")
 	}
 }
+
+func TestContextCloseAttemptsEveryEventUnsubscribeWhenSeveralFail(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	first := &contextEventAdmissionSource{panicFirstClose: true}
+	second := &contextEventAdmissionSource{panicFirstClose: true}
+	for i, source := range []*contextEventAdmissionSource{first, second} {
+		if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+			return nil
+		}); err != nil {
+			t.Fatalf("SubscribeEvent source %d: %v", i, err)
+		}
+	}
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close = %v, want ErrHostCleanupPending", err)
+	}
+	for i, source := range []*contextEventAdmissionSource{first, second} {
+		source.mu.Lock()
+		calls, handler := source.unsubscribeCalls, source.handler
+		source.mu.Unlock()
+		if calls != 1 {
+			t.Errorf("source %d unsubscribe calls after first Close = %d, want 1", i, calls)
+		}
+		if handler == nil {
+			t.Errorf("source %d callback cleared despite first unsubscribe panic", i)
+		}
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	for i, source := range []*contextEventAdmissionSource{first, second} {
+		source.mu.Lock()
+		calls, handler := source.unsubscribeCalls, source.handler
+		source.mu.Unlock()
+		if calls != 2 {
+			t.Errorf("source %d unsubscribe calls after retry = %d, want 2", i, calls)
+		}
+		if handler != nil {
+			t.Errorf("source %d callback still attached after retry", i)
+		}
+	}
+}
