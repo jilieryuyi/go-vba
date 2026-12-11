@@ -10,6 +10,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 ## Recent development notes
 
+- [Cleanup event-history validation and ownership model (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_EVENT_VALIDATION.md)
+
 - [Cleanup dependency ownership handoff races (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_OWNERSHIP_RACES.md)
 
 - [Dense cleanup dependency traversal frontier (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DENSE_CLEANUP_FRONTIER.md)
