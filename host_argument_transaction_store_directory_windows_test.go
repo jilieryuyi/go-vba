@@ -364,3 +364,82 @@ func TestWindowsTransactionStagingRecoveryDoesNotDeleteTempsWhileWriterLeaseExis
 		t.Fatalf("writer marker was removed: %v", err)
 	}
 }
+
+
+// TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement
+// proves the NT relative-entry primitives remain anchored to the directory
+// object opened before its configured pathname is replaced. Recovery Lease
+// must use one such handle for gate, marker, and epoch operations.
+func TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "store")
+	moved := filepath.Join(parent, "store-original")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := openHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil {
+		t.Fatalf("open pinned directory: %v", err)
+	}
+	defer dir.Close()
+
+	if err := os.Rename(root, moved); err != nil {
+		t.Fatalf("rename opened directory: %v", err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatalf("create replacement directory: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "replacement-only"), []byte("replacement"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	temp, err := createHostArgumentTransactionStoreEntryAt(dir, ".lease-temp")
+	if err != nil {
+		t.Fatalf("create relative temp in pinned directory: %v", err)
+	}
+	if _, err := temp.Write([]byte("pinned-directory-data")); err != nil {
+		_ = temp.Close()
+		t.Fatalf("write relative temp: %v", err)
+	}
+	if err := temp.Sync(); err != nil {
+		_ = temp.Close()
+		t.Fatalf("sync relative temp: %v", err)
+	}
+	if err := linkHostArgumentTransactionStoreEntryAt(temp, dir, "lease-marker"); err != nil {
+		_ = temp.Close()
+		t.Fatalf("publish relative marker: %v", err)
+	}
+	if err := unlinkHostArgumentTransactionStoreEntryAt(temp); err != nil {
+		_ = temp.Close()
+		t.Fatalf("unlink relative temp: %v", err)
+	}
+	if err := temp.Close(); err != nil {
+		t.Fatalf("close relative temp: %v", err)
+	}
+
+	marker, err := openHostArgumentTransactionStoreEntryAt(dir, "lease-marker")
+	if err != nil {
+		t.Fatalf("open marker through pinned directory: %v", err)
+	}
+	got, readErr := io.ReadAll(marker)
+	closeErr := marker.Close()
+	if readErr != nil {
+		t.Fatalf("read marker through pinned directory: %v", readErr)
+	}
+	if closeErr != nil {
+		t.Fatalf("close marker: %v", closeErr)
+	}
+	if string(got) != "pinned-directory-data" {
+		t.Fatalf("marker data=%q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "lease-marker")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement directory unexpectedly received marker: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(moved, "lease-marker")); err != nil || string(got) != "pinned-directory-data" {
+		t.Fatalf("original directory marker=%q err=%v", got, err)
+	}
+}
