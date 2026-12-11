@@ -1,3 +1,12 @@
+## Event ByRef resource cleanup retry — 2026-12-11
+
+- Native Invoke now retains ByRef snapshot resource scopes when cleanup fails; Invoke returns E_FAIL instead of losing the resource owners.
+- Retained entries are bound to the source's owning STA. Wrong-STA retry leaves them queued. Normal event unsubscribe and cleanup-error retry drain pending scopes before point/sink teardown.
+- Added regression for injected first Release failure, wrong-STA rejection, and successful retry on the owning STA.
+- Commits: 96ff5f2d2b35ed6d7d157f4e83a28460e5933c3c, 143a89c8688bcc7a6d63581ab47f5c1b1a2eb703, 5f9a43176d617c6e86e31f3e3110edce92b12d4e, 8c18ea0fd397d23bc52ff92e562334ead0b73f15, fd3ca59ef2908f9343a35d675eaea044218804b5, 543e2c08788154643d1e905cbef7508a1f90a49f; tests 41cf95fedc0e516a08334b6199483feaa2153500, 32ba916ca0d76809aacbc07be029821735cf71c8, 8a89b68533cee5e82945c5f270b5bb3ef0305882.
+- Validation remains unverified. Run #22757 (48705831667) failed before exposing any steps/logs; subsequent commits have no visible run. No local Go execution is available.
+- Next: add end-to-end native Invoke coverage for ByRef interface/SAFEARRAY cleanup failure, then restore CI runner evidence and run the full quality matrix.
+
 ## ConnectionPoint Unadvise during in-flight Invoke — 2026-12-11
 
 - Added a Windows/amd64 integration regression for Advise-retained sink ownership, blocked native Invoke, successful Unadvise, owner Close, and final temporary-reference release.
