@@ -7486,3 +7486,11 @@ Date: 2026-12-11
 - Added STA and MTA public AdviseEventSink failure-path tests. Simulated COM writes cookie 91, takes its sink ref, and returns E_FAIL. Tests assert the typed NativeAutomationAdviseError remains discoverable through errors.Join, its cleanup Subscription/Cookie remains available, temporary lease is balanced, and Unadvise via the originating apartment releases the connection-point ref.
 - Tests commit: `a6a5822412b6a018724c0d8c19f2675c2b41b13e`; addendum: `f0ff40da149d2fc476795fab1ec9580be7507f7c`.
 - Not executed. Next: inspect the apartment affinity and ownership semantics of RetryCleanup itself; consider providing an explicit STA/MTA apartment-bound retry helper so callers cannot accidentally invoke it from the wrong thread.
+
+
+## 2026-12-11 — apartment-bound failed Advise cleanup retry
+
+- Added `RetryAdviseCleanup(*NativeAutomationAdviseError)` to STA and MTA wrappers. The helpers schedule Unadvise on the apartment thread.
+- Updated STA/MTA failed-HRESULT integration tests to use the new APIs, checking typed error and cookie retention through the public wrappers, temporary lease balance, and final COM reference teardown.
+- Implementation commit `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`; test commit `7a542258d73c8d22a86acafcc8f4f62d482249c6`; documentation addendum `e7909c535af1522c8b83118a00f135b0919acdb5`.
+- Validation remains unexecuted because GitHub Actions runner allocation is blocked. Next inspect panic-after-cookie through the public STA/MTA wrappers and ensure apartment-bound retry preserves typed panic causality as well as HRESULT failures.
