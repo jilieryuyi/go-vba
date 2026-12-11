@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"syscall"
@@ -164,10 +165,9 @@ func readRecoveryEpochFromWindowsDirectory(dir *os.File, name string) ([]byte, e
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("govba: recovery fencing epoch is not regular")
 	}
-	data := make([]byte, 9)
-	n, err := file.Read(data)
-	if err != nil && n == 0 {
+	data, err := io.ReadAll(io.LimitReader(file, 9))
+	if err != nil {
 		return nil, err
 	}
-	return data[:n], nil
+	return data, nil
 }
