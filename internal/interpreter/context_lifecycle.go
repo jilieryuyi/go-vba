@@ -884,6 +884,39 @@ func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
 // It is safe to call repeatedly: successfully released resources are detached,
 // while resources whose cleanup failed remain attached for a later retry.
 // A context must not be closed while one of its procedures or statements runs.
+// procedureStaticLess provides a stable source-order tie-breaker for
+// procedure Static environments whose names and kinds are identical.
+func procedureStaticLess(left, right *ast.ProcedureDeclaration) bool {
+	if left == nil || right == nil {
+		return left != nil
+	}
+	if left.Name != right.Name {
+		return left.Name < right.Name
+	}
+	if left.Kind != right.Kind {
+		return left.Kind < right.Kind
+	}
+	leftSpan, rightSpan := left.GetSpan(), right.GetSpan()
+	if leftSpan.IsValid() != rightSpan.IsValid() {
+		return leftSpan.IsValid()
+	}
+	if leftSpan.IsValid() {
+		if leftSpan.Start.Offset != rightSpan.Start.Offset {
+			return leftSpan.Start.Offset < rightSpan.Start.Offset
+		}
+		if leftSpan.End.Offset != rightSpan.End.Offset {
+			return leftSpan.End.Offset < rightSpan.End.Offset
+		}
+	}
+	if left.ErlLine != right.ErlLine {
+		return left.ErlLine < right.ErlLine
+	}
+	if left.Access != right.Access {
+		return left.Access < right.Access
+	}
+	return !left.IsStatic && right.IsStatic
+}
+
 func (c *EvaluationContext) Close() error {
 	if c == nil {
 		return nil
@@ -1331,14 +1364,7 @@ func (c *EvaluationContext) Close() error {
 			})
 		}
 		sort.Slice(slots, func(i, j int) bool {
-			left, right := slots[i].procedure, slots[j].procedure
-			if left == nil || right == nil {
-				return left != nil
-			}
-			if left.Name != right.Name {
-				return left.Name < right.Name
-			}
-			return left.Kind < right.Kind
+			return procedureStaticLess(slots[i].procedure, slots[j].procedure)
 		})
 		for _, slot := range slots {
 			if c.hasPendingCleanupObligations() {
@@ -1709,14 +1735,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 	}
 	sort.Slice(contextStaticSlots, func(i, j int) bool {
-		left, right := contextStaticSlots[i].procedure, contextStaticSlots[j].procedure
-		if left == nil || right == nil {
-			return left != nil
-		}
-		if left.Name != right.Name {
-			return left.Name < right.Name
-		}
-		return left.Kind < right.Kind
+		return procedureStaticLess(contextStaticSlots[i].procedure, contextStaticSlots[j].procedure)
 	})
 	for _, slot := range contextStaticSlots {
 		name := "<procedure>"
