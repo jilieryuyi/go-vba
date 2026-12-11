@@ -239,16 +239,20 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 
 func TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	zetaZulu := NewEnvironment()
+	zetaAlpha := NewEnvironment()
+	alphaOmega := NewEnvironment()
+	alphaBeta := NewEnvironment()
 	ctx.modules["zeta"] = &moduleRuntime{
 		staticLocals: map[string]*Environment{
-			"zulu": NewEnvironment(),
-			"alpha": NewEnvironment(),
+			"zulu": zetaZulu,
+			"alpha": zetaAlpha,
 		},
 	}
 	ctx.modules["alpha"] = &moduleRuntime{
 		staticLocals: map[string]*Environment{
-			"omega": NewEnvironment(),
-			"beta": NewEnvironment(),
+			"omega": alphaOmega,
+			"beta": alphaBeta,
 		},
 	}
 
@@ -271,6 +275,24 @@ func TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName(t *te
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
+	}
+	for name, module := range ctx.modules {
+		if module == nil {
+			continue
+		}
+		if len(module.staticLocals) != 0 {
+			t.Fatalf("module %s retained Static aliases after Context.Close: %v", name, module.staticLocals)
+		}
+	}
+	for name, environment := range map[string]*Environment{
+		"alpha.beta": alphaBeta,
+		"alpha.omega": alphaOmega,
+		"zeta.alpha": zetaAlpha,
+		"zeta.zulu": zetaZulu,
+	} {
+		if !environment.closeComplete.Load() {
+			t.Fatalf("module Static Environment %s was not closed by Context.Close", name)
+		}
 	}
 }
 
