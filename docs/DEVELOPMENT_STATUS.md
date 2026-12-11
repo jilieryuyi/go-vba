@@ -22084,3 +22084,7 @@ Release now propagates operation-gate file close errors. If the marker was alrea
 ## 2026-12-11 Acquire gate-close rollback
 
 Acquire now propagates operation-gate close failures and attempts to release a lease that was already published before returning an error. A regression test covers marker rollback and subsequent reacquisition. Code is committed; execution remains unverified.
+
+## 2026-12-11 stale recovery cleanup close-error handling
+
+Verified stale-owner cleanup now propagates operation-gate close failures and has a retry regression test covering marker removal followed by a failed close. Execution remains unverified.
