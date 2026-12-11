@@ -1,3 +1,11 @@
+## Apartment teardown hook declaration correction — 2026-12-11
+
+- Corrected invalid trailing commas in the STA/MTA grouped `var` declarations for the before-task hooks. Commits: `2045233775bcb0de0354d85339c0b257e00dc467`, `2c9061d8f569a614690fc60d20ee4e09a47f8e84`.
+- Detail: [Apartment hook declaration correction](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_APARTMENT_HOOK_DECLARATION_FIX.md).
+- Validation remains blocked: Actions run #23201 failed before runner assignment (`runner_id=0`, no steps). No compiler or test pass is claimed.
+
+---
+
 ## STA/MTA COM uninitialization panic parity — 2026-12-11
 
 - Detailed record: [STA/MTA COM teardown panic audit](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_APARTMENT_COM_UNINITIALIZE_PANIC.md).
