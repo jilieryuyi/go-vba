@@ -8608,3 +8608,5 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Guard every file-lease store directory sync with identity checks immediately before and after the path-based sync callback.
 - [ ] Execute focused regression and full Go 1.23 Linux/Windows validation with actionable runner logs.
 - Evidence: test commit `eca6f4ce946c3fbd164bbef3cb398c2b563083f1`; fix commit `16fcec15e0b5ca5b473ac045e06c82015c96aae0`. Execution remains unverified.
+
+- Regression is Linux-only because the Windows recovery gate intentionally denies delete sharing while held, preventing this directory rename during the critical section; Windows has a separate gate-level exclusion guarantee.
