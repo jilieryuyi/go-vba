@@ -8,7 +8,7 @@ Added `TestContextCloseRejectsConcurrentContendersDuringExternalEventCallback`. 
 - Detail: [EvaluationContext Close contenders during external event callbacks](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_EVENT_CLOSE_CONTENDERS.md)
 - Commits: `5bf5831d83774da9e210b5014077c2728c026029` (test), `c2910fb62eefd733e477702248dc5f2f10174e31` (addendum).
 
-Validation: run `48701221731` (#22690) failed both Go 1.23 jobs about two seconds after start. Raw Jobs API confirms `runner_id: 0`, empty `steps`, and empty runner names on ubuntu-latest and windows-latest; both log downloads returned 404 BlobNotFound. Neither job reached a runner, so no test step ran. No local Go execution or test/platform pass is claimed. The workflow already contains gofmt, full tests, race, vet, Windows cross-compilation and artifact upload; runner allocation is the blocker.
+Validation: run `48701221731` (#22690) failed both Go 1.23 jobs about two seconds after start. Raw Jobs API confirms `runner_id: 0`, empty `steps`, and empty runner names on ubuntu-latest and windows-latest; both log downloads returned 404 BlobNotFound. Neither job reached a runner, so no test step ran. No local Go execution or test/platform pass is claimed. The workflow already contains gofmt, full tests, race, vet, Windows cross-compilation and artifact upload; runner allocation is the blocker. A separate push for the documentation handoff commit `1fbb660fd8ac6bbbbf4cfc50d67169acbb29dbed` also failed as run `48701540490` (#22697), with both jobs again reporting `runner_id: 0` and empty steps, confirming this is not specific to the test-code commit.
 
 ---
 
