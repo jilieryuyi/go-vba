@@ -1051,7 +1051,7 @@ func TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns(t *testing.T
 		t.Fatalf("references during in-flight Invoke = %d, want 1 temporary reference", got)
 	}
 
-	close(releaseHandler)
+	release()
 	select {
 	case hr := <-invokeDone:
 		if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x, want S_OK", hr) }
@@ -1339,7 +1339,7 @@ func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClos
 		t.Fatalf("references during in-flight Invoke = %d, want one temporary reference", got)
 	}
 
-	close(releaseHandler)
+	release()
 	select {
 	case result := <-invokeDone:
 		if result.hr != nativeCOMEFail {
@@ -1407,7 +1407,7 @@ func TestNativeAutomationEventSinkInvokeErrorReleasesTemporaryReferenceAfterClos
 		t.Fatalf("references during in-flight Invoke=%d want=1", state.refs.Load())
 	}
 
-	close(releaseHandler)
+	release()
 	select {
 	case result := <-invokeDone:
 		if result.hr != nativeCOMEFail {
