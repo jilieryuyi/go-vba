@@ -55,3 +55,12 @@ Date: 2026-12-11
 - Both Go 1.23 Linux and Windows native jobs failed immediately again; the jobs endpoint exposed no steps or logs.
 - Retried both failed jobs once. The retry also failed immediately with no steps; downloading either job log returned Azure `BlobNotFound`.
 - This strongly indicates a runner/log artifact provisioning problem, but it does not prove the source compiles or fails. The repository remains unvalidated on this revision.
+
+## Recovery epoch cleanup and validation expansion
+
+- Windows epoch updates now aggregate temporary-handle cleanup failures and directory/file handle close failures instead of silently discarding them.
+- Windows epoch directory durability now uses `dir.Sync()` through the already verified/pinned directory handle when no caller-provided sync callback is supplied. A caller-provided callback remains supported for compatibility and still needs a separate audit because its signature accepts a path.
+- Expanded shared recovery epoch regressions to reject short, zero, oversized, and exhausted (`MaxUint64`) persisted values. Existing monotonic increment and root replacement tests continue to exercise the platform-specific implementation on Linux and Windows.
+- Commits: `36341295d73680e85ccda3d2e0c2d3aaaa1cf142`, `ffd8691a3e3d538b931bf8485d7e07cab89d39f9`, `4cf2a7440831034a90e74323c2292c5cfd1fc178`, `b774e32922dfbbdae78d850f6a69b04823cf731b`.
+- Validation: GitHub Actions did not return a push run for the code commits above. No local checkout/Go toolchain execution is available in this session. Formatting, Linux tests, race, vet, Windows cross-compilation, and native Windows tests remain unverified. In particular, Windows directory `Sync` behavior must be confirmed on a real Windows runner.
+- Remaining risks: the optional caller-supplied directory sync callback is still path-based by API contract; orphan temp cleanup on Windows remains outstanding; epoch read/write and marker lifecycle need Windows failure-injection coverage.
