@@ -22189,3 +22189,11 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added injectable `nativeSTAMsgWaitCall` and `TestNativeAutomationSTACloseReturnsMessagePumpTerminalError`, covering worker termination, Close error propagation, and rejection of subsequent work.
 - Commits: `09da0af91d1d0266da30c551adff1622021e5878`, `8f371102ee78c3c0775f3cbd2e3ced3d3826eaf7`.
 - Validation: not executed; this Windows amd64 code requires a functioning Windows runner. Keep this change unverified until the test actually runs.
+
+
+## STA fatal message-pump failure drains accepted task waiters — 2026-12-11
+
+- Added `TestNativeAutomationSTAWaitFailureCompletesAcceptedQueuedTask`.
+- The test holds the injected message wait, submits a `Do` task while the worker is blocked in the wait, then forces `WAIT_FAILED`. It asserts the accepted task waiter receives `ErrNativeAutomationSTAMessagePumpFailed` instead of blocking forever, and that later `Close()` returns the retained terminal error.
+- Commit: `a134f43bdb59c45227328a3931b54704fe118e70`.
+- Validation: not executed; Windows amd64 native test pending a functioning Actions runner. The latest workflow run still reports `steps=null`, so no test result is available.
