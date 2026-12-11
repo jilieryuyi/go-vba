@@ -1,3 +1,12 @@
+## Context event subscription close-state regressions — 2026-12-11
+
+- Added concurrent-close and panic-retry tests for `contextEventSubscription.close`: `TestContextEventSubscriptionCloseRejectsConcurrentAttemptWithoutLosingRetry` and `TestContextEventSubscriptionCloseRestoresRetryAfterPanic`.
+- Commit: `5206706fa910e2b9966a661d040fe88eb6dd5d1b`.
+- Detail: [Context event subscription close-state regressions](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_EVENT_SUBSCRIPTION_CLOSE_STATE.md).
+- Actions run #23205 (`48746842659`) was queued; execution and test outcome remain unverified.
+
+---
+
 ## Apartment teardown hook declaration correction — 2026-12-11
 
 - Corrected invalid trailing commas in the STA/MTA grouped `var` declarations for the before-task hooks. Commits: `2045233775bcb0de0354d85339c0b257e00dc467`, `2c9061d8f569a614690fc60d20ee4e09a47f8e84`.
