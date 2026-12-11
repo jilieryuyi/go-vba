@@ -527,6 +527,22 @@ func TestNativeAutomationSTAWaitFailureCompletesAcceptedQueuedTask(t *testing.T)
 	}
 }
 
+func TestNewNativeAutomationSTAReportsWorkerPanicBeforeReady(t *testing.T) {
+	originalInitialize := nativeSTAInitializeCOMCall
+	nativeSTAInitializeCOMCall = func() (uintptr, error) {
+		panic("injected startup panic before readiness")
+	}
+	defer func() { nativeSTAInitializeCOMCall = originalInitialize }()
+
+	apartment, err := NewNativeAutomationSTA()
+	if apartment != nil {
+		t.Fatal("NewNativeAutomationSTA returned an apartment after startup panic")
+	}
+	if !errors.Is(err, ErrNativeAutomationSTAWorkerPanicked) {
+		t.Fatalf("constructor error=%v; want ErrNativeAutomationSTAWorkerPanicked", err)
+	}
+}
+
 func TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks(t *testing.T) {
 	waitEntered := make(chan struct{})
 	allowPanic := make(chan struct{})
