@@ -23,7 +23,8 @@ native release, and the native Release callback runs exactly once.
 
 ## Commits
 
-- `ccf0ee0df04d87d86afe59d3d5cd65ddd2627500` — migrate STA/MTA AdviseEventSink.
+- `ccf0ee0df04d87d86afe59d3d5cd65ddd2627500` — migrate STA AdviseEventSink.
+- `fab4e4f04f0778f435c1cdb5ab12e2867b077ab5` — migrate MTA AdviseEventSink (follow-up found during read-back).
 - `7957ff6b80f370bad28d8ed766bcfc7dd84c70aa` — concurrent lease Release regression.
 
 ## Validation
