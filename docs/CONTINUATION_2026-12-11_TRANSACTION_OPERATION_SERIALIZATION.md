@@ -8,7 +8,7 @@ The public Host transaction bridge already counted active operations so that Clo
 
 In `host_argument.go`:
 
-- Added a context-aware operation gate covering each admitted operation from entry through callback-snapshot cleanup. A caller canceled while queued behind another Host callback exits promptly and releases its active-operation accounting.
+- Added a context-aware operation gate covering each admitted operation from entry through callback-snapshot cleanup. A caller canceled while queued behind another Host callback exits promptly and releases its active-operation accounting. Transaction callback contexts carry a private adapter marker; recursive calls using that context are rejected with `ErrHostArgumentTransactionReentrant` rather than deadlocking on the gate.
 - Re-check transaction state after acquiring the mutex. This is essential: an operation may have passed the initial admission check while waiting behind a Commit or Rollback.
 - Successful Commit and Rollback are terminal.
 - Every Commit attempt is terminal, including a definite Commit error: further reads, writes, repeated Commit, and Rollback are rejected. This follows the public Host transaction contract; Commit must not be automatically retried or rolled back.
@@ -27,6 +27,7 @@ In `host_argument_transaction_lifecycle_test.go`:
   - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
 - `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
 - `TestPublicHostTransactionCanceledWaiterLeavesOperationQueue`: blocks one Host callback, cancels a second operation while it waits for the gate, and verifies the waiter exits with `context.Canceled` without preventing Close.
+- `TestPublicHostTransactionCallbackReentryReturnsError`: recursively invokes Read from the Host Read callback using its supplied context and verifies the adapter returns `ErrHostArgumentTransactionReentrant` instead of deadlocking.
 - `TestPublicHostTransactionCommitFailureIsTerminal`
   - verifies a definite Commit failure is terminal and Rollback is rejected;
   - verifies staging and repeated Commit are rejected;
@@ -45,4 +46,4 @@ go vet ./...
 
 ## Follow-up
 
-Check compatibility with the interpreter transaction scope's Commit/Rollback retry policy and confirm no Host callback legitimately re-enters a transaction operation on the same adapter. Then expand concurrent tests to ReadArray/StageArray and cleanup re-entry.
+Check whether any Host implementation legitimately discards the supplied callback context before re-entering; the marker can only detect propagated contexts. Extend equivalent re-entry coverage to array callbacks and audit native Release callbacks, which do not receive the transaction callback context.
