@@ -8296,3 +8296,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add missing-history and MaxUint64 no-wrap regressions.
 - [ ] Execute focused, full, race, vet, and format checks on Go 1.23.
 - [ ] Audit pending cleanup dependency tokens at the end of retryable Context.Close passes.
+
+
+## 2026-12-11 — Context.Close final dependency gate
+
+- [x] Add an atomic final registry validation/snapshot before setting the context closed.
+- [x] Retain retryable teardown when a dependency token is still pending, with owner/count diagnostics.
+- [x] Add an orphaned-token retry regression.
+- [ ] Check all existing successful Close paths for legitimately retained tokens and resolve any orphaned cleanup owner.
+- [ ] Run focused/full/race/vet/format checks on Go 1.23.
