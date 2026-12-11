@@ -7732,3 +7732,11 @@ Date: 2026-12-11
 - Added `TestNewNativeAutomationSTAReportsWorkerPanicBeforeReady` with an injected COM initialization panic.
 - Commits: `8f12552c1849aeb818043e3af495045bca933b07`, `2a23d4f417d6b1d1896d63113326aabef6899157`.
 - All recent Windows-native tests remain unexecuted. Need real Windows run, plus Linux full tests/race/vet and Windows amd64/arm64 cross compilation. Check package-wide test parallelism before using global injected function variables concurrently.
+
+
+## Next: validate MTA worker termination parity
+
+- MTA now retains terminal errors, guards constructor readiness with both `ready` and `done`, tracks its in-flight task, and completes in-flight plus queued waiters if the worker panics. `Close()` returns the retained terminal error.
+- Added `TestNewNativeAutomationMTAReportsWorkerPanicBeforeReady` and `TestNativeAutomationMTAWorkerPanicCompletesInFlightAndQueuedTasks`.
+- Commits: `5069b879bf5d18cc9a81e41f8cce77c882f85723`, `d50b184634f51b574c54e20a8b8a5e5ade65d14b`, `4b3d8e94556fdf023c37c8985d216a52c7188bd6`.
+- Not executed. Require Windows amd64 native tests; also run Linux full tests/race/vet and Windows amd64/arm64 cross-compilation. Inspect global test-hook mutation and ensure these tests remain non-parallel.
