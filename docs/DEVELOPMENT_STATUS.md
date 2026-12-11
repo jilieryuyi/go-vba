@@ -21965,3 +21965,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Updated public-wrapper failure tests to use these helpers, verifying retained cookie cleanup is executed through the source apartment rather than directly on the caller thread.
 - Implementation `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`; test `7a542258d73c8d22a86acafcc8f4f62d482249c6`; [addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md).
 - Still unexecuted: gofmt, compilation, tests, race, vet, and native COM. Do not mark validation successful until runner executes.
+
+
+## Event-source cleanup retry vs STA shutdown — 2026-12-11
+
+- Added `TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure` in `automation_event_sources_windows_test.go`.
+- The test blocks connection-point Release while `RetryCleanup` is executing on the STA, starts a concurrent `STA.Close`, then allows Release to complete. It asserts Close drains the accepted cleanup transaction, the connection point is released exactly once, and the cleanup error relinquishes its retained apartment/point references only after success.
+- Commits: test `81f10574a59af850642d27250f57dd52a9cfb0b0`; imports `40a5e2b520bc7bc9840e2a4476bd9aea90ba8ac9`.
+- Actions run #22989 was queued at inspection time; no execution result is claimed. Windows test execution remains unverified.
