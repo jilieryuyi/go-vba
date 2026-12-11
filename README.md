@@ -1,3 +1,7 @@
+## Latest CI evidence
+
+- [GitHub Actions runner evidence — run 22704 (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_EVIDENCE_22704.md) | Both Go 1.23 jobs failed without exposed steps or job logs; no source-level test result or validation pass can be claimed.
+
 # GoVBA
 
 **GoVBA** is an independent VBA language implementation written in Go. It provides a maintainable VBA front end, interpreter, runtime, and host-integration boundary without depending on Microsoft Office internals.
