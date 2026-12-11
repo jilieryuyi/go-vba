@@ -109,6 +109,14 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		}
 		return nil, err
 	}
+	if err := sink.setApartment(source.apartment); err != nil {
+		cleanupErr := source.apartment.Do(func() error { return sink.Close() })
+		if closeErr := source.apartment.CloseConnectionPoint(point); closeErr != nil { cleanupErr = errors.Join(cleanupErr, closeErr) }
+		if cleanupErr != nil {
+			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Point: point, Sink: sink}
+		}
+		return nil, err
+	}
 	subscription, err := source.apartment.AdviseEventSink(point, sink)
 	if err != nil {
 		cleanupErr := error(nil)
