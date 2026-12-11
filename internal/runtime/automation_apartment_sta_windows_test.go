@@ -453,6 +453,27 @@ func TestNativeAutomationSTAConcurrentCloseDrainsAcceptedTask(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationSTACloseReturnsMessagePumpTerminalError(t *testing.T) {
+	wantErr := errors.New("injected message pump failure")
+	originalWait := nativeSTAMsgWaitCall
+	nativeSTAMsgWaitCall = func() (uintptr, error) { return nativeSTAwaitFailed, wantErr }
+	defer func() { nativeSTAMsgWaitCall = originalWait }()
+
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	select {
+	case <-apartment.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("STA worker did not terminate after injected message pump failure")
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationSTAMessagePumpFailed) {
+		t.Fatalf("Close after message pump failure=%v; want ErrNativeAutomationSTAMessagePumpFailed", err)
+	}
+	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("Do after terminal message pump failure=%v; want ErrNativeAutomationApartmentClosed", err)
+	}
+}
+
 func TestNativeAutomationSTACloseRefusesWhileNativeEventCallbackLeaseIsActive(t *testing.T) {
 	apartment, err := NewNativeAutomationSTA()
 	if err != nil {
