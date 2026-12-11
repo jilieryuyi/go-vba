@@ -1,3 +1,12 @@
+## Local execution capability check — 2026-12-11
+
+- The current execution container has Go `go1.23.2 linux/amd64`.
+- The repository is not mounted in the execution container. A shallow clone attempt could not resolve `github.com`, so the source tree could not be obtained for local `gofmt`, compilation, or test execution.
+- GitHub Actions Run #23132 (`48739303184`) again failed with both jobs exposing `steps: null` and no job logs. No CI test execution is evidenced.
+- Do not describe this as a code/test failure or as a passing validation. To execute locally, the repository source must be made available in the container; otherwise a functioning Actions runner is required.
+
+---
+
 ## Receipt publication gate-close ambiguity retry — 2026-12-11
 
 - Added `TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt`.
