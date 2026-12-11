@@ -1500,6 +1500,10 @@ func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
 	if pointer == 0 { return nil }
 	if sink == nil { return errors.New("nil COM event sink while releasing temporary reference") }
 	sink.mu.Lock()
+	if pointer != sink.pointer {
+		sink.mu.Unlock()
+		return errors.New("temporary COM event sink reference does not belong to this sink")
+	}
 	if sink.outstandingReferences == 0 {
 		sink.mu.Unlock()
 		return errors.New("COM event sink has no outstanding temporary reference to release")
