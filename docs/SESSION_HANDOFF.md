@@ -1,3 +1,9 @@
+## Real STA ByRef cleanup retry — 2026-12-11
+
+- Strengthened TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTACleanup: creates two actual NativeAutomationSTA instances; runs Invoke on the owning STA; asserts every Release call runs on that STA; unrelated STA retry leaves cleanup queued; owning STA retry drains it.
+- Test commit: da99b2b6902fda5f74d4b6d7c55662db1c3d087e. Fake SAFEARRAY/IDispatch seams remain; no real Office server is involved. CI execution unverified.
+- Next: full real-STA event-source lifecycle Advise/Invoke/Unadvise/connection-point/sink teardown, including cleanup still pending at teardown; restore actionable Windows CI logs.
+
 ## Native Invoke ByRef partial SAFEARRAY cleanup queue — 2026-12-11
 
 - Added TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTACleanup through nativeEventInvoke (not just the snapshot helper).
