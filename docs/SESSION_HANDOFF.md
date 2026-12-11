@@ -1,3 +1,13 @@
+## External event callback Close contention
+
+Date: 2026-12-11
+
+- Added `TestContextCloseRejectsConcurrentContendersDuringExternalEventCallback` in `internal/interpreter/context_event_callback_admission_test.go`.
+- The test blocks an admitted external event handler, starts 32 concurrent Context.Close calls, requires all to return `ErrEvaluationContextCloseReentrant`, verifies rejected calls do not alter lifecycle state, then releases the callback and confirms Close succeeds.
+- Commits: `5bf5831d83774da9e210b5014077c2728c026029` (test), `c2910fb62eefd733e477702248dc5f2f10174e31` (addendum), `610ae9e9bc7898e791984eca7c33ca959c35583f` (status), `1986b0cda5195342ebda2661bf2d187e6fdc335a` (plan).
+- Validation: run `48701221731` (#22690) failed both jobs with null steps; job logs return 404 BlobNotFound. No local Go test was run and no pass is claimed.
+- Next: continue audit of direct Host adapter callback admission and event argument ownership; then obtain actionable runner logs and run focused/full/race/vet/Windows validation.
+
 ## CI runner diagnostics follow-up
 
 Date: 2026-12-11
