@@ -499,10 +499,25 @@ func TestPublicHostTransactionSerializesStageBeforeCommitAndRejectsPostCommitOpe
 		commitDone <- adapter.Commit(context.Background())
 	}()
 	<-commitStarted
+	// Wait until Commit has passed admission and is queued behind Stage's
+	// operation lock. Merely starting its goroutine is not sufficient.
+	deadline := time.Now().Add(time.Second)
+	for {
+		adapter.mu.Lock()
+		active := adapter.activeOperations
+		adapter.mu.Unlock()
+		if active == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Commit did not enter adapter; active operations = %d, want 2", active)
+		}
+		time.Sleep(time.Millisecond)
+	}
 	select {
 	case <-commitEntered:
 		t.Fatal("Commit callback overlapped an active Stage callback")
-	case <-time.After(30 * time.Millisecond):
+	default:
 	}
 	close(releaseStage)
 	if err := <-stageDone; err != nil { t.Fatalf("Stage: %v", err) }
