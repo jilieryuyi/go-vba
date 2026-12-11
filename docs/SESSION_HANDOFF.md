@@ -1,3 +1,13 @@
+## Module Static diagnostic teardown coverage — 2026-12-11
+
+- Extended `TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName` to retain references to all four manually registered module Static Environments.
+- The test now asserts `EvaluationContext.Close()` clears each module's Static registry and closes every distinct Environment, covering the Context.Close → ResetAllModuleStaticLocals ownership path rather than checking diagnostic ordering alone.
+- Code commit: `5e3a46520c4a1b1e074ed4b2231863c925b88cb2`.
+- Actions run #23297 (`48754389322`): Linux and Windows jobs both failed with `steps: null` and no logs. No Go test execution result is available; formatting and runtime behavior remain unverified.
+- Next: inspect retry behavior when a manually registered module Static Environment fails its first Close, ensuring successful siblings are not repeated and failed aliases remain registered for the next Context.Close pass.
+
+---
+
 ## Development continuation — 2026-12-11 17:23 +08:00
 
 - Added explicit successful `EvaluationContext.Close()` assertions to cleanup diagnostic tests for tracked/shared Static aliases, completed Environment tokens, and lexical parent-chain aliases. Code commit: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`.
