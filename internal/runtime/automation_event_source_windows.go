@@ -95,7 +95,12 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 	point, err := source.apartment.FindConnectionPoint(source.source, source.outgoingIID)
 	if err != nil { return nil, err }
 	sink, err := NewNativeAutomationEventSinkWithMetadata(source.outgoingIID, func(call NativeAutomationEventCall) error {
-		return dispatchNativeAutomationEvent(member, call, handler)
+		// IDispatch::Invoke may arrive on a COM caller thread other than the
+		// source object's owning STA. Marshal synchronously to that STA before
+		// entering the interpreter. The Invoke stack remains blocked, so native
+		// VT_BYREF pointers and their resource scopes stay valid until write-back
+		// and callback cleanup have completed.
+		return dispatchNativeAutomationEventOnApartment(source.apartment, member, call, handler)
 	}, []NativeAutomationEventMember{member})
 	if err != nil {
 		if closeErr := source.apartment.CloseConnectionPoint(point); closeErr != nil {
@@ -139,4 +144,27 @@ func dispatchNativeAutomationEvent(member NativeAutomationEventMember, call Nati
 	arguments, err := member.Arguments(call)
 	if err != nil { return err }
 	return handler(arguments)
+}
+
+
+// dispatchNativeAutomationEventOnApartment keeps all interpreter-facing event
+// work on the source object's owning STA. Do is inline when Invoke is already
+// running on that STA and synchronously marshals calls arriving on other
+// threads. This is intentionally synchronous: VT_BYREF storage is owned by
+// the caller and is valid only until the native Invoke callback returns.
+func dispatchNativeAutomationEventOnApartment(
+	apartment *NativeAutomationSTA,
+	member NativeAutomationEventMember,
+	call NativeAutomationEventCall,
+	handler func([]AutomationEventArgument) error,
+) error {
+	if apartment == nil {
+		return errors.New("nil COM event source STA")
+	}
+	if handler == nil {
+		return errors.New("nil Automation event handler")
+	}
+	return apartment.Do(func() error {
+		return dispatchNativeAutomationEvent(member, call, handler)
+	})
 }
