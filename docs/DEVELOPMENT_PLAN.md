@@ -1,3 +1,13 @@
+## 2026-12-11 — ByRef partial SAFEARRAY decode cleanup
+
+- [x] Add a ByRef snapshot regression where SAFEARRAY element 1 acquires an IDispatch lease and a later element fails decoding.
+- [x] Inject a panic/failure in the first IDispatch Release and verify the ByRef reference retains the retry obligation.
+- [x] Verify closing the returned ByRef reference retries the Release and leaves only the source SAFEARRAY reference.
+- [ ] Exercise the same partial-decode failure through native IDispatch::Invoke and assert HRESULT plus owning-STA cleanup queue behavior.
+- [ ] Verify pending ByRef cleanup drains before event source/connection-point teardown.
+- [ ] Obtain an assigned Actions runner and execute focused Windows tests plus full format/test/race/vet matrix.
+- Evidence: test commit c6e19f59d0bd5b894882cc0bced9cdfebb35c770; see [ByRef partial SAFEARRAY cleanup addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_BYREF_PARTIAL_SAFEARRAY_CLEANUP.md). Run #22777 had failed jobs with steps=null and no per-job logs; execution remains unverified.
+
 ## 2026-12-11 — ByRef snapshot conversion failure lease retention
 
 - [x] Preserve the ByRef reference when snapshot conversion fails, so partially acquired interface/SAFEARRAY leases remain owned by Invoke cleanup.
