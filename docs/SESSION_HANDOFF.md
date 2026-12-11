@@ -1,3 +1,12 @@
+## Context event subscription close-state regressions — 2026-12-11
+
+- Added `internal/interpreter/context_event_subscription_state_test.go` with concurrent-close and panic-retry state-machine tests. Commit `5206706fa910e2b9966a661d040fe88eb6dd5d1b`.
+- Detail: [Context event subscription close-state regressions](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_EVENT_SUBSCRIPTION_CLOSE_STATE.md).
+- The test-only change was not executed locally. Check Actions run #23205 (`48746842659`) and newer runs for actual runner assignment and logs; queued/created does not mean passing.
+- Next: execute the focused Context event tests with `-race`, then expand end-to-end external event callback/unsubscribe/Context.Close ordering coverage. Do not change package-level test hooks to parallel tests without first making their injection per-instance.
+
+---
+
 ## Follow-up: correct apartment teardown hook declarations — 2026-12-11
 
 - Source review found trailing commas in the grouped STA and MTA `var` declarations for the injected before-task hooks. Removed them in commits `2045233775bcb0de0354d85339c0b257e00dc467` and `2c9061d8f569a614690fc60d20ee4e09a47f8e84`.
