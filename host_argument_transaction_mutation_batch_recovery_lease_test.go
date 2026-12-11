@@ -1447,3 +1447,49 @@ func TestFileMutationBatchRecoveryLeaseReleaseFailsClosedAcrossRootReplacementAn
 		t.Fatalf("repeated Release after successful retry: %v", err)
 	}
 }
+
+
+func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-release-directory-sync-retry")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	injected := errors.New("injected recovery lease release directory sync failure")
+	calls := 0
+	store.syncDir = func(dir string) error {
+		calls++
+		if calls == 1 {
+			return injected
+		}
+		return syncWALSnapshotDirectory(dir)
+	}
+
+	if err := lease.Release(); !errors.Is(err, injected) {
+		t.Fatalf("first Release error=%v; want injected directory sync failure", err)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker should already be unlinked before directory sync retry: %v", err)
+	}
+
+	// The lease remembers that this instance performed the unlink. A retry
+	// must sync the directory even though the marker is now absent, rather than
+	// treating the missing marker as an ownership violation.
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after directory sync failure: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("directory sync calls=%d; want 2", calls)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("repeated Release after successful retry: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("repeated Release performed unexpected directory sync: calls=%d", calls)
+	}
+}
