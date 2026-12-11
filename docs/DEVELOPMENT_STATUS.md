@@ -21526,3 +21526,8 @@ Validation: not executed locally. No passing test, race, vet, or formatting resu
 CleanupDependencyRegistry.Validate now checks bounded event history length, nonzero strictly increasing sequence numbers, sequence upper bounds, and premature exhaustion flags. Added corruption and rolling-window tests. Extended the deterministic owner reference model with registration, transfer, stale-owner rejection, and completion operations (4,000 steps), checking owner counts and registry invariants after each operation. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_EVENT_VALIDATION.md.
 
 Commits: ed7fd42, 631bd4c, 3c7dde7, ce00998, 7f37224, a2d3508. Validation has not been executed locally; no passing result is claimed.
+
+
+# Cleanup event sequence exhaustion boundary (2026-12-11)
+
+Event sequence exhaustion is now marked immediately when MaxUint64 is emitted. Registry validation checks exhaustion/counter agreement, retained-history presence, and that the last retained event equals the latest issued sequence. Added corruption and MaxUint64 boundary regressions. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SEQUENCE_BOUNDARY.md. Commits: 528e40d, f34e98c. Local Go tests were not executed; no passing result is claimed.
