@@ -22170,3 +22170,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added `TestNativeAutomationSTAPostFailureRollsBackDoAndCloseAdmission`, covering failed Do admission, failed Close admission, empty queue/open state after rollback, and successful Do/Close after restoring the real post function.
 - Commits: `1656b388050321931d6840ba1c7e5af41c934c8f`, `d8f03b094f3538072973a1083af05dcbd93803f6`, `53edac42b8d566620b42cac57672a51e77c2473d`.
 - Validation: authored but not executed. The GitHub Actions environment has repeatedly marked jobs failed with `steps=null` and no artifacts/logs. Do not count this test as passed until a real Windows runner executes it.
+
+
+## Concurrent STA Close and accepted-task drain test — 2026-12-11
+
+- Added `TestNativeAutomationSTAConcurrentCloseDrainsAcceptedTask`.
+- The test holds an already accepted `Do` callback open, starts eight concurrent `Close` callers, waits for shutdown admission to close, verifies no `Close` returns while the accepted callback is still running, then releases the callback and requires all `Close` calls to return successfully.
+- It also verifies new `Do` submissions are rejected after successful shutdown.
+- Commit: `b3eb3247d5c29190d5281d715b18ad80a82678fc`.
+- Validation remains pending: this Windows/amd64 test has not been executed on a functioning Windows runner. Do not count it as passed.
