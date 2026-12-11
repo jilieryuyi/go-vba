@@ -1,3 +1,12 @@
+## 2026-12-11 — Unsubscribe reentry during in-flight STA Invoke
+
+- [x] Start a real source STA and invoke the event sink from a worker.
+- [x] Block an event callback on the owning STA while external unsubscribe begins synchronous STA teardown.
+- [x] Re-enter the same unsubscribe closure from the in-flight callback and assert prompt in-progress rejection rather than deadlock.
+- [x] Assert external teardown completes and subscription, connection point, and sink ownership are released.
+- [ ] Execute the focused Windows regression and full Go 1.23 quality matrix; inspect actionable logs.
+- Evidence: test commit `c089b45365ddb26e3416bf2aa4e6f64d9e2e915a`; see [in-flight Invoke addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_INFLIGHT_INVOKE.md). Execution remains unverified.
+
 ## 2026-12-11 — Event unsubscribe cleanup-panic retry regression
 
 - [x] Inject a panic from the unsubscribe cleanup callback.
