@@ -1,3 +1,9 @@
+# Real STA event callback and connection-point teardown — 2026-12-11
+
+Added a Windows/amd64 regression using a real `NativeAutomationSTA`: native Invoke is initiated from a worker, the event handler performs Unadvise and connection-point Close reentrantly on the owning STA, and the owner closes the sink while the Invoke temporary reference is still active. The test verifies STA thread affinity and final sink registry removal. COM connection-point/IDispatch calls remain controlled test seams; this is not an external Office-server test. Commits: `0940dbf79bbd24420a61b9b77c0228337ac50563`, `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`. No workflow run/status is visible for the latest commit; run #22792 still had `steps: null` and no logs. The regression is unexecuted; no validation pass is claimed. See [real STA lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_EVENT_CALLBACK_LIFECYCLE.md).
+
+---
+
 # Real STA ByRef cleanup retry — 2026-12-11
 
 Strengthened the native Invoke partial SAFEARRAY failure test to create actual NativeAutomationSTA instances. Invoke now runs inside the owning STA; all Release attempts are asserted to occur on that STA; an unrelated real STA cannot consume the queued cleanup; the owning STA retry drains it. Fake SAFEARRAY/IDispatch seams remain in use, so this is not a real Office-server test. Test execution remains unverified pending actionable Windows CI logs.
