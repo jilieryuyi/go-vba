@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	goruntime "runtime"
@@ -565,7 +566,7 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 		t.Fatalf("adopt fake source IDispatch: %v", err)
 	}
 	eventSource, err := NewNativeAutomationEventSource(apartment, sourceReference, outgoingIID,
-		[]NativeAutomationEventMember{{Name: "Changed", DISPID: 17}})
+		[]NativeAutomationEventMember{{Name: "Changed", DISPID: 17, Parameters: []NativeAutomationEventParameter{{Name: "Value", DISPID: 0, Direction: "inout", ParameterType: "Long"}}}})
 	if err != nil {
 		t.Fatalf("create event source: %v", err)
 	}
@@ -644,11 +645,17 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 
 	var callbackCalls atomic.Int32
 	unsubscribe, err := eventSource.SubscribeAutomationEvent("Changed", func(arguments []AutomationEventArgument) error {
-		if len(arguments) != 0 {
-			return fmt.Errorf("event argument count=%d; want 0", len(arguments))
+		if len(arguments) != 1 {
+			return fmt.Errorf("event argument count=%d; want 1", len(arguments))
+		}
+		if !arguments[0].ByReference || arguments[0].Reference == nil {
+			return errors.New("event Value argument is not a live ByRef reference")
+		}
+		if arguments[0].Name != "Value" || arguments[0].Direction != "inout" {
+			return fmt.Errorf("event argument metadata=%+v", arguments[0])
 		}
 		callbackCalls.Add(1)
-		return nil
+		return arguments[0].Reference.Write(Long(99))
 	})
 	if err != nil {
 		t.Fatalf("SubscribeAutomationEvent: %v", err)
@@ -661,13 +668,20 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	}
 
 	var nullIID nativeCOMGUID
-	params := nativeEventDISPPARAMS{}
+	var callerValue int32 = 41
+	var nativeArgument nativeVARIANTARGLayout
+	nativeArgument.vt = uint16(AutomationVTI4 | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(nativeArgument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&callerValue))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&nativeArgument)), ArgCount: 1}
 	if hr := nativeEventInvoke(advisedSink, 17, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
 		uintptr(unsafe.Pointer(&params)), 0, 0, 0); hr != nativeCOMSOK {
 		t.Fatalf("event Invoke HRESULT=%#x; want S_OK", hr)
 	}
 	if got := callbackCalls.Load(); got != 1 {
 		t.Fatalf("event callback calls=%d; want 1", got)
+	}
+	if callerValue != 99 {
+		t.Fatalf("caller ByRef LONG=%d; want 99", callerValue)
 	}
 
 	unsubscribe()
