@@ -1503,6 +1503,11 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	if err := staticEnvironment.Declare("staticItem", runtime.ObjectValue(&environmentOwnedObject{state: staticState}), false); err != nil {
 		t.Fatal(err)
 	}
+	successfulStaticState := &environmentOwnedObjectState{}
+	successfulStaticEnvironment := NewChildEnvironment(moduleVariables)
+	if err := successfulStaticEnvironment.Declare("staticItem", runtime.ObjectValue(&environmentOwnedObject{state: successfulStaticState}), false); err != nil {
+		t.Fatal(err)
+	}
 
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.rootVariables = root
@@ -1510,7 +1515,10 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	ctx.modules["staticprobe"] = &moduleRuntime{
 		module: &ast.Module{Name: "StaticProbe"},
 		variables: moduleVariables,
-		staticLocals: map[string]*Environment{"staticworker": staticEnvironment},
+		staticLocals: map[string]*Environment{
+			"astatic-success": successfulStaticEnvironment,
+			"zstatic-failure": staticEnvironment,
+		},
 	}
 
 	if err := ctx.Close(); err == nil {
@@ -1518,6 +1526,16 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	}
 	if staticState.releases != 0 {
 		t.Fatalf("failed Static release count = %d, want 0 successful releases", staticState.releases)
+	}
+	if successfulStaticState.releases != 1 || !successfulStaticEnvironment.closeComplete.Load() {
+		t.Fatalf("successful sibling Static cleanup: releases=%d closed=%v, want exactly one release and closed Environment",
+			successfulStaticState.releases, successfulStaticEnvironment.closeComplete.Load())
+	}
+	if _, exists := ctx.modules["staticprobe"].staticLocals["astatic-success"]; exists {
+		t.Fatal("successfully closed sibling Static environment remained registered")
+	}
+	if ctx.modules["staticprobe"].staticLocals["zstatic-failure"] != staticEnvironment {
+		t.Fatal("failed Static environment was removed from its retry registry")
 	}
 	if parentState.releases != 0 {
 		t.Fatalf("parent environment released %d references while Static child remained open", parentState.releases)
@@ -1540,6 +1558,9 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	}
 	if staticState.releases != 1 {
 		t.Fatalf("Static reference successful releases = %d, want 1", staticState.releases)
+	}
+	if successfulStaticState.releases != 1 {
+		t.Fatalf("successful sibling Static reference releases after retry = %d, want exactly 1 (no duplicate release)", successfulStaticState.releases)
 	}
 	if parentState.releases != 2 {
 		t.Fatalf("parent reference releases = %d, want module and project references (2)", parentState.releases)
