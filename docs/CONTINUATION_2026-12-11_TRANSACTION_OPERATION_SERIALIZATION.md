@@ -24,6 +24,7 @@ In `host_argument_transaction_lifecycle_test.go`:
   - blocks Stage inside the Host callback;
   - verifies Commit does not enter until Stage returns;
   - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
+- `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
 - `TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging`
   - verifies a definite Commit failure allows Rollback;
   - verifies staging and repeated Commit are rejected;
