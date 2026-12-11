@@ -1,3 +1,9 @@
+## STA test fixture reference-count correction — 2026-12-11
+
+- Review found the real-STA regression test used nativeEventAcquireState for a non-owning state lookup. That helper increments COM refs and requires a matching release; changed the fixture to nativeEventState to avoid a leaked sink reference. Production Invoke still uses AcquireState/Release correctly.
+- Correction commit: 0048570863433329ffd30db59393e6ee67a6fe09. Test execution still unverified.
+- Detail: [fixture reference-count correction](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_FIXTURE_REFCOUNT_CORRECTION.md).
+
 ## Real STA ByRef cleanup retry — 2026-12-11
 
 - Strengthened TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTACleanup: creates two actual NativeAutomationSTA instances; runs Invoke on the owning STA; asserts every Release call runs on that STA; unrelated STA retry leaves cleanup queued; owning STA retry drains it.
