@@ -20,7 +20,7 @@ var (
         hr, _, callErr := nativeCOMCoInitializeEx.Call(0, nativeCOMInitMultiThreaded)
         return hr, callErr
     }
-    nativeMTABeforeTaskRunCall = func() {},
+    nativeMTABeforeTaskRunCall = func() {}
     nativeMTAUninitializeCOMCall = func() { nativeCOMCoUninitialize.Call() }
 )
 
