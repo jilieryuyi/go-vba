@@ -543,6 +543,66 @@ func TestNewNativeAutomationSTAReportsWorkerPanicBeforeReady(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationSTAWorkerPanicCompletesInFlightAndQueuedTasks(t *testing.T) {
+	entered := make(chan struct{})
+	allowPanic := make(chan struct{})
+	originalBeforeTask := nativeSTABeforeTaskRunCall
+	nativeSTABeforeTaskRunCall = func() {
+		close(entered)
+		<-allowPanic
+		panic("injected STA worker panic before task dispatch")
+	}
+	defer func() { nativeSTABeforeTaskRunCall = originalBeforeTask }()
+
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	const taskCount = 3
+	results := make(chan error, taskCount)
+	go func() { results <- apartment.Do(func() error { return nil }) }()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		close(allowPanic)
+		t.Fatal("STA worker did not enter the injected pre-task hook")
+	}
+	for i := 1; i < taskCount; i++ {
+		go func() { results <- apartment.Do(func() error { return nil }) }()
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		apartment.mu.Lock()
+		queued := len(apartment.queue)
+		inFlight := apartment.inFlight != nil
+		apartment.mu.Unlock()
+		if queued == taskCount-1 && inFlight { break }
+		if time.Now().After(deadline) {
+			close(allowPanic)
+			t.Fatalf("STA state before panic: queued=%d inFlight=%v", queued, inFlight)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(allowPanic)
+
+	for i := 0; i < taskCount; i++ {
+		select {
+		case err := <-results:
+			if !errors.Is(err, ErrNativeAutomationSTAWorkerPanicked) {
+				t.Fatalf("task error=%v; want ErrNativeAutomationSTAWorkerPanicked", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("STA task waiter remained blocked after worker panic")
+		}
+	}
+	select {
+	case <-apartment.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("STA worker did not terminate after panic")
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationSTAWorkerPanicked) {
+		t.Fatalf("Close after worker panic=%v; want ErrNativeAutomationSTAWorkerPanicked", err)
+	}
+}
+
 func TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks(t *testing.T) {
 	waitEntered := make(chan struct{})
 	allowPanic := make(chan struct{})
