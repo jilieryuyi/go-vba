@@ -1174,6 +1174,39 @@ func TestEvaluationContextCloseRejectsReentrantCloseFromHostLeaseCleanup(t *test
 	}
 }
 
+func TestEvaluationContextConcurrentCloseRejectsSecondTeardownPass(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	result := make(chan error, 1)
+	var calls int
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		calls++
+		close(entered)
+		<-release
+		return nil
+	})
+
+	go func() {
+		result <- ctx.Close()
+	}()
+	<-entered
+
+	if err := ctx.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("concurrent Close error = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	close(release)
+	if err := <-result; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("cleanup callback calls = %d, want 1", calls)
+	}
+	if !ctx.closed || ctx.closeActive {
+		t.Fatalf("context after concurrent Close: closed=%v closeActive=%v, want true/false", ctx.closed, ctx.closeActive)
+	}
+}
+
 func TestEvaluationContextRetainsRejectedTransactionCleanupUntilCloseRetry(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	attempts := 0
