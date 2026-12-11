@@ -51,12 +51,10 @@ func TestEnvironmentCloseRetryOwnsFailedReleaseAfterConcurrentContenders(t *test
 		case err := <-results:
 			if !errors.Is(err, ErrEnvironmentClosing) {
 				close(unblock)
-				<-firstResult
 				t.Fatalf("contender %d returned %v, want ErrEnvironmentClosing", i, err)
 			}
 		case <-time.After(5 * time.Second):
 			close(unblock)
-			<-firstResult
 			t.Fatalf("timed out waiting for contender %d", i)
 		}
 	}
