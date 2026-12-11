@@ -70,3 +70,28 @@ func TestProcedureStaticLessUsesRegistrationSequenceForIdenticalSyntheticDeclara
 		t.Fatal("equal registration sequences must remain equivalent")
 	}
 }
+
+func TestProcedureStaticEnvironmentAssignsDistinctRegistrationSequences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	first := &ast.ProcedureDeclaration{Name: "Generated", Kind: ast.SubProcedure}
+	second := &ast.ProcedureDeclaration{Name: "Generated", Kind: ast.SubProcedure}
+
+	if _, err := ctx.procedureStaticEnvironment(first, ctx.Variables, nil); err != nil {
+		t.Fatalf("create first Static environment: %v", err)
+	}
+	if _, err := ctx.procedureStaticEnvironment(second, ctx.Variables, nil); err != nil {
+		t.Fatalf("create second Static environment: %v", err)
+	}
+	firstSequence, firstOK := ctx.staticLocalSequence[first]
+	secondSequence, secondOK := ctx.staticLocalSequence[second]
+	if !firstOK || !secondOK || firstSequence == 0 || secondSequence <= firstSequence {
+		t.Fatalf("registration sequences = (%d, %v), (%d, %v); want distinct increasing nonzero values",
+			firstSequence, firstOK, secondSequence, secondOK)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if len(ctx.staticLocalSequence) != 0 {
+		t.Fatalf("registration sequence entries after Close = %d, want 0", len(ctx.staticLocalSequence))
+	}
+}
