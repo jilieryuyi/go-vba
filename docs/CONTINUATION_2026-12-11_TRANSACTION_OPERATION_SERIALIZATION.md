@@ -25,10 +25,9 @@ In `host_argument_transaction_lifecycle_test.go`:
   - verifies Commit does not enter until Stage returns;
   - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
 - `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
-- `TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging`
+- `TestPublicHostTransactionCommitFailureIsTerminal`
   - verifies a definite Commit failure is terminal and Rollback is rejected;
   - verifies staging and repeated Commit are rejected;
-  - verifies Rollback can be retried after a failed Rollback attempt and successful Rollback is terminal.
 
 ## Validation
 
@@ -36,7 +35,7 @@ No successful Go test execution is claimed in this change. CI must run the focus
 
 ```sh
 gofmt -w host_argument.go host_argument_transaction_lifecycle_test.go
-go test ./... -run 'TestPublicHostTransaction(SerializesStageBeforeCommitAndRejectsPostCommitOperations|CommitFailureAllowsRollbackButNotFurtherStaging)'
+go test ./... -run 'TestPublicHostTransaction(SerializesStageBeforeCommitAndRejectsPostCommitOperations|CommitFailureIsTerminal)'
 go test ./...
 go test -race ./...
 go vet ./...
