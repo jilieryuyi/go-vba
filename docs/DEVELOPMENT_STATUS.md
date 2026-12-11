@@ -1,3 +1,14 @@
+# Native event unsubscribe reentrancy — 2026-12-11
+
+Fixed a potential deadlock in the native Automation event unsubscribe closure. Previously the closure held its state mutex while teardown synchronously entered the source STA. An in-flight event callback re-entering unsubscribe could block on that mutex while the external caller waited for the STA. The new helper releases the state mutex before cleanup, rejects concurrent/reentrant close deterministically, preserves retryability after errors and panics, and remains idempotent after success.
+
+- Implementation: `47753138d55d46a3d47382f92928b837d010e1e8`, `921a7076c50fa920e09cb99ec3efe03244838199`.
+- Tests: `1fd84e7d79cca950e7ba7926621703285729e5b7`.
+- Detail: [unsubscribe reentrancy addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_REENTRANCY.md).
+- Validation: tests are committed but not executed. Recent commits have no visible workflow runs through the available query; no passing test result is claimed.
+
+---
+
 # Native event unsubscribe retains owners across ByRef cleanup retry — 2026-12-11
 
 Refactored the native event unsubscribe sequence into a retryable ownership-order helper. If Unadvise succeeds but retained ByRef cleanup fails, the connection point and sink remain alive; a later unsubscribe retry drains the cleanup before releasing either owner. Added a real-STA regression with injected one-time cleanup failure, verifying one Unadvise, retained point/sink after failure, successful second-attempt cleanup, STA affinity, and an empty pending queue. Test seams remain for connection point and Release; this is not an Office-server test. Commits: `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`, `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`, `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`, `3e7b2acc1aa2f686edaa61e86ed2615e9cc09fed`. Actions run #22823 (`48710975466`) and its retry failed both jobs with empty step arrays and no downloadable logs/artifacts; no Go command execution is evidenced. The regression is unexecuted and no pass is claimed. See [event unsubscribe ByRef retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md).
