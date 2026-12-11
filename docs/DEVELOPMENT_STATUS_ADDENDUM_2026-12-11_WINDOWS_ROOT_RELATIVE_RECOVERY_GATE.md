@@ -40,3 +40,11 @@ Date: 2026-12-11
 - Remaining audit items: temp-orphan cleanup still needs a Windows root-relative implementation; the durability sync callback currently resolves the configured root pathname after the handle-relative namespace operation and must be audited/reworked so it flushes the pinned directory identity; add epoch monotonicity, max-value, malformed-file, and failure-injection tests.
 - Validation remains unverified. Push run #23041 (`48731070665`) failed both Go 1.23 jobs with `steps=null` and no job logs. This is not evidence of compilation or test failure, and is not a pass. No local Windows execution was performed.
 - Do not mark this hardening complete until Windows compile/tests and Linux full/race/vet/format checks execute successfully on assigned runners.
+
+## Follow-up hardening pass
+
+- Reused the existing Windows transaction-store publication protocol for recovery lease markers instead of maintaining a second hand-written sequence. This preserves write/short-write/sync/link/unlink/close errors and the protocol's cleanup retry behavior.
+- Changed Windows epoch reads to use `io.ReadAll(io.LimitReader(file, 9))`, ensuring the corruption check observes the complete bounded payload rather than relying on a single `Read` call.
+- Recovery marker read/remove now preserve file and directory handle close failures rather than silently discarding them. Marker publication also reports directory-handle close failure.
+- Follow-up commits: `4fcffa6deb0e663672d1c6d931ac99321c7f8295`, `3062b0154d63b1ad16638954649f4f6ee05bb6c3`, `ab003462566a0d562a9204e9d14bd3b1b609e52f`, `4816a591763a97939b2da743d830dbcf6f9d4460`, `bb1756936ab941e56b6ff4735b0bf4bcc1746a5f`.
+- Validation: no push workflow run was returned for these follow-up commits. No Go compile, Windows test, Linux test, race, or vet result is available. These changes remain unverified and must not be treated as passing.
