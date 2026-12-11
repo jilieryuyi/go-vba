@@ -23,3 +23,16 @@ Commit: `a6a5822412b6a018724c0d8c19f2675c2b41b13e`.
 The source and test files were read back after commit. This is source-level verification only.
 No gofmt, compilation, test execution, race test, vet, or Windows native COM result is claimed.
 The latest GitHub Actions jobs still fail before runner allocation (runner ID 0 and zero steps).
+
+## Apartment-bound cleanup retry API
+
+Added `RetryAdviseCleanup(*NativeAutomationAdviseError)` on both
+`NativeAutomationSTA` and `NativeAutomationMTA`. These helpers route the
+retained cleanup subscription through the originating apartment's
+`UnadviseEventSubscription` path, rather than asking callers to invoke the
+error's low-level `RetryCleanup` directly on an arbitrary thread.
+
+The STA/MTA failure-path tests now exercise these apartment-bound helpers.
+
+Implementation commit: `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`.
+Test update: `7a542258d73c8d22a86acafcc8f4f62d482249c6`.
