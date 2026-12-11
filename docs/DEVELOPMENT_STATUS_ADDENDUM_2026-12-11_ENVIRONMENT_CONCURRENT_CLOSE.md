@@ -23,3 +23,11 @@ This complements both owner-ordering cases in `environment_inflight_clone_cleanu
 ## Validation
 
 The regression is committed but has not been executed locally. The latest GitHub Actions run available before this change failed immediately with no job steps or retrievable logs; no passing test result is claimed. CI runner allocation/execution must be restored before treating this test as verified.
+
+## Additional regression — direct owned-object Release callback
+
+Added `TestEnvironmentConcurrentCloseRejectsSecondTeardownPass` in `internal/interpreter/environment_close_reentrant_release_test.go`. Unlike the clone-rollback retry test above, this pauses the ordinary owned object's `Close` callback itself. A competing Close must return `ErrEnvironmentClosing`; after release, the first teardown completes, the callback count remains exactly one, and idempotent Close does not repeat it.
+
+Commit: `156bfa30e22c3c404af1c3d1c8b12645df3b6541`.
+
+Not executed locally; no test or race-detector success is claimed.
