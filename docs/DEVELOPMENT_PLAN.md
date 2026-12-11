@@ -8305,3 +8305,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add an orphaned-token retry regression.
 - [ ] Check all existing successful Close paths for legitimately retained tokens and resolve any orphaned cleanup owner.
 - [ ] Run focused/full/race/vet/format checks on Go 1.23.
+
+
+## 2026-12-11 — Concurrent Context.Close serialization
+
+- [x] Add a deterministic two-caller Close regression with the first teardown paused inside a cleanup callback.
+- [x] Assert the second caller receives ErrEvaluationContextCloseReentrant and the cleanup callback runs exactly once.
+- [ ] Run focused lifecycle tests under Race Detector and full Go 1.23 validation.
