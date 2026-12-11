@@ -60,3 +60,29 @@ Commits:
 - `43ed746` — test failed Close retention and successful retry.
 
 Validation remains pending; the fault-injection test has not yet been executed locally or confirmed by CI.
+
+
+## Temporary event-sink references are tracked through release
+
+A second ownership gap was found after making the sink's initial reference retryable: `AdviseEventSink` acquired a temporary `AddRefPointer` lease and released it through a void `ReleasePointer` method. A callback panic during Release could therefore be swallowed, leaving an untracked native reference.
+
+The temporary-reference contract now has explicit accounting:
+
+- `AddRefPointer` increments the Go wrapper's outstanding-lease count only after native AddRef succeeds.
+- `ReleasePointer` returns an error, records each failed reference independently (multiple AddRefs may share the same pointer), and decrements the outstanding-lease count only after the release attempt finishes.
+- `Close` refuses to run while temporary leases are outstanding or being released.
+- `Close` retries pending temporary releases before dropping the initial owner reference.
+- Pending releases are removed one at a time only after successful Release, preventing a later retry from double-releasing earlier successes.
+- STA and MTA `AdviseEventSink` now propagate both Advise and temporary Release errors while preserving any returned subscription for cleanup.
+
+Regression coverage includes Close-vs-outstanding-lease, failed temporary Release followed by Close retry, and partial pending-queue drain failure followed by retry.
+
+Commits:
+
+- `33666c1` — retain failed temporary sink releases.
+- `f19d9a7` — propagate temporary release errors from STA/MTA Advise.
+- `456e2d2` — account for outstanding leases and make pending drain incremental.
+- `a803eef`, `4b673a2` — add retry and partial-drain regression tests.
+- `7fe5687` — clarify the release contract.
+
+Validation is not yet confirmed. The Windows-specific tests have been added but have not been executed locally; CI status must be checked separately.
