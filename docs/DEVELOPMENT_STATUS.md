@@ -22000,3 +22000,10 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - `RetryCleanup` then succeeds: two Unadvise attempts total; point, temporary container, and sink owner each released once; sink registry entry removed; retained owners cleared.
 - Commits: test `44b0c371cf94349570146f56fb5ceb060f955420`; imports `f5a2ba47896152989705abc876bd0255bc4910d0`.
 - This regression has been authored but not executed. No compile/test pass is claimed; Windows CI must provide actual job steps and logs.
+
+
+## Validation policy correction — 2026-12-11
+
+- The public fake-COM regression is authored, but its plan checkboxes remain open until the Windows test job actually executes and passes. This follows the project rule that unexecuted tests must not be counted as complete.
+- A source review caught and corrected a Go language issue in the test declaration: a struct literal cannot be declared with `const`; the outgoing IID is now a variable. Commit `77fe6f6113558356d0332c069690371cc97e931c`.
+- Actions Run #23008 ended with both jobs marked failure, but both jobs returned `steps=null` and `logs_url=null`; this is not evidence of a code-level test failure and does not establish a pass.
