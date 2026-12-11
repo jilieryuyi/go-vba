@@ -53,6 +53,7 @@ var (
 // COM interface acquisition, use, and release must occur inside Do callbacks
 // unless the interface is explicitly marshaled through COM.
 type NativeAutomationSTA struct {
+	closeMu sync.Mutex
 	mu sync.Mutex
 	queue []nativeAutomationApartmentTask
 	closed bool
@@ -147,21 +148,37 @@ func (apartment *NativeAutomationSTA) Close() error {
 		return ErrNativeAutomationApartmentCloseFromWorker
 	}
 
-	// Callback-scoped event arguments can retain COM references after a failed
-	// Release. Drain those leases on their owning STA before stopping its pump.
-	// If cleanup still fails, leave the apartment running so callers can retry.
-	if pendingNativeAutomationEventByRefCleanupCountForApartment(apartment) != 0 {
-		if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
-			return fmt.Errorf("close STA with pending event ByRef cleanup: %w", err)
-		}
-	}
+	apartment.closeMu.Lock()
+	defer apartment.closeMu.Unlock()
 
 	apartment.mu.Lock()
-	if !apartment.closed {
-		apartment.closed = true
-		_, _, _ = nativeSTAPostThreadMessage.Call(uintptr(apartment.threadID), nativeSTAWakeMessage, 0, 0)
+	if apartment.closed {
+		apartment.mu.Unlock()
+		<-apartment.done
+		return nil
 	}
+	// Make shutdown the final accepted task under the same lock that closes
+	// admission. The worker drains earlier tasks first, then retries retained
+	// callback-scoped COM leases on the owning STA. A failed retry reopens the
+	// apartment rather than exiting with native ownership stranded.
+	task := nativeAutomationApartmentTask{
+		run: func() error {
+			if err := retryNativeAutomationEventByRefCleanupOnSTA(apartment); err != nil {
+				return fmt.Errorf("close STA with pending event ByRef cleanup: %w", err)
+			}
+			return nil
+		},
+		done: make(chan error, 1),
+		shutdown: true,
+	}
+	apartment.queue = append(apartment.queue, task)
+	apartment.closed = true
+	_, _, _ = nativeSTAPostThreadMessage.Call(uintptr(apartment.threadID), nativeSTAWakeMessage, 0, 0)
 	apartment.mu.Unlock()
+
+	if err := <-task.done; err != nil {
+		return err
+	}
 	<-apartment.done
 	return nil
 }
@@ -202,11 +219,22 @@ func (apartment *NativeAutomationSTA) loop() {
 		closed := apartment.closed
 		apartment.mu.Unlock()
 		for _, task := range batch {
-			task.done <- runNativeAutomationApartmentTask(task.run)
+			err := runNativeAutomationApartmentTask(task.run)
+			task.done <- err
+			if task.shutdown && err != nil {
+				// A failed final cleanup is retryable. Reopen task admission
+				// before the worker decides whether it may leave the pump.
+				apartment.mu.Lock()
+				apartment.closed = false
+				apartment.mu.Unlock()
+			}
 		}
+		apartment.mu.Lock()
+		closed = apartment.closed
+		apartment.mu.Unlock()
 		if closed {
-			// Do cannot enqueue after closed; all previously accepted tasks
-			// were detached above, so shutdown can now leave the pump.
+			// Admission is closed and the final shutdown task has succeeded;
+			// every task accepted before it has already been drained.
 			return
 		}
 
