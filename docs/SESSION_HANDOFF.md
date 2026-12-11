@@ -1,9 +1,11 @@
 ## STA/MTA COM uninitialization panic parity — 2026-12-11
 
+- Detail: [STA/MTA COM teardown panic audit](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_APARTMENT_COM_UNINITIALIZE_PANIC.md).
+
 - Fixed STA `Close` to re-read `terminalErr` after worker termination, because deferred `CoUninitialize` may panic after the shutdown task has already returned nil.
 - Audited MTA: its `Close` already reads `terminalErr` after `done`; added a test seam and parity regression so this behavior remains covered.
 - Tests: `TestNativeAutomationSTACloseReportsCOMUninitializePanic`, `TestNativeAutomationMTACloseReportsCOMUninitializePanic`.
-- Commits: STA fix `58d5ce09fc638271f34f6b80e2d64354f5b9ba2b`; STA test `49419a694e1dd6c01e9c335d39a2a2b810fab4c8`; MTA seam `<MTA_SOURCE>`; MTA test `c96b0c86ee11133b49a11424bf83bdbb08c0dba3`.
+- Commits: STA fix `58d5ce09fc638271f34f6b80e2d64354f5b9ba2b`; STA test `49419a694e1dd6c01e9c335d39a2a2b810fab4c8`; MTA seam `c9b5bace809551d617b1534341f53c6c0dc321ba`; MTA test `c96b0c86ee11133b49a11424bf83bdbb08c0dba3`.
 - Not executed. Inspect the latest Actions run for runner assignment and logs; do not infer test success from workflow creation.
 - Next: audit the apartment worker panic boundary for any remaining teardown paths that can strand an accepted task or obscure a terminal error, then run Windows native tests plus Linux tests/race/vet and Windows cross-compilation.
 
