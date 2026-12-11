@@ -2404,3 +2404,21 @@ func TestNativeAutomationEventSinkCloseDrainsPendingReleasesIncrementally(t *tes
 	if err := sink.Close(); err != nil { t.Fatalf("second Close: %v", err) }
 	if nativeEventState(first) != nil { t.Fatal("second Close left native sink registered") }
 }
+
+
+func TestNativeAutomationEventSinkRejectsDuplicateTemporaryRelease(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer, err := sink.AddRefPointer()
+	if err != nil { t.Fatal(err) }
+	if err := sink.ReleasePointer(pointer); err != nil { t.Fatal(err) }
+	if err := sink.ReleasePointer(pointer); err == nil {
+		t.Fatal("duplicate ReleasePointer unexpectedly consumed another COM reference")
+	}
+	state := nativeEventState(pointer)
+	if state == nil || state.refs.Load() != 1 {
+		t.Fatalf("duplicate release changed COM refs; state=%v", state)
+	}
+	if err := sink.Close(); err != nil { t.Fatalf("Close: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("Close left native sink registered") }
+}
