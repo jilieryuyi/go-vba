@@ -2095,3 +2095,61 @@ func TestNativeAutomationEventUnsubscribeIsAtomicAgainstSTAClosure(t *testing.T)
 			point.closed, point.pointer, sink.Pointer(), pointReleaseCalls.Load())
 	}
 }
+
+
+// TestNativeAutomationEventSinkInvokeLeaseSurvivesConcurrentClose verifies that
+// an in-flight COM Invoke pins the sink independently of its connection-point
+// reference. Unadvise/Close may release the subscription's reference while the
+// callback is blocked, but the native object and Go handler state must remain
+// alive until Invoke has completed its callback and cleanup.
+func TestNativeAutomationEventSinkInvokeLeaseSurvivesConcurrentClose(t *testing.T) {
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		close(entered)
+		<-resume
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+	if pointer == 0 {
+		t.Fatal("new event sink has a NULL pointer")
+	}
+
+	invokeResult := make(chan uintptr, 1)
+	go func() {
+		nullIID := nativeCOMGUID{}
+		invokeResult <- nativeEventInvoke(pointer, 27, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0)
+	}()
+
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Invoke handler did not start")
+	}
+
+	if err := sink.Close(); err != nil {
+		close(resume)
+		t.Fatalf("close sink while Invoke is in flight: %v", err)
+	}
+	if state := nativeEventState(pointer); state == nil {
+		close(resume)
+		t.Fatal("in-flight Invoke did not retain the native sink state after Close")
+	}
+
+	close(resume)
+	select {
+	case hr := <-invokeResult:
+		if hr != nativeCOMSOK {
+			t.Fatalf("in-flight Invoke HRESULT=%#x, want S_OK", hr)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("in-flight Invoke did not finish after handler resumed")
+	}
+
+	if state := nativeEventState(pointer); state != nil {
+		t.Fatal("native sink state remained registered after the final Invoke lease was released")
+	}
+}
