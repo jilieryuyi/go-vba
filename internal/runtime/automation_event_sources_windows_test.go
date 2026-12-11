@@ -540,3 +540,148 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 		t.Fatalf("source Release calls=%d; want 1", sourceReleases)
 	}
 }
+
+
+func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start source STA: %v", err)
+	}
+	defer apartment.Close()
+
+	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
+	containerObject, containerPointer := newFakeNativeCOMObject(5)
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer func() {
+		goruntime.KeepAlive(sourceObject)
+		goruntime.KeepAlive(containerObject)
+		goruntime.KeepAlive(pointObject)
+	}()
+
+	outgoingIID := NativeAutomationInterfaceID{Data1: 0x12345678, Data2: 0x4321}
+	sourceReference, err := AdoptNativeAutomationDispatchReference(sourcePointer)
+	if err != nil {
+		t.Fatalf("adopt fake source IDispatch: %v", err)
+	}
+	eventSource, err := NewNativeAutomationEventSource(apartment, sourceReference, outgoingIID,
+		[]NativeAutomationEventMember{{Name: "Changed", DISPID: 17}})
+	if err != nil {
+		t.Fatalf("create event source: %v", err)
+	}
+
+	oldQuery, oldFind := nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall
+	oldAdvise, oldUnadvise := nativeCOMAdviseCall, nativeCOMUnadviseCall
+	oldRelease := nativeCOMReleaseCall
+	oldSinkRelease := nativeEventSinkOwnerReleaseCall
+	defer func() {
+		nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall = oldQuery, oldFind
+		nativeCOMAdviseCall, nativeCOMUnadviseCall = oldAdvise, oldUnadvise
+		nativeCOMReleaseCall = oldRelease
+		nativeEventSinkOwnerReleaseCall = oldSinkRelease
+	}()
+
+	var mu sync.Mutex
+	containerReleases, pointReleases, sourceReleases, sinkOwnerReleases := 0, 0, 0, 0
+	unadviseCalls, adviseCalls := 0, 0
+	var advisedSink uintptr
+	nativeCOMQueryInterfaceCall = func(function, pointer, iid, result uintptr) uintptr {
+		if pointer != sourcePointer {
+			t.Errorf("QueryInterface pointer=%#x; want source %#x", pointer, sourcePointer)
+		}
+		*(*uintptr)(unsafe.Pointer(result)) = containerPointer
+		return 0
+	}
+	nativeCOMFindConnectionPointCall = func(function, container, iid, result uintptr) uintptr {
+		if container != containerPointer {
+			t.Errorf("FindConnectionPoint container=%#x; want %#x", container, containerPointer)
+		}
+		*(*uintptr)(unsafe.Pointer(result)) = pointPointer
+		return 0
+	}
+	nativeCOMAdviseCall = func(function, point, sink, cookie uintptr) uintptr {
+		adviseCalls++
+		if point != pointPointer || sink == 0 {
+			t.Errorf("Advise point=%#x sink=%#x", point, sink)
+		}
+		advisedSink = sink
+		if nativeEventAddRef(sink) == 0 {
+			t.Error("fake COM Advise could not AddRef the event sink")
+		}
+		*(*uint32)(unsafe.Pointer(cookie)) = 92
+		return 0
+	}
+	nativeCOMUnadviseCall = func(function, point, cookie uintptr) uintptr {
+		unadviseCalls++
+		if point != pointPointer || cookie != 92 {
+			t.Errorf("Unadvise point=%#x cookie=%d; want point=%#x cookie=92", point, cookie, pointPointer)
+		}
+		if advisedSink == 0 || nativeEventRelease(advisedSink) == 0 {
+			t.Error("fake COM Unadvise could not release its event-sink reference")
+		}
+		return 0
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch pointer {
+		case containerPointer:
+			containerReleases++
+		case pointPointer:
+			pointReleases++
+		case sourcePointer:
+			sourceReleases++
+		default:
+			t.Errorf("unexpected native COM Release pointer=%#x", pointer)
+		}
+	}
+	nativeEventSinkOwnerReleaseCall = func(pointer uintptr) (uintptr, error) {
+		mu.Lock()
+		sinkOwnerReleases++
+		mu.Unlock()
+		return oldSinkRelease(pointer)
+	}
+
+	var callbackCalls atomic.Int32
+	unsubscribe, err := eventSource.SubscribeAutomationEvent("Changed", func(arguments []AutomationEventArgument) error {
+		if len(arguments) != 0 {
+			return fmt.Errorf("event argument count=%d; want 0", len(arguments))
+		}
+		callbackCalls.Add(1)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeAutomationEvent: %v", err)
+	}
+	if unsubscribe == nil {
+		t.Fatal("SubscribeAutomationEvent returned nil unsubscribe function")
+	}
+	if adviseCalls != 1 || advisedSink == 0 {
+		t.Fatalf("Advise calls=%d sink=%#x; want one live subscription", adviseCalls, advisedSink)
+	}
+
+	var nullIID nativeCOMGUID
+	params := nativeEventDISPPARAMS{}
+	if hr := nativeEventInvoke(advisedSink, 17, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
+		uintptr(unsafe.Pointer(&params)), 0, 0, 0); hr != nativeCOMSOK {
+		t.Fatalf("event Invoke HRESULT=%#x; want S_OK", hr)
+	}
+	if got := callbackCalls.Load(); got != 1 {
+		t.Fatalf("event callback calls=%d; want 1", got)
+	}
+
+	unsubscribe()
+	unsubscribe() // Successful teardown is idempotent.
+	if unadviseCalls != 1 || pointReleases != 1 || containerReleases != 1 || sinkOwnerReleases != 1 {
+		t.Fatalf("teardown counts Unadvise=%d point Release=%d container Release=%d sink owner Release=%d; want 1, 1, 1, 1",
+			unadviseCalls, pointReleases, containerReleases, sinkOwnerReleases)
+	}
+	if state := nativeEventState(advisedSink); state != nil {
+		t.Fatalf("event sink remained registered after unsubscribe: refs=%d", state.refs.Load())
+	}
+	if err := apartment.Do(func() error { return sourceReference.Close() }); err != nil {
+		t.Fatalf("release fake source IDispatch: %v", err)
+	}
+	if sourceReleases != 1 {
+		t.Fatalf("source Release calls=%d; want 1", sourceReleases)
+	}
+}
