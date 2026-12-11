@@ -7471,3 +7471,11 @@ Date: 2026-12-11
 - Not executed. Next: inspect event source/subscription ownership and add full Advise → Invoke → Unadvise → Close integration coverage; run the Windows test suite when a runner is available.
 
 - Read-back caught an incomplete first patch: STA wrapper migrated, MTA wrapper still used raw pointer API. Corrected MTA in `fab4e4f04f0778f435c1cdb5ab12e2867b077ab5`; subsequent source read-back confirms both wrapper call sites use leases.
+
+
+## 2026-12-11 — STA/MTA Advise lease-balance integration tests
+
+- Fixed malformed MTA local variable declaration in `5bd52cda227569bb429f4fe566d9d19dc02d8f8d` after source read-back.
+- Added shared test fixture plus STA and MTA public AdviseEventSink tests. They verify temporary AddRef lease is balanced after Advise, the connection point retains one reference, Unadvise releases it, and final sink/point teardown removes the native sink registry entry.
+- Test commit `434bebe3c43144c33791f54e2566253b43eed9ec`; addendum `6c585560b3acb7bc1f9fe906ac33332da06663c9`.
+- Not executed. Next: verify failure paths where Advise returns HRESULT failure after writing a cookie, including wrapper error propagation and cleanup ownership; run gofmt and Windows tests once an actual runner is available.
