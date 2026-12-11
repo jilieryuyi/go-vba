@@ -266,7 +266,11 @@ func (t *CleanupDependencyToken) Complete() bool {
 	// Use an explicit worklist rather than recursive DFS. Cleanup graphs are
 	// assembled from runtime-owned resources and can be much deeper than a
 	// typical call stack should be asked to traverse.
-	visited := make(map[uint64]struct{})
+	// Mark vertices when they are enqueued, not when popped. In a dense
+	// dependency graph a vertex can be reached through many predecessors;
+	// delayed marking would retain duplicate work items and inflate the
+	// traversal frontier from O(V) to O(E).
+	visited := map[uint64]struct{}{prerequisite.id: {}}
 	worklist := []uint64{prerequisite.id}
 	reachesDependent := false
 	for len(worklist) > 0 {
@@ -277,14 +281,12 @@ func (t *CleanupDependencyToken) Complete() bool {
 			reachesDependent = true
 			break
 		}
-		if _, ok := visited[id]; ok {
-			continue
-		}
-		visited[id] = struct{}{}
 		for next := range r.mustCompleteBefore[id] {
-			if _, seen := visited[next]; !seen {
-				worklist = append(worklist, next)
+			if _, seen := visited[next]; seen {
+				continue
 			}
+			visited[next] = struct{}{}
+			worklist = append(worklist, next)
 		}
 	}
 	if reachesDependent {
