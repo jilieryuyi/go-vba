@@ -319,3 +319,23 @@ func TestNativeAutomationCallbackPreservesPanicNil(t *testing.T) {
 		t.Fatalf("panicnil compatibility subprocess failed: %v\n%s", err, output)
 	}
 }
+
+func TestNativeAutomationMTACloseReportsCOMUninitializePanic(t *testing.T) {
+	originalUninitialize := nativeMTAUninitializeCOMCall
+	nativeMTAUninitializeCOMCall = func() {
+		panic("injected MTA CoUninitialize panic")
+	}
+	defer func() { nativeMTAUninitializeCOMCall = originalUninitialize }()
+
+	apartment, err := NewNativeAutomationMTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationMTAWorkerPanicked) {
+		t.Fatalf("Close after CoUninitialize panic=%v; want ErrNativeAutomationMTAWorkerPanicked", err)
+	}
+	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("Do after CoUninitialize panic=%v; want ErrNativeAutomationApartmentClosed", err)
+	}
+}
+
