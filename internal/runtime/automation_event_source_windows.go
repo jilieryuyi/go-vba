@@ -150,6 +150,17 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 	}
 	subscription, err := source.apartment.AdviseEventSink(point, sink)
 	if err != nil {
+		// Advise can fail after COM has nevertheless returned a live cookie.
+		// AdviseEventSink preserves that cookie in NativeAutomationAdviseError
+		// rather than returning a live subscription alongside the error. Recover
+		// it here so the setup rollback cannot release the connection point or
+		// sink while the failed-Advise registration is still active.
+		if subscription == nil {
+			var adviseErr *NativeAutomationAdviseError
+			if errors.As(err, &adviseErr) && adviseErr != nil {
+				subscription = adviseErr.Subscription
+			}
+		}
 		cleanupErr := rollbackNativeAutomationEventSubscription(source.apartment, subscription, point, sink)
 		if cleanupErr != nil {
 			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Subscription: subscription, Point: point, Sink: sink}
