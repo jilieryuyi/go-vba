@@ -22,7 +22,11 @@ jobs:
           go-version: "1.23.x"
           cache: true
 
+      # Keep validation stages independent: a formatting failure must not
+      # prevent unit, race, vet, or cross-compilation checks from executing.
       - name: Check formatting
+        id: formatting
+        continue-on-error: true
         shell: bash
         run: |
           gofmt -l . | tee gofmt.log
@@ -31,22 +35,29 @@ jobs:
             exit 1
           fi
       - name: Run tests with coverage
+        id: tests
+        continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
           go test -count=1 -coverprofile=coverage.out ./... 2>&1 | tee go-test.log
       - name: Run race detector
+        id: race
+        continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
           go test -race -count=1 ./... 2>&1 | tee go-race.log
       - name: Run vet
+        id: vet
+        continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
           go vet ./... 2>&1 | tee go-vet.log
-
       - name: Cross-compile Windows amd64 and arm64 test binaries
+        id: cross_compile
+        continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
@@ -63,6 +74,11 @@ jobs:
             echo "go.version=$(go version 2>&1 || true)"
             echo "git.status=$(git status --short 2>&1 || true)"
             echo "go.env=$(go env GOOS GOARCH GOVERSION 2>&1 || true)"
+            echo "formatting.outcome=${{ steps.formatting.outcome }}"
+            echo "tests.outcome=${{ steps.tests.outcome }}"
+            echo "race.outcome=${{ steps.race.outcome }}"
+            echo "vet.outcome=${{ steps.vet.outcome }}"
+            echo "cross_compile.outcome=${{ steps.cross_compile.outcome }}"
           } > runner-diagnostics.log
 
       - name: Upload CI diagnostics
@@ -82,6 +98,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Enforce complete validation result
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile.outcome }}"; do
+            if [ "$outcome" != "success" ]; then
+              echo "Validation stage failed: $outcome"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
   windows:
     name: Windows native Automation (Go 1.23)
     runs-on: windows-latest
@@ -94,6 +123,8 @@ jobs:
           go-version: "1.23.x"
           cache: true
       - name: Check formatting
+        id: formatting
+        continue-on-error: true
         shell: pwsh
         run: |
           gofmt -l . | Tee-Object -FilePath gofmt.log
@@ -103,11 +134,15 @@ jobs:
             exit 1
           }
       - name: Run tests with coverage
+        id: tests
+        continue-on-error: true
         shell: pwsh
         run: |
           go test -count=1 -coverprofile=coverage.out ./... 2>&1 | Tee-Object -FilePath go-test.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run vet
+        id: vet
+        continue-on-error: true
         shell: pwsh
         run: |
           go vet ./... 2>&1 | Tee-Object -FilePath go-vet.log
@@ -122,6 +157,9 @@ jobs:
             "go.version=$(go version 2>&1)"
             "git.status=$(git status --short 2>&1 | Out-String)"
             "go.env=$(go env GOOS GOARCH GOVERSION 2>&1 | Out-String)"
+            "formatting.outcome=${{ steps.formatting.outcome }}"
+            "tests.outcome=${{ steps.tests.outcome }}"
+            "vet.outcome=${{ steps.vet.outcome }}"
           ) | Set-Content -Path runner-diagnostics.log
 
       - name: Upload CI diagnostics
@@ -137,3 +175,17 @@ jobs:
             runner-diagnostics.log
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Enforce complete validation result
+        if: always()
+        shell: pwsh
+        run: |
+          $outcomes = @(
+            "${{ steps.formatting.outcome }}"
+            "${{ steps.tests.outcome }}"
+            "${{ steps.vet.outcome }}"
+          )
+          if ($outcomes | Where-Object { $_ -ne "success" }) {
+            Write-Error "One or more Windows validation stages failed: $($outcomes -join ', ')"
+            exit 1
+          }
