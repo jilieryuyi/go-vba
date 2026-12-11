@@ -646,6 +646,7 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	var callbackCalls atomic.Int32
 	var unsubscribe func()
 	var unsubscribeFromCallback atomic.Bool
+	var invokeLeasePreservedSink atomic.Bool
 	unsubscribe, err = eventSource.SubscribeAutomationEvent("Changed", func(arguments []AutomationEventArgument) error {
 		if len(arguments) != 1 {
 			return fmt.Errorf("event argument count=%d; want 1", len(arguments))
@@ -664,6 +665,13 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 		// still active. The Invoke lease must keep the sink alive until return.
 		unsubscribe()
 		unsubscribeFromCallback.Store(true)
+		// Unadvise and owner Close have completed, but the active Invoke must
+		// still own the final sink reference until this handler returns.
+		state := nativeEventState(advisedSink)
+		if state == nil || state.refs.Load() != 1 {
+			return fmt.Errorf("sink state after reentrant unsubscribe=%v; want one in-flight Invoke reference", state)
+		}
+		invokeLeasePreservedSink.Store(true)
 		return nil
 	})
 	if err != nil {
@@ -694,6 +702,9 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	}
 	if !unsubscribeFromCallback.Load() {
 		t.Fatal("event callback did not complete reentrant Unsubscribe")
+	}
+	if !invokeLeasePreservedSink.Load() {
+		t.Fatal("in-flight Invoke did not retain the sink after reentrant Unsubscribe")
 	}
 
 	unsubscribe()
