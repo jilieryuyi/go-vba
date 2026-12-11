@@ -287,3 +287,75 @@ func TestNativeAutomationSTAByRefCleanupAccountingIsApartmentScoped(t *testing.T
 		t.Fatal("cleanup references lost their owning STA")
 	}
 }
+
+
+func TestNativeAutomationSTACloseDrainsByRefCleanupCreatedByAcceptedTask(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending ByRef cleanup count=%d; want 0", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	taskDone := make(chan error, 1)
+	var releaseAttempts int
+	go func() {
+		taskDone <- apartment.Do(func() error {
+			close(entered)
+			<-release
+			scope := &AutomationResourceScope{}
+			if _, err := scope.Own(func() error {
+				releaseAttempts++
+				if releaseAttempts == 1 {
+					return errors.New("initial callback cleanup failure")
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+			reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+			reference.retainScope(scope)
+			if err := reference.close(); err == nil {
+				return errors.New("expected initial ByRef cleanup failure")
+			}
+			enqueueNativeAutomationEventByRefCleanup(reference)
+			return nil
+		})
+	}()
+	<-entered
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- apartment.Close() }()
+
+	// Wait until Close has closed admission and queued its terminal task.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		apartment.mu.Lock()
+		queued, closed := len(apartment.queue), apartment.closed
+		apartment.mu.Unlock()
+		if queued == 1 && closed {
+			break
+		}
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("STA shutdown task was not queued")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(release)
+	if err := <-taskDone; err != nil {
+		t.Fatalf("accepted task failed: %v", err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("Close did not drain cleanup created by accepted task: %v", err)
+	}
+	if releaseAttempts != 2 {
+		t.Fatalf("ByRef Release attempts=%d; want 2", releaseAttempts)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 0 {
+		t.Fatalf("closed STA retained pending cleanup count=%d; want 0", got)
+	}
+}
