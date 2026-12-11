@@ -7261,3 +7261,11 @@ Date: 2026-12-11
 - Commit: c63bc689419cbfd29247067776d6264d670f5491.
 - Not executed locally; do not claim test or race success.
 - Next: run focused lifecycle tests with -race and full Go 1.23 suite; continue concurrent cleanup ownership transfer audit.
+
+
+## 2026-12-11 — Environment concurrent Close
+
+- Added `TestEnvironmentConcurrentCloseRejectsSecondTeardownPass` in `environment_close_reentrant_release_test.go`.
+- The first Close is held inside an owned object's Close callback; a second Close must return `ErrEnvironmentClosing`; after release, the first completes and the callback count remains one.
+- Commit: 156bfa30e22c3c404af1c3d1c8b12645df3b6541.
+- No local execution. Run focused tests with `-race` and full Go 1.23 validation when CI can provide usable logs.
