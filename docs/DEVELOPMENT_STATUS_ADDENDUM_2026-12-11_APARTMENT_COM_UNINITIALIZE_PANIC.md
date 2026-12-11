@@ -34,3 +34,8 @@ No Windows native test, Linux test, race, vet, or cross-compilation pass is clai
 ## Next
 
 Audit the STA/MTA worker panic boundaries and shutdown ordering for remaining accepted-task completion or terminal-error visibility gaps. Keep global test-hook mutation non-parallel unless the hooks are converted to per-instance injection.
+
+## Follow-up CI evidence
+
+After the MTA seam and both apartment regressions were committed, Actions run #23198 (`48745841739`) was created for the documentation handoff commit. Both jobs failed in approximately one second with `runner_id=0`, empty `runner_name`, and `steps=[]`. This is runner-allocation evidence, not a Go compiler or test result. The same pattern recurs across runs #23189–#23198.
+
