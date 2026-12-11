@@ -10,6 +10,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 ## Recent development notes
 
+- [Context.Close final cleanup dependency gate (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_FINAL_GATE.md)
+
 - [Cleanup event sequence exhaustion boundary (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SEQUENCE_BOUNDARY.md)
 
 - [Cleanup event-history validation and ownership model (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_EVENT_VALIDATION.md)
