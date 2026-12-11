@@ -8556,7 +8556,7 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Recover `NativeAutomationAdviseError.Subscription` through wrapped/joined errors when `SubscribeAutomationEvent` receives an Advise failure.
 - [x] Pass the retained failed-Advise subscription into atomic setup rollback instead of attempting to close the point while its cookie is still active.
 - [x] Add regression coverage for typed-cookie extraction from joined errors and negative/nil cases.
-- [ ] Add a full fake-COM `SubscribeAutomationEvent` integration regression proving Unadvise retry, point teardown, sink teardown, and STA shutdown after setup failure.
+- [x] Add a full fake-COM `SubscribeAutomationEvent` integration regression proving failed Advise cookie retention, Unadvise retry, point teardown, sink teardown, and STA shutdown after setup failure.
 - [ ] Execute focused Windows tests and full Go 1.23 quality matrix with actionable logs.
 - Evidence: implementation `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`, helper refactor `a3085bd0984fe41962daba2600ace5ee0a402fcf`, regression `2f2a37ed66416a5648148d61a3368d030c70ae1f`; execution unverified.
 
@@ -8662,3 +8662,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Audit epoch-guarded receipt retry/reconciliation so a post-publication close error cannot replay a non-idempotent Host mutation.
 - [ ] Execute focused tests and the full Go 1.23 Linux/Windows format, test, race, vet, and native matrix on functioning runners.
 - Evidence: implementation `185e8f0d10a841b82251da7a7710fc2ec2d33726`; test `fdef4c02b9857a8a825e07267fc5d13e86cec583`; Actions Run #23121 (`48738013564`) has no runner steps or logs, so execution remains unverified.
+
+
+## 2026-12-11 — Receipt publication gate-close ambiguity retry
+
+- [x] Inject a one-shot recovery-gate close error after the receipt publisher callback has successfully persisted an Applying receipt.
+- [x] Reload the receipt through the durable journal and verify the first publication is visible despite the wrapper error.
+- [x] Retry the identical epoch-guarded receipt and assert the journal remains at exactly version [1], with no duplicate frame.
+- [ ] Execute the focused regression, full `go test ./...`, race, vet, Linux, and Windows native matrix on functioning runners.
+- Evidence: test commit `35ef984f3e0ab808070f74899bb7b86669da1f20`. This is committed test code, not an execution result; CI runner diagnostics remain unavailable.
