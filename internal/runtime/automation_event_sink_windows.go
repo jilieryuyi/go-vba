@@ -238,6 +238,7 @@ type NativeAutomationEventSink struct {
 	closed bool
 	closing bool
 	activeReleases int
+	outstandingReferences int
 	pendingReleases []uintptr
 	handler NativeAutomationEventHandler
 }
@@ -1488,6 +1489,7 @@ func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
 	defer sink.mu.Unlock()
 	if sink.closed || sink.closing || sink.pointer == 0 { return 0, errors.New("COM event sink is closed or closing") }
 	if nativeEventAddRef(sink.pointer) == 0 { return 0, errors.New("COM event sink AddRef failed") }
+	sink.outstandingReferences++
 	return sink.pointer, nil
 }
 
@@ -1510,6 +1512,9 @@ func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
 		sink.pendingReleases = append(sink.pendingReleases, pointer)
 	}
 	sink.activeReleases--
+	if sink.outstandingReferences > 0 {
+		sink.outstandingReferences--
+	}
 	sink.mu.Unlock()
 	runtime.KeepAlive(sink)
 	if releaseErr != nil {
@@ -1528,12 +1533,11 @@ func (sink *NativeAutomationEventSink) Close() error {
 		sink.mu.Unlock()
 		return errors.New("COM event sink Close is already in progress")
 	}
-	if sink.activeReleases != 0 {
+	if sink.activeReleases != 0 || sink.outstandingReferences != 0 {
 		sink.mu.Unlock()
-		return errors.New("COM event sink has temporary reference releases in progress")
+		return errors.New("COM event sink still has outstanding temporary references")
 	}
 	pointer := sink.pointer
-	pending := append([]uintptr(nil), sink.pendingReleases...)
 	if pointer == 0 {
 		sink.closed = true
 		sink.mu.Unlock()
@@ -1544,7 +1548,15 @@ func (sink *NativeAutomationEventSink) Close() error {
 
 	// Drain failed temporary-reference releases before dropping the initial
 	// owner reference. If any retry fails, keep the wrapper open and retryable.
-	for _, pendingPointer := range pending {
+	for {
+		sink.mu.Lock()
+		if len(sink.pendingReleases) == 0 {
+			sink.mu.Unlock()
+			break
+		}
+		pendingPointer := sink.pendingReleases[0]
+		sink.mu.Unlock()
+
 		if _, err := nativeEventSinkTemporaryReleaseCall(pendingPointer); err != nil {
 			sink.mu.Lock()
 			sink.closing = false
@@ -1552,10 +1564,12 @@ func (sink *NativeAutomationEventSink) Close() error {
 			runtime.KeepAlive(sink)
 			return fmt.Errorf("retry temporary COM event sink reference release: %w", err)
 		}
-	}
-	if len(pending) != 0 {
+		// Remove only the reference whose Release just succeeded. If a later
+		// release fails, already-released entries must not be decremented twice.
 		sink.mu.Lock()
-		sink.pendingReleases = nil
+		if len(sink.pendingReleases) != 0 {
+			sink.pendingReleases = sink.pendingReleases[1:]
+		}
 		sink.mu.Unlock()
 	}
 
