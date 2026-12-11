@@ -1,3 +1,14 @@
+## WithEvents registry lock correction — 2026-12-11
+
+- Found `finishDisposeUnderGuard` reading `withEventsUnsubs` under `eventMu`, while registry transfer/publication in `detachWithEvents` is protected by `withEventsMu`.
+- Updated the disposal snapshot to use `withEventsMu` and then separately use `eventMu` for callback/listener state, preserving the existing lock order.
+- Added `TestClassInstanceDisposeSynchronizesPendingWithEventsRegistryRead`, stressing concurrent detach requests and disposal snapshots; it should be run under `-race`.
+- Commits: `01a974055d85c6ef1d93b010543ab56538543a48`, `8bb0cdfcccd040c568dfae3486a255a45356de05`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WITHEVENTS_REGISTRY_LOCK.md`.
+- Validation remains pending because prior Actions jobs had no runner step records.
+- Next: inspect latest workflow jobs; run focused `-race` tests when runner is available; audit all WithEvents registry access and lock order.
+
+---
+
 ## Gate Class teardown on Context event detachment — 2026-12-11
 
 - Added `TestContextCloseDefersClassTerminationUntilEventDetachRetry` in `internal/interpreter/context_event_callback_admission_test.go`.
