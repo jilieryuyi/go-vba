@@ -8,7 +8,7 @@ The public Host transaction bridge already counted active operations so that Clo
 
 In `host_argument.go`:
 
-- Added an operation mutex covering each admitted operation from entry through callback-snapshot cleanup.
+- Added a context-aware operation gate covering each admitted operation from entry through callback-snapshot cleanup. A caller canceled while queued behind another Host callback exits promptly and releases its active-operation accounting.
 - Re-check transaction state after acquiring the mutex. This is essential: an operation may have passed the initial admission check while waiting behind a Commit or Rollback.
 - Successful Commit and Rollback are terminal.
 - Every Commit attempt is terminal, including a definite Commit error: further reads, writes, repeated Commit, and Rollback are rejected. This follows the public Host transaction contract; Commit must not be automatically retried or rolled back.
@@ -26,6 +26,7 @@ In `host_argument_transaction_lifecycle_test.go`:
   - verifies Commit does not enter until Stage returns;
   - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
 - `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
+- `TestPublicHostTransactionCanceledWaiterLeavesOperationQueue`: blocks one Host callback, cancels a second operation while it waits for the gate, and verifies the waiter exits with `context.Canceled` without preventing Close.
 - `TestPublicHostTransactionCommitFailureIsTerminal`
   - verifies a definite Commit failure is terminal and Rollback is rejected;
   - verifies staging and repeated Commit are rejected;
