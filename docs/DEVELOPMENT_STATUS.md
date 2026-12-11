@@ -22080,3 +22080,7 @@ Production directory-entry sync now uses a directory handle opened and verified 
 ## 2026-12-11 Recovery Lease gate-close failure handling
 
 Release now propagates operation-gate file close errors. If the marker was already removed and synced but closing the gate fails, the lease remains retryable rather than reporting a completed release. Regression tests cover close-error propagation and retry behavior. Code is committed; tests remain unverified pending actionable runner logs.
+
+## 2026-12-11 Acquire gate-close rollback
+
+Acquire now propagates operation-gate close failures and attempts to release a lease that was already published before returning an error. A regression test covers marker rollback and subsequent reacquisition. Code is committed; execution remains unverified.
