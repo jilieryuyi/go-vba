@@ -22179,3 +22179,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - It also verifies new `Do` submissions are rejected after successful shutdown.
 - Commit: `b3eb3247d5c29190d5281d715b18ad80a82678fc`.
 - Validation remains pending: this Windows/amd64 test has not been executed on a functioning Windows runner. Do not count it as passed.
+
+
+## STA message-pump terminal error propagation — 2026-12-11
+
+- Added `ErrNativeAutomationSTAMessagePumpFailed` and retained `NativeAutomationSTA.terminalErr` when `MsgWaitForMultipleObjectsEx` returns `WAIT_FAILED`.
+- Unexpected `WM_QUIT` is retained as `ErrNativeAutomationApartmentClosed` rather than being silently treated as a normal Close.
+- `Close()` now waits for an already-terminated worker and returns its retained terminal error; a normally completed shutdown still returns nil.
+- Added injectable `nativeSTAMsgWaitCall` and `TestNativeAutomationSTACloseReturnsMessagePumpTerminalError`, covering worker termination, Close error propagation, and rejection of subsequent work.
+- Commits: `09da0af91d1d0266da30c551adff1622021e5878`, `8f371102ee78c3c0775f3cbd2e3ced3d3826eaf7`.
+- Validation: not executed; this Windows amd64 code requires a functioning Windows runner. Keep this change unverified until the test actually runs.
