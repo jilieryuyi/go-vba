@@ -21546,3 +21546,8 @@ Added a channel-coordinated regression holding one Close inside a Host lease cal
 # Concurrent Environment.Close regression (2026-12-11)
 
 Added a deterministic two-caller test holding the first Environment.Close inside an owned object's Close callback. A competing Close must return ErrEnvironmentClosing; the first pass then completes, invokes the callback exactly once, and leaves the Environment in its completed state. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CONCURRENT_CLOSE.md. Commit: 156bfa3. Not executed locally.
+
+
+# Environment concurrent Close direct-release regression (2026-12-11)
+
+Added `TestEnvironmentConcurrentCloseRejectsSecondTeardownPass` to cover the ordinary owned-object `Close` callback, complementing the existing in-flight clone-rollback concurrency regression. The competing caller must receive `ErrEnvironmentClosing`; the callback executes exactly once. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CONCURRENT_CLOSE.md. Commit: 156bfa3. Not executed locally.
