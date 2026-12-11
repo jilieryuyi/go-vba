@@ -21519,3 +21519,10 @@ Added `internal/interpreter/cleanup_dependency_ownership_race_test.go` with two 
 Commits: `a22108757137dee6684c32f4c61fe8f64b2c61e6` (test), `b9fb21d91619a99afb1cdc071557f54cf82c662e` (addendum), `4f885fc3840c9bb738187e8ee98c90e2ad589212` (README index).
 
 Validation: not executed locally. No passing test, race, vet, or formatting result is claimed. The latest CI result must be inspected for runner allocation and actual test steps.
+
+
+# Cleanup event-history validation and ownership model (2026-12-11)
+
+CleanupDependencyRegistry.Validate now checks bounded event history length, nonzero strictly increasing sequence numbers, sequence upper bounds, and premature exhaustion flags. Added corruption and rolling-window tests. Extended the deterministic owner reference model with registration, transfer, stale-owner rejection, and completion operations (4,000 steps), checking owner counts and registry invariants after each operation. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_EVENT_VALIDATION.md.
+
+Commits: ed7fd42, 631bd4c, 3c7dde7, ce00998, 7f37224, a2d3508. Validation has not been executed locally; no passing result is claimed.
