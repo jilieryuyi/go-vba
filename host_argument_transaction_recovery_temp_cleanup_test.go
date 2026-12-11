@@ -43,3 +43,21 @@ func TestRecoveryTempCleanupRejectsSymlinkAndReplacementRoot(t *testing.T) {
 	got, err := os.ReadFile(outside)
 	if err != nil || string(got) != "untouched" { t.Fatalf("outside target changed: %q err=%v", got, err) }
 }
+
+func TestRecoveryTempCleanupIgnoresEmptyPrefix(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan := filepath.Join(root, ".recovery-lease-key-dead.tmp")
+	if err := os.WriteFile(orphan, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupRecoveryTempsAtRoot(root, identity, []string{""}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(orphan); err != nil || string(got) != "keep" {
+		t.Fatalf("empty prefix unexpectedly removed temp: %q err=%v", got, err)
+	}
+}
