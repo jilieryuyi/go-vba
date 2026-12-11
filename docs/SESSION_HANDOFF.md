@@ -1,3 +1,10 @@
+## Event ownership edge-case coverage — 2026-12-11
+
+- Added UDT-field nested object ownership coverage and a panic + failed-Release regression proving the failed callback-scoped Variant remains queued for Context.Close retry.
+- Test commit: `3aabb468cd0a377dc260593cebc560f64a491396`.
+- Latest workflow run `48703367255` (#22719) failed both jobs with empty step lists; no Go command execution is evidenced. Keep all validation unverified.
+- Next: run focused tests and the full quality matrix as soon as a working runner/local Go environment is available; then audit AutomationEventSource DispatchReference borrows and apartment-bound lifetime.
+
 ## External Event object-argument ownership — 2026-12-11
 
 - Implemented owner-aware cloning in `EvaluationContext.SubscribeEvent`: object-valued event arguments, including nested array/UDT leaves, are retained against `c.Variables`' Environment owner token rather than copied as borrowed `Variant.Clone()` values.
