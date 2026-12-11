@@ -21890,3 +21890,11 @@ Added `TestEnvironmentConcurrentCloseRejectsSecondTeardownPass` to cover the ord
 ## 2026-12-11 — Actions runner startup blocker
 
 Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, runner_name empty, steps=[], no logs, no artifacts; attempts 1 and 2 both show the same pattern. This is a runner/job startup or service-provisioning failure, not evidence of a Go test result. The workflow is active and points to `.github/workflows/ci.yml`. Go tests, race checks, vet, and Windows native tests remain unverified until GitHub assigns a runner and provides step results. See [CI validation isolation addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
+
+
+## Foreign COM event sink lease ownership regression — 2026-12-11
+
+- Added `TestNativeAutomationEventSinkRejectsForeignTemporaryRelease`: a temporary AddRef pointer from one native event sink is rejected by another sink without changing the owning sink's native reference count or outstanding lease count.
+- The test then balances both sinks and verifies native registry cleanup.
+- Commits: `b80d4768c63fd1fff3ba09d49de6c50bdfe665e6` (test), `77f7a8e34eef41cc7066eb30640e149c09051747` (addendum), `2c2988416f7195a7b379f1a1e3857a839a293226` (README index).
+- Validation is pending. Latest Actions run #22933 has both jobs failing before runner assignment (`runner_id=0`, `steps=[]`); no source test result is available. Do not claim formatting, compilation, or tests passed.
