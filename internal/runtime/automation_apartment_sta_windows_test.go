@@ -680,3 +680,23 @@ func TestNativeAutomationSTACloseRefusesWhileNativeEventCallbackLeaseIsActive(t 
 		t.Fatalf("Close after callback lease ended: %v", err)
 	}
 }
+
+func TestNativeAutomationSTACloseReportsCOMUninitializePanic(t *testing.T) {
+	originalUninitialize := nativeSTAUninitializeCOMCall
+	nativeSTAUninitializeCOMCall = func() {
+		panic("injected CoUninitialize panic")
+	}
+	defer func() { nativeSTAUninitializeCOMCall = originalUninitialize }()
+
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationSTAWorkerPanicked) {
+		t.Fatalf("Close after CoUninitialize panic=%v; want ErrNativeAutomationSTAWorkerPanicked", err)
+	}
+	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("Do after CoUninitialize panic=%v; want ErrNativeAutomationApartmentClosed", err)
+	}
+}
+
