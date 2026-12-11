@@ -683,10 +683,10 @@ func TestPublicHostTransactionArrayCallbacksRejectReentry(t *testing.T) {
 
 	stageFixture := &reentrantArrayLifecycleTransaction{transactionLifecycleFixture: &transactionLifecycleFixture{}}
 	stageFixture.stageArray = func(ctx context.Context, value Value, hostMetadata HostArrayArgumentMetadata) error {
-		return adapter.StageArray(ctx, location, runtime.Variant(value.inner), hostMetadata.toRuntime())
+		return adapter.StageArray(ctx, location, value.inner, hostMetadata.toRuntime())
 	}
 	adapter = &publicHostArgumentTransactionAdapter{transaction: stageFixture}
-	err = adapter.StageArray(context.Background(), location, runtime.Variant(arrayVariant), metadata.toRuntime())
+	err = adapter.StageArray(context.Background(), location, arrayVariant, metadata.toRuntime())
 	if !errors.Is(err, ErrHostArgumentTransactionReentrant) { t.Fatalf("StageArray reentry error = %v", err) }
 	if err := adapter.Close(); err != nil { t.Fatalf("Close after StageArray reentry: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatalf("close test array: %v", err) }
