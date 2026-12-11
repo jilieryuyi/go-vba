@@ -168,3 +168,60 @@ func TestNativeAutomationSTAWithResourceScopePreservesTypedPanicAndClosesScope(t
 		t.Fatalf("STA executor did not continue after scoped panic: %v", err)
 	}
 }
+
+
+func TestNativeAutomationSTACloseKeepsApartmentAliveUntilByRefCleanupSucceeds(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending ByRef cleanup count=%d; want 0", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var attempts int
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("injected COM Release failure")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+	reference.retainScope(scope)
+	if err := reference.close(); err == nil {
+		t.Fatal("initial ByRef cleanup should fail")
+	}
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 1 {
+		t.Fatalf("pending cleanup count for owning STA=%d; want 1", got)
+	}
+
+	// The first shutdown attempt retries the retained release. It must refuse
+	// to stop the message pump while the native owner is still outstanding.
+	if err := apartment.Close(); err == nil {
+		t.Fatal("Close succeeded while the retained COM Release still failed")
+	}
+	if err := apartment.Do(func() error { return nil }); err != nil {
+		t.Fatalf("STA stopped after retryable cleanup failure: %v", err)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 1 {
+		t.Fatalf("failed shutdown lost retained cleanup; pending=%d", got)
+	}
+
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("Close after cleanup became retryable: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("COM Release attempts=%d; want 2", attempts)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 0 {
+		t.Fatalf("closed STA still owns pending cleanup=%d", got)
+	}
+	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("Do after successful Close=%v; want apartment closed", err)
+	}
+}
