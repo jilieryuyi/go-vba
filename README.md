@@ -1,3 +1,4 @@
+- [Unsubscribe reentry during an in-flight STA Invoke (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_INFLIGHT_INVOKE.md)
 - [Event unsubscribe cleanup-panic retry regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_PANIC_RETRY.md)
 - [Native event-source cleanup retry serialization (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_CLEANUP_RETRY_CONCURRENCY.md)
 - [Event unsubscribe ByRef cleanup retry (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md)
