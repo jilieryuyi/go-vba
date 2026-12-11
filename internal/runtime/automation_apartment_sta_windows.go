@@ -67,7 +67,8 @@ var (
 		hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2)
 		return hr, callErr
 	}
-	nativeSTABeforeTaskRunCall = func() {}
+	nativeSTABeforeTaskRunCall = func() {},
+	nativeSTAUninitializeCOMCall = func() { nativeCOMCoUninitialize.Call() }
 )
 
 // NativeAutomationSTA owns a dedicated STA thread with a Windows message pump.
@@ -259,7 +260,13 @@ func (apartment *NativeAutomationSTA) Close() error {
 		return err
 	}
 	<-apartment.done
-	return nil
+	// The worker may fail during deferred COM teardown after the shutdown
+	// task has already reported success. Observe the terminal worker result
+	// only after done closes so teardown panics cannot be reported as success.
+	apartment.mu.Lock()
+	terminalErr := apartment.terminalErr
+	apartment.mu.Unlock()
+	return terminalErr
 }
 
 func (apartment *NativeAutomationSTA) currentThread() bool {
@@ -316,7 +323,7 @@ func (apartment *NativeAutomationSTA) loop() {
 		workerCompleted = true
 		return
 	}
-	defer nativeCOMCoUninitialize.Call()
+	defer nativeSTAUninitializeCOMCall()
 
 	// Force creation of this thread's message queue before publishing readiness.
 	var msg nativeSTAMessage
