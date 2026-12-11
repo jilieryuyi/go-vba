@@ -162,14 +162,18 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 	return nil
 }
 
-func (tx *conformanceTransaction) Rollback(context.Context) error {
-	tx.store.mu.Lock()
-	defer tx.store.mu.Unlock()
-	tx.store.rollbackCalls++
+func (tx *conformanceTransaction) discardStaged() {
 	tx.staged = make(map[string]govba.Value)
 	tx.stagedArrays = make(map[string]govba.Value)
 	tx.stagedMetadata = make(map[string]govba.HostArrayArgumentMetadata)
 	tx.stagedShape = make(map[string]uint8)
+}
+
+func (tx *conformanceTransaction) Rollback(context.Context) error {
+	tx.store.mu.Lock()
+	defer tx.store.mu.Unlock()
+	tx.store.rollbackCalls++
+	tx.discardStaged()
 	tx.closed = true
 	if tx.store.rollbackPanic != nil { panic(tx.store.rollbackPanic) }
 	return tx.store.rollbackErr
@@ -179,6 +183,7 @@ func (tx *conformanceTransaction) Close() error {
 	tx.store.mu.Lock()
 	defer tx.store.mu.Unlock()
 	tx.store.closeCalls++
+	tx.discardStaged()
 	tx.closed = true
 	if tx.store.closePanic != nil { panic(tx.store.closePanic) }
 	return tx.store.closeErr
@@ -2032,5 +2037,36 @@ func TestExternalConformanceRollbackDiscardsScalarArrayAndMetadataStages(t *test
 	defer store.mu.Unlock()
 	if len(store.values) != 0 || len(store.arrayValues) != 0 || len(store.arrayMetadata) != 0 {
 		t.Fatalf("Rollback published staged state: scalar=%d arrays=%d metadata=%d", len(store.values), len(store.arrayValues), len(store.arrayMetadata))
+	}
+}
+
+
+func TestExternalConformanceCloseDiscardsUncommittedStaging(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds}
+	store := &conformanceStore{
+		values: map[string]govba.Value{}, versions: map[string]uint64{},
+		arrayValues: map[string]govba.Value{}, arrayMetadata: map[string]govba.HostArrayArgumentMetadata{},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	locationScalar, err := govba.NewHostArgumentLocation("doc:close:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	locationArray, err := govba.NewHostArgumentLocation("doc:close:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	transaction, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{locationScalar, locationArray})
+	if err != nil { t.Fatal(err) }
+	if err := transaction.Stage(context.Background(), locationScalar, govba.Long(7)); err != nil { t.Fatal(err) }
+	if err := transaction.(govba.HostArgumentArrayTransaction).StageArray(context.Background(), locationArray, arrayValue, metadata); err != nil { t.Fatal(err) }
+	if err := transaction.Close(); err != nil { t.Fatal(err) }
+	staged := transaction.(*conformanceTransaction)
+	if len(staged.staged) != 0 || len(staged.stagedArrays) != 0 || len(staged.stagedMetadata) != 0 || len(staged.stagedShape) != 0 {
+		t.Fatalf("Close retained uncommitted state: scalar=%d arrays=%d metadata=%d shapes=%d", len(staged.staged), len(staged.stagedArrays), len(staged.stagedMetadata), len(staged.stagedShape))
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if len(store.values) != 0 || len(store.arrayValues) != 0 || len(store.arrayMetadata) != 0 {
+		t.Fatalf("Close published staged state: scalar=%d arrays=%d metadata=%d", len(store.values), len(store.arrayValues), len(store.arrayMetadata))
 	}
 }
