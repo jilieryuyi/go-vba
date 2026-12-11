@@ -1,5 +1,15 @@
 ## Cleanup diagnostic test ownership follow-up — 2026-12-11
 
+- Added explicit successful `EvaluationContext.Close()` assertions to four cleanup diagnostic tests covering tracked/shared Static aliases, foreign-registry token identity, completed tokens, and lexical-parent chains.
+- The foreign-token test closes the actual token-owning context, removes the test-only foreign alias, and then closes the observing context; ownership is not transferred between registries.
+- See [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md).
+- Code commits: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`, `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23`; documentation correction: `6a3758bd0df597ca244df8d56350b15f53f1f28d`.
+- The latest pre-change workflow #23280 (`48753481272`) failed before runner assignment on both Linux and Windows (`steps: null`); the expanded test changes remain unverified until a runner executes them.
+
+---
+
+## Cleanup diagnostic test ownership follow-up — 2026-12-11
+
 - Added explicit successful `EvaluationContext.Close()` assertions to three cleanup diagnostic tests that create tracked/shared Static or Environment-parent state.
 - The tests now check cleanup completion as part of their own contract; see [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md).
 - Code commit: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`; addendum commit: `cfc7287012db5768ce9e8501bcf09a609ae33b15`.
