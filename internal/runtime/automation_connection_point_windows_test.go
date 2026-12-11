@@ -969,3 +969,84 @@ func TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke(t *testi
 		t.Fatalf("sink pointer=%#x after unsubscribe; want 0", sink.Pointer())
 	}
 }
+
+
+func TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure(t *testing.T) {
+	tests := []struct {
+		name string
+		handler func() error
+	}{
+		{name: "handler error", handler: func() error { return errors.New("simulated event handler failure") }},
+		{name: "handler panic", handler: func() error { panic("simulated event handler panic") }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			pointObject, pointPointer := newFakeNativeCOMObject(7)
+			defer runtime.KeepAlive(pointObject)
+			entered := make(chan struct{})
+			resume := make(chan struct{})
+			var releaseOnce sync.Once
+			defer releaseOnce.Do(func() { close(resume) })
+
+			sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+				close(entered)
+				<-resume
+				return tc.handler()
+			})
+			if err != nil { t.Fatal(err) }
+			pointer := sink.Pointer()
+			defer sink.Close()
+
+			originalAdvise, originalUnadvise, originalRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+			defer func() {
+				nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall = originalAdvise, originalUnadvise, originalRelease
+			}()
+			nativeCOMAdviseCall = func(function, connectionPoint, sinkPointer, cookieOut uintptr) uintptr {
+				if connectionPoint != pointPointer || sinkPointer != pointer { t.Errorf("Advise point=%#x sink=%#x", connectionPoint, sinkPointer) }
+				*(*uint32)(unsafe.Pointer(cookieOut)) = 67
+				if nativeEventAddRef(sinkPointer) == 0 { t.Error("failed to retain sink for fake connection point") }
+				return 0
+			}
+			nativeCOMUnadviseCall = func(function, connectionPoint, cookie uintptr) uintptr {
+				if connectionPoint != pointPointer || cookie != 67 { t.Errorf("Unadvise point=%#x cookie=%d", connectionPoint, cookie) }
+				nativeEventRelease(pointer)
+				return 0
+			}
+			nativeCOMReleaseCall = func(function, releasedPointer uintptr) {
+				if releasedPointer != pointPointer { t.Errorf("unexpected connection point Release %#x", releasedPointer) }
+			}
+
+			point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+			subscription, err := point.Advise(pointer)
+			if err != nil { t.Fatal(err) }
+			invokeDone := make(chan uintptr, 1)
+			go func() {
+				nullIID := nativeCOMGUID{}
+				invokeDone <- nativeEventInvoke(pointer, 73, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0)
+			}()
+			select {
+			case <-entered:
+			case <-time.After(2 * time.Second): t.Fatal("event handler did not start")
+			}
+
+			if err := subscription.Unadvise(); err != nil { t.Fatalf("Unadvise during in-flight handler: %v", err) }
+			if err := sink.Close(); err != nil { t.Fatalf("close sink owner during in-flight handler: %v", err) }
+			state := nativeEventState(pointer)
+			if state == nil || state.refs.Load() != 1 {
+				if state == nil { t.Fatal("in-flight Invoke lease was lost before handler failure") }
+				t.Fatalf("references before handler failure=%d; want exactly one Invoke lease", state.refs.Load())
+			}
+
+			releaseOnce.Do(func() { close(resume) })
+			select {
+			case hr := <-invokeDone:
+				if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x; want E_FAIL for %s", hr, tc.name) }
+			case <-time.After(2 * time.Second): t.Fatal("Invoke did not unwind after handler failure")
+			}
+			if state := nativeEventState(pointer); state != nil {
+				t.Fatalf("sink remained registered after %s unwound: refs=%d", tc.name, state.refs.Load())
+			}
+			if err := point.Close(); err != nil { t.Fatalf("close connection point: %v", err) }
+		})
+	}
+}
