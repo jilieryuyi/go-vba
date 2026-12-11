@@ -26,10 +26,11 @@ The COM connection-point vtable and resource Release are controlled test seams. 
 - Teardown helper and production closure refactor: `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`.
 - Retry/ownership regression: `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`.
 - Ensure fixture teardown on assertion failure: `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`.
+- Normalize test imports: `3e7b2acc1aa2f686edaa61e86ed2615e9cc09fed`.
 
 ## Validation
 
-No Actions workflow run or commit status is visible for the latest test commit at inspection time. No local Windows Go execution is available in this environment. The new test is committed but **unexecuted and unverified**; no pass is claimed.
+Actions run #22823 (`48710975466`) was triggered for the regression commit; both Go and Windows jobs completed as failures with empty step arrays and no downloadable job logs. The Linux job was retried; the run's latest attempt again reports both jobs failed with empty steps and no logs. The workflow contains runner-diagnostic and artifact-upload steps, but neither appears in the returned job data and no artifacts were produced. This points to failure before workflow steps are exposed; the precise infrastructure cause is unknown. No local Windows Go execution is available. The new test is committed but **unexecuted and unverified**; no pass is claimed.
 
 ## Next
 
