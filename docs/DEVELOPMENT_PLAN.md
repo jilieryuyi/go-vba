@@ -5,7 +5,7 @@
 - [x] Verify final sink registry removal after callback completion and STA thread affinity for Advise/Unadvise/point Release.
 - [ ] Exercise failed ByRef cleanup retained across Unadvise and connection-point teardown; verify retry remains bound to the owning STA.
 - [ ] Execute the focused Windows regression and the full Go 1.23 format/test/race/vet/native matrix with actionable job logs.
-- Evidence: commits `0940dbf79bbd24420a61b9b77c0228337ac50563`, `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`, and `921cf07fc9b598b1d242b8985fa21443908257f6`; Actions run #22802 (`48709493171`) and its failed-job rerun both failed with `steps: null` and no logs; execution is unverified. See [real STA lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_EVENT_CALLBACK_LIFECYCLE.md). The connection-point/IDispatch calls use test seams; no external Office server is involved. Validation is pending.
+- Evidence: commits `0940dbf79bbd24420a61b9b77c0228337ac50563`, `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`, `921cf07fc9b598b1d242b8985fa21443908257f6`, and `96c7accb5899d52a10f82d9522cd83c1e9735fa6`; Actions runs #22802 (`48709493171`) and #22811 (`48709849666`) failed both jobs with `steps: null` and no logs; execution is unverified. See [real STA lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_EVENT_CALLBACK_LIFECYCLE.md). The connection-point/IDispatch calls use test seams; no external Office server is involved. Validation is pending.
 
 ## 2026-12-11 — Real STA ByRef cleanup retry
 
