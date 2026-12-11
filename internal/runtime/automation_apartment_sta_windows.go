@@ -60,6 +60,7 @@ type NativeAutomationSTA struct {
 	ready chan error
 	done chan struct{}
 	threadID uint32
+	activeEventCallbacks int
 }
 
 // NewNativeAutomationSTA starts a locked OS thread, initializes COM as STA,
@@ -102,6 +103,35 @@ func (apartment *NativeAutomationSTA) Do(fn func() error) error {
 	}
 	apartment.mu.Unlock()
 	return <-task.done
+}
+
+// beginEventCallback admits a native Invoke callback into this apartment's
+// shutdown accounting. It shares the admission lock with Close so shutdown
+// cannot miss a callback that has started but has not yet submitted its Do task.
+func (apartment *NativeAutomationSTA) beginEventCallback() bool {
+	if apartment == nil {
+		return false
+	}
+	apartment.mu.Lock()
+	defer apartment.mu.Unlock()
+	if apartment.closed {
+		return false
+	}
+	apartment.activeEventCallbacks++
+	return true
+}
+
+// endEventCallback releases the native Invoke lease after argument cleanup has
+// completed, including any failed-Release enqueue operation.
+func (apartment *NativeAutomationSTA) endEventCallback() {
+	if apartment == nil {
+		return
+	}
+	apartment.mu.Lock()
+	if apartment.activeEventCallbacks > 0 {
+		apartment.activeEventCallbacks--
+	}
+	apartment.mu.Unlock()
 }
 
 // WithResourceScope binds all registered cleanup to this STA callback.
@@ -163,6 +193,12 @@ func (apartment *NativeAutomationSTA) Close() error {
 	// apartment rather than exiting with native ownership stranded.
 	task := nativeAutomationApartmentTask{
 		run: func() error {
+			apartment.mu.Lock()
+			activeCallbacks := apartment.activeEventCallbacks
+			apartment.mu.Unlock()
+			if activeCallbacks != 0 {
+				return fmt.Errorf("close STA with %d active COM event callbacks", activeCallbacks)
+			}
 			if err := retryNativeAutomationEventByRefCleanupOnSTA(apartment); err != nil {
 				return fmt.Errorf("close STA with pending event ByRef cleanup: %w", err)
 			}
