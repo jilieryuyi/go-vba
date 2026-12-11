@@ -7427,3 +7427,13 @@ Date: 2026-12-11
 - Commits: `0940dbf79bbd24420a61b9b77c0228337ac50563`, `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`, `921cf07fc9b598b1d242b8985fa21443908257f6` (callback failure reporting), `96c7accb5899d52a10f82d9522cd83c1e9735fa6` (production STA dispatch helper), and `0fa43b4e84e4bce2e0fecc4e86c4482e0d0ff4b9` (synchronized sink apartment binding).
 - Validation: Actions runs #22802 (`48709493171`) and #22811 (`48709849666`) failed with `steps: null` and no logs; no runner execution is evidenced. Previous run #22792 (`48708439205`) failed both Go 1.23 jobs with `steps: null` and no logs. The test is committed but unexecuted; no pass is claimed.
 - Next: test ByRef cleanup failure retained across Unadvise/connection-point teardown and owning-STA retry; restore actionable Windows CI logs, then run focused and full format/test/race/vet/native matrix.
+
+
+## 2026-12-11 — Event unsubscribe retains owners across ByRef cleanup retry
+
+- Extracted `closeNativeAutomationEventSubscription` and changed the production unsubscribe closure to use it. Ordering is Unadvise → retry ByRef cleanup → close connection point → close sink. Failures stop teardown and leave remaining owners alive for retry.
+- Added `TestNativeAutomationEventUnsubscribeRetainsOwnersUntilByRefCleanupRetry`: real STA, injected first cleanup failure, verify Unadvise only once, point/sink retained after failure, second call drains cleanup and destroys owners, thread affinity and empty queue. Fixture defers cleanup on assertion failure.
+- Connection-point vtable and Release use test seams; no Office server integration. Test has not been executed.
+- Commits: `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`, `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`, `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`.
+- No workflow run/status is visible for latest test commit. Next: higher-level `NativeAutomationEventSource.SubscribeAutomationEvent` returned-closure regression and WithEvents cleanup-boundary retry; then focused and full Windows CI with actual logs.
+- Detail: [event unsubscribe ByRef retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md).
