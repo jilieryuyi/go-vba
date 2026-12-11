@@ -7437,3 +7437,11 @@ Date: 2026-12-11
 - Commits: `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`, `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`, `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`, and `3e7b2acc1aa2f686edaa61e86ed2615e9cc09fed`.
 - Actions run #22823 (`48710975466`) and its retry failed both jobs with empty step arrays and no downloadable logs/artifacts; no runner command execution is evidenced. Next: higher-level `NativeAutomationEventSource.SubscribeAutomationEvent` returned-closure regression and WithEvents cleanup-boundary retry; then focused and full Windows CI with actual logs.
 - Detail: [event unsubscribe ByRef retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md).
+
+
+## 2026-12-11 — Foreign COM event sink lease release
+
+- Added a Windows regression that acquires a temporary pointer lease from one event sink and attempts to release it through a different sink.
+- The foreign sink must reject the pointer without consuming the owner's COM reference or changing its outstanding lease count; both sinks are then closed with balanced ownership.
+- Test commit: `b80d4768c63fd1fff3ba09d49de6c50bdfe665e6`; addendum: `77f7a8e34eef41cc7066eb30640e149c09051747`; README index: `2c2988416f7195a7b379f1a1e3857a839a293226`.
+- Not executed. The current Actions blocker is runner allocation, not an observed test failure. Next: continue auditing lease ownership across concurrent Close/Release and Unadvise/in-flight Invoke boundaries, then execute focused/full/race/vet and Windows native validation when runners are available.
