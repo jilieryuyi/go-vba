@@ -7680,3 +7680,10 @@ Date: 2026-12-11
 - The test asserts the reentrant call completed; existing checks cover ByRef caller-memory write-back, idempotent subsequent Unsubscribe, one Unadvise, exactly-once COM owner releases, and sink registry removal after Invoke's in-flight lease ends.
 - Commits: `ed6607a288353a05f71dead9c11c2bbd30e1afec`, `58f02e9df0451dc512a0faa007010ee096ef7819`.
 - Not executed. Latest rerun of Actions Run `48740447252` again failed before exposing any job steps or logs. Do not mark passed. Next: obtain actionable Linux and Windows runner execution; then add concurrent external Unsubscribe/STA.Close coverage only after this reentrant case passes.
+
+
+## Follow-up: assert Invoke lease survives reentrant Unsubscribe — 2026-12-11
+
+- Commit `496650500bee266bf0f4d64a32c31f65b8498cff` adds an assertion inside the public event callback: after self-Unsubscribe has completed Unadvise and sink owner Close, `nativeEventState(advisedSink)` must still exist with exactly one reference, held by the in-flight Invoke. After Invoke returns, the existing test requires the sink registry entry to be removed.
+- Related lower-level tests already present: `TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCallbackReturns` checks COM reference lifetime; `TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke` checks reentrant Unsubscribe is rejected when another unsubscribe is already in progress. New public-path test covers callback-initiated first Unsubscribe.
+- Not executed. CI jobs currently have empty step arrays and unavailable log blobs; local git checkout is blocked by DNS resolution failure for github.com. Do not mark this test passed. Next action is to obtain an actual Windows/amd64 run and Linux full test matrix before expanding the lifecycle state machine.
