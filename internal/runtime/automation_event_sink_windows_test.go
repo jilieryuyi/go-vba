@@ -2153,3 +2153,72 @@ func TestNativeAutomationEventSinkInvokeLeaseSurvivesConcurrentClose(t *testing.
 		t.Fatal("native sink state remained registered after the final Invoke lease was released")
 	}
 }
+
+
+func TestNativeAutomationEventByRefCleanupQueueDeduplicatesWhileRetryIsInFlight(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending cleanup count=%d; want 0", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apartment.Close()
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var resumeOnce sync.Once
+	defer resumeOnce.Do(func() { close(resume) })
+	var calls atomic.Int32
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-resume
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+	reference.retainScope(scope)
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("queued cleanup count=%d; want 1", got)
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- RetryNativeAutomationEventByRefCleanup(apartment) }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cleanup retry did not enter the resource release")
+	}
+
+	// The retry temporarily removes its item from the pending slice. A second
+	// enqueue during that window must see the in-flight ownership marker and
+	// must not create a stale duplicate if the active retry succeeds.
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("concurrent enqueue created pending duplicate while retry in flight: %d", got)
+	}
+	resumeOnce.Do(func() { close(resume) })
+
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("retry cleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("cleanup retry did not finish")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("resource release calls=%d; want exactly 1", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("successful retry left stale queued cleanup: %d", got)
+	}
+	if reference.active || reference.pointer != 0 {
+		t.Fatal("reference remained active after successful retry")
+	}
+}
