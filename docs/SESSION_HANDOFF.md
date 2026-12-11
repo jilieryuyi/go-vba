@@ -1,3 +1,12 @@
+## Execution environment check — 2026-12-11
+
+- Go is installed in the available container: `go1.23.2 linux/amd64`.
+- The repository is not present in the container, and `git clone https://github.com/jilieryuyi/go-vba.git` failed because the container could not resolve `github.com`. Therefore no local gofmt/build/test/race/vet command was run.
+- Latest Actions Run #23132 (`48739303184`) exposes no steps or logs for either Go 1.23 job. No CI execution result is established.
+- Do not claim tests pass or fail until source is available locally or Actions supplies actual runner evidence.
+
+---
+
 ## Receipt publication gate-close ambiguity retry — 2026-12-11
 
 - Added `TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt` in `host_argument_transaction_mutation_batch_recovery_receipt_publication_test.go`.
