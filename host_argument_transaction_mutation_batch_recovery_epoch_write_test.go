@@ -72,7 +72,6 @@ func TestRecoveryEpochIncrementRejectsReplacementRoot(t *testing.T) {
 	}
 }
 
-
 func recoveryEpochTestPath(root string, request HostArgumentTransactionOperationRequest) string {
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(root, hex.EncodeToString(key[:])+".recovery-epoch")
@@ -90,9 +89,13 @@ func TestRecoveryEpochIncrementRejectsMalformedAndZeroValues(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			info, err := os.Stat(root)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			request := newCoordinatorTestRequest(t, "epoch-invalid-"+tc.name)
-			if err := os.WriteFile(recoveryEpochTestPath(root, request), tc.data, 0600); err != nil { t.Fatal(err) }
+			if err := os.WriteFile(recoveryEpochTestPath(root, request), tc.data, 0600); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := incrementRecoveryEpochAtRoot(root, info, request, nil); err == nil {
 				t.Fatal("increment accepted malformed or zero epoch")
 			}
@@ -103,11 +106,15 @@ func TestRecoveryEpochIncrementRejectsMalformedAndZeroValues(t *testing.T) {
 func TestRecoveryEpochIncrementRejectsExhaustedValue(t *testing.T) {
 	root := t.TempDir()
 	info, err := os.Stat(root)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := newCoordinatorTestRequest(t, "epoch-exhausted")
 	data := make([]byte, 8)
 	binary.BigEndian.PutUint64(data, ^uint64(0))
-	if err := os.WriteFile(recoveryEpochTestPath(root, request), data, 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(recoveryEpochTestPath(root, request), data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := incrementRecoveryEpochAtRoot(root, info, request, nil); err == nil {
 		t.Fatal("increment accepted exhausted epoch")
 	}
