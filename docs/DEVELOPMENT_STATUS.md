@@ -1,3 +1,12 @@
+## CI retry on documentation commit — 2026-12-11
+
+- Re-ran failed jobs for run #23012 (`48727834525`), attempt 2, on commit `2377e4ac7d3bbe0c0e2fbdcd020306d9993b5b10`.
+- Linux and Windows jobs both failed within about two seconds after leaving queued state. Jobs API again reports `runner_id=0`, empty `runner_name`, and `steps=[]`.
+- Added this reproduction to CI blocker Issue #10. No Go command executed; all code validation remains unverified.
+- This confirms another retry is not a substitute for owner-side runner provisioning or Actions availability/billing investigation.
+
+---
+
 ## CI runner allocation remains blocked — 2026-12-11
 
 - Re-ran both failed jobs for Actions run [#23011](https://github.com/jilieryuyi/go-vba/actions/runs/48727022687), attempt 2, on commit `e6f7182397b737ced542cccc1106137daed56d66`.
