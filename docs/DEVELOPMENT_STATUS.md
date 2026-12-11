@@ -21991,3 +21991,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - The second retry succeeds. The test asserts two Unadvise attempts, one point Release, cleared cookie/pointer, and relinquished cleanup owners.
 - Commit: `b00534af02b5ae0264ac4589cff64496f8968dda`.
 - This is a cleanup lifecycle regression, not yet a complete public `SubscribeAutomationEvent`/FindConnectionPoint integration test. Windows execution remains unverified; no pass is claimed.
+
+
+## Public SubscribeAutomationEvent failed-Advise integration regression — 2026-12-11
+
+- Added `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup` through the public Subscribe API. Fake COM implements QueryInterface, FindConnectionPoint, Advise, Unadvise, and Release boundaries.
+- Advise returns failing HRESULT plus cookie 91 after taking a simulated COM reference to the event sink. The public setup rollback attempts Unadvise and is injected to fail once; the returned `NativeAutomationEventSourceCleanupError` must retain STA, subscription, point, sink, and cookie. Assertions prohibit early point/sink-owner release and verify the sink has both owner and COM references.
+- `RetryCleanup` then succeeds: two Unadvise attempts total; point, temporary container, and sink owner each released once; sink registry entry removed; retained owners cleared.
+- Commits: test `44b0c371cf94349570146f56fb5ceb060f955420`; imports `f5a2ba47896152989705abc876bd0255bc4910d0`.
+- This regression has been authored but not executed. No compile/test pass is claimed; Windows CI must provide actual job steps and logs.
