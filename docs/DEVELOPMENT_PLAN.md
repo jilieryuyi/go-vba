@@ -6,7 +6,7 @@
 - [x] Assert Unadvise is not repeated, all COM cleanup remains on the owning STA, and the pending cleanup queue is drained.
 - [ ] Exercise the same failure/retry sequence through `NativeAutomationEventSource.SubscribeAutomationEvent` and the returned unsubscribe closure.
 - [ ] Execute focused Windows tests and full Go 1.23 format/test/race/vet/native matrix with actionable job logs.
-- Evidence: commits `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`, `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`, and `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`; see [event unsubscribe ByRef retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md). Latest commit has no visible workflow run/status; test execution remains unverified.
+- Evidence: commits `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`, `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`, `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`, and `3e7b2acc1aa2f686edaa61e86ed2615e9cc09fed`; Actions run #22823 (`48710975466`) and its retry failed with empty step arrays and no logs/artifacts; no test execution is evidenced. See [event unsubscribe ByRef retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md). Latest commit has no visible workflow run/status; test execution remains unverified.
 
 ## 2026-12-11 — Real STA event callback and connection-point teardown 
 - [x] Run event-sink Invoke from a worker while dispatching the callback through a real `NativeAutomationSTA`.
