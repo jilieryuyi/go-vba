@@ -5,6 +5,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	goruntime "runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -100,7 +101,7 @@ func TestNativeAutomationEventSetupRollbackIsAtomicAgainstSTAClosure(t *testing.
 		t.Fatalf("start source STA: %v", err)
 	}
 	pointObject, pointPointer := newFakeNativeCOMObject(7)
-	defer runtime.KeepAlive(pointObject)
+	defer goruntime.KeepAlive(pointObject)
 	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
 	if err != nil {
