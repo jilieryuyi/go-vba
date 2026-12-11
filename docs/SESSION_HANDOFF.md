@@ -1,3 +1,13 @@
+## Concurrent WithEvents rollback publication coverage — 2026-12-11
+
+- Added `TestConcurrentRollbackPublicationsAreAllRetriedByActiveDetach` to cover 24 simultaneous rollback failures publishing unsubscribe obligations after the active detach pass has taken its snapshot.
+- The test blocks the first detach callback, starts 24 concurrent rollback publishers (each cleanup fails once), then releases the active pass and verifies every obligation is retried exactly once and the registry is empty.
+- Commits: `a08f7737acc4ee6f5f43b1ff5abcccd65efc56bd`, `fa9e8e22f654fe8fa151a05a2ae7b8c18e5ea81d`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONCURRENT_EVENT_ROLLBACK_PUBLICATION.md`.
+- Validation pending: Actions jobs have not been assigned runners (runner ID 0, no steps).
+- Next: check runner status; run the targeted regression pair under `-race`; continue auditing Context.Close/Class_Terminate ownership handoffs.
+
+---
+
 ## Follow-up: active detach stress-test expectation — 2026-12-11
 
 - Updated `TestClassInstanceDisposeSynchronizesPendingWithEventsRegistryRead` to accept the retryable `ErrClassInstanceCleanupPending` (and callback-in-progress) result when disposal overlaps an active detach. Unexpected errors still fail the test.
