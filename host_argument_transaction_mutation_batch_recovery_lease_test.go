@@ -1384,3 +1384,66 @@ func TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker(t *test
 	}
 }
 
+
+
+func TestFileMutationBatchRecoveryLeaseReleaseFailsClosedAcrossRootReplacementAndRetriesAfterRestore(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "leases")
+	originalRoot := filepath.Join(parent, "leases-original")
+	replacementRoot := filepath.Join(parent, "leases-replacement")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-root-replacement-release")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate an administrator or external actor renaming the configured
+	// directory and placing a different directory at the original pathname.
+	// Release must fail closed instead of deleting an identically named marker
+	// from the replacement directory.
+	if err := os.Rename(root, originalRoot); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Release(); err == nil {
+		t.Fatal("Release succeeded against a replacement recovery root")
+	}
+
+	replacementEntries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(replacementEntries) != 0 {
+		t.Fatalf("replacement recovery root was modified: %v", replacementEntries)
+	}
+	if _, err := os.Stat(filepath.Join(originalRoot, filepath.Base(store.leasePath(request)))); err != nil {
+		t.Fatalf("original owner marker was not preserved after rejected Release: %v", err)
+	}
+
+	// Restore the original directory identity at its configured path. The
+	// failed Release must remain retryable and remove only its own marker.
+	if err := os.Rename(root, replacementRoot); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(originalRoot, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after restoring original root: %v", err)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("successful Release retry left owner marker: %v", err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("repeated Release after successful retry: %v", err)
+	}
+}
