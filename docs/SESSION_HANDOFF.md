@@ -1,3 +1,13 @@
+## Joined Context.Close event cleanup diagnostics — 2026-12-11
+
+- Added `TestContextCloseJoinsEveryFailedEventUnsubscribeDiagnostic` in `internal/interpreter/context_event_callback_admission_test.go`.
+- The regression verifies that two failing unsubscribe callbacks are both attempted, both subscription IDs survive the joined `ErrHostCleanupPending` diagnostic, and both obligations complete on the next Close.
+- Test commit: `4c5c7e7103fb16458256b1be5e8d74e4f944cd36`; addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_JOINED_EVENT_ERRORS.md`.
+- Validation is unverified: recent Actions runs fail before runner assignment and provide no steps/logs. Do not claim the new test or suite passes.
+- Next: run focused event subscription lifecycle tests under `-race`, then full gofmt/test/race/vet and Windows native validation when a runner executes actual steps.
+
+---
+
 ## Multiple event unsubscribe failure fan-out — 2026-12-11
 
 - Added `TestContextCloseRetriesOnlyFailedEventSubscriptions` and `TestContextCloseAttemptsEveryEventUnsubscribeWhenSeveralFail` in `internal/interpreter/context_event_callback_admission_test.go`. These verify successful subscriptions are not repeated during retry and that one failed unsubscribe does not prevent attempting other registered cleanup callbacks in the same Close pass.
