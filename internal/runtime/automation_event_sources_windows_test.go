@@ -198,7 +198,6 @@ func TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent(t *tes
 	}
 }
 
-
 func TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners(t *testing.T) {
 	apartment, err := NewNativeAutomationSTA()
 	if err != nil {
@@ -212,10 +211,10 @@ func TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners(t *
 	point := new(NativeAutomationConnectionPoint)
 	sink := new(NativeAutomationEventSink)
 	cleanup := &NativeAutomationEventSourceCleanupError{
-		Apartment: apartment,
-		Subscription: subscription,
-		Point: point,
-		Sink: sink,
+		Apartment:     apartment,
+		Subscription:  subscription,
+		Point:         point,
+		Sink:          sink,
 	}
 	if err := cleanup.RetryCleanup(); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
 		t.Fatalf("RetryCleanup error = %v, want closed-apartment error", err)
