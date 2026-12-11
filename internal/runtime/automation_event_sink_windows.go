@@ -958,8 +958,11 @@ func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEv
 	if err != nil { return result,nil,err }
 	value, err := reference.Read()
 	if err != nil {
-		if closeErr := reference.close(); closeErr != nil { err = errors.Join(err, closeErr) }
-		return result,nil,err
+		// Return the reference even when snapshot conversion fails. Read may
+		// have acquired interface/SAFEARRAY element leases before discovering
+		// a later malformed element. Invoke owns the reference and performs
+		// the final close (and queues any failed release) on every exit path.
+		return result, reference, err
 	}
 	result.VARTYPE = vt
 	result.Value = value
