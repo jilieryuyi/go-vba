@@ -22144,3 +22144,11 @@ Verified stale-owner cleanup now propagates operation-gate close failures and ha
 ## 2026-12-11 recovery gate close-error propagation
 
 Gate close errors now propagate from active-lease validation and receipt publication as well as acquisition, release, and stale cleanup. Receipt publication may have occurred before a close error is returned, so callers must reconcile ambiguous outcomes. Regression coverage was added; tests remain unverified.
+
+
+## Reentrant Unsubscribe during native event Invoke — 2026-12-11
+
+- Extended `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`: after writing `Long(99)` through the borrowed `VT_I4 | VT_BYREF` argument, the event callback now invokes its own Unsubscribe closure while executing on the owning STA and before native `IDispatch::Invoke` returns.
+- Added an explicit assertion that reentrant Unsubscribe completed. Existing assertions continue to require caller storage write-back, one Unadvise, exactly-once point/container/sink release, and no surviving sink registry entry after Invoke's temporary state lease is released.
+- Commits: `ed6607a288353a05f71dead9c11c2bbd30e1afec`, `58f02e9df0451dc512a0faa007010ee096ef7819`.
+- Validation: authored but not executed. The latest retry of Actions Run `48740447252` still reports both jobs failed with `steps=null`; no compile or test pass is claimed. A Windows runner result is required before treating this regression as complete.
