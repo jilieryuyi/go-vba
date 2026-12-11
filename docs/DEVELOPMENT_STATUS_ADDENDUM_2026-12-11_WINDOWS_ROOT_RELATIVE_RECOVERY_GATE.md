@@ -48,3 +48,10 @@ Date: 2026-12-11
 - Recovery marker read/remove now preserve file and directory handle close failures rather than silently discarding them. Marker publication also reports directory-handle close failure.
 - Follow-up commits: `4fcffa6deb0e663672d1c6d931ac99321c7f8295`, `3062b0154d63b1ad16638954649f4f6ee05bb6c3`, `ab003462566a0d562a9204e9d14bd3b1b609e52f`, `4816a591763a97939b2da743d830dbcf6f9d4460`, `bb1756936ab941e56b6ff4735b0bf4bcc1746a5f`.
 - Validation: no push workflow run was returned for these follow-up commits. No Go compile, Windows test, Linux test, race, or vet result is available. These changes remain unverified and must not be treated as passing.
+
+## CI retry result
+
+- Follow-up documentation commit triggered Go workflow run #23048 (`48731652229`).
+- Both Go 1.23 Linux and Windows native jobs failed immediately again; the jobs endpoint exposed no steps or logs.
+- Retried both failed jobs once. The retry also failed immediately with no steps; downloading either job log returned Azure `BlobNotFound`.
+- This strongly indicates a runner/log artifact provisioning problem, but it does not prove the source compiles or fails. The repository remains unvalidated on this revision.
