@@ -1,3 +1,12 @@
+## Development continuation — 2026-12-11 17:23 +08:00
+
+- Added explicit successful `EvaluationContext.Close()` assertions to cleanup diagnostic tests for tracked/shared Static aliases, completed Environment tokens, and lexical parent-chain aliases. Code commit: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`.
+- Rechecked Actions run #23280 (`48753481272`) for this HEAD: both Linux and Windows jobs completed as failures with `steps: null` and no logs. This remains a runner-allocation/platform execution blocker, not an observed Go compile/test failure.
+- Do not claim formatting, unit, race, vet, native Automation, or cross-compile validation passed.
+- Next batch: continue cleanup diagnostic ownership coverage for foreign/completed tokens and manually constructed module Static registries; then return to ByRef rollback and event lifecycle acceptance once CI can execute real steps.
+
+---
+
 ## Development continuation — 2026-12-11 17:21 +08:00
 
 - Code changes: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0` and `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23` add explicit successful teardown assertions to four cleanup diagnostic tests. The foreign-registry test closes the foreign token owner and then the observing context after removing its test-only alias.
