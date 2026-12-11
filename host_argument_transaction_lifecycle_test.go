@@ -578,3 +578,53 @@ func TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback(t *testing.T) 
 		t.Fatalf("Rollback after unknown Commit outcome = %v, want invalid transaction", err)
 	}
 }
+
+
+func TestPublicHostTransactionCanceledWaiterLeavesOperationQueue(t *testing.T) {
+	stageEntered := make(chan struct{})
+	releaseStage := make(chan struct{})
+	fixture := &transactionLifecycleFixture{
+		stage: func() error {
+			close(stageEntered)
+			<-releaseStage
+			return nil
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	stageDone := make(chan error, 1)
+	go func() { stageDone <- adapter.Stage(context.Background(), location, runtime.Long(1)) }()
+	<-stageEntered
+
+	ctx, cancel := context.WithCancel(context.Background())
+	readDone := make(chan error, 1)
+	go func() {
+		_, err := adapter.Read(ctx, location)
+		readDone <- err
+	}()
+	deadline := time.Now().Add(time.Second)
+	for {
+		adapter.mu.Lock()
+		active := adapter.activeOperations
+		adapter.mu.Unlock()
+		if active == 2 { break }
+		if time.Now().After(deadline) {
+			t.Fatalf("Read did not enter adapter; active operations = %d, want 2", active)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	select {
+	case err := <-readDone:
+		if !errors.Is(err, context.Canceled) { t.Fatalf("canceled Read error = %v, want context.Canceled", err) }
+	case <-time.After(time.Second):
+		t.Fatal("Read remained blocked after its context was canceled")
+	}
+	adapter.mu.Lock()
+	active := adapter.activeOperations
+	adapter.mu.Unlock()
+	if active != 1 { t.Fatalf("active operations after canceled waiter = %d, want 1", active) }
+	close(releaseStage)
+	if err := <-stageDone; err != nil { t.Fatalf("Stage: %v", err) }
+	if err := adapter.Close(); err != nil { t.Fatalf("Close: %v", err) }
+}
