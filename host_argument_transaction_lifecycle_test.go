@@ -547,3 +547,18 @@ func TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging(t 
 		t.Fatalf("Read after successful Rollback error = %v, want invalid transaction", err)
 	}
 }
+
+
+func TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback(t *testing.T) {
+	fixture := &transactionLifecycleFixture{
+		commit: func() error { panic(errors.New("commit callback interrupted")) },
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+	err := adapter.Commit(context.Background())
+	if !errors.Is(err, ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("Commit error = %v, want unknown outcome", err)
+	}
+	if err := adapter.Rollback(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Rollback after unknown Commit outcome = %v, want invalid transaction", err)
+	}
+}
