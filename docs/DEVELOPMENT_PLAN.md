@@ -2,8 +2,9 @@
 
 - [x] Add a fake-COM integration test that exercises public Subscribe, a real native IDispatch::Invoke into the event sink, handler dispatch on the owning STA, and public Unsubscribe.
 - [x] Assert Advise/Unadvise cookie identity, one callback, idempotent repeated unsubscribe, connection-point/container/sink release counts, and source IDispatch release.
+- [x] Pass a native VT_I4|VT_BYREF event argument through the public subscription path; verify metadata and callback write-back reach caller storage before Invoke returns.
 - [ ] Run the focused Windows test and full Windows native Automation suite on a functioning Windows runner; no pass is claimed.
-- Evidence: test commits `fc0b3866fdd14781f8167d6d183cb0228bd196db` and `22df2f41812c0e8c4c98135742b6e177124d6aad`. Actions Run #23137 (`48739766946`) has both jobs failed with `steps: null` and no logs; execution remains unverified.
+- Evidence: lifecycle test commits `fc0b3866fdd14781f8167d6d183cb0228bd196db` and `22df2f41812c0e8c4c98135742b6e177124d6aad`; ByRef integration commit `7e646c55f5b42738a29ebb3dad61f7f3e58450c1`. Actions Run #23137 (`48739766946`) predates the ByRef addition and has both jobs failed with `steps: null` and no logs; the new test remains unexecuted.
 
 ---
 
