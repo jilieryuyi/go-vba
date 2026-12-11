@@ -7223,3 +7223,13 @@ Date: 2026-12-11
 - Test commit: `a22108757137dee6684c32f4c61fe8f64b2c61e6`; status addendum: `b9fb21d91619a99afb1cdc071557f54cf82c662e`; README index: `4f885fc3840c9bb738187e8ee98c90e2ad589212`.
 - Validation: not executed locally. Do not claim passing until Go 1.23 focused/full/race/vet/format checks run on an assigned runner.
 - Next: extend reference-model operations to include ownership transfers and stale-owner attempts, then continue reentrant callback and Context.Close retry auditing.
+
+
+## 2026-12-11 — Cleanup event-history validation and ownership model
+
+- CleanupDependencyRegistry.Validate now verifies bounded event history, nonzero strictly increasing event sequence values, event sequence values not beyond the latest issued sequence, and no premature event-sequence exhaustion flag.
+- Added event-history corruption and valid rolling-window tests.
+- Extended deterministic ownership reference-model coverage with registration, Transfer, TransferFrom, stale-owner rejection, and completion; 4,000 operations check owner ledger and Validate after each operation.
+- Commits: ed7fd4212eef0a426aa2bacd3a926a15666a54f7, 631bd4ca5d94d9d2b74ee6c8b85eebfce964a5d5, 3c7dde7bd9741ea2ed595b9f889b9ef34bdea932, ce00998f948e9cac31ab91f11f04f51a54b405c2, 7f372244aa12875faf0cafcf07203c58d975c5df, a2d3508aed42d26d41d8804274467104d6608b2e.
+- Validation: not run locally. No passing test, race, vet, or formatting claim.
+- Next: verify Go 1.23 CI, add diagnostic sequence boundary invariants, continue Context.Close retry and reentrant callback audit.
