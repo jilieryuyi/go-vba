@@ -8287,3 +8287,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Extend deterministic ownership reference model to cover registration, transfer, stale-owner rejection, and completion with per-step ledger validation.
 - [ ] Run focused/full/race/vet/format checks on a functioning Go 1.23 runner; no local execution result is available.
 - [ ] Extend diagnostic sequence boundary tests and continue Context.Close/reentrant callback ownership audit.
+
+
+## 2026-12-11 — Event sequence exhaustion boundary
+
+- [x] Mark event sequence exhaustion immediately when MaxUint64 is emitted.
+- [x] Validate sequence-counter/exhaustion agreement and latest retained-event consistency.
+- [x] Add missing-history and MaxUint64 no-wrap regressions.
+- [ ] Execute focused, full, race, vet, and format checks on Go 1.23.
+- [ ] Audit pending cleanup dependency tokens at the end of retryable Context.Close passes.
