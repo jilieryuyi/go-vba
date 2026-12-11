@@ -21536,3 +21536,8 @@ Event sequence exhaustion is now marked immediately when MaxUint64 is emitted. R
 # Context.Close final cleanup dependency gate (2026-12-11)
 
 Added an atomic final dependency-registry snapshot and invariant check before marking EvaluationContext closed. Any remaining token now keeps Close retryable and reports owner/count details through ErrHostCleanupPending. Added an orphaned-token retry regression. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_FINAL_GATE.md. Commits: 8afcbdf, a12e387. Tests have not been executed locally.
+
+
+# Concurrent Context.Close serialization regression (2026-12-11)
+
+Added a channel-coordinated regression holding one Close inside a Host lease callback while a second caller attempts Close. The second call must return ErrEvaluationContextCloseReentrant, and the first must finish with exactly one callback invocation. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONCURRENT_CLOSE.md. Commit: c63bc68. Tests not run locally.
