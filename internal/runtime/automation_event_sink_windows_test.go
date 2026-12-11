@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"strings"
 	"testing"
 	"time"
@@ -1427,5 +1428,42 @@ func TestNativeAutomationEventSinkInvokeErrorReleasesTemporaryReferenceAfterClos
 	}
 	if state := nativeEventState(pointer); state != nil {
 		t.Fatalf("sink remained registered after handler error released final reference: refs=%d", state.refs.Load())
+	}
+}
+
+
+func TestNativeAutomationEventByRefCleanupFailureIsRetainedAndRetriedOnSTA(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending event ByRef cleanup count=%d", got)
+	}
+	var calls atomic.Int32
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		if calls.Add(1) == 1 { return errors.New("injected first Release failure") }
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true}
+	reference.retainScope(scope)
+	if err := reference.close(); err == nil || !strings.Contains(err.Error(), "injected first Release failure") {
+		t.Fatalf("first ByRef close error=%v; want injected Release failure", err)
+	}
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("pending cleanup count=%d; want 1", got)
+	}
+
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer apartment.Close()
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+		t.Fatalf("retry pending ByRef cleanup on owning STA: %v", err)
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("resource Release attempts=%d; want 2", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pending cleanup count after retry=%d; want 0", got)
 	}
 }
