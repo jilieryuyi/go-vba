@@ -1,3 +1,14 @@
+## Active WithEvents detach disposal ordering — 2026-12-11
+
+- Found that concurrent `detachWithEvents` returns after setting a retry flag while the active pass still owns a local unsubscribe snapshot. During that window, `withEventsUnsubs` can be empty even though adapter cleanup callbacks are still executing.
+- Updated `finishDisposeUnderGuard` to check `withEventsDetachActive` under `withEventsMu` and defer Static/field environment teardown with `ErrClassInstanceCleanupPending` until the active pass exits.
+- Added `TestClassInstanceDisposeWaitsForConcurrentWithEventsDetach`, using a channel-blocked unsubscribe callback to verify that fields remain alive until detach completes and that a later disposal retry succeeds.
+- Commits: `317bd161ebf3bcf5e2a8cc85ac2df3ea90dbd35a`, `dc05ae2b29c8aa85783e12f73e759b39e3e4acf1`, `5f268103f9a55f2026290f76bf614f2e1db8749f`, `7b06b9f6cc45c539f9ba3d4b38df09b7e49e1482`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ACTIVE_WITHEVENTS_DETACH.md`.
+- CI remains unverified: recent jobs report `runner_id=0`, empty runner name, and no steps/logs.
+- Next: inspect the latest Actions job metadata; run the focused regression with `-race` when a runner is available; audit snapshot-based cleanup paths elsewhere.
+
+---
+
 ## WithEvents registry lock correction — 2026-12-11
 
 - Found `finishDisposeUnderGuard` reading `withEventsUnsubs` under `eventMu`, while registry transfer/publication in `detachWithEvents` is protected by `withEventsMu`.
