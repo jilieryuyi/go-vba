@@ -390,6 +390,10 @@ func nativeEventRelease(this uintptr) uintptr {
 // tests of the retry path without corrupting the COM registry.
 var nativeEventSinkOwnerReleaseCall = nativeEventReleaseChecked
 
+// nativeEventSinkTemporaryReleaseCall is the checked boundary for temporary
+// AddRefPointer leases. It is injectable for deterministic retry tests.
+var nativeEventSinkTemporaryReleaseCall = nativeEventReleaseChecked
+
 func nativeEventReleaseChecked(this uintptr) (count uintptr, err error) {
 	err = runNativeAutomationCallback("IUnknown::Release (event sink)", func() error {
 		count = nativeEventReleaseCore(this)
@@ -1498,16 +1502,12 @@ func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
 	sink.activeReleases++
 	sink.mu.Unlock()
 
-	_, releaseErr := nativeEventReleaseChecked(pointer)
+	_, releaseErr := nativeEventSinkTemporaryReleaseCall(pointer)
 	sink.mu.Lock()
 	if releaseErr != nil {
-		alreadyPending := false
-		for _, pending := range sink.pendingReleases {
-			if pending == pointer { alreadyPending = true; break }
-		}
-		if !alreadyPending {
-			sink.pendingReleases = append(sink.pendingReleases, pointer)
-		}
+		// Every entry represents a distinct AddRef, even when multiple
+		// references share the same interface pointer.
+		sink.pendingReleases = append(sink.pendingReleases, pointer)
 	}
 	sink.activeReleases--
 	sink.mu.Unlock()
@@ -1545,7 +1545,7 @@ func (sink *NativeAutomationEventSink) Close() error {
 	// Drain failed temporary-reference releases before dropping the initial
 	// owner reference. If any retry fails, keep the wrapper open and retryable.
 	for _, pendingPointer := range pending {
-		if _, err := nativeEventReleaseChecked(pendingPointer); err != nil {
+		if _, err := nativeEventSinkTemporaryReleaseCall(pendingPointer); err != nil {
 			sink.mu.Lock()
 			sink.closing = false
 			sink.mu.Unlock()
