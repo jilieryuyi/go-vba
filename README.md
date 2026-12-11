@@ -10,6 +10,7 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 ## Recent development notes
 
+- [Concurrent Environment.Close serialization regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CONCURRENT_CLOSE.md)
 - [Concurrent Context.Close serialization regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONCURRENT_CLOSE.md)
 
 - [Context.Close final cleanup dependency gate (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_FINAL_GATE.md)
