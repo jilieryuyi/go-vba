@@ -1,3 +1,13 @@
+## 2026-12-11 — Event Sink handler-error lifetime
+
+- [x] Add handler-error variant of in-flight Invoke + owner Close regression.
+- [x] Verify E_FAIL/EXCEPINFO and final temporary-reference release after handler error.
+- [x] Make blocked callback test gates release on every test exit.
+- [ ] Add ConnectionPoint Unadvise racing an in-flight Invoke integration test.
+- [ ] Add ByRef resource cleanup failure integration test.
+- [ ] Diagnose Actions runner failure before job steps/logs appear.
+- Evidence: `b81a83ea2b1e614f9711914bb0c8540aa4f93db7`, `a8dbbe76463ffec987a495a75d496063291c2df2`, `525b2e4d453b664c792461438f66d4e7f4d44e28`; [handler-error addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_HANDLER_ERROR.md). Execution remains unverified.
+
 ## 2026-12-11 — Event Sink in-flight panic lifetime
 
 - [x] Add deterministic blocked-Invoke + owner-Close + handler-panic regression.
