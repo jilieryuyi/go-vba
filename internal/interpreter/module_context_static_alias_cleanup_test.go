@@ -19,6 +19,7 @@ func TestResetModuleStaticLocalsKeepsContextAliasesUntilSharedCleanupSucceeds(t 
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.modules["modulestaticaliasprobe"] = module
 	ctx.staticLocals[procedure] = shared
+	ctx.staticLocalSequence[procedure] = 41
 
 	if err := ctx.ResetModuleStaticLocals("ModuleStaticAliasProbe"); err == nil {
 		t.Fatal("first reset should report the shared Environment cleanup failure")
@@ -28,6 +29,9 @@ func TestResetModuleStaticLocalsKeepsContextAliasesUntilSharedCleanupSucceeds(t 
 	}
 	if ctx.staticLocals[procedure] != shared {
 		t.Fatal("failed context-level Static alias was removed")
+	}
+	if sequence := ctx.staticLocalSequence[procedure]; sequence != 41 {
+		t.Fatalf("failed context-level Static alias sequence = %d, want original 41", sequence)
 	}
 	if state.releases != 0 {
 		t.Fatalf("successful releases before retry = %d, want 0", state.releases)
@@ -41,6 +45,9 @@ func TestResetModuleStaticLocalsKeepsContextAliasesUntilSharedCleanupSucceeds(t 
 	}
 	if _, exists := ctx.staticLocals[procedure]; exists {
 		t.Fatal("context-level Static alias remained after shared Environment cleanup succeeded")
+	}
+	if _, exists := ctx.staticLocalSequence[procedure]; exists {
+		t.Fatal("context-level Static registration sequence remained after shared Environment cleanup succeeded")
 	}
 	if state.releases != 1 {
 		t.Fatalf("shared Environment successful releases = %d, want exactly 1", state.releases)
@@ -58,6 +65,7 @@ func TestResetModuleStaticLocalsRemovesContextStaticAliasOnImmediateSuccess(t *t
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.modules["immediatealiasprobe"] = module
 	ctx.staticLocals[procedure] = shared
+	ctx.staticLocalSequence[procedure] = 9
 
 	if err := ctx.ResetModuleStaticLocals("ImmediateAliasProbe"); err != nil {
 		t.Fatalf("reset shared Static Environment: %v", err)
@@ -67,6 +75,9 @@ func TestResetModuleStaticLocalsRemovesContextStaticAliasOnImmediateSuccess(t *t
 	}
 	if _, exists := ctx.staticLocals[procedure]; exists {
 		t.Fatal("context-level Static alias remained after successful reset")
+	}
+	if _, exists := ctx.staticLocalSequence[procedure]; exists {
+		t.Fatal("context-level Static registration sequence remained after successful reset")
 	}
 	if state.releases != 1 {
 		t.Fatalf("shared Environment successful releases = %d, want exactly 1", state.releases)
