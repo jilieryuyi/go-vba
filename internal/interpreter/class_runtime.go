@@ -4188,7 +4188,11 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	// Read its pending state under that same lock; eventMu protects callback
 	// admission and listeners, not ownership of the unsubscribe registry.
 	o.withEventsMu.Lock()
-	pendingUnsubscribers := len(o.withEventsUnsubs) > 0
+	// detachWithEvents may have moved the registry into a local snapshot and
+	// be executing adapter unsubscribe callbacks outside the lock. In that
+	// window the registry is empty even though teardown is not complete.
+	// Keep the instance and its field environment alive until that pass exits.
+	pendingUnsubscribers := len(o.withEventsUnsubs) > 0 || o.withEventsDetachActive
 	o.withEventsMu.Unlock()
 	o.eventMu.Lock()
 	activeCallbacks := o.activeEventCallbacks
