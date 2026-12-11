@@ -8589,3 +8589,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute the focused regression on Linux and Windows and run the complete Go 1.23 format/test/race/vet/native matrix with actionable logs.
 - [ ] Decide whether a retained native root-directory handle should be owned by the store/lease lifecycle to permit Release against the original directory while its configured path is renamed. Before implementation, trace constructor, Acquire, Release, stale cleanup, store lifetime, and all failure/retry paths; define explicit handle Close semantics and preserve compatibility.
 - Evidence: regression commit `7c5634dea8501597c8666d7e6c1173703bdf33ce`; audit correction `10e707aebe96b6e7e0cbe0bdcf0c2f941eba9f83`. Run #23074 (`48734656795`) and its failed-job rerun returned no job steps/logs; test execution remains unverified.
+
+
+## 2026-12-11 — Recovery Lease Release directory-sync retry
+
+- [x] Add `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure`.
+- [x] Inject a directory-sync failure after the owned marker has been unlinked.
+- [x] Verify the first Release reports the durability error and leaves the lease in retryable removal-pending state.
+- [x] Verify retry syncs the directory despite the marker already being absent, succeeds, and remains idempotent.
+- [ ] Execute the focused regression and full Go 1.23 format/test/race/vet matrix on Linux and Windows runners with actionable logs.
+- Evidence: test commit `621cac5e40137b59e08a96a40ffd492519c54bda`. Execution remains unverified.
