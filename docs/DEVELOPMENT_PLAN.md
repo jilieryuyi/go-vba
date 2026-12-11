@@ -1,3 +1,13 @@
+## 2026-12-11 — Event ByRef resource cleanup retry
+
+- [x] Retain failed callback-scoped ByRef resource scopes after native Invoke cleanup returns an error.
+- [x] Associate retained cleanup entries with the owning source STA and prevent retry from an unrelated apartment.
+- [x] Expose an STA-bound retry operation and invoke it before normal event-source teardown.
+- [x] Cover injected cleanup failure, queue retention, wrong-STA rejection, and successful owning-STA retry.
+- [ ] Add end-to-end native Invoke coverage for failed interface/SAFEARRAY snapshot cleanup and retry before STA teardown.
+- [ ] Run gofmt, focused Windows native tests, full tests, race detector, and vet on an assigned runner.
+- Evidence: implementation 96ff5f2d2b35ed6d7d157f4e83a28460e5933c3c, 143a89c8688bcc7a6d63581ab47f5c1b1a2eb703, 5f9a43176d617c6e86e31f3e3110edce92b12d4e, 8c18ea0fd397d23bc52ff92e562334ead0b73f15, fd3ca59ef2908f9343a35d675eaea044218804b5, 543e2c08788154643d1e905cbef7508a1f90a49f; tests 41cf95fedc0e516a08334b6199483feaa2153500, 32ba916ca0d76809aacbc07be029821735cf71c8, 8a89b68533cee5e82945c5f270b5bb3ef0305882. See [Event ByRef cleanup retry](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_BYREF_CLEANUP_RETRY.md). Run 48705831667 (#22757) had null steps; later commits have no visible run. Execution remains unverified.
+
 ## 2026-12-11 — ConnectionPoint Unadvise during in-flight Invoke
 
 - [x] Add a deterministic Windows integration regression covering Advise, blocked Invoke, Unadvise, owner Close, and final temporary-reference release.
