@@ -47,6 +47,13 @@ type nativeSTAMessage struct {
 
 var (
 	ErrNativeAutomationSTAPostFailed = errors.New("failed to post STA apartment wake message")
+	nativeSTAPostThreadMessageCall = func(threadID uint32) error {
+		ok, _, callErr := nativeSTAPostThreadMessage.Call(uintptr(threadID), nativeSTAWakeMessage, 0, 0)
+		if ok == 0 {
+			return fmt.Errorf("%w: %v", ErrNativeAutomationSTAPostFailed, callErr)
+		}
+		return nil
+	}
 )
 
 // NativeAutomationSTA owns a dedicated STA thread with a Windows message pump.
@@ -94,12 +101,11 @@ func (apartment *NativeAutomationSTA) Do(fn func() error) error {
 	}
 	apartment.queue = append(apartment.queue, task)
 	threadID := apartment.threadID
-	ok, _, callErr := nativeSTAPostThreadMessage.Call(uintptr(threadID), nativeSTAWakeMessage, 0, 0)
-	if ok == 0 {
+	if err := nativeSTAPostThreadMessageCall(threadID); err != nil {
 		// Keep the task in the queue only if a wakeup was successfully posted.
 		apartment.queue = apartment.queue[:len(apartment.queue)-1]
 		apartment.mu.Unlock()
-		return fmt.Errorf("%w: %v", ErrNativeAutomationSTAPostFailed, callErr)
+		return err
 	}
 	apartment.mu.Unlock()
 	return <-task.done
@@ -209,7 +215,14 @@ func (apartment *NativeAutomationSTA) Close() error {
 	}
 	apartment.queue = append(apartment.queue, task)
 	apartment.closed = true
-	_, _, _ = nativeSTAPostThreadMessage.Call(uintptr(apartment.threadID), nativeSTAWakeMessage, 0, 0)
+	if err := nativeSTAPostThreadMessageCall(apartment.threadID); err != nil {
+		// The shutdown task has not been accepted by the message pump. Remove
+		// only this final task and reopen admission so callers can retry Close.
+		apartment.queue = apartment.queue[:len(apartment.queue)-1]
+		apartment.closed = false
+		apartment.mu.Unlock()
+		return err
+	}
 	apartment.mu.Unlock()
 
 	if err := <-task.done; err != nil {
