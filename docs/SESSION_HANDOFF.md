@@ -7710,3 +7710,9 @@ Date: 2026-12-11
 - Added `TestNativeAutomationSTACloseReturnsMessagePumpTerminalError` using the injectable wait function.
 - Not executed. Require actual Windows amd64 test run, then full Go tests, race, vet, and Windows cross-compile. Existing Actions runs have failed with no step logs (`steps=null`); do not count as test evidence.
 - After validation, review constructor readiness vs immediate worker failure and verify all waiters on accepted tasks are released with terminal errors on every worker exit path.
+
+
+## Follow-up: queued waiter release on fatal pump failure
+
+- Added `TestNativeAutomationSTAWaitFailureCompletesAcceptedQueuedTask` (`a134f43bdb59c45227328a3931b54704fe118e70`). It deterministically queues a task while the STA is blocked in the injected message wait, then injects `WAIT_FAILED` and checks that the caller receives the terminal error rather than hanging.
+- Not executed. Run on a real Windows amd64 runner. Continue investigating top-level worker panic/unexpected exit handling; do not claim all worker exit paths are covered yet.
