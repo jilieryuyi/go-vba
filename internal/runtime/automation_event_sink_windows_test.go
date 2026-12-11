@@ -2422,3 +2422,65 @@ func TestNativeAutomationEventSinkRejectsDuplicateTemporaryRelease(t *testing.T)
 	if err := sink.Close(); err != nil { t.Fatalf("Close: %v", err) }
 	if nativeEventState(pointer) != nil { t.Fatal("Close left native sink registered") }
 }
+
+
+func TestNativeAutomationEventSinkRejectsForeignTemporaryRelease(t *testing.T) {
+	owner, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	foreign, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		_ = owner.Close()
+		t.Fatal(err)
+	}
+	pointer, err := owner.AddRefPointer()
+	if err != nil {
+		_ = foreign.Close()
+		_ = owner.Close()
+		t.Fatal(err)
+	}
+	before := nativeEventState(pointer)
+	if before == nil {
+		_ = foreign.Close()
+		_ = owner.Close()
+		t.Fatal("owner sink state is missing before foreign release")
+	}
+	beforeRefs := before.refs.Load()
+
+	if err := foreign.ReleasePointer(pointer); err == nil {
+		_ = foreign.Close()
+		_ = owner.ReleasePointer(pointer)
+		_ = owner.Close()
+		t.Fatal("foreign sink accepted a temporary reference owned by another sink")
+	}
+	after := nativeEventState(pointer)
+	if after == nil || after.refs.Load() != beforeRefs {
+		_ = foreign.Close()
+		_ = owner.ReleasePointer(pointer)
+		_ = owner.Close()
+		t.Fatalf("foreign release changed owner COM refs: before=%d after=%v", beforeRefs, func() any {
+			if after == nil { return "nil state" }
+			return after.refs.Load()
+		}())
+	}
+	if owner.outstandingReferences != 1 {
+		_ = foreign.Close()
+		_ = owner.ReleasePointer(pointer)
+		_ = owner.Close()
+		t.Fatalf("owner outstanding references=%d; want 1", owner.outstandingReferences)
+	}
+	if err := foreign.Close(); err != nil {
+		_ = owner.ReleasePointer(pointer)
+		_ = owner.Close()
+		t.Fatalf("close foreign sink: %v", err)
+	}
+	if err := owner.ReleasePointer(pointer); err != nil {
+		_ = owner.Close()
+		t.Fatalf("release owner lease: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close owner sink: %v", err)
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("owner sink state remained registered after balanced cleanup")
+	}
+}
