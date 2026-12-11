@@ -21924,3 +21924,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Not executed; Actions runner allocation still blocks real validation.
 
 - Follow-up read-back caught that the first migration commit had changed only the STA wrapper; the MTA wrapper was then migrated separately in `fab4e4f04f0778f435c1cdb5ab12e2867b077ab5`. Both wrappers are now confirmed to use `AcquireLease/Release`.
+
+
+## STA/MTA Advise lease-balance integration tests — 2026-12-11
+
+- Corrected malformed MTA lease local declaration in `5bd52cda`; read-back confirms both STA and MTA wrappers use `AcquireLease/Release`.
+- Added public-wrapper lifecycle tests for STA and MTA: temporary lease is balanced after Advise, connection point owns one reference while subscribed, Unadvise releases it, and final owner/point teardown leaves no native sink registration.
+- Test commit: `434bebe3c43144c33791f54e2566253b43eed9ec`; detail: [STA/MTA lease-balance addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_LEASE_BALANCE.md).
+- Not executed; no formatting, compilation, test, race, vet, or native COM success is claimed.
