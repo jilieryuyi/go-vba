@@ -1,3 +1,12 @@
+## 2026-12-11 — External Event object-argument ownership
+
+- [x] Replace borrowed `Variant.Clone()` at the public EventSource callback boundary with owner-aware cloning against the receiving Environment.
+- [x] Release callback-scoped object references in reverse acquisition order after handler return; retain failed releases in the tracked Context Variant cleanup queue.
+- [x] Transfer partial clone rollback to the existing Context clone-cleanup retry queue.
+- [x] Add direct object, nested-array object, and failed-release/Context.Close retry regressions.
+- [ ] Run gofmt, focused event tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation.
+- Evidence: implementation `d5601103ddedf26591eb09c1bdb62a35cc221f31`; tests `1ac901b06dcc710eed51aa32060379c0c3a4167c`; [ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md). Run `48703038016` (#22713) exposed no steps/logs, so validation remains unverified.
+
 ## 2026-12-11 — CI execution evidence recovery (run 22704)
 
 - [ ] Restore actionable Actions job evidence: non-null steps and retrievable logs for both Go 1.23 jobs.
