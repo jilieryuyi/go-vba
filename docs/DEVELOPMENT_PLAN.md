@@ -1,3 +1,12 @@
+## 2026-12-11 — ByRef snapshot conversion failure lease retention
+
+- [x] Preserve the ByRef reference when snapshot conversion fails, so partially acquired interface/SAFEARRAY leases remain owned by Invoke cleanup.
+- [x] Add a regression proving a NULL SAFEARRAY conversion failure still returns a lease for caller cleanup.
+- [ ] Add a partially populated SAFEARRAY fixture with a successfully acquired interface lease followed by a failing element and an injected Release failure.
+- [ ] Verify the failed partial-snapshot lease is retried on its source STA before connection point and STA teardown.
+- [ ] Run focused Windows tests and the full quality matrix on an assigned runner.
+- Evidence: implementation 52ae3dda08766d9da5ac10d9e98a4d0458674ed6; regression 46674ef5efffd9e4a7ed8992c85823eb869c1f95. See [ByRef snapshot failure lease retention](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_BYREF_SNAPSHOT_FAILURE_LEASE.md). No workflow run is visible and no local execution is available; validation remains pending.
+
 ## 2026-12-11 — Event ByRef resource cleanup retry
 
 - [x] Retain failed callback-scoped ByRef resource scopes after native Invoke cleanup returns an error.
