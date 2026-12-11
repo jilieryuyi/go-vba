@@ -20,7 +20,7 @@ type environmentCloseReentrantObject struct {
 }
 
 func (o *environmentCloseReentrantObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &environmentCloseReentrantObject{state: o.state, onClose: o.onClose}, nil
+	return &environmentCloseReentrantObject{state: o.state, onClose: o.onClose, closeError: o.closeError}, nil
 }
 
 func (o *environmentCloseReentrantObject) Close() error {
