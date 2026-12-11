@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"sync"
+	"strings"
 	"testing"
 	"time"
 
@@ -805,6 +806,48 @@ func TestContextCloseAttemptsEveryEventUnsubscribeWhenSeveralFail(t *testing.T) 
 		}
 		if handler != nil {
 			t.Errorf("source %d callback still attached after retry", i)
+		}
+	}
+}
+
+
+func TestContextCloseJoinsEveryFailedEventUnsubscribeDiagnostic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	first := &contextEventAdmissionSource{panicFirstClose: true}
+	second := &contextEventAdmissionSource{panicFirstClose: true}
+	for i, source := range []*contextEventAdmissionSource{first, second} {
+		if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+			return nil
+		}); err != nil {
+			t.Fatalf("SubscribeEvent source %d: %v", i, err)
+		}
+	}
+
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, ErrHostCleanupPending) {
+		t.Fatalf("first Close = %v, want ErrHostCleanupPending", closeErr)
+	}
+	message := closeErr.Error()
+	for _, id := range []string{"subscription 1", "subscription 2"} {
+		if !strings.Contains(message, id) {
+			t.Errorf("joined Close error %q does not identify %s", message, id)
+		}
+	}
+
+	// Both independent obligations must remain retryable after the aggregate
+	// error is returned; a successful retry must drain the registry.
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close after joined cleanup errors: %v", err)
+	}
+	for i, source := range []*contextEventAdmissionSource{first, second} {
+		source.mu.Lock()
+		calls, handler := source.unsubscribeCalls, source.handler
+		source.mu.Unlock()
+		if calls != 2 {
+			t.Errorf("source %d unsubscribe calls = %d, want 2", i, calls)
+		}
+		if handler != nil {
+			t.Errorf("source %d callback remains attached after retry", i)
 		}
 	}
 }
