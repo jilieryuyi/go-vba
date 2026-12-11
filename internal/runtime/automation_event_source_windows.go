@@ -18,6 +18,8 @@ type NativeAutomationEventSourceCleanupError struct {
 	Subscription *NativeAutomationEventSubscription
 	Point *NativeAutomationConnectionPoint
 	Sink *NativeAutomationEventSink
+
+	retryMu sync.Mutex
 }
 
 func (err *NativeAutomationEventSourceCleanupError) Error() string {
@@ -26,13 +28,40 @@ func (err *NativeAutomationEventSourceCleanupError) Error() string {
 }
 func (err *NativeAutomationEventSourceCleanupError) Unwrap() error { if err == nil { return nil }; return err.Cause }
 func (err *NativeAutomationEventSourceCleanupError) RetryCleanup() error {
-	if err == nil || err.Apartment == nil { return nil }
-	return err.Apartment.Do(func() error {
-		if err.Subscription != nil { if cause := err.Subscription.Unadvise(); cause != nil { return cause } }
-		if cause := retryNativeAutomationEventByRefCleanupOnSTA(err.Apartment); cause != nil { return cause }
-		if err.Point != nil { if cause := err.Point.Close(); cause != nil { return cause } }
-		if err.Sink != nil { if cause := err.Sink.Close(); cause != nil { return cause } }
-		err.Subscription, err.Point, err.Sink = nil, nil, nil
+	if err == nil {
+		return nil
+	}
+
+	// Cleanup errors can be handed to multiple shutdown paths (for example,
+	// subscription rollback and Context.Close). Serialize retries because the
+	// method mutates the retained COM owners as each teardown stage succeeds.
+	err.retryMu.Lock()
+	defer err.retryMu.Unlock()
+
+	if err.Apartment == nil {
+		return nil
+	}
+	apartment := err.Apartment
+	return apartment.Do(func() error {
+		if err.Subscription != nil {
+			if cause := err.Subscription.Unadvise(); cause != nil {
+				return cause
+			}
+		}
+		if cause := retryNativeAutomationEventByRefCleanupOnSTA(apartment); cause != nil {
+			return cause
+		}
+		if err.Point != nil {
+			if cause := err.Point.Close(); cause != nil {
+				return cause
+			}
+		}
+		if err.Sink != nil {
+			if cause := err.Sink.Close(); cause != nil {
+				return cause
+			}
+		}
+		err.Subscription, err.Point, err.Sink, err.Apartment = nil, nil, nil, nil
 		return nil
 	})
 }
