@@ -72,3 +72,12 @@ Date: 2026-12-11
 - The prior Windows Epoch directory-sync change to `dir.Sync()` was reverted. The repository's Windows durability contract intentionally follows `syncWALSnapshotDirectory` and reports directory-entry sync as unsupported/best-effort; claiming a pinned directory flush without native-runner evidence would overstate durability. The callback remains path-based by API design.
 - Commits: `bb1a412c22fd31de56b732889d455b8e2268c6bf`, `677e2913f6573385cd2edf47af2a04cf416f5736`, `d632dcfc7237829f781e67ca0a6033ae05f22c1b`.
 - Validation: not yet executed. Shared cleanup tests cover operation-prefix scoping, symlink rejection (where symlink creation is permitted), and replacement-root rejection, but Windows-native execution and cross-compilation remain required. No passing test claim is made.
+
+## CI retry after Windows cleanup integration
+
+- Latest cleanup implementation documentation commit: `86f5785ffa1c91a7a322f60a99ce18af410564f2`.
+- Push workflow run #23058 (`48732424171`) was created and completed with failure. Both jobs (`Test (Go 1.23)` and `Windows native Automation (Go 1.23)`) reported `steps: null` and `logs_url: null`.
+- Retried failed jobs once. Both retry jobs again completed with failure and still returned no steps or log URL. This does not identify a source-level failure and provides no evidence of successful compilation or tests.
+- The repository tree and implementation were read back from `main`; this is source inspection only. No local Go execution is available in this session.
+- Current Windows cleanup review: the directory handle requests list-directory access; child opens are relative to that handle and include `FILE_OPEN_REPARSE_POINT` plus `FILE_NON_DIRECTORY_FILE`; the handle is checked for directory/reparse attributes and regular-file mode before handle-based unlink. Shared regression tests exercise prefix scoping, symlink rejection where permitted, and root replacement. These Windows-specific paths still require an actual Windows test run.
+- Do not treat runner startup/log provisioning failures as either a passing or failing source test result. CI remains a release gate.
