@@ -20,7 +20,8 @@ var (
         hr, _, callErr := nativeCOMCoInitializeEx.Call(0, nativeCOMInitMultiThreaded)
         return hr, callErr
     }
-    nativeMTABeforeTaskRunCall = func() {}
+    nativeMTABeforeTaskRunCall = func() {},
+    nativeMTAUninitializeCOMCall = func() { nativeCOMCoUninitialize.Call() }
 )
 
 const nativeCOMInitMultiThreaded = 0x0
@@ -246,7 +247,7 @@ func (apartment *NativeAutomationMTA) loop() {
         workerCompleted = true
         return
     }
-    defer nativeCOMCoUninitialize.Call()
+    defer nativeMTAUninitializeCOMCall()
     apartment.ready <- nil
 
     for {
