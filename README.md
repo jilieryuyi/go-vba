@@ -1,3 +1,5 @@
+- [Event Sink in-flight panic lifetime regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_INFLIGHT_PANIC.md)
+
 - [COM event callback STA affinity (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_COM_EVENT_STA_AFFINITY.md)
 
 - [External Event object-argument ownership and lifecycle regressions (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md)
