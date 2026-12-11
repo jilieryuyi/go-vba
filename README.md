@@ -21,6 +21,8 @@
 
 # GoVBA
 
+- [Apartment-bound failed Advise cleanup retry and CI evidence (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_CLEANUP_RETRY.md)
+
 **GoVBA** is an independent VBA language implementation written in Go. It provides a maintainable VBA front end, interpreter, runtime, and host-integration boundary without depending on Microsoft Office internals.
 
 The project is developed from the language specification upward. It is not a macro recorder, a VBA-to-Go transpiler, or a wrapper around Microsoft Office.
