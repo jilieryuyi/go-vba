@@ -1,0 +1,46 @@
+# GoVBA continuation — Host transaction operation serialization
+
+## Production finding
+
+The public Host transaction bridge already counted active operations so that Close could wait for them, but it did not serialize the operations themselves. A Host Stage callback and Commit/Rollback callback could therefore overlap. The adapter also did not record a successful Commit or Rollback as a terminal outcome, allowing later reads/writes or repeated finalization callbacks.
+
+## Implementation
+
+In `host_argument.go`:
+
+- Added an operation mutex covering each admitted operation from entry through callback-snapshot cleanup.
+- Re-check transaction state after acquiring the mutex. This is essential: an operation may have passed the initial admission check while waiting behind a Commit or Rollback.
+- Successful Commit and Rollback are terminal.
+- A Commit attempt blocks further reads/writes and repeated Commit. A definite Commit error still permits Rollback.
+- A Commit panic/unknown outcome blocks Rollback because publication cannot be assumed absent.
+- A failed Rollback may be retried; successful Rollback blocks all further operations.
+- Close continues to wait for every admitted operation, including operations queued on the operation mutex.
+
+## Regression coverage
+
+In `host_argument_transaction_lifecycle_test.go`:
+
+- `TestPublicHostTransactionSerializesStageBeforeCommitAndRejectsPostCommitOperations`
+  - blocks Stage inside the Host callback;
+  - verifies Commit does not enter until Stage returns;
+  - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
+- `TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging`
+  - verifies a definite Commit failure allows Rollback;
+  - verifies staging and repeated Commit are rejected;
+  - verifies Rollback can be retried after a failed Rollback attempt and successful Rollback is terminal.
+
+## Validation
+
+No successful Go test execution is claimed in this change. CI must run the focused lifecycle tests and full suite, including race detection:
+
+```sh
+gofmt -w host_argument.go host_argument_transaction_lifecycle_test.go
+go test ./... -run 'TestPublicHostTransaction(SerializesStageBeforeCommitAndRejectsPostCommitOperations|CommitFailureAllowsRollbackButNotFurtherStaging)'
+go test ./...
+go test -race ./...
+go vet ./...
+```
+
+## Follow-up
+
+Check compatibility with the interpreter transaction scope's Commit/Rollback retry policy and confirm no Host callback legitimately re-enters a transaction operation on the same adapter. Then expand concurrent tests to ReadArray/StageArray and cleanup re-entry.
