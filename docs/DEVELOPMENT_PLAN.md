@@ -1,3 +1,10 @@
+## 2026-12-11 — CI execution evidence recovery (run 22704)
+
+- [ ] Restore actionable Actions job evidence: non-null steps and retrievable logs for both Go 1.23 jobs.
+- [ ] After runner execution is restored, run focused lifecycle/event tests, `gofmt`, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation.
+- [ ] Record each actual result; do not infer a pass or source failure from a job conclusion with no steps/logs.
+- Evidence: [CI runner evidence addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_EVIDENCE_22704.md), run `48702143752` / #22704; both jobs returned `steps: null` and no log URLs.
+
 ## 2026-12-11 — External event argument isolation
 
 - [x] Add a regression proving that an external EventSource callback receives a defensive deep clone of nested Variant array arguments; mutations in the handler must not alter the source-owned event payload.
