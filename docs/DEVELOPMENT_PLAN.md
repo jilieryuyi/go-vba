@@ -8620,3 +8620,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Preserve the injected sync callback for deterministic race/failure tests, with before/after identity validation.
 - [ ] Run focused lease tests and full Go 1.23 Linux/Windows format/test/race/vet/native matrix with actionable logs.
 - Evidence: production dispatch `7b7ecf5e`; Linux close-error handling `309e451a`; platform helpers `3d1ca1a0`, `49352493`, `f3b21604`. Execution remains unverified.
+
+## 2026-12-11 — Recovery Lease Release gate-close failure
+
+- [x] Propagate the operation-gate file close error from `Release` instead of silently discarding it.
+- [x] If gate close fails after marker removal and directory sync, reset the lease's released state so a retry revalidates the root and completes the idempotent removal/durability path.
+- [x] Add an injectable close seam and regression coverage for both gate Close error propagation and Release retry after a gate-close failure.
+- [ ] Execute focused tests, full Linux tests/race/vet, Windows cross-compilation, and native Windows tests; no execution is claimed yet.
+- Evidence: `1eead0dc`, `05d406a2`, `9281c38c`, `53a5b171`, `4bf175ee`.
