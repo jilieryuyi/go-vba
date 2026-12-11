@@ -86,3 +86,12 @@ Commits:
 - `7fe5687` — clarify the release contract.
 
 Validation is not yet confirmed. The Windows-specific tests have been added but have not been executed locally; CI status must be checked separately.
+
+
+A follow-up hardening pass also reserves a temporary lease under the sink mutex before invoking Release. This rejects duplicate concurrent releases of the same AddRef, rejects pointers that do not belong to the sink, and prevents a second caller from consuming the same COM reference. Added regression coverage for duplicate ReleasePointer calls.
+
+Additional commits:
+
+- `5415a0e` — reserve each lease before release and reject duplicate consumption.
+- `cd3d759` — test duplicate temporary release rejection.
+- `d393037` — validate that the released pointer belongs to this sink.
