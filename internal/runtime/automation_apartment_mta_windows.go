@@ -16,6 +16,10 @@ var (
     nativeCOMCoUninitialize = nativeCOMOle32.NewProc("CoUninitialize")
     nativeCOMKernel32 = syscall.NewLazyDLL("kernel32.dll")
     nativeCOMGetCurrentThreadID = nativeCOMKernel32.NewProc("GetCurrentThreadId")
+    nativeMTAInitializeCOMCall = func() (uintptr, error) {
+        hr, _, callErr := nativeCOMCoInitializeEx.Call(0, nativeCOMInitMultiThreaded)
+        return hr, callErr
+    }
 )
 
 const nativeCOMInitMultiThreaded = 0x0
@@ -63,6 +67,8 @@ func runNativeAutomationCallback(operation string, fn func() error) (err error) 
 var (
     ErrNativeAutomationApartmentClosed = errors.New("native Automation apartment is closed")
     ErrNativeAutomationApartmentCloseFromWorker = errors.New("cannot close native Automation apartment from its worker thread")
+    ErrNativeAutomationMTAWorkerPanicked = errors.New("native Automation MTA worker panicked")
+    ErrNativeAutomationMTAWorkerExitedBeforeReady = errors.New("native Automation MTA worker exited before readiness")
 )
 
 // NativeAutomationMTA serializes callbacks on one OS thread initialized as a
@@ -73,7 +79,9 @@ type NativeAutomationMTA struct {
     mu sync.Mutex
     cond *sync.Cond
     queue []nativeAutomationApartmentTask
+    inFlight *nativeAutomationApartmentTask
     closed bool
+    terminalErr error
     ready chan error
     done chan struct{}
     threadID uint32
@@ -93,11 +101,22 @@ func NewNativeAutomationMTA() (*NativeAutomationMTA, error) {
     apartment := &NativeAutomationMTA{ready: make(chan error, 1), done: make(chan struct{})}
     apartment.cond = sync.NewCond(&apartment.mu)
     go apartment.loop()
-    if err := <-apartment.ready; err != nil {
-        <-apartment.done
+    select {
+    case err := <-apartment.ready:
+        if err != nil {
+            <-apartment.done
+            return nil, err
+        }
+        return apartment, nil
+    case <-apartment.done:
+        apartment.mu.Lock()
+        err := apartment.terminalErr
+        apartment.mu.Unlock()
+        if err == nil {
+            err = ErrNativeAutomationMTAWorkerExitedBeforeReady
+        }
         return nil, err
     }
-    return apartment, nil
 }
 
 // Do executes fn on the apartment thread and waits for its result. Reentrant
@@ -171,7 +190,10 @@ func (apartment *NativeAutomationMTA) Close() error {
     apartment.cond.Broadcast()
     apartment.mu.Unlock()
     <-apartment.done
-    return nil
+    apartment.mu.Lock()
+    terminalErr := apartment.terminalErr
+    apartment.mu.Unlock()
+    return terminalErr
 }
 
 func (apartment *NativeAutomationMTA) currentThread() bool {
@@ -184,25 +206,70 @@ func (apartment *NativeAutomationMTA) loop() {
     runtime.LockOSThread()
     defer runtime.UnlockOSThread()
     defer close(apartment.done)
+
+    workerCompleted := false
+    defer func() {
+        if workerCompleted {
+            return
+        }
+        value := recover()
+        err := fmt.Errorf("%w: %v", ErrNativeAutomationMTAWorkerPanicked, value)
+        apartment.mu.Lock()
+        pending := apartment.queue
+        apartment.queue = nil
+        inFlight := apartment.inFlight
+        apartment.inFlight = nil
+        apartment.closed = true
+        apartment.terminalErr = err
+        apartment.cond.Broadcast()
+        apartment.mu.Unlock()
+        if inFlight != nil {
+            select { case inFlight.done <- err: default: }
+        }
+        for _, task := range pending {
+            select { case task.done <- err: default: }
+        }
+    }()
+
     threadID, _, _ := nativeCOMGetCurrentThreadID.Call()
     apartment.threadID = uint32(threadID)
-    hr, _, callErr := nativeCOMCoInitializeEx.Call(0, nativeCOMInitMultiThreaded)
+    hr, callErr := nativeMTAInitializeCOMCall()
     if int32(uint32(hr)) < 0 {
-        apartment.ready <- fmt.Errorf("CoInitializeEx(COINIT_MULTITHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+        initErr := fmt.Errorf("CoInitializeEx(COINIT_MULTITHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+        apartment.mu.Lock()
+        apartment.closed = true
+        apartment.terminalErr = initErr
+        apartment.cond.Broadcast()
+        apartment.mu.Unlock()
+        apartment.ready <- initErr
+        workerCompleted = true
         return
     }
-    apartment.ready <- nil
     defer nativeCOMCoUninitialize.Call()
+    apartment.ready <- nil
+
     for {
         apartment.mu.Lock()
-        for len(apartment.queue) == 0 && !apartment.closed { apartment.cond.Wait() }
-        if len(apartment.queue) == 0 && apartment.closed { apartment.mu.Unlock(); return }
+        for len(apartment.queue) == 0 && !apartment.closed {
+            apartment.cond.Wait()
+        }
+        if len(apartment.queue) == 0 && apartment.closed {
+            apartment.mu.Unlock()
+            workerCompleted = true
+            return
+        }
         task := apartment.queue[0]
         copy(apartment.queue, apartment.queue[1:])
         apartment.queue[len(apartment.queue)-1] = nativeAutomationApartmentTask{}
         apartment.queue = apartment.queue[:len(apartment.queue)-1]
+        apartment.inFlight = &task
         apartment.mu.Unlock()
-        task.done <- runNativeAutomationApartmentTask(task.run)
+
+        taskErr := runNativeAutomationApartmentTask(task.run)
+        select { case task.done <- taskErr: default: }
+        apartment.mu.Lock()
+        apartment.inFlight = nil
+        apartment.mu.Unlock()
     }
 }
 
