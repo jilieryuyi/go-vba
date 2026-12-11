@@ -7461,3 +7461,11 @@ Date: 2026-12-11
 - Added tests proving duplicate release of lease A cannot consume lease B, and failed Release is retried by sink Close rather than by the consumed lease.
 - Commits: `afbaaed1e5be642a6914b288209adcbcf2cf5a5a`, `56d8931cd1d077b8c3b50fe546ef9f91eea3d06b`, `762eb8cdadc0c6d643a8a9b5c8d23815252a3102`; addendum `0260f0a9a4da6d66991961c2b7d41fb86f482708`.
 - Not executed. Next: inspect real call sites and consider migrating internal ownership paths to AcquireLease; validate public API documentation and compile/test on Windows when runner allocation recovers.
+
+
+## 2026-12-11 — Event subscription lease migration
+
+- Migrated STA/MTA `AdviseEventSink` to identity-safe `NativeAutomationEventSinkLease`; both wrappers release the exact acquired lease after Advise and preserve combined errors.
+- Added concurrent same-lease Release regression with blocked native callback, duplicate attempt, Close rejection during active Release, and final balanced cleanup.
+- Commits: `ccf0ee0df04d87d86afe59d3d5cd65ddd2627500`, `7957ff6b80f370bad28d8ed766bcfc7dd84c70aa`; addendum `de9ab21f75c5e42c31703672df2ad4126bdf3fc5`.
+- Not executed. Next: inspect event source/subscription ownership and add full Advise → Invoke → Unadvise → Close integration coverage; run the Windows test suite when a runner is available.
