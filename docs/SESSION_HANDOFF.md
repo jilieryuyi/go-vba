@@ -1,3 +1,12 @@
+## ByRef partial SAFEARRAY decode cleanup — 2026-12-11
+
+- Added a regression through copyNativeAutomationEventByRefArgument for VT_ARRAY|VT_VARIANT|VT_BYREF.
+- The fake SAFEARRAY returns VT_DISPATCH at element 0 (acquiring an owned wrapper), then an unsupported VARTYPE at element 1. The first Release panics; callback recovery returns an error, and the ByRef reference must preserve the cleanup scope.
+- Test verifies retained COM reference count, successful retry from reference.close, and idempotent close.
+- Commit: c6e19f59d0bd5b894882cc0bced9cdfebb35c770.
+- Run #22777 (48707301667): both Go 1.23 jobs failed with steps=null and no job logs. No test execution is evidenced; no local Windows Go runtime available.
+- Next: native IDispatch::Invoke end-to-end path, including E_FAIL, owning-STA retry queue, and source teardown ordering.
+
 ## ByRef snapshot conversion failure lease retention — 2026-12-11
 
 - Fixed copyNativeAutomationEventByRefArgument to return the reference alongside a snapshot conversion error. This prevents partial SAFEARRAY/interface resource leases from being lost before nativeEventInvokeCore's deferred cleanup.
