@@ -19,6 +19,8 @@ Added to `internal/interpreter/context_event_callback_admission_test.go`:
 1. Direct object event argument is retained by the receiving Environment token and released once after the callback.
 2. Object references nested inside a Variant array receive the same ownership treatment.
 3. A failed callback-argument Release is retained and successfully retried by Context.Close.
+4. An object nested in a UDT field is retained and released.
+5. If the handler panics while argument Release also fails, the failed release remains queued and Context.Close retries it.
 
 Commits:
 - Implementation: `d5601103ddedf26591eb09c1bdb62a35cc221f31`.
@@ -35,3 +37,9 @@ No local Go execution was available in this session. Therefore gofmt, compilatio
 - Restore actionable GitHub Actions runner assignment/logs and run the full required validation matrix.
 - Audit AutomationEventSource's metadata-rich argument path separately. Its DispatchReference values are callback-scoped borrows by contract; verify that the adapter keeps them apartment-accessible until synchronous dispatch returns and that the interpreter never stores them beyond the callback.
 - Add panic-path and nested UDT object-argument regressions, including release failure during panic unwinding.
+
+## Latest validation attempt after expanded regressions
+
+- Test commit: `3aabb468cd0a377dc260593cebc560f64a491396`.
+- Actions run: `48703367255` (#22719), completed with both Go 1.23 jobs failed.
+- The Jobs API returned empty step lists for both jobs. No checkout, setup, formatting, compilation, tests, race, vet, or Windows test execution is evidenced. Validation remains unverified.
