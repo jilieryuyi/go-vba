@@ -8569,3 +8569,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Add full fake-COM `SubscribeAutomationEvent` integration covering FindConnectionPoint through setup rollback and sink teardown.
 - [ ] Execute focused Windows tests and full Go 1.23 quality matrix with actionable logs.
 - Evidence: regression commit `b00534af02b5ae0264ac4589cff64496f8968dda`; execution unverified.
+
+
+## 2026-12-11 — Public Subscribe failed-Advise integration regression
+
+- [x] Exercise the public `NativeAutomationEventSource.SubscribeAutomationEvent` entry point against fake IDispatch/IConnectionPointContainer/IConnectionPoint objects.
+- [x] Inject `Advise` failure with a nonzero cookie and a simulated COM-held event-sink reference.
+- [x] Inject first `Unadvise` failure and assert the returned cleanup error retains STA, subscription, point, sink, and cookie without prematurely releasing either owner.
+- [x] Retry cleanup and assert the COM-held sink reference, point, container, and sink owner are each released exactly once; assert the native sink registry entry disappears.
+- [ ] Run focused Windows tests and the full Go 1.23 quality matrix with actionable logs; code execution remains unverified.
+- Evidence: integration regression commit `44b0c371cf94349570146f56fb5ceb060f955420`; test imports commit `f5a2ba47896152989705abc876bd0255bc4910d0`.
