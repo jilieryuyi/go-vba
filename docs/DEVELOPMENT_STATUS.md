@@ -21973,3 +21973,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - The test blocks connection-point Release while `RetryCleanup` is executing on the STA, starts a concurrent `STA.Close`, then allows Release to complete. It asserts Close drains the accepted cleanup transaction, the connection point is released exactly once, and the cleanup error relinquishes its retained apartment/point references only after success.
 - Commits: test `81f10574a59af850642d27250f57dd52a9cfb0b0`; imports `40a5e2b520bc7bc9840e2a4476bd9aea90ba8ac9`.
 - Actions run #22989 was queued at inspection time; no execution result is claimed. Windows test execution remains unverified.
+
+
+## Failed Advise cookie preservation in SubscribeAutomationEvent rollback — 2026-12-11
+
+- Found a lifecycle gap: `AdviseEventSink` deliberately returns no ordinary subscription on failed Advise, carrying a nonzero cookie in `NativeAutomationAdviseError.Subscription`. The event source previously passed the nil ordinary return value into rollback, potentially leaving the active cookie undiscoverable to the retained cleanup error.
+- Fixed the event-source setup failure path to extract the typed subscription with `errors.As` (including when errors are joined with a temporary sink lease release failure) and pass it into `rollbackNativeAutomationEventSubscription`.
+- Added `nativeAutomationAdviseCleanupSubscription` and regression tests for joined typed errors, unrelated errors, and nil.
+- Commits: fix `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`; helper `a3085bd0984fe41962daba2600ace5ee0a402fcf`; test `2f2a37ed66416a5648148d61a3368d030c70ae1f`.
+- Remaining: end-to-end fake-COM Subscribe/Advise/rollback integration and real Windows execution. No test pass is claimed.
