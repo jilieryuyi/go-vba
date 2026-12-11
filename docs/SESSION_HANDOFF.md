@@ -7569,3 +7569,11 @@ Date: 2026-12-11
 - Injects a directory sync failure after Release has unlinked its own marker. Verifies the error is surfaced, the lease records removal-pending state, retry syncs even though the marker is absent, and subsequent Release is idempotent.
 - This test is authored, not executed. Run focused tests and full Go 1.23 format/test/race/vet matrix on Linux and Windows with actionable logs.
 - Latest observed push run #23077 (`48734829886`) failed both jobs without steps/logs. Direct log retrieval returned BlobNotFound. This is runner/log infrastructure evidence, not a code-level test failure and not a pass.
+
+## Recovery root replacement during directory sync — 2026-12-11
+
+- Added `TestFileMutationBatchRecoveryLeaseReleaseRejectsRootReplacementDuringDirectorySync` (test commit `eca6f4ce946c3fbd164bbef3cb398c2b563083f1`).
+- The test replaces the configured root from inside the injected sync callback after Release has unlinked the owner marker. Release must reject the changed root rather than treating a sync of the replacement pathname as durable completion. It then restores the original directory identity and verifies retry succeeds.
+- Updated the lease store's `syncDirectory` boundary to validate the expected root identity before and after its path-based sync callback (fix commit `16fcec15e0b5ca5b473ac045e06c82015c96aae0`). This protects lease publication, epoch persistence, orphan cleanup, Release, and verified stale cleanup wherever they use this store sync boundary.
+- Important limitation: pre/post identity checks close the deterministic replacement window but do not provide the same guarantee as syncing through one retained directory handle against an adversarial rename-away/rename-back (ABA) race. Persistent directory-handle ownership remains a separate design item; do not claim it is solved.
+- Tests are authored, not executed. CI run results without job steps/logs or artifacts are not test evidence.
