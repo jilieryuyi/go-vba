@@ -359,3 +359,24 @@ func TestNativeAutomationSTACloseDrainsByRefCleanupCreatedByAcceptedTask(t *test
 		t.Fatalf("closed STA retained pending cleanup count=%d; want 0", got)
 	}
 }
+
+
+func TestNativeAutomationSTACloseRefusesWhileNativeEventCallbackLeaseIsActive(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !apartment.beginEventCallback() {
+		t.Fatal("new STA rejected an event callback lease")
+	}
+	if err := apartment.Close(); err == nil {
+		t.Fatal("Close succeeded while a native event callback lease was active")
+	}
+	if err := apartment.Do(func() error { return nil }); err != nil {
+		t.Fatalf("STA did not reopen after active callback blocked shutdown: %v", err)
+	}
+	apartment.endEventCallback()
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("Close after callback lease ended: %v", err)
+	}
+}
