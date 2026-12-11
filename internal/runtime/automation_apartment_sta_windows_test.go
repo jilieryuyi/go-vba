@@ -183,7 +183,7 @@ func TestNativeAutomationSTACloseKeepsApartmentAliveUntilByRefCleanupSucceeds(t 
 	scope := &AutomationResourceScope{}
 	if _, err := scope.Own(func() error {
 		attempts++
-		if attempts == 1 {
+		if attempts <= 2 {
 			return errors.New("injected COM Release failure")
 		}
 		return nil
@@ -215,8 +215,8 @@ func TestNativeAutomationSTACloseKeepsApartmentAliveUntilByRefCleanupSucceeds(t 
 	if err := apartment.Close(); err != nil {
 		t.Fatalf("Close after cleanup became retryable: %v", err)
 	}
-	if attempts != 2 {
-		t.Fatalf("COM Release attempts=%d; want 2", attempts)
+	if attempts != 3 {
+		t.Fatalf("COM Release attempts=%d; want 3", attempts)
 	}
 	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 0 {
 		t.Fatalf("closed STA still owns pending cleanup=%d", got)
