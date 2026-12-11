@@ -18,7 +18,7 @@ The connection-point and IDispatch vtable calls remain controlled test seams; th
 
 ## Validation
 
-The latest code commit has Actions run #22802 (`48709493171`) queued at inspection time; no completed job steps or test result are available yet. The previous observed run #22792 (`48708439205`) completed both Go 1.23 jobs as failures, but the Jobs API returned `steps: null` and `logs_url: null`. This is not evidence that formatting, compilation, or tests ran. No local Windows Go execution is available in this environment. The new regression is committed but **unexecuted and unverified**; no pass is claimed.
+Actions run #22802 (`48709493171`) and its failed-job rerun both completed with the Go and Windows jobs failed, but the Jobs API returned `steps: null` and `logs_url: null` on both attempts. No runner command execution is evidenced; the result is non-diagnostic. The previous observed run #22792 (`48708439205`) completed both Go 1.23 jobs as failures, but the Jobs API returned `steps: null` and `logs_url: null`. This is not evidence that formatting, compilation, or tests ran. No local Windows Go execution is available in this environment. The new regression is committed but **unexecuted and unverified**; no pass is claimed.
 
 ## Next
 
