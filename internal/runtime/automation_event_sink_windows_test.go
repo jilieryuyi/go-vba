@@ -1456,6 +1456,15 @@ func TestNativeAutomationEventByRefCleanupFailureIsRetainedAndRetriedOnSTA(t *te
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
 		t.Fatalf("pending cleanup count=%d; want 1", got)
 	}
+	otherApartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer otherApartment.Close()
+	if err := RetryNativeAutomationEventByRefCleanup(otherApartment); err != nil {
+		t.Fatalf("retry on unrelated STA: %v", err)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("unrelated STA consumed pending cleanup; count=%d", got)
+	}
 
 	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
 		t.Fatalf("retry pending ByRef cleanup on owning STA: %v", err)
