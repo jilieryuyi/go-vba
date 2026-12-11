@@ -237,6 +237,8 @@ type NativeAutomationEventSink struct {
 	pointer uintptr
 	closed bool
 	closing bool
+	activeReleases int
+	pendingReleases []uintptr
 	handler NativeAutomationEventHandler
 }
 
@@ -1486,10 +1488,34 @@ func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
 }
 
 // ReleasePointer releases a temporary reference returned by AddRefPointer.
-func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) {
-	if pointer == 0 { return }
-	nativeEventRelease(pointer)
+// ReleasePointer releases a temporary COM reference. A failed release is
+// retained by the sink and retried by Close; callers must propagate the error
+// so teardown does not silently report success.
+func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
+	if pointer == 0 { return nil }
+	if sink == nil { return errors.New("nil COM event sink while releasing temporary reference") }
+	sink.mu.Lock()
+	sink.activeReleases++
+	sink.mu.Unlock()
+
+	_, releaseErr := nativeEventReleaseChecked(pointer)
+	sink.mu.Lock()
+	if releaseErr != nil {
+		alreadyPending := false
+		for _, pending := range sink.pendingReleases {
+			if pending == pointer { alreadyPending = true; break }
+		}
+		if !alreadyPending {
+			sink.pendingReleases = append(sink.pendingReleases, pointer)
+		}
+	}
+	sink.activeReleases--
+	sink.mu.Unlock()
 	runtime.KeepAlive(sink)
+	if releaseErr != nil {
+		return fmt.Errorf("release temporary COM event sink reference: %w", releaseErr)
+	}
+	return nil
 }
 
 // Close releases the sink's initial COM reference. An active connection point
@@ -1502,7 +1528,12 @@ func (sink *NativeAutomationEventSink) Close() error {
 		sink.mu.Unlock()
 		return errors.New("COM event sink Close is already in progress")
 	}
+	if sink.activeReleases != 0 {
+		sink.mu.Unlock()
+		return errors.New("COM event sink has temporary reference releases in progress")
+	}
 	pointer := sink.pointer
+	pending := append([]uintptr(nil), sink.pendingReleases...)
 	if pointer == 0 {
 		sink.closed = true
 		sink.mu.Unlock()
@@ -1510,6 +1541,23 @@ func (sink *NativeAutomationEventSink) Close() error {
 	}
 	sink.closing = true
 	sink.mu.Unlock()
+
+	// Drain failed temporary-reference releases before dropping the initial
+	// owner reference. If any retry fails, keep the wrapper open and retryable.
+	for _, pendingPointer := range pending {
+		if _, err := nativeEventReleaseChecked(pendingPointer); err != nil {
+			sink.mu.Lock()
+			sink.closing = false
+			sink.mu.Unlock()
+			runtime.KeepAlive(sink)
+			return fmt.Errorf("retry temporary COM event sink reference release: %w", err)
+		}
+	}
+	if len(pending) != 0 {
+		sink.mu.Lock()
+		sink.pendingReleases = nil
+		sink.mu.Unlock()
+	}
 
 	_, releaseErr := nativeEventSinkOwnerReleaseCall(pointer)
 	sink.mu.Lock()
