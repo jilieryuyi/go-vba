@@ -1,3 +1,13 @@
+## 2026-12-11 — Event unsubscribe retains owners across ByRef cleanup retry
+
+- [x] Extract retryable unsubscribe teardown helper with strict ownership order: Unadvise, ByRef cleanup retry, connection-point Release, then sink Close.
+- [x] Preserve ConnectionPoint and Event Sink owners when ByRef cleanup fails after Unadvise succeeds.
+- [x] Add a real-STA regression with one injected cleanup failure and a successful second unsubscribe attempt.
+- [x] Assert Unadvise is not repeated, all COM cleanup remains on the owning STA, and the pending cleanup queue is drained.
+- [ ] Exercise the same failure/retry sequence through `NativeAutomationEventSource.SubscribeAutomationEvent` and the returned unsubscribe closure.
+- [ ] Execute focused Windows tests and full Go 1.23 format/test/race/vet/native matrix with actionable job logs.
+- Evidence: commits `aa4051f1d6ef83aa910ad35d3ffb5ead173e3d8c`, `523c48bd78d0bf23fa479e1f74ec2ed74130a50c`, and `e82fcd2e75b97de6c106d37ccf22171a68dc9ab3`; see [event unsubscribe ByRef retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md). Latest commit has no visible workflow run/status; test execution remains unverified.
+
 ## 2026-12-11 — Real STA event callback and connection-point teardown 
 - [x] Run event-sink Invoke from a worker while dispatching the callback through a real `NativeAutomationSTA`.
 - [x] Perform Unadvise and connection-point Close reentrantly from the owning STA callback.
