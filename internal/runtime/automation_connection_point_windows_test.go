@@ -514,3 +514,117 @@ func TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCall
 		t.Fatalf("close connection point after Unadvise: %v", err)
 	}
 }
+
+
+func TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatalf("start source STA: %v", err) }
+	defer sta.Close()
+
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+
+	var subscription *NativeAutomationEventSubscription
+	started := make(chan struct{})
+	releaseHandler := make(chan struct{})
+	var releaseOnce sync.Once
+	defer releaseOnce.Do(func() { close(releaseHandler) })
+	handlerResult := make(chan error, 1)
+
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		if err := subscription.Unadvise(); err != nil {
+			handlerResult <- fmt.Errorf("Unadvise from owning STA callback: %w", err)
+			return err
+		}
+		if err := point.Close(); err != nil {
+			handlerResult <- fmt.Errorf("close connection point from owning STA callback: %w", err)
+			return err
+		}
+		handlerResult <- nil
+		close(started)
+		<-releaseHandler
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	sinkPointer := sink.Pointer()
+	state := nativeEventState(sinkPointer)
+	if state == nil { t.Fatal("event sink state is not registered") }
+	state.apartment = sta
+
+	originalAdvise, originalUnadvise, originalRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall = originalAdvise
+		nativeCOMUnadviseCall = originalUnadvise
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	var adviseThread, unadviseThread, pointReleaseThread uint32
+	nativeCOMAdviseCall = func(function, connectionPoint, callbackSink, cookieOut uintptr) uintptr {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		adviseThread = uint32(id)
+		if connectionPoint != pointPointer || callbackSink != sinkPointer {
+			t.Errorf("Advise point=%#x sink=%#x", connectionPoint, callbackSink)
+		}
+		*(*uint32)(unsafe.Pointer(cookieOut)) = 83
+		nativeEventAddRef(callbackSink) // Model the connection point retaining the sink.
+		return nativeCOMSOK
+	}
+	nativeCOMUnadviseCall = func(function, connectionPoint, cookie uintptr) uintptr {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		unadviseThread = uint32(id)
+		if connectionPoint != pointPointer || cookie != 83 {
+			t.Errorf("Unadvise point=%#x cookie=%d", connectionPoint, cookie)
+		}
+		nativeEventRelease(sinkPointer) // Model the connection point releasing its sink reference.
+		return nativeCOMSOK
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		pointReleaseThread = uint32(id)
+		if pointer != pointPointer { t.Errorf("unexpected connection point Release %#x", pointer) }
+	}
+
+	if err := sta.Do(func() error {
+		var adviseErr error
+		subscription, adviseErr = point.Advise(sinkPointer)
+		return adviseErr
+	}); err != nil { t.Fatalf("Advise on source STA: %v", err) }
+	if subscription.Cookie() != 83 { t.Fatalf("Advise cookie=%d, want 83", subscription.Cookie()) }
+
+	invokeDone := make(chan uintptr, 1)
+	go func() {
+		var nullIID nativeCOMGUID
+		invokeDone <- nativeEventInvoke(sinkPointer, 91, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0)
+	}()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("event callback did not reach its in-flight gate")
+	}
+	if err := <-handlerResult; err != nil { t.Fatal(err) }
+	if subscription.Cookie() != 0 { t.Fatalf("cookie after callback Unadvise=%d, want 0", subscription.Cookie()) }
+	if !point.closed || point.pointer != 0 { t.Fatal("connection point was not closed from its owning STA callback") }
+
+	if err := sink.Close(); err != nil { t.Fatalf("close sink owner during callback: %v", err) }
+	if current := nativeEventState(sinkPointer); current == nil || current.refs.Load() != 1 {
+		if current == nil { t.Fatal("sink was unregistered while Invoke still held its temporary reference") }
+		t.Fatalf("sink references after owner Close=%d, want only the in-flight Invoke reference", current.refs.Load())
+	}
+
+	releaseOnce.Do(func() { close(releaseHandler) })
+	select {
+	case hr := <-invokeDone:
+		if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x, want S_OK", hr) }
+	case <-time.After(3 * time.Second):
+		t.Fatal("Invoke did not finish after releasing the callback")
+	}
+	if current := nativeEventState(sinkPointer); current != nil {
+		t.Fatalf("sink remained registered after final Invoke release: refs=%d", current.refs.Load())
+	}
+	if adviseThread != sta.threadID || unadviseThread != sta.threadID || pointReleaseThread != sta.threadID {
+		t.Fatalf("COM lifecycle escaped source STA: Advise=%d Unadvise=%d point Release=%d STA=%d",
+			adviseThread, unadviseThread, pointReleaseThread, sta.threadID)
+	}
+}
