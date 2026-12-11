@@ -1,3 +1,8 @@
+## 2026-12-11 — Actions runner diagnostics recovery
+
+- [ ] Restore actionable GitHub Actions execution evidence: obtain non-null job steps and downloadable logs for both Go 1.23 jobs; then run focused lifecycle tests, `gofmt`, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation. Do not mark validation complete until each required check has a recorded result.
+- Evidence: run `48700507643` (#22686) completed both jobs as failures, but `steps: null`; both job-log downloads returned `BlobNotFound` (404). See `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_DIAGNOSTICS.md`.
+
 ## 2026-12-10 — Exact caller object identity after Class panic
 
 - Extended `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` with a second live Class instance as the caller's `currentObject` sentinel.
