@@ -8520,3 +8520,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 ## 2026-12-11 — Actions runner startup blocker
 
 Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, runner_name empty, steps=[], no logs, no artifacts; attempts 1 and 2 both show the same pattern. This is a runner/job startup or service-provisioning failure, not evidence of a Go test result. The workflow is active and points to `.github/workflows/ci.yml`. Go tests, race checks, vet, and Windows native tests remain unverified until GitHub assigns a runner and provides step results. See [CI validation isolation addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
+
+
+## 2026-12-11 — Apartment-bound failed Advise cleanup retry
+
+- [x] Add STA and MTA retry helpers that dispatch failed-Advise cookie cleanup through the originating apartment.
+- [x] Route the shared Windows/amd64 failed-Advise regression through the new apartment-bound helper.
+- [x] Preserve the cleanup subscription and active-subscription ownership until Unadvise succeeds.
+- [ ] Execute focused STA/MTA Windows tests and the complete Go 1.23 format/test/race/vet/native matrix with actionable logs.
+- [ ] Add end-to-end `SubscribeAutomationEvent` retry coverage, including cleanup failure and concurrent STA shutdown.
+- Evidence: implementation `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`, test `7a542258d73c8d22a86acafcc8f4f62d482249c6`, CI evidence `48723849059`; see [Advise cleanup addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md). Execution remains unverified.
