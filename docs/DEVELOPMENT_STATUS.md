@@ -22215,3 +22215,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added injectable `nativeSTAInitializeCOMCall` and `TestNewNativeAutomationSTAReportsWorkerPanicBeforeReady` to verify a panic during startup is returned to the constructor.
 - Commits: `8f12552c1849aeb818043e3af495045bca933b07`, `2a23d4f417d6b1d1896d63113326aabef6899157`.
 - Validation: not executed. Recent Actions jobs continue to fail before steps/logs are available; no compile or test pass is claimed.
+
+
+## MTA worker failure handling aligned with STA — 2026-12-11
+
+- Added `terminalErr` and `inFlight` tracking to `NativeAutomationMTA`. Unexpected worker panic now closes admission, preserves the terminal error, completes the in-flight task and all queued task waiters, and wakes the condition variable.
+- `NewNativeAutomationMTA` now selects between readiness and worker termination, avoiding an indefinite wait if the worker exits before publishing readiness. COM initialization failure is retained as terminal state.
+- `Close()` waits for worker termination and returns the retained terminal error rather than always returning nil.
+- Added injectable COM initialization and pre-task hooks plus tests for startup panic and simultaneous in-flight/queued task completion after worker panic.
+- Commits: `5069b879bf5d18cc9a81e41f8cce77c882f85723`, `d50b184634f51b574c54e20a8b8a5e5ade65d14b`, `4b3d8e94556fdf023c37c8985d216a52c7188bd6`.
+- Validation: not executed. The latest Actions runs still terminate with jobs reporting `steps=null`; no build/test pass is claimed.
