@@ -571,3 +571,5 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [2026-12-11: Event sink lease call-site migration](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_LEASE_MIGRATION.md)
 
 - [2026-12-11: STA/MTA Advise lease balance tests](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_LEASE_BALANCE.md)
+
+- [2026-12-11: STA/MTA failed Advise cleanup propagation](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md)
