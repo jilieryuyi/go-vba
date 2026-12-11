@@ -148,3 +148,50 @@ func TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess(t *t
 	}
 	if err := gate.Close(); err != nil { t.Fatal(err) }
 }
+
+func TestRecoveryLeaseGateClosePropagatesNativeCloseFailure(t *testing.T) {
+	file, err := os.CreateTemp(t.TempDir(), "recovery-gate-close-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeFailure := errors.New("injected native gate close failure")
+	path := file.Name()
+	entry := &hostArgumentTransactionMutationBatchRecoveryGateEntry{
+		semaphore: make(chan struct{}, 1),
+		refs:      1,
+	}
+	registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
+	registry.Lock()
+	if registry.entries[path] != nil {
+		registry.Unlock()
+		t.Fatal("unexpected pre-existing recovery gate registry entry")
+	}
+	registry.entries[path] = entry
+	registry.Unlock()
+
+	gate := &hostArgumentTransactionMutationBatchRecoveryGate{
+		path:  path,
+		file:  file,
+		entry: entry,
+		closeFile: func(file *os.File) error {
+			return errors.Join(closeFailure, file.Close())
+		},
+	}
+	if err := gate.Close(); !errors.Is(err, closeFailure) {
+		t.Fatalf("Close error = %v; want injected close failure", err)
+	}
+	if err := gate.Close(); !errors.Is(err, closeFailure) {
+		t.Fatalf("idempotent Close error = %v; want original close failure", err)
+	}
+	select {
+	case <-entry.semaphore:
+	default:
+		t.Fatal("gate close failure left the in-process semaphore locked")
+	}
+	registry.Lock()
+	_, retained := registry.entries[path]
+	registry.Unlock()
+	if retained {
+		t.Fatal("gate close failure leaked its registry reference")
+	}
+}
