@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
