@@ -851,3 +851,36 @@ func TestContextCloseJoinsEveryFailedEventUnsubscribeDiagnostic(t *testing.T) {
 		}
 	}
 }
+
+
+func TestContextCloseBlocksLateEventsAfterUnsubscribeFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{panicFirstClose: true}
+	var callbackCalls int
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		callbackCalls++
+		return nil
+	}); err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close = %v, want ErrHostCleanupPending", err)
+	}
+	if err := source.fire([]runtime.Variant{runtime.Long(1)}); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("late event after failed unsubscribe = %v, want ErrEvaluationContextClosed", err)
+	}
+	if callbackCalls != 0 {
+		t.Fatalf("callback calls after failed unsubscribe = %d, want 0", callbackCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if err := source.fire([]runtime.Variant{runtime.Long(2)}); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("late event after successful retry = %v, want ErrEvaluationContextClosed", err)
+	}
+	if callbackCalls != 0 {
+		t.Fatalf("callback calls after successful retry = %d, want 0", callbackCalls)
+	}
+}
