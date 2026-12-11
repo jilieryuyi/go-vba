@@ -4184,9 +4184,14 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	o.terminating = false
 	o.referenceMu.Unlock()
 	detachErr := o.detachWithEvents()
+	// withEventsUnsubs is transferred and published under withEventsMu.
+	// Read its pending state under that same lock; eventMu protects callback
+	// admission and listeners, not ownership of the unsubscribe registry.
+	o.withEventsMu.Lock()
+	pendingUnsubscribers := len(o.withEventsUnsubs) > 0
+	o.withEventsMu.Unlock()
 	o.eventMu.Lock()
 	activeCallbacks := o.activeEventCallbacks
-	pendingUnsubscribers := len(o.withEventsUnsubs) > 0
 	if activeCallbacks == 0 {
 		o.listeners = nil
 	}
