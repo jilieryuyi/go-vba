@@ -281,8 +281,29 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) DirectorySy
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) syncDirectory(path string) error {
-	if s != nil && s.syncDir != nil { return s.syncDir(path) }
-	return syncWALSnapshotDirectory(path)
+	if s == nil || s.root == "" || path != s.root {
+		return fmt.Errorf("govba: recovery lease directory sync must target this store's configured root")
+	}
+	// The directory sync implementation accepts a pathname and reopens it.
+	// Validate identity both before and after that call: otherwise a root
+	// replacement between unlink/publication and sync could make us sync a
+	// different directory and incorrectly report durability for the original.
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(path, s.rootIdentity); err != nil {
+		return fmt.Errorf("govba: verify recovery lease root before directory sync: %w", err)
+	}
+	var err error
+	if s.syncDir != nil {
+		err = s.syncDir(path)
+	} else {
+		err = syncWALSnapshotDirectory(path)
+	}
+	if err != nil {
+		return err
+	}
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(path, s.rootIdentity); err != nil {
+		return fmt.Errorf("govba: recovery lease root changed during directory sync: %w", err)
+	}
+	return nil
 }
 
 type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
