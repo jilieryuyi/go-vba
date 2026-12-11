@@ -1050,3 +1050,80 @@ func TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHa
 		})
 	}
 }
+
+
+func verifyNativeAutomationAdviseBalancesSinkLease(
+	t *testing.T,
+	advise func(*NativeAutomationConnectionPoint, *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error),
+	unadvise func(*NativeAutomationEventSubscription) error,
+	closePoint func(*NativeAutomationConnectionPoint) error,
+) {
+	t.Helper()
+	outgoingIID := NativeAutomationInterfaceID{Data1: 0xA11CE001, Data2: 0x4321}
+	member := NativeAutomationEventMember{Name: "Changed", DISPID: 17}
+	sink, err := NewNativeAutomationEventSinkWithMetadata(outgoingIID, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{member})
+	if err != nil { t.Fatal(err) }
+	sinkPointer := sink.Pointer()
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, outgoingIID: outgoingIID}
+
+	originalAdvise, originalUnadvise, originalRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall = originalAdvise, originalUnadvise, originalRelease
+		_ = sink.Close()
+		_ = closePoint(point)
+	}()
+	nativeCOMAdviseCall = func(function, gotPoint, gotSink, cookie uintptr) uintptr {
+		if gotPoint != pointPointer || gotSink != sinkPointer { t.Errorf("Advise point=%#x sink=%#x", gotPoint, gotSink) }
+		*(*uint32)(unsafe.Pointer(cookie)) = 83
+		if nativeEventAddRef(gotSink) == 0 { t.Error("connection point failed to AddRef sink") }
+		return 0
+	}
+	nativeCOMUnadviseCall = func(function, gotPoint, cookie uintptr) uintptr {
+		if gotPoint != pointPointer || cookie != 83 { t.Errorf("Unadvise point=%#x cookie=%d", gotPoint, cookie) }
+		nativeEventRelease(sinkPointer)
+		return 0
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {}
+
+	subscription, err := advise(point, sink)
+	if err != nil { t.Fatalf("AdviseEventSink: %v", err) }
+	if subscription == nil || subscription.Cookie() != 83 { t.Fatalf("subscription=%v cookie=%d; want cookie 83", subscription, subscription.Cookie()) }
+	sink.mu.Lock()
+	outstanding := sink.outstandingReferences
+	sink.mu.Unlock()
+	if outstanding != 0 { t.Fatalf("temporary sink leases after Advise=%d; want 0", outstanding) }
+	state := nativeEventState(sinkPointer)
+	if state == nil || state.refs.Load() != 2 {
+		t.Fatalf("sink refs after Advise=%v; want owner + connection-point reference", func() any {
+			if state == nil { return "nil state" }
+			return state.refs.Load()
+		}())
+	}
+	if err := unadvise(subscription); err != nil { t.Fatalf("Unadvise: %v", err) }
+	state = nativeEventState(sinkPointer)
+	if state == nil || state.refs.Load() != 1 {
+		t.Fatalf("sink refs after Unadvise=%v; want owner reference only", func() any {
+			if state == nil { return "nil state" }
+			return state.refs.Load()
+		}())
+	}
+	if err := sink.Close(); err != nil { t.Fatalf("sink Close: %v", err) }
+	if err := closePoint(point); err != nil { t.Fatalf("connection point Close: %v", err) }
+	if nativeEventState(sinkPointer) != nil { t.Fatal("sink remained registered after subscription teardown") }
+}
+
+func TestNativeAutomationSTAAdviseEventSinkBalancesTemporaryLease(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer sta.Close()
+	verifyNativeAutomationAdviseBalancesSinkLease(t, sta.AdviseEventSink, sta.UnadviseEventSubscription, sta.CloseConnectionPoint)
+}
+
+func TestNativeAutomationMTAAdviseEventSinkBalancesTemporaryLease(t *testing.T) {
+	mta, err := NewNativeAutomationMTA()
+	if err != nil { t.Fatal(err) }
+	defer mta.Close()
+	verifyNativeAutomationAdviseBalancesSinkLease(t, mta.AdviseEventSink, mta.UnadviseEventSubscription, mta.CloseConnectionPoint)
+}
