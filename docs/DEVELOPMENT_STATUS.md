@@ -1,3 +1,14 @@
+## Receipt publication gate-close ambiguity retry — 2026-12-11
+
+- Added `TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt`.
+- The test injects a one-shot gate close error after the active-lease publication callback has saved an Applying receipt. It verifies the receipt is visible through the durable journal, then retries the identical epoch-guarded Save and asserts the journal still contains exactly one version.
+- This confirms the receipt layer's ambiguous-return behavior is idempotent for this publication boundary. It does not by itself prove every higher-level Host adapter retry path; Host mutation replay remains guarded by fresh observation and the terminal Applied receipt.
+- Test commit: `35ef984f3e0ab808070f74899bb7b86669da1f20`. No test execution is claimed.
+- Event-source audit correction: the public `NativeAutomationEventSource.SubscribeAutomationEvent` fake-COM failed-Advise setup/rollback integration test already exists in `internal/runtime/automation_event_sources_windows_test.go` as `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup`. It asserts the failed cookie is retained, the first Unadvise failure retains all owners, and retry releases the point/container/sink exactly once. The earlier handoff's statement that this integration test still needed to be added was stale; remaining work is actual Windows execution and any further lifecycle gaps found by audit.
+- Latest available Actions run remains blocked before exposing steps/logs; test results remain unverified.
+
+---
+
 ## Recovery Lease gate-close error propagation and platform-audit correction — 2026-12-11
 
 - `Acquire` now rolls back a newly published lease marker if closing its recovery gate fails; `ValidateActiveRecoveryLease` and `PublishReceiptWithActiveRecoveryLease` join gate-close failures into their returned errors.
