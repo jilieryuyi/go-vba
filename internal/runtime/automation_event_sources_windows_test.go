@@ -413,7 +413,7 @@ func TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullC
 		goruntime.KeepAlive(pointObject)
 	}()
 
-	const outgoingIID = NativeAutomationInterfaceID{Data1: 0x12345678, Data2: 0x4321}
+	outgoingIID := NativeAutomationInterfaceID{Data1: 0x12345678, Data2: 0x4321}
 	sourceReference, err := AdoptNativeAutomationDispatchReference(sourcePointer)
 	if err != nil {
 		t.Fatalf("adopt fake source IDispatch: %v", err)
