@@ -1,6 +1,17 @@
 ## Development continuation — 2026-12-11 17:21 +08:00
 
 - Code changes: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0` and `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23` add explicit successful teardown assertions to four cleanup diagnostic tests. The foreign-registry test closes the foreign token owner and then the observing context after removing its test-only alias.
+- Documentation: [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md); status/plan updates are committed.
+- Latest workflow run #23286 (`48753651892`) for the latest code commit failed before runner assignment on both Linux and Windows (`steps: null`, no logs). No Go test result is available.
+- Plan checkbox count: 2619 complete / 4165 total (62.88%). This is the repository's registered-task completion ratio, not VBA compatibility.
+- Next: continue the Static alias/cleanup-token audit for partial progress and callback reentrancy; then return to the Host Adapter ByRef rollback and native event lifecycle acceptance path.
+- Do not report tests as passing until the latest code commit has actual runner steps and logs.
+
+---
+
+## Development continuation — 2026-12-11 17:21 +08:00
+
+- Code changes: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0` and `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23` add explicit successful teardown assertions to four cleanup diagnostic tests. The foreign-registry test closes the foreign token owner and then the observing context after removing its test-only alias.
 - Documentation: see [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md); status/plan updated in `87534cdbef6a633f06cc84ebf43416f2057b0946` and `a301877f1bccd0b17cabeea48e2cc8f0bfd0192d`.
 - Latest known pre-change run #23280 (`48753481272`) failed before runner assignment on both jobs (`steps: null`); no Go test result is available. Validate the new HEAD independently.
 - Next: continue the Static alias/cleanup-token audit for partial progress and callback reentrancy; then return to the Host Adapter ByRef rollback and native event lifecycle acceptance path.
