@@ -31,6 +31,10 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 ## Recent development notes
 
+- [Foreign COM event sink lease release regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_FOREIGN_LEASE.md)
+
+
+
 - [Concurrent Environment.Close serialization regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CONCURRENT_CLOSE.md)
 - [Concurrent Context.Close serialization regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONCURRENT_CLOSE.md)
 
