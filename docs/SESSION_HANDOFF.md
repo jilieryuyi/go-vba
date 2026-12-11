@@ -1,3 +1,12 @@
+## External Event object-argument ownership — 2026-12-11
+
+- Implemented owner-aware cloning in `EvaluationContext.SubscribeEvent`: object-valued event arguments, including nested array/UDT leaves, are retained against `c.Variables`' Environment owner token rather than copied as borrowed `Variant.Clone()` values.
+- Callback-scoped graphs are released in reverse order after the handler; failed releases are queued as tracked temporary Variant cleanup for Context.Close retry. Partial clone rollback is handed to the existing pending-clone queue.
+- Implementation commit: `d5601103ddedf26591eb09c1bdb62a35cc221f31`; regression tests: `1ac901b06dcc710eed51aa32060379c0c3a4167c`; detail: [ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md).
+- Tests cover direct object ownership, nested array ownership, and failed Release retry during Context.Close.
+- Validation remains pending: run `48703038016` (#22713) had empty step lists and job-log downloads returned BlobNotFound. No local Go commands ran; no pass is claimed.
+- Next: restore actionable CI execution evidence; then audit AutomationEventSource metadata-rich DispatchReference callback-scoped borrows, and add panic-path plus nested UDT object-argument/release-failure regressions.
+
 ## CI runner evidence update — 2026-12-11, run 22704
 
 - Latest observed commit: `dba43edf6101c3f338843ed62097e51dfe8a430d`.
