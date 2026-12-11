@@ -3,7 +3,7 @@
 Updated `.github/workflows/ci.yml` to run formatting, unit tests, race detection, vet, and Windows amd64/arm64 cross-compilation as independent stages. A failure in one stage no longer prevents subsequent checks from being attempted. Each stage outcome is recorded; logs and runner diagnostics are uploaded on failure; a final aggregate step marks the job failed if any stage failed. Windows native tests and vet are also independent. The two Windows architecture compile checks are separate steps.
 
 - Workflow commits: `c44b412c689f2f869d8ed93d272cd8d9b38a3f0d`, `807babe2bc731081bcb076534ed8d2340c08af89`.
-- Detail: [CI validation isolation addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
+- Detail: [CI validation isolation addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
 - Validation: workflow file read back successfully. No actionable new run result is available yet. Prior runs #22854 and #22855 returned failures with null step summaries and unavailable logs. No Go test pass is claimed.
 
 ---
