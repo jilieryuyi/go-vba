@@ -322,6 +322,8 @@ type EvaluationContext struct {
 	currentProcedureStatic   bool
 	moduleStaticResetActive  bool
 	staticLocals             map[*ast.ProcedureDeclaration]*Environment
+	staticLocalSequence      map[*ast.ProcedureDeclaration]uint64
+	nextStaticLocalSequence  uint64
 	moduleSequence           uint64
 	projectIdentity          string
 	semanticBindings         *semantic.BindingTable
@@ -469,6 +471,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		ambiguousProcedures: make(map[string]bool),
 		modules:             make(map[string]*moduleRuntime),
 		staticLocals:        make(map[*ast.ProcedureDeclaration]*Environment),
+		staticLocalSequence: make(map[*ast.ProcedureDeclaration]uint64),
 		classes:             make(map[string]*classDefinition),
 		classesByIdentity:   make(map[string]*classDefinition),
 		userTypes:           make(map[string]*ast.UserTypeDeclaration),
@@ -2371,6 +2374,7 @@ func (c *EvaluationContext) removeStaticEnvironmentAliases(environment *Environm
 	for procedure, candidate := range c.staticLocals {
 		if candidate == environment {
 			delete(c.staticLocals, procedure)
+			delete(c.staticLocalSequence, procedure)
 		}
 	}
 }
@@ -3037,6 +3041,11 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 		c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	}
 	c.staticLocals[procedure] = environment
+	if c.staticLocalSequence == nil {
+		c.staticLocalSequence = make(map[*ast.ProcedureDeclaration]uint64)
+	}
+	c.nextStaticLocalSequence++
+	c.staticLocalSequence[procedure] = c.nextStaticLocalSequence
 	return environment, nil
 }
 
