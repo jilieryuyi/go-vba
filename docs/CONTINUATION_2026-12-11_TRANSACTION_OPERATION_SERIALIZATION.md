@@ -28,6 +28,7 @@ In `host_argument_transaction_lifecycle_test.go`:
 - `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
 - `TestPublicHostTransactionCanceledWaiterLeavesOperationQueue`: blocks one Host callback, cancels a second operation while it waits for the gate, and verifies the waiter exits with `context.Canceled` without preventing Close.
 - `TestPublicHostTransactionCallbackReentryReturnsError`: recursively invokes Read from the Host Read callback using its supplied context and verifies the adapter returns `ErrHostArgumentTransactionReentrant` instead of deadlocking.
+- `TestPublicHostTransactionArrayCallbacksRejectReentry`: covers recursive ReadArray and StageArray calls, ensuring both optional array callbacks use the same re-entry guard.
 - `TestPublicHostTransactionCommitFailureIsTerminal`
   - verifies a definite Commit failure is terminal and Rollback is rejected;
   - verifies staging and repeated Commit are rejected;
