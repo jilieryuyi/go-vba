@@ -1,3 +1,11 @@
+## Follow-up: active detach stress-test expectation — 2026-12-11
+
+- Updated `TestClassInstanceDisposeSynchronizesPendingWithEventsRegistryRead` to accept the retryable `ErrClassInstanceCleanupPending` (and callback-in-progress) result when disposal overlaps an active detach. Unexpected errors still fail the test.
+- Commit: `0140e638fb606936dca85ba630b276933ede0d6e`.
+- Addendum updated: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ACTIVE_WITHEVENTS_DETACH.md`.
+
+---
+
 ## Active WithEvents detach disposal ordering — 2026-12-11
 
 - Found that concurrent `detachWithEvents` returns after setting a retry flag while the active pass still owns a local unsubscribe snapshot. During that window, `withEventsUnsubs` can be empty even though adapter cleanup callbacks are still executing.
