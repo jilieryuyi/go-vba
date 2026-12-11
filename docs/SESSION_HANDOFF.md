@@ -1,3 +1,11 @@
+## Event Sink handler-error lifetime — 2026-12-11
+
+- Added a handler-error counterpart to the in-flight panic regression: close owner sink while Invoke is blocked, return an error, assert E_FAIL/EXCEPINFO and final temporary-reference release.
+- Both blocked-handler tests use deferred `sync.Once` gate release to avoid leaking callback goroutines on failures/timeouts.
+- Commits: `b81a83ea2b1e614f9711914bb0c8540aa4f93db7`, `a8dbbe76463ffec987a495a75d496063291c2df2`, `525b2e4d453b664c792461438f66d4e7f4d44e28`; details: [handler-error addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_HANDLER_ERROR.md).
+- Run #22740 failed both jobs with empty steps and no downloadable logs (BlobNotFound). Do not claim test execution.
+- Next: ConnectionPoint Unadvise vs in-flight Invoke integration; ByRef cleanup failure integration; diagnose Actions infrastructure; then resume language compatibility.
+
 ## Event Sink in-flight panic lifetime — 2026-12-11
 
 - Added `TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClose`. It blocks a native Invoke handler, closes the owner sink, asserts one temporary Invoke ref remains, then panics and verifies E_FAIL/EXCEPINFO plus final registry removal.
