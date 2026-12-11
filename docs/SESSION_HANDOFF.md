@@ -1,3 +1,11 @@
+## ConnectionPoint Unadvise during in-flight Invoke — 2026-12-11
+
+- Added a Windows/amd64 integration regression for Advise-retained sink ownership, blocked native Invoke, successful Unadvise, owner Close, and final temporary-reference release.
+- The test proves that Unadvise and owner Close do not unregister/free sink state while an Invoke callback still owns its temporary reference.
+- Commits: `ed39e7e075c8656822a7e18f99f1a3281e60b961` (test), `1efa56c1cff452d4a911143f0db24bb5edbdbe11` (cleanup hardening); detail: [ConnectionPoint Unadvise addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONNECTION_POINT_UNADVISE_INVOKE.md).
+- Run #22746 (`48705270983`) failed both Go 1.23 jobs with `steps: null` and no logs; no source-level result or validation pass is evidenced. No local Go execution is available.
+- Next: execute this Windows native regression and full format/test/race/vet/Windows matrix when Actions runner assignment recovers; then implement ByRef resource cleanup failure integration coverage.
+
 ## Event Sink handler-error lifetime — 2026-12-11
 
 - Added a handler-error counterpart to the in-flight panic regression: close owner sink while Invoke is blocked, return an error, assert E_FAIL/EXCEPINFO and final temporary-reference release.
