@@ -8278,3 +8278,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Execute the focused cleanup dependency tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and formatting checks on Go 1.23; current workflow has no locally executed result.
 - [ ] Extend the reference model with owner transfers, stale-owner attempts, and owner-count assertions after each generated operation.
 - [ ] Continue reentrant enqueue, panic recovery, and Context.Close cleanup ownership tracing.
+
+
+## 2026-12-11 — Cleanup event-history invariants and ownership model
+
+- [x] Validate retained event-history bounds, sequence monotonicity, sequence upper bounds, and exhaustion-state consistency.
+- [x] Add corruption regressions and a valid bounded-window regression.
+- [x] Extend deterministic ownership reference model to cover registration, transfer, stale-owner rejection, and completion with per-step ledger validation.
+- [ ] Run focused/full/race/vet/format checks on a functioning Go 1.23 runner; no local execution result is available.
+- [ ] Extend diagnostic sequence boundary tests and continue Context.Close/reentrant callback ownership audit.
