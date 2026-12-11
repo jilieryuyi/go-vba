@@ -1,3 +1,12 @@
+# Real STA ByRef cleanup retry — 2026-12-11
+
+Strengthened the native Invoke partial SAFEARRAY failure test to create actual NativeAutomationSTA instances. Invoke now runs inside the owning STA; all Release attempts are asserted to occur on that STA; an unrelated real STA cannot consume the queued cleanup; the owning STA retry drains it. Fake SAFEARRAY/IDispatch seams remain in use, so this is not a real Office-server test. Test execution remains unverified pending actionable Windows CI logs.
+
+- Test commit: da99b2b6902fda5f74d4b6d7c55662db1c3d087e.
+- Detail: [real STA retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_BYREF_RETRY.md).
+
+---
+
 # Native Invoke ByRef partial SAFEARRAY cleanup queue — 2026-12-11
 
 Added a native event sink Invoke integration regression. The fake SAFEARRAY returns a valid Dispatch element then a malformed element; the first two COM Release attempts fail. The test verifies Invoke returns E_FAIL, does not call the VBA handler, reports the failing argument, retains the cleanup in the queue for the source STA, rejects cleanup from an unrelated STA, and drains the retained lease on the owning STA.
