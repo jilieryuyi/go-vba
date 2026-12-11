@@ -9,6 +9,7 @@ Commits:
 - `8591836` — STA Close retries retained event ByRef cleanup before stopping the message pump.
 - `3cb6e99` — add a per-apartment pending/in-flight cleanup count helper.
 - `19773e8` and `264392b` — add and correct the STA shutdown regression test.
+- `3db471d` and `a18b2e5` — add apartment-isolation accounting coverage using independently failing cleanup leases.
 
 Previously, `NativeAutomationSTA.Close` could stop its message pump without first checking callback-scoped event ByRef cleanup retained after a failed COM Release. That could strand native ownership which explicitly requires retry on the owning STA.
 
