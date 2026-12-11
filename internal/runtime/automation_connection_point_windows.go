@@ -404,8 +404,12 @@ func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationCon
 	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
 	pointer, err := sink.AddRefPointer()
 	if err != nil { return nil, err }
-	defer sink.ReleasePointer(pointer)
-	return apartment.AdviseConnectionPoint(point, pointer)
+	subscription, adviseErr := apartment.AdviseConnectionPoint(point, pointer)
+	releaseErr := sink.ReleasePointer(pointer)
+	if adviseErr != nil || releaseErr != nil {
+		return subscription, errors.Join(adviseErr, releaseErr)
+	}
+	return subscription, nil
 }
 
 // AdviseEventSink registers a native IDispatch event sink on this MTA.
@@ -416,8 +420,12 @@ func (apartment *NativeAutomationMTA) AdviseEventSink(point *NativeAutomationCon
 	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
 	pointer, err := sink.AddRefPointer()
 	if err != nil { return nil, err }
-	defer sink.ReleasePointer(pointer)
-	return apartment.AdviseConnectionPoint(point, pointer)
+	subscription, adviseErr := apartment.AdviseConnectionPoint(point, pointer)
+	releaseErr := sink.ReleasePointer(pointer)
+	if adviseErr != nil || releaseErr != nil {
+		return subscription, errors.Join(adviseErr, releaseErr)
+	}
+	return subscription, nil
 }
 
 // UnadviseEventSubscription removes a sink on this STA.
