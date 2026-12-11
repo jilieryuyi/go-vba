@@ -4192,8 +4192,15 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	// be executing adapter unsubscribe callbacks outside the lock. In that
 	// window the registry is empty even though teardown is not complete.
 	// Keep the instance and its field environment alive until that pass exits.
-	pendingUnsubscribers := len(o.withEventsUnsubs) > 0 || o.withEventsDetachActive
+	detachActive := o.withEventsDetachActive
+	pendingUnsubscribers := len(o.withEventsUnsubs) > 0 || detachActive
 	o.withEventsMu.Unlock()
+	if detachActive {
+		// The active pass owns a local snapshot of unsubscribe callbacks.
+		// Do not release fields while those callbacks may still be executing;
+		// the caller can retry disposal after the detach pass returns.
+		return errors.Join(detachErr, fmt.Errorf("%w: WithEvents detach is still executing", ErrClassInstanceCleanupPending))
+	}
 	o.eventMu.Lock()
 	activeCallbacks := o.activeEventCallbacks
 	if activeCallbacks == 0 {
