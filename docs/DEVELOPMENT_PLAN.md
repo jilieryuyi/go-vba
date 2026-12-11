@@ -1,3 +1,9 @@
+## 2026-12-11 — External event callback Close contention
+
+- [x] Add a 32-contender regression for `EvaluationContext.Close` while an external event callback is admitted; all contenders must be rejected without changing Context lifecycle state, then Close succeeds after callback exit.
+- [ ] Execute the focused event admission test and the Go 1.23 full/race/vet/Windows matrix once Actions exposes runnable jobs and logs.
+- Evidence: `internal/interpreter/context_event_callback_admission_test.go`; addendum `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_EVENT_CLOSE_CONTENDERS.md`. Run `48701221731` has null steps and unavailable logs.
+
 ## 2026-12-11 — Actions runner diagnostics recovery
 
 - [ ] Restore actionable GitHub Actions execution evidence: obtain non-null job steps and downloadable logs for both Go 1.23 jobs; then run focused lifecycle tests, `gofmt`, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation. Do not mark validation complete until each required check has a recorded result.
