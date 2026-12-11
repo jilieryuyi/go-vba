@@ -260,17 +260,24 @@ func closeNativeAutomationEventSubscription(
 	eventName string,
 ) error {
 	if apartment == nil { return errors.New("nil COM event source STA") }
-	if err := apartment.UnadviseEventSubscription(subscription); err != nil {
-		return fmt.Errorf("unsubscribe COM event %s: %w", eventName, err)
-	}
-	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
-		return fmt.Errorf("retry COM event ByRef cleanup %s: %w", eventName, err)
-	}
-	if err := apartment.CloseConnectionPoint(point); err != nil {
-		return fmt.Errorf("close COM event connection point %s: %w", eventName, err)
-	}
-	if err := apartment.Do(func() error { return sink.Close() }); err != nil {
-		return fmt.Errorf("close COM event sink %s: %w", eventName, err)
-	}
-	return nil
+
+	// Treat teardown as one STA transaction. If each stage used a separate
+	// Do call, Close could stop the apartment after Unadvise but before the
+	// ByRef retry, connection-point release, or sink release. Once this task
+	// is accepted, the STA worker drains the entire teardown before exiting.
+	return apartment.Do(func() error {
+		if err := apartment.UnadviseEventSubscription(subscription); err != nil {
+			return fmt.Errorf("unsubscribe COM event %s: %w", eventName, err)
+		}
+		if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+			return fmt.Errorf("retry COM event ByRef cleanup %s: %w", eventName, err)
+		}
+		if err := apartment.CloseConnectionPoint(point); err != nil {
+			return fmt.Errorf("close COM event connection point %s: %w", eventName, err)
+		}
+		if err := sink.Close(); err != nil {
+			return fmt.Errorf("close COM event sink %s: %w", eventName, err)
+		}
+		return nil
+	})
 }
