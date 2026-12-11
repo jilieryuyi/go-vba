@@ -7530,3 +7530,10 @@ Date: 2026-12-11
 - Regression tests cover joined typed error extraction plus unrelated/nil errors. Commits: fix `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`, helper `a3085bd0984fe41962daba2600ace5ee0a402fcf`, test `2f2a37ed66416a5648148d61a3368d030c70ae1f`.
 - Not yet complete: add full fake-COM integration through `SubscribeAutomationEvent` and inject Unadvise failure to prove retained cleanup retry, point/sink release, and concurrent STA shutdown.
 - Validation remains unverified. Check Actions jobs and logs; do not claim tests pass while runner provides no executed steps/logs.
+
+
+## Failed Advise cleanup retry regression — 2026-12-11
+
+- Added `TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie` (commit `b00534af02b5ae0264ac4589cff64496f8968dda`). It creates a real STA worker with a fake IConnectionPoint and retained failed-Advise cookie.
+- First Unadvise fails: cleanup retains Apartment/Subscription/Point and cookie 91; no point Release is allowed. Second retry succeeds: exactly two Unadvise calls, one point Release, cookie/pointer cleared, cleanup owners relinquished.
+- Still needed: public `SubscribeAutomationEvent` end-to-end fake-COM setup/Advise failure, retained sink owner and sink release, and race with STA.Close. Run Windows focused tests and full quality matrix; execution currently unverified.
