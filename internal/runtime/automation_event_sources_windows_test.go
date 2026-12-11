@@ -644,7 +644,9 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	}
 
 	var callbackCalls atomic.Int32
-	unsubscribe, err := eventSource.SubscribeAutomationEvent("Changed", func(arguments []AutomationEventArgument) error {
+	var unsubscribe func()
+	var unsubscribeFromCallback atomic.Bool
+	unsubscribe, err = eventSource.SubscribeAutomationEvent("Changed", func(arguments []AutomationEventArgument) error {
 		if len(arguments) != 1 {
 			return fmt.Errorf("event argument count=%d; want 1", len(arguments))
 		}
@@ -655,7 +657,14 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 			return fmt.Errorf("event argument metadata=%+v", arguments[0])
 		}
 		callbackCalls.Add(1)
-		return arguments[0].Reference.Write(Long(99))
+		if err := arguments[0].Reference.Write(Long(99)); err != nil {
+			return err
+		}
+		// Re-enter Unsubscribe from the owning STA while IDispatch::Invoke is
+		// still active. The Invoke lease must keep the sink alive until return.
+		unsubscribe()
+		unsubscribeFromCallback.Store(true)
+		return nil
 	})
 	if err != nil {
 		t.Fatalf("SubscribeAutomationEvent: %v", err)
