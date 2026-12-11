@@ -809,3 +809,31 @@ func TestNativeAutomationEventUnsubscribeRejectsConcurrentClose(t *testing.T) {
 	}
 	unsubscribe()
 }
+
+
+func TestNativeAutomationEventUnsubscribePanicRemainsRetryable(t *testing.T) {
+	calls := 0
+	unsubscribe := newNativeAutomationEventUnsubscribe(func() error {
+		calls++
+		if calls == 1 {
+			panic("injected cleanup panic")
+		}
+		return nil
+	})
+
+	func() {
+		defer func() {
+			recovered := recover()
+			if recovered != "injected cleanup panic" {
+				t.Fatalf("first unsubscribe panic=%v; want injected cleanup panic", recovered)
+			}
+		}()
+		unsubscribe()
+	}()
+
+	unsubscribe()
+	unsubscribe()
+	if calls != 2 {
+		t.Fatalf("cleanup calls=%d; want panic attempt plus successful retry", calls)
+	}
+}
