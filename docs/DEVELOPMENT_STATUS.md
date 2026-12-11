@@ -22088,3 +22088,7 @@ Acquire now propagates operation-gate close failures and attempts to release a l
 ## 2026-12-11 stale recovery cleanup close-error handling
 
 Verified stale-owner cleanup now propagates operation-gate close failures and has a retry regression test covering marker removal followed by a failed close. Execution remains unverified.
+
+## 2026-12-11 recovery gate close-error propagation
+
+Gate close errors now propagate from active-lease validation and receipt publication as well as acquisition, release, and stale cleanup. Receipt publication may have occurred before a close error is returned, so callers must reconcile ambiguous outcomes. Regression coverage was added; tests remain unverified.
