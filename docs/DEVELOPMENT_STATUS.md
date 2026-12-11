@@ -1,3 +1,14 @@
+## Recovery Lease gate-close error propagation and platform-audit correction — 2026-12-11
+
+- `Acquire` now rolls back a newly published lease marker if closing its recovery gate fails; `ValidateActiveRecoveryLease` and `PublishReceiptWithActiveRecoveryLease` join gate-close failures into their returned errors.
+- Added `TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication`, covering one-shot validation close failure and post-callback publication close failure.
+- Corrected the earlier platform-audit wording: Windows already has dedicated NT handle-relative implementations for Recovery Lease gate, marker, epoch, and temp cleanup. The remaining open question is root-directory handle ownership across the store/lease lifecycle, not a missing marker/epoch migration.
+- Commits: implementation `185e8f0d10a841b82251da7a7710fc2ec2d33726`; regression `fdef4c02b9857a8a825e07267fc5d13e86cec583`; addendum `2528aef8c70106de05fffa5670a6d8c19950219`.
+- Actions Run #23121 (`48738013564`) failed before exposing runner assignment, steps, or logs (`BlobNotFound`). No Go command execution is evidenced; all formatting, compilation, tests, race, vet, and Windows-native results remain unverified.
+- Next: audit epoch-guarded receipt retry/reconciliation semantics after a callback succeeds but gate close fails; continue the tracked public `SubscribeAutomationEvent` fake-COM setup/rollback integration; restore actual Linux/Windows runner execution.
+
+---
+
 ## Windows pinned-directory primitive regression — 2026-12-11
 
 - Added `TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement` in `host_argument_transaction_store_directory_windows_test.go`.
