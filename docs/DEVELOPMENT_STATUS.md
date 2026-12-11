@@ -15,7 +15,7 @@ Commits:
 - `f63ed97d37f025431327e5deb752c344a91a9ae2` — retryable concurrent Close regression.
 - `9f3d2b5fd7912598e90ab97554e65678f8d843e2` — preserve failure injection across clones.
 
-Validation: not executed locally. The earlier workflow rerun has not yet been confirmed to have run test steps. No compile, test, race, vet, formatting, or platform pass is claimed. Required checks remain focused lifecycle tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and `gofmt` on supported platforms.
+Validation: not executed locally. GitHub Actions run 48700172583 (#22681) reports both Go 1.23 jobs failed with `steps: null` and no job log URLs, so it provides no source/test diagnostics and no evidence the new tests ran. Failed jobs have been re-queued once; result is pending. No compile, test, race, vet, formatting, or platform pass is claimed. Required checks remain focused lifecycle tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and `gofmt` on supported platforms.
 
 ---
 
