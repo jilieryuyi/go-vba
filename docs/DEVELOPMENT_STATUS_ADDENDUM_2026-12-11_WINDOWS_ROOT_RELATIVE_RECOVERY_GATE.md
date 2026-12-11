@@ -81,3 +81,11 @@ Date: 2026-12-11
 - The repository tree and implementation were read back from `main`; this is source inspection only. No local Go execution is available in this session.
 - Current Windows cleanup review: the directory handle requests list-directory access; child opens are relative to that handle and include `FILE_OPEN_REPARSE_POINT` plus `FILE_NON_DIRECTORY_FILE`; the handle is checked for directory/reparse attributes and regular-file mode before handle-based unlink. Shared regression tests exercise prefix scoping, symlink rejection where permitted, and root replacement. These Windows-specific paths still require an actual Windows test run.
 - Do not treat runner startup/log provisioning failures as either a passing or failing source test result. CI remains a release gate.
+
+## Follow-up build-constraint correction
+
+- Source inspection found `host_argument_transaction_recovery_temp_cleanup_fallback.go` still used `//go:build !linux`, unlike the other recovery fallbacks, which already use `!linux && !windows`.
+- Because a Windows-specific implementation also exists, the old fallback constraint could include both files on Windows and produce a duplicate `cleanupRecoveryTempsAtRoot` declaration. Corrected the fallback constraint to `!linux && !windows` in commit `c65932dc48fcb5bb9ba7f7bcc4d8fc7d36839a3d`.
+- Audited the other recovery-related fallback files; their constraints already exclude Windows.
+- Push workflow #23060 (`48732866664`) completed as failure for both Linux and Windows jobs, but both returned `steps: null` and `logs_url: null`. Thus the correction has not yet been confirmed by a compiler or test runner.
+- Explicit gate: run Linux tests, race detector, vet, Windows amd64/arm64 cross-compilation, and Windows-native tests in a runner that returns usable logs before marking this fix validated.
