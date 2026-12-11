@@ -512,3 +512,119 @@ func TestContextSubscribeEventDefensivelyClonesNestedArrayArguments(t *testing.T
 	}
 	unsubscribe()
 }
+
+
+func TestContextSubscribeEventRetainsAndReleasesObjectArgumentOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	state := &environmentOwnerLeaseState{}
+	object := &environmentOwnerLeaseObject{state: state}
+	var received runtime.Object
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func(arguments []runtime.Variant) error {
+		if len(arguments) != 1 {
+			return errors.New("unexpected event argument count")
+		}
+		got, objectErr := arguments[0].Object()
+		if objectErr != nil {
+			return objectErr
+		}
+		received = got
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	if err := source.fire([]runtime.Variant{runtime.ObjectValue(object)}); err != nil {
+		t.Fatalf("fire event: %v", err)
+	}
+	if received != object {
+		t.Fatal("callback did not receive the original Host object identity")
+	}
+	token := ctx.Variables.objectReferenceOwnerToken()
+	if state.retains != 1 || state.closes != 1 {
+		t.Fatalf("event argument retain/release calls = %d/%d, want 1/1", state.retains, state.closes)
+	}
+	if state.retainedOwner != token {
+		t.Fatalf("event argument owner token = %p, want Context Environment token %p", state.retainedOwner, token)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("Environment owner status after callback = (%v, %d), want (false, 0)", closed, active)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context Close: %v", err)
+	}
+	unsubscribe()
+}
+
+func TestContextSubscribeEventRetainsNestedObjectArgumentOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	state := &environmentOwnerLeaseState{}
+	object := &environmentOwnerLeaseObject{state: state}
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func(arguments []runtime.Variant) error {
+		if len(arguments) != 1 {
+			return errors.New("unexpected event argument count")
+		}
+		item, arrayErr := arguments[0].ArrayAt([]int64{0})
+		if arrayErr != nil {
+			return arrayErr
+		}
+		got, objectErr := item.Object()
+		if objectErr != nil {
+			return objectErr
+		}
+		if got != object {
+			return errors.New("nested event argument changed Host object identity")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	payload := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
+	if err := source.fire([]runtime.Variant{payload}); err != nil {
+		t.Fatalf("fire event: %v", err)
+	}
+	if state.retains != 1 || state.closes != 1 {
+		t.Fatalf("nested event argument retain/release calls = %d/%d, want 1/1", state.retains, state.closes)
+	}
+	if state.retainedOwner != ctx.Variables.objectReferenceOwnerToken() {
+		t.Fatal("nested event argument was not retained by the receiving Environment")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context Close: %v", err)
+	}
+	unsubscribe()
+}
+
+func TestContextSubscribeEventRetriesFailedObjectArgumentReleaseOnClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	state := &environmentOwnerLeaseState{fail: true}
+	object := &environmentOwnerLeaseObject{state: state}
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		return nil
+	}); err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	fireErr := source.fire([]runtime.Variant{runtime.ObjectValue(object)})
+	if !errors.Is(fireErr, errEnvironmentOwnerLeaseRelease) {
+		t.Fatalf("fire event error = %v, want injected object-reference release failure", fireErr)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending Variant cleanup entries = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+	token := ctx.Variables.objectReferenceOwnerToken()
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner status after failed callback release = (%v, %d), want (false, 1)", closed, active)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context Close retry: %v", err)
+	}
+	if state.retains != 1 || state.closes != 2 {
+		t.Fatalf("event argument retain/release calls after retry = %d/%d, want 1/2", state.retains, state.closes)
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("owner status after Context Close = (%v, %d), want (true, 0)", closed, active)
+	}
+}
