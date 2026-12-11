@@ -1,3 +1,14 @@
+# Native Invoke ByRef partial SAFEARRAY cleanup queue — 2026-12-11
+
+Added a native event sink Invoke integration regression. The fake SAFEARRAY returns a valid Dispatch element then a malformed element; the first two COM Release attempts fail. The test verifies Invoke returns E_FAIL, does not call the VBA handler, reports the failing argument, retains the cleanup in the queue for the source STA, rejects cleanup from an unrelated STA, and drains the retained lease on the owning STA.
+
+- Test: TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTACleanup.
+- Commit: cf26e555e0a362323abaeb641bf43f4cc0a8fb07.
+- Detail: [Native Invoke ByRef cleanup queue](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_NATIVE_INVOKE_BYREF_CLEANUP_QUEUE.md).
+- Validation: Actions run #22782 (48707814927) failed both Go 1.23 jobs with steps=null and no per-job logs. No local Windows Go execution is available. Test remains unverified.
+
+---
+
 # ByRef partial SAFEARRAY decode cleanup — 2026-12-11
 
 Added a Windows/amd64 regression through the ByRef snapshot helper. A mocked SAFEARRAY returns a valid Dispatch element followed by an unsupported element; the first acquired Dispatch wrapper's first Release is forced to panic. The test asserts the snapshot error still returns the ByRef reference, the failed Release remains owned, and closing the reference retries successfully without double release.
