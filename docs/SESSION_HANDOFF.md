@@ -7613,3 +7613,12 @@ Date: 2026-12-11
 - Added `TestRecoveryLeaseStaleCleanupPropagatesGateCloseFailureAndRetries` with a one-shot injected close failure.
 - Commits: `33c342e4`, `455f5571`.
 - Tests authored, not executed. Continue to require actual runner logs and test results.
+
+## Gate close error propagation — additional lease entry points
+
+- Gate.Close errors are now propagated from `ValidateActiveRecoveryLease` and `PublishReceiptWithActiveRecoveryLease`, in addition to Acquire, Release, and verified stale cleanup.
+- Receipt publication can already have occurred when Gate.Close fails. The API therefore returns the close error while preserving the fact that the supplied publisher was invoked; callers must treat this as an ambiguous post-publication result and reconcile rather than blindly replay.
+- Added `TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication`.
+- Fixed the stale cleanup regression fixture so its raw JSON string contains valid JSON bytes.
+- Commits: `185e8f0d`, `fdef4c02`, `a9beb862`.
+- Tests remain authored but unexecuted pending accessible runner logs.
