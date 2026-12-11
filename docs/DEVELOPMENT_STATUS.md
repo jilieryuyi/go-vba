@@ -1,3 +1,14 @@
+# COM event callback STA affinity — 2026-12-11
+
+Native COM event callbacks now synchronously marshal interpreter-facing dispatch to the source object's owning NativeAutomationSTA. Reentrant callbacks execute inline; callbacks from other threads are marshalled through STA.Do; closed apartments reject dispatch. The synchronous boundary preserves native VT_BYREF pointer validity through callback completion and write-back.
+
+- Implementation: `993c34e6a0ee930553fd9448f5a2b61e55bbb5b6`
+- STA-affinity tests: `8502f1fb0714ee20a2567480dcd23a16022ab4d8`
+- Detail: [COM event callback STA affinity](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_COM_EVENT_STA_AFFINITY.md)
+- Validation: run `48703924792` (#22726) failed both Go 1.23 jobs with `steps: null`; no command execution is evidenced. All checks remain unverified.
+
+---
+
 # External Event object-argument ownership — expanded regressions
 
 Extended the object-argument lifecycle coverage to include objects nested in UDT fields and failed Release during handler panic unwinding. The panic path retains the failed Variant graph for Context.Close retry.
