@@ -37,3 +37,9 @@ Not executed locally or on GitHub Actions. Recent Actions jobs finish in approxi
 - Re-check Actions runner assignment after this push.
 - Run the focused test under `go test -race ./internal/interpreter -run TestClassInstanceDisposeWaitsForConcurrentWithEventsDetach`.
 - Audit other cleanup paths that snapshot an ownership registry into a local variable before invoking callbacks.
+
+## Test adjustment
+
+The earlier stress test may legitimately observe `ErrClassInstanceCleanupPending` when its disposal worker overlaps an active detach pass. Updated the stress test to accept that documented retryable outcome while continuing to fail on unexpected errors.
+
+- `0140e638fb606936dca85ba630b276933ede0d6e`: accept deferred cleanup in the concurrent stress test.
