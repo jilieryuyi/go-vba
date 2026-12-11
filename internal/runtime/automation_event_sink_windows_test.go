@@ -2551,3 +2551,68 @@ func TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose(t
 		t.Fatal("native event sink remained registered after balanced release and Close")
 	}
 }
+
+
+func TestNativeAutomationEventSinkLeaseIdentityPreventsCrossLeaseDoubleRelease(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	first, err := sink.AcquireLease()
+	if err != nil { _ = sink.Close(); t.Fatal(err) }
+	second, err := sink.AcquireLease()
+	if err != nil { _ = first.Release(); _ = sink.Close(); t.Fatal(err) }
+	pointer := first.Pointer()
+	if pointer == 0 || second.Pointer() != pointer {
+		_ = first.Release()
+		_ = second.Release()
+		_ = sink.Close()
+		t.Fatal("two leases should expose the same live COM interface pointer")
+	}
+	state := nativeEventState(pointer)
+	if state == nil || state.refs.Load() != 3 {
+		_ = first.Release()
+		_ = second.Release()
+		_ = sink.Close()
+		t.Fatalf("initial native reference count=%v; want 3", func() any {
+			if state == nil { return "nil state" }
+			return state.refs.Load()
+		}())
+	}
+	if err := first.Release(); err != nil { t.Fatalf("first lease Release: %v", err) }
+	if err := first.Release(); err == nil {
+		t.Fatal("duplicate Release on the first lease unexpectedly succeeded")
+	}
+	state = nativeEventState(pointer)
+	if state == nil || state.refs.Load() != 2 {
+		t.Fatalf("duplicate first-lease Release consumed another lease: refs=%v; want 2", func() any {
+			if state == nil { return "nil state" }
+			return state.refs.Load()
+		}())
+	}
+	if second.Pointer() != pointer {
+		t.Fatal("releasing first lease invalidated the second lease")
+	}
+	if err := second.Release(); err != nil { t.Fatalf("second lease Release: %v", err) }
+	if err := sink.Close(); err != nil { t.Fatalf("sink Close: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("native sink remained registered after both leases and owner were released") }
+}
+
+func TestNativeAutomationEventSinkLeaseReleaseFailureTransfersRetryOwnershipToSink(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	lease, err := sink.AcquireLease()
+	if err != nil { _ = sink.Close(); t.Fatal(err) }
+	pointer := lease.Pointer()
+	original := nativeEventSinkTemporaryReleaseCall
+	injected := errors.New("injected lease Release failure")
+	nativeEventSinkTemporaryReleaseCall = func(uintptr) (uintptr, error) { return 0, injected }
+	releaseErr := lease.Release()
+	nativeEventSinkTemporaryReleaseCall = original
+	if !errors.Is(releaseErr, injected) { t.Fatalf("lease Release error=%v; want injected failure", releaseErr) }
+	if lease.Pointer() != 0 { t.Fatal("lease still exposes pointer after ownership transferred to retry queue") }
+	if err := lease.Release(); err == nil { t.Fatal("second lease Release unexpectedly succeeded") }
+	if sink.outstandingReferences != 0 || len(sink.pendingReleases) != 1 {
+		t.Fatalf("sink retry ownership outstanding=%d pending=%d; want 0 and 1", sink.outstandingReferences, len(sink.pendingReleases))
+	}
+	if err := sink.Close(); err != nil { t.Fatalf("Close retry: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("native sink remained registered after retrying transferred lease") }
+}
