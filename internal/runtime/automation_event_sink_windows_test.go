@@ -2332,3 +2332,77 @@ func TestNativeAutomationEventSinkCloseRetainsOwnershipWhenReleaseFails(t *testi
 		t.Fatal("successful retry left native sink state registered")
 	}
 }
+
+
+func TestNativeAutomationEventSinkCloseWaitsForTemporaryLeaseAndRetriesRelease(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer, err := sink.AddRefPointer()
+	if err != nil { t.Fatal(err) }
+	if err := sink.Close(); err == nil {
+		t.Fatal("Close succeeded while a temporary AddRefPointer lease was outstanding")
+	}
+	if sink.Pointer() != pointer {
+		t.Fatalf("Close changed sink pointer while lease outstanding: %#x", sink.Pointer())
+	}
+
+	original := nativeEventSinkTemporaryReleaseCall
+	injected := errors.New("injected temporary Release failure")
+	nativeEventSinkTemporaryReleaseCall = func(uintptr) (uintptr, error) { return 0, injected }
+	releaseErr := sink.ReleasePointer(pointer)
+	nativeEventSinkTemporaryReleaseCall = original
+	if !errors.Is(releaseErr, injected) {
+		t.Fatalf("ReleasePointer error=%v; want injected failure", releaseErr)
+	}
+	if sink.outstandingReferences != 0 || len(sink.pendingReleases) != 1 {
+		t.Fatalf("lease bookkeeping outstanding=%d pending=%d", sink.outstandingReferences, len(sink.pendingReleases))
+	}
+	if err := sink.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("successful Close retry left native sink registered")
+	}
+}
+
+func TestNativeAutomationEventSinkCloseDrainsPendingReleasesIncrementally(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	first, err := sink.AddRefPointer()
+	if err != nil { t.Fatal(err) }
+	second, err := sink.AddRefPointer()
+	if err != nil { t.Fatal(err) }
+	if first != second { t.Fatal("AddRefPointer returned different interface pointers") }
+
+	original := nativeEventSinkTemporaryReleaseCall
+	var calls atomic.Int32
+	injected := errors.New("injected second pending Release failure")
+	nativeEventSinkTemporaryReleaseCall = func(pointer uintptr) (uintptr, error) {
+		switch calls.Add(1) {
+		case 1:
+			return nativeEventReleaseChecked(pointer)
+		case 2:
+			return 0, injected
+		default:
+			return nativeEventReleaseChecked(pointer)
+		}
+	}
+	if err := sink.ReleasePointer(first); err != nil { t.Fatal(err) }
+	if err := sink.ReleasePointer(second); err != nil { t.Fatal(err) }
+	if err := sink.Close(); !errors.Is(err, injected) {
+		nativeEventSinkTemporaryReleaseCall = original
+		t.Fatalf("first Close error=%v; want injected failure", err)
+	}
+	state := nativeEventState(first)
+	if state == nil || state.refs.Load() != 2 {
+		nativeEventSinkTemporaryReleaseCall = original
+		t.Fatalf("after partial drain refs=%v; want 2", func() any { if state == nil { return "nil state" }; return state.refs.Load() }())
+	}
+	if len(sink.pendingReleases) != 1 {
+		nativeEventSinkTemporaryReleaseCall = original
+		t.Fatalf("pending releases after partial drain=%d; want 1", len(sink.pendingReleases))
+	}
+	nativeEventSinkTemporaryReleaseCall = original
+	if err := sink.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+	if nativeEventState(first) != nil { t.Fatal("second Close left native sink registered") }
+}
