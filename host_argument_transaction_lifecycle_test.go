@@ -30,13 +30,15 @@ func (hostileTransactionLifecyclePanicValue) String() string {
 
 type transactionLifecycleFixture struct {
 	read     func() (Value, error)
+	readContext func(context.Context) (Value, error)
 	stage    func() error
 	commit   func() error
 	rollback func() error
 	close    func() error
 }
 
-func (f *transactionLifecycleFixture) Read(context.Context, HostArgumentLocation) (Value, error) {
+func (f *transactionLifecycleFixture) Read(ctx context.Context, _ HostArgumentLocation) (Value, error) {
+	if f.readContext != nil { return f.readContext(ctx) }
 	if f.read != nil { return f.read() }
 	return Value{}, nil
 }
@@ -627,4 +629,22 @@ func TestPublicHostTransactionCanceledWaiterLeavesOperationQueue(t *testing.T) {
 	close(releaseStage)
 	if err := <-stageDone; err != nil { t.Fatalf("Stage: %v", err) }
 	if err := adapter.Close(); err != nil { t.Fatalf("Close: %v", err) }
+}
+
+
+func TestPublicHostTransactionCallbackReentryReturnsError(t *testing.T) {
+	var adapter *publicHostArgumentTransactionAdapter
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	fixture := &transactionLifecycleFixture{
+		readContext: func(ctx context.Context) (Value, error) {
+			_, err := adapter.Read(ctx, location)
+			return Value{}, err
+		},
+	}
+	adapter = &publicHostArgumentTransactionAdapter{transaction: fixture}
+	_, err := adapter.Read(context.Background(), location)
+	if !errors.Is(err, ErrHostArgumentTransactionReentrant) {
+		t.Fatalf("reentrant Read error = %v, want ErrHostArgumentTransactionReentrant", err)
+	}
+	if err := adapter.Close(); err != nil { t.Fatalf("Close after rejected reentry: %v", err) }
 }
