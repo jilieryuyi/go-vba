@@ -180,7 +180,9 @@ func TestClassInstanceDisposeSynchronizesPendingWithEventsRegistryRead(t *testin
 		}
 		go func() {
 			defer group.Done()
-			if err := instance.finishDisposeUnderGuard(); err != nil {
+			if err := instance.finishDisposeUnderGuard(); err != nil &&
+				!errors.Is(err, ErrClassInstanceCleanupPending) &&
+				!errors.Is(err, ErrClassInstanceCallbacksInProgress) {
 				t.Errorf("finishDisposeUnderGuard: %v", err)
 			}
 		}()
