@@ -1799,6 +1799,11 @@ func TestNativeAutomationEventUnsubscribeRetainsOwnersUntilByRefCleanupRetry(t *
 		subscription, adviseErr = point.Advise(sinkPointer)
 		return adviseErr
 	}); err != nil { t.Fatalf("Advise on source STA: %v", err) }
+	defer func() {
+		if err := closeNativeAutomationEventSubscription(sta, subscription, point, sink, "OnChange test cleanup"); err != nil {
+			t.Errorf("finalize test event subscription: %v", err)
+		}
+	}()
 	if adviseCalls.Load() != 1 || subscription.Cookie() != 97 { t.Fatalf("Advise calls=%d cookie=%d", adviseCalls.Load(), subscription.Cookie()) }
 
 	scope := &AutomationResourceScope{}
