@@ -1,3 +1,11 @@
+## CI runner evidence update — 2026-12-11, run 22704
+
+- Latest observed commit: `dba43edf6101c3f338843ed62097e51dfe8a430d`.
+- Actions run `48702143752` (#22704) completed with both Go 1.23 jobs failed; the available Jobs API response returned `steps: null` and no job log URLs.
+- This is insufficient to determine whether any Go command executed. Do not label it a source-code failure and do not claim tests passed.
+- Evidence: [CI runner evidence addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_EVIDENCE_22704.md).
+- Next: restore actionable runner/log output; then run focused lifecycle/event tests and the complete formatting/test/race/vet/Windows matrix. In parallel, continue the next Host event object-argument ownership audit, preserving the existing rule that unexecuted tests remain unverified.
+
 ## External event argument isolation
 
 Date: 2026-12-11
