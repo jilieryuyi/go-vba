@@ -8610,3 +8610,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Evidence: test commit `eca6f4ce946c3fbd164bbef3cb398c2b563083f1`; fix commit `16fcec15e0b5ca5b473ac045e06c82015c96aae0`. Execution remains unverified.
 
 - Regression is Linux-only because the Windows recovery gate intentionally denies delete sharing while held, preventing this directory rename during the critical section; Windows has a separate gate-level exclusion guarantee.
+
+## 2026-12-11 — Recovery Lease production directory sync handle anchoring
+
+- [x] Replace the production lease-store path-based directory sync with a platform helper that opens and identity-verifies the captured root, then keeps that handle open through the sync.
+- [x] Linux now syncs the verified directory descriptor; a rename/replacement after open cannot redirect the fsync to a same-path replacement directory.
+- [x] Non-Linux/non-Windows targets retain the verified directory handle through Sync where directory sync is supported.
+- [x] Windows explicitly retains its existing unsupported directory-entry durability capability while verifying the root handle; do not claim power-loss durability there.
+- [x] Preserve the injected sync callback for deterministic race/failure tests, with before/after identity validation.
+- [ ] Run focused lease tests and full Go 1.23 Linux/Windows format/test/race/vet/native matrix with actionable logs.
+- Evidence: production dispatch `7b7ecf5e`; Linux close-error handling `309e451a`; platform helpers `3d1ca1a0`, `49352493`, `f3b21604`. Execution remains unverified.
