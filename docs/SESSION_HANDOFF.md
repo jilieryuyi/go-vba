@@ -7605,3 +7605,11 @@ Date: 2026-12-11
 - Regression test `TestRecoveryLeaseAcquirePropagatesGateCloseFailureAndRollsBackLease` injects a one-shot close failure, verifies the owner marker is removed, and verifies a subsequent Acquire/Release works.
 - Commits: `582881ed`, `5788bcac`.
 - Tests authored, not executed. Need real Go 1.23 Linux/Windows runner output before claiming verification.
+
+## Verified stale cleanup gate-close retry — 2026-12-11
+
+- `RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease` now propagates Gate.Close errors instead of discarding them.
+- The operation remains safely retryable after marker unlink: on retry, an absent marker triggers directory sync again before success.
+- Added `TestRecoveryLeaseStaleCleanupPropagatesGateCloseFailureAndRetries` with a one-shot injected close failure.
+- Commits: `33c342e4`, `455f5571`.
+- Tests authored, not executed. Continue to require actual runner logs and test results.
