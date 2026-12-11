@@ -1,3 +1,13 @@
+# Atomic COM event setup rollback versus STA shutdown — 2026-12-11
+
+- Extended the STA shutdown boundary fix to partial subscription construction rollback. Failures after connection-point discovery, sink creation, or a partially successful Advise now unwind through `rollbackNativeAutomationEventSubscription`, which runs Unadvise (when a cookie exists), ByRef cleanup retry, ConnectionPoint release, and Event Sink release inside one accepted STA task.
+- A concurrent STA.Close can no longer stop rollback between these stages. If an earlier stage fails, later owners remain retained in the returned `NativeAutomationEventSourceCleanupError` for retry; the transaction does not continue releasing dependent owners after a failed prerequisite.
+- Added `TestNativeAutomationEventSetupRollbackIsAtomicAgainstSTAClosure`: block connection-point Release, race STA.Close, then assert sink release completes before the accepted rollback and STA shutdown finish.
+- Implementation commit: `d66ebfc165e1c3e559ff9bb52b5c53c8d3f7c322`; test commits: `5a2f6292f3bbc3b5a13511491b3aca0ace346c0a`, `40b0e70e73119d4e3e5aa3d887ea79d1fa675048`.
+- Validation: not executed locally. Run #22891 failed with both jobs exposing `steps=null` and `logs_url=null`; no test pass is claimed.
+
+---
+
 # Atomic COM event teardown versus STA shutdown — 2026-12-11
 
 - Fixed a shutdown race in `closeNativeAutomationEventSubscription`. Previously Unadvise, ByRef cleanup retry, ConnectionPoint release, and Event Sink release each crossed separate `STA.Do` acceptance boundaries. A concurrent `STA.Close` could be accepted between stages and strand the remaining owners after Unadvise had already succeeded.
