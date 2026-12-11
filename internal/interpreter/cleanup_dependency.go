@@ -474,8 +474,21 @@ func (r *CleanupDependencyRegistry) validateLocked() error {
 		}
 		previousSequence = event.Sequence
 	}
-	if r.eventSequenceExhausted && r.nextEventSequence != ^uint64(0) {
-		return fmt.Errorf("%w: event sequence exhaustion flag is set before MaxUint64", ErrCleanupDependencyInvariant)
+	if r.eventSequenceExhausted != (r.nextEventSequence == ^uint64(0)) {
+		return fmt.Errorf("%w: event sequence exhaustion flag %v disagrees with next sequence %d",
+			ErrCleanupDependencyInvariant, r.eventSequenceExhausted, r.nextEventSequence)
+	}
+	if r.nextEventSequence == 0 && len(r.events) != 0 {
+		return fmt.Errorf("%w: event history exists before any event sequence was issued", ErrCleanupDependencyInvariant)
+	}
+	if r.nextEventSequence > 0 {
+		if len(r.events) == 0 {
+			return fmt.Errorf("%w: latest event sequence %d has no retained event", ErrCleanupDependencyInvariant, r.nextEventSequence)
+		}
+		if last := r.events[len(r.events)-1].Sequence; last != r.nextEventSequence {
+			return fmt.Errorf("%w: latest retained event sequence %d does not match counter %d",
+				ErrCleanupDependencyInvariant, last, r.nextEventSequence)
+		}
 	}
 	if r.exhausted != (r.nextID == ^uint64(0)) {
 		return fmt.Errorf("%w: exhaustion flag %v disagrees with next ID %d",
@@ -564,6 +577,8 @@ func (r *CleanupDependencyRegistry) recordEventLocked(event CleanupDependencyEve
 		return
 	}
 	if r.nextEventSequence == ^uint64(0) {
+		// Defensive recovery for a registry restored from an older serialized
+		// state that reached MaxUint64 before the exhaustion flag was set.
 		r.eventSequenceExhausted = true
 		return
 	}
@@ -572,9 +587,15 @@ func (r *CleanupDependencyRegistry) recordEventLocked(event CleanupDependencyEve
 	if len(r.events) == cleanupDependencyEventLimit {
 		copy(r.events, r.events[1:])
 		r.events[len(r.events)-1] = event
+		if r.nextEventSequence == ^uint64(0) {
+			r.eventSequenceExhausted = true
+		}
 		return
 	}
 	r.events = append(r.events, event)
+	if r.nextEventSequence == ^uint64(0) {
+		r.eventSequenceExhausted = true
+	}
 }
 
 // CleanupDependencyInfo is a detached diagnostic view of one outstanding
