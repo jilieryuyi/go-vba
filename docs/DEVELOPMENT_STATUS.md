@@ -22059,3 +22059,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Scope is deliberately limited: Recovery Lease Marker and Epoch operations still use pathname fallbacks on Windows. The complete Windows Recovery Lease is not yet root-pinned.
 - Details: [Windows root-relative Recovery Gate addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WINDOWS_ROOT_RELATIVE_RECOVERY_GATE.md).
 - Validation: not executed. Current Actions jobs still fail before runner assignment; no formatting, compile, test, race, vet, or native Windows pass is claimed.
+
+
+## Windows Recovery Lease source-audit correction — 2026-12-11
+
+- Corrected the earlier platform audit: dedicated Windows root-relative implementations already exist for gate open/identity, marker read/remove/publication, epoch read/write, and recovery-temp cleanup. They use the NT handle-relative primitives in `host_argument_transaction_store_directory_windows.go`; the old statement that marker/epoch still used pathname fallbacks was stale.
+- Windows implementation files: `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`, `host_argument_transaction_recovery_lease_marker_root_windows.go`, `host_argument_transaction_recovery_lease_marker_publish_windows.go`, `host_argument_transaction_mutation_batch_recovery_epoch_read_windows.go`, `host_argument_transaction_mutation_batch_recovery_epoch_write_windows.go`, and `host_argument_transaction_recovery_temp_cleanup_windows.go`.
+- Remaining design question: each operation opens its own verified directory handle; the store and lease retain path plus `os.FileInfo` identity, not a persistent native root handle. A root rename between Acquire and Release can prevent Release from reopening the original path. Fail closed; never redirect cleanup to a replacement root. Trace the full lifecycle before deciding whether a retained root-handle owner and explicit Close semantics are required.
+- Corrected source audit: [Recovery Lease platform audit](DEVLOG_2026-12-11_RECOVERY_LEASE_PLATFORM_AUDIT.md), commit `10e707a`. Corrected continuation checkpoint: [Windows Recovery Lease continuation](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WINDOWS_RECOVERY_LEASE_CONTINUATION.md), commit `5e606e4`.
+- Existing Windows gate, marker, pinned-directory, and common epoch regressions are authored but remain unverified until real Windows/Linux runners execute them. Latest observed run #23069 has no steps or logs; do not claim any test or quality-gate pass.
