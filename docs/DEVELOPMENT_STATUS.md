@@ -21510,3 +21510,12 @@ The iterative cycle check in `CleanupDependencyRegistry.AddCleanupDependency` no
 See [`DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DENSE_CLEANUP_FRONTIER.md`](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DENSE_CLEANUP_FRONTIER.md).
 
 Validation: source and test changes are committed, but no local Go test or race run was available. Do not report the regression as passing until a usable CI runner executes it.
+
+
+# Cleanup dependency ownership handoff races (2026-12-11)
+
+Added `internal/interpreter/cleanup_dependency_ownership_race_test.go` with two regressions: stale-owner `TransferFrom` rejection after a successful handoff, and concurrent dependency-edge registration versus prerequisite completion. The race test accepts only the two lock-linearized outcomes and verifies that all obligations drain and registry invariants remain valid.
+
+Commits: `a22108757137dee6684c32f4c61fe8f64b2c61e6` (test), `b9fb21d91619a99afb1cdc071557f54cf82c662e` (addendum), `4f885fc3840c9bb738187e8ee98c90e2ad589212` (README index).
+
+Validation: not executed locally. No passing test, race, vet, or formatting result is claimed. The latest CI result must be inspected for runner allocation and actual test steps.
