@@ -241,13 +241,20 @@ func TestNativeAutomationSTAByRefCleanupAccountingIsApartmentScoped(t *testing.T
 
 	makePending := func(apartment *NativeAutomationSTA) *nativeAutomationEventByRefReference {
 		scope := &AutomationResourceScope{}
-		if _, err := scope.Own(func() error { return nil }); err != nil {
+		attempts := 0
+		if _, err := scope.Own(func() error {
+			attempts++
+			if attempts == 1 {
+				return errors.New("injected first Release failure")
+			}
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 		reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
 		reference.retainScope(scope)
-		if err := reference.close(); err != nil {
-			t.Fatalf("initial scope close: %v", err)
+		if err := reference.close(); err == nil {
+			t.Fatal("initial scope close should retain failed cleanup")
 		}
 		enqueueNativeAutomationEventByRefCleanup(reference)
 		return reference
