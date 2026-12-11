@@ -1298,6 +1298,9 @@ func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansRepl
 func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClose(t *testing.T) {
 	started := make(chan struct{})
 	releaseHandler := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseHandler) }) }
+	defer release()
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
 		close(started)
 		<-releaseHandler
@@ -1363,6 +1366,9 @@ func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClos
 func TestNativeAutomationEventSinkInvokeErrorReleasesTemporaryReferenceAfterClose(t *testing.T) {
 	started := make(chan struct{})
 	releaseHandler := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseHandler) }) }
+	defer release()
 	handlerErr := errors.New("simulated in-flight event handler failure")
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
 		close(started)
