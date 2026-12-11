@@ -1192,12 +1192,13 @@ func TestEvaluationContextConcurrentCloseRejectsSecondTeardownPass(t *testing.T)
 	}()
 	<-entered
 
-	if err := ctx.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
-		t.Fatalf("concurrent Close error = %v, want ErrEvaluationContextCloseReentrant", err)
-	}
+	secondErr := ctx.Close()
 	close(release)
 	if err := <-result; err != nil {
 		t.Fatalf("first Close: %v", err)
+	}
+	if !errors.Is(secondErr, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("concurrent Close error = %v, want ErrEvaluationContextCloseReentrant", secondErr)
 	}
 	if calls != 1 {
 		t.Fatalf("cleanup callback calls = %d, want 1", calls)
