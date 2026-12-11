@@ -1,3 +1,12 @@
+## Multiple event unsubscribe failures — 2026-12-11
+
+- Added `TestContextCloseAttemptsEveryEventUnsubscribeWhenSeveralFail`: verifies Context.Close attempts both independent unsubscribe callbacks even when each fails in the same pass, and that a later Close retry clears both.
+- Test commit: `f2e6c1c709bfdec829814a1f3e19ac531124e869`.
+- Detail: [Context.Close multi-subscription retry coverage](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_MULTI_EVENT_RETRY.md).
+- CI remains runner-blocked; no Go test result is claimed.
+
+---
+
 ## Context.Close multi-subscription retry coverage — 2026-12-11
 
 - Added `TestContextCloseRetriesOnlyFailedEventSubscriptions`: one of two independent event source unsubscriptions fails transiently while the other succeeds; the test verifies the retry is limited to the failed subscription and the successful one is not called twice.
