@@ -33,3 +33,8 @@ Run #22860 was retried (attempt 2) after the workflow isolation change. The GitH
 The same result occurred on attempt 1. The job log endpoint returns `BlobNotFound`, and the run has no artifacts. This is materially different from a Go test failure: neither job reached a runner or executed a workflow step. The workflow is reported as active, and the run metadata identifies the expected `.github/workflows/ci.yml` file.
 
 Therefore the current blocker is Actions runner/job startup or service provisioning, not an observed compiler or test failure. The workflow's independent stages and artifact upload cannot help until a runner starts. Do not interpret these runs as passing or failing Go code. Next validation requires a run where GitHub assigns a nonzero runner ID and produces step summaries; if the same startup failure persists, inspect repository Actions/billing/runner availability in GitHub settings or use an available self-hosted runner.
+
+
+## Tracked follow-up
+
+Created [issue #10](https://github.com/jilieryuyi/go-vba/issues/10) to track the runner-provisioning blocker and its acceptance criteria. The latest observed run is #22866; both jobs still have runner_id=0, empty runner names, no steps, and no logs/artifacts. This is an infrastructure blocker, not a Go test verdict.
