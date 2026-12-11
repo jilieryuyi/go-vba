@@ -7552,3 +7552,12 @@ Date: 2026-12-11
 - Public Subscribe fake-COM test is written, including a compile-audit fix replacing an invalid struct `const` with a variable (commit `77fe6f6113558356d0332c069690371cc97e931c`).
 - Keep its plan checkboxes open until a real Windows runner executes and passes the test. Do not count authored-but-unexecuted tests as complete.
 - Latest Actions Run #23008 has two failed jobs with no steps or logs exposed. Treat execution as unverified, not as a code failure or a pass.
+
+
+## Recovery Lease root replacement and Release retry — 2026-12-11
+
+- Corrected a stale Windows platform audit. Windows already has root-relative NT-handle implementations for Gate, marker read/remove/publication, epoch read/write, and temp cleanup. See `DEVLOG_2026-12-11_RECOVERY_LEASE_PLATFORM_AUDIT.md`.
+- Added `TestFileMutationBatchRecoveryLeaseReleaseFailsClosedAcrossRootReplacementAndRetriesAfterRestore` (commit `7c5634dea8501597c8666d7e6c1173703bdf33ce`). It renames the original recovery root while a lease is active, installs an empty replacement at the old path, proves Release fails closed without touching the replacement and preserves the original marker, restores the original directory identity, then proves Release retry succeeds and is idempotent.
+- Actual remaining design question: store/lease retain root path plus `os.FileInfo`, not a persistent native directory handle. Release cannot currently reopen the original directory while it remains renamed. Consider retained root-handle ownership only after tracing all store/lease lifetimes, Release retry, stale cleanup, and explicit Close semantics.
+- Plan updated in `DEVELOPMENT_PLAN.md`; source audit and continuation checkpoint corrected.
+- CI Run #23074 (`48734656795`) and failed-job rerun both failed without steps or downloadable logs. No tests are claimed as executed or passing. Run focused Linux/Windows tests, full Go 1.23 test/race/vet, and Windows native/cross-build matrix when actionable runners are available.
