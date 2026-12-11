@@ -7577,3 +7577,5 @@ Date: 2026-12-11
 - Updated the lease store's `syncDirectory` boundary to validate the expected root identity before and after its path-based sync callback (fix commit `16fcec15e0b5ca5b473ac045e06c82015c96aae0`). This protects lease publication, epoch persistence, orphan cleanup, Release, and verified stale cleanup wherever they use this store sync boundary.
 - Important limitation: pre/post identity checks close the deterministic replacement window but do not provide the same guarantee as syncing through one retained directory handle against an adversarial rename-away/rename-back (ABA) race. Persistent directory-handle ownership remains a separate design item; do not claim it is solved.
 - Tests are authored, not executed. CI run results without job steps/logs or artifacts are not test evidence.
+
+- The root-rename-during-sync regression lives in `host_argument_transaction_mutation_batch_recovery_lease_root_sync_linux_test.go` (Linux-only). Windows deliberately opens the gate without delete sharing, so the equivalent rename is blocked while the critical section is held; do not force the Linux race test onto Windows.
