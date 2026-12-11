@@ -2560,6 +2560,7 @@ func TestNativeAutomationEventSinkLeaseIdentityPreventsCrossLeaseDoubleRelease(t
 	if err != nil { _ = sink.Close(); t.Fatal(err) }
 	second, err := sink.AcquireLease()
 	if err != nil { _ = first.Release(); _ = sink.Close(); t.Fatal(err) }
+	defer func() { _ = first.Release(); _ = second.Release(); _ = sink.Close() }()
 	pointer := first.Pointer()
 	if pointer == 0 || second.Pointer() != pointer {
 		_ = first.Release()
@@ -2603,6 +2604,7 @@ func TestNativeAutomationEventSinkLeaseReleaseFailureTransfersRetryOwnershipToSi
 	if err != nil { _ = sink.Close(); t.Fatal(err) }
 	pointer := lease.Pointer()
 	original := nativeEventSinkTemporaryReleaseCall
+	defer func() { nativeEventSinkTemporaryReleaseCall = original; _ = sink.Close() }()
 	injected := errors.New("injected lease Release failure")
 	nativeEventSinkTemporaryReleaseCall = func(uintptr) (uintptr, error) { return 0, injected }
 	releaseErr := lease.Release()
