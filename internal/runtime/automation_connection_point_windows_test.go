@@ -632,3 +632,83 @@ func TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback(t *testi
 			adviseThread, unadviseThread, pointReleaseThread, sta.threadID)
 	}
 }
+
+
+func TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start source STA: %v", err)
+	}
+	defer sta.Close()
+
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sink.setApartment(sta); err != nil {
+		t.Fatalf("bind sink to source STA: %v", err)
+	}
+
+	oldRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = oldRelease }()
+	var pointReleases atomic.Int32
+	var wrongThread atomic.Bool
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer {
+			t.Errorf("unexpected COM Release pointer=%#x", pointer)
+		}
+		threadID, _, _ := nativeCOMGetCurrentThreadID.Call()
+		if uint32(threadID) != sta.threadID {
+			wrongThread.Store(true)
+		}
+		pointReleases.Add(1)
+	}
+
+	cleanupErr := &NativeAutomationEventSourceCleanupError{
+		Cause:     errors.New("initial subscription setup failed"),
+		Apartment: sta,
+		Point:     point,
+		Sink:      sink,
+	}
+
+	const contenders = 16
+	start := make(chan struct{})
+	results := make(chan error, contenders)
+	var workers sync.WaitGroup
+	workers.Add(contenders)
+	for i := 0; i < contenders; i++ {
+		go func() {
+			defer workers.Done()
+			<-start
+			results <- cleanupErr.RetryCleanup()
+		}()
+	}
+	close(start)
+	workers.Wait()
+	close(results)
+	for retryErr := range results {
+		if retryErr != nil {
+			t.Errorf("concurrent RetryCleanup: %v", retryErr)
+		}
+	}
+
+	if pointReleases.Load() != 1 {
+		t.Fatalf("connection-point Release calls=%d; want exactly 1", pointReleases.Load())
+	}
+	if !point.closed || point.pointer != 0 {
+		t.Fatalf("connection point remains open: closed=%v pointer=%#x", point.closed, point.pointer)
+	}
+	if sink.Pointer() != 0 {
+		t.Fatalf("event sink pointer=%#x after successful cleanup; want 0", sink.Pointer())
+	}
+	if cleanupErr.Apartment != nil || cleanupErr.Point != nil || cleanupErr.Sink != nil {
+		t.Fatal("successful cleanup retained COM owner references")
+	}
+	if wrongThread.Load() {
+		t.Fatal("connection-point Release escaped the owning STA")
+	}
+}
