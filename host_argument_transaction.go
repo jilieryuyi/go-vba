@@ -131,6 +131,13 @@ type HostArgumentOperationCoordinator interface {
 // case Close must leave unreleased resources owned by the handle and permit a
 // later Close retry. A Close implementation that cannot provide this guarantee
 // must not return a partially initialized handle from idempotent Begin.
+// HostArgumentTransaction callbacks are synchronous and must not re-enter
+// operations on the same transaction adapter. GoVBA serializes operations;
+// the callback context carries an adapter-scoped marker so recursive calls
+// that propagate that context fail with ErrHostArgumentTransactionReentrant
+// instead of blocking on the operation gate. Implementations should pass the
+// supplied context through their internal calls and must not retain it for
+// later adapter operations.
 type HostArgumentTransaction interface {
 	Read(ctx context.Context, location HostArgumentLocation) (Value, error)
 	Stage(ctx context.Context, location HostArgumentLocation, value Value) error
