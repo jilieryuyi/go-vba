@@ -628,3 +628,73 @@ func TestContextSubscribeEventRetriesFailedObjectArgumentReleaseOnClose(t *testi
 		t.Fatalf("owner status after Context Close = (%v, %d), want (true, 0)", closed, active)
 	}
 }
+
+
+func TestContextSubscribeEventRetainsObjectReferencesNestedInUDT(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	state := &environmentOwnerLeaseState{}
+	object := &environmentOwnerLeaseObject{state: state}
+	payload := runtime.UserDefinedValue("EventPayload", map[string]runtime.Variant{
+		"Item": runtime.ObjectValue(object),
+	})
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func(arguments []runtime.Variant) error {
+		if len(arguments) != 1 {
+			return errors.New("unexpected event argument count")
+		}
+		item, fieldErr := arguments[0].Field("Item")
+		if fieldErr != nil {
+			return fieldErr
+		}
+		got, objectErr := item.Object()
+		if objectErr != nil {
+			return objectErr
+		}
+		if got != object {
+			return errors.New("UDT event argument changed Host object identity")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	if err := source.fire([]runtime.Variant{payload}); err != nil {
+		t.Fatalf("fire event: %v", err)
+	}
+	if state.retains != 1 || state.closes != 1 {
+		t.Fatalf("UDT event argument retain/release calls = %d/%d, want 1/1", state.retains, state.closes)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context Close: %v", err)
+	}
+	unsubscribe()
+}
+
+func TestContextSubscribeEventRetainsFailedReleaseWhenHandlerPanics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	state := &environmentOwnerLeaseState{fail: true}
+	object := &environmentOwnerLeaseObject{state: state}
+	panicCause := errors.New("injected event handler panic")
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		panic(panicCause)
+	}); err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	fireErr := source.fire([]runtime.Variant{runtime.ObjectValue(object)})
+	if !errors.Is(fireErr, panicCause) {
+		t.Fatalf("fire event error = %v, want handler panic cause", fireErr)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending Variant cleanup entries after panic = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+	if state.retains != 1 || state.closes != 1 {
+		t.Fatalf("event argument retain/release attempts before retry = %d/%d, want 1/1", state.retains, state.closes)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context Close retry: %v", err)
+	}
+	if state.retains != 1 || state.closes != 2 {
+		t.Fatalf("event argument retain/release calls after retry = %d/%d, want 1/2", state.retains, state.closes)
+	}
+}
