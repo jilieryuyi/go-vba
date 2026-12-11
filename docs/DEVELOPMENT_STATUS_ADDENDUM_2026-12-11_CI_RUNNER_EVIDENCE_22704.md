@@ -21,3 +21,12 @@ This run does not establish that checkout, Go setup, formatting, compilation, te
 3. Preserve any real source-level failure logs and fix the underlying issue; do not weaken tests or skip checks to obtain a green workflow.
 4. Continue implementation audits independently of the runner issue, but keep every unexecuted test explicitly marked unverified.
 
+
+## Retry status
+
+The failed jobs were re-queued once using GitHub Actions' failed-job rerun operation. The latest-attempt Jobs API now reports both jobs as `queued`:
+
+- Windows job: `149705307937`.
+- Go test job: `149705308499`.
+
+The retry has not yet exposed execution steps or a result. Validation remains pending; do not claim a pass until the jobs complete with inspectable step outcomes.
