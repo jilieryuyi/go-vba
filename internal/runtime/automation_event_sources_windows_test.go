@@ -692,6 +692,9 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 	if callerValue != 99 {
 		t.Fatalf("caller ByRef LONG=%d; want 99", callerValue)
 	}
+	if !unsubscribeFromCallback.Load() {
+		t.Fatal("event callback did not complete reentrant Unsubscribe")
+	}
 
 	unsubscribe()
 	unsubscribe() // Successful teardown is idempotent.
