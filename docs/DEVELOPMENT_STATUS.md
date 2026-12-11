@@ -22197,3 +22197,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - The test holds the injected message wait, submits a `Do` task while the worker is blocked in the wait, then forces `WAIT_FAILED`. It asserts the accepted task waiter receives `ErrNativeAutomationSTAMessagePumpFailed` instead of blocking forever, and that later `Close()` returns the retained terminal error.
 - Commit: `a134f43bdb59c45227328a3931b54704fe118e70`.
 - Validation: not executed; Windows amd64 native test pending a functioning Actions runner. The latest workflow run still reports `steps=null`, so no test result is available.
+
+
+## STA worker panic containment — 2026-12-11
+
+- Added `ErrNativeAutomationSTAWorkerPanicked` and a worker-level recovery boundary in `NativeAutomationSTA.loop`.
+- If an unexpected panic escapes the worker loop, the worker now atomically closes admission, stores the terminal error, detaches all queued tasks, and completes each queued task's `done` channel with that error before the worker exits. An explicit completion flag also distinguishes normal returns from `panic(nil)` recovery semantics.
+- Added `TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks`, which injects a panic while three accepted `Do` calls are queued and checks all callers complete and `Close()` reports the terminal error.
+- Commits: `e9a3d30d0b7e7bde0abf744a54353112ada05ca6`, `00f73a8d1f9f301accbb6b09bf9dcf250f30144a`, `0bd80f1324038b8f63cda17f645ed8bad68f5282`.
+- Validation: not executed. Windows native runner remains unavailable (`steps=null` on recent Actions runs); do not count these tests as passed.
