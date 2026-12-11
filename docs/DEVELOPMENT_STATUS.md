@@ -22152,3 +22152,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added an explicit assertion that reentrant Unsubscribe completed. Existing assertions continue to require caller storage write-back, one Unadvise, exactly-once point/container/sink release, and no surviving sink registry entry after Invoke's temporary state lease is released.
 - Commits: `ed6607a288353a05f71dead9c11c2bbd30e1afec`, `58f02e9df0451dc512a0faa007010ee096ef7819`.
 - Validation: authored but not executed. The latest retry of Actions Run `48740447252` still reports both jobs failed with `steps=null`; no compile or test pass is claimed. A Windows runner result is required before treating this regression as complete.
+
+
+## Reentrant event unsubscribe — Invoke reference assertion — 2026-12-11
+
+- Extended `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` again: after the callback calls its own Unsubscribe, it inspects the native sink registry and requires exactly one remaining reference—the in-flight `IDispatch::Invoke` lease. After Invoke returns, the existing assertion requires the registry entry to be gone.
+- This makes the public Subscribe → Invoke → callback Unsubscribe → COM Unadvise/owner Close → Invoke return lifetime invariant explicit. The callback also continues to write the caller-owned ByRef Long before cleanup.
+- Static review found lower-level coverage already exists for in-flight sink retention (`TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCallbackReturns`) and concurrent/reentrant unsubscribe exclusion (`TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke`). The new public-path test covers the complementary case where the callback itself initiates the first Unsubscribe.
+- Commit: `496650500bee266bf0f4d64a32c31f65b8498cff`.
+- Validation: not executed. GitHub Actions jobs still expose empty steps and missing log blobs; local checkout is unavailable because this environment cannot resolve github.com. No test pass is claimed.
