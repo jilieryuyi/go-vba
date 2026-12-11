@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 	"runtime"
-	"unsafe"
 	"syscall"
+	"unsafe"
 )
 
 const (
@@ -64,6 +64,10 @@ func openHostArgumentTransactionMutationBatchRecoveryGateFile(path string) (*os.
 // handle deliberately omits FILE_SHARE_DELETE, preserving the cross-process
 // lock identity while the gate is held even if the configured root is renamed.
 func openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root string, expected os.FileInfo, name string) (*os.File, error) {
+	return openWindowsRecoveryGateAtRoot(root, expected, name, 3) // FILE_OPEN_IF
+}
+
+func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name string, disposition uint32) (*os.File, error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return nil, err
 	}
@@ -87,7 +91,6 @@ func openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root string, exp
 	}
 	var handle syscall.Handle
 	var iosb transactionStoreIOStatusBlock
-	const fileOpenIf = 3
 	const fileAttributeNormal = 0x80
 	const genericRead = 0x80000000
 	const genericWrite = 0x40000000
@@ -99,7 +102,7 @@ func openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root string, exp
 		0,
 		fileAttributeNormal,
 		transactionStoreShareRead|transactionStoreShareWrite,
-		fileOpenIf,
+		disposition,
 		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
 		0,
 		0,
@@ -140,7 +143,7 @@ func validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root
 	if locked == nil {
 		return fmt.Errorf("govba: Windows recovery gate handle is required")
 	}
-	candidate, err := openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, expected, name)
+	candidate, err := openWindowsRecoveryGateAtRoot(root, expected, name, transactionStoreFileOpen)
 	if err != nil {
 		return err
 	}
