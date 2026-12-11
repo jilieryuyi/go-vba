@@ -1985,3 +1985,113 @@ func TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed(t *
 		t.Fatal("fixture cleanup should preserve its injected failure")
 	}
 }
+
+
+func TestNativeAutomationEventUnsubscribeIsAtomicAgainstSTAClosure(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start source STA: %v", err)
+	}
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	sinkPointer := sink.Pointer()
+
+	oldAdvise, oldUnadvise, oldRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall = oldAdvise, oldUnadvise, oldRelease
+	}()
+	enteredUnadvise := make(chan struct{})
+	allowUnadvise := make(chan struct{})
+	var pointReleaseCalls atomic.Int32
+	nativeCOMAdviseCall = func(function, connectionPoint, callbackSink, cookieOut uintptr) uintptr {
+		if connectionPoint != pointPointer || callbackSink != sinkPointer {
+			t.Errorf("Advise point=%#x sink=%#x", connectionPoint, callbackSink)
+		}
+		*(*uint32)(unsafe.Pointer(cookieOut)) = 109
+		nativeEventAddRef(callbackSink)
+		return nativeCOMSOK
+	}
+	nativeCOMUnadviseCall = func(function, connectionPoint, cookie uintptr) uintptr {
+		if connectionPoint != pointPointer || cookie != 109 {
+			t.Errorf("Unadvise point=%#x cookie=%d", connectionPoint, cookie)
+		}
+		close(enteredUnadvise)
+		<-allowUnadvise
+		nativeEventRelease(sinkPointer)
+		return nativeCOMSOK
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer {
+			t.Errorf("unexpected native Release pointer=%#x", pointer)
+		}
+		pointReleaseCalls.Add(1)
+	}
+
+	if err := sink.setApartment(apartment); err != nil {
+		t.Fatalf("bind sink to source STA: %v", err)
+	}
+	var subscription *NativeAutomationEventSubscription
+	if err := apartment.Do(func() error {
+		var adviseErr error
+		subscription, adviseErr = point.Advise(sinkPointer)
+		return adviseErr
+	}); err != nil {
+		t.Fatalf("Advise on source STA: %v", err)
+	}
+
+	cleanupDone := make(chan error, 1)
+	go func() {
+		cleanupDone <- closeNativeAutomationEventSubscription(apartment, subscription, point, sink, "OnAtomicClose")
+	}()
+	select {
+	case <-enteredUnadvise:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Unadvise did not begin")
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- apartment.Close() }()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		apartment.mu.Lock()
+		closed := apartment.closed
+		apartment.mu.Unlock()
+		if closed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("STA Close did not publish its shutdown edge")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(allowUnadvise)
+
+	select {
+	case err := <-cleanupDone:
+		if err != nil {
+			t.Fatalf("atomic event teardown: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("event teardown did not finish")
+	}
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("STA Close: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("STA did not exit after draining accepted teardown")
+	}
+	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 {
+		t.Fatalf("subscription state cookie=%d active=%d", subscription.Cookie(), point.activeSubscriptions)
+	}
+	if !point.closed || point.pointer != 0 || sink.Pointer() != 0 || pointReleaseCalls.Load() != 1 {
+		t.Fatalf("incomplete teardown pointClosed=%v point=%#x sink=%#x releases=%d",
+			point.closed, point.pointer, sink.Pointer(), pointReleaseCalls.Load())
+	}
+}
