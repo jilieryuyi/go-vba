@@ -691,3 +691,68 @@ func TestPublicHostTransactionArrayCallbacksRejectReentry(t *testing.T) {
 	if err := adapter.Close(); err != nil { t.Fatalf("Close after StageArray reentry: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatalf("close test array: %v", err) }
 }
+
+type blockingArrayLifecycleTransaction struct {
+    *transactionLifecycleFixture
+    stageArray func(context.Context) error
+    readArray func(context.Context) error
+}
+func (f *blockingArrayLifecycleTransaction) StageArray(ctx context.Context, _ HostArgumentLocation, _ Value, _ HostArrayArgumentMetadata) error {
+    if f.stageArray != nil { return f.stageArray(ctx) }
+    return nil
+}
+func (f *blockingArrayLifecycleTransaction) ReadArray(ctx context.Context, _ HostArgumentLocation) (Value, HostArrayArgumentMetadata, error) {
+    if f.readArray != nil {
+        if err := f.readArray(ctx); err != nil { return Value{}, HostArrayArgumentMetadata{}, err }
+    }
+    return Value{}, HostArrayArgumentMetadata{}, nil
+}
+
+func TestPublicHostTransactionCanceledArrayWaiterLeavesOperationQueue(t *testing.T) {
+    stageEntered := make(chan struct{})
+    releaseStage := make(chan struct{})
+    fixture := &blockingArrayLifecycleTransaction{transactionLifecycleFixture: &transactionLifecycleFixture{}}
+    fixture.stageArray = func(context.Context) error {
+        close(stageEntered)
+        <-releaseStage
+        return nil
+    }
+    adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+    location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+    array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(0))
+    if err != nil { t.Fatal(err) }
+    metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+    stageDone := make(chan error, 1)
+    go func() { stageDone <- adapter.StageArray(context.Background(), location, array, metadata) }()
+    <-stageEntered
+
+    ctx, cancel := context.WithCancel(context.Background())
+    readDone := make(chan error, 1)
+    go func() { _, _, err := adapter.ReadArray(ctx, location); readDone <- err }()
+    deadline := time.Now().Add(time.Second)
+    for {
+        adapter.mu.Lock()
+        active := adapter.activeOperations
+        adapter.mu.Unlock()
+        if active == 2 { break }
+        if time.Now().After(deadline) {
+            t.Fatalf("ReadArray did not enter adapter; active operations = %d, want 2", active)
+        }
+        time.Sleep(time.Millisecond)
+    }
+    cancel()
+    select {
+    case err := <-readDone:
+        if !errors.Is(err, context.Canceled) { t.Fatalf("canceled ReadArray error = %v, want context.Canceled", err) }
+    case <-time.After(time.Second):
+        t.Fatal("ReadArray remained blocked after its context was canceled")
+    }
+    adapter.mu.Lock()
+    active := adapter.activeOperations
+    adapter.mu.Unlock()
+    if active != 1 { t.Fatalf("active operations after canceled array waiter = %d, want 1", active) }
+    close(releaseStage)
+    if err := <-stageDone; err != nil { t.Fatalf("StageArray: %v", err) }
+    if err := adapter.Close(); err != nil { t.Fatalf("Close: %v", err) }
+    if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatalf("close test array: %v", err) }
+}
