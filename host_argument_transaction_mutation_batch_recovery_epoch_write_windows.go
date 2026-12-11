@@ -70,7 +70,7 @@ func renameHostArgumentTransactionStoreEntryAt(source, dir *os.File, targetName 
 // incrementRecoveryEpochAtRoot is called while the per-operation recovery
 // gate is held. The epoch temp and final names are both resolved relative to
 // one verified root handle, and replacement is an atomic NT rename.
-func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (uint64, error) {
+func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (epoch uint64, retErr error) {
 	if err := request.Validate(); err != nil {
 		return 0, err
 	}
@@ -78,7 +78,11 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 	if err != nil {
 		return 0, err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch directory: %w", closeErr))
+		}
+	}()
 
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	keyHex := hex.EncodeToString(key[:])
@@ -119,9 +123,13 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 	published := false
 	defer func() {
 		if !published {
-			_ = unlinkHostArgumentTransactionStoreEntryAt(tmp)
+			if unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(tmp); unlinkErr != nil && !errors.Is(unlinkErr, os.ErrNotExist) {
+				retErr = errors.Join(retErr, fmt.Errorf("govba: remove unpublished recovery epoch temp: %w", unlinkErr))
+			}
 		}
-		_ = tmp.Close()
+		if closeErr := tmp.Close(); closeErr != nil && !errors.Is(closeErr, os.ErrClosed) {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch temp handle: %w", closeErr))
+		}
 	}()
 	if err := writeAll(tmp, encoded); err != nil {
 		return 0, fmt.Errorf("govba: write recovery fencing epoch: %w", err)
@@ -139,18 +147,19 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 	if err := syncDirectory(root); err != nil {
 		return 0, fmt.Errorf("govba: persist recovery fencing epoch directory entry: %w", err)
 	}
-	if err := tmp.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
-		return 0, fmt.Errorf("govba: close recovery fencing epoch temp: %w", err)
-	}
 	return next, nil
 }
 
-func readRecoveryEpochFromWindowsDirectory(dir *os.File, name string) ([]byte, error) {
+func readRecoveryEpochFromWindowsDirectory(dir *os.File, name string) (data []byte, retErr error) {
 	file, err := openHostArgumentTransactionStoreEntryAt(dir, name)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch file %q: %w", name, closeErr))
+		}
+	}()
 	var native syscall.ByHandleFileInformation
 	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); err != nil {
 		return nil, err
