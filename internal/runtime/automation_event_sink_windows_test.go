@@ -1859,12 +1859,16 @@ func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue
 	var calls atomic.Int32
 	scope := &AutomationResourceScope{}
 	if _, err := scope.Own(func() error {
-		if calls.Add(1) == 1 {
+		switch calls.Add(1) {
+		case 1:
+			return errors.New("injected initial cleanup failure")
+		case 2:
 			close(entered)
 			<-allowFailure
 			return errors.New("injected concurrent retry failure")
+		default:
+			return nil
 		}
-		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1909,8 +1913,8 @@ func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue
 	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
 		t.Fatalf("second cleanup retry: %v", err)
 	}
-	if got := calls.Load(); got != 2 {
-		t.Fatalf("release attempts=%d; want 2", got)
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("release attempts=%d; want 3", got)
 	}
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
 		t.Fatalf("pending cleanup count after successful retry=%d; want 0", got)
