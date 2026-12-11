@@ -7597,3 +7597,11 @@ Date: 2026-12-11
 - Added a package-test close injection seam and tests for gate close error propagation, idempotent Close, and the full Release retry after an injected close failure.
 - Commits: `1eead0dc`, `05d406a2`, `9281c38c`, `53a5b171`, `4bf175ee`.
 - Tests are authored but not executed. Continue to require real Linux and Windows CI evidence.
+
+## Acquire gate-close failure rollback — 2026-12-11
+
+- File-backed lease Store now has a package-test-only gate-close injection seam.
+- `Acquire` propagates Gate.Close failures. If publication already produced a Lease, it attempts `Release` rollback and returns a nil Lease with the close error (plus any rollback error). This avoids the ambiguous API state of returning both a live Lease and an error.
+- Regression test `TestRecoveryLeaseAcquirePropagatesGateCloseFailureAndRollsBackLease` injects a one-shot close failure, verifies the owner marker is removed, and verifies a subsequent Acquire/Release works.
+- Commits: `582881ed`, `5788bcac`.
+- Tests authored, not executed. Need real Go 1.23 Linux/Windows runner output before claiming verification.
