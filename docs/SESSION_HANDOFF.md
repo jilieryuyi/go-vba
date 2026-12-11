@@ -1,3 +1,15 @@
+## Recovery Lease gate-close error propagation — 2026-12-11
+
+- `Acquire` now returns a gate-close error and rolls back its owner marker; `ValidateActiveRecoveryLease` and `PublishReceiptWithActiveRecoveryLease` propagate gate-close failures using `errors.Join`.
+- Regression: `TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication` covers validation close failure and a close failure after the publication callback has already run.
+- Commits: implementation `185e8f0d10a841b82251da7a7710fc2ec2d33726`; test `fdef4c02b9857a8a825e07267fc5d13e86cec583`; status addendum `2528aef8c70106de05fffa5670a6d8c19950219`.
+- Important follow-up: a post-callback close error may be returned after the receipt is already durable. Audit the epoch-guarded receipt wrapper and caller reconciliation to prove retries cannot replay non-idempotent Host mutations.
+- Platform audit correction: Windows already has NT handle-relative gate, marker, epoch, and temp-cleanup implementations; do not duplicate that migration. The remaining open question is whether the store/lease lifecycle should retain a native root-directory handle, with explicit Close and retry semantics.
+- Latest Actions Run #23121 (`48738013564`): both Go 1.23 jobs failed before exposing runner assignment, steps, or logs; log retrieval returns `BlobNotFound`. No test execution or pass is evidenced.
+- Next: audit receipt retry semantics, then continue the public `NativeAutomationEventSource.SubscribeAutomationEvent` fake-COM setup/rollback regression already tracked in `DEVELOPMENT_PLAN.md`. Keep CI runner provisioning separate from source defects.
+
+---
+
 
 
 ## Failed Advise cleanup failure/retry regression — 2026-12-11
