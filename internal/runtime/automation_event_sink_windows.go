@@ -241,6 +241,7 @@ type NativeAutomationEventSink struct {
 
 type nativeAutomationEventSinkState struct {
 	pointer uintptr
+	apartment *NativeAutomationSTA
 	vtable uintptr
 	refs atomic.Uint32
 	handler NativeAutomationEventHandler
@@ -523,10 +524,10 @@ func enqueueNativeAutomationEventByRefCleanup(reference *nativeAutomationEventBy
 // resource releases on the owning STA. Call it before tearing down that STA.
 func RetryNativeAutomationEventByRefCleanup(apartment *NativeAutomationSTA) error {
 	if apartment == nil { return errors.New("nil COM event cleanup STA") }
-	return apartment.Do(retryNativeAutomationEventByRefCleanupOnSTA)
+	return apartment.Do(func() error { return retryNativeAutomationEventByRefCleanupOnSTA(apartment) })
 }
 
-func retryNativeAutomationEventByRefCleanupOnSTA() error {
+func retryNativeAutomationEventByRefCleanupOnSTA(apartment *NativeAutomationSTA) error {
 	nativeAutomationEventByRefCleanupQueue.Lock()
 	pending := nativeAutomationEventByRefCleanupQueue.items
 	nativeAutomationEventByRefCleanupQueue.items = nil
@@ -560,6 +561,7 @@ type nativeAutomationEventByRefReference struct {
 	active bool
 	scopesMu sync.Mutex
 	scopes []*AutomationResourceScope
+	apartment *NativeAutomationSTA
 }
 
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
@@ -1207,7 +1209,7 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 			if vt&AutomationVTByRef != 0 {
 				var reference *nativeAutomationEventByRefReference
 				argument, reference, err = copyNativeAutomationEventByRefArgument(raw)
-				if reference != nil { references = append(references,reference) }
+				if reference != nil { reference.apartment = state.apartment; references = append(references,reference) }
 			} else {
 				argument, err = copyNativeAutomationEventArgument(raw)
 				if err == nil {
@@ -1242,6 +1244,22 @@ var (
 	nativeEventGetIDsOfNamesCallback = syscall.NewCallback(nativeEventGetIDsOfNames)
 	nativeEventInvokeCallback = syscall.NewCallback(nativeEventInvoke)
 )
+
+func (sink *NativeAutomationEventSink) setApartment(apartment *NativeAutomationSTA) error {
+	if sink == nil { return errors.New("nil COM event sink") }
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if sink.closed || sink.pointer == 0 { return errors.New("COM event sink is closed") }
+	nativeAutomationEventSinks.Lock()
+	state := nativeAutomationEventSinks.items[sink.pointer]
+	if state == nil {
+		nativeAutomationEventSinks.Unlock()
+		return errors.New("COM event sink state is unavailable")
+	}
+	state.apartment = apartment
+	nativeAutomationEventSinks.Unlock()
+	return nil
+}
 
 // NewNativeAutomationEventSink creates an IUnknown/IDispatch-compatible sink.
 // Its COM object and vtable live in VirtualAlloc memory, never in the Go heap.
