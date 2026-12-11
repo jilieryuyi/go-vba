@@ -1,3 +1,11 @@
+## ByRef snapshot conversion failure lease retention — 2026-12-11
+
+- Fixed copyNativeAutomationEventByRefArgument to return the reference alongside a snapshot conversion error. This prevents partial SAFEARRAY/interface resource leases from being lost before nativeEventInvokeCore's deferred cleanup.
+- Added TestNativeAutomationEventByRefSnapshotFailureReturnsLeaseForFinalCleanup for a NULL SAFEARRAY conversion failure.
+- Commits: 52ae3dda08766d9da5ac10d9e98a4d0458674ed6 (implementation), 46674ef5efffd9e4a7ed8992c85823eb869c1f95 (test).
+- Validation remains pending: no workflow run is visible for the regression commit and no local Windows Go execution is available.
+- Next: partial SAFEARRAY fixture with acquired interface + failing element + injected Release failure; verify owning-STA retry before teardown.
+
 ## Event ByRef CI evidence follow-up — 2026-12-11
 
 - Fixed the cleanup-error retry call to pass the owning STA explicitly: `5291053b9c9b65ed416359838273118e9d1a7f56`.
