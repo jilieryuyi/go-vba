@@ -8636,3 +8636,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Add an injectable gate-close seam on the file-backed store and a regression test proving rollback removes the marker and a later Acquire can proceed.
 - [ ] Execute focused and full platform test matrices; this change is committed but not yet runtime-verified.
 - Evidence: `582881ed`, `5788bcac`.
+
+## 2026-12-11 — Stale cleanup gate-close failure
+
+- [x] Propagate operation-gate close failures from verified stale-owner cleanup.
+- [x] Keep marker removal idempotent: a retry after successful unlink but failed Gate.Close revalidates the marker absence, repeats directory sync, and reports its own Gate.Close result.
+- [x] Add injected-close regression coverage for the cleanup retry path.
+- [ ] Run focused/full tests on Linux and Windows; code and tests are committed but execution remains unverified.
+- Evidence: `33c342e4`, `455f5571`.
