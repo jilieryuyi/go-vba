@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 	"sync"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -184,5 +185,65 @@ func TestClassInstanceDisposeSynchronizesPendingWithEventsRegistryRead(t *testin
 			}
 		}()
 		group.Wait()
+	}
+}
+
+
+func TestClassInstanceDisposeWaitsForConcurrentWithEventsDetach(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "ConcurrentDetachDisposalProbe"}},
+		fields: NewEnvironment(),
+		withEventsUnsubs: map[string][]func(){
+			"source": {
+				func() {
+					close(started)
+					<-release
+				},
+			},
+		},
+		withEventsGeneration: make(map[string]uint64),
+		listeners: make(map[string]map[uint64]EventHandler),
+	}
+
+	detachDone := make(chan error, 1)
+	go func() {
+		detachDone <- instance.detachWithEvents()
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("unsubscribe callback did not start")
+	}
+
+	// A second detach request coalesces into the active pass. Disposal must
+	// not interpret the temporarily empty registry as completed cleanup.
+	err := instance.finishDisposeUnderGuard()
+	if !errors.Is(err, ErrClassInstanceCleanupPending) {
+		t.Fatalf("dispose during active detach error = %v, want cleanup-pending", err)
+	}
+	if instance.disposed {
+		t.Fatal("instance marked disposed while unsubscribe callback was still running")
+	}
+	if instance.fields == nil {
+		t.Fatal("field environment released while unsubscribe callback was still running")
+	}
+
+	close(release)
+	select {
+	case err := <-detachDone:
+		if err != nil {
+			t.Fatalf("active detach: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("active detach did not finish after unsubscribe callback returned")
+	}
+
+	if err := instance.finishDisposeUnderGuard(); err != nil {
+		t.Fatalf("dispose after detach completed: %v", err)
+	}
+	if !instance.disposed || instance.fields != nil {
+		t.Fatalf("final disposal incomplete: disposed=%t fieldsNil=%t", instance.disposed, instance.fields == nil)
 	}
 }
