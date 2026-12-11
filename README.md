@@ -564,3 +564,6 @@ Every implementation task should have an ID from the development plan. A change 
 ## 2026-12-11 — Actions runner startup blocker
 
 Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, runner_name empty, steps=[], no logs, no artifacts; attempts 1 and 2 both show the same pattern. This is a runner/job startup or service-provisioning failure, not evidence of a Go test result. The workflow is active and points to `.github/workflows/ci.yml`. Go tests, race checks, vet, and Windows native tests remain unverified until GitHub assigns a runner and provides step results. See [CI validation isolation addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
+
+
+- [2026-12-11: Identity-safe temporary COM event sink leases](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_LEASE_IDENTITY.md)
