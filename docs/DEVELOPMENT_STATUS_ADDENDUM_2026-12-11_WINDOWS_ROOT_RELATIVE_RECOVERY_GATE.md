@@ -99,3 +99,10 @@ Date: 2026-12-11
 - Added shared regression test `TestRecoveryTempCleanupIgnoresEmptyPrefix`.
 - Commits: `078f669253539185b9b885843eb800f79e147d6e`, `fa9ad82ee0dbe9fd5848a3617b963aad81e23ef3`, `2af09b2002856017f350dad870eac9836ed4ea78`.
 - Workflow #23064 (`48733280942`) completed as failure; both jobs again returned `steps: null`, `logs_url: null`, and the run had no artifacts. No compile, test, race, vet, or native Windows result is available. Treat these changes as unvalidated until a runner returns actual output.
+
+## Linux recovery-temp special-file regression
+
+- Added Linux-only `TestRecoveryTempCleanupRejectsFIFO`: creates an operation-scoped FIFO, runs cleanup, requires a rejection error, and verifies the FIFO entry remains present.
+- This specifically exercises the `O_NONBLOCK` + `fstat` regular-file gate so recovery cleanup cannot block while opening a FIFO or remove a non-regular entry.
+- Commit: `d525c5281973d13c749b6de56b2b3215628916f0`.
+- No workflow run was returned immediately for this commit; no test execution is claimed. Existing runner failures without job steps/logs remain unresolved.
