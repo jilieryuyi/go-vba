@@ -15,10 +15,11 @@ The connection-point and IDispatch vtable calls remain controlled test seams; th
 - Lifecycle regression: `0940dbf79bbd24420a61b9b77c0228337ac50563`.
 - Import correction: `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`.
 - Failure-reporting hardening: `921cf07fc9b598b1d242b8985fa21443908257f6`.
+- Route the test callback through the same synchronous STA dispatch helper used by `NativeAutomationEventSource`: `96c7accb5899d52a10f82d9522cd83c1e9735fa6`.
 
 ## Validation
 
-Actions run #22802 (`48709493171`) and its failed-job rerun both completed with the Go and Windows jobs failed, but the Jobs API returned `steps: null` and `logs_url: null` on both attempts. No runner command execution is evidenced; the result is non-diagnostic. The previous observed run #22792 (`48708439205`) completed both Go 1.23 jobs as failures, but the Jobs API returned `steps: null` and `logs_url: null`. This is not evidence that formatting, compilation, or tests ran. No local Windows Go execution is available in this environment. The new regression is committed but **unexecuted and unverified**; no pass is claimed.
+Actions run #22802 (`48709493171`) and its failed-job rerun both completed with the Go and Windows jobs failed, but the Jobs API returned `steps: null` and `logs_url: null` on both attempts. The next code commit triggered run #22811 (`48709849666`), which failed both jobs with the same empty-step/no-log response. No runner command execution is evidenced; the failures are non-diagnostic. The previous observed run #22792 (`48708439205`) completed both Go 1.23 jobs as failures, but the Jobs API returned `steps: null` and `logs_url: null`. This is not evidence that formatting, compilation, or tests ran. No local Windows Go execution is available in this environment. The new regression is committed but **unexecuted and unverified**; no pass is claimed.
 
 ## Next
 
