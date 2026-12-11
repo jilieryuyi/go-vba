@@ -1,3 +1,9 @@
+## 2026-12-11 — External event argument isolation
+
+- [x] Add a regression proving that an external EventSource callback receives a defensive deep clone of nested Variant array arguments; mutations in the handler must not alter the source-owned event payload.
+- [ ] Execute the focused event admission/argument-isolation tests and the full Go 1.23 validation matrix after Actions runner assignment is restored.
+- Evidence: `internal/interpreter/context_event_callback_admission_test.go`; test commit `caa0d5b74e49ec66470042513e6a710c3b3f3f59`. This verifies nested array isolation; it does not assert independent ownership of object-valued event arguments.
+
 ## 2026-12-11 — External event callback Close contention
 
 - [x] Add a 32-contender regression for `EvaluationContext.Close` while an external event callback is admitted; all contenders must be rejected without changing Context lifecycle state, then Close succeeds after callback exit.
