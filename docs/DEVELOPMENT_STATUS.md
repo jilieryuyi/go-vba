@@ -21531,3 +21531,8 @@ Commits: ed7fd42, 631bd4c, 3c7dde7, ce00998, 7f37224, a2d3508. Validation has no
 # Cleanup event sequence exhaustion boundary (2026-12-11)
 
 Event sequence exhaustion is now marked immediately when MaxUint64 is emitted. Registry validation checks exhaustion/counter agreement, retained-history presence, and that the last retained event equals the latest issued sequence. Added corruption and MaxUint64 boundary regressions. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SEQUENCE_BOUNDARY.md. Commits: 528e40d, f34e98c. Local Go tests were not executed; no passing result is claimed.
+
+
+# Context.Close final cleanup dependency gate (2026-12-11)
+
+Added an atomic final dependency-registry snapshot and invariant check before marking EvaluationContext closed. Any remaining token now keeps Close retryable and reports owner/count details through ErrHostCleanupPending. Added an orphaned-token retry regression. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_FINAL_GATE.md. Commits: 8afcbdf, a12e387. Tests have not been executed locally.
