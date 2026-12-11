@@ -64,6 +64,48 @@ func TestEnvironmentCloseRejectsReentrantCloseFromReleaseCallback(t *testing.T) 
 }
 
 
+func TestEnvironmentConcurrentCloseRejectsSecondTeardownPass(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentCloseReentrantState{}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	object := &environmentCloseReentrantObject{state: state}
+	object.onClose = func() {
+		close(entered)
+		<-release
+	}
+	if err := env.Declare("resource", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare resource: %v", err)
+	}
+
+	firstResult := make(chan error, 1)
+	go func() {
+		firstResult <- env.Close()
+	}()
+	<-entered
+
+	secondErr := env.Close()
+	close(release)
+	if err := <-firstResult; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if !errors.Is(secondErr, ErrEnvironmentClosing) {
+		t.Fatalf("concurrent Close error = %v, want ErrEnvironmentClosing", secondErr)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("object Close calls = %d, want exactly 1", state.closeCalls)
+	}
+	if !env.closed || env.closing {
+		t.Fatalf("environment lifecycle after concurrent Close: closed=%v closing=%v, want true/false", env.closed, env.closing)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("object Close calls after idempotent Close = %d, want 1", state.closeCalls)
+	}
+}
+
 func TestChildEnvironmentReleaseCallbackCannotDeadlockClosingParent(t *testing.T) {
 	parent := NewEnvironment()
 	child, err := NewChildEnvironmentChecked(parent)
