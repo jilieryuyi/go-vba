@@ -48,9 +48,19 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 			defer releaseCallback()
 			copied := make([]runtime.Variant, len(arguments))
 			for i := range arguments {
-				copied[i] = arguments[i].Clone()
+				// Event arguments cross an ownership boundary. Variant.Clone is
+				// intentionally a borrowed/value copy and drops object leases;
+				// use the receiving Environment's owner token so Automation
+				// references remain valid throughout the synchronous callback.
+				cloned, cloneErr := cloneEnvironmentOwnedObjectReferences(c.Variables, arguments[i])
+				if cloneErr != nil {
+					c.retainPendingCloneCleanup(cloneErr)
+					cleanupErr := closeExternalEventArguments(c, copied[:i])
+					return errors.Join(fmt.Errorf("clone external event argument %d: %w", i+1, cloneErr), cleanupErr)
+				}
+				copied[i] = cloned
 			}
-			return handler(copied)
+			return invokeExternalEventHandler(c, copied, handler)
 		})
 	})
 	if err != nil {
@@ -1104,4 +1114,43 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 		}
 	}
 	return nil
+}
+
+
+// invokeExternalEventHandler owns the callback-scoped object references until
+// the handler returns. Its defer also runs when user/Host callback code panics;
+// close failures are retained for EvaluationContext.Close retry.
+func invokeExternalEventHandler(c *EvaluationContext, arguments []runtime.Variant, handler EventHandler) (result error) {
+	defer func() {
+		result = errors.Join(result, closeExternalEventArguments(c, arguments))
+	}()
+	return handler(arguments)
+}
+
+// closeExternalEventArguments releases in reverse acquisition order. A failed
+// release keeps the exact Variant graph in the Context's ordered cleanup queue.
+func closeExternalEventArguments(c *EvaluationContext, arguments []runtime.Variant) error {
+	var result error
+	for i := len(arguments) - 1; i >= 0; i-- {
+		value := arguments[i]
+		cleanupErr := func() (err error) {
+			completed := false
+			defer func() {
+				if !completed {
+					recovered := recover()
+					err = fmt.Errorf("release external event argument %d panic: %v", i+1, recovered)
+				}
+			}()
+			err = runtime.CloseOwnedObjectReferences(value)
+			completed = true
+			return err
+		}()
+		if cleanupErr != nil {
+			if c != nil {
+				c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(value))
+			}
+			result = errors.Join(result, fmt.Errorf("release external event argument %d: %w", i+1, cleanupErr))
+		}
+	}
+	return result
 }
