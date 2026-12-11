@@ -220,14 +220,15 @@ func (apartment *NativeAutomationSTA) loop() {
 		apartment.mu.Unlock()
 		for _, task := range batch {
 			err := runNativeAutomationApartmentTask(task.run)
-			task.done <- err
 			if task.shutdown && err != nil {
-				// A failed final cleanup is retryable. Reopen task admission
-				// before the worker decides whether it may leave the pump.
+				// Reopen admission before notifying Close, so a caller that
+				// immediately retries cannot mistake this failed attempt for
+				// an already-stopped worker.
 				apartment.mu.Lock()
 				apartment.closed = false
 				apartment.mu.Unlock()
 			}
+			task.done <- err
 		}
 		apartment.mu.Lock()
 		closed = apartment.closed
