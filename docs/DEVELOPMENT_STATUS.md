@@ -22225,3 +22225,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added injectable COM initialization and pre-task hooks plus tests for startup panic and simultaneous in-flight/queued task completion after worker panic.
 - Commits: `5069b879bf5d18cc9a81e41f8cce77c882f85723`, `d50b184634f51b574c54e20a8b8a5e5ade65d14b`, `4b3d8e94556fdf023c37c8985d216a52c7188bd6`.
 - Validation: not executed. The latest Actions runs still terminate with jobs reporting `steps=null`; no build/test pass is claimed.
+
+
+## STA active-task panic accounting — 2026-12-11
+
+- Review found a real gap in the previous STA recovery: the worker detached the entire queue into a local batch. A panic while processing that batch could strand the active task and all remaining detached tasks because recovery only saw `apartment.queue`.
+- Changed STA dispatch to pop one task at a time and publish it as `inFlight` under the apartment mutex. Worker recovery now completes both `inFlight` and queued tasks, using non-blocking completion sends to avoid duplicate-send deadlocks if a panic occurs after a task result was already published.
+- Added `nativeSTABeforeTaskRunCall` injection and `TestNativeAutomationSTAWorkerPanicCompletesInFlightAndQueuedTasks` to hold one active task, queue two more, inject a worker panic outside the task callback recovery wrapper, and verify all three callers receive the terminal error.
+- Commits: `de9224633e37241c03a2ac7d33ec4797d0736514`, `caefd30e399311540cfeba3436a8a9db7aa97965`, `be9f503e9850aa3bd4122b4b8f59a2a85301ef63`.
+- Validation: not executed. Windows amd64 native tests remain pending a functioning runner. This change is a code-review fix, not a verified test pass.
