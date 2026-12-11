@@ -254,3 +254,97 @@ func TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutD
 		t.Fatalf("final receipt=%+v; want Applied receipt %+v", finalReceipt, applied)
 	}
 }
+
+
+func TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-publication-close-error-retry")
+	lease, err := leaseStore.Acquire(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		leaseStore.closeGate = nil
+		if err := lease.Release(); err != nil {
+			t.Errorf("release recovery lease: %v", err)
+		}
+	}()
+
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	journal, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guarded := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: journal, highWater: leaseStore, leaseValidator: leaseStore,
+		token: token, epoch: epoch,
+	}
+	applying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		RecoveryFencingEpoch: epoch,
+		State: HostArgumentTransactionMutationReceiptApplying,
+	}
+
+	injected := errors.New("injected recovery gate close failure after receipt publication")
+	closeCalls := 0
+	leaseStore.closeGate = func(file *os.File) error {
+		closeCalls++
+		closeErr := file.Close()
+		if closeCalls == 1 {
+			return errors.Join(injected, closeErr)
+		}
+		return closeErr
+	}
+
+	if err := guarded.Save(ctx, request, applying); !errors.Is(err, injected) {
+		t.Fatalf("first guarded Save error=%v; want injected gate close failure", err)
+	}
+	if closeCalls != 1 {
+		t.Fatalf("gate close calls after first Save=%d; want 1", closeCalls)
+	}
+
+	// The publisher callback ran before gate.Close reported its error. Resolve
+	// the ambiguous return from the durable journal, then retry the identical
+	// receipt. The retry must be idempotent and must not append another frame.
+	got, err := journal.Load(ctx, request, 1)
+	if err != nil {
+		t.Fatalf("load receipt after post-publication close error: %v", err)
+	}
+	if !sameHostArgumentTransactionMutationReceipt(got, applying) {
+		t.Fatalf("receipt after close error=%+v; want published Applying receipt %+v", got, applying)
+	}
+	prefix, err := journal.journalPrefix(request, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versions, err := journal.versions(prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 1 || versions[0] != 1 {
+		t.Fatalf("receipt versions after ambiguous publication=%v; want [1]", versions)
+	}
+
+	if err := guarded.Save(ctx, request, applying); err != nil {
+		t.Fatalf("idempotent guarded Save retry: %v", err)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("gate close calls after retry=%d; want 2", closeCalls)
+	}
+	versions, err = journal.versions(prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 1 || versions[0] != 1 {
+		t.Fatalf("receipt versions after idempotent retry=%v; want [1] without duplicate frame", versions)
+	}
+}
