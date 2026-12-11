@@ -256,11 +256,12 @@ func (apartment *NativeAutomationSTA) loop() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer close(apartment.done)
+	workerCompleted := false
 	defer func() {
-		value := recover()
-		if value == nil {
+		if workerCompleted {
 			return
 		}
+		value := recover()
 		err := fmt.Errorf("%w: %v", ErrNativeAutomationSTAWorkerPanicked, value)
 		apartment.mu.Lock()
 		pending := apartment.queue
@@ -278,6 +279,7 @@ func (apartment *NativeAutomationSTA) loop() {
 	hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2) // COINIT_APARTMENTTHREADED
 	if int32(uint32(hr)) < 0 {
 		apartment.ready <- fmt.Errorf("CoInitializeEx(COINIT_APARTMENTTHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+		workerCompleted = true
 		return
 	}
 	defer nativeCOMCoUninitialize.Call()
@@ -313,6 +315,7 @@ func (apartment *NativeAutomationSTA) loop() {
 		if closed {
 			// Admission is closed and the final shutdown task has succeeded;
 			// every task accepted before it has already been drained.
+			workerCompleted = true
 			return
 		}
 
@@ -330,6 +333,7 @@ func (apartment *NativeAutomationSTA) loop() {
 			for _, task := range pending {
 				task.done <- err
 			}
+			workerCompleted = true
 			return
 		}
 		for {
@@ -347,6 +351,7 @@ func (apartment *NativeAutomationSTA) loop() {
 				for _, task := range pending {
 					task.done <- ErrNativeAutomationApartmentClosed
 				}
+				workerCompleted = true
 				return
 			}
 			nativeSTATranslateMessage.Call(uintptr(syscallPointer(&msg)))
