@@ -8628,3 +8628,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Add an injectable close seam and regression coverage for both gate Close error propagation and Release retry after a gate-close failure.
 - [ ] Execute focused tests, full Linux tests/race/vet, Windows cross-compilation, and native Windows tests; no execution is claimed yet.
 - Evidence: `1eead0dc`, `05d406a2`, `9281c38c`, `53a5b171`, `4bf175ee`.
+
+## 2026-12-11 — Acquire gate-close failure rollback
+
+- [x] Stop silently discarding the operation-gate close error at the end of `Acquire`.
+- [x] If the lease marker was published but closing the Acquire gate fails, attempt to release the just-created lease before returning; never return a non-nil lease together with an error.
+- [x] Add an injectable gate-close seam on the file-backed store and a regression test proving rollback removes the marker and a later Acquire can proceed.
+- [ ] Execute focused and full platform test matrices; this change is committed but not yet runtime-verified.
+- Evidence: `582881ed`, `5788bcac`.
