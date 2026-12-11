@@ -698,3 +698,70 @@ func TestContextSubscribeEventRetainsFailedReleaseWhenHandlerPanics(t *testing.T
 		t.Fatalf("event argument retain/release calls after retry = %d/%d, want 1/2", state.retains, state.closes)
 	}
 }
+
+func TestContextCloseRetriesOnlyFailedEventSubscriptions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	failingSource := &contextEventAdmissionSource{panicFirstClose: true}
+	stableSource := &contextEventAdmissionSource{}
+
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(failingSource), "Changed", func([]runtime.Variant) error {
+		return nil
+	}); err != nil {
+		t.Fatalf("SubscribeEvent failing source: %v", err)
+	}
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(stableSource), "Changed", func([]runtime.Variant) error {
+		return nil
+	}); err != nil {
+		t.Fatalf("SubscribeEvent stable source: %v", err)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close = %v, want ErrHostCleanupPending", err)
+	}
+	failingSource.mu.Lock()
+	failedCalls := failingSource.unsubscribeCalls
+	failedHandler := failingSource.handler
+	failingSource.mu.Unlock()
+	stableSource.mu.Lock()
+	stableCalls := stableSource.unsubscribeCalls
+	stableHandler := stableSource.handler
+	stableSource.mu.Unlock()
+
+	if failedCalls != 1 {
+		t.Fatalf("failing source unsubscribe calls after first Close = %d, want 1", failedCalls)
+	}
+	if failedHandler == nil {
+		t.Fatal("failing source callback unexpectedly cleared despite unsubscribe panic")
+	}
+	if stableCalls != 1 {
+		t.Fatalf("stable source unsubscribe calls after first Close = %d, want 1", stableCalls)
+	}
+	if stableHandler != nil {
+		t.Fatal("stable source callback remained attached after successful unsubscribe")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	failingSource.mu.Lock()
+	failedCalls = failingSource.unsubscribeCalls
+	failedHandler = failingSource.handler
+	failingSource.mu.Unlock()
+	stableSource.mu.Lock()
+	stableCalls = stableSource.unsubscribeCalls
+	stableHandler = stableSource.handler
+	stableSource.mu.Unlock()
+
+	if failedCalls != 2 {
+		t.Fatalf("failing source unsubscribe calls after retry = %d, want 2", failedCalls)
+	}
+	if failedHandler != nil {
+		t.Fatal("failing source callback remained attached after successful retry")
+	}
+	if stableCalls != 1 {
+		t.Fatalf("successful source unsubscribe repeated during retry: calls = %d, want 1", stableCalls)
+	}
+	if stableHandler != nil {
+		t.Fatal("stable source callback reappeared after retry")
+	}
+}
