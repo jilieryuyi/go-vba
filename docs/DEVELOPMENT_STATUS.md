@@ -1,3 +1,12 @@
+# Closed-STA ByRef cleanup retention regression — 2026-12-11
+
+- Added `TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed`.
+- The regression creates a retained ByRef cleanup obligation, closes its owning STA, and verifies that a retry returns `ErrNativeAutomationApartmentClosed` without consuming the queue entry or invoking the cleanup callback again. The test removes its synthetic Go-only fixture from the global queue after assertions; production cleanup ownership is not silently discarded.
+- Test commit: `90e1da8845a07b27025cb5545840405f8e411ccc`.
+- Validation: test not executed locally. Recent Actions jobs continue to fail before runner assignment with no step or log details; no test pass is claimed.
+
+---
+
 # Latest verification status — 2026-12-11
 
 # Concurrent ByRef cleanup queue deduplication — 2026-12-11
