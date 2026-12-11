@@ -1,3 +1,12 @@
+## Cleanup diagnostic test ownership — CI evidence update — 2026-12-11
+
+- Latest code commit: `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23`.
+- Workflow run #23286 (`48753651892`) completed with both Linux and Windows jobs failed before runner assignment; both Jobs API records show `steps: null` and no logs. No source-level test result is available.
+- The four cleanup diagnostic teardown assertions are implemented but not yet validated by Go tooling.
+- [Detailed ownership and CI record](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md).
+
+---
+
 ## Cleanup diagnostic test ownership follow-up — 2026-12-11
 
 - Added explicit successful `EvaluationContext.Close()` assertions to four cleanup diagnostic tests covering tracked/shared Static aliases, foreign-registry token identity, completed tokens, and lexical-parent chains.
