@@ -136,14 +136,13 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		return dispatchNativeAutomationEventOnApartment(source.apartment, member, call, handler)
 	}, []NativeAutomationEventMember{member})
 	if err != nil {
-		if closeErr := source.apartment.CloseConnectionPoint(point); closeErr != nil {
+		if closeErr := rollbackNativeAutomationEventSubscription(source.apartment, nil, point, nil); closeErr != nil {
 			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, closeErr), Apartment: source.apartment, Point: point}
 		}
 		return nil, err
 	}
 	if err := sink.setApartment(source.apartment); err != nil {
-		cleanupErr := source.apartment.Do(func() error { return sink.Close() })
-		if closeErr := source.apartment.CloseConnectionPoint(point); closeErr != nil { cleanupErr = errors.Join(cleanupErr, closeErr) }
+		cleanupErr := rollbackNativeAutomationEventSubscription(source.apartment, nil, point, sink)
 		if cleanupErr != nil {
 			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Point: point, Sink: sink}
 		}
@@ -151,10 +150,7 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 	}
 	subscription, err := source.apartment.AdviseEventSink(point, sink)
 	if err != nil {
-		cleanupErr := error(nil)
-		if subscription != nil { cleanupErr = source.apartment.UnadviseEventSubscription(subscription) }
-		if cleanupErr == nil { cleanupErr = source.apartment.CloseConnectionPoint(point) }
-		if cleanupErr == nil { cleanupErr = source.apartment.Do(func() error { return sink.Close() }) }
+		cleanupErr := rollbackNativeAutomationEventSubscription(source.apartment, subscription, point, sink)
 		if cleanupErr != nil {
 			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Subscription: subscription, Point: point, Sink: sink}
 		}
@@ -164,6 +160,43 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 	return newNativeAutomationEventUnsubscribe(func() error {
 		return closeNativeAutomationEventSubscription(source.apartment, subscription, point, sink, member.Name)
 	}), nil
+}
+
+ 
+// rollbackNativeAutomationEventSubscription unwinds a partially constructed
+// subscription as one accepted STA task. This prevents STA.Close from landing
+// between Unadvise, connection-point release, and sink release during setup
+// failure, just as it must not split the normal unsubscribe transaction.
+func rollbackNativeAutomationEventSubscription(
+	apartment *NativeAutomationSTA,
+	subscription *NativeAutomationEventSubscription,
+	point *NativeAutomationConnectionPoint,
+	sink *NativeAutomationEventSink,
+) error {
+	if apartment == nil {
+		return errors.New("nil COM event source STA")
+	}
+	return apartment.Do(func() error {
+		if subscription != nil {
+			if err := apartment.UnadviseEventSubscription(subscription); err != nil {
+				return fmt.Errorf("rollback COM event subscription: %w", err)
+			}
+			if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+				return fmt.Errorf("rollback COM event ByRef cleanup: %w", err)
+			}
+		}
+		if point != nil {
+			if err := apartment.CloseConnectionPoint(point); err != nil {
+				return fmt.Errorf("rollback COM event connection point: %w", err)
+			}
+		}
+		if sink != nil {
+			if err := sink.Close(); err != nil {
+				return fmt.Errorf("rollback COM event sink: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // newNativeAutomationEventUnsubscribe coordinates idempotent teardown without
