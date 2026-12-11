@@ -15,4 +15,4 @@ Commit:
 
 ## Validation
 
-GitHub Actions run `48701221731` (#22690) reports both Go 1.23 jobs failed immediately with `steps: null`; both job-log downloads returned `BlobNotFound` (404). No workflow step or test execution can be confirmed. No local Go execution was available in this session. No gofmt, compile, test, race, vet, or Windows pass is claimed.
+GitHub Actions run `48701221731` (#22690) reports both Go 1.23 jobs failed about two seconds after start. Raw Jobs API confirms `runner_id: 0`, empty `steps`, and empty `runner_name` for both `ubuntu-latest` and `windows-latest`; both job-log downloads returned `BlobNotFound` (404). This confirms neither job reached an assigned runner, so no workflow step or test execution occurred. The workflow definition itself includes formatting, full tests, race, vet, Windows cross-compilation, and diagnostic artifact upload, but none could run without a runner. No local Go execution was available in this session. No gofmt, compile, test, race, vet, or Windows pass is claimed.
