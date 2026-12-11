@@ -8644,3 +8644,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Add injected-close regression coverage for the cleanup retry path.
 - [ ] Run focused/full tests on Linux and Windows; code and tests are committed but execution remains unverified.
 - Evidence: `33c342e4`, `455f5571`.
+
+## 2026-12-11 — Gate close errors across lease operations
+
+- [x] Propagate Gate.Close errors from active-lease validation and receipt publication.
+- [x] Add regression coverage for validation close failure and receipt publication followed by a close failure; the receipt callback's execution is asserted exactly once per invocation.
+- [x] Correct the stale-cleanup test fixture to contain valid JSON (raw string, no escaped quote bytes).
+- [ ] Execute focused/full tests and inspect actionable Linux/Windows CI diagnostics.
+- Evidence: `185e8f0d`, `fdef4c02`, fixture correction `a9beb862`.
