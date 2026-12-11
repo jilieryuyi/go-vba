@@ -7740,3 +7740,11 @@ Date: 2026-12-11
 - Added `TestNewNativeAutomationMTAReportsWorkerPanicBeforeReady` and `TestNativeAutomationMTAWorkerPanicCompletesInFlightAndQueuedTasks`.
 - Commits: `5069b879bf5d18cc9a81e41f8cce77c882f85723`, `d50b184634f51b574c54e20a8b8a5e5ade65d14b`, `4b3d8e94556fdf023c37c8985d216a52c7188bd6`.
 - Not executed. Require Windows amd64 native tests; also run Linux full tests/race/vet and Windows amd64/arm64 cross-compilation. Inspect global test-hook mutation and ensure these tests remain non-parallel.
+
+
+## Next: validate STA active-task recovery and shared lifecycle
+
+- Fixed a recovery gap: STA previously detached a whole queue batch into a local variable, so panic could strand the current task and the rest of that batch. STA now pops one task at a time, tracks `inFlight`, and recovery completes the active and queued callers.
+- Added `TestNativeAutomationSTAWorkerPanicCompletesInFlightAndQueuedTasks` with an injected panic before task dispatch; it checks one in-flight and two queued callers.
+- Commits: `de9224633e37241c03a2ac7d33ec4797d0736514`, `caefd30e399311540cfeba3436a8a9db7aa97965`, `be9f503e9850aa3bd4122b4b8f59a2a85301ef63`.
+- Not executed. Continue reviewing panic recovery while locks are held, duplicate completion edges, and COM uninitialization ordering. Then run all Windows native tests, Linux tests/race/vet, and Windows cross-compilation. Keep global test hooks non-parallel until converted to per-instance injection.
