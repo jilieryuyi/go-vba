@@ -1,5 +1,13 @@
 
 
+## Failed Advise cleanup failure/retry regression — 2026-12-11
+
+- Latest test commit `c9c6336e4774f68050d6eb8a44589508fa941eb8` strengthens both STA and MTA failed-Advise paths.
+- The first Unadvise returns injected E_FAIL. The test requires cookie 91 and the connection-point-held sink reference to remain, and ConnectionPoint.Close to reject release while the active subscription exists. The second apartment-bound retry must succeed, with exactly two Unadvise calls.
+- This specifically covers retryability after cleanup itself fails, not just the initial Advise HRESULT failure.
+- No test pass is claimed until Windows CI produces actual job steps/logs. Next: full end-to-end `SubscribeAutomationEvent` setup/rollback path, including concurrent STA shutdown and retained cleanup owners.
+
+
 ## Apartment-bound failed Advise cleanup retry — 2026-12-11
 
 - STA/MTA now expose `RetryAdviseCleanup(*NativeAutomationAdviseError)`; both route the retained subscription through the originating apartment.
