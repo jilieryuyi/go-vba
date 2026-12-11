@@ -1,3 +1,15 @@
+## CI runner assignment confirmation
+
+Date: 2026-12-11
+
+- Inspected raw Jobs API response for run `48701221731` (#22690), triggered by test commit `5bf5831d83774da9e210b5014077c2728c026029`.
+- Both jobs completed failure roughly two seconds after start with `runner_id: 0`, empty `runner_name`, and empty `steps`:
+  - `Test (Go 1.23)`, label `ubuntu-latest`.
+  - `Windows native Automation (Go 1.23)`, label `windows-latest`.
+- Both job log downloads return `BlobNotFound` (404). Neither job was assigned a runner, so the workflow did not reach checkout, setup-go, gofmt, tests, race, vet, cross-compilation, or artifact upload. The workflow YAML already contains those checks and an always-upload diagnostics step; changing Go source cannot fix this observed pre-runner failure.
+- Latest event regression and documents: test `5bf5831d83774da9e210b5014077c2728c026029`; addendum correction `0238d6dbedf38eb0078e7f5f49471ed2c7e6d75a`; status correction `94893f4f7cdb523a551465feab078e940cc72af4`.
+- Next: continue substantive runtime/semantic work while separately restoring runner allocation. Do not claim test results until a job is actually assigned a runner and reports step outcomes.
+
 ## External event callback Close contention
 
 Date: 2026-12-11
