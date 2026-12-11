@@ -22076,3 +22076,7 @@ A path-based directory-sync callback could reopen a replacement directory if the
 ## 2026-12-11 Recovery Lease directory sync handle anchoring
 
 Production directory-entry sync now uses a directory handle opened and verified against the store's captured root identity, and keeps that handle open through Sync. Linux syncs the descriptor directly, preventing a path replacement from redirecting fsync to a different directory. Other non-Windows targets use the verified handle where directory sync is supported. Windows continues to report directory-entry sync as unsupported while verifying the root handle. Test injection remains path-based and guarded by pre/post identity checks. Code is committed; execution remains unverified pending actionable CI logs.
+
+## 2026-12-11 Recovery Lease gate-close failure handling
+
+Release now propagates operation-gate file close errors. If the marker was already removed and synced but closing the gate fails, the lease remains retryable rather than reporting a completed release. Regression tests cover close-error propagation and retry behavior. Code is committed; tests remain unverified pending actionable runner logs.
