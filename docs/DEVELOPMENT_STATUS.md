@@ -1,3 +1,13 @@
+## Windows pinned-directory primitive regression — 2026-12-11
+
+- Added `TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement` in `host_argument_transaction_store_directory_windows_test.go`.
+- The regression opens a Windows directory handle, renames the original root, creates a replacement at the old pathname, then creates/publishes/reads a marker relative to the retained handle. It asserts the marker lands in the original directory and not in the replacement.
+- This validates the reusable NT handle-relative primitive boundary only. It does **not** migrate Recovery Lease Gate/Marker/Epoch call sites, and it does not establish end-to-end lease safety.
+- Commits: `5c347336e8af6634bb039e7cb6fe7293043c3657` (test), `387f0b968040b886b3fca850e40fd2387c975cb7` (missing `io` import correction).
+- The Windows test has not been executed. Acceptance still requires actual Windows runner execution, plus Linux regression, full tests, race tests where supported, and vet.
+
+---
+
 ## Recovery Lease platform audit — 2026-12-11
 
 - Added `docs/DEVLOG_2026-12-11_RECOVERY_LEASE_PLATFORM_AUDIT.md` after reviewing Linux and `!linux` implementations.
