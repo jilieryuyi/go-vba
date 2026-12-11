@@ -8312,3 +8312,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a deterministic two-caller Close regression with the first teardown paused inside a cleanup callback.
 - [x] Assert the second caller receives ErrEvaluationContextCloseReentrant and the cleanup callback runs exactly once.
 - [ ] Run focused lifecycle tests under Race Detector and full Go 1.23 validation.
+
+
+## 2026-12-11 — Environment close serialization
+
+- [x] Add a deterministic concurrent Close regression for one Environment, with the first pass paused inside an owned-object release callback.
+- [x] Assert the second caller is rejected with ErrEnvironmentClosing and the release callback runs once.
+- [ ] Run focused Environment lifecycle tests under `-race` and the complete Go 1.23 suite.
