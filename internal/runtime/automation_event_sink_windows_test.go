@@ -1920,3 +1920,68 @@ func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue
 		t.Fatalf("pending cleanup count after successful retry=%d; want 0", got)
 	}
 }
+
+
+func TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending cleanup count=%d", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cleanupCalls atomic.Int32
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		cleanupCalls.Add(1)
+		return errors.New("injected persistent cleanup failure")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+	reference.retainScope(scope)
+	if err := reference.close(); err == nil {
+		t.Fatal("initial cleanup should fail")
+	}
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("close owning STA: %v", err)
+	}
+
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("retry after STA closure=%v; want ErrNativeAutomationApartmentClosed", err)
+	}
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	retained := false
+	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
+		if item.reference == reference && item.apartment == apartment {
+			retained = true
+			break
+		}
+	}
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+	if !retained {
+		t.Fatal("cleanup retry after STA closure discarded the retained reference")
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("pending cleanup count=%d; want 1", got)
+	}
+	if got := cleanupCalls.Load(); got != 1 {
+		t.Fatalf("cleanup calls after closed-STA retry=%d; want 1", got)
+	}
+
+	// This test uses a Go-only cleanup callback, so release its fixture after
+	// verifying that production code preserved the unserviceable COM owner.
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	filtered := nativeAutomationEventByRefCleanupQueue.items[:0]
+	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
+		if item.reference != reference {
+			filtered = append(filtered, item)
+		}
+	}
+	nativeAutomationEventByRefCleanupQueue.items = filtered
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+	if err := scope.Close(); err == nil {
+		t.Fatal("fixture cleanup should preserve its injected failure")
+	}
+}
