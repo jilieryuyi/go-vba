@@ -1,3 +1,13 @@
+# Event unsubscribe cleanup-panic retry regression — 2026-12-11
+
+Added `TestNativeAutomationEventUnsubscribePanicRemainsRetryable`. It injects a cleanup panic, verifies propagation, retries successfully, then verifies idempotent close with exactly two cleanup attempts. This covers the deferred reset of the unsubscribe in-progress state.
+
+- Test commit: `bbd0f64eb77a9fcd4ef89bb310a154a254bb6dc3`.
+- Detail: [panic retry addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_PANIC_RETRY.md).
+- Validation: not executed. Actions run #22844 (`48712228568`) again failed both jobs with null step summaries; job-log download returned BlobNotFound. No test pass is claimed.
+
+---
+
 # Native event unsubscribe reentrancy — 2026-12-11
 
 Fixed a potential deadlock in the native Automation event unsubscribe closure. Previously the closure held its state mutex while teardown synchronously entered the source STA. An in-flight event callback re-entering unsubscribe could block on that mutex while the external caller waited for the STA. The new helper releases the state mutex before cleanup, rejects concurrent/reentrant close deterministically, preserves retryability after errors and panics, and remains idempotent after success.
