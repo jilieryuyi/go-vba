@@ -1252,6 +1252,16 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 	state := nativeEventAcquireState(this)
 	if state == nil { return nativeCOMEFail }
 	defer nativeEventRelease(this)
+	// Register before touching caller-owned ByRef arguments. Close uses the
+	// same apartment mutex to close admission, so it either observes this
+	// callback lease or the callback is rejected before it can create cleanup
+	// obligations tied to the apartment.
+	if state.apartment != nil {
+		if !state.apartment.beginEventCallback() {
+			return nativeCOMEFail
+		}
+		defer state.apartment.endEventCallback()
+	}
 	if state.handler == nil { return nativeCOMEFail }
 	if iid != 0 {
 		requested := *(*nativeCOMGUID)(unsafe.Pointer(iid))
