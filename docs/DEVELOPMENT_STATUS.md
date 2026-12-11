@@ -21922,3 +21922,5 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Added a deterministic concurrent Release test proving duplicate release on one lease does not issue a second native Release and Close cannot proceed during the active callback.
 - Commits: `ccf0ee0d`, `7957ff6b`; detail: [lease migration addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_LEASE_MIGRATION.md).
 - Not executed; Actions runner allocation still blocks real validation.
+
+- Follow-up read-back caught that the first migration commit had changed only the STA wrapper; the MTA wrapper was then migrated separately in `fab4e4f04f0778f435c1cdb5ab12e2867b077ab5`. Both wrappers are now confirmed to use `AcquireLease/Release`.
