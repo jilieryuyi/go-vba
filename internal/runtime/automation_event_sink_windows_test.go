@@ -2294,3 +2294,41 @@ func TestNativeAutomationEventByRefCleanupQueueRetainsSingleRetryAfterConcurrent
 		t.Fatalf("successful second retry left queued cleanup: %d", got)
 	}
 }
+
+
+func TestNativeAutomationEventSinkCloseRetainsOwnershipWhenReleaseFails(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+	if pointer == 0 {
+		t.Fatal("new sink has a NULL pointer")
+	}
+
+	originalRelease := nativeEventSinkOwnerReleaseCall
+	injected := errors.New("injected sink owner Release failure")
+	nativeEventSinkOwnerReleaseCall = func(uintptr) (uintptr, error) {
+		return 0, injected
+	}
+	closeErr := sink.Close()
+	nativeEventSinkOwnerReleaseCall = originalRelease
+	if !errors.Is(closeErr, injected) {
+		t.Fatalf("Close error=%v; want injected release failure", closeErr)
+	}
+	if sink.Pointer() != pointer {
+		t.Fatalf("sink pointer after failed Close=%#x; want %#x", sink.Pointer(), pointer)
+	}
+	if nativeEventState(pointer) == nil {
+		t.Fatal("failed Close discarded the native sink registry entry")
+	}
+	if err := sink.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if sink.Pointer() != 0 {
+		t.Fatalf("sink pointer after successful Close=%#x; want 0", sink.Pointer())
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("successful retry left native sink state registered")
+	}
+}
