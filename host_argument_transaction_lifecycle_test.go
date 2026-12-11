@@ -524,7 +524,7 @@ func TestPublicHostTransactionSerializesStageBeforeCommitAndRejectsPostCommitOpe
 	}
 }
 
-func TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging(t *testing.T) {
+func TestPublicHostTransactionCommitFailureIsTerminal(t *testing.T) {
 	commitErr := errors.New("definite commit rejection")
 	var commitCalls, rollbackCalls int
 	fixture := &transactionLifecycleFixture{
@@ -537,15 +537,16 @@ func TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging(t 
 	if err := adapter.Stage(context.Background(), location, runtime.Long(9)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("Stage after failed Commit error = %v, want invalid transaction", err)
 	}
+	if err := adapter.Read(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Read after failed Commit error = %v, want invalid transaction", err)
+	}
 	if err := adapter.Commit(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("second Commit error = %v, want invalid transaction", err)
 	}
-	if err := adapter.Rollback(context.Background()); err != nil { t.Fatalf("Rollback after definite Commit failure: %v", err) }
-	if err := adapter.Rollback(context.Background()); err != nil { t.Fatalf("retry Rollback: %v", err) }
-	if commitCalls != 1 || rollbackCalls != 2 { t.Fatalf("callbacks Commit=%d Rollback=%d, want 1/2", commitCalls, rollbackCalls) }
-	if err := adapter.Read(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
-		t.Fatalf("Read after successful Rollback error = %v, want invalid transaction", err)
+	if err := adapter.Rollback(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Rollback after definite Commit failure = %v, want invalid transaction", err)
 	}
+	if commitCalls != 1 || rollbackCalls != 0 { t.Fatalf("callbacks Commit=%d Rollback=%d, want 1/0", commitCalls, rollbackCalls) }
 }
 
 
