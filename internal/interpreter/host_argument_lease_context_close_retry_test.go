@@ -10,6 +10,7 @@ import (
 )
 
 type retryOnContextCloseHostReference struct {
+	identity        string
 	value           runtime.Variant
 	held            int
 	releaseAttempts int
@@ -30,7 +31,8 @@ func (r *retryOnContextCloseHostReference) Write(value runtime.Variant) error {
 	return nil
 }
 
-func (*retryOnContextCloseHostReference) ArgumentReferenceIdentity() string {
+func (r *retryOnContextCloseHostReference) ArgumentReferenceIdentity() string {
+	if r.identity != "" { return r.identity }
 	return "context-close-retry-location"
 }
 
@@ -154,5 +156,64 @@ func TestHostArgumentLeaseReleasePanicIsRetriedDuringContextClose(t *testing.T) 
 	if reference.held != 0 || reference.releaseAttempts != 2 || !ctx.closed || ctx.closing {
 		t.Fatalf("after context close: held=%d attempts=%d closed=%v closing=%v, want 0/2/true/false",
 			reference.held, reference.releaseAttempts, ctx.closed, ctx.closing)
+	}
+}
+
+
+func TestHostArgumentLeaseBatchPanicRetryDuringContextCloseReleasesOnlyFailedLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseBatchContextClosePanicRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("IncrementBoth", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	panicCause := errors.New("transient second Host unlock panic")
+	first := &retryOnContextCloseHostReference{
+		identity: "a-first", value: runtime.Long(1),
+	}
+	second := &retryOnContextCloseHostReference{
+		identity: "z-second", value: runtime.Long(2),
+		releaseFailure: panicCause, releasePanics: 1,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostLeaseBatchContextClosePanicRetry", "IncrementBoth",
+		[]HostCallArgument{
+			{Value: runtime.Empty(), Reference: first},
+			{Value: runtime.Empty(), Reference: second},
+		},
+	)
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("invocation error = %v, want second lease release panic", err)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) || !releaseErr.WritesCommitted {
+		t.Fatalf("invocation error = %v, want committed-write lease release error", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 1 || second.held != 1 || second.releaseAttempts != 1 {
+		t.Fatalf("after invocation: first held/attempts=%d/%d second=%d/%d, want 0/1 and 1/1",
+			first.held, first.releaseAttempts, second.held, second.releaseAttempts)
+	}
+	if got, _ := first.value.Int64(); got != 2 {
+		t.Fatalf("first Host value = %d, want 2", got)
+	}
+	if got, _ := second.value.Int64(); got != 3 {
+		t.Fatalf("second Host value = %d, want 3", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 1 || second.held != 0 || second.releaseAttempts != 2 {
+		t.Fatalf("after Context.Close: first held/attempts=%d/%d second=%d/%d, want 0/1 and 0/2",
+			first.held, first.releaseAttempts, second.held, second.releaseAttempts)
 	}
 }
