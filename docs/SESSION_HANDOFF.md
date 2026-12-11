@@ -1,3 +1,13 @@
+## Multiple event unsubscribe failure fan-out — 2026-12-11
+
+- Added `TestContextCloseRetriesOnlyFailedEventSubscriptions` and `TestContextCloseAttemptsEveryEventUnsubscribeWhenSeveralFail` in `internal/interpreter/context_event_callback_admission_test.go`. These verify successful subscriptions are not repeated during retry and that one failed unsubscribe does not prevent attempting other registered cleanup callbacks in the same Close pass.
+- Test commits: `5c85d6e2796b48ec56ab045e30e9922243bb3962`, `f2e6c1c709bfdec829814a1f3e19ac531124e869`.
+- Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_MULTI_EVENT_RETRY.md`; status updated.
+- No Go test result is claimed until a runner-backed Actions job executes actual steps.
+- Next: inspect and test joined cleanup error diagnostics for multiple failed subscriptions; execute the focused event lifecycle suite under `-race` when CI runners are available.
+
+---
+
 ## Context.Close multi-subscription event retry — 2026-12-11
 
 - Added `TestContextCloseRetriesOnlyFailedEventSubscriptions` to `internal/interpreter/context_event_callback_admission_test.go`. Two subscriptions are registered; one unsubscribe panics once and the other succeeds. The test asserts only the failed subscription is retried, successful cleanup is not repeated, and callback attachment is cleared after eventual success.
