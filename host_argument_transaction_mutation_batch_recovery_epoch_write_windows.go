@@ -141,12 +141,11 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 		return 0, fmt.Errorf("govba: publish recovery fencing epoch: %w", err)
 	}
 	published = true
-	if syncDirectory != nil {
-		if err := syncDirectory(root); err != nil {
-			return 0, fmt.Errorf("govba: persist recovery fencing epoch directory entry: %w", err)
-		}
-	} else if err := dir.Sync(); err != nil {
-		return 0, fmt.Errorf("govba: persist recovery fencing epoch directory entry through pinned root handle: %w", err)
+	if syncDirectory == nil {
+		syncDirectory = syncWALSnapshotDirectory
+	}
+	if err := syncDirectory(root); err != nil {
+		return 0, fmt.Errorf("govba: persist recovery fencing epoch directory entry: %w", err)
 	}
 	return next, nil
 }
