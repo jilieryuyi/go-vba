@@ -1,5 +1,13 @@
 # Latest verification status — 2026-12-11
 
+# Closed-STA cleanup retry regression — 2026-12-11
+
+- Added a Windows regression proving that `NativeAutomationEventSourceCleanupError.RetryCleanup` returns `ErrNativeAutomationApartmentClosed` and retains the Apartment, Subscription, ConnectionPoint, and Sink references when retry is attempted after STA shutdown.
+- Test commit: `b74085eaed162e547c6a9fe56feb1ef08acb3a90`; formatting follow-up: `fd2fb58a7ca834cb7c13a12d10932d5ab7e1ba95`.
+- Validation: not executed locally. Run #22877 failed; run #22878 was queued at the last check. Previous failures continue to expose no job steps or logs. No test pass is claimed.
+
+---
+
 # Native Automation event cleanup requires its owning STA — 2026-12-11
 
 - Fixed `NativeAutomationEventSourceCleanupError.RetryCleanup`: when the retained STA apartment is nil, it now returns an error if any subscription, connection point, or event sink owner is still retained. A cleanup error with no retained owners remains idempotently successful.
