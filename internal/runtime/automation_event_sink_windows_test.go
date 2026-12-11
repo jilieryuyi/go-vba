@@ -1476,3 +1476,25 @@ func TestNativeAutomationEventByRefCleanupFailureIsRetainedAndRetriedOnSTA(t *te
 		t.Fatalf("pending cleanup count after retry=%d; want 0", got)
 	}
 }
+
+
+func TestNativeAutomationEventByRefSnapshotFailureReturnsLeaseForFinalCleanup(t *testing.T) {
+	var arrayPointer uintptr
+	var argument nativeVARIANTARGLayout
+	argument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&arrayPointer))))
+
+	_, reference, err := copyNativeAutomationEventByRefArgument(uintptr(unsafe.Pointer(&argument)))
+	if err == nil {
+		t.Fatal("copyNativeAutomationEventByRefArgument succeeded with a NULL SAFEARRAY")
+	}
+	if reference == nil {
+		t.Fatal("snapshot conversion error discarded the ByRef lease; Invoke must retain it for final cleanup")
+	}
+	if err := reference.close(); err != nil {
+		t.Fatalf("close retained ByRef lease after snapshot failure: %v", err)
+	}
+	if reference.active || reference.pointer != 0 {
+		t.Fatal("ByRef lease remained active after final cleanup")
+	}
+}
