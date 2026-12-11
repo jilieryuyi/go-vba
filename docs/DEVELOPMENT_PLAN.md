@@ -1,3 +1,11 @@
+## 2026-12-11 — CI validation-stage isolation
+
+- [x] Make formatting, unit, race, vet, and each Windows architecture compile stage independent.
+- [x] Ensure failures in one stage do not suppress later test stages.
+- [x] Record per-stage outcomes and upload logs/runner diagnostics on failure.
+- [ ] Obtain a new actionable Actions run and verify every stage actually executes.
+- Evidence: workflow commits `c44b412c689f2f869d8ed93d272cd8d9b38a3f0d`, `807babe2bc731081bcb076534ed8d2340c08af89`; see [CI isolation addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
+
 ## 2026-12-11 — Unsubscribe reentry during in-flight STA Invoke
 
 - [x] Start a real source STA and invoke the event sink from a worker.
