@@ -1,3 +1,13 @@
+## Successful native Automation event lifecycle — 2026-12-11
+
+- Added `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` in `internal/runtime/automation_event_sources_windows_test.go`.
+- Public Subscribe establishes a fake COM connection point and Advise cookie; the test calls the native sink's IDispatch::Invoke, verifies exactly one handler callback, then calls Unsubscribe twice and checks one Unadvise plus one release each for connection point, container, sink owner, and source IDispatch.
+- Commits: `fc0b3866fdd14781f8167d6d183cb0228bd196db`, `22df2f41812c0e8c4c98135742b6e177124d6aad`.
+- Not executed: latest Actions Run #23137 (`48739766946`) exposes no steps/logs for either job. Do not claim Windows compilation or test success.
+- Next: get actual Windows runner execution; extend success path with ByRef write-back and reentrant unsubscribe while Invoke is in flight. Keep separate failure-path retry tests.
+
+---
+
 ## Execution environment check — 2026-12-11
 
 - Go is installed in the available container: `go1.23.2 linux/amd64`.
