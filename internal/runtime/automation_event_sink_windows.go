@@ -1494,9 +1494,8 @@ func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
 }
 
 // ReleasePointer releases a temporary reference returned by AddRefPointer.
-// ReleasePointer releases a temporary COM reference. A failed release is
-// retained by the sink and retried by Close; callers must propagate the error
-// so teardown does not silently report success.
+// A failed release is retained by the sink and retried by Close; callers must
+// propagate the error so teardown does not silently report success.
 func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
 	if pointer == 0 { return nil }
 	if sink == nil { return errors.New("nil COM event sink while releasing temporary reference") }
