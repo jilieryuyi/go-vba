@@ -1,3 +1,9 @@
+# Event Sink in-flight panic regression — 2026-12-11
+
+Added a deterministic regression proving that a native `IDispatch::Invoke` temporary reference pins sink state while a handler is blocked, even if the owner closes the sink; if the handler then panics, Invoke returns E_FAIL/EXCEPINFO and the deferred temporary reference release removes the sink state. Test commit: `158b50e32fae9780fe17c41e5d4267b7d068b637`. Detail: [Event Sink in-flight panic regression](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_INFLIGHT_PANIC.md). Not yet executed; no validation pass claimed.
+
+---
+
 # COM event callback STA affinity — 2026-12-11
 
 Native COM event callbacks now synchronously marshal interpreter-facing dispatch to the source object's owning NativeAutomationSTA. Reentrant callbacks execute inline; callbacks from other threads are marshalled through STA.Do; closed apartments reject dispatch. The synchronous boundary preserves native VT_BYREF pointer validity through callback completion and write-back.
