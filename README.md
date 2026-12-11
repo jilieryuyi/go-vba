@@ -1,3 +1,4 @@
+- [Recovery Lease gate-close error propagation and platform-audit correction (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_RECOVERY_LEASE_GATE_CLOSE_ERRORS.md)
 - [CI validation-stage isolation (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md)
 - [Unsubscribe reentry during an in-flight STA Invoke (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_INFLIGHT_INVOKE.md)
 - [Event unsubscribe cleanup-panic retry regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_PANIC_RETRY.md)
