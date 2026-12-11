@@ -195,3 +195,47 @@ func TestRecoveryLeaseGateClosePropagatesNativeCloseFailure(t *testing.T) {
 		t.Fatal("gate close failure leaked its registry reference")
 	}
 }
+
+func TestRecoveryLeaseReleaseRemainsRetryableAfterGateCloseFailure(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-release-gate-close-retry")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileLease, ok := lease.(*fileHostArgumentTransactionMutationBatchRecoveryLease)
+	if !ok {
+		t.Fatalf("lease implementation = %T; want file-backed lease", lease)
+	}
+	closeFailure := errors.New("injected gate close failure")
+	closeCalls := 0
+	fileLease.closeGate = func(file *os.File) error {
+		closeCalls++
+		if err := file.Close(); err != nil {
+			return err
+		}
+		if closeCalls == 1 {
+			return closeFailure
+		}
+		return nil
+	}
+
+	if err := lease.Release(); !errors.Is(err, closeFailure) {
+		t.Fatalf("first Release error = %v; want injected gate close failure", err)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("first Release did not remove the owner marker: %v", err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after gate close failure: %v", err)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("gate close calls = %d; want 2", closeCalls)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("idempotent Release after successful retry: %v", err)
+	}
+}
