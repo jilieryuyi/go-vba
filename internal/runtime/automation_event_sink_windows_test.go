@@ -1746,3 +1746,94 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	if len(releaseOnSTA) != 3 { t.Fatalf("Release thread observations=%d, want 3", len(releaseOnSTA)) }
 	for i, onSTA := range releaseOnSTA { if !onSTA { t.Fatalf("Release attempt %d did not execute on the owning STA", i+1) } }
 }
+
+
+func TestNativeAutomationEventUnsubscribeRetainsOwnersUntilByRefCleanupRetry(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending event ByRef cleanup count=%d", got)
+	}
+	sta, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatalf("start source STA: %v", err) }
+	defer sta.Close()
+
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	sinkPointer := sink.Pointer()
+	if err := sink.setApartment(sta); err != nil { t.Fatalf("bind sink to source STA: %v", err) }
+
+	oldAdvise, oldUnadvise, oldRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall = oldAdvise, oldUnadvise, oldRelease
+	}()
+	var adviseCalls, unadviseCalls, pointReleaseCalls atomic.Int32
+	var cleanupCalls atomic.Int32
+	var wrongThread atomic.Bool
+	nativeCOMAdviseCall = func(function, connectionPoint, callbackSink, cookieOut uintptr) uintptr {
+		if connectionPoint != pointPointer || callbackSink != sinkPointer { t.Errorf("Advise point=%#x sink=%#x", connectionPoint, callbackSink) }
+		*(*uint32)(unsafe.Pointer(cookieOut)) = 97
+		adviseCalls.Add(1)
+		nativeEventAddRef(callbackSink)
+		return nativeCOMSOK
+	}
+	nativeCOMUnadviseCall = func(function, connectionPoint, cookie uintptr) uintptr {
+		if connectionPoint != pointPointer || cookie != 97 { t.Errorf("Unadvise point=%#x cookie=%d", connectionPoint, cookie) }
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		if uint32(id) != sta.threadID { wrongThread.Store(true) }
+		unadviseCalls.Add(1)
+		nativeEventRelease(sinkPointer)
+		return nativeCOMSOK
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer { t.Errorf("unexpected native Release pointer=%#x", pointer) }
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		if uint32(id) != sta.threadID { wrongThread.Store(true) }
+		pointReleaseCalls.Add(1)
+	}
+
+	var subscription *NativeAutomationEventSubscription
+	if err := sta.Do(func() error {
+		var adviseErr error
+		subscription, adviseErr = point.Advise(sinkPointer)
+		return adviseErr
+	}); err != nil { t.Fatalf("Advise on source STA: %v", err) }
+	if adviseCalls.Load() != 1 || subscription.Cookie() != 97 { t.Fatalf("Advise calls=%d cookie=%d", adviseCalls.Load(), subscription.Cookie()) }
+
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		if uint32(id) != sta.threadID { wrongThread.Store(true) }
+		if cleanupCalls.Add(1) == 1 { return errors.New("injected ByRef Release failure") }
+		return nil
+	}); err != nil { t.Fatal(err) }
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: sta}
+	reference.retainScope(scope)
+	if err := sta.Do(func() error { return reference.close() }); err == nil || !strings.Contains(err.Error(), "injected ByRef Release failure") {
+		t.Fatalf("initial ByRef cleanup error=%v; want injected failure", err)
+	}
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 { t.Fatalf("pending cleanup count=%d; want 1", got) }
+
+	if err := closeNativeAutomationEventSubscription(sta, subscription, point, sink, "OnChange"); err == nil || !strings.Contains(err.Error(), "injected ByRef Release failure") {
+		t.Fatalf("first unsubscribe cleanup error=%v; want retained ByRef failure", err)
+	}
+	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 { t.Fatalf("Unadvise state cookie=%d active=%d", subscription.Cookie(), point.activeSubscriptions) }
+	if point.closed || point.pointer == 0 || sink.Pointer() == 0 || pointReleaseCalls.Load() != 0 {
+		t.Fatal("failed ByRef cleanup released connection point or sink owners")
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 { t.Fatalf("cleanup queue after failed unsubscribe=%d; want 1", got) }
+
+	if err := closeNativeAutomationEventSubscription(sta, subscription, point, sink, "OnChange"); err != nil {
+		t.Fatalf("retry unsubscribe after ByRef cleanup failure: %v", err)
+	}
+	if subscription.Cookie() != 0 || !point.closed || point.pointer != 0 || sink.Pointer() != 0 {
+		t.Fatalf("final teardown state cookie=%d pointClosed=%v point=%#x sink=%#x", subscription.Cookie(), point.closed, point.pointer, sink.Pointer())
+	}
+	if adviseCalls.Load() != 1 || unadviseCalls.Load() != 1 || cleanupCalls.Load() != 2 || pointReleaseCalls.Load() != 1 {
+		t.Fatalf("calls Advise=%d Unadvise=%d cleanup=%d pointRelease=%d", adviseCalls.Load(), unadviseCalls.Load(), cleanupCalls.Load(), pointReleaseCalls.Load())
+	}
+	if wrongThread.Load() { t.Fatal("COM cleanup escaped source STA thread") }
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 { t.Fatalf("pending cleanup after successful retry=%d; want 0", got) }
+}
