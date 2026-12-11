@@ -1,3 +1,11 @@
+## 2026-12-11 — Event unsubscribe cleanup-panic retry regression
+
+- [x] Inject a panic from the unsubscribe cleanup callback.
+- [x] Assert the panic reaches the caller and the in-progress state is reset.
+- [x] Assert a subsequent retry succeeds and a later close remains idempotent.
+- [ ] Execute focused Windows tests and the complete Go 1.23 quality matrix.
+- Evidence: test commit `bbd0f64eb77a9fcd4ef89bb310a154a254bb6dc3`; see [panic retry addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_PANIC_RETRY.md). Execution remains unverified.
+
 ## 2026-12-11 — Native event unsubscribe reentrancy and STA deadlock prevention
 
 - [x] Avoid holding the unsubscribe state mutex while synchronously entering COM cleanup on the owning STA.
