@@ -1,3 +1,9 @@
+## Event ByRef CI evidence follow-up — 2026-12-11
+
+- Fixed the cleanup-error retry call to pass the owning STA explicitly: `5291053b9c9b65ed416359838273118e9d1a7f56`.
+- Latest Actions run #22767 (`48706406923`) failed both Go 1.23 jobs with `steps: null` and no logs; no Go execution is evidenced.
+- Event ByRef cleanup implementation and regression remain unverified until a runner executes the jobs.
+
 ## Event ByRef resource cleanup retry — 2026-12-11
 
 - Native Invoke now retains ByRef snapshot resource scopes when cleanup fails; Invoke returns E_FAIL instead of losing the resource owners.
