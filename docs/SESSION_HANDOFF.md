@@ -7512,3 +7512,12 @@ Date: 2026-12-11
 - Updated STA/MTA failed-HRESULT integration tests to use the new APIs, checking typed error and cookie retention through the public wrappers, temporary lease balance, and final COM reference teardown.
 - Implementation commit `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`; test commit `7a542258d73c8d22a86acafcc8f4f62d482249c6`; documentation addendum `e7909c535af1522c8b83118a00f135b0919acdb5`.
 - Validation remains unexecuted because GitHub Actions runner allocation is blocked. Next inspect panic-after-cookie through the public STA/MTA wrappers and ensure apartment-bound retry preserves typed panic causality as well as HRESULT failures.
+
+
+## Event-source cleanup retry vs STA shutdown — 2026-12-11
+
+- New regression: `TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure`.
+- It drives the real `NativeAutomationEventSourceCleanupError.RetryCleanup` path with a fake COM connection point. The Release callback blocks, a concurrent STA.Close closes admission, then the test releases the callback and verifies the already-accepted cleanup transaction drains before worker exit.
+- Expected assertions: one Release, point closed/pointer zero, retained Apartment and Point fields cleared only after successful cleanup.
+- Test commits: `81f10574a59af850642d27250f57dd52a9cfb0b0`, `40a5e2b520bc7bc9840e2a4476bd9aea90ba8ac9` (import correction).
+- Latest push Actions run #22989 was queued at the time of inspection. Check job steps/logs before claiming validation. Next extend this to a full `SubscribeAutomationEvent` setup/Advise failure rollback with actual retained subscription + sink owners, then race retry against STA shutdown.
