@@ -1,3 +1,13 @@
+## Receipt publication gate-close ambiguity retry — 2026-12-11
+
+- Added `TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt` in `host_argument_transaction_mutation_batch_recovery_receipt_publication_test.go`.
+- Injects a one-shot gate close error after the fenced publisher callback has persisted an Applying receipt. Reload confirms the durable receipt is visible; retrying the same receipt succeeds without creating a second journal version.
+- Test commit: `35ef984f3e0ab808070f74899bb7b86669da1f20`. Execution is unverified.
+- The full fake-COM public Subscribe integration is already present as `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup` in `internal/runtime/automation_event_sources_windows_test.go`; it covers a live failed-Advise cookie, failed first Unadvise, retained owners, and successful full cleanup retry. The remaining gap is actual Windows execution and broader success-path coverage.
+- Next: inspect and test the successful Subscribe -> event Invoke -> Unsubscribe path end-to-end, then run focused tests and the full Linux/Windows quality matrix when runners expose real steps/logs.
+
+---
+
 ## Recovery Lease gate-close error propagation — 2026-12-11
 
 - `Acquire` now returns a gate-close error and rolls back its owner marker; `ValidateActiveRecoveryLease` and `PublishReceiptWithActiveRecoveryLease` propagate gate-close failures using `errors.Join`.
