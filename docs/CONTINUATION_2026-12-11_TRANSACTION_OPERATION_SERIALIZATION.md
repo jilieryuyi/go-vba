@@ -38,6 +38,8 @@ In `internal/interpreter/host_argument_lease_context_close_retry_test.go`:
 
 - `TestHostArgumentLeaseReleasePanicIsRetriedDuringContextClose` verifies a panic from a Host lease-release callback is converted to a retryable cleanup error after ByRef writes have committed, the exact release obligation remains owned by `EvaluationContext`, and a later `Close` retries it successfully without repeating the VBA invocation.
 
+The same file also contains `TestHostArgumentLeaseBatchPanicRetryDuringContextCloseReleasesOnlyFailedLocation`: a two-argument invocation commits both ByRef values, one LIFO release callback panics while the other succeeds, and context teardown retries only the still-owned failed lease. This guards against accidentally reacquiring or releasing an already discharged alias/location during batch recovery.
+
 ## Validation
 
 No successful Go test execution is claimed in this change. CI must run the focused lifecycle tests and full suite, including race detection:
