@@ -1,3 +1,12 @@
+## 2026-12-11 — Event Sink in-flight panic lifetime
+
+- [x] Add deterministic blocked-Invoke + owner-Close + handler-panic regression.
+- [x] Verify the temporary Invoke reference remains after owner Close and is released on panic unwind.
+- [ ] Exercise full connection-point Unadvise + in-flight Invoke + owner Close sequence.
+- [ ] Add callback error and ByRef cleanup-failure variants.
+- [ ] Run formatting, Windows amd64 compile/native tests, full tests, race detector, and vet.
+- Evidence: test `158b50e32fae9780fe17c41e5d4267b7d068b637`; [lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_INFLIGHT_PANIC.md). Execution remains unverified.
+
 ## 2026-12-11 — COM event callback STA affinity
 
 - [x] Marshal native event callback argument mapping and handler execution to the source object's owning STA.
