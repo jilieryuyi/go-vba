@@ -7452,3 +7452,12 @@ Date: 2026-12-11
 - Added deterministic in-flight release coverage: concurrent duplicate ReleasePointer is rejected; Close refuses to tear down while the native release callback is active; after callback completion, exactly one native Release and successful Close leave no native registry entry.
 - Commit: `066591c9e586827059e971f0246e09f570cc2b5c`; addendum: `34f36200539d0e0ac4e994b9854ad63e6f555f2c`.
 - Not executed. Next: inspect Unadvise/in-flight Invoke ownership and preserve failure retry semantics; do not mark validation complete until actual runner steps/logs exist.
+
+
+## 2026-12-11 — Identity-safe COM event sink leases
+
+- Source audit found a limitation in the pointer-only temporary lease API: repeated AddRefPointer calls return the same interface pointer, so a duplicate release can consume a different still-outstanding logical lease.
+- Added `NativeAutomationEventSinkLease` and `AcquireLease()`. Each lease has independent single-attempt release state; native Release failure transfers retry ownership to the sink's pending queue. The legacy pointer API remains compatible.
+- Added tests proving duplicate release of lease A cannot consume lease B, and failed Release is retried by sink Close rather than by the consumed lease.
+- Commits: `afbaaed1e5be642a6914b288209adcbcf2cf5a5a`, `56d8931cd1d077b8c3b50fe546ef9f91eea3d06b`, `762eb8cdadc0c6d643a8a9b5c8d23815252a3102`; addendum `0260f0a9a4da6d66991961c2b7d41fb86f482708`.
+- Not executed. Next: inspect real call sites and consider migrating internal ownership paths to AcquireLease; validate public API documentation and compile/test on Windows when runner allocation recovers.
