@@ -45,3 +45,18 @@ Commits:
 - `85a4fbe` — test that Close remains retryable while a callback lease is active.
 
 This is a synchronization guard, not a replacement for orderly Unadvise. Event sources still must be unsubscribed before apartment shutdown.
+
+
+## Sink initial-reference release is retryable
+
+The Go wrapper's `NativeAutomationEventSink.Close` previously marked the sink closed and cleared its pointer before calling the ABI callback wrapper `nativeEventRelease`. That wrapper intentionally converts callback panics to a zero COM return, so the Go owner could lose its only retry handle while the release had not completed.
+
+Close now has an explicit in-progress state. It prevents new `AddRefPointer` calls, performs the checked owner release, and only clears the Go pointer/marks the wrapper closed after the checked release succeeds. On error it preserves the pointer and restores retryability.
+
+Commits:
+
+- `5db1154` — use checked release and preserve sink ownership on failure.
+- `d855346` — isolate the checked Go-owner release boundary for deterministic fault injection.
+- `43ed746` — test failed Close retention and successful retry.
+
+Validation remains pending; the fault-injection test has not yet been executed locally or confirmed by CI.
