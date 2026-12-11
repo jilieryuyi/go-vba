@@ -1,3 +1,24 @@
+# Retryable Environment.Close under concurrent contention
+
+Date: 2026-12-11
+
+Added `TestEnvironmentCloseRetryOwnsFailedReleaseAfterConcurrentContenders`. It blocks the initial Host Release callback, starts 32 competing Close calls, and requires every contender to receive `ErrEnvironmentClosing`. The owning Close then returns an injected temporary Release error without marking the Environment complete. A later Close retries the outstanding Release, succeeds exactly once, and a subsequent Close remains idempotent.
+
+The shared lifecycle test fixture now supports an injected Release error and preserves that callback across object-reference clones.
+
+Files:
+- `internal/interpreter/environment_close_retry_contenders_test.go`
+- `internal/interpreter/environment_close_reentrant_release_test.go`
+
+Commits:
+- `4f34248a4ccbbec4733309c5292828990d6d0eca` — injectable Release failure fixture.
+- `f63ed97d37f025431327e5deb752c344a91a9ae2` — retryable concurrent Close regression.
+- `9f3d2b5fd7912598e90ab97554e65678f8d843e2` — preserve failure injection across clones.
+
+Validation: not executed locally. The earlier workflow rerun has not yet been confirmed to have run test steps. No compile, test, race, vet, formatting, or platform pass is claimed. Required checks remain focused lifecycle tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and `gofmt` on supported platforms.
+
+---
+
 # Environment concurrent Close contender batch
 
 Date: 2026-12-11
