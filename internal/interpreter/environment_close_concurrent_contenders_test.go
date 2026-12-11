@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -53,7 +52,7 @@ func TestEnvironmentCloseRejectsConcurrentContenderBatch(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			close(release)
 			<-firstResult
-			t.Fatalf("timed out waiting for concurrent Close contender %d: %s", i, fmt.Sprintf("received %d of %d", i, contenders))
+			t.Fatalf("timed out waiting for concurrent Close contender %d (received %d of %d)", i, i, contenders)
 		}
 	}
 
