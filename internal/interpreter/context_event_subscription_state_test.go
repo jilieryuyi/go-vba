@@ -5,6 +5,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestContextEventSubscriptionCloseRejectsConcurrentAttemptWithoutLosingRetry(t *testing.T) {
@@ -89,5 +92,72 @@ func TestContextEventSubscriptionCloseRestoresRetryAfterPanic(t *testing.T) {
 	subscription.mu.Unlock()
 	if !closed || closing {
 		t.Fatalf("terminal state closed=%v closing=%v, want true/false", closed, closing)
+	}
+}
+
+type blockingContextEventUnsubscribeSource struct {
+	entered chan struct{}
+	release chan struct{}
+	calls atomic.Int32
+}
+
+func (*blockingContextEventUnsubscribeSource) VBATypeName() string { return "BlockingContextEventUnsubscribeSource" }
+
+func (s *blockingContextEventUnsubscribeSource) SubscribeEvent(_ string, _ func([]runtime.Variant) error) (func(), error) {
+	return func() {
+		if s.calls.Add(1) == 1 {
+			close(s.entered)
+			<-s.release
+		}
+	}, nil
+}
+
+func TestContextCloseRejectsWhileExplicitEventUnsubscribeIsActive(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &blockingContextEventUnsubscribeSource{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+
+	unsubscribeDone := make(chan struct{})
+	go func() {
+		unsubscribe()
+		close(unsubscribeDone)
+	}()
+	select {
+	case <-source.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("explicit unsubscribe did not enter host adapter")
+	}
+
+	if err := ctx.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		close(source.release)
+		t.Fatalf("Close during explicit unsubscribe = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	if ctx.closed || ctx.closingState.Load() {
+		close(source.release)
+		t.Fatalf("Context advanced teardown during unsubscribe: closed=%v closing=%v", ctx.closed, ctx.closingState.Load())
+	}
+
+	close(source.release)
+	select {
+	case <-unsubscribeDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("explicit unsubscribe did not finish")
+	}
+	if got := source.calls.Load(); got != 1 {
+		t.Fatalf("host unsubscribe calls = %d, want exactly 1", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after explicit unsubscribe completed: %v", err)
+	}
+	if got := source.calls.Load(); got != 1 {
+		t.Fatalf("host unsubscribe calls after Context.Close = %d, want still 1", got)
 	}
 }
