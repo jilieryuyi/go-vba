@@ -111,6 +111,7 @@ type hostArgumentTransactionMutationBatchRecoveryGate struct {
 	entry *hostArgumentTransactionMutationBatchRecoveryGateEntry
 	once sync.Once
 	closeErr error
+	closeFile func(*os.File) error // injectable in package tests
 }
 
 // validateHostArgumentTransactionMutationBatchRecoveryGateIdentity verifies that
@@ -219,7 +220,13 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
 	if g == nil { return nil }
 	g.once.Do(func() {
-		if g.file != nil { g.closeErr = g.file.Close() }
+		if g.file != nil {
+			if g.closeFile != nil {
+				g.closeErr = g.closeFile(g.file)
+			} else {
+				g.closeErr = g.file.Close()
+			}
+		}
 		entry := g.entry
 		entry.semaphore <- struct{}{}
 		registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
