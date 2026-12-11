@@ -648,3 +648,46 @@ func TestPublicHostTransactionCallbackReentryReturnsError(t *testing.T) {
 	}
 	if err := adapter.Close(); err != nil { t.Fatalf("Close after rejected reentry: %v", err) }
 }
+
+type reentrantArrayLifecycleTransaction struct {
+	*transactionLifecycleFixture
+	readArray func(context.Context) error
+	stageArray func(context.Context, Value, HostArrayArgumentMetadata) error
+}
+func (f *reentrantArrayLifecycleTransaction) ReadArray(ctx context.Context, _ HostArgumentLocation) (Value, HostArrayArgumentMetadata, error) {
+	if f.readArray != nil { return Value{}, HostArrayArgumentMetadata{}, f.readArray(ctx) }
+	return Value{}, HostArrayArgumentMetadata{}, nil
+}
+func (f *reentrantArrayLifecycleTransaction) StageArray(ctx context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	if f.stageArray != nil { return f.stageArray(ctx, value, metadata) }
+	return nil
+}
+
+
+func TestPublicHostTransactionArrayCallbacksRejectReentry(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	var adapter *publicHostArgumentTransactionAdapter
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	metadata := HostArrayArgumentMetadata{ElementDefault: Value{inner: runtime.Long(0)}, Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
+	arrayVariant := array
+	readFixture := &reentrantArrayLifecycleTransaction{transactionLifecycleFixture: &transactionLifecycleFixture{}}
+	readFixture.readArray = func(ctx context.Context) error {
+		_, _, err := adapter.ReadArray(ctx, location)
+		return err
+	}
+	adapter = &publicHostArgumentTransactionAdapter{transaction: readFixture}
+	_, _, err = adapter.ReadArray(context.Background(), location)
+	if !errors.Is(err, ErrHostArgumentTransactionReentrant) { t.Fatalf("ReadArray reentry error = %v", err) }
+	if err := adapter.Close(); err != nil { t.Fatalf("Close after ReadArray reentry: %v", err) }
+
+	stageFixture := &reentrantArrayLifecycleTransaction{transactionLifecycleFixture: &transactionLifecycleFixture{}}
+	stageFixture.stageArray = func(ctx context.Context, value Value, hostMetadata HostArrayArgumentMetadata) error {
+		return adapter.StageArray(ctx, location, runtime.Variant(value.inner), hostMetadata.toRuntime())
+	}
+	adapter = &publicHostArgumentTransactionAdapter{transaction: stageFixture}
+	err = adapter.StageArray(context.Background(), location, runtime.Variant(arrayVariant), metadata.toRuntime())
+	if !errors.Is(err, ErrHostArgumentTransactionReentrant) { t.Fatalf("StageArray reentry error = %v", err) }
+	if err := adapter.Close(); err != nil { t.Fatalf("Close after StageArray reentry: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatalf("close test array: %v", err) }
+}
