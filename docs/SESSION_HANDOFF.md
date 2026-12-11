@@ -7716,3 +7716,11 @@ Date: 2026-12-11
 
 - Added `TestNativeAutomationSTAWaitFailureCompletesAcceptedQueuedTask` (`a134f43bdb59c45227328a3931b54704fe118e70`). It deterministically queues a task while the STA is blocked in the injected message wait, then injects `WAIT_FAILED` and checks that the caller receives the terminal error rather than hanging.
 - Not executed. Run on a real Windows amd64 runner. Continue investigating top-level worker panic/unexpected exit handling; do not claim all worker exit paths are covered yet.
+
+
+## Next: validate STA worker panic boundary and constructor readiness
+
+- STA worker-level recovery converts unexpected loop panics to `ErrNativeAutomationSTAWorkerPanicked`, closes admission, retains the terminal error, and completes queued task waiters. The recovery path uses an explicit completion flag to handle `panic(nil)` semantics.
+- Added `TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks` with three queued callers.
+- Commits: `e9a3d30d0b7e7bde0abf744a54353112ada05ca6`, `00f73a8d1f9f301accbb6b09bf9dcf250f30144a`, `0bd80f1324038b8f63cda17f645ed8bad68f5282`.
+- Not executed. Next inspect whether `NewNativeAutomationSTA` can block if the worker exits before publishing `ready`; then run full Windows amd64 tests and Linux test/race/vet/Windows cross-compilation when CI runner provisioning is restored.
