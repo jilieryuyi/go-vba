@@ -1,3 +1,11 @@
+## COM event callback STA affinity — 2026-12-11
+
+- NativeAutomationEventSource now routes sink callbacks through `dispatchNativeAutomationEventOnApartment`, which executes argument mapping and handler logic on the owning NativeAutomationSTA using synchronous/reentrant-safe `Do`.
+- This preserves the native Invoke stack and ByRef resource lifetime until callback/write-back completion. Calls already on the STA execute inline; calls from other threads are synchronously marshalled; closed STA rejects the callback.
+- Implementation commit: `993c34e6a0ee930553fd9448f5a2b61e55bbb5b6`; tests: `8502f1fb0714ee20a2567480dcd23a16022ab4d8`; detail: [STA affinity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_COM_EVENT_STA_AFFINITY.md).
+- Validation run `48703924792` (#22726) failed both jobs with empty step lists; no Go command execution is evidenced. Do not claim tests passed.
+- Next: audit Unadvise vs in-flight Invoke and sink-state lifetime, add deterministic race/error/panic regressions, then restore actionable CI and run the full Go/Windows quality matrix.
+
 ## Event ownership edge-case coverage — 2026-12-11
 
 - Added UDT-field nested object ownership coverage and a panic + failed-Release regression proving the failed callback-scoped Variant remains queued for Context.Close retry.
