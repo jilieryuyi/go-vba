@@ -2618,3 +2618,60 @@ func TestNativeAutomationEventSinkLeaseReleaseFailureTransfersRetryOwnershipToSi
 	if err := sink.Close(); err != nil { t.Fatalf("Close retry: %v", err) }
 	if nativeEventState(pointer) != nil { t.Fatal("native sink remained registered after retrying transferred lease") }
 }
+
+
+func TestNativeAutomationEventSinkLeaseConcurrentReleaseInvokesNativeReleaseOnce(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	lease, err := sink.AcquireLease()
+	if err != nil { _ = sink.Close(); t.Fatal(err) }
+	pointer := lease.Pointer()
+	original := nativeEventSinkTemporaryReleaseCall
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var resumeOnce sync.Once
+	var calls atomic.Int32
+	nativeEventSinkTemporaryReleaseCall = func(got uintptr) (uintptr, error) {
+		if got != pointer { return 0, errors.New("unexpected lease pointer") }
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-resume
+		}
+		return nativeEventReleaseChecked(got)
+	}
+	defer func() {
+		resumeOnce.Do(func() { close(resume) })
+		nativeEventSinkTemporaryReleaseCall = original
+		_ = sink.Close()
+	}()
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- lease.Release() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("lease Release did not enter native callback")
+	}
+	if err := lease.Release(); err == nil {
+		t.Fatal("concurrent duplicate lease Release unexpectedly succeeded")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("native Release callback calls=%d while first release is blocked; want 1", got)
+	}
+	if err := sink.Close(); err == nil {
+		t.Fatal("Close succeeded while the lease native Release was active")
+	}
+	resumeOnce.Do(func() { close(resume) })
+	select {
+	case err := <-firstDone:
+		if err != nil { t.Fatalf("first lease Release: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("lease Release did not finish after callback resumed")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("native Release callback calls=%d; want exactly 1", got)
+	}
+	nativeEventSinkTemporaryReleaseCall = original
+	if err := sink.Close(); err != nil { t.Fatalf("Close after lease Release: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("native sink remained registered after lease release and Close") }
+}
