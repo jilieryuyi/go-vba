@@ -1,5 +1,15 @@
 # Latest verification status — 2026-12-11
 
+# Native Automation event cleanup requires its owning STA — 2026-12-11
+
+- Fixed `NativeAutomationEventSourceCleanupError.RetryCleanup`: when the retained STA apartment is nil, it now returns an error if any subscription, connection point, or event sink owner is still retained. A cleanup error with no retained owners remains idempotently successful.
+- Added regressions covering each retained-owner case and the no-owner idempotent case in `internal/runtime/automation_event_sources_windows_test.go`.
+- Implementation commit: `567936f7dd7fa33874bff6d34badc2f023428662`.
+- Test commit: `001de1fc7b96eda28d00ca7ca98cc63e6a4647a4`; formatting follow-up: `758394a097ad38be562a434387b63b06c3cf3b6d`.
+- Validation: not executed locally. Actions runs #22873 and #22874 both failed without step summaries or log URLs; no test pass is claimed. The regressions are committed but remain unverified until a runner executes them.
+
+---
+
 # Latest CI retry — 2026-12-11
 
 - Re-ran failed jobs for Actions run [#22871](https://github.com/jilieryuyi/go-vba/actions/runs/48714955864), attempt 2, on commit `3f7ec056b35e386fa8ddff3ac0e52819f2747537`.
