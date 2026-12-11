@@ -20,6 +20,7 @@ var (
         hr, _, callErr := nativeCOMCoInitializeEx.Call(0, nativeCOMInitMultiThreaded)
         return hr, callErr
     }
+    nativeMTABeforeTaskRunCall = func() {}
 )
 
 const nativeCOMInitMultiThreaded = 0x0
@@ -265,6 +266,7 @@ func (apartment *NativeAutomationMTA) loop() {
         apartment.inFlight = &task
         apartment.mu.Unlock()
 
+        nativeMTABeforeTaskRunCall()
         taskErr := runNativeAutomationApartmentTask(task.run)
         select { case task.done <- taskErr: default: }
         apartment.mu.Lock()
