@@ -146,6 +146,16 @@ func (apartment *NativeAutomationSTA) Close() error {
 	if apartment.currentThread() {
 		return ErrNativeAutomationApartmentCloseFromWorker
 	}
+
+	// Callback-scoped event arguments can retain COM references after a failed
+	// Release. Drain those leases on their owning STA before stopping its pump.
+	// If cleanup still fails, leave the apartment running so callers can retry.
+	if pendingNativeAutomationEventByRefCleanupCountForApartment(apartment) != 0 {
+		if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+			return fmt.Errorf("close STA with pending event ByRef cleanup: %w", err)
+		}
+	}
+
 	apartment.mu.Lock()
 	if !apartment.closed {
 		apartment.closed = true
