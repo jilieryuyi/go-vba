@@ -1,0 +1,26 @@
+# Real STA event callback and connection-point teardown — 2026-12-11
+
+## Change
+
+Added `TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback` in `internal/runtime/automation_connection_point_windows_test.go`.
+
+The regression creates a real `NativeAutomationSTA`, binds the native event sink to that apartment, and drives native `Invoke` from a separate goroutine. While the callback is in flight, the handler performs `Unadvise` and connection-point `Close` reentrantly on its owning STA. The test then closes the sink owner from the test goroutine and verifies the in-flight Invoke reference alone keeps the sink registered until callback completion.
+
+It also records the Windows thread IDs for Advise, Unadvise, and connection-point Release and requires all three to match the source STA thread.
+
+The connection-point and IDispatch vtable calls remain controlled test seams; this is real STA scheduling/lifecycle coverage, not validation against an external Office server or a real COM connection-point implementation. It does not yet exercise a failed ByRef cleanup retained across Unadvise/STA teardown.
+
+## Commits
+
+- Lifecycle regression: `0940dbf79bbd24420a61b9b77c0228337ac50563`.
+- Import correction: `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`.
+
+## Validation
+
+No workflow run or commit status was returned for the latest commit at inspection time. The previous observed run #22792 (`48708439205`) completed both Go 1.23 jobs as failures, but the Jobs API returned `steps: null` and `logs_url: null`. This is not evidence that formatting, compilation, or tests ran. No local Windows Go execution is available in this environment. The new regression is committed but **unexecuted and unverified**; no pass is claimed.
+
+## Next
+
+- Obtain actionable Windows Actions logs and run this focused regression.
+- Exercise failed ByRef resource cleanup retained while Unadvise and connection-point close are attempted; verify teardown refuses to discard pending cleanup and can be retried on the owning STA.
+- Run the complete Windows native and Go 1.23 format/test/race/vet matrix before marking the lifecycle workstream verified.
