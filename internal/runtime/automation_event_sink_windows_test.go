@@ -1444,7 +1444,10 @@ func TestNativeAutomationEventByRefCleanupFailureIsRetainedAndRetriedOnSTA(t *te
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reference := &nativeAutomationEventByRefReference{active: true}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer apartment.Close()
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
 	reference.retainScope(scope)
 	if err := reference.close(); err == nil || !strings.Contains(err.Error(), "injected first Release failure") {
 		t.Fatalf("first ByRef close error=%v; want injected Release failure", err)
@@ -1454,9 +1457,6 @@ func TestNativeAutomationEventByRefCleanupFailureIsRetainedAndRetriedOnSTA(t *te
 		t.Fatalf("pending cleanup count=%d; want 1", got)
 	}
 
-	apartment, err := NewNativeAutomationSTA()
-	if err != nil { t.Fatal(err) }
-	defer apartment.Close()
 	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
 		t.Fatalf("retry pending ByRef cleanup on owning STA: %v", err)
 	}
