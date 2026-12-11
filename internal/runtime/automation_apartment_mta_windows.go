@@ -82,6 +82,9 @@ type NativeAutomationMTA struct {
 type nativeAutomationApartmentTask struct {
     run func() error
     done chan error
+    // shutdown marks the final STA task. Its failure reopens the apartment
+    // instead of terminating the worker with native resources still owned.
+    shutdown bool
 }
 
 // NewNativeAutomationMTA starts a dedicated locked OS thread and initializes
