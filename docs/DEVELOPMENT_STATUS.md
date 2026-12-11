@@ -1,3 +1,17 @@
+# EvaluationContext Close contenders during external event callbacks
+
+Date: 2026-12-11
+
+Added `TestContextCloseRejectsConcurrentContendersDuringExternalEventCallback`. It blocks an admitted external event callback, starts 32 concurrent Close contenders, requires each to return `ErrEvaluationContextCloseReentrant`, verifies rejected calls do not transition Context lifecycle state, then releases the callback and verifies a later Close succeeds exactly once.
+
+- Test: `internal/interpreter/context_event_callback_admission_test.go`
+- Detail: [EvaluationContext Close contenders during external event callbacks](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_EVENT_CLOSE_CONTENDERS.md)
+- Commits: `5bf5831d83774da9e210b5014077c2728c026029` (test), `c2910fb62eefd733e477702248dc5f2f10174e31` (addendum).
+
+Validation: run `48701221731` (#22690) failed both Go 1.23 jobs with `steps: null`; both log downloads returned 404 BlobNotFound. No local Go execution. No test or platform pass is claimed.
+
+---
+
 # GitHub Actions runner diagnostics
 
 Date: 2026-12-11
