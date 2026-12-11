@@ -542,7 +542,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	store *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore,
 	request HostArgumentTransactionOperationRequest,
 	verification string,
-) error {
+) (retErr error) {
 	if store == nil || store.root == "" || verification == "" {
 		return fmt.Errorf("%w: lease store and explicit stale-owner verification are required", ErrInvalidHostArgumentTransaction)
 	}
@@ -550,7 +550,12 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(store.root, store.rootIdentity); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(context.Background(), store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
 	if err != nil { return err }
-	defer gate.Close()
+	gate.closeFile = store.closeGate
+	defer func() {
+		if closeErr := gate.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery lease gate after stale cleanup: %w", closeErr))
+		}
+	}()
 	path := store.leasePath(request)
 	data, err := readRecoveryLeaseMarkerAtRoot(store.root, store.rootIdentity, filepath.Base(path))
 	if errors.Is(err, os.ErrNotExist) {
