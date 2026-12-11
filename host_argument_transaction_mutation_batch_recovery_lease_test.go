@@ -1536,3 +1536,40 @@ func TestRecoveryLeaseAcquirePropagatesGateCloseFailureAndRollsBackLease(t *test
 		t.Fatalf("Release after gate-close rollback: %v", err)
 	}
 }
+
+func TestRecoveryLeaseStaleCleanupPropagatesGateCloseFailureAndRetries(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "stale-cleanup-gate-close-retry")
+	marker := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-token","epoch":1,"created_at":"2026-12-11T00:00:00Z"}`
+	if err := os.WriteFile(store.leasePath(request), []byte(marker), 0600); err != nil {
+		t.Fatal(err)
+	}
+	closeFailure := errors.New("injected stale cleanup gate close failure")
+	closeCalls := 0
+	store.closeGate = func(file *os.File) error {
+		closeCalls++
+		if err := file.Close(); err != nil {
+			return err
+		}
+		if closeCalls == 1 {
+			return closeFailure
+		}
+		return nil
+	}
+
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "verified former owner stopped"); !errors.Is(err, closeFailure) {
+		t.Fatalf("stale cleanup error = %v; want injected gate close failure", err)
+	}
+	if _, statErr := os.Stat(store.leasePath(request)); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("stale cleanup did not remove owner marker: %v", statErr)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "verified former owner stopped"); err != nil {
+		t.Fatalf("stale cleanup retry after gate close failure: %v", err)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("gate close calls = %d; want 2", closeCalls)
+	}
+}
