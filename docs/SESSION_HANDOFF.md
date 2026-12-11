@@ -7545,3 +7545,10 @@ Date: 2026-12-11
 - Fake Advise takes a simulated COM sink AddRef, returns failure HRESULT and cookie 91. First Unadvise fails during actual setup rollback. Assert returned CleanupError retains STA/subscription/point/sink/cookie, with no premature point or sink-owner Release and native sink refs still owner+COM. RetryCleanup performs second Unadvise, releases simulated COM sink ref, point, container, and sink owner exactly once, removes sink registry state, and clears all retained owners.
 - Next: validate build/format/tests on Windows, ideally race-sensitive focused run plus full Go 1.23 matrix. Prior Actions jobs had no usable step/log detail; do not claim success without new evidence.
 - After execution evidence, consider extending this scenario with STA.Close competing against RetryCleanup and verify accepted cleanup transaction drains before STA exit.
+
+
+## Validation gate — 2026-12-11
+
+- Public Subscribe fake-COM test is written, including a compile-audit fix replacing an invalid struct `const` with a variable (commit `77fe6f6113558356d0332c069690371cc97e931c`).
+- Keep its plan checkboxes open until a real Windows runner executes and passes the test. Do not count authored-but-unexecuted tests as complete.
+- Latest Actions Run #23008 has two failed jobs with no steps or logs exposed. Treat execution as unverified, not as a code failure or a pass.
