@@ -11,7 +11,7 @@ In `host_argument.go`:
 - Added an operation mutex covering each admitted operation from entry through callback-snapshot cleanup.
 - Re-check transaction state after acquiring the mutex. This is essential: an operation may have passed the initial admission check while waiting behind a Commit or Rollback.
 - Successful Commit and Rollback are terminal.
-- A Commit attempt blocks further reads/writes and repeated Commit. A definite Commit error still permits Rollback.
+- Every Commit attempt is terminal, including a definite Commit error: further reads, writes, repeated Commit, and Rollback are rejected. This follows the public Host transaction contract; Commit must not be automatically retried or rolled back.
 - A Commit panic/unknown outcome blocks Rollback because publication cannot be assumed absent.
 - A failed Rollback may be retried; successful Rollback blocks all further operations.
 - Close continues to wait for every admitted operation, including operations queued on the operation mutex.
@@ -26,7 +26,7 @@ In `host_argument_transaction_lifecycle_test.go`:
   - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
 - `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
 - `TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging`
-  - verifies a definite Commit failure allows Rollback;
+  - verifies a definite Commit failure is terminal and Rollback is rejected;
   - verifies staging and repeated Commit are rejected;
   - verifies Rollback can be retried after a failed Rollback attempt and successful Rollback is terminal.
 
