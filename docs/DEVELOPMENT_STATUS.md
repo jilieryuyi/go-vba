@@ -1,3 +1,12 @@
+## Cleanup diagnostic test ownership follow-up — 2026-12-11
+
+- Added explicit successful `EvaluationContext.Close()` assertions to three cleanup diagnostic tests that create tracked/shared Static or Environment-parent state.
+- The tests now check cleanup completion as part of their own contract; see [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md).
+- Code commit: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`; addendum commit: `cfc7287012db5768ce9e8501bcf09a609ae33b15`.
+- CI for the preceding HEAD (#23273, `48753119677`) failed before runner assignment on both Linux and Windows (`steps: null`); this change is not yet test-verified.
+
+---
+
 ## Multiple event unsubscribe failures — 2026-12-11
 
 - Added `TestContextCloseAttemptsEveryEventUnsubscribeWhenSeveralFail`: verifies Context.Close attempts both independent unsubscribe callbacks even when each fails in the same pass, and that a later Close retry clears both.
