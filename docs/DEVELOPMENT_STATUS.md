@@ -1,3 +1,14 @@
+# External Event object-argument ownership — 2026-12-11
+
+Updated `EvaluationContext.SubscribeEvent` to retain object-valued callback arguments against the receiving Environment owner token, including nested object leaves in arrays/UDTs. Callback-scoped copies are released in reverse order after handler return; failed releases enter the tracked temporary-Variant queue for Context.Close retry. Partial clone rollback uses the existing pending-clone cleanup handoff.
+
+- Detail: [External Event object-argument ownership](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md)
+- Implementation: `d5601103ddedf26591eb09c1bdb62a35cc221f31`
+- Tests: `1ac901b06dcc710eed51aa32060379c0c3a4167c` (direct object, nested array object, failed Release retry).
+- Validation: pending. Actions run `48703038016` (#22713) failed both jobs with empty step lists; job logs returned BlobNotFound. No Go formatting, compile, test, race, vet, or Windows pass is claimed.
+
+---
+
 # Latest CI evidence — 2026-12-11 (run 22704)
 
 Recorded the latest Actions result in [CI runner evidence](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_EVIDENCE_22704.md). Run `48702143752` completed with both Go 1.23 jobs failed; the Jobs API exposed `steps: null` and no job log URLs. This does not prove that Go commands ran and is not a source-level test diagnosis. No formatting, compilation, test, race, vet, or Windows pass is claimed. Continue implementation audits, but keep all unexecuted validation explicitly pending.
