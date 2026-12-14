@@ -31,7 +31,7 @@
 
 The project is developed from the language specification upward. It is not a macro recorder, a VBA-to-Go transpiler, or a wrapper around Microsoft Office.
 
-## Development process
+- [2026-12-14 main-branch development plan refresh](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-14_MAIN_BRANCH_PLAN.md) | Current priorities, validation boundary, and execution order.\n- [2026-12-14 session handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-14_MAIN_BRANCH_PLAN.md) | Next main-branch continuation steps.\n\n## Development process
 
 The development workflow, progress-reporting rules, and compatibility evidence policy are documented in [`docs/DEVELOPMENT_RULES.md`](docs/DEVELOPMENT_RULES.md). Current implementation status and the task plan are maintained in [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) and [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), with dated status addenda linked below. The latest cross-session handoff is recorded in [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md), with focused handoffs for active workstreams.
 
