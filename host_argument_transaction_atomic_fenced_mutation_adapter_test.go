@@ -12,10 +12,20 @@ type explicitIdempotencyFencedMutationAdapterFixture struct {
 	applyCalls int
 	gotKey string
 	gotEpoch uint64
+	advanceEpoch uint64
 	gotRequest HostArgumentTransactionOperationRequest
 	gotMutation HostArgumentTransactionMutation
 	applyErr error
 	afterApply func()
+}
+
+func (a *explicitIdempotencyFencedMutationAdapterFixture) AdvanceFencingEpoch(
+	_ context.Context,
+	_ HostArgumentTransactionOperationRequest,
+	epoch uint64,
+) error {
+	a.advanceEpoch = epoch
+	return nil
 }
 
 func (a *explicitIdempotencyFencedMutationAdapterFixture) ObserveMutation(
@@ -70,6 +80,12 @@ func TestAtomicFencedMutationBridgePassesStableIdempotencyKeyAndEpoch(t *testing
 	}
 	if fixture.gotEpoch != 17 || fixture.applyCalls != 1 {
 		t.Fatalf("Host apply epoch=%d calls=%d; want epoch 17 and one call", fixture.gotEpoch, fixture.applyCalls)
+	}
+	if err := bridge.AdvanceFencingEpoch(context.Background(), request, 18); err != nil {
+		t.Fatalf("advance Host fencing epoch: %v", err)
+	}
+	if fixture.advanceEpoch != 18 {
+		t.Fatalf("Host fencing advance epoch=%d, want 18", fixture.advanceEpoch)
 	}
 	if fixture.gotRequest.OperationID != request.OperationID ||
 		fixture.gotRequest.Fingerprint != request.Fingerprint ||

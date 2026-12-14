@@ -64,6 +64,19 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	}, nil
 }
 
+// recoveryFencingEpochAdvancer returns the Host-side fencing barrier when the
+// configured adapter exposes one. The barrier is optional so adapters that
+// enforce the epoch in their fenced apply path keep working, but a lease-backed
+// recovery publishes the acquired epoch whenever the Host can accept it.
+func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recoveryFencingEpochAdvancer() HostArgumentTransactionFencingEpochAdvancer {
+	if c == nil { return nil }
+	for _, candidate := range []interface{}{c.fencedAdapter, c.adapter} {
+		if isNilInterface(candidate) { continue }
+		if advancer, ok := candidate.(HostArgumentTransactionFencingEpochAdvancer); ok { return advancer }
+	}
+	return nil
+}
+
 func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) acquireRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
 	if c.leaseStore == nil { return nil, nil }
 	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
@@ -107,6 +120,13 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 		}
 		if _, err := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, fence.FencingEpoch); err != nil {
 			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
+		}
+		// The Host must publish the acquired epoch even when no business mutation is
+		// left to apply, so a successor cannot be served by a stale Host fence.
+		if advancer := c.recoveryFencingEpochAdvancer(); advancer != nil {
+			if err := advancer.AdvanceFencingEpoch(ctx, request, fence.FencingEpoch); err != nil {
+				return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
+			}
 		}
 		fenced := c.fencedAdapter
 		if isNilInterface(fenced) {
@@ -203,6 +223,13 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 			decisionErr = ErrHostArgumentTransactionMutationReceiptStaleEpoch
 		} else if _, advanceErr := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, fence.FencingEpoch); advanceErr != nil {
 			decisionErr = advanceErr
+		} else if advancer := c.recoveryFencingEpochAdvancer(); advancer != nil {
+			if barrierErr := advancer.AdvanceFencingEpoch(ctx, request, fence.FencingEpoch); barrierErr != nil {
+				decisionErr = barrierErr
+			} else {
+				resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, fencedRegistry, fence.OwnershipToken, fence.FencingEpoch)
+				audit.RecoveryFencingEpoch = fence.FencingEpoch
+			}
 		} else {
 			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, fencedRegistry, fence.OwnershipToken, fence.FencingEpoch)
 			audit.RecoveryFencingEpoch = fence.FencingEpoch

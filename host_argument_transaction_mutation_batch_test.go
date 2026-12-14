@@ -41,6 +41,27 @@ func (a *batchMutationTestAdapter) ApplyMutation(_ context.Context, _ HostArgume
 	return nil
 }
 
+func (a *batchMutationTestAdapter) AdvanceFencingEpoch(
+	_ context.Context,
+	request HostArgumentTransactionOperationRequest,
+	epoch uint64,
+) error {
+	if epoch == 0 {
+		return ErrInvalidHostArgumentTransaction
+	}
+	key := request.DomainIdentity + "\x00" + string(request.OperationID)
+	if a.acceptedEpochs == nil {
+		a.acceptedEpochs = make(map[string]uint64)
+	}
+	if epoch < a.acceptedEpochs[key] {
+		return ErrHostArgumentTransactionMutationStaleFencingEpoch
+	}
+	if epoch > a.acceptedEpochs[key] {
+		a.acceptedEpochs[key] = epoch
+	}
+	return nil
+}
+
 func (a *batchMutationTestAdapter) ApplyMutationWithFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, epoch uint64) error {
 	if epoch == 0 { return ErrInvalidHostArgumentTransaction }
 	key := request.DomainIdentity + "\x00" + string(request.OperationID)

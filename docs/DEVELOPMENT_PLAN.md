@@ -8719,3 +8719,55 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Propagate cancellation that races with a completed Host apply call so the operation remains eligible for fresh-context reconciliation via its stable idempotency key.
 - [x] Cover invalid observation, invalid input, cancellation, and Host error propagation.
 - [ ] Run gofmt, focused tests, full test suite, race, vet, and Windows Automation validation on a Go 1.23 runner.
+
+
+## 2026-12-10 — Atomic fenced Host adapter conformance
+
+- [x] Add a test-only Host ledger model that commits fencing high-water, idempotency receipt, expected-state comparison, and state mutation under one critical section.
+- [x] Verify same-key replay does not repeat the modeled effect.
+- [x] Reject same-key/different-mutation reuse.
+- [x] Reconcile an already-ExpectedAfter state without a repeated effect; fail closed on a third state.
+- [x] Verify stale fencing epochs cannot overwrite a newer owner's state.
+- [x] Exercise 24 concurrent retries and assert one modeled effect/receipt.
+- [ ] Replace the in-memory model with adapter-specific database/Office integration tests that exercise the real Host transaction boundary and crash durability.
+- [ ] Run gofmt, focused/full tests, race, vet, and Windows Automation validation on a Go 1.23 runner.
+
+
+## 2026-12-10 — Host atomic adapter implementation contract
+
+- [x] Specify the separation between GoVBA recovery receipts and authoritative Host idempotency receipts.
+- [x] Document the database transaction algorithm: epoch high-water, unique idempotency key, mutation digest, expected-state compare, mutation, and receipt in one commit.
+- [x] Define ambiguous cancellation/commit retry semantics and fail-closed third-state behavior.
+- [x] Document why GoVBA journals, leases, and preflight fencing cannot make arbitrary Office/COM effects atomic.
+- [ ] Implement and run conformance tests against a concrete transactional database or Office Host adapter, including crash-before/after-commit and multi-process races.
+
+
+## 2026-12-10 — Atomic fixture rollback semantics
+
+- [x] Defer fencing high-water advancement until the modeled Host transaction succeeds.
+- [x] Preserve high-water on same-key/different-content and third-state rejection.
+- [x] Add regression tests for rejected operations not partially committing fencing metadata.
+- [ ] Run focused/full tests, race, vet, gofmt, and Windows Automation on a functioning Go 1.23 runner.
+
+
+## 2026-12-10 — Atomic bridge lease integration
+
+- [x] Make the atomic bridge implement both coordinator adapter interfaces without exposing an unfenced mutation path.
+- [x] Fail closed when callers invoke the bridge through ordinary unfenced `ApplyMutation`.
+- [x] Add an end-to-end recovery test using file-backed manifest, receipt, and lease stores.
+- [x] Simulate Host commit followed by caller-visible cancellation before GoVBA terminal receipt publication.
+- [x] Verify successor epoch recovery recognizes ExpectedAfter and does not repeat the Host effect.
+- [ ] Validate with Go 1.23 CI, race detector, vet, gofmt, and Windows Automation when a runner is available.
+- [ ] Replace the in-memory Host fixture with a concrete transactional database/Office Host implementation test.
+
+
+## 2026-12-10 — Explicit Host fencing barrier
+
+- [x] Add an optional Host-side epoch advancement capability to the atomic adapter bridge.
+- [x] Invoke the Host barrier after lease validation during batch recovery and commit-decision processing.
+- [x] Ensure successor leases fence delayed owners even when every mutation receipt is already terminal.
+- [x] Test monotonic epoch advancement, same-epoch retry, stale epoch rejection, and no business side effects.
+- [ ] Run Go 1.23 tests, race, vet, formatting, and Windows Automation on a functioning runner.
+
+
+- [x] Make the Host fencing barrier mandatory for lease-backed coordinator construction; reject adapters that cannot publish the lease epoch independently of mutation application.

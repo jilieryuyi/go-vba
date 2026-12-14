@@ -50,6 +50,14 @@ type HostArgumentTransactionLeaseFencedMutationAdapter interface {
 	ApplyMutationWithLease(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, string, uint64) error
 }
 
+// HostArgumentTransactionFencingEpochAdvancer exposes the explicit
+// Host-side fencing barrier required by lease-backed recovery. The coordinator uses it before
+// inspecting receipts, including when every mutation is already terminal.
+// The Host must serialize epoch advancement with fenced mutation application.
+type HostArgumentTransactionFencingEpochAdvancer interface {
+	AdvanceFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, uint64) error
+}
+
 type hostArgumentTransactionMutationFencingEpochProvider interface {
 	FencingEpoch() uint64
 }
@@ -209,6 +217,20 @@ func ReconcileHostArgumentTransactionMutation(
 	}
 
 	if observed == *mutation.ExpectedAfter {
+		// A successor lease must reach the Host boundary even when the target
+		// already has ExpectedAfter. The fenced Host call is a no-op for the
+		// business state, but it advances the Host's fencing high-water and
+		// durably reconciles the idempotency receipt. Without this call, a
+		// delayed request from the previous owner could still carry an epoch
+		// the Host has never learned to reject.
+		if fencingEpoch > 0 {
+			if err := callHostArgumentTransactionMutationApply(adapter, ctx, request, mutation); err != nil {
+				return receipt, err
+			}
+			if err := ctx.Err(); err != nil {
+				return receipt, err
+			}
+		}
 		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observed)
 	}
 	if observed != *mutation.ExpectedBefore {
