@@ -88,8 +88,10 @@ func TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry(t *testing.T) {
 	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
 		t.Fatalf("completed pending status = (%d,%d), want (0,0)", handles, refs)
 	}
-	if removed := owner.PruneCompletedPendingCleanups(); removed != 1 {
-		t.Fatalf("completed prune removed %d handle(s), want 1", removed)
+	// Retry completion notifies every registered owner, so the handle is
+	// already pruned when the pass returns and a later prune is a no-op.
+	if removed := owner.PruneCompletedPendingCleanups(); removed != 0 {
+		t.Fatalf("completed prune removed %d already-notified handle(s), want 0", removed)
 	}
 	if got := lease.callCount(); got != 2 {
 		t.Fatalf("final Release calls = %d, want exactly 2", got)
@@ -150,8 +152,8 @@ func TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry(t *tes
 	if err := <-retryDone; err != nil {
 		t.Fatalf("pending retry: %v", err)
 	}
-	if removed := owner.PruneCompletedPendingCleanups(); removed != 1 {
-		t.Fatalf("completed prune removed %d handles, want 1", removed)
+	if removed := owner.PruneCompletedPendingCleanups(); removed != 0 {
+		t.Fatalf("completed prune removed %d already-notified handles, want 0", removed)
 	}
 	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
 		t.Fatalf("final pending status = (%d,%d), want (0,0)", handles, refs)
@@ -247,6 +249,10 @@ func TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder(t *testing.T
 	}
 
 	close(firstLease.resume)
+	// The serialized batch advances to the second handle as soon as the first
+	// release returns, so its gate must be opened before awaiting the batch.
+	<-secondLease.entered
+	close(secondLease.resume)
 	if err := <-firstDone; err != nil {
 		t.Fatalf("serialized batch retry: %v", err)
 	}

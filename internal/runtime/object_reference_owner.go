@@ -109,10 +109,10 @@ func (owner *ObjectReferenceOwnerToken) closeAcquisitionsIfDrainedLocked() {
 }
 
 // Done returns a channel closed after admission has been closed, all owner-aware
-// clone transactions and in-flight Retain callbacks have completed, and every
-// registered owner-aware lease has been released. It is safe to observe before or after CloseAdmission. A failed
-// lease release does not complete the channel; callers may retry the release
-// and observe completion.
+// clone transactions and in-flight Retain callbacks have completed, every
+// registered lease has been released, and every registered rollback cleanup
+// handle has completed. It is safe to observe before or after CloseAdmission.
+// Failed lease releases and pending rollback handles keep the channel open.
 //
 // Done is a notification primitive, not a substitute for checking Status:
 // callers that need diagnostics should inspect both after the channel closes.
@@ -139,10 +139,19 @@ func (owner *ObjectReferenceOwnerToken) ensureDoneLocked() {
 
 func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
 	owner.ensureDoneLocked()
-	if owner.closed && owner.active == 0 && owner.acquiring == 0 && owner.cloning == 0 && !owner.doneClosed {
-		close(owner.done)
-		owner.doneClosed = true
+	if !owner.closed || owner.active != 0 || owner.acquiring != 0 || owner.cloning != 0 || owner.doneClosed {
+		return
 	}
+	// A failed clone rollback can contain partially-created Automation
+	// references that are not represented by ownerTokenLease.active. Keep Done
+	// open until the exact registered cleanup handles have also drained.
+	for _, cleanup := range owner.pending {
+		if _, _, complete := cleanup.Status(); !complete {
+			return
+		}
+	}
+	close(owner.done)
+	owner.doneClosed = true
 }
 
 // Status reports whether admission is closed and how many owner-aware
@@ -165,10 +174,9 @@ func (owner *ObjectReferenceOwnerToken) registerPendingCleanup(pending *PendingO
 	if owner == nil || pending == nil {
 		return
 	}
-	count, _, complete := pending.Status()
-	if complete || count == 0 {
-		return
-	}
+	// Keep the owner registry and the cleanup's reverse notification link
+	// atomic with respect to Retry completion. Lock order is owner -> pending;
+	// Retry never holds pending.mu while notifying owners.
 	owner.mu.Lock()
 	for _, existing := range owner.pending {
 		if existing == pending {
@@ -176,7 +184,24 @@ func (owner *ObjectReferenceOwnerToken) registerPendingCleanup(pending *PendingO
 			return
 		}
 	}
-	owner.pending = append(owner.pending, pending)
+	pending.mu.Lock()
+	count := len(pending.values) + pending.inFlight
+	complete := !pending.retrying && count == 0
+	if !complete {
+		registered := false
+		for _, existing := range pending.owners {
+			if existing == owner {
+				registered = true
+				break
+			}
+		}
+		if !registered {
+			pending.owners = append(pending.owners, owner)
+		}
+		owner.pending = append(owner.pending, pending)
+	}
+	pending.mu.Unlock()
+	owner.closeDoneIfDrainedLocked()
 	owner.mu.Unlock()
 }
 

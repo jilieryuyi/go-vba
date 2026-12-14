@@ -1,4 +1,4 @@
-package runtime
+﻿package runtime
 
 import (
 	"errors"
@@ -730,5 +730,189 @@ func TestObjectReferenceOwnerConcurrentCloneAdmissionCloseDrainsEveryLease(t *te
 		if retains, closes := state.retains.Load(), state.closes.Load(); retains != closes {
 			t.Fatalf("iteration %d: underlying retain/release counts = %d/%d", iteration, retains, closes)
 		}
+	}
+}
+
+
+
+func TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup(t *testing.T) {
+	partial := &panicPartialAutomationCloneResult{failFirst: true}
+	token := NewObjectReferenceOwnerToken()
+	_, cloneErr := CloneOwnedObjectReferencesFor(
+		ObjectValue(&panicPartialAutomationCloneObject{clone: partial}),
+		token,
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor error = nil, want partial Automation clone failure")
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("registered rollback cleanup = (%d,%d), want (1,1)", handles, references)
+	}
+	if closed, outstanding := token.Status(); closed || outstanding != 0 {
+		t.Fatalf("owner status before shutdown = (closed %t, outstanding %d), want (false,0)", closed, outstanding)
+	}
+
+	token.CloseAdmission()
+	select {
+	case <-token.AcquisitionsDone():
+	default:
+		t.Fatal("AcquisitionsDone remained open after clone rollback was registered")
+	}
+	done := token.Done()
+	select {
+	case <-done:
+		t.Fatal("Done closed while a partial Automation clone still required rollback")
+	default:
+	}
+
+	if err := token.RetryPendingCleanups(); err == nil {
+		t.Fatal("first RetryPendingCleanups succeeded despite injected Release failure")
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("rollback cleanup after failed retry = (%d,%d), want (1,1)", handles, references)
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed after failed rollback retry")
+	default:
+	}
+
+	if err := token.RetryPendingCleanups(); err != nil {
+		t.Fatalf("second RetryPendingCleanups: %v", err)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("rollback cleanup after success = (%d,%d), want (0,0)", handles, references)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done remained open after the non-owner rollback cleanup completed")
+	}
+	if partial.closeCalls != 3 {
+		t.Fatalf("partial Automation clone Close calls = %d, want 3", partial.closeCalls)
+	}
+}
+
+
+func TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally(t *testing.T) {
+	partial := &panicPartialAutomationCloneResult{failFirst: true}
+	token := NewObjectReferenceOwnerToken()
+	_, cloneErr := CloneOwnedObjectReferencesFor(
+		ObjectValue(&panicPartialAutomationCloneObject{clone: partial}),
+		token,
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor error = nil, want partial clone rollback failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %v does not expose its pending cleanup handle", cloneErr)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references == 0 {
+		t.Fatalf("registered pending cleanup = (%d,%d), want one non-empty handle", handles, references)
+	}
+
+	token.CloseAdmission()
+	select {
+	case <-token.AcquisitionsDone():
+	default:
+		t.Fatal("AcquisitionsDone remained open after failed clone transaction")
+	}
+	done := token.Done()
+	select {
+	case <-done:
+		t.Fatal("Done closed while handed-off rollback cleanup remained pending")
+	default:
+	}
+
+	// Environment and Context teardown may own the retry queue after this
+	// handle has been transferred. Completing the handle there must also
+	// detach it from the original receiving Owner Token.
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("external pending cleanup retry: %v", err)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("owner pending cleanup after external retry = (%d,%d), want (0,0)", handles, references)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done remained open after externally retried cleanup completed")
+	}
+}
+
+
+func TestPendingCleanupCompletionNotifiesEveryRegisteredOwner(t *testing.T) {
+	partial := &panicPartialAutomationCloneResult{failFirst: true}
+	firstOwner := NewObjectReferenceOwnerToken()
+	_, cloneErr := CloneOwnedObjectReferencesFor(
+		ObjectValue(&panicPartialAutomationCloneObject{clone: partial}),
+		firstOwner,
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor error = nil, want partial rollback failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %v does not expose pending cleanup", cloneErr)
+	}
+
+	secondOwner := NewObjectReferenceOwnerToken()
+	secondOwner.registerPendingCleanup(pending)
+	firstOwner.CloseAdmission()
+	secondOwner.CloseAdmission()
+	firstDone, secondDone := firstOwner.Done(), secondOwner.Done()
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone,
+		"second": secondDone,
+	} {
+		select {
+		case <-done:
+			t.Fatalf("%s Owner Token Done closed before shared cleanup", name)
+		default:
+		}
+	}
+
+	if err := pending.Retry(); err == nil {
+		t.Fatal("first shared cleanup retry succeeded; want injected release failure")
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone,
+		"second": secondDone,
+	} {
+		select {
+		case <-done:
+			t.Fatalf("%s Owner Token Done closed after failed shared cleanup retry", name)
+		default:
+		}
+	}
+	if handles, refs := firstOwner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("first owner pending status = (%d,%d), want (1,1)", handles, refs)
+	}
+	if handles, refs := secondOwner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("second owner pending status = (%d,%d), want (1,1)", handles, refs)
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("second shared cleanup retry: %v", err)
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone,
+		"second": secondDone,
+	} {
+		select {
+		case <-done:
+		default:
+			t.Fatalf("%s Owner Token Done remained open after shared cleanup completed", name)
+		}
+	}
+	if handles, refs := firstOwner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("first owner final pending status = (%d,%d), want (0,0)", handles, refs)
+	}
+	if handles, refs := secondOwner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("second owner final pending status = (%d,%d), want (0,0)", handles, refs)
+	}
+	if partial.closeCalls != 3 {
+		t.Fatalf("partial clone Close calls = %d, want 3", partial.closeCalls)
 	}
 }

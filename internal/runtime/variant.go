@@ -1,4 +1,4 @@
-// Package runtime implements VBA language values without depending on an Office host.
+﻿// Package runtime implements VBA language values without depending on an Office host.
 package runtime
 
 import (
@@ -1302,6 +1302,9 @@ type PendingObjectReferenceCleanup struct {
 	values   []Variant
 	inFlight int
 	retrying bool
+	// owners are notified when this handle completes outside an owner's
+	// retry loop (for example, through an Environment cleanup queue).
+	owners []*ObjectReferenceOwnerToken
 }
 
 // Status reports the number of acquired object-reference values that still
@@ -1384,8 +1387,20 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	p.values = append(remaining, p.values...)
 	p.inFlight = 0
 	p.retrying = false
+	var owners []*ObjectReferenceOwnerToken
+	if len(p.values) == 0 {
+		owners = append(owners, p.owners...)
+		p.owners = nil
+	}
 	p.mu.Unlock()
 	completed = true
+	// Notify owners outside p.mu so a nested prune cannot deadlock against the
+	// retry reservation we just cleared.
+	for _, owner := range owners {
+		if owner != nil {
+			owner.PruneCompletedPendingCleanups()
+		}
+	}
 	return result
 }
 
