@@ -8771,3 +8771,76 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 
 
 - [x] Make the Host fencing barrier mandatory for lease-backed coordinator construction; reject adapters that cannot publish the lease epoch independently of mutation application.
+
+
+---
+
+## 2026-12-14 — Main-branch development plan refresh
+
+> Scope: this is a forward-looking execution plan based on the repository state inspected on 2026-12-14. It does not mark implementation or validation tasks complete merely because code has been merged. Work directly on `main`; do not create development branches or pull requests.
+
+### P0 — Restore trustworthy validation first
+
+- [ ] Inspect the latest push-triggered Actions runs for the current `main` HEAD; record runner assignment, actual step execution, and downloadable logs rather than relying on the overall conclusion alone.
+- [ ] Reproduce the current validation locally where Go 1.23 and the target platform are available; otherwise preserve the CI blocker explicitly and do not claim execution.
+- [ ] Obtain actionable Linux and Windows runner results for formatting, `go test ./...`, `go test -race ./...`, `go vet ./...`, Windows native Automation tests, and supported Windows amd64/arm64 cross-compilation.
+- [ ] Fix only evidenced workflow or source failures; keep infrastructure startup failures distinct from compiler/test failures.
+- [ ] Record validation against the exact tested commit and rerun after any source change.
+
+**Exit criteria:** the current main HEAD has inspectable step-level results for every required stage, or a narrowly documented external runner blocker with no false pass claims.
+
+### P1 — Finish the Host atomic mutation boundary with a real adapter
+
+- [ ] Turn the existing fenced adapter contract into a concrete adapter conformance suite that can be reused by database- or Office-backed implementations.
+- [ ] Verify that the Host's own transaction atomically checks the fencing epoch, enforces the stable idempotency key and mutation fingerprint, compares expected state, applies the mutation, and persists the authoritative receipt.
+- [ ] Add restart and crash-boundary tests for failure before Host commit, after Host commit but before GoVBA receipt publication, and during recovery retry.
+- [ ] Add multi-process/concurrent-owner tests proving stale epochs cannot mutate state and same-key retries cannot repeat the external effect.
+- [ ] Preserve fail-closed behavior for key/content conflicts, third-state observations, missing receipts, invalid epochs, and ambiguous outcomes.
+- [ ] Keep the in-memory ledger explicitly classified as a test model; do not describe it as proof of a production Office/COM transaction.
+- [ ] Document the concrete adapter's durability, isolation, receipt retention, and recovery guarantees before claiming production readiness.
+
+**Exit criteria:** a real transactional Host implementation passes the shared conformance suite, including restart, ambiguous-commit, stale-owner, and concurrent-retry cases. If no concrete Host is available, leave this workstream open and document the integration boundary.
+
+### P2 — Close durable staging and recovery lifecycle gaps
+
+- [ ] Audit staging-store payload identity, root identity, manifest/WAL consistency, receipt lookup, and recovery-lease ownership as one end-to-end state machine.
+- [ ] Add corruption, truncation, replacement, permission, disk-full, and interrupted-write tests where the platform permits deterministic injection.
+- [ ] Verify that recovery reloads payload bytes by validated stable identity and never relies on process-local captured payload state.
+- [ ] Exercise recovery across process restart and competing recovery owners, including lease expiry and successor fencing.
+- [ ] Verify cleanup/retry behavior after partial resource release and ensure Close cannot report success while owned cleanup obligations remain.
+- [ ] Keep path-identity checks documented as preflight diagnostics unless the implementation actually provides directory-handle-relative sandboxing.
+
+**Exit criteria:** durable recovery tests demonstrate correct behavior across restart, corrupted/missing storage, ambiguous Host completion, and competing owners, with no duplicate Host effect.
+
+### P3 — Complete native Automation lifecycle acceptance
+
+- [ ] Run the public Subscribe → native Invoke → callback → Unsubscribe path on a functioning Windows runner, including ByRef write-back.
+- [ ] Cover in-flight Invoke while Unadvise/Close begins, callback-initiated reentrant Unsubscribe, concurrent Close, and exactly-once COM owner release.
+- [ ] Cover partial SAFEARRAY/interface decode failure followed by cleanup failure, source-STA-bound retry, and teardown ordering.
+- [ ] Verify STA/MTA startup failure, message-pump failure, worker panic, queued waiter completion, and COM uninitialization error propagation.
+- [ ] Audit every native test seam for package-global mutation; keep tests non-parallel until injection is instance-scoped.
+- [ ] Run Windows amd64 native tests and supported architecture cross-compilation, alongside Linux full/race/vet checks.
+
+**Exit criteria:** all public-path lifecycle and failure/retry tests execute on Windows with actual logs; cross-compilation and non-Windows suites are independently evidenced.
+
+### P4 — Advance VBA language compatibility by complete semantic slices
+
+- [ ] Implement and test plain `Resume` retry semantics at the exact failed statement, distinct from already-covered `Resume Next` continuation paths.
+- [ ] Complete the `Err` object lifecycle and error-number/source/description behavior across nested procedures, handlers, reset, and propagation.
+- [ ] Close implicit default-member coercion gaps for expressions, assignments, argument binding, and object/value contexts without bypassing explicit default-member identity.
+- [ ] Complete module-level Property and UDT/Enum member qualification, including visibility and ambiguity diagnostics.
+- [ ] Continue cross-project reference import/export integration with `Option Private Module` filtering, multi-hop identity preservation, and transactional type-graph publication.
+- [ ] Expand array/SAFEARRAY compatibility around bounds, omitted dimensions, ParamArray, Erase/ReDim Preserve, Variant-held arrays, and ByRef/ByVal edge cases.
+- [ ] For each slice, add source-level interpreter tests, negative/diagnostic cases, and Windows Office VBA differential fixtures where reference behavior is required.
+
+**Exit criteria:** each semantic slice has a bounded compatibility statement and end-to-end regression evidence; unsupported VBA behavior remains explicitly listed rather than implied compatible.
+
+### P5 — Release and compatibility evidence
+
+- [ ] Maintain a feature-by-feature VBA compatibility matrix separating implemented, tested, reference-differentially verified, partially implemented, and unsupported behavior.
+- [ ] Add stable representative programs covering lexer/parser recovery, module resolution, procedure calls, arrays, classes/events, error handling, standard library, and Host Adapter boundaries.
+- [ ] Establish reproducible benchmarks for parser, interpreter hot paths, Variant/array operations, and Host bridge overhead; use them to justify optimization.
+- [ ] Define release gates for API compatibility, Go 1.23 support, platform builds, test/race/vet, documentation, and known semantic deviations.
+- [ ] Publish no overall VBA/Office compatibility percentage unless it is derived from a defined and reproducible conformance corpus.
+
+**Execution order:** P0 is a gate for trusting all subsequent changes. P1/P2 and P3 proceed as separate integration workstreams; P4 advances in bounded semantic slices; P5 consolidates evidence and release readiness. Each implementation batch should update status and handoff records on `main`.
