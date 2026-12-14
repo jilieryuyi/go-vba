@@ -787,3 +787,388 @@ func TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome(t *te
 		}
 	}
 }
+
+func TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "ContextCloseForeignClass", Kind: ast.ClassModule}
+	if err := declaring.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New ContextCloseForeignClass"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("Class object type = %T", object)
+	}
+
+	receivers := []*EvaluationContext{
+		NewEvaluationContext(semantic.ModuleOptions{}),
+		NewEvaluationContext(semantic.ModuleOptions{}),
+	}
+	for i, receiver := range receivers {
+		if err := receiver.Variables.Declare("shared", value, false); err != nil {
+			t.Fatalf("store Class in receiver Context %d: %v", i, err)
+		}
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 2 || references != 2 {
+		t.Fatalf("initial foreign owner counts = %d/%d, want 2/2", owners, references)
+	}
+
+	// Attempt the declaring Context teardown first. It must remain retryable
+	// without invoking Class_Terminate or disposing an instance still owned
+	// by either receiving Context.
+	err = declaring.Close()
+	var blocker *ForeignClassOwnerReferencesError
+	if !errors.As(err, &blocker) || blocker.Owners != 2 || blocker.References != 2 {
+		t.Fatalf("initial declaring Context Close = %v, want 2/2 blocker", err)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("declaring Close disposed Class before either receiver closed: %v", err)
+	}
+
+	if err := receivers[0].Close(); err != nil {
+		t.Fatalf("close first receiving Context: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("counts after first receiver Context Close = %d/%d, want 1/1", owners, references)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("first receiver teardown disposed Class still held by second receiver: %v", err)
+	}
+	err = declaring.Close()
+	blocker = nil
+	if !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
+		t.Fatalf("declaring Close with second receiver alive = %v, want 1/1 blocker", err)
+	}
+
+	if err := receivers[1].Close(); err != nil {
+		t.Fatalf("close second receiving Context: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("counts after second receiver Context Close = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("retry declaring Context Close: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("declaring Context did not dispose Class after all receiving Contexts closed")
+	}
+}
+
+
+func TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlight(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	state := &blockingClassReleaseState{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	var resumeOnce sync.Once
+	unblock := func() { resumeOnce.Do(func() { close(state.resume) }) }
+	t.Cleanup(unblock)
+	terminationCalls := 0
+	if err := declaring.RegisterBuiltinFunction("RecordForeignClassTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register Class_Terminate marker: %v", err)
+	}
+	if err := declaring.RegisterClassModule(&ast.Module{
+		Name: "ForeignReleaseInFlightProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mResource", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("RecordForeignClassTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New ForeignReleaseInFlightProbe"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	if err := instance.fields.Assign("mResource", runtime.ObjectValue(&blockingClassReleaseObject{state: state}), ast.SetAssignment); err != nil {
+		t.Fatalf("assign blocking field resource: %v", err)
+	}
+
+	receiver := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := receiver.Variables.Declare("shared", value, false); err != nil {
+		t.Fatalf("store foreign Class reference: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("initial foreign ownership = %d/%d, want 1/1", owners, references)
+	}
+
+	receiverClose := make(chan error, 1)
+	go func() { receiverClose <- receiver.Close() }()
+	select {
+	case <-state.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("receiving Context Close did not reach Class field cleanup")
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls before field cleanup blocks = %d, want 1", terminationCalls)
+	}
+
+	// The underlying Class lease has decremented its final reference and run
+	// Class_Terminate, but disposal is still closing the instance's fields.
+	// The foreign wrapper must retain its owner pin until that cleanup returns.
+	err = declaring.Close()
+	var blocker *ForeignClassOwnerReferencesError
+	if !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
+		t.Fatalf("declaring Context Close during receiver cleanup = %v, want 1/1 foreign-owner blocker", err)
+	}
+
+	unblock()
+	select {
+	case err := <-receiverClose:
+		if err != nil {
+			t.Fatalf("receiving Context Close after field cleanup resumed: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("receiving Context Close did not finish after field cleanup resumed")
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("foreign ownership after receiver Close = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("retry declaring Context Close after receiver lease completed: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after declaring Close retry = %d, want exactly one", terminationCalls)
+	}
+}
+
+
+type panicOnceForeignFieldReleaseState struct {
+	calls int
+}
+
+type panicOnceForeignFieldReleaseObject struct {
+	state *panicOnceForeignFieldReleaseState
+}
+
+func (o *panicOnceForeignFieldReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &panicOnceForeignFieldReleaseObject{state: o.state}, nil
+}
+
+func (o *panicOnceForeignFieldReleaseObject) Close() error {
+	o.state.calls++
+	if o.state.calls == 1 {
+		panic("transient field release panic")
+	}
+	return nil
+}
+
+func TestForeignClassOwnerPinSurvivesFieldCleanupPanicAndRetry(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := declaring.RegisterBuiltinFunction("RecordPanicReleaseTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register Class_Terminate marker: %v", err)
+	}
+	if err := declaring.RegisterClassModule(&ast.Module{
+		Name: "ForeignPanicReleaseProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mResource", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("RecordPanicReleaseTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New ForeignPanicReleaseProbe"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	state := &panicOnceForeignFieldReleaseState{}
+	if err := instance.fields.Assign("mResource", runtime.ObjectValue(&panicOnceForeignFieldReleaseObject{state: state}), ast.SetAssignment); err != nil {
+		t.Fatalf("assign panic-once owned field: %v", err)
+	}
+
+	receiver := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := receiver.Variables.Declare("shared", value, false); err != nil {
+		t.Fatalf("store foreign Class reference: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("initial foreign ownership = %d/%d, want 1/1", owners, references)
+	}
+
+	firstErr := receiver.Close()
+	if firstErr == nil {
+		t.Fatal("receiving Context Close succeeded despite the injected field cleanup panic")
+	}
+	if state.calls != 1 {
+		t.Fatalf("field Close calls after panic = %d, want 1", state.calls)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after failed receiver Close = %d, want 1", terminationCalls)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("foreign ownership after field cleanup panic = %d/%d, want retained 1/1", owners, references)
+	}
+	var blocker *ForeignClassOwnerReferencesError
+	if err := declaring.Close(); !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
+		t.Fatalf("declaring Context Close while receiver cleanup is pending = %v, want 1/1 blocker", err)
+	}
+
+	if err := receiver.Close(); err != nil {
+		t.Fatalf("retry receiving Context Close after transient field panic: %v", err)
+	}
+	if state.calls != 2 {
+		t.Fatalf("field Close calls after retry = %d, want 2", state.calls)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after receiver retry = %d, want exactly 1", terminationCalls)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("foreign ownership after successful receiver retry = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("retry declaring Context Close after receiver cleanup: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after declaring retry = %d, want exactly 1", terminationCalls)
+	}
+}
+
+
+func TestConcurrentForeignReceiversKeepOnlyFailedOwnerPinnedAfterCleanupPanic(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := declaring.RegisterBuiltinFunction("RecordConcurrentPanicTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register Class_Terminate marker: %v", err)
+	}
+	if err := declaring.RegisterClassModule(&ast.Module{
+		Name: "ConcurrentForeignPanicProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mResource", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("RecordConcurrentPanicTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New ConcurrentForeignPanicProbe"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	state := &panicOnceForeignFieldReleaseState{}
+	if err := instance.fields.Assign("mResource", runtime.ObjectValue(&panicOnceForeignFieldReleaseObject{state: state}), ast.SetAssignment); err != nil {
+		t.Fatalf("assign panic-once owned field: %v", err)
+	}
+
+	receivers := []*EvaluationContext{
+		NewEvaluationContext(semantic.ModuleOptions{}),
+		NewEvaluationContext(semantic.ModuleOptions{}),
+	}
+	for i, receiver := range receivers {
+		if err := receiver.Variables.Declare("shared", value, false); err != nil {
+			t.Fatalf("receiver %d stores foreign Class reference: %v", i, err)
+		}
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 2 || references != 2 {
+		t.Fatalf("initial foreign ownership = %d/%d, want 2/2", owners, references)
+	}
+
+	type closeResult struct {
+		receiver *EvaluationContext
+		err      error
+	}
+	results := make(chan closeResult, len(receivers))
+	var start sync.WaitGroup
+	start.Add(1)
+	for _, receiver := range receivers {
+		receiver := receiver
+		go func() {
+			start.Wait()
+			results <- closeResult{receiver: receiver, err: receiver.Close()}
+		}()
+	}
+	start.Done()
+
+	var failed *EvaluationContext
+	successes := 0
+	for range receivers {
+		result := <-results
+		if result.err != nil {
+			if failed != nil {
+				t.Fatalf("multiple receiver Close calls failed; first=%v second=%v", failed, result.err)
+			}
+			failed = result.receiver
+		} else {
+			successes++
+		}
+	}
+	if failed == nil || successes != 1 {
+		t.Fatalf("concurrent receiver Close results: successes=%d failed=%v; want one success and one retryable failure", successes, failed != nil)
+	}
+	if state.calls != 1 {
+		t.Fatalf("field Close calls after concurrent teardown = %d, want 1", state.calls)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after concurrent teardown = %d, want 1", terminationCalls)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("foreign ownership after one concurrent cleanup panic = %d/%d, want 1/1", owners, references)
+	}
+
+	if err := failed.Close(); err != nil {
+		t.Fatalf("retry failed receiver Close: %v", err)
+	}
+	if state.calls != 2 {
+		t.Fatalf("field Close calls after retry = %d, want 2", state.calls)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after retry = %d, want exactly 1", terminationCalls)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("foreign ownership after all receivers close = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("close declaring Context after receiver retries: %v", err)
+	}
+}
