@@ -48,7 +48,11 @@ Set target = New ValidAssignmentTarget
 	if objectErr != nil {
 		t.Fatalf("read retained interface object: %v", objectErr)
 	}
-	if got := object.VBATypeName(); got != "ValidAssignmentTarget" {
+	typed, typedOK := object.(runtime.ObjectTypeProvider)
+	if !typedOK {
+		t.Fatalf("retained interface object %T does not expose VBATypeName", object)
+	}
+	if got := typed.VBATypeName(); got != "ValidAssignmentTarget" {
 		t.Fatalf("failed assignment mutated interface variable to %q, want ValidAssignmentTarget", got)
 	}
 }
@@ -278,7 +282,11 @@ Set factory = New PropertyGetAssignmentFactory
 	if objectErr != nil {
 		t.Fatalf("read retained interface object: %v", objectErr)
 	}
-	if got, want := object.VBATypeName(), "ValidPropertyGetAssignmentTarget"; got != want {
+	typed, typedOK := object.(runtime.ObjectTypeProvider)
+	if !typedOK {
+		t.Fatalf("retained interface object %T does not expose VBATypeName", object)
+	}
+	if got, want := typed.VBATypeName(), "ValidPropertyGetAssignmentTarget"; got != want {
 		t.Fatalf("failed Property Get assignment changed destination to %q, want %q", got, want)
 	}
 	// The factory remains callable after the rejected assignment, proving

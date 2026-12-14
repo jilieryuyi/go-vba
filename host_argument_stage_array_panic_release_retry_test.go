@@ -162,7 +162,7 @@ func TestDependentStageSnapshotReleasePanicPreservesDependencyAndRetries(t *test
 	if err != nil {
 		t.Fatalf("clone owned snapshot: %v", err)
 	}
-	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
+	baselineReleases := owner.releases
 
 	registry := interpreter.NewCleanupDependencyRegistry()
 	cloneRollback, err := registry.Register(hostCleanupOwnerClone)

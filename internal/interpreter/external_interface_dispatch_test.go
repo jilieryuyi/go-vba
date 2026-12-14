@@ -1,14 +1,14 @@
 package interpreter
 
 import (
-	"errors"
-	"strings"
-	"testing"
-	"time"
-
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"github.com/jilieryuyi/go-vba/internal/typelib"
+"errors"
+"fmt"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"github.com/jilieryuyi/go-vba/internal/typelib"
+"strings"
+"testing"
+"time"
 )
 
 type externalInterfaceDispatchHost struct {
@@ -438,17 +438,24 @@ func TestExternalInterfaceCloneLeaseSerializesConcurrentClose(t *testing.T) {
 		t.Fatal("first Close did not enter Host cleanup")
 	}
 	go func() { second <- lease.Close() }()
+	// A concurrent Close is rejected with the in-progress sentinel rather than
+	// blocking until the first Host cleanup finishes.
 	select {
 	case err := <-second:
-		t.Fatalf("concurrent Close returned before first cleanup completed: %v", err)
-	case <-time.After(25 * time.Millisecond):
+		if !errors.Is(err, runtime.ErrObjectReferenceReleaseInProgress) {
+			t.Fatalf("concurrent Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("concurrent Close did not return while first cleanup was blocked")
 	}
 	close(state.closeResume)
 	if err := <-first; err != nil {
 		t.Fatalf("first Close: %v", err)
 	}
-	if err := <-second; err != nil {
-		t.Fatalf("second Close: %v", err)
+	// The rejected attempt leaves the lease retryable; a completed close is
+	// simply idempotent.
+	if err := lease.Close(); err != nil {
+		t.Fatalf("Close after completed cleanup: %v", err)
 	}
 	if state.closes != 1 {
 		t.Fatalf("Host clone Close calls = %d, want exactly 1", state.closes)

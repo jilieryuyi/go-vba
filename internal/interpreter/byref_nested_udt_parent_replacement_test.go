@@ -39,10 +39,10 @@ func TestByRefNestedUDTFieldTracksIntermediateParentReplacement(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	leaf := func(value int64) runtime.Variant {
+	leaf := func(value int32) runtime.Variant {
 		return runtime.UserDefinedValueWithIdentity(
 			"LeafRecord", ctx.userTypeIdentity("LeafRecord"),
-			map[string]runtime.Variant{"Value": runtime.Long(value)},
+			map[string]runtime.Variant{"Value": runtime.Long(int32(value))},
 		)
 	}
 	container := runtime.UserDefinedValueWithIdentity(
@@ -65,6 +65,11 @@ func TestByRefNestedUDTFieldTracksIntermediateParentReplacement(t *testing.T) {
 		t.Fatalf("initialize replacement: %v", err)
 	}
 
+	// `source` is module-scoped, so the call must be evaluated with the module
+	// as the active scope rather than from the root context.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
 	got, err := ctx.Evaluate(parseExpressionForContext(
 		"AddToReplacedNestedField(source.Payload.Value, source.Payload.Value, ReplaceIntermediateUDTAndReturn())",
 	))

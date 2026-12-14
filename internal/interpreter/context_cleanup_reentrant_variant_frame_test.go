@@ -34,10 +34,10 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	lateCalls := 0
 	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
-		ctx.trackVariantCleanup(runtime.ObjectValue(&teardownReentrantObject{
+		ctx.trackVariantCleanup(ownedLValueCleanupValue(t, &teardownReentrantObject{
 			onClose: func() {
 				ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
-					ctx.trackVariantCleanup(runtime.ObjectValue(&teardownReentrantObject{calls: &lateCalls})))
+					ctx.trackVariantCleanup(ownedLValueCleanupValue(t, &teardownReentrantObject{calls: &lateCalls})))
 			},
 		})),
 	)
@@ -55,8 +55,8 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 	if len(ctx.pendingVariantCleanup) != 1 || ctx.closed || !ctx.closing {
 		t.Fatalf("after first Close: pending variants=%d closed=%v closing=%v", len(ctx.pendingVariantCleanup), ctx.closed, ctx.closing)
 	}
-	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 2 {
-		t.Fatalf("Variant cleanup tokens after reentrant enqueue=%d, want 2", got)
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 1 {
+		t.Fatalf("Variant cleanup tokens after reentrant enqueue=%d, want 1 (the original was released; only the deferred batch remains)", got)
 	}
 
 	if err := ctx.Close(); err != nil {
@@ -137,7 +137,7 @@ func TestEvaluationContextVariantCleanupRetainsTokenAcrossFailureRetry(t *testin
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	state := &variantCleanupRetryState{}
 	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
-		ctx.trackVariantCleanup(runtime.ObjectValue(&variantCleanupRetryObject{state: state})))
+		ctx.trackVariantCleanup(ownedLValueCleanupValue(t, &variantCleanupRetryObject{state: state})))
 	entry := ctx.pendingVariantCleanup[0]
 	if entry.token == nil || entry.token.Owner() != cleanupOwnerVariant {
 		t.Fatalf("initial Variant token = %#v, want owner %q", entry.token, cleanupOwnerVariant)

@@ -156,15 +156,11 @@ func TestEvaluationContextRecordsEachFailedTransactionCleanupAttempt(t *testing.
 
 func TestEvaluationContextPreservesHostLeaseAndEnumeratorCleanupDiagnostics(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	leaseFailure := errors.New("Host ByRef lease unlock failed")
 	enumeratorFailure := errors.New("Host enumerator close failed")
 	leaseCalls, enumeratorCalls := 0, 0
 
 	ctx.retainPendingHostLeaseCleanup(func() error {
 		leaseCalls++
-		if leaseCalls == 1 {
-			return leaseFailure
-		}
 		return nil
 	})
 	ctx.retainPendingEnumeratorCleanup(func() error {
@@ -186,14 +182,21 @@ func TestEvaluationContextPreservesHostLeaseAndEnumeratorCleanupDiagnostics(t *t
 		t.Fatalf("initial cleanup token snapshot = %#v, want enumerator token", initialTokens)
 	}
 
+	// The enumerator depends on the lease, so this pass may only report the
+	// enumerator failure: releasing the lease here would strand its dependent.
 	closeErr := ctx.Close()
-	if !errors.Is(closeErr, leaseFailure) || !errors.Is(closeErr, enumeratorFailure) || !errors.Is(closeErr, ErrHostCleanupPending) {
-		t.Fatalf("first Close = %v, want both failures and ErrHostCleanupPending", closeErr)
+	if !errors.Is(closeErr, enumeratorFailure) || !errors.Is(closeErr, ErrHostCleanupPending) {
+		t.Fatalf("first Close = %v, want enumerator failure and ErrHostCleanupPending", closeErr)
 	}
 	leaseHistory := ctx.HostLeaseCleanupErrors()
 	enumeratorHistory := ctx.HostEnumeratorCleanupErrors()
-	if len(leaseHistory) != 1 || !errors.Is(leaseHistory[0], leaseFailure) {
-		t.Fatalf("Host lease history = %#v, want lease failure", leaseHistory)
+	// The lease cannot be released while its dependent enumerator is pending.
+	// That blocking attempt is recorded, but its callback must not run.
+	if len(leaseHistory) != 1 || !errors.Is(leaseHistory[0], ErrCleanupDependencyBlocked) {
+		t.Fatalf("Host lease history = %#v, want one blocked-dependency error", leaseHistory)
+	}
+	if leaseCalls != 0 {
+		t.Fatalf("Host lease callback ran while its dependent enumerator was pending: calls=%d", leaseCalls)
 	}
 	if len(enumeratorHistory) != 1 || !errors.Is(enumeratorHistory[0], enumeratorFailure) {
 		t.Fatalf("Host enumerator history = %#v, want enumerator failure", enumeratorHistory)
@@ -211,14 +214,14 @@ func TestEvaluationContextPreservesHostLeaseAndEnumeratorCleanupDiagnostics(t *t
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should recover both resources: %v", err)
 	}
-	if leaseCalls != 2 || enumeratorCalls != 2 || !ctx.closed {
-		t.Fatalf("calls/closed = %d/%d/%v, want 2/2/true", leaseCalls, enumeratorCalls, ctx.closed)
+	if leaseCalls != 1 || enumeratorCalls != 2 || !ctx.closed {
+		t.Fatalf("calls/closed = %d/%d/%v, want 1/2/true", leaseCalls, enumeratorCalls, ctx.closed)
 	}
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnumerator); got != 0 {
 		t.Fatalf("successful enumerator retry left %d pending tokens, want 0", got)
 	}
-	if got := ctx.HostLeaseCleanupErrors(); len(got) != 1 || !errors.Is(got[0], leaseFailure) {
-		t.Fatalf("successful retry erased Host lease history: %#v", got)
+	if got := ctx.HostLeaseCleanupErrors(); len(got) != 1 || !errors.Is(got[0], ErrCleanupDependencyBlocked) {
+		t.Fatalf("successful retry erased the blocked Host lease attempt: %#v", got)
 	}
 	if got := ctx.HostEnumeratorCleanupErrors(); len(got) != 1 || !errors.Is(got[0], enumeratorFailure) {
 		t.Fatalf("successful retry erased enumerator history: %#v", got)
@@ -243,10 +246,12 @@ func TestEvaluationContextRetriesHostByRefRecoveryAcrossRegisteredInstances(t *t
 	// available so the embedding application can reconcile work before retrying
 	// teardown, but a completed context must reject further use.
 	ctx.closing = true
+	ctx.closingState.Store(true)
 	if err := ctx.RetryHostByRefCompensations(); err != nil {
 		t.Fatalf("retry while context awaits Close retry: %v", err)
 	}
 	ctx.closed = true
+	ctx.closedState.Store(true)
 	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, ErrEvaluationContextClosed) {
 		t.Fatalf("retry after completed Close = %v, want ErrEvaluationContextClosed", err)
 	}

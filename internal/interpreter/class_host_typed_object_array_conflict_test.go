@@ -144,7 +144,7 @@ func TestClassHostTypedObjectArrayConflictPreservesConcurrentHostReplacement(t *
 		if err != nil || object != externalObject {
 			t.Fatalf("Host element %d = %p, err=%v; want concurrent replacement %p", index, object, err, externalObject)
 		}
-		typed, ok := object.(runtime.ObjectTypeProvider)
+		typed, ok := object.(interface{ VBATypeIdentity() string })
 		if !ok || typed.VBATypeIdentity() != identity {
 			t.Fatalf("Host element %d lost project-qualified identity: %T, provider=%t", index, object, ok)
 		}

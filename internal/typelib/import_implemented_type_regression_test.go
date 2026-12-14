@@ -92,7 +92,7 @@ func TestImportLibraryNormalizesKnownCallingConventionCodes(t *testing.T) {
     }
     for _, tc := range cases {
         library, err := ImportLibrary(LibraryDescriptor{
-            Identity: Identity{GUID:"{CALLCONV}", Version:"1", LCID:"0"},
+            Identity: Identity{GUID:"{CALLCONV}", Version:"1", LCID:"0"}, Name:"CallConvLib",
             Types: []TypeDescriptor{{
                 Name:"IAutomation", Kind:KindInterface,
                 Members: []FunctionDescriptor{{
@@ -115,7 +115,7 @@ func TestImportLibraryNormalizesKnownCallingConventionCodes(t *testing.T) {
 
 func TestImportLibraryPreservesExplicitAndUnknownCallingConventionMetadata(t *testing.T) {
     library, err := ImportLibrary(LibraryDescriptor{
-        Identity: Identity{GUID:"{CALLCONV-OVERRIDE}", Version:"1", LCID:"0"},
+        Identity: Identity{GUID:"{CALLCONV-OVERRIDE}", Version:"1", LCID:"0"}, Name:"CallConvOverrideLib",
         Types: []TypeDescriptor{{
             Name:"IAutomation", Kind:KindInterface,
             Members: []FunctionDescriptor{

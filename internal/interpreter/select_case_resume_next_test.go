@@ -12,7 +12,7 @@ func TestSelectCaseFailureWithResumeNextSkipsWholeStatement(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectResumeNext",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "selectorCalls", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "afterSelect", Type: &ast.TypeReference{Name: "Long"}},

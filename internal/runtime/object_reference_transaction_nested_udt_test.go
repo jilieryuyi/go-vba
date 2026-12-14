@@ -40,7 +40,7 @@ func (owner *nestedUDTRollbackOwner) RetainObjectReference() (ObjectReferenceLea
 	return lease, nil
 }
 
-func TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOrder(t *testing.T) {
+func TestCloneOwnedObjectReferencesRollsBackDuplicateUDTFieldsInReverseAcquisitionOrder(t *testing.T) {
 	state := &nestedUDTRollbackState{closeCalls: make(map[int]int)}
 	owner := &nestedUDTRollbackOwner{state: state}
 

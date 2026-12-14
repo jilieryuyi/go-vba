@@ -693,7 +693,7 @@ func writeDispatchReference(reference DispatchReference, value Variant) (err err
 }
 
 func readDispatchReferenceSnapshot(reference DispatchReference) (value Variant, version uint64, supported bool, err error) {
-	if _, ok := reference.(DispatchReferenceSnapshot); ok {
+	if snapshotter, ok := reference.(DispatchReferenceSnapshot); ok {
 		completed := false
 		defer func() {
 			if !completed {
@@ -722,8 +722,8 @@ func currentDispatchReferenceRevision(reference DispatchReference) (version uint
 		version, _, err = dispatchReferenceVersion(reference)
 		return version, err
 	}
-	if snapshotter, ok := reference.(DispatchReferenceSnapshot); ok {
-		_, version, snapshotErr := readDispatchReferenceSnapshot(reference)
+	if _, ok := reference.(DispatchReferenceSnapshot); ok {
+		_, version, _, snapshotErr := readDispatchReferenceSnapshot(reference)
 		return version, snapshotErr
 	}
 	return 0, errors.New("reference advertised a revision but cannot read its current revision")

@@ -50,6 +50,18 @@ func (o *activationAggregateCleanupObject) Close() error {
 	return nil
 }
 
+// ownedActivationAggregateValue builds a Variant that actually owns its object
+// reference. CloseOwnedObjectReferences only releases owned references, so a
+// bare ObjectValue would never reach the fixture's Close callback.
+func ownedActivationAggregateValue(t *testing.T, state *activationAggregateCleanupState) runtime.Variant {
+	t.Helper()
+	value, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&activationAggregateCleanupObject{state: state}))
+	if err != nil {
+		t.Fatalf("clone owned activation aggregate reference: %v", err)
+	}
+	return value
+}
+
 func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 
@@ -122,7 +134,7 @@ func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testin
 func TestProcedureFrameCleanupFallsBackWhenTokenRegistryIsExhausted(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 
 	state := &activationAggregateCleanupState{}
 	frame := NewEnvironment()
@@ -248,10 +260,10 @@ func TestProcedureFrameCleanupDeduplicatesReentrantHandoffDuringClose(t *testing
 func TestVariantCleanupFallsBackAndRetriesWhenTokenRegistryIsExhausted(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 
 	state := &activationAggregateCleanupState{}
-	value := runtime.ObjectValue(&activationAggregateCleanupObject{state: state})
+	value := ownedActivationAggregateValue(t, state)
 	entry := ctx.trackVariantCleanup(value)
 	if entry.token != nil {
 		t.Fatal("variant cleanup unexpectedly received a token from an exhausted registry")
@@ -288,12 +300,12 @@ func TestVariantCleanupFallsBackAndRetriesWhenTokenRegistryIsExhausted(t *testin
 func TestLValueCleanupBlocksEnvironmentReleaseWithoutToken(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 
 	root := NewEnvironment()
 	ctx.Variables = root
 	state := &activationAggregateCleanupState{}
-	entry := ctx.trackLValueCleanup(runtime.ObjectValue(&activationAggregateCleanupObject{state: state}))
+	entry := ctx.trackLValueCleanup(ownedActivationAggregateValue(t, state))
 	if entry.token != nil {
 		t.Fatal("LValue cleanup unexpectedly received a token from an exhausted registry")
 	}

@@ -94,9 +94,9 @@ func TestIndexedPropertyLetNamedResumeRetriesFailedSetterStatement(t *testing.T)
 	if got, valueErr := stored.Int64(); valueErr != nil || got != 11 {
 		t.Errorf("stored Property Let value = %v, %v; want 11", stored, valueErr)
 	}
-	assertErrMetadata(t, ctx, 751, "retry indexed Property Let", "property.let.retry")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 751, "retry indexed Property Let")
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
+	if ctx.resumeState.handlerActive {
 		t.Fatal("named handler state leaked after Resume retry")
 	}
 }

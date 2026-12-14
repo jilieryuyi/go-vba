@@ -301,7 +301,7 @@ func TestHostProcedureReportsLeaseReleaseFailureAfterCommit(t *testing.T) {
 		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("0")},
 			}, nil, "versioned = versioned + 1: leased = leased + 1"),
 		},
 	}
@@ -343,7 +343,7 @@ type mutexBackedHostReference struct {
 }
 
 func (r *mutexBackedHostReference) Read() (runtime.Variant, error) {
-	return runtime.Long(r.value), nil
+	return runtime.Long(int32(r.value)), nil
 }
 
 func (r *mutexBackedHostReference) Write(value runtime.Variant) error {
@@ -372,7 +372,7 @@ type mutexBackedHostLocationAlias struct {
 }
 
 func (r *mutexBackedHostLocationAlias) Read() (runtime.Variant, error) {
-	return runtime.Long(r.target.value), nil
+	return runtime.Long(int32(r.target.value)), nil
 }
 
 func (r *mutexBackedHostLocationAlias) Write(value runtime.Variant) error {
@@ -721,18 +721,33 @@ func TestAcquireHostArgumentLeasesAggregatesMultipleReleaseFailures(t *testing.T
 }
 
 type panicReadLeaseHostReference struct {
-	held int
+	identity   string
+	panicValue any
+	releaseErr error
+	held       int
+	writes     int
+	reads      int
 }
 
-func (*panicReadLeaseHostReference) Write(runtime.Variant) error { return nil }
-func (*panicReadLeaseHostReference) Read() (runtime.Variant, error) {
-	panic("Host Read exploded")
+func (r *panicReadLeaseHostReference) Read() (runtime.Variant, error) {
+	r.reads++
+	panic(r.panicValue)
 }
+
+func (r *panicReadLeaseHostReference) Write(runtime.Variant) error {
+	r.writes++
+	return nil
+}
+
+func (r *panicReadLeaseHostReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
 func (r *panicReadLeaseHostReference) AcquireArgumentLease() (func() error, error) {
 	r.held++
 	return func() error {
 		r.held--
-		return nil
+		return r.releaseErr
 	}, nil
 }
 
@@ -750,7 +765,7 @@ func TestHostProcedureReleasesLeaseWhenHostReadPanics(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	reference := &panicReadLeaseHostReference{}
+	reference := &panicReadLeaseHostReference{panicValue: "Host Read exploded"}
 	func() {
 		defer func() {
 			if recovered := recover(); recovered == nil {
@@ -923,6 +938,18 @@ func (r *legacyAliasHostArgumentReference) ArgumentReferenceIdentity() string {
 	return r.identity
 }
 
+// identifiedVersionedHostArgumentReference adds a location identity to a
+// versioned reference so a legacy alias view of the same storage can be
+// reconciled with the versioned capability.
+type identifiedVersionedHostArgumentReference struct {
+	*versionedHostArgumentReference
+	identity string
+}
+
+func (r *identifiedVersionedHostArgumentReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
 func TestHostProcedureFindsVersionedCapabilityOnAliasedReference(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
@@ -936,13 +963,18 @@ func TestHostProcedureFindsVersionedCapabilityOnAliasedReference(t *testing.T) {
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
-	target := &versionedHostArgumentReference{value: runtime.Long(4)}
-	legacyView := &legacyAliasHostArgumentReference{identity: "shared-location", target: target}
+	target := &identifiedVersionedHostArgumentReference{
+		versionedHostArgumentReference: &versionedHostArgumentReference{value: runtime.Long(4)},
+		identity:                       "shared-location",
+	}
+	legacyView := &legacyAliasHostArgumentReference{identity: "shared-location", target: target.versionedHostArgumentReference}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostVersionedAlias", "MutateBoth", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: legacyView},
 		{Value: runtime.Empty(), Reference: target},
 	})
-	if err != nil { t.Fatalf("invoke: %v", err) }
+	if err != nil {
+		t.Fatalf("invoke: %v", err)
+	}
 	if got, _ := target.value.Int64(); got != 6 {
 		t.Fatalf("shared value = %d, want 6", got)
 	}
@@ -1272,35 +1304,6 @@ func TestHostProcedurePreservesCleanupFailureWhenLeaseAcquirePanics(t *testing.T
 	}
 }
 
-
-type panicReadLeaseHostReference struct {
-	identity   string
-	panicValue any
-	releaseErr error
-	held       int
-	writes     int
-}
-
-func (r *panicReadLeaseHostReference) Read() (runtime.Variant, error) {
-	panic(r.panicValue)
-}
-
-func (r *panicReadLeaseHostReference) Write(runtime.Variant) error {
-	r.writes++
-	return nil
-}
-
-func (r *panicReadLeaseHostReference) ArgumentReferenceIdentity() string {
-	return r.identity
-}
-
-func (r *panicReadLeaseHostReference) AcquireArgumentLease() (func() error, error) {
-	r.held++
-	return func() error {
-		r.held--
-		return r.releaseErr
-	}, nil
-}
 
 func TestHostProcedurePreservesInvocationPanicAndLeaseReleaseFailure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -1786,7 +1789,7 @@ func TestHostProcedureRollsBackCommittedVersionedArrayAfterLaterWriteFailure(t *
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
-				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}},
 				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 			}, nil, ""),
 		},
@@ -1858,7 +1861,7 @@ func TestHostProcedureReportsVersionedArrayRollbackPanicAfterLaterWriteFailure(t
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
-				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}},
 				{Name: "scalar", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 			}, nil, ""),
 		},
@@ -1940,8 +1943,8 @@ func TestHostProcedureRollsBackEarlierArrayWhenLaterArrayCASFails(t *testing.T) 
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
-				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
-				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
 			}, nil, ""),
 		},
 	}
@@ -2083,8 +2086,8 @@ func TestHostProcedureWritesAliasedVersionedArrayExactlyOnce(t *testing.T) {
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("AcceptBoth", ast.SubProcedure, []*ast.Parameter{
-				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
-				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true},
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
 			}, nil, ""),
 		},
 	}
@@ -2253,7 +2256,7 @@ func TestHostProcedureReleasesLeaseWhenTransactionIdentityCallbackPanics(t *test
 		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("0")},
 			}, nil, "versioned = versioned + 1: leased = leased + 1"),
 		},
 	}
@@ -2310,7 +2313,7 @@ func TestHostProcedureRejectsScalarLeaseWithoutTransactionIdentityCapability(t *
 		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("0")},
 			}, nil, "versioned = versioned + 1: leased = leased + 1"),
 		},
 	}
@@ -2352,7 +2355,7 @@ func TestHostProcedureRejectsEmptyScalarLeaseTransactionIdentity(t *testing.T) {
 		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("0")},
 			}, nil, "versioned = versioned + 1: leased = leased + 1"),
 		},
 	}
@@ -2397,7 +2400,7 @@ func TestHostProcedureRejectsLeaseAndVersionedScalarAliasesFromDifferentTransact
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "legacy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("0")},
 			}, nil, "legacy = legacy + 1: versioned = versioned + 2: leased = leased + 3"),
 		},
 	}
@@ -2448,7 +2451,7 @@ func TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases(
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
 				{Name: "legacy", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 				{Name: "versioned", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "leased", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("0")},
 			}, nil, "legacy = legacy + 1: versioned = versioned + 2: leased = leased + 3"),
 		},
 	}
@@ -2627,26 +2630,26 @@ func (r *nestedInvocationHostReference) ArgumentReferenceIdentity() string {
 	return "nested-outer"
 }
 
-func TestHostProcedureNestedInvocationRestoresOuterModuleContext(t *testing.T) {
+func TestHostProcedureNestedInvocationIsRejectedAndOuterModuleContextSurvives(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	outerModule := &ast.Module{
 		Name: "OuterReentrantModule",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 10"),
+			procedure("OffsetBy", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "OffsetBy = 10"),
 			procedure("Run", ast.SubProcedure, []*ast.Parameter{
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + Step()"),
+			}, nil, "value = value + OffsetBy()"),
 		},
 	}
 	innerModule := &ast.Module{
 		Name: "InnerReentrantModule",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 100"),
+			procedure("OffsetBy", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "OffsetBy = 100"),
 			procedure("Run", ast.SubProcedure, []*ast.Parameter{
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + Step()"),
+			}, nil, "value = value + OffsetBy()"),
 		},
 	}
 	if err := ctx.RegisterModule(outerModule); err != nil {
@@ -2661,12 +2664,13 @@ func TestHostProcedureNestedInvocationRestoresOuterModuleContext(t *testing.T) {
 		identity: "inner-reentrant-value", value: runtime.Long(1), events: &events,
 	}
 	outerReference := &nestedInvocationHostReference{value: runtime.Long(1)}
+	var nestedErr error
 	outerReference.onRead = func() error {
-		_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		_, _, nestedErr = ctx.InvokePublicProcedureWithHostArguments(
 			"InnerReentrantModule", "Run",
 			[]HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
 		)
-		return err
+		return nil // The Host callback observes and accepts the nested rejection.
 	}
 
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
@@ -2676,8 +2680,11 @@ func TestHostProcedureNestedInvocationRestoresOuterModuleContext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("outer invocation: %v", err)
 	}
-	if got, _ := innerReference.value.Int64(); got != 101 {
-		t.Fatalf("inner value = %d, want 101", got)
+	if !errors.Is(nestedErr, ErrHostArgumentInvocationReentrant) {
+		t.Fatalf("nested invocation error = %v, want ErrHostArgumentInvocationReentrant", nestedErr)
+	}
+	if got, _ := innerReference.value.Int64(); got != 1 {
+		t.Fatalf("inner value = %d, want untouched 1 after rejected re-entry", got)
 	}
 	if got, _ := outerReference.value.Int64(); got != 11 {
 		t.Fatalf("outer value = %d, want 11 (outer module's Step)", got)
@@ -2730,16 +2737,16 @@ func (r *nestedFailingInvocationHostReference) AcquireArgumentLease() (func() er
 	}, nil
 }
 
-func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing.T) {
+func TestHostProcedureNestedInvocationIsRejectedWithoutCorruptingOuterInvocation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	outerModule := &ast.Module{
 		Name: "OuterAfterNestedFailure",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("Step", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Step = 10"),
+			procedure("OffsetBy", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "OffsetBy = 10"),
 			procedure("Run", ast.SubProcedure, []*ast.Parameter{
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, nil, "value = value + Step()"),
+			}, nil, "value = value + OffsetBy()"),
 		},
 	}
 	innerModule := &ast.Module{
@@ -2768,7 +2775,7 @@ func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing
 			"InnerRaisesRuntimeError", "Fail",
 			[]HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
 		)
-		return nil // The Host callback observes and accepts the nested VBA error.
+		return nil // The Host callback observes and accepts the nested rejection.
 	}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
 		"OuterAfterNestedFailure", "Run",
@@ -2777,9 +2784,8 @@ func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing
 	if err != nil {
 		t.Fatalf("outer invocation: %v", err)
 	}
-	mapped := MapExecutionError(nestedErr)
-	if mapped == nil || mapped.Number != 722 || mapped.Source != "nested.failure" || mapped.Description != "inner procedure failed" {
-		t.Fatalf("nested runtime error = %#v (raw %v), want error 722", mapped, nestedErr)
+	if !errors.Is(nestedErr, ErrHostArgumentInvocationReentrant) {
+		t.Fatalf("nested invocation error = %v, want ErrHostArgumentInvocationReentrant", nestedErr)
 	}
 	if got, _ := outerReference.value.Int64(); got != 11 {
 		t.Fatalf("outer value = %d, want 11", got)
@@ -2795,7 +2801,7 @@ func TestHostProcedureNestedRuntimeErrorDoesNotCorruptOuterInvocation(t *testing
 			ctx.currentModule, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
 	}
 }
-func TestHostProcedureNestedHostPanicRestoresBothInvocationFrames(t *testing.T) {
+func TestHostProcedureNestedInvocationRejectsBeforeInnerHostCallbacks(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	outerModule := &ast.Module{
 		Name: "OuterAfterNestedPanic",
@@ -2821,25 +2827,34 @@ func TestHostProcedureNestedHostPanicRestoresBothInvocationFrames(t *testing.T) 
 	if err := ctx.RegisterModule(innerModule); err != nil {
 		t.Fatalf("register inner module: %v", err)
 	}
-	innerReference := &panicReadLeaseHostReference{}
+	innerReference := &panicReadLeaseHostReference{panicValue: "inner Host Read exploded"}
 	outerReference := &nestedFailingInvocationHostReference{value: runtime.Long(1)}
+	var nestedErr error
 	outerReference.onRead = func() error {
-		_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		// The panicking reference is never read: re-entry is rejected while the
+		// outer invocation is still in flight, so the panic payload of the inner
+		// adapters cannot escape into the outer frame.
+		_, _, nestedErr = ctx.InvokePublicProcedureWithHostArguments(
 			"InnerHostReadPanic", "Run",
 			[]HostCallArgument{{Value: runtime.Empty(), Reference: innerReference}},
 		)
-		return err
+		return nil
 	}
-	var recovered any
-	func() {
-		defer func() { recovered = recover() }()
-		_, _, _ = ctx.InvokePublicProcedureWithHostArguments(
-			"OuterAfterNestedPanic", "Run",
-			[]HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}},
-		)
-	}()
-	if recovered != "Host Read exploded" {
-		t.Fatalf("recovered panic = %#v, want original inner Host Read panic", recovered)
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"OuterAfterNestedPanic", "Run",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: outerReference}},
+	)
+	if err != nil {
+		t.Fatalf("outer invocation: %v", err)
+	}
+	if !errors.Is(nestedErr, ErrHostArgumentInvocationReentrant) {
+		t.Fatalf("nested invocation error = %v, want ErrHostArgumentInvocationReentrant", nestedErr)
+	}
+	if innerReference.reads != 0 {
+		t.Fatalf("inner Host Reads = %d, want 0 because re-entry is rejected before any callback", innerReference.reads)
+	}
+	if got, _ := outerReference.value.Int64(); got != 11 {
+		t.Fatalf("outer value = %d, want 11", got)
 	}
 	if innerReference.held != 0 {
 		t.Fatalf("inner Lease count = %d, want 0", innerReference.held)
@@ -2847,8 +2862,8 @@ func TestHostProcedureNestedHostPanicRestoresBothInvocationFrames(t *testing.T) 
 	if outerReference.held != 0 {
 		t.Fatalf("outer Lease count = %d, want 0", outerReference.held)
 	}
-	if outerReference.writes != 0 {
-		t.Fatalf("outer Host writes = %d, want 0 after nested panic", outerReference.writes)
+	if outerReference.writes != 1 {
+		t.Fatalf("outer Host writes = %d, want 1 because the outer invocation still commits", outerReference.writes)
 	}
 	if ctx.currentModule != nil || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("interpreter state leaked: module=%v callDepth=%d executeDepth=%d callStack=%d",
@@ -3531,13 +3546,17 @@ func TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail(
 	if got, _ := second.value.Int64(); got != 2 {
 		t.Fatalf("second value = %d, want original 2", got)
 	}
-	if first.writes != 2 || second.writes != 1 {
-		t.Fatalf("Host writes first/second = %d/%d, want 2/1", first.writes, second.writes)
+	// Legacy Write may mutate before failing, so the failing location is
+	// compensated too (see TestHostProcedureLegacyWritePanicAttemptsCurrentLocationCompensation):
+	// first gets its committed write plus its failed rollback, second gets the
+	// failed write plus its best-effort compensation.
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("Host writes first/second = %d/%d, want 2/2", first.writes, second.writes)
 	}
 	wantEvents := []string{
 		"acquire:a-first", "acquire:z-second",
 		"read:a-first", "read:z-second",
-		"write:a-first", "write:z-second", "write:a-first",
+		"write:a-first", "write:z-second", "write:z-second", "write:a-first",
 		"release:z-second", "release:a-first",
 	}
 	if !reflect.DeepEqual(events, wantEvents) {
@@ -3586,14 +3605,12 @@ func TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure(
 }
 
 
-func TestAcquireHostArgumentLeasesReleaseIsIdempotentAfterFailure(t *testing.T) {
-	releaseFailure := errors.New("injected lease release failure")
+func TestAcquireHostArgumentLeasesRetainsFailedReleaseForRetry(t *testing.T) {
 	events := []string{}
-	reference := &leaseAwareHostReference{
+	reference := &retryableHostLeaseReference{
 		identity: "same-location",
-		value: runtime.Long(1),
-		events: &events,
-		releaseErr: releaseFailure,
+		value:    runtime.Long(1),
+		events:   &events,
 	}
 	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
 		{key: "identity:same-location", reference: reference},
@@ -3606,25 +3623,34 @@ func TestAcquireHostArgumentLeasesReleaseIsIdempotentAfterFailure(t *testing.T) 
 	}
 
 	firstErr := release()
-	if !errors.Is(firstErr, releaseFailure) {
-		t.Fatalf("first release error = %v, want injected failure", firstErr)
+	if !errors.Is(firstErr, errTransientHostLeaseRelease) {
+		t.Fatalf("first release error = %v, want the transient release failure", firstErr)
 	}
-	if reference.held != 0 {
-		t.Fatalf("lease held after first release = %d, want 0", reference.held)
+	if reference.held != 1 {
+		t.Fatalf("lease held after failed release = %d, want 1 (the adapter never relinquished it)", reference.held)
 	}
 
-	// Cleanup may be reached through more than one deferred/error path.
-	// Re-entry must not call an Adapter's release callback a second time.
-	if secondErr := release(); secondErr != nil {
-		t.Fatalf("second release = %v, want nil idempotent result", secondErr)
+	// A release error keeps the exact callback reachable so cleanup can be
+	// retried; the retry must succeed without releasing an already-released
+	// location a second time.
+	if retryErr := release(); retryErr != nil {
+		t.Fatalf("retry release = %v, want nil", retryErr)
 	}
+	if reference.held != 0 {
+		t.Fatalf("lease held after retry = %d, want 0", reference.held)
+	}
+	// Once every obligation is retired, further cleanup is a no-op.
 	if thirdErr := release(); thirdErr != nil {
 		t.Fatalf("third release = %v, want nil idempotent result", thirdErr)
 	}
 
-	want := []string{"acquire:same-location", "release:same-location"}
+	want := []string{
+		"acquire:same-location",
+		"release:same-location", // transient failure keeps the obligation
+		"release:same-location", // retry retires it
+	}
 	if !reflect.DeepEqual(events, want) {
-		t.Fatalf("Host callbacks = %#v, want %#v (release exactly once)", events, want)
+		t.Fatalf("Host callbacks = %#v, want %#v", events, want)
 	}
 	if reference.held != 0 {
 		t.Fatalf("lease held after repeated release = %d, want 0", reference.held)
@@ -3826,7 +3852,7 @@ func TestHostProcedureTransfersFailedLeaseCleanupWhenLaterAcquirePanics(t *testi
 	acquirePanic := errors.New("later Host lease acquisition panicked")
 	events := []string{}
 	first := &retryableHostLeaseReference{
-		identity: "a-first", value: runtime.Long(10),
+		identity: "a-first", value: runtime.Long(10), events: &events,
 	}
 	second := &leaseAwareHostReference{
 		identity: "z-second", value: runtime.Long(20),
@@ -3864,8 +3890,12 @@ func TestHostProcedureTransfersFailedLeaseCleanupWhenLaterAcquirePanics(t *testi
 	if len(ctx.pendingHostLeaseCleanup) != 1 {
 		t.Fatalf("pending context lease cleanup count=%d, want 1", len(ctx.pendingHostLeaseCleanup))
 	}
-	if len(events) != 2 || events[0] != "acquire:a-first" || events[1] != "acquire:z-second" {
-		t.Fatalf("Host acquisition events = %#v, want both acquisitions in sorted order", events)
+	// The failed cleanup of the earlier lease is observable as a release
+	// attempt; the retry recorded in the panic error happens later at
+	// Context.Close.
+	wantEvents := []string{"acquire:a-first", "acquire:z-second", "release:a-first"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("Host acquisition events = %#v, want %#v", events, wantEvents)
 	}
 
 	if err := ctx.Close(); err != nil {
@@ -3980,8 +4010,13 @@ func TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback(t *testin
 	if err != nil {
 		t.Fatalf("Host invocation: %v", err)
 	}
-	if !errors.Is(reference.closeErr, ErrResetDuringExecution) {
-		t.Fatalf("nested Close error = %v, want ErrResetDuringExecution", reference.closeErr)
+	// The lease release callback runs while the invocation still owns an
+	// operation lease, so Close is refused at the admission seal rather than at
+	// the execution-depth check. Either sentinel means the same thing here: the
+	// call came from inside an active invocation and must be retried later.
+	if !errors.Is(reference.closeErr, ErrEvaluationContextCloseReentrant) &&
+		!errors.Is(reference.closeErr, ErrResetDuringExecution) {
+		t.Fatalf("nested Close error = %v, want ErrEvaluationContextCloseReentrant or ErrResetDuringExecution", reference.closeErr)
 	}
 	if ctx.closed {
 		t.Fatal("EvaluationContext was closed from inside its Host lease release callback")

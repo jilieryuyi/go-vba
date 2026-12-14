@@ -193,7 +193,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if vbaFileInfoIsDir(info) {
 				attributes |= 16 // vbDirectory
 			}
-			return runtime.Long(attributes), nil
+			return runtime.Long(int32(attributes)), nil
 		},
 		"SetAttr": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("SetAttr", args, 2, 2); err != nil {

@@ -70,7 +70,7 @@ func TestSelectCaseResumeRetriesSelectorUntilHandlerRepairsState(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after repeated Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

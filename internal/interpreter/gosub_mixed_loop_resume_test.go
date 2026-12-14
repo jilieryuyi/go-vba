@@ -75,7 +75,7 @@ func TestResumeRetryInsideGoSubNestedInMixedLoopsPreservesBothLoops(t *testing.T
 		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after mixed-loop retries")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -149,7 +149,7 @@ func TestResumeNextInsideGoSubNestedInMixedLoopsPreservesBothLoops(t *testing.T)
 		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after Resume Next in mixed loops")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

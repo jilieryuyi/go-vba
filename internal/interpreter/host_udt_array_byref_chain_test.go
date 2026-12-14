@@ -240,7 +240,7 @@ func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	leafType := &ast.TypeReference{Name: "LeafRecord"}
-	itemType := &ast.TypeReference{Name: "ItemRecord"}
+
 	module := &ast.Module{
 		Name: "IndexedExternalPropertyUDTByRefChain",
 		Kind: ast.StandardModule,
@@ -337,7 +337,7 @@ func TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext(t *testing.
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	leafType := &ast.TypeReference{Name: "LeafRecord"}
-	itemType := &ast.TypeReference{Name: "ItemRecord"}
+
 	module := &ast.Module{
 		Name: "IndexedExternalPropertyUDTByRefPutFailure",
 		Kind: ast.StandardModule,

@@ -3,6 +3,7 @@ package runtime
 import (
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 func TestLikeLiteralClosingBracketInCharacterClass(t *testing.T) {
@@ -93,7 +94,7 @@ func TestLikeIterativeMatcherMatchesReferenceExhaustively(t *testing.T) {
 					want := referenceMatchLikeUTF16(value, prefix, mode)
 					got := matchLikeUTF16(value, prefix, mode)
 					if got != want {
-						t.Fatalf("value=%q tokens=%#v mode=%d: got %v, want %v", string(value), prefix, mode, got, want)
+						t.Fatalf("value=%q tokens=%#v mode=%d: got %v, want %v", string(utf16.Decode(value)), prefix, mode, got, want)
 					}
 				}
 			}

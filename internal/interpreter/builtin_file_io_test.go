@@ -593,17 +593,6 @@ func TestVBAFileModeErrorsMapToBadFileMode(t *testing.T) {
 
 
 
-type shortWriteVBAStream struct {
-	VBAFileStream
-}
-
-func (s *shortWriteVBAStream) Write(data []byte) (int, error) {
-	if len(data) == 0 {
-		return 0, nil
-	}
-	return len(data) - 1, nil
-}
-
 type shortWriteFileSystem struct {
 	*memoryIOFileSystem
 }
@@ -615,7 +604,6 @@ func (fs *shortWriteFileSystem) OpenFile(path string, mode VBAFileMode, access V
 	}
 	return &shortWriteVBAStream{VBAFileStream: stream}, nil
 }
-
 func TestVBAFileShortWritesMapToDiskFull(t *testing.T) {
 	ctx, base := newFileIOContext()
 	ctx.SetFileSystem(&shortWriteFileSystem{memoryIOFileSystem: base})

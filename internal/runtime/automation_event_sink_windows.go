@@ -33,6 +33,10 @@ const (
 	nativeCOMEOutOfMemory = uintptr(0x8007000E)
 )
 
+// nativeEventScode reinterprets a COM error constant as the signed 32-bit
+// value stored in EXCEPINFO.SCODE.
+func nativeEventScode(code uintptr) int32 { return int32(uint32(code)) }
+
 var (
 	nativeEventKernel32 = syscall.NewLazyDLL("kernel32.dll")
 	nativeEventVirtualAlloc = nativeEventKernel32.NewProc("VirtualAlloc")
@@ -104,18 +108,26 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 		return nil, fmt.Errorf("event DISPID %d has %d named DISPIDs for %d arguments", call.DISPID, len(call.NamedArgumentDispIDs), len(call.Arguments))
 	}
 	// ITypeInfo::GetIDsOfNames assigns parameter DISPIDs by formal
-	// argument ordinal: first parameter is 0, second is 1, and so on. Reject
-	// ambiguous metadata before resolving any caller-supplied named arguments.
+	// argument ordinal: first parameter is 0, second is 1, and so on. Metadata
+	// that leaves DISPIDs at the zero value is therefore still unambiguous for
+	// positional mapping; a duplicate only becomes a problem when a caller
+	// supplies that DISPID as a named argument.
 	parameterIndexes := make(map[int32]int, len(parameters))
+	ambiguous := make(map[int32]struct{}, len(parameters))
 	for index, parameter := range parameters {
 		if previous, exists := parameterIndexes[parameter.DISPID]; exists {
-			return nil, fmt.Errorf("event DISPID %d metadata assigns parameter DISPID %d to both %q (index %d) and %q (index %d)", call.DISPID, parameter.DISPID, parameters[previous].Name, previous, parameter.Name, index)
+			ambiguous[parameter.DISPID] = struct{}{}
+			_ = previous
+			continue
 		}
 		parameterIndexes[parameter.DISPID] = index
 	}
 	assigned := make([]int, len(parameters))
 	for i := range assigned { assigned[i] = -1 }
 	for argumentIndex, dispid := range call.NamedArgumentDispIDs {
+		if _, exists := ambiguous[dispid]; exists {
+			return nil, fmt.Errorf("event DISPID %d metadata assigns parameter DISPID %d to more than one parameter, so it cannot be used as a named argument", call.DISPID, dispid)
+		}
 		parameterIndex := -1
 		for i := range parameters {
 			if parameters[i].DISPID == dispid { parameterIndex = i; break }
@@ -151,7 +163,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 			// Normalize it to VBA's Missing sentinel just like a trailing
 			// argument omitted from DISPPARAMS entirely.
 			if argument.VARTYPE == AutomationVTError &&
-				int32(binary.LittleEndian.Uint32(argument.Scalar[:4])) == int32(uint32(nativeCOMDispEParamNotFound)) {
+				int32(binary.LittleEndian.Uint32(argument.Scalar[:4])) == nativeEventScode(nativeCOMDispEParamNotFound) {
 				if !metadata.Optional {
 					return nil, fmt.Errorf("event DISPID %d marked required parameter %q as missing", call.DISPID, metadata.Name)
 				}
@@ -175,7 +187,14 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 			}
 			if metadata.Direction == "" && argument.ByReference { direction = "inout" }
 			argumentValue := argument.Value
-			if !argument.ByReference { argumentValue = argument.Value.Clone() }
+			if !argument.ByReference {
+				// A by-value event argument must own its object references:
+				// the callback snapshot borrows them from the native VARIANTARG,
+				// which becomes invalid as soon as Invoke returns.
+				owned, err := CloneOwnedObjectReferences(argument.Value)
+				if err != nil { return nil, fmt.Errorf("event DISPID %d by-value argument %q: %w", call.DISPID, metadata.Name, err) }
+				argumentValue = owned
+			}
 			result[i] = AutomationEventArgument{
 				Name: metadata.Name,
 				Value: argumentValue,
@@ -678,6 +697,13 @@ type nativeAutomationEventByRefReference struct {
 	apartment *NativeAutomationSTA
 }
 
+// nativeEventVARIANTUnion returns the 16-byte union area of the VARIANT cell at
+// pointer. The union starts at offset 8 because the leading 8 bytes hold vt,
+// wReserved1-3 and a 4-byte padding slot in the Windows/amd64 VARIANT layout.
+func nativeEventVARIANTUnion(pointer uintptr) []byte {
+	return unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 24)[8:]
+}
+
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
 	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
 	switch base {
@@ -770,9 +796,12 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if err != nil { return Variant{}, err }
 		return AutomationValueToVariant(array)
 	case AutomationVTVariant:
+		// reference.pointer names a complete VARIANT, so the union starts at
+		// offset 8 (after vt/reserved) rather than at the pointer itself.
 		payloadType := AutomationVARTYPE(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)))
+		union := nativeEventVARIANTUnion(reference.pointer)
 		if payloadType == (AutomationVTArray | AutomationVTVariant) {
-			arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+			arrayPointer := uintptr(binary.LittleEndian.Uint64(union[:8]))
 			scope := &AutomationResourceScope{}
 			reference.retainScope(scope)
 			array, err := automationValueFromNativeSafeArray(arrayPointer, scope)
@@ -780,7 +809,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 			return AutomationValueToVariant(array)
 		}
 		if payloadType == AutomationVTDispatch || payloadType == AutomationVTUnknown {
-			interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+			interfacePointer := uintptr(binary.LittleEndian.Uint64(union[:8]))
 			if interfacePointer == 0 { return Nothing(), nil }
 			scope := &AutomationResourceScope{}
 			reference.retainScope(scope)
@@ -885,7 +914,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		if current != 0 {
 			var releaseErr error
 			releaseErr = runNativeAutomationCallback("release previous event ByRef interface", func() error {
-				if reference.base == AutomationVTDispatch { return releaseNativeAutomationDispatchCall(current) }
+				if reference.base == AutomationVTDispatch { return releaseNativeAutomationByRefDispatchCall(current) }
 				return releaseNativeAutomationByRefUnknownCall(current)
 			})
 			if releaseErr != nil {
@@ -1167,7 +1196,7 @@ func nativeEventSetExceptionInfo(pointer uintptr, description string) {
 	if pointer == 0 { return }
 	defer func() { _ = recover() }()
 	info := (*nativeEventEXCEPINFO)(unsafe.Pointer(pointer))
-	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEFail))}
+	*info = nativeEventEXCEPINFO{Scode: nativeEventScode(nativeCOMEFail)}
 	if description == "" { description = "GoVBA event handler failed" }
 	units := utf16.Encode([]rune(description))
 	if len(units) == 0 { return }
@@ -1199,7 +1228,7 @@ func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr ui
 		return nativeCOMEInvalidArg
 	}
 	info := (*nativeEventEXCEPINFO)(unsafe.Pointer(pointer))
-	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEFail))}
+	*info = nativeEventEXCEPINFO{Scode: nativeEventScode(nativeCOMEFail)}
 	if err == nil {
 		return nativeCOMSOK
 	}
@@ -1221,6 +1250,13 @@ func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr ui
 		} else if automationError.Info.InvokeHRESULT != 0 {
 			info.Scode = automationError.Info.InvokeHRESULT
 		}
+		// The captured EXCEPINFO payload is authoritative when re-exporting
+		// EXCEPINFO: it holds the server's own strings and help context, which
+		// error mapping may have replaced with VBA-facing text.
+		if automationError.Info.Description != "" { description = automationError.Info.Description }
+		if automationError.Info.Source != "" { source = automationError.Info.Source }
+		if automationError.Info.HelpFile != "" { helpFile = automationError.Info.HelpFile }
+		if automationError.Info.HelpContext != 0 { helpContext = automationError.Info.HelpContext }
 	}
 	info.HelpContext = helpContext
 
@@ -1242,7 +1278,7 @@ func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr ui
 
 allocationFailed:
 	for _, bstr := range allocated { nativeEventFreeBSTRForException(bstr) }
-	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEOutOfMemory))}
+	*info = nativeEventEXCEPINFO{Scode: nativeEventScode(nativeCOMEOutOfMemory)}
 	return nativeCOMEOutOfMemory
 }
 
@@ -1355,7 +1391,12 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 		}
 	}
 	if err := state.handler(call); err != nil {
-		if exceptionHR := nativeEventSetExceptionInfoFromError(exception, err); exceptionHR != nativeCOMSOK { return exceptionHR }
+		// EXCEPINFO is optional output: COM permits a NULL pExcepInfo when
+		// the caller does not want exception details. Only a genuine fill
+		// failure may replace the Invoke result; a NULL pointer is not one.
+		if exception != 0 {
+			if exceptionHR := nativeEventSetExceptionInfoFromError(exception, err); exceptionHR != nativeCOMSOK { return exceptionHR }
+		}
 		return nativeCOMEFail
 	}
 	runtime.KeepAlive(state)
@@ -1400,6 +1441,10 @@ func NewNativeAutomationEventSink(handler NativeAutomationEventHandler) (*Native
 // QueryInterface for the outgoing dispinterface IID requested by the source
 // connection point. Pass the same IID used by FindConnectionPoint.
 func NewNativeAutomationEventSinkForInterface(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
+	// IID_NULL names no interface, so it can never identify an outgoing
+	// dispinterface; NewNativeAutomationEventSink intentionally passes the zero
+	// GUID when the sink only needs IID_IUnknown/IID_IDispatch.
+	if outgoingIID == (NativeAutomationInterfaceID{}) { return nil, errors.New("outgoing event IID must be a non-zero custom interface IID") }
 	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nil, nil)
 }
 

@@ -60,7 +60,7 @@ func TestSelectCaseRangeAndComparisonBoundaries(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectBoundaries",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 			procedure("RangeLow", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
@@ -104,7 +104,7 @@ func TestSelectCaseExecutesOnlyFirstMatchingClause(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectFirstMatch",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 			procedure("Run", ast.SubProcedure, nil, nil,
@@ -132,7 +132,7 @@ func TestSelectCaseEvaluatesSelectorOnceAndStopsEvaluatingLaterClauses(t *testin
 	module := &ast.Module{
 		Name: "SelectEvaluationOrder",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "selectorCalls", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "caseCalls", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},

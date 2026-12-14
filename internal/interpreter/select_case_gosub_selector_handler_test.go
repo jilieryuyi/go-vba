@@ -72,7 +72,7 @@ func TestGoToHandlerResumeNextRestoresGoSubAfterSelectorFailure(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after Resume Next")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

@@ -41,18 +41,18 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 		}
 		switch node := expression.(type) {
 		case *ast.IdentifierExpression:
-			if scope != nil {
-				if _, found := scope.Lookup(node.Name); !found {
-					_, err := resolver.ResolveUnqualified(node.Name)
-					if errors.Is(err, ErrAmbiguousReferencedName) {
-						diagnostics = append(diagnostics, source.Diagnostic{
-							Code:     "SEM013",
-							Severity: source.SeverityError,
-							Message:  fmt.Sprintf("unqualified project reference name %q is ambiguous: %v", node.Name, err),
-							Span:     node.GetSpan(),
-						})
-					}
-				}
+			// A name that is only reachable through the project's merged
+			// sibling-module layer can still be ambiguous across referenced
+			// projects. The scope chain keeps the nearest group, so ambiguity
+			// has to be re-derived from the reference graph instead of from
+			// the presence of any symbol.
+			if _, err := resolver.ResolveUnqualified(node.Name); errors.Is(err, ErrAmbiguousReferencedName) {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code:     "SEM013",
+					Severity: source.SeverityError,
+					Message:  fmt.Sprintf("unqualified project reference name %q is ambiguous: %v", node.Name, err),
+					Span:     node.GetSpan(),
+				})
 			}
 		case *ast.UnaryExpression:
 			visitExpression(node.Operand)
@@ -182,7 +182,7 @@ func projectReferenceDiagnostic(node ast.Node, alias string, parts []string, err
 	return source.Diagnostic{
 		Code:     code,
 		Severity: source.SeverityError,
-		Message:  fmt.Sprintf("cannot resolve project reference member %s.%s: %v", strings.Join(append([]string{alias}, parts...), "."), err),
+		Message:  fmt.Sprintf("cannot resolve project reference member %s: %v", strings.Join(append([]string{alias}, parts...), "."), err),
 		Span:     node.GetSpan(),
 	}
 }

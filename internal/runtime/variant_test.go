@@ -1351,7 +1351,7 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray(t *testing.T) {
 		"Payload": ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr}),
 	})
 	for index, item := range []Variant{first, second, third} {
-		if err := array.SetElement(int64(index+1), item); err != nil {
+		if err := array.SetElement(index+1, item); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1399,7 +1399,7 @@ func TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder(t *testing
 		ObjectValue(&orderedOwnedVariantObject{order: order, id: 2}),
 		ObjectValue(&failingCloneOwnedObject{state: &ownedVariantObjectState{}, err: retainErr}),
 	} {
-		if err := array.SetElement(int64(index), value); err != nil {
+		if err := array.SetElement(index, value); err != nil {
 			t.Fatal(err)
 		}
 	}

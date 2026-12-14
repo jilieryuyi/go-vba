@@ -203,7 +203,10 @@ func TestClassPropertySetOptionalIndexDefaultsBeforeObjectValue(t *testing.T) {
 				Kind:       ast.PropertyGetProcedure,
 				Name:       "Item",
 				ReturnType: objectType,
-				Body:       parseStatementsForContext("Set Item = mObject"),
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("4")},
+				},
+				Body:       parseStatementsForContext("mIndex = index\nSet Item = mObject"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure,
@@ -653,8 +656,8 @@ func TestHostClassInvocationSupportsNamedOptionalAndByRefArguments(t *testing.T)
 	if err != nil {
 		t.Fatalf("invoke with omitted Optional argument: %v", err)
 	}
-	if got, _ := defaulted[0].Value.Int64(); got != 7 {
-		t.Fatalf("omitted Optional ByRef argument changed to %d, want 7", got)
+	if got, _ := defaulted[0].Value.Int64(); got != 9 {
+		t.Fatalf("omitted Optional ByRef argument = %d, want 9 (7 + default 2)", got)
 	}
 }
 
@@ -794,14 +797,14 @@ func TestClassMethodArgumentExpressionsEvaluateInSourceOrder(t *testing.T) {
 		Name: "ClassArgumentEvaluationOrder",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequence", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequenceCounter", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Sequence", ReturnType: longType,
-				Body: parseStatementsForContext("Sequence = sequence"),
+				Body: parseStatementsForContext("Sequence = sequenceCounter"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "NextValue", ReturnType: longType,
-				Body: parseStatementsForContext("sequence = sequence + 1\nNextValue = sequence"),
+				Body: parseStatementsForContext("sequenceCounter = sequenceCounter + 1\nNextValue = sequenceCounter"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "Combine", ReturnType: longType,
@@ -847,14 +850,14 @@ func TestInvalidClassMethodArgumentShapeDoesNotEvaluateEarlierArguments(t *testi
 		Name: "ClassArgumentPreflight",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequence", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "sequenceCounter", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Sequence", ReturnType: longType,
-				Body: parseStatementsForContext("Sequence = sequence"),
+				Body: parseStatementsForContext("Sequence = sequenceCounter"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "NextValue", ReturnType: longType,
-				Body: parseStatementsForContext("sequence = sequence + 1\nNextValue = sequence"),
+				Body: parseStatementsForContext("sequenceCounter = sequenceCounter + 1\nNextValue = sequenceCounter"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "Accept",

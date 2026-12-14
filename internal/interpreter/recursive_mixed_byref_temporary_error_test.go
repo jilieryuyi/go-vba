@@ -35,8 +35,8 @@ func TestRecursiveMixedByRefAndParenthesizedByRefTemporaryStayIsolatedOnError(t 
 	}
 	for name, initial := range map[string]runtime.Variant{
 		"value": runtime.Long(0),
-		"lastTemporary": runtime.Long(-1),
-		"afterCall": runtime.Long(-1),
+		"lastTemporary": runtime.Long(int32(-1)),
+		"afterCall": runtime.Long(int32(-1)),
 		"continued": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {

@@ -42,7 +42,7 @@ func TestIndexedPropertyGetByRefErrorUsesCallerNamedHandler(t *testing.T) {
 	}
 	for name, value := range map[string]runtime.Variant{
 		"indexValue": runtime.Long(30),
-		"observed": runtime.Long(-1),
+		"observed": runtime.Long(int32(-1)),
 		"captured": runtime.Long(0),
 		"continued": runtime.Long(0),
 	} {
@@ -74,8 +74,8 @@ func TestIndexedPropertyGetByRefErrorUsesCallerNamedHandler(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 741, "named handler getter failure", "property.get.named")
-	assertProcedureFrameRestored(t, ctx)
+	assertErrClearedAfterResume(t, ctx, 741, "named handler getter failure")
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
 }
 
 // Indexed Property Set failures follow the same named-handler contract as
@@ -158,8 +158,8 @@ func TestIndexedPropertySetByRefErrorUsesCallerNamedHandler(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 742, "named handler setter failure", "property.set.named")
-	assertProcedureFrameRestored(t, ctx)
+	assertErrClearedAfterResume(t, ctx, 742, "named handler setter failure")
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
 }
 
 // The assignment form selects the matching indexed setter accessor: ordinary
@@ -175,8 +175,8 @@ func TestIndexedPropertyAssignmentDispatchesLetAndSetByValueForm(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
-				{Name: "letCalls", Type: longType},
-				{Name: "setCalls", Type: longType},
+				{Name: "mLetCalls", Type: longType},
+				{Name: "mSetCalls", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Child",
@@ -184,7 +184,7 @@ func TestIndexedPropertyAssignmentDispatchesLetAndSetByValueForm(t *testing.T) {
 					{Name: "index", Type: longType, Passing: ast.ByVal},
 					{Name: "newValue", Type: variantType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("letCalls = letCalls + 1"),
+				Body: parseStatementsForContext("mLetCalls = mLetCalls + 1"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
@@ -192,15 +192,15 @@ func TestIndexedPropertyAssignmentDispatchesLetAndSetByValueForm(t *testing.T) {
 					{Name: "index", Type: longType, Passing: ast.ByVal},
 					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("setCalls = setCalls + 1"),
+				Body: parseStatementsForContext("mSetCalls = mSetCalls + 1"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LetCalls",
-				ReturnType: longType, Body: parseStatementsForContext("LetCalls = letCalls"),
+				ReturnType: longType, Body: parseStatementsForContext("LetCalls = mLetCalls"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "SetCalls",
-				ReturnType: longType, Body: parseStatementsForContext("SetCalls = setCalls"),
+				ReturnType: longType, Body: parseStatementsForContext("SetCalls = mSetCalls"),
 			},
 		},
 	}

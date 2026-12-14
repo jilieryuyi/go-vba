@@ -87,11 +87,88 @@ func numericResult(left, right Variant, result *big.Rat) (Variant, error) {
 		}
 		return Currency(n), nil
 	}
+	if integral, ok, err := integralArithmeticResult(left, right, result); ok {
+		return integral, err
+	}
 	f, _ := result.Float64()
 	if math.IsInf(f, 0) {
 		return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
 	}
 	return Double(f), nil
+}
+
+// Integral subtype promotion ranks for arithmetic results. VBA keeps the widest
+// operand subtype and widens Byte results to Integer before evaluating overflow.
+const (
+	integralRankInteger  = 1
+	integralRankLong     = 2
+	integralRankLongLong = 3
+)
+
+func integralArithmeticRank(kind Kind) (int, bool) {
+	switch kind {
+	case ByteKind:
+		return 0, true
+	case IntegerKind:
+		return integralRankInteger, true
+	case LongKind:
+		return integralRankLong, true
+	case LongLongKind, LongPtrKind:
+		return integralRankLongLong, true
+	default:
+		return 0, false
+	}
+}
+
+func integralArithmeticKind(rank int) Kind {
+	switch rank {
+	case integralRankInteger:
+		return IntegerKind
+	case integralRankLong:
+		return LongKind
+	default:
+		return LongLongKind
+	}
+}
+
+// integralArithmeticResult applies the VBA integral arithmetic subtype rule:
+// Byte/Integer operands produce an Integer result that widens to Long and then
+// LongLong as needed, while Long and LongLong operands keep their own subtype.
+// A result that does not fit LongLong is an Overflow error.
+func integralArithmeticResult(left, right Variant, result *big.Rat) (Variant, bool, error) {
+	leftRank, leftIntegral := integralArithmeticRank(left.kind)
+	rightRank, rightIntegral := integralArithmeticRank(right.kind)
+	if !leftIntegral || !rightIntegral {
+		return Variant{}, false, nil
+	}
+	rank := leftRank
+	if rightRank > rank {
+		rank = rightRank
+	}
+	if rank < integralRankInteger {
+		rank = integralRankInteger
+	}
+	value, err := roundRatToInt64(result)
+	if err != nil {
+		return Variant{}, true, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+	}
+	for ; rank < integralRankLongLong; rank++ {
+		if integerInRange(value, integralArithmeticKind(rank)) {
+			return integralArithmeticVariant(rank, value), true, nil
+		}
+	}
+	return LongLong(value), true, nil
+}
+
+func integralArithmeticVariant(rank int, value int64) Variant {
+	switch rank {
+	case integralRankInteger:
+		return Integer(int16(value))
+	case integralRankLong:
+		return Long(int32(value))
+	default:
+		return LongLong(value)
+	}
 }
 
 func Add(left, right Variant) (Variant, error) {

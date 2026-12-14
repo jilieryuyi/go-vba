@@ -7,7 +7,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-func TestContextRejectsHostByRefCompensationRetryBetweenCloseAttempts(t *testing.T) {
+func TestContextAdmitsHostByRefCompensationRetryBetweenCloseAttempts(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	releaseErr := errors.New("transient transaction cleanup failure")
 	calls := 0
@@ -30,11 +30,15 @@ func TestContextRejectsHostByRefCompensationRetryBetweenCloseAttempts(t *testing
 			ctx.closeActive.Load(), ctx.closingState.Load())
 	}
 
-	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, ErrEvaluationContextClosed) {
-		t.Fatalf("RetryHostByRefCompensations between Close attempts = %v, want ErrEvaluationContextClosed", err)
+	// A failed Close leaves the context closing but not closed. Host ByRef
+	// recovery must stay admissible: Close never retries compensations itself,
+	// so this call is the only way to clear the barrier keeping the context
+	// from finishing teardown.
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("RetryHostByRefCompensations between Close attempts = %v, want admission", err)
 	}
 	if calls != 1 {
-		t.Fatalf("cleanup calls after rejected compensation retry = %d, want 1", calls)
+		t.Fatalf("cleanup calls after compensation retry = %d, want 1", calls)
 	}
 
 	if err := ctx.Close(); err != nil {

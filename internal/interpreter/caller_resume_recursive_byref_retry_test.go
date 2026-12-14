@@ -82,9 +82,9 @@ func TestCallerResumeRecursiveRetryPreservesByRefWritesAcrossTraversals(t *testi
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 762, "first traversal after ByRef writes", "recursive.byref")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 762, "first traversal after ByRef writes")
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after recursive ByRef whole-call retry")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

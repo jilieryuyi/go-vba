@@ -107,7 +107,7 @@ Set holder.Child = New FirstByRefPropertyChild
 	if err != nil {
 		t.Fatalf("read property object: %v", err)
 	}
-	if got := object.VBATypeName(); got != "SecondByRefPropertyChild" {
+	if got := objectTypeName(t, object); got != "SecondByRefPropertyChild" {
 		t.Fatalf("Property Set write-back retained %q, want SecondByRefPropertyChild despite later nested error", got)
 	}
 	if value, err := ctx.Resolve("capturedError"); err != nil { t.Fatal(err) } else if number, numberErr := value.Int64(); numberErr != nil || number == 0 {
@@ -116,5 +116,5 @@ Set holder.Child = New FirstByRefPropertyChild
 	if value, err := ctx.Resolve("continued"); err != nil { t.Fatal(err) } else if number, numberErr := value.Int64(); numberErr != nil || number != 1 {
 		t.Fatalf("continued = %v, %v; want 1 after Resume Next", value, numberErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

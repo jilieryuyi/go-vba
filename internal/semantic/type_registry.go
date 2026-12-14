@@ -447,18 +447,15 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 			descriptor.FixedLengthExpression = field.Type.FixedLength
 		}
 		if field.IsArray {
-			var arrayType ArrayTypeDescriptor
-			var arrayErr error
-			if field.Type != nil && len(field.Type.ProjectAliases) > 0 {
-				shapeOnly := *field
-				shapeOnly.Type = nil
-				arrayType, arrayErr = scopes.ResolveArrayTypeDescriptor(moduleName, &shapeOnly)
-				if arrayErr == nil {
-					arrayType.Element = resolved
-					arrayErr = arrayType.Validate()
-				}
-			} else {
-				arrayType, arrayErr = scopes.ResolveArrayTypeDescriptor(moduleName, field)
+			// Array shape is independent of element-type resolution: a dynamic
+			// array whose element cannot be resolved still has a known shape,
+			// and losing it would reclassify the field as a Variant scalar.
+			shapeOnly := *field
+			shapeOnly.Type = nil
+			arrayType, arrayErr := scopes.ResolveArrayTypeDescriptor(moduleName, &shapeOnly)
+			if arrayErr == nil && typeResolved {
+				arrayType.Element = resolved
+				arrayErr = arrayType.Validate()
 			}
 			if arrayErr != nil {
 				descriptor.StorageKind = UDTFieldStorageUnknown

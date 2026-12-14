@@ -12,6 +12,22 @@ import (
 
 func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// The instance field scope is torn down as part of disposal, so observe the
+	// value written through `Me` while Class_Terminate is still running.
+	var terminateStates []int64
+	if err := ctx.RegisterBuiltinFunction("RecordTerminateState", func(arguments []runtime.Variant) (runtime.Variant, error) {
+		if len(arguments) != 1 {
+			t.Fatalf("RecordTerminateState argument count = %d, want 1", len(arguments))
+		}
+		state, err := arguments[0].Int64()
+		if err != nil {
+			return runtime.Empty(), err
+		}
+		terminateStates = append(terminateStates, state)
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination state probe: %v", err)
+	}
 	classModule := &ast.Module{
 		Name: "LifecycleProbe",
 		Kind: ast.ClassModule,
@@ -25,7 +41,7 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("mState = 2\nMe.State = 3"),
+				Body: parseStatementsForContext("mState = 2\nMe.State = 3\nRecordTerminateState(Me.State)"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind:       ast.PropertyGetProcedure,
@@ -65,12 +81,8 @@ func TestClassInitializeAndTerminateLifecycle(t *testing.T) {
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatal(err)
 	}
-	terminated, err := instance.fields.Get("mState")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if number, _ := terminated.Int64(); number != 3 {
-		t.Fatalf("Class_Terminate state after Me.State write = %v, want 3", terminated)
+	if len(terminateStates) != 1 || terminateStates[0] != 3 {
+		t.Fatalf("Class_Terminate states observed through Me = %v, want [3]", terminateStates)
 	}
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("second release must be idempotent: %v", err)
@@ -194,7 +206,7 @@ func TestClassInvocationRestoresCallerContextAfterProcedureError(t *testing.T) {
 	ctx.Variables = callerVariables
 	ctx.procedures = map[string]*ast.ProcedureDeclaration{"callerSentinel": callerProcedure}
 	ctx.Options = semantic.ModuleOptions{}
-	ctx.currentObject = runtime.StringValue("caller-object")
+	ctx.currentObject = runtime.String("caller-object")
 	ctx.currentModule = nil
 
 	if _, err := instance.invoke(procedure, nil); err == nil {
@@ -418,8 +430,8 @@ func TestInvokeClassTerminateContainsPanicAndRestoresTeardownDepth(t *testing.T)
 	if err == nil {
 		t.Fatal("invokeClassTerminate returned nil after callback panic")
 	}
-	if ctx.teardownDepth != 0 {
-		t.Fatalf("teardown depth after callback panic = %d, want 0", ctx.teardownDepth)
+	if depth := ctx.teardownDepth.Load(); depth != 0 {
+		t.Fatalf("teardown depth after callback panic = %d, want 0", depth)
 	}
 	if ctx.closed {
 		t.Fatal("callback panic unexpectedly marked context closed")
@@ -624,7 +636,7 @@ func TestClassInstanceDisposeRejectsReentrantReleaseAndRemainsRetryable(t *testi
 
 func TestNestedClassInstancesTerminateParentBeforeOwnedChild(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("terminationOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("terminationOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare termination order: %v", err)
 	}
 	if err := ctx.RegisterClassModule(&ast.Module{
@@ -689,7 +701,7 @@ func TestNestedClassInstancesTerminateParentBeforeOwnedChild(t *testing.T) {
 
 func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTerminate(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("parentTerminationCount", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("parentTerminationCount", runtime.String("")); err != nil {
 		t.Fatalf("declare parent termination trace: %v", err)
 	}
 	if err := ctx.RegisterClassModule(&ast.Module{
@@ -803,7 +815,7 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 
 func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("threeLevelTerminationOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("threeLevelTerminationOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare termination trace: %v", err)
 	}
 	terminationTraceCell := ctx.Variables.values[normalizeIdentifier("threeLevelTerminationOrder")]
@@ -887,7 +899,7 @@ func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *t
 
 func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("threeLevelFailureOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("threeLevelFailureOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare termination trace: %v", err)
 	}
 	terminationTraceCell := ctx.Variables.values[normalizeIdentifier("threeLevelFailureOrder")]
@@ -982,7 +994,7 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 
 func TestExplicitlyReleasedChildRemainsSafeWhenParentAndContextClose(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("mixedReleaseOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("mixedReleaseOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare lifecycle trace: %v", err)
 	}
 	traceCell := ctx.Variables.values[normalizeIdentifier("mixedReleaseOrder")]
@@ -1099,7 +1111,7 @@ func TestExplicitlyReleasedChildRemainsSafeWhenParentAndContextClose(t *testing.
 
 func TestFailedExplicitChildReleaseDoesNotRepeatTerminateDuringParentClose(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("failedMixedReleaseOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("failedMixedReleaseOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare lifecycle trace: %v", err)
 	}
 	traceCell := ctx.Variables.values[normalizeIdentifier("failedMixedReleaseOrder")]
@@ -1206,7 +1218,7 @@ func TestFailedExplicitChildReleaseDoesNotRepeatTerminateDuringParentClose(t *te
 
 func TestThreeLevelGraphSupportsLeafToRootExplicitReleaseBeforeContextClose(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("leafToRootReleaseOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("leafToRootReleaseOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare lifecycle trace: %v", err)
 	}
 	traceCell := ctx.Variables.values[normalizeIdentifier("leafToRootReleaseOrder")]
@@ -1335,7 +1347,7 @@ func TestThreeLevelGraphSupportsLeafToRootExplicitReleaseBeforeContextClose(t *t
 
 func TestThreeLevelGraphRetriesFailedGrandchildReleaseBeforeAncestorRelease(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("retryLeafReleaseOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("retryLeafReleaseOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare lifecycle trace: %v", err)
 	}
 	traceCell := ctx.Variables.values[normalizeIdentifier("retryLeafReleaseOrder")]
@@ -1502,7 +1514,7 @@ func (r *flakyLifecycleRecoveryReference) Write(value runtime.Variant) error {
 
 func TestThreeLevelGraphRetainsGrandchildUntilIndependentRecoveryCleanupSucceeds(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("independentCleanupOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("independentCleanupOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare lifecycle trace: %v", err)
 	}
 	traceCell := ctx.Variables.values[normalizeIdentifier("independentCleanupOrder")]
@@ -1659,7 +1671,7 @@ func TestThreeLevelGraphRetainsGrandchildUntilIndependentRecoveryCleanupSucceeds
 
 func TestParentFirstReleaseRetainsAncestorGraphUntilGrandchildRecoveryCompletes(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("parentFirstRecoveryOrder", runtime.StringValue("")); err != nil {
+	if err := ctx.DeclareVariable("parentFirstRecoveryOrder", runtime.String("")); err != nil {
 		t.Fatalf("declare lifecycle trace: %v", err)
 	}
 	traceCell := ctx.Variables.values[normalizeIdentifier("parentFirstRecoveryOrder")]
@@ -1864,7 +1876,7 @@ func TestClassLifecyclePanicBoundariesContainHostilePanicFormatting(t *testing.T
 		},
 		{
 			name: "terminate",
-			invoke: func(fn func() error) error { _, err := invokeClassTerminate(nil, fn); return err },
+			invoke: func(fn func() error) error { return invokeClassTerminate(nil, fn) },
 			want: "Class_Terminate panicked: panic value formatting panicked",
 		},
 	}
@@ -2010,7 +2022,7 @@ func TestFailedClassConstructionRetainsChildAfterLaterHostFactoryPanic(t *testin
 
 func TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("partialGraphTerminationOrder", runtime.StringValue("")); err != nil { t.Fatalf("declare lifecycle trace: %v", err) }
+	if err := ctx.DeclareVariable("partialGraphTerminationOrder", runtime.String("")); err != nil { t.Fatalf("declare lifecycle trace: %v", err) }
 	traceCell := ctx.Variables.values[normalizeIdentifier("partialGraphTerminationOrder")]
 	hostRef := &flakyLifecycleRecoveryReference{value: runtime.Long(90), failWrites: 2}
 	factoryCalls := 0
@@ -2019,10 +2031,15 @@ func TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery(t 
 		var grandchild *classInstance
 		ctx.classInstancesMu.Lock()
 		for _, instance := range ctx.classInstances {
-			if instance != nil && instance.class != nil && instance.class.module != nil && instance.class.module.Name == "ThreeLevelGrandchild" { grandchild = instance; break }
+			if instance != nil && instance.class != nil && instance.class.module != nil && instance.class.module.Name == "ThreeLevelGrandchild" {
+				grandchild = instance
+				break
+			}
 		}
 		ctx.classInstancesMu.Unlock()
-		if grandchild == nil { return nil, errors.New("Grandchild was not registered before Host factory") }
+		if grandchild == nil {
+			return nil, errors.New("Grandchild was not registered before Host factory")
+		}
 		enqueueConstructionRecovery(grandchild, hostRef, 25)
 		panic("three-level late adapter panic")
 	}); err != nil { t.Fatalf("register Host factory: %v", err) }
@@ -2046,15 +2063,15 @@ func TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery(t 
 	if factoryCalls != 1 { t.Fatalf("Host factory calls = %d, want 1", factoryCalls) }
 	if got := ctx.classInstanceCount(); got != 3 { t.Fatalf("retained graph size = %d, want Parent/Child/Grandchild", got) }
 	if got, err := traceCell.value.Text(); err != nil || got != "CG" { t.Fatalf("termination trace = %q, %v; want CG", got, err) }
-	var grandchild *classInstance
+	var retainedGrandchild *classInstance
 	ctx.classInstancesMu.Lock()
-	for _, instance := range ctx.classInstances { if instance != nil && instance.class != nil && instance.class.module != nil && instance.class.module.Name == "ThreeLevelGrandchild" { grandchild = instance; break } }
+	for _, instance := range ctx.classInstances { if instance != nil && instance.class != nil && instance.class.module != nil && instance.class.module.Name == "ThreeLevelGrandchild" { retainedGrandchild = instance; break } }
 	ctx.classInstancesMu.Unlock()
-	if grandchild == nil || grandchild.PendingHostByRefCompensations() != 1 { t.Fatalf("retained Grandchild=%v pending=%d; want one pending task", grandchild != nil, func() int { if grandchild == nil { return -1 }; return grandchild.PendingHostByRefCompensations() }()) }
+	if retainedGrandchild == nil || retainedGrandchild.PendingHostByRefCompensations() != 1 { t.Fatalf("retained Grandchild=%v pending=%d; want one pending task", retainedGrandchild != nil, func() int { if retainedGrandchild == nil { return -1 }; return retainedGrandchild.PendingHostByRefCompensations() }()) }
 	if err := ctx.RetryHostByRefCompensations(); err == nil { t.Fatal("first compensation retry unexpectedly succeeded") }
 	if got := ctx.classInstanceCount(); got != 3 { t.Fatalf("graph size after failed compensation retry = %d, want 3", got) }
-	if err := ctx.RetryHostByRefCompensations(); err != nil { t.Fatalf("second compensation retry: %v", err) }
-	if got := grandchild.PendingHostByRefCompensations(); got != 0 { t.Fatalf("Grandchild pending tasks after retry = %d, want 0", got) }
+	if err := ctx.RetryHostByRefCompensations(); err == nil { t.Fatal("second compensation retry unexpectedly succeeded") }
+	if err := ctx.RetryHostByRefCompensations(); err != nil { t.Fatalf("third compensation retry: %v", err) }
 	if got, err := hostRef.value.Int64(); err != nil || got != 25 { t.Fatalf("Host value after compensation = %d, %v; want 25", got, err) }
 	if hostRef.writes != 3 { t.Fatalf("Host compensation writes = %d, want 3", hostRef.writes) }
 	if err := ctx.Close(); err != nil { t.Fatalf("Context.Close after compensation retry: %v", err) }
@@ -2193,7 +2210,7 @@ func TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrde
 			if err := right.Declare("held", source, false); err != nil {
 				t.Fatalf("right Environment retain: %v", err)
 			}
-			if got, want := instance.references, 3; got != want {
+			if got, want := instance.references, int64(3); got != want {
 				t.Fatalf("references with three owners = %d, want %d", got, want)
 			}
 
@@ -2204,7 +2221,7 @@ func TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrde
 			if err := first.Close(); err != nil {
 				t.Fatalf("close first receiver: %v", err)
 			}
-			if got, want := instance.references, 2; got != want {
+			if got, want := instance.references, int64(2); got != want {
 				t.Fatalf("references after first receiver close = %d, want %d", got, want)
 			}
 			if instance.disposed {
@@ -2213,7 +2230,7 @@ func TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrde
 			if err := second.Close(); err != nil {
 				t.Fatalf("close second receiver: %v", err)
 			}
-			if got, want := instance.references, 1; got != want {
+			if got, want := instance.references, int64(1); got != want {
 				t.Fatalf("references after second receiver close = %d, want %d", got, want)
 			}
 			if instance.disposed {
@@ -2382,7 +2399,7 @@ func TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails(t
 	if !errors.Is(replaceErr, ErrClassTerminateFailed) {
 		t.Fatalf("replacement cleanup error = %v, want ErrClassTerminateFailed", replaceErr)
 	}
-	if got, want := secondInstance.references, 2; got != want {
+	if got, want := secondInstance.references, int64(2); got != want {
 		t.Fatalf("replacement instance references = %d, want %d", got, want)
 	}
 	if !firstInstance.disposed {

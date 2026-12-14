@@ -76,6 +76,25 @@ func (o *failOnceStaticCloseObject) Close() error {
 	return nil
 }
 
+// drainHandedOffHostLeaseCleanup discharges the Host lease callbacks a Release
+// callback handed to the context, mirroring how Close drains the queue: a
+// successful callback completes its dependency token so the obligation is not
+// reported as pending by a later reset.
+func drainHandedOffHostLeaseCleanup(t *testing.T, ctx *EvaluationContext) {
+	t.Helper()
+	pending := ctx.pendingHostLeaseCleanup
+	ctx.pendingHostLeaseCleanup = nil
+	for _, obligation := range pending {
+		if err := obligation.cleanup(); err != nil {
+			t.Fatalf("drain handed-off Host cleanup: %v", err)
+		}
+		if obligation.token != nil {
+			obligation.token.Complete()
+		}
+	}
+}
+
+
 func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	moduleVariables := NewChildEnvironment(ctx.rootVariables)
@@ -112,13 +131,7 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 		t.Fatal("unvisited context Static alias was removed during Module reset handoff")
 	}
 
-	pending := ctx.pendingHostLeaseCleanup
-	ctx.pendingHostLeaseCleanup = nil
-	for _, release := range pending {
-		if err := release(); err != nil {
-			t.Fatalf("drain handed-off Host cleanup: %v", err)
-		}
-	}
+	drainHandedOffHostLeaseCleanup(t, ctx)
 	if firstState.callbackRuns != 1 {
 		t.Fatalf("handoff callback runs = %d, want 1", firstState.callbackRuns)
 	}
@@ -172,13 +185,7 @@ func TestResetModuleStaticLocalsRetainsFailedScopeAfterCleanupHandoff(t *testing
 		t.Fatal("failed shared Environment lost its context Static alias")
 	}
 
-	pending := ctx.pendingHostLeaseCleanup
-	ctx.pendingHostLeaseCleanup = nil
-	for _, release := range pending {
-		if err := release(); err != nil {
-			t.Fatalf("drain handed-off Host cleanup: %v", err)
-		}
-	}
+	drainHandedOffHostLeaseCleanup(t, ctx)
 	if firstState.callbackRuns != 1 {
 		t.Fatalf("handoff callback runs = %d, want 1", firstState.callbackRuns)
 	}
@@ -234,13 +241,7 @@ func TestResetAllModuleStaticLocalsRemovesSharedAliasesBeforeCleanupHandoff(t *t
 		t.Fatalf("handed-off Host cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
 	}
 
-	pending := ctx.pendingHostLeaseCleanup
-	ctx.pendingHostLeaseCleanup = nil
-	for _, release := range pending {
-		if err := release(); err != nil {
-			t.Fatalf("drain handed-off Host cleanup: %v", err)
-		}
-	}
+	drainHandedOffHostLeaseCleanup(t, ctx)
 	if state.callbackRuns != 1 {
 		t.Fatalf("handoff callback runs = %d, want 1", state.callbackRuns)
 	}

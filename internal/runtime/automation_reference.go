@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -415,6 +414,9 @@ func describeAutomationPanicValue(value any) (description string) {
 	}()
 	description = fmt.Sprintf("%v", value)
 	completed = true
+	if strings.Contains(description, "(PANIC=") {
+		return fmt.Sprintf("<panic payload of type %T; formatting panicked>", value)
+	}
 	return description
 }
 

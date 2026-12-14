@@ -51,6 +51,25 @@ func (o *lvalueCleanupRetryObject) Close() error {
 	return nil
 }
 
+// ownedLValueCleanupValue acquires an owned object-reference graph for a
+// fixture that a test attaches to an Environment directly. Environment.Close
+// only releases references the retained snapshot actually owns, so a bare
+// ObjectValue would never reach the Release path these tests verify.
+func ownedLValueCleanupValue(t *testing.T, object runtime.Object) runtime.Variant {
+	t.Helper()
+	value, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(object))
+	if err != nil {
+		t.Fatalf("acquire owned object reference: %v", err)
+	}
+	return value
+}
+
+// acquireOwnedObjectReference is ownedLValueCleanupValue for fixtures that
+// cannot report a *testing.T (callbacks and rollback leases).
+func acquireOwnedObjectReference(object runtime.Object) (runtime.Variant, error) {
+	return runtime.CloneOwnedObjectReferences(runtime.ObjectValue(object))
+}
+
 // Environment.Close must continue releasing earlier snapshots after a later
 // snapshot fails, and retain only the failed snapshot for a subsequent retry.
 // Reusing the source slice as the pending buffer while iterating backwards
@@ -177,7 +196,7 @@ func equalLValueCleanupAttempts(got, want []string) bool {
 func TestEnvironmentRetainsLValueCleanupTokenAtAcquisition(t *testing.T) {
 	state := &lvalueCleanupRetryState{failNext: 1}
 	owner := NewEnvironment()
-	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	value := ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state})
 	if err := owner.retainLValueSnapshot(value); err != nil {
 		t.Fatalf("retain l-value snapshot: %v", err)
 	}
@@ -289,7 +308,7 @@ func TestEnvironmentCloseDoesNotRegisterMissingLValueTokensDuringTeardown(t *tes
 	owner := NewEnvironment()
 	state := &lvalueCleanupRetryState{}
 	owner.lvalueCleanup = append(owner.lvalueCleanup,
-		environmentLValueCleanup{value: runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}), hasValue: true})
+		environmentLValueCleanup{value: ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state}), hasValue: true})
 	registry := NewCleanupDependencyRegistry()
 	owner.cleanupDependencies = registry
 
@@ -319,7 +338,6 @@ func TestEvaluationContextRetriesEnvironmentLValueSnapshotAfterDirectCloseFailur
 		t.Fatalf("retain l-value snapshot: %v", err)
 	}
 	token := owner.lvalueCleanup[0].token
-
 	if err := owner.Close(); err == nil {
 		t.Fatal("direct Environment.Close should retain the transiently failing snapshot")
 	}
@@ -341,28 +359,31 @@ func TestEvaluationContextRetriesEnvironmentLValueSnapshotAfterDirectCloseFailur
 	}
 }
 
-type lvalueCleanupPanicObject struct {
+type lvalueCleanupPanicState struct {
 	panics int
-	closed bool
+}
+
+type lvalueCleanupPanicObject struct {
+	state *lvalueCleanupPanicState
 }
 
 func (*lvalueCleanupPanicObject) VBATypeName() string { return "ILValueCleanupPanic" }
 
+func (o *lvalueCleanupPanicObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &lvalueCleanupPanicObject{state: o.state}, nil
+}
+
 func (o *lvalueCleanupPanicObject) Close() error {
-	if o.closed {
-		return nil
-	}
-	if o.panics > 0 {
-		o.panics--
+	if o.state.panics > 0 {
+		o.state.panics--
 		panic("transient indexed l-value Release panic")
 	}
-	o.closed = true
 	return nil
 }
 
 func TestEnvironmentCloseRetainsPairedTokenAfterReleasePanic(t *testing.T) {
 	owner := NewEnvironment()
-	if err := owner.retainLValueSnapshot(runtime.ObjectValue(&lvalueCleanupPanicObject{panics: 1})); err != nil {
+	if err := owner.retainLValueSnapshot(ownedLValueCleanupValue(t, &lvalueCleanupPanicObject{state: &lvalueCleanupPanicState{panics: 1}})); err != nil {
 		t.Fatalf("retain l-value snapshot: %v", err)
 	}
 	token := owner.lvalueCleanup[0].token
@@ -384,34 +405,42 @@ func TestEnvironmentCloseRetainsPairedTokenAfterReleasePanic(t *testing.T) {
 	}
 }
 
-type lvalueCleanupReentrantCloseObject struct {
-	owner       *Environment
+type lvalueCleanupReentrantCloseState struct {
+	owner        *Environment
 	reentrantErr error
-	closed      bool
+}
+
+type lvalueCleanupReentrantCloseObject struct {
+	state  *lvalueCleanupReentrantCloseState
+	closed bool
 }
 
 func (*lvalueCleanupReentrantCloseObject) VBATypeName() string { return "ILValueCleanupReentrantClose" }
+
+func (o *lvalueCleanupReentrantCloseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &lvalueCleanupReentrantCloseObject{state: o.state}, nil
+}
 
 func (o *lvalueCleanupReentrantCloseObject) Close() error {
 	if o.closed {
 		return nil
 	}
-	o.reentrantErr = o.owner.Close()
+	o.state.reentrantErr = o.state.owner.Close()
 	o.closed = true
 	return nil
 }
 
 func TestEnvironmentCloseRejectsReentrantCloseFromLValueRelease(t *testing.T) {
 	owner := NewEnvironment()
-	object := &lvalueCleanupReentrantCloseObject{owner: owner}
-	if err := owner.retainLValueSnapshot(runtime.ObjectValue(object)); err != nil {
+	state := &lvalueCleanupReentrantCloseState{owner: owner}
+	if err := owner.retainLValueSnapshot(ownedLValueCleanupValue(t, &lvalueCleanupReentrantCloseObject{state: state})); err != nil {
 		t.Fatalf("retain l-value snapshot: %v", err)
 	}
 	if err := owner.Close(); err != nil {
 		t.Fatalf("outer Close should finish after callback's reentrant Close is rejected: %v", err)
 	}
-	if !errors.Is(object.reentrantErr, ErrEnvironmentClosing) {
-		t.Fatalf("reentrant Close error = %v, want ErrEnvironmentClosing", object.reentrantErr)
+	if !errors.Is(state.reentrantErr, ErrEnvironmentClosing) {
+		t.Fatalf("reentrant Close error = %v, want ErrEnvironmentClosing", state.reentrantErr)
 	}
 	if owner.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("pending dependencies after outer Close = %d, want 0", owner.cleanupDependencies.Pending())
@@ -591,14 +620,14 @@ func TestEnvironmentCloseRetainsCallbackEnqueuedLValueSnapshot(t *testing.T) {
 	firstState := &lvalueCleanupRetryState{}
 	firstState.onClose = func() {
 		if err := owner.retainLValueSnapshotFromCleanup(
-			runtime.ObjectValue(&lvalueCleanupRetryObject{state: lateState}),
+			ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: lateState}),
 			ctx.cleanupDependencies,
 		); err != nil {
 			t.Errorf("enqueue l-value snapshot from Release callback: %v", err)
 		}
 	}
 	if err := owner.retainLValueSnapshots([]runtime.Variant{
-		runtime.ObjectValue(&lvalueCleanupRetryObject{state: firstState}),
+		ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: firstState}),
 	}, ctx.cleanupDependencies); err != nil {
 		t.Fatalf("retain initial l-value snapshot: %v", err)
 	}
@@ -640,14 +669,14 @@ func TestEvaluationContextRetainsRootAfterCallbackEnqueuesEnvironmentLValue(t *t
 	firstState := &lvalueCleanupRetryState{}
 	firstState.onClose = func() {
 		if err := root.retainLValueSnapshotFromCleanup(
-			runtime.ObjectValue(&lvalueCleanupRetryObject{state: lateState}),
+			ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: lateState}),
 			ctx.cleanupDependencies,
 		); err != nil {
 			t.Errorf("enqueue root l-value snapshot from Release callback: %v", err)
 		}
 	}
 	if err := root.retainLValueSnapshots([]runtime.Variant{
-		runtime.ObjectValue(&lvalueCleanupRetryObject{state: firstState}),
+		ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: firstState}),
 	}, ctx.cleanupDependencies); err != nil {
 		t.Fatalf("retain initial root l-value snapshot: %v", err)
 	}
@@ -655,8 +684,13 @@ func TestEvaluationContextRetainsRootAfterCallbackEnqueuesEnvironmentLValue(t *t
 	if err := ctx.Close(); err == nil {
 		t.Fatal("first context Close must report callback-enqueued root cleanup")
 	}
-	if ctx.closed || ctx.rootVariables != root || root.closed {
-		t.Fatal("context detached or closed the root Environment with pending callback cleanup")
+	if ctx.closed || ctx.rootVariables != root {
+		t.Fatal("context detached the root Environment with pending callback cleanup")
+	}
+	// The root publishes expiry (closed) when Close takes its lifecycle lock;
+	// the retryable state is an unpublished completion.
+	if root.closeComplete.Load() {
+		t.Fatal("root Environment completed while callback-enqueued cleanup was pending")
 	}
 	if lateState.releases != 0 || root.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) != 1 {
 		t.Fatalf("callback snapshot state: releases=%d pending=%d, want 0 and 1",
@@ -687,18 +721,25 @@ func TestEvaluationContextRetainsEnvironmentForCallbackEnqueuedVariableCleanup(t
 	cell := &variable{name: "CallbackCleanup", ownerEnvironment: owner}
 	firstState.onClose = func() {
 		cell.pendingObjectCleanup = append(cell.pendingObjectCleanup,
-			runtime.ObjectValue(&lvalueCleanupRetryObject{state: lateState}))
+			ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: lateState}))
 	}
 	cell.pendingObjectCleanup = append(cell.pendingObjectCleanup,
-		runtime.ObjectValue(&lvalueCleanupRetryObject{state: firstState}))
+		ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: firstState}))
 	owner.values["callbackcleanup"] = cell
 	owner.order = append(owner.order, cell)
 
 	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
 		t.Fatalf("first context Close should report callback-enqueued variable cleanup, got %v", err)
 	}
-	if ctx.closed || ctx.Variables != owner || ctx.rootVariables != root || owner.closed || root.closed {
-		t.Fatal("context detached or closed an Environment with callback-enqueued variable cleanup")
+	if ctx.closed || ctx.Variables != owner || ctx.rootVariables != root {
+		t.Fatalf("context detached an Environment with callback-enqueued variable cleanup: closed=%v variables=%p root=%p",
+			ctx.closed, ctx.Variables, ctx.rootVariables)
+	}
+	// The owning scope publishes expiry (closed) when Close takes its lifecycle
+	// lock; the retryable state is an unpublished completion plus an open parent.
+	if owner.closeComplete.Load() || root.closed {
+		t.Fatalf("an Environment completed while callback-enqueued variable cleanup was pending: owner=%v root=%v",
+			owner.closeComplete.Load(), root.closed)
 	}
 	if firstState.releases != 1 || lateState.releases != 0 || len(cell.pendingObjectCleanup) != 1 {
 		t.Fatalf("first close cleanup state: first=%d late=%d pending=%d, want 1, 0, 1",
@@ -725,7 +766,7 @@ func TestEvaluationContextRetainsNestedStaticAncestorsForLValueSnapshot(t *testi
 	staticEnvironment := NewChildEnvironment(moduleVariables)
 	state := &lvalueCleanupRetryState{failNext: 1}
 	if err := staticEnvironment.retainLValueSnapshots([]runtime.Variant{
-		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}),
+		ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state}),
 	}, ctx.cleanupDependencies); err != nil {
 		t.Fatalf("retain Static l-value snapshot: %v", err)
 	}
@@ -751,14 +792,18 @@ func TestEvaluationContextRetainsNestedStaticAncestorsForLValueSnapshot(t *testi
 		moduleVariables.closed {
 		t.Fatal("module Environment was detached or closed while its Static child retained an l-value snapshot")
 	}
+	// Environment.Close publishes scope expiry (closed) as soon as it takes the
+	// lifecycle lock, before any Release callback runs. The retryable state after
+	// a failed snapshot Release is therefore an unpublished completion, not an
+	// open scope.
 	if ctx.modules["nested-lvalue-dependency"].staticLocals["worker"] != staticEnvironment ||
-		staticEnvironment.closed {
-		t.Fatal("Static Environment was detached or marked closed after its snapshot Release failed")
+		staticEnvironment.closeComplete.Load() {
+		t.Fatal("Static Environment was detached or marked complete after its snapshot Release failed")
 	}
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue); got != 1 {
 		t.Fatalf("pending nested Environment l-value tokens=%d, want 1", got)
 	}
-	staticToken := ctx.environmentCleanupTokens[staticEnvironment]
+	staticToken := staticEnvironment.contextCleanupToken
 	if staticToken == nil || staticToken.Owner() != cleanupOwnerEnvironmentRetry {
 		t.Fatalf("failed Static Environment token=%v, want retry owner %q", staticToken, cleanupOwnerEnvironmentRetry)
 	}
@@ -776,7 +821,7 @@ func TestEvaluationContextRetainsNestedStaticAncestorsForLValueSnapshot(t *testi
 	if ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("cleanup dependencies after successful retry=%d, want 0", ctx.cleanupDependencies.Pending())
 	}
-	if _, retained := ctx.environmentCleanupTokens[staticEnvironment]; retained {
+	if staticEnvironment.contextCleanupToken != nil {
 		t.Fatal("successfully closed Static Environment retained its lifecycle token")
 	}
 }

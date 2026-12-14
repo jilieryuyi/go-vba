@@ -39,7 +39,7 @@ func TestContextClosePartialByRefRecoveryKeepsOnlyBlockedInstance(t *testing.T) 
 			id: id,
 			argumentIndex: 0,
 			reference: references[index],
-			original: runtime.Long(int64(10 * (index + 1))),
+			original: runtime.Long(int32(int64(10 * (index + 1)))),
 			status: HostByRefCompensationPending,
 		})
 		instance.byRefRecoveryMu.Unlock()
@@ -64,12 +64,39 @@ func TestContextClosePartialByRefRecoveryKeepsOnlyBlockedInstance(t *testing.T) 
 		}
 	}
 
+	// Close never retries compensations: it reports them as still pending so an
+	// external retry can make the next Close succeed.
 	firstErr := ctx.Close()
-	if !errors.Is(firstErr, ErrClassInstanceCleanupPending) || !errors.Is(firstErr, transientFailure) {
-		t.Fatalf("first Close error = %v, want class cleanup pending and second Host write failure", firstErr)
+	if !errors.Is(firstErr, ErrClassInstanceCleanupPending) {
+		t.Fatalf("first Close error = %v, want class cleanup pending", firstErr)
 	}
 	if terminateCalls != 2 || len(instances) != 2 {
 		t.Fatalf("termination calls/instances = %d/%d, want 2/2", terminateCalls, len(instances))
+	}
+	if ctx.classInstanceCount() != 2 {
+		t.Fatalf("registered instances after blocked Close = %d, want both instances retained", ctx.classInstanceCount())
+	}
+	if references[0].attempts != 0 || references[1].attempts != 0 {
+		t.Fatalf("restore attempts during Close = %d/%d, want 0/0", references[0].attempts, references[1].attempts)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, transientFailure) {
+		t.Fatalf("context-level recovery retry = %v, want second Host write failure", err)
+	}
+	if got, _ := references[0].value.Int64(); got != 10 {
+		t.Fatalf("first Host value after partial retry = %d, want restored 10", got)
+	}
+	if got, _ := references[1].value.Int64(); got != 202 {
+		t.Fatalf("second Host value after failed restore = %d, want unchanged 202", got)
+	}
+	if references[0].attempts != 1 || references[1].attempts != 1 {
+		t.Fatalf("first restore attempts = %d/%d, want 1/1", references[0].attempts, references[1].attempts)
+	}
+
+	// The next Close retires the instance whose compensation is now satisfied
+	// and keeps only the blocked one registered.
+	if err := ctx.Close(); !errors.Is(err, ErrClassInstanceCleanupPending) {
+		t.Fatalf("second Close error = %v, want class cleanup pending", err)
 	}
 	if !instances[0].isDisposed() {
 		t.Fatal("first instance with successful recovery did not finish disposal")
@@ -79,15 +106,6 @@ func TestContextClosePartialByRefRecoveryKeepsOnlyBlockedInstance(t *testing.T) 
 	}
 	if ctx.classInstanceCount() != 1 {
 		t.Fatalf("registered instances after partial Close = %d, want only blocked instance", ctx.classInstanceCount())
-	}
-	if got, _ := references[0].value.Int64(); got != 10 {
-		t.Fatalf("first Host value after Close = %d, want restored 10", got)
-	}
-	if got, _ := references[1].value.Int64(); got != 202 {
-		t.Fatalf("second Host value after failed restore = %d, want unchanged 202", got)
-	}
-	if references[0].attempts != 1 || references[1].attempts != 1 {
-		t.Fatalf("first restore attempts = %d/%d, want 1/1", references[0].attempts, references[1].attempts)
 	}
 	if ctx.closed || !ctx.closing || ctx.rootVariables == nil {
 		t.Fatalf("context crossed blocked teardown boundary: closed=%v closing=%v rootNil=%v",

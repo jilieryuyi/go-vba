@@ -269,6 +269,9 @@ func safeHostPanicMessage(value any) (message string) {
 	}()
 	message = fmt.Sprint(value)
 	completed = true
+	if isPanicFormattingPlaceholder(message) {
+		return "Host callback panic value formatter panicked"
+	}
 	return message
 }
 

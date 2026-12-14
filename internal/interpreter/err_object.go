@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -28,16 +29,27 @@ type errObject struct {
 	state *errState
 }
 
-// clear resets the public Err properties while preserving the independent
-// most-recently-raised error record used by Error() without an argument.
+// clear resets the public Err properties that describe the current error
+// condition. VBA keeps Err.LastDllError out of that condition: it mirrors the
+// last host DLL error independently and is only reset by Err.Clear, so an
+// On Error statement or Resume must not discard it.
 func (s *errState) clear() {
 	if s == nil {
 		return
 	}
 	s.number, s.description, s.source = 0, "", ""
 	s.helpFile, s.helpContext = "", 0
-	s.lastDllError = 0
 	s.erl = 0
+}
+
+// clearAll performs the explicit Err.Clear reset, which also discards the
+// recorded LastDllError.
+func (s *errState) clearAll() {
+	if s == nil {
+		return
+	}
+	s.clear()
+	s.lastDllError = 0
 }
 
 func checkedErrLong(value int64, member string) (int32, error) {
@@ -53,7 +65,7 @@ func (o *errObject) ReadMember(name string) (runtime.Variant, error) {
 	}
 	switch strings.ToLower(name) {
 	case "number":
-		return runtime.Long(o.state.number), nil
+		return runtime.Long(int32(o.state.number)), nil
 	case "description":
 		return runtime.String(o.state.description), nil
 	case "source":
@@ -61,11 +73,11 @@ func (o *errObject) ReadMember(name string) (runtime.Variant, error) {
 	case "helpfile":
 		return runtime.String(o.state.helpFile), nil
 	case "helpcontext":
-		return runtime.Long(o.state.helpContext), nil
+		return runtime.Long(int32(o.state.helpContext)), nil
 	case "lastdllerror":
-		return runtime.Long(o.state.lastDllError), nil
+		return runtime.Long(int32(o.state.lastDllError)), nil
 	case "erl":
-		return runtime.Long(o.state.erl), nil
+		return runtime.Long(int32(o.state.erl)), nil
 	default:
 		return runtime.Variant{}, fmt.Errorf("%w: Err.%s", ErrUnsupportedMember, name)
 	}
@@ -140,7 +152,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if len(arguments) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Err.Clear takes no arguments", ErrUnsupportedArgument)
 		}
-		o.state.clear()
+		o.state.clearAll()
 		return runtime.Empty(), nil
 	case "raise":
 		if len(arguments) < 1 || len(arguments) > 5 {
@@ -166,7 +178,10 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		}
 		helpContext := int64(o.state.helpContext)
 		descriptionProvided := false
-		if len(arguments) > 1 && arguments[1].Kind() != runtime.MissingKind {
+		// An explicitly supplied Source (including an empty one) must not be
+		// replaced by the project identity later in the error pipeline.
+		sourceExplicit := len(arguments) > 1 && arguments[1].Kind() != runtime.MissingKind
+		if sourceExplicit {
 			converted, convertErr := runtime.CStr(arguments[1])
 			if convertErr != nil {
 				return runtime.Variant{}, convertErr
@@ -228,7 +243,7 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		o.state.number, o.state.description, o.state.source = checkedNumber, description, source
 		o.state.lastRaisedNumber, o.state.lastRaisedDescription = checkedNumber, description
 		o.state.helpFile, o.state.helpContext = helpFile, checkedHelpContext
-		return runtime.Variant{}, &runtime.RuntimeError{Number: int(number), Description: description, Source: source, HelpFile: helpFile, HelpContext: int(helpContext)}
+		return runtime.Variant{}, &runtime.RuntimeError{Number: int(number), Description: description, Source: source, SourceExplicit: sourceExplicit, HelpFile: helpFile, HelpContext: int(helpContext)}
 	default:
 		return runtime.Variant{}, fmt.Errorf("%w: Err.%s", ErrUnsupportedMember, name)
 	}
@@ -269,7 +284,7 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 	c.errState.lastRaisedNumber = number
 	c.errState.lastRaisedDescription = mapped.Description
 	source := mapped.Source
-	if source == "" {
+	if source == "" && !mapped.SourceExplicit {
 		source = c.errState.defaultSource
 	}
 	c.errState.source = source
@@ -281,6 +296,18 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 // recordRuntimeErrorAt attaches the source line of the failed executable
 // statement to Err.Erl. A zero line means the AST did not carry source data.
 func (c *EvaluationContext) recordRuntimeErrorAt(err error, line int) {
+	// The frame that owns the faulting statement records its numeric line
+	// label first. Enclosing frames only see the callee's call site, so a line
+	// already carried by the error must survive unwinding unchanged.
+	var recorded *runtime.RuntimeError
+	if errors.As(err, &recorded) {
+		switch {
+		case recorded.Erl > 0:
+			line = recorded.Erl
+		case line > 0:
+			recorded.Erl = line
+		}
+	}
 	c.recordRuntimeError(err)
 	if c == nil || c.errState == nil {
 		return

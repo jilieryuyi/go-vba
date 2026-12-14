@@ -125,7 +125,7 @@ func TestClassHostTypedObjectArrayElementByRefForwardingCommitsOnce(t *testing.T
 			object, objectErr := got.Object()
 			if objectErr != nil || object != replacement {
 				t.Fatalf("returned alias %d element %d = %p, err=%v; want replacement %p",
-					alias+1, index, objectErr, replacement)
+					alias+1, index, object, objectErr, replacement)
 			}
 		}
 	}

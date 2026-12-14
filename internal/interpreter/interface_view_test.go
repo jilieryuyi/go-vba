@@ -1,12 +1,12 @@
 package interpreter
 
 import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"github.com/jilieryuyi/go-vba/internal/token"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"github.com/jilieryuyi/go-vba/internal/token"
+"testing"
 )
 
 func TestImplementsInterfaceViewDispatchAndIdentity(t *testing.T) {
@@ -624,9 +624,9 @@ func TestInterfaceViewSupportsNamedHostArgumentsAndByRefWriteBack(t *testing.T) 
 			Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "_IHostAdjuster_Adjust",
 			Parameters: []*ast.Parameter{
 				{Name: "target", Type: longType, Passing: ast.ByRef},
-				{Name: "step", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("3")},
+				{Name: "increment", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("3")},
 			},
-			Body: parseStatementsForContext("target = target + step"),
+			Body: parseStatementsForContext("target = target + increment"),
 		}},
 	}
 	if err := ctx.RegisterClassModule(implementation); err != nil {

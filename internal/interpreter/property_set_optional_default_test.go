@@ -18,7 +18,7 @@ func TestClassPropertySetOptionalIndexDefaultIsApplied(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "storedObject", Type: objectType},
-				{Name: "storedIndex", Type: longType},
+				{Name: "indexValue", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
@@ -36,13 +36,13 @@ func TestClassPropertySetOptionalIndexDefaultIsApplied(t *testing.T) {
 					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("5"), Passing: ast.ByVal},
 					{Name: "newValue", Type: objectType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext("storedIndex = index\nSet storedObject = newValue"),
+				Body: parseStatementsForContext("indexValue = index\nSet storedObject = newValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure,
 				Name: "StoredIndex",
 				ReturnType: longType,
-				Body: parseStatementsForContext("StoredIndex = storedIndex"),
+				Body: parseStatementsForContext("StoredIndex = indexValue"),
 			},
 		},
 	}

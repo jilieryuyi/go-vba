@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 )
 
 // InterpreterCallbackPanicError preserves a panic raised by a Host callback or
@@ -38,7 +39,18 @@ func describeInterpreterPanicValue(value any) (description string) {
 	}()
 	description = fmt.Sprintf("%v", value)
 	completed = true
+	if isPanicFormattingPlaceholder(description) {
+		return fmt.Sprintf("<panic payload of type %T; formatting panicked>", value)
+	}
 	return description
+}
+
+// isPanicFormattingPlaceholder reports whether fmt rendered its own recovery
+// marker instead of the payload text. fmt contains panics raised by String and
+// Error methods, so a hostile payload never reaches a caller's recover; the
+// placeholder in the output is the only evidence that formatting failed.
+func isPanicFormattingPlaceholder(formatted string) bool {
+	return strings.Contains(formatted, "(PANIC=")
 }
 
 func interpreterCallbackPanic(operation string, value any) error {

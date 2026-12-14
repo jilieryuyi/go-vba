@@ -15,43 +15,59 @@ import (
 )
 
 type classDefinition struct {
-	module           *ast.Module
-	projectIdentity  string
-	options          semantic.ModuleOptions
-	fields           []*ast.VariableDeclarator
-	fieldAccess      map[string]ast.AccessModifier
-	procedures       map[string][]*ast.ProcedureDeclaration
-	events           map[string]*ast.EventDeclaration
-	withEventsFields map[string]bool
-	withEventsTypes  map[string]string
-	defaultMember    string
-	implements       []string
+	module               *ast.Module
+	projectIdentity      string
+	options              semantic.ModuleOptions
+	fields               []*ast.VariableDeclarator
+	fieldAccess          map[string]ast.AccessModifier
+	procedures           map[string][]*ast.ProcedureDeclaration
+	events               map[string]*ast.EventDeclaration
+	withEventsFields     map[string]bool
+	withEventsTypes      map[string]string
+	defaultMember        string
+	implements           []string
 	implementsIdentities []string
 }
-
 
 // HostByRefWritebackError reports a failed publication and any destinations
 // whose compensating restore also failed. The instance retains those restores
 // so an adapter can explicitly retry them after the underlying Host is ready.
 type HostByRefWritebackError struct {
-	ArgumentIndex          int
-	CommitError             error
-	CompensationErrors      []error
-	PendingCompensations    int
+	ArgumentIndex        int
+	CommitError          error
+	CompensationErrors   []error
+	PendingCompensations int
 }
 
 func (e *HostByRefWritebackError) Error() string {
-	if e == nil { return "Host ByRef write-back failed" }
+	if e == nil {
+		return "Host ByRef write-back failed"
+	}
 	message := safeHostByRefErrorMessage(e.CommitError)
-	if message == "" { message = "unknown Host write-back failure" }
-	return fmt.Sprintf("write ByRef argument %d: %s (pending compensations: %d)",
-		e.ArgumentIndex, message, e.PendingCompensations)
+	if message == "" {
+		message = "unknown Host write-back failure"
+	}
+	message = fmt.Sprintf("write ByRef argument %d: %s", e.ArgumentIndex, message)
+	// Compensating restores are separate Host failures, so their diagnostics
+	// belong in the message as well as in CompensationErrors.
+	for _, compensationErr := range e.CompensationErrors {
+		detail := safeHostByRefErrorMessage(compensationErr)
+		if detail == "" {
+			detail = "unknown Host compensation failure"
+		}
+		message += "; " + detail
+	}
+	return fmt.Sprintf("%s (pending compensations: %d)", message, e.PendingCompensations)
 }
 
 func (e *HostByRefWritebackError) Unwrap() []error {
-	if e == nil { return nil }
+	if e == nil {
+		return nil
+	}
 	causes := make([]error, 0, 1+len(e.CompensationErrors))
-	if e.CommitError != nil { causes = append(causes, e.CommitError) }
+	if e.CommitError != nil {
+		causes = append(causes, e.CommitError)
+	}
 	causes = append(causes, e.CompensationErrors...)
 	return causes
 }
@@ -62,24 +78,35 @@ func (e *HostByRefWritebackError) Unwrap() []error {
 // callback failure.
 type hostByRefCallbackError struct {
 	message string
-	cause error
+	cause   error
 }
 
 func (e *hostByRefCallbackError) Error() string {
-	if e == nil { return "Host ByRef callback failed" }
+	if e == nil {
+		return "Host ByRef callback failed"
+	}
 	return e.message
 }
 
 func (e *hostByRefCallbackError) Unwrap() error {
-	if e == nil { return nil }
+	if e == nil {
+		return nil
+	}
 	return e.cause
 }
 
+// safeHostByRefErrorMessage formats a Host-supplied error without letting a
+// panicking Error method escape into the interpreter. A Host error formatter is
+// untrusted code: it may panic anywhere its message is needed, including from a
+// deferred recovery handler where an escaping panic would lose bookkeeping.
 func safeHostByRefErrorMessage(err error) (message string) {
-	if err == nil { return "" }
+	if err == nil {
+		return ""
+	}
 	completed := false
 	defer func() {
 		if !completed {
+			_ = recover()
 			message = "error formatter panicked"
 		}
 	}()
@@ -89,13 +116,34 @@ func safeHostByRefErrorMessage(err error) (message string) {
 }
 
 func preserveHostByRefCallbackError(err error) error {
-	if err == nil { return nil }
+	if err == nil {
+		return nil
+	}
 	return &hostByRefCallbackError{message: safeHostByRefErrorMessage(err), cause: err}
+}
+
+// recordHostByRefRecoveryFailure stores the outcome of one failed callback.
+// The Host-supplied error message is formatted before the recovery mutex is
+// acquired because formatting may panic: holding the mutex across an
+// unrecovered Host panic would deadlock the recovery pass's deferred handler,
+// which needs the same mutex to restore its bookkeeping.
+func (o *classInstance) recordHostByRefRecoveryFailure(
+	item *hostByRefRecovery,
+	status HostByRefCompensationStatus,
+	kind HostByRefCompensationFailureKind,
+	err error,
+) {
+	message := safeHostByRefErrorMessage(err)
+	o.byRefRecoveryMu.Lock()
+	item.status = status
+	item.lastError = message
+	item.failureKind = kind
+	o.byRefRecoveryMu.Unlock()
 }
 
 type HostByRefCompensationPanicError struct {
 	ArgumentIndex int
-	PanicValue any
+	PanicValue    any
 }
 
 func hostByRefPanicValueMessage(value any) (message string) {
@@ -108,11 +156,16 @@ func hostByRefPanicValueMessage(value any) (message string) {
 	}()
 	message = fmt.Sprint(value)
 	completed = true
+	if isPanicFormattingPlaceholder(message) {
+		return "panic value formatting panicked"
+	}
 	return message
 }
 
 func (e *HostByRefCompensationPanicError) Error() string {
-	if e == nil { return "Host ByRef compensation callback panicked" }
+	if e == nil {
+		return "Host ByRef compensation callback panicked"
+	}
 	return fmt.Sprintf("retry restore ByRef argument %d panicked: %s", e.ArgumentIndex, hostByRefPanicValueMessage(e.PanicValue))
 }
 
@@ -129,51 +182,51 @@ func (e *HostByRefCompensationPanicError) Unwrap() error {
 type HostByRefCompensationStatus string
 
 const (
-	HostByRefCompensationPending HostByRefCompensationStatus = "pending"
+	HostByRefCompensationPending  HostByRefCompensationStatus = "pending"
 	HostByRefCompensationRetrying HostByRefCompensationStatus = "retrying"
-	HostByRefCompensationFailed HostByRefCompensationStatus = "failed"
+	HostByRefCompensationFailed   HostByRefCompensationStatus = "failed"
 )
 
 // HostByRefCompensationFailureKind classifies the latest unsuccessful callback outcome.
 type HostByRefCompensationFailureKind string
 
 const (
-	HostByRefCompensationFailureNone HostByRefCompensationFailureKind = ""
-	HostByRefCompensationFailureWriteError HostByRefCompensationFailureKind = "write_error"
-	HostByRefCompensationFailurePanic HostByRefCompensationFailureKind = "panic"
+	HostByRefCompensationFailureNone         HostByRefCompensationFailureKind = ""
+	HostByRefCompensationFailureWriteError   HostByRefCompensationFailureKind = "write_error"
+	HostByRefCompensationFailurePanic        HostByRefCompensationFailureKind = "panic"
 	HostByRefCompensationFailureReleaseError HostByRefCompensationFailureKind = "release_error"
 	HostByRefCompensationFailureAcquireError HostByRefCompensationFailureKind = "acquire_error"
 )
 
 // HostByRefCompensationQueueStats is an immutable point-in-time summary of a class instance's recovery queue.
 type HostByRefCompensationQueueStats struct {
-	Total int
-	Pending int
-	Retrying int
-	Failed int
+	Total                  int
+	Pending                int
+	Retrying               int
+	Failed                 int
 	RecoveryLeaseSupported int
-	RecoveryLeaseHeld int
-	RestoreCompleted int
-	AcquireErrors int
-	WriteErrors int
-	ReleaseErrors int
-	Panics int
+	RecoveryLeaseHeld      int
+	RestoreCompleted       int
+	AcquireErrors          int
+	WriteErrors            int
+	ReleaseErrors          int
+	Panics                 int
 }
 
 // HostByRefContextRecoveryStats aggregates recovery queues for instances still owned by an EvaluationContext.
 // Instance counts describe the context registry; Queue is the sum of retained task snapshots.
 type HostByRefContextRecoveryStats struct {
-	RegisteredInstances int
+	RegisteredInstances          int
 	InstancesWithPendingRecovery int
-	Queue HostByRefCompensationQueueStats
+	Queue                        HostByRefCompensationQueueStats
 }
 
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 // Task IDs are unique within one class instance's lifetime.
 type HostByRefCompensationTask struct {
-	ID uint64
+	ID            uint64
 	ArgumentIndex int
-	Status HostByRefCompensationStatus
+	Status        HostByRefCompensationStatus
 	// LastError is the most recent failed compensation attempt, if any.
 	LastError string
 	// Attempts counts compensation callback invocations, including the initial rollback.
@@ -189,18 +242,18 @@ type HostByRefCompensationTask struct {
 }
 
 type hostByRefRecovery struct {
-	id uint64
-	argumentIndex int
-	reference runtime.ArgumentReference
-	original runtime.Variant
-	status HostByRefCompensationStatus
-	lastError string
-	attempts uint64
-	failureKind HostByRefCompensationFailureKind
-	recoveryLease runtime.ArgumentReferenceRecoveryLease
-	recoveryLeaseRelease func() error
+	id                    uint64
+	argumentIndex         int
+	reference             runtime.ArgumentReference
+	original              runtime.Variant
+	status                HostByRefCompensationStatus
+	lastError             string
+	attempts              uint64
+	failureKind           HostByRefCompensationFailureKind
+	recoveryLease         runtime.ArgumentReferenceRecoveryLease
+	recoveryLeaseRelease  func() error
 	recoveryLeaseAcquired bool
-	restoreCompleted bool
+	restoreCompleted      bool
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
@@ -211,17 +264,39 @@ var ErrClassInstanceByRefRecoveryPending = errors.New("VBA class instance has pe
 var ErrClassInstanceByRefRecoveryInProgress = errors.New("VBA class instance Host ByRef compensation is in progress")
 
 func (o *classInstance) beginHostByRefRecoveryShutdown() error {
-	if o == nil { return nil }
+	if o == nil {
+		return nil
+	}
 	o.byRefRecoveryMu.Lock()
 	defer o.byRefRecoveryMu.Unlock()
-	if o.byRefRecoveryClosing || o.byRefRecoveryActive { return ErrClassInstanceByRefRecoveryInProgress }
-	if len(o.pendingByRefRecovery) != 0 { return ErrClassInstanceByRefRecoveryPending }
+	if o.byRefRecoveryClosing || o.byRefRecoveryActive {
+		return ErrClassInstanceByRefRecoveryInProgress
+	}
 	o.byRefRecoveryClosing = true
 	return nil
 }
 
+// requireHostByRefRecoveryDrained reports Host compensations that are still
+// owed to external storage. Field and Static teardown must wait for them, but
+// the one-shot Class_Terminate callback must not: a termination body routinely
+// enqueues new compensations itself, so rejecting it would make the pending
+// obligation unreachable through the instance's own lifecycle.
+func (o *classInstance) requireHostByRefRecoveryDrained() error {
+	if o == nil {
+		return nil
+	}
+	o.byRefRecoveryMu.Lock()
+	defer o.byRefRecoveryMu.Unlock()
+	if len(o.pendingByRefRecovery) != 0 {
+		return ErrClassInstanceByRefRecoveryPending
+	}
+	return nil
+}
+
 func (o *classInstance) endHostByRefRecoveryShutdown() {
-	if o == nil { return }
+	if o == nil {
+		return
+	}
 	o.byRefRecoveryMu.Lock()
 	o.byRefRecoveryClosing = false
 	o.byRefRecoveryMu.Unlock()
@@ -230,7 +305,9 @@ func (o *classInstance) endHostByRefRecoveryShutdown() {
 // PendingHostByRefCompensations reports restores retained after failed Host
 // ByRef compensation. It does not invoke Host callbacks.
 func (o *classInstance) PendingHostByRefCompensations() int {
-	if o == nil { return 0 }
+	if o == nil {
+		return 0
+	}
 	o.byRefRecoveryMu.Lock()
 	defer o.byRefRecoveryMu.Unlock()
 	return len(o.pendingByRefRecovery)
@@ -240,25 +317,42 @@ func (o *classInstance) PendingHostByRefCompensations() int {
 // It never invokes adapter callbacks or exposes retained references.
 func (o *classInstance) HostByRefCompensationQueueStats() HostByRefCompensationQueueStats {
 	var stats HostByRefCompensationQueueStats
-	if o == nil { return stats }
+	if o == nil {
+		return stats
+	}
 	o.byRefRecoveryMu.Lock()
 	defer o.byRefRecoveryMu.Unlock()
 	for _, item := range o.pendingByRefRecovery {
-		if item == nil { continue }
+		if item == nil {
+			continue
+		}
 		stats.Total++
 		switch item.status {
-		case HostByRefCompensationPending: stats.Pending++
-		case HostByRefCompensationRetrying: stats.Retrying++
-		case HostByRefCompensationFailed: stats.Failed++
+		case HostByRefCompensationPending:
+			stats.Pending++
+		case HostByRefCompensationRetrying:
+			stats.Retrying++
+		case HostByRefCompensationFailed:
+			stats.Failed++
 		}
-		if item.recoveryLease != nil { stats.RecoveryLeaseSupported++ }
-		if item.recoveryLeaseRelease != nil { stats.RecoveryLeaseHeld++ }
-		if item.restoreCompleted { stats.RestoreCompleted++ }
+		if item.recoveryLease != nil {
+			stats.RecoveryLeaseSupported++
+		}
+		if item.recoveryLeaseRelease != nil {
+			stats.RecoveryLeaseHeld++
+		}
+		if item.restoreCompleted {
+			stats.RestoreCompleted++
+		}
 		switch item.failureKind {
-		case HostByRefCompensationFailureAcquireError: stats.AcquireErrors++
-		case HostByRefCompensationFailureWriteError: stats.WriteErrors++
-		case HostByRefCompensationFailureReleaseError: stats.ReleaseErrors++
-		case HostByRefCompensationFailurePanic: stats.Panics++
+		case HostByRefCompensationFailureAcquireError:
+			stats.AcquireErrors++
+		case HostByRefCompensationFailureWriteError:
+			stats.WriteErrors++
+		case HostByRefCompensationFailureReleaseError:
+			stats.ReleaseErrors++
+		case HostByRefCompensationFailurePanic:
+			stats.Panics++
 		}
 	}
 	return stats
@@ -267,17 +361,21 @@ func (o *classInstance) HostByRefCompensationQueueStats() HostByRefCompensationQ
 // HostByRefCompensationTasks returns stable task identifiers and lifecycle
 // states without invoking Host callbacks.
 func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask {
-	if o == nil { return nil }
+	if o == nil {
+		return nil
+	}
 	o.byRefRecoveryMu.Lock()
 	defer o.byRefRecoveryMu.Unlock()
 	tasks := make([]HostByRefCompensationTask, 0, len(o.pendingByRefRecovery))
 	for _, item := range o.pendingByRefRecovery {
-		if item == nil { continue }
+		if item == nil {
+			continue
+		}
 		tasks = append(tasks, HostByRefCompensationTask{
 			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError, Attempts: item.attempts, FailureKind: item.failureKind,
 			RecoveryLeaseSupported: item.recoveryLease != nil,
-			RecoveryLeaseHeld: item.recoveryLeaseRelease != nil,
-			RestoreCompleted: item.restoreCompleted,
+			RecoveryLeaseHeld:      item.recoveryLeaseRelease != nil,
+			RestoreCompleted:       item.restoreCompleted,
 		})
 	}
 	return tasks
@@ -307,12 +405,16 @@ func (o *classInstance) RetryHostByRefCompensation() error {
 // RetryHostByRefCompensationTask retries only the task with the supplied ID.
 // Other retained tasks are left untouched and keep their queue order.
 func (o *classInstance) RetryHostByRefCompensationTask(id uint64) error {
-	if id == 0 { return ErrHostByRefCompensationTaskNotFound }
+	if id == 0 {
+		return ErrHostByRefCompensationTaskNotFound
+	}
 	return o.retryHostByRefCompensation(&id)
 }
 
 func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error) {
-	if o == nil { return ErrObjectDisposed }
+	if o == nil {
+		return ErrObjectDisposed
+	}
 	o.byRefRecoveryMu.Lock()
 	if o.byRefRecoveryClosing {
 		o.byRefRecoveryMu.Unlock()
@@ -324,18 +426,24 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	}
 	pending := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
 	for _, item := range o.pendingByRefRecovery {
-		if item == nil { continue }
+		if item == nil {
+			continue
+		}
 		if taskID == nil || item.id == *taskID {
 			pending = append(pending, item)
 		}
 	}
 	if len(pending) == 0 {
 		o.byRefRecoveryMu.Unlock()
-		if taskID != nil { return ErrHostByRefCompensationTaskNotFound }
+		if taskID != nil {
+			return ErrHostByRefCompensationTaskNotFound
+		}
 		return nil
 	}
 	o.byRefRecoveryActive = true
-	for _, item := range pending { item.status = HostByRefCompensationRetrying }
+	for _, item := range pending {
+		item.status = HostByRefCompensationRetrying
+	}
 	o.byRefRecoveryMu.Unlock()
 	currentArgumentIndex := 0
 	currentFailureKind := HostByRefCompensationFailurePanic
@@ -350,7 +458,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			panicMessage := hostByRefPanicValueMessage(recovered)
 			panicErr := &HostByRefCompensationPanicError{
 				ArgumentIndex: currentArgumentIndex,
-				PanicValue: recovered,
+				PanicValue:    recovered,
 			}
 			// Preserve ordinary callback failures observed earlier in this pass.
 			// The task snapshots retain their individual states, while the returned
@@ -364,8 +472,12 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			// and tasks appended concurrently while the callback was running.
 			retained := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
 			for _, item := range o.pendingByRefRecovery {
-				if item == nil { continue }
-				if completed[item] { continue }
+				if item == nil {
+					continue
+				}
+				if completed[item] {
+					continue
+				}
 				if item == currentItem {
 					item.status = HostByRefCompensationFailed
 					item.lastError = "Host ByRef compensation callback panicked: " + panicMessage
@@ -387,7 +499,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	}()
 
 	for _, item := range pending {
-		if item == nil { continue }
+		if item == nil {
+			continue
+		}
 		currentItem = item
 		currentArgumentIndex = item.argumentIndex
 		attempted[item] = true
@@ -403,17 +517,16 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			// A callback returned alongside an acquisition error represents
 			// cleanup ownership, not a usable lease. Release it before attempting
 			// a fresh acquisition; never write Host state under that partial lease.
+			// Without a lease to re-acquire, the callback is the only ownership
+			// handle, so the restore proceeds under it and the release is retried
+			// afterwards.
 			o.byRefRecoveryMu.Lock()
 			leaseAcquired := item.recoveryLeaseAcquired
 			o.byRefRecoveryMu.Unlock()
-			if release != nil && !leaseAcquired {
+			if release != nil && !leaseAcquired && recoveryLease != nil {
 				currentFailureKind = HostByRefCompensationFailureReleaseError
 				if err := releaseHostByRefRecoveryLease(release); err != nil {
-					o.byRefRecoveryMu.Lock()
-					item.status = HostByRefCompensationFailed
-					item.lastError = safeHostByRefErrorMessage(err)
-					item.failureKind = HostByRefCompensationFailureReleaseError
-					o.byRefRecoveryMu.Unlock()
+					o.recordHostByRefRecoveryFailure(item, HostByRefCompensationFailed, HostByRefCompensationFailureReleaseError, err)
 					failures = append(failures, fmt.Errorf("release partial ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 					continue
 				}
@@ -426,7 +539,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				currentFailureKind = HostByRefCompensationFailureAcquireError
 				var err error
 				release, err = acquireHostByRefRecoveryLease(recoveryLease)
-				if err == nil && release == nil { err = errors.New("adapter returned nil recovery lease release function") }
+				if err == nil && release == nil {
+					err = errors.New("adapter returned nil recovery lease release function")
+				}
 				// Preserve a cleanup callback even when acquisition also reports
 				// an error: the adapter may have acquired a lease partially.
 				if release != nil {
@@ -436,22 +551,14 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 					o.byRefRecoveryMu.Unlock()
 				}
 				if err != nil {
-					o.byRefRecoveryMu.Lock()
-					item.status = HostByRefCompensationFailed
-					item.lastError = safeHostByRefErrorMessage(err)
-					item.failureKind = HostByRefCompensationFailureAcquireError
-					o.byRefRecoveryMu.Unlock()
+					o.recordHostByRefRecoveryFailure(item, HostByRefCompensationFailed, HostByRefCompensationFailureAcquireError, err)
 					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 					continue
 				}
 			}
 			currentFailureKind = HostByRefCompensationFailurePanic
 			if err := item.reference.Write(item.original.Clone()); err != nil {
-				o.byRefRecoveryMu.Lock()
-				item.status = HostByRefCompensationFailed
-				item.lastError = safeHostByRefErrorMessage(err)
-				item.failureKind = HostByRefCompensationFailureWriteError
-				o.byRefRecoveryMu.Unlock()
+				o.recordHostByRefRecoveryFailure(item, HostByRefCompensationFailed, HostByRefCompensationFailureWriteError, err)
 				failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 				continue
 			}
@@ -462,11 +569,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		if release != nil {
 			currentFailureKind = HostByRefCompensationFailureReleaseError
 			if err := releaseHostByRefRecoveryLease(release); err != nil {
-				o.byRefRecoveryMu.Lock()
-				item.status = HostByRefCompensationFailed
-				item.lastError = safeHostByRefErrorMessage(err)
-				item.failureKind = HostByRefCompensationFailureReleaseError
-				o.byRefRecoveryMu.Unlock()
+				o.recordHostByRefRecoveryFailure(item, HostByRefCompensationFailed, HostByRefCompensationFailureReleaseError, err)
 				failures = append(failures, fmt.Errorf("release ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 				continue
 			}
@@ -481,13 +584,17 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	o.byRefRecoveryMu.Lock()
 	// Keep failed older entries ahead of entries appended while Host callbacks
 	// ran. This preserves FIFO age (and therefore reverse-publication order)
-// across overlapping invocations without holding the mutex during callbacks.
+	// across overlapping invocations without holding the mutex during callbacks.
 	// Remove only selected tasks whose restore succeeded. Failed selected
 	// tasks and untouched tasks retain their original relative order.
 	remaining := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
 	for _, item := range o.pendingByRefRecovery {
-		if item == nil { continue }
-		if completed[item] { continue }
+		if item == nil {
+			continue
+		}
+		if completed[item] {
+			continue
+		}
 		remaining = append(remaining, item)
 	}
 	o.pendingByRefRecovery = remaining
@@ -501,7 +608,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 // in the unwrap chain lets callers classify the adapter's original cause.
 type hostByRefRecoveryLeasePanicError struct {
 	callback string
-	value any
+	value    any
 }
 
 func (e *hostByRefRecoveryLeasePanicError) Error() string {
@@ -520,7 +627,9 @@ func (e *hostByRefRecoveryLeasePanicError) Unwrap() error {
 }
 
 func acquireHostByRefRecoveryLease(reference runtime.ArgumentReferenceRecoveryLease) (release func() error, err error) {
-	if reference == nil { return nil, nil }
+	if reference == nil {
+		return nil, nil
+	}
 	completed := false
 	defer func() {
 		if !completed {
@@ -535,7 +644,9 @@ func acquireHostByRefRecoveryLease(reference runtime.ArgumentReferenceRecoveryLe
 }
 
 func releaseHostByRefRecoveryLease(release func() error) (err error) {
-	if release == nil { return nil }
+	if release == nil {
+		return nil
+	}
 	completed := false
 	defer func() {
 		if !completed {
@@ -550,7 +661,9 @@ func releaseHostByRefRecoveryLease(release func() error) (err error) {
 
 func containsHostByRefRecovery(items []*hostByRefRecovery, target *hostByRefRecovery) bool {
 	for _, item := range items {
-		if item == target { return true }
+		if item == target {
+			return true
+		}
 	}
 	return false
 }
@@ -566,41 +679,41 @@ var ErrClassInitializeFailed = errors.New("VBA Class_Initialize callback failed"
 var ErrClassTerminateFailed = errors.New("VBA Class_Terminate callback failed")
 
 type classInstance struct {
-	context              *EvaluationContext
-	class                *classDefinition
-	fields               *Environment
-	staticLocals         map[string]*Environment
-	staticLocalsMu       sync.Mutex
-	pendingArgumentMu    sync.Mutex
-	pendingArgumentCells []*variable
-	byRefRecoveryMu      sync.Mutex
-	pendingByRefRecovery []*hostByRefRecovery
-	nextByRefRecoveryID  uint64
+	context                  *EvaluationContext
+	class                    *classDefinition
+	fields                   *Environment
+	staticLocals             map[string]*Environment
+	staticLocalsMu           sync.Mutex
+	pendingArgumentMu        sync.Mutex
+	pendingArgumentCells     []*variable
+	byRefRecoveryMu          sync.Mutex
+	pendingByRefRecovery     []*hostByRefRecovery
+	nextByRefRecoveryID      uint64
 	byRefRecoveryIDExhausted bool
-	byRefRecoveryActive  bool
-	byRefRecoveryClosing bool
-	initialized          bool
-	terminating          bool
-	terminationDone      bool
-	disposed             bool
-	disposing            bool
-	eventMu              sync.RWMutex
-	withEventsMu         sync.Mutex
-	withEventsDetachActive bool
-	withEventsDetachRetry  bool
-	withEventsBinding      map[string]bool
-	withEventsCommits      int
-	eventClosed          bool
-	activeEventCallbacks int
-	activeInvocations    int
-	listeners            map[string]map[uint64]EventHandler
-	nextListener         uint64
-	withEventsUnsubs     map[string][]func()
-	withEventsGeneration map[string]uint64
-	referenceMu          sync.Mutex
-	references           int64
-	referenceDisposing   bool
-	cleanupToken         *CleanupDependencyToken
+	byRefRecoveryActive      bool
+	byRefRecoveryClosing     bool
+	initialized              bool
+	terminating              bool
+	terminationDone          bool
+	disposed                 bool
+	disposing                bool
+	eventMu                  sync.RWMutex
+	withEventsMu             sync.Mutex
+	withEventsDetachActive   bool
+	withEventsDetachRetry    bool
+	withEventsBinding        map[string]bool
+	withEventsCommits        int
+	eventClosed              bool
+	activeEventCallbacks     int
+	activeInvocations        int
+	listeners                map[string]map[uint64]EventHandler
+	nextListener             uint64
+	withEventsUnsubs         map[string][]func()
+	withEventsGeneration     map[string]uint64
+	referenceMu              sync.Mutex
+	references               int64
+	referenceDisposing       bool
+	cleanupToken             *CleanupDependencyToken
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -812,7 +925,7 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 		if len(declarations) == 0 {
 			return "", fmt.Errorf("%w: default member %s.%s is not declared", ErrUnsupportedStatement, className, memberName)
 		}
-	publicCallable := false
+		publicCallable := false
 		for _, declaration := range declarations {
 			if declaration == nil || declaration.Access == ast.PrivateAccess {
 				continue
@@ -856,7 +969,6 @@ func validateInterfaceImplementation(className string, implementation, contract 
 	}
 	return nil
 }
-
 
 // validatePropertyAccessorContracts verifies that the accessor set for a
 // property describes one coherent value type and one shared index signature.
@@ -948,17 +1060,24 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 		for _, setter := range setters {
 			valueParameter := setter.Parameters[len(setter.Parameters)-1]
 			for _, getter := range getters {
-				if len(setter.Parameters) != len(getter.Parameters)+1 {
+				// A getter that declares no index parameters exposes one plain
+				// value slot, so there is nothing to align the setter's own
+				// index parameters against. The setter may still declare
+				// (trailing Optional) index parameters for the write path.
+				if len(getter.Parameters) > 0 && len(setter.Parameters) != len(getter.Parameters)+1 {
 					return fmt.Errorf("property %s getter/setter index parameter counts differ", propertyName)
 				}
 				for i := range getter.Parameters {
+					if i >= len(setter.Parameters) {
+						break
+					}
 					if !samePropertyIndexParameter(getter.Parameters[i], setter.Parameters[i]) {
 						return fmt.Errorf("property %s getter/setter index parameter %d differs", propertyName, i+1)
 					}
 				}
 				switch setter.Kind {
 				case ast.PropertyLetProcedure:
-					if !sameTypeReference(getter.ReturnType, valueParameter.Type) {
+					if !samePropertyValueType(getter.ReturnType, valueParameter.Type) {
 						return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
 					}
 				case ast.PropertySetProcedure:
@@ -977,7 +1096,6 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 	}
 	return nil
 }
-
 
 // validateEnumDeclarations enforces the module-level symbol rules for Enum
 // types and their members before a module or class is published.
@@ -1202,6 +1320,14 @@ func resolveVBATypeKind(valueType *ast.TypeReference, context *EvaluationContext
 // shared type classifier: Property Set accepts object references, not scalar,
 // UDT, Enum, or unresolved names.
 func isPropertySetReferenceType(valueType *ast.TypeReference, context *EvaluationContext, module *ast.Module) bool {
+	if valueType == nil {
+		return false
+	}
+	// Variant is explicitly allowed: the error message promises it, and a
+	// Variant setter can legally accept Nothing or any object reference.
+	if valueType.IsVariant || strings.EqualFold(valueType.Name, "Variant") {
+		return true
+	}
 	kind := resolveVBATypeKind(valueType, context, module)
 	return kind == vbaTypeObject || kind == vbaTypeClass
 }
@@ -1255,8 +1381,12 @@ func samePropertyIndexParameter(left, right *ast.Parameter) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
-	return strings.EqualFold(left.Name, right.Name) &&
-		left.Passing == right.Passing &&
+	// Index parameter names are not part of the contract: VBA binds public
+	// indexed property arguments by position, and the LValue preflight
+	// (validateIndexedPropertyAccessorSignatures) is what reports a name
+	// difference to the caller. Registration only has to prove the accessors
+	// describe the same storage slot.
+	return left.Passing == right.Passing &&
 		left.Optional == right.Optional &&
 		left.ParamArray == right.ParamArray &&
 		left.IsArray == right.IsArray &&
@@ -1288,6 +1418,21 @@ func sameProcedureSignature(required, actual *ast.ProcedureDeclaration) bool {
 		}
 	}
 	return true
+}
+
+// samePropertyValueType compares the declared types of a Property Let value
+// parameter and its matching getter return type. A fixed-length String value
+// parameter is assignment-compatible with a plain String property: the fixed
+// width only constrains how the incoming value is coerced, not the property's
+// type identity.
+func samePropertyValueType(getter, setter *ast.TypeReference) bool {
+	if getter == nil || setter == nil {
+		return getter == nil && setter == nil
+	}
+	if strings.EqualFold(getter.Name, "String") && strings.EqualFold(setter.Name, "String") {
+		return true
+	}
+	return sameTypeReference(getter, setter)
 }
 
 func sameTypeReference(left, right *ast.TypeReference) bool {
@@ -1406,7 +1551,6 @@ func sameExpression(left, right ast.Expression) bool {
 	}
 }
 
-
 // validateClassLifecycleProcedures checks reserved lifecycle members at class
 // registration time. A malformed declaration must not silently turn lifecycle
 // callbacks into ordinary, never-invoked members.
@@ -1472,8 +1616,8 @@ func (o *classInstance) ImplementsVBAType(name string) bool {
 	return false
 }
 
- // ImplementsVBATypeIdentity checks the declaring project's canonical
- // interface identity, not merely its project-local VBA name.
+// ImplementsVBATypeIdentity checks the declaring project's canonical
+// interface identity, not merely its project-local VBA name.
 func (o *classInstance) ImplementsVBATypeIdentity(identity string) bool {
 	if o == nil || o.class == nil || strings.TrimSpace(identity) == "" {
 		return false
@@ -1685,7 +1829,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 				}
 			}
 			arrayValue := runtime.UnallocatedArrayWithDefault(arrayElementInitial)
-			fixed := len(field.Dimensions) > 0
+			fixed := hasDeclaredArrayBounds(field.Dimensions)
 			if fixed {
 				bounds, boundsErr := c.evaluateArrayBounds(field.Dimensions)
 				if boundsErr != nil {
@@ -1749,7 +1893,8 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 			}
 			fieldName := field.Name
 			instance.fields.values[normalizeIdentifier(field.Name)] = c.attachProxyRevision(&variable{
-				name: fieldName,
+				name:             fieldName,
+				withEventsTarget: storage,
 				readValue: func() (runtime.Variant, error) {
 					return storage.currentValue()
 				},
@@ -1763,7 +1908,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		if len(initializer.Parameters) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
 		}
-		if _, err := invokeClassInitialize(func() error {
+		if err := invokeClassInitialize(func() error {
 			_, invokeErr := instance.invoke(initializer, nil)
 			return invokeErr
 		}); err != nil {
@@ -1998,7 +2143,19 @@ func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []run
 func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 	// Admit the complete public Host read before member lookup and access checks.
 	// Property Get dispatch and field access retain their nested leases.
-	if err := o.beginInvocation(); err != nil {
+	return o.readMemberWithTerminationPermit(name, false)
+}
+
+// readSourceMember resolves a member read issued by VBA source code. Only the
+// terminating instance's own frame can extend the one-shot Class_Terminate
+// permit, so `Me.State` inside Class_Terminate works while host readers stay
+// gated by beginInvocation.
+func (o *classInstance) readSourceMember(name string) (runtime.Variant, error) {
+	return o.readMemberWithTerminationPermit(name, o.internalTerminationPermit())
+}
+
+func (o *classInstance) readMemberWithTerminationPermit(name string, terminationPermit bool) (runtime.Variant, error) {
+	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer o.endInvocation()
@@ -2012,12 +2169,12 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 		// A bare Property Get is a zero-argument source-language call.
 		// Route it through the same planner/executor as an explicit call so
 		// omitted Optional indexes use class-scope defaults consistently.
-		return o.invokeCall(name, &ast.CallExpression{}, o.context)
+		return o.invokeCallWithTerminationPermit(name, &ast.CallExpression{}, o.context, terminationPermit)
 	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return runtime.Variant{}, err
 	}
-	if err := o.beginInvocation(); err != nil {
+	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer o.endInvocation()
@@ -2066,7 +2223,7 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		if err := o.checkProcedureAccess(setter); err != nil {
 			return err
 		}
-		_, err := o.invokePropertySetter(setter, []runtime.Variant{value})
+		_, err := o.invokePropertySetter(setter, nil, value)
 		return err
 	}
 	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
@@ -2118,7 +2275,7 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 		if err := o.checkProcedureAccess(setter); err != nil {
 			return err
 		}
-		_, err := o.invokePropertySetter(setter, []runtime.Variant{value})
+		_, err := o.invokePropertySetter(setter, nil, value)
 		return err
 	}
 	if o.hasReadOnlyProperty(name) && !o.hasDeclaredField(name) {
@@ -2241,7 +2398,10 @@ func (o *classInstance) SetMemberWithNamedArguments(name string, arguments []run
 func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, valueExpression ast.Expression, kind ast.AssignmentKind, caller *EvaluationContext) error {
 	// Keep the receiver alive while AST arguments are evaluated and ByRef
 	// cells are bound. The eventual setter execution takes a nested lease.
-	if err := o.beginInvocation(); err != nil {
+	// This is a source-language assignment, so `Me.Member = value` inside
+	// Class_Terminate may extend the one-shot termination permit while host
+	// LetMember/SetMember calls remain gated.
+	if err := o.beginSourceInvocation(); err != nil {
 		return err
 	}
 	defer o.endInvocation()
@@ -2268,7 +2428,7 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		if err != nil {
 			return err
 		}
-		return o.writeArrayField(name, indices, value, kind)
+		return o.writeArrayFieldWithTerminationPermit(name, indices, value, kind, o.internalTerminationPermit())
 	}
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return err
@@ -2282,6 +2442,12 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter.Passing == ast.ByRef && valueExpression == nil {
 		return fmt.Errorf("%w: ByRef property value %s requires caller storage", ErrUnsupportedArgument, valueParameter.Name)
 	}
+	// A Property Set assignment obeys object-assignment semantics regardless of
+	// how the value parameter is passed: only an object reference or Nothing is
+	// a legal stored value.
+	if kind == ast.SetAssignment && isPropertySetReferenceType(valueParameter.Type, caller, o.class.module) && value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
+		return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
+	}
 	arguments := make([]procedureArgument, len(parameters))
 	assigned := make([]bool, indexCount)
 	// The shared planner also verifies that every non-Optional index
@@ -2293,6 +2459,12 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	for i, arg := range supplied {
 		position := positions[i]
 		parameter := parameters[position]
+		if _, omitted := arg.Value.(*ast.MissingExpression); omitted {
+			// A syntactic omission occupies the index slot but is not a
+			// supplied value; the optional-binding phase below applies the
+			// declaration default (or Missing for an Optional Variant).
+			continue
+		}
 		bound, bindErr := bindProcedureArgumentValue(caller, parameter, arg.Value, position+1)
 		if bindErr != nil {
 			return bindErr
@@ -2321,9 +2493,29 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 	if valueParameter.Passing == ast.ByRef {
 		// Keep property-value binding aligned with ordinary procedure calls:
 		// parentheses around a ByRef actual argument force a temporary ByVal.
+		// A Property assignment additionally never requires the assigned
+		// expression to be a storage location: `obj.Prop = <expression>`
+		// evaluates the RHS and hands the callee a temporary, exactly as an
+		// explicitly parenthesized ByRef actual argument does.
 		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
 		if bindErr != nil {
-			return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
+			if !errors.Is(bindErr, ErrInvalidAssignment) {
+				return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
+			}
+			bound = procedureArgument{value: value.Clone(), forcedByVal: true}
+		}
+		if bound.cell != nil && bound.cell.readValue != nil && !bound.cell.refreshByRefValue {
+			// A readable proxy is a Property Get or an indexed dispatch
+			// member, not a storage location the caller named: the expression
+			// only reads it. Binding the callee ByRef parameter to that proxy
+			// would let a callee write (for example `Set newValue = Nothing`)
+			// mutate the member the assignment merely read, and it would also
+			// re-enter external code on the frame-entry refresh. Keep the
+			// snapshot as a ByVal temporary; the invocation boundary releases
+			// it. Array elements and UDT fields opt in to refresh and remain
+			// genuine caller storage.
+			bound.cell = nil
+			bound.forcedByVal = true
 		}
 		valueArgument = bound
 	} else if valueParameter.Passing == ast.ByVal {
@@ -2356,6 +2548,12 @@ func validatePropertySetterSignature(procedure *ast.ProcedureDeclaration) (index
 	if valueParameter == nil || valueParameter.Optional || valueParameter.Default != nil || valueParameter.ParamArray {
 		return nil, nil, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
 	}
+	// An array-valued assignment target must remain a writable reference, so
+	// the final setter parameter may not be declared ByVal. This mirrors the
+	// SEM029 semantic rule for property signatures.
+	if valueParameter.Passing == ast.ByVal && (valueParameter.IsArray || len(valueParameter.Dimensions) > 0) {
+		return nil, nil, fmt.Errorf("%w: property setter %s array value parameter must be ByRef", ErrUnsupportedArgument, procedure.Name)
+	}
 	// The assigned value is not an index parameter, but it is still a real
 	// procedure parameter: apply the same name, passing-mode, and array rules.
 	// Keeping it out of the index validator preserves the setter-specific
@@ -2376,7 +2574,7 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 	// Parameter preparation may read caller-owned ByRef references and evaluate
 	// Optional defaults before invokeBound acquires its execution lease. Keep
 	// the instance alive across binding, execution, and temporary-cell cleanup.
-	if err := o.beginInvocation(); err != nil {
+	if err := o.beginSourceInvocation(); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer o.endInvocation()
@@ -2392,9 +2590,9 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 			// Property setters accept Missing for any Optional index with a
 			// declared default; unlike an omitted source Optional Variant,
 			// this host-facing placeholder requests default initialization.
-			Missing: false,
+			Missing:      false,
 			HasReference: argument.Reference != nil,
-			HasValue: true,
+			HasValue:     true,
 		}
 	}
 	positions, planErr := planArgumentPositions(indexParameters, inputs, -1, procedure.Name)
@@ -2484,6 +2682,10 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 			// this ByRef cell to the class instance's Context so it cannot outlive
 			// the interpreter session that issued the call.
 			cell.proxyContext = o.context
+			// The invocation transaction was admitted before it captured the
+			// Host storage, so its later snapshot publication must survive the
+			// Context sealing admission for Close.
+			cell.admittedTransaction = true
 			current := runtime.Variant{}
 			if snapshot != nil {
 				current = snapshot.Clone()
@@ -2539,6 +2741,10 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 			if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
 				cell.declaredObjectType = objectType
 				cell.declaredObjectIdentity = o.context.declaredObjectIdentity(parameter.Type)
+			}
+			if enumType, enumIdentity := o.context.declaredEnumType(parameter.Type); enumType != "" {
+				cell.declaredEnumType = enumType
+				cell.declaredEnumIdentity = enumIdentity
 			}
 			if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
 				cell.declaredUDTType = udtType
@@ -2747,12 +2953,29 @@ func hostByRefParameterTypeKeyForClass(context *EvaluationContext, class *classD
 		return hostByRefParameterTypeKey(context, parameter)
 	}
 	// Class procedures execute with currentModule cleared because their storage
-	// frame is the class instance. Restore the class declaration scope only for
-	// static type identity resolution, then put the caller's scope back.
-	previousModule := context.currentModule
-	declarationScope := &moduleRuntime{
-		module: class.module, projectIdentity: class.projectIdentity,
-		userTypes: make(map[string]*ast.UserTypeDeclaration),
+	// frame is the class instance. Install the class declaration scope for the
+	// duration of the static type identity query, then restore the caller's.
+	previousModule, previousDeclarationScope := context.currentModule, context.declarationScope
+	context.currentModule = nil
+	context.declarationScope = classDeclarationScope(class)
+	defer func() {
+		context.currentModule, context.declarationScope = previousModule, previousDeclarationScope
+	}()
+	return hostByRefParameterTypeKey(context, parameter)
+}
+
+// classDeclarationScope publishes a class module's own Type and Enum
+// declarations for static type identity queries. Class procedures run with an
+// instance storage frame, so their declarations are not reachable through
+// currentModule.
+func classDeclarationScope(class *classDefinition) *moduleRuntime {
+	if class == nil || class.module == nil {
+		return nil
+	}
+	scope := &moduleRuntime{
+		module:        class.module,
+		projectIdentity: class.projectIdentity,
+		userTypes:     make(map[string]*ast.UserTypeDeclaration),
 		udtIdentities: make(map[string]string),
 	}
 	moduleName := normalizeIdentifier(class.module.Name)
@@ -2766,12 +2989,10 @@ func hostByRefParameterTypeKeyForClass(context *EvaluationContext, class *classD
 			continue
 		}
 		key := normalizeIdentifier(userType.Name)
-		declarationScope.userTypes[key] = userType
-		declarationScope.udtIdentities[key] = identityPrefix + "." + key
+		scope.userTypes[key] = userType
+		scope.udtIdentities[key] = identityPrefix + "." + key
 	}
-	context.currentModule = declarationScope
-	defer func() { context.currentModule = previousModule }()
-	return hostByRefParameterTypeKey(context, parameter)
+	return scope
 }
 
 func isIntrinsicVBAType(name string) bool {
@@ -2799,6 +3020,16 @@ type hostArgumentStorageIdentity struct {
 	identity string
 }
 
+// leaseKey renders this identity using the same canonical text the Host
+// procedure path uses for its location registry, so lease diagnostics and
+// retry bookkeeping stay consistent across both invocation paths.
+func (k hostArgumentStorageIdentity) leaseKey() string {
+	if k.kind == hostArgumentStorageByAdapter && k.identity != "" {
+		return "identity:" + k.identity
+	}
+	return fmt.Sprintf("argument:%020d", k.position)
+}
+
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
 	updated = cloneHostCallArguments(supplied)
 	// Keep the instance alive across the entire Host call transaction, not
@@ -2812,6 +3043,13 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if procedure == nil {
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
+	// Host member binding and the VBA body both resolve parameter declarations,
+	// and a class procedure runs with currentModule cleared. Publishing the
+	// class's own Type and Enum declarations for the whole transaction keeps
+	// class-private storage contracts resolvable in both phases.
+	previousDeclarationScope := o.context.declarationScope
+	o.context.declarationScope = classDeclarationScope(o.class)
+	defer func() { o.context.declarationScope = previousDeclarationScope }()
 	parameters := procedure.Parameters
 	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
 	if signatureErr != nil {
@@ -2834,7 +3072,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			// Host Missing placeholders may request a declared Optional
 			// default even when the parameter has a concrete VBA type.
 			// The binder below retains that Host-specific behavior.
-			Missing: false,
+			Missing:      false,
 			HasReference: argument.Reference != nil,
 		}
 	}
@@ -2863,10 +3101,14 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	// Adapter identities and positional fallbacks occupy distinct namespaces.
 	referenceKeyByParameter := make([]hostArgumentStorageIdentity, len(parameters))
 	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+		if inputIndex < 0 || parameterIndex >= len(parameters) {
+			continue
+		}
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
 		identity, identityErr := sampleHostArgumentIdentity(reference)
 		if identityErr != nil {
 			return runtime.Variant{}, updated, fmt.Errorf("sample Host ByRef identity for argument %d: %w", inputIndex+1, identityErr)
@@ -2884,12 +3126,18 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	aliasTypeByIdentity := make(map[hostArgumentStorageIdentity]string)
 	aliasNameByIdentity := make(map[hostArgumentStorageIdentity]string)
 	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+		if inputIndex < 0 || parameterIndex >= len(parameters) {
+			continue
+		}
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
 		identity := referenceKeyByParameter[parameterIndex]
-		if identity.kind != hostArgumentStorageByAdapter { continue }
+		if identity.kind != hostArgumentStorageByAdapter {
+			continue
+		}
 		typeKey := hostByRefParameterTypeKeyForClass(o.context, o.class, parameter)
 		if previous, exists := aliasTypeByIdentity[identity]; exists && previous != typeKey {
 			return runtime.Variant{}, updated, fmt.Errorf(
@@ -2897,16 +3145,22 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				ErrUnsupportedArgument, aliasNameByIdentity[identity], parameter.Name, previous, typeKey)
 		}
 		aliasTypeByIdentity[identity] = typeKey
-		if _, exists := aliasNameByIdentity[identity]; !exists { aliasNameByIdentity[identity] = parameter.Name }
+		if _, exists := aliasNameByIdentity[identity]; !exists {
+			aliasNameByIdentity[identity] = parameter.Name
+		}
 	}
 
 	// Array declaration metadata is preflighted before reading caller storage.
 	// It supplies element typing and allocation constraints to the ByRef cells.
 	arrayRequests := make([]hostArrayMetadataRequest, 0)
 	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+		if inputIndex < 0 || parameterIndex >= len(parameters) {
+			continue
+		}
 		parameter := parameters[parameterIndex]
-		if parameter == nil || parameter.Passing != ast.ByRef || supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind || (!parameter.IsArray && len(parameter.Dimensions) == 0) { continue }
+		if parameter == nil || parameter.Passing != ast.ByRef || supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind || (!parameter.IsArray && len(parameter.Dimensions) == 0) {
+			continue
+		}
 		arrayReference, ok := supplied[inputIndex].Reference.(runtime.ArrayArgumentReference)
 		if !ok || arrayReference == nil {
 			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
@@ -2931,7 +3185,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			continue
 		}
 		key := referenceKeyByParameter[parameterIndex]
-		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: fmt.Sprintf("%d:%d:%s", key.kind, key.position, key.identity), reference: reference})
+		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: key.leaseKey(), reference: reference})
 		if _, exists := leaseProviderByIdentity[key]; !exists {
 			if _, ok := reference.(runtime.ArgumentReferenceLease); ok {
 				leaseProviderByIdentity[key] = reference
@@ -2973,7 +3227,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				panic(&HostArgumentInvocationPanicError{
 					Value: invocationPanicValue,
 					CleanupError: &HostArgumentLeaseReleaseError{
-						Cause: releaseErr,
+						Cause:           releaseErr,
 						WritesCommitted: hostWritesCommitted,
 					},
 				})
@@ -2982,7 +3236,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		if releaseErr != nil {
 			err = errors.Join(err, &HostArgumentLeaseReleaseError{
-				Cause: releaseErr,
+				Cause:           releaseErr,
 				WritesCommitted: hostWritesCommitted,
 			})
 		}
@@ -2992,7 +3246,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		arrayIdentities := make(map[int]string, len(arrayRequests))
 		for _, request := range arrayRequests {
 			for parameterIndex, inputIndex := range positions {
-				if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) { continue }
+				if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) {
+					continue
+				}
 				key := referenceKeyByParameter[parameterIndex]
 				if key.kind == hostArgumentStorageByAdapter {
 					arrayIdentities[inputIndex] = key.identity
@@ -3005,7 +3261,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 		}
 		arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities)
-		if metadataErr != nil { return runtime.Variant{}, updated, metadataErr }
+		if metadataErr != nil {
+			return runtime.Variant{}, updated, metadataErr
+		}
 		arrayMetadataByParameter := make(map[int]runtime.ArrayArgumentMetadata, len(arrayMetadataByInput))
 		for parameterIndex, inputIndex := range positions {
 			if metadata, ok := arrayMetadataByInput[inputIndex]; ok {
@@ -3020,17 +3278,21 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
 		type classArrayVersionSnapshot struct {
 			reference runtime.VersionedArrayArgumentReference
-			version string
-			metadata runtime.ArrayArgumentMetadata
+			version   string
+			metadata  runtime.ArrayArgumentMetadata
 		}
 		arrayVersionSnapshots := make(map[hostArgumentStorageIdentity]classArrayVersionSnapshot)
 		for parameterIndex, inputIndex := range positions {
-			if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+			if inputIndex < 0 || parameterIndex >= len(parameters) {
+				continue
+			}
 			parameter := parameters[parameterIndex]
 			reference := supplied[inputIndex].Reference
 			// An explicit Missing sentinel on an Optional argument represents an
 			// omitted argument, not a caller-owned storage location.
-			if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+			if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+				continue
+			}
 			key := referenceKeyByParameter[parameterIndex]
 			current, exists := referenceSnapshotByIdentity[key]
 			if !exists {
@@ -3038,7 +3300,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
 					var candidate runtime.VersionedArrayArgumentReference
 					for aliasParameterIndex, aliasInputIndex := range positions {
-						if aliasParameterIndex >= len(referenceKeyByParameter) || referenceKeyByParameter[aliasParameterIndex] != key || aliasInputIndex < 0 || aliasInputIndex >= len(supplied) { continue }
+						if aliasParameterIndex >= len(referenceKeyByParameter) || referenceKeyByParameter[aliasParameterIndex] != key || aliasInputIndex < 0 || aliasInputIndex >= len(supplied) {
+							continue
+						}
 						if versioned, ok := supplied[aliasInputIndex].Reference.(runtime.VersionedArrayArgumentReference); ok && versioned != nil {
 							candidate = versioned
 							break
@@ -3062,7 +3326,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 							}
 						}
 						if readErr == nil {
-							arrayVersionSnapshots[key] = classArrayVersionSnapshot{reference:candidate, version:version, metadata:snapshotMetadata.Clone()}
+							arrayVersionSnapshots[key] = classArrayVersionSnapshot{reference: candidate, version: version, metadata: snapshotMetadata.Clone()}
 						}
 					} else {
 						current, readErr = reference.Read()
@@ -3070,7 +3334,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				} else {
 					current, readErr = reference.Read()
 				}
-				if readErr != nil { return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr) }
+				if readErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
+				}
 				referenceSnapshotByIdentity[key] = current.Clone()
 			}
 			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
@@ -3099,15 +3365,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		// staged value, so writes through one alias are immediately visible to the
 		// others while each parameter retains its own declaration constraints.
 		type stagedReferenceGroup struct {
-			inputIndex    int
-			reference     runtime.ArgumentReference
-			original      runtime.Variant
-			value         runtime.Variant
-			cells         []*variable
-			recoveryLease runtime.ArgumentReferenceRecoveryLease
-			arrayVersioned runtime.VersionedArrayArgumentReference
-			arrayVersion string
-			arrayMetadata runtime.ArrayArgumentMetadata
+			inputIndex            int
+			reference             runtime.ArgumentReference
+			original              runtime.Variant
+			value                 runtime.Variant
+			cells                 []*variable
+			recoveryLease         runtime.ArgumentReferenceRecoveryLease
+			arrayVersioned        runtime.VersionedArrayArgumentReference
+			arrayVersion          string
+			arrayMetadata         runtime.ArrayArgumentMetadata
 			originalArrayMetadata runtime.ArrayArgumentMetadata
 		}
 		stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
@@ -3146,11 +3412,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			snapshot := referenceSnapshots[parameterIndex].Clone()
 			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
 				boundArgument, bindErr := o.hostMemberArgumentWithArrayMetadata(parameter, snapshot, reference, &snapshot, &metadata)
-				if bindErr != nil { return runtime.Variant{}, updated, bindErr }
+				if bindErr != nil {
+					return runtime.Variant{}, updated, bindErr
+				}
 				cell := boundArgument.cell
 				group.cells = append(group.cells, cell)
 				if group.recoveryLease == nil {
-					if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil { group.recoveryLease = lease }
+					if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
+						group.recoveryLease = lease
+					}
 				}
 				cell.publishStagedAliasSnapshot(group.value, false)
 				cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
@@ -3259,30 +3529,36 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 							nextVersion, err = target.arrayVersioned.CompareAndWriteArray(target.arrayVersion, target.original.Clone(), target.originalArrayMetadata.Clone())
 							return err
 						})
-						if restoreErr == nil && nextVersion == "" { restoreErr = runtime.ErrHostArrayVersionTokenInvalid }
-						if restoreErr == nil { target.arrayVersion = nextVersion }
+						if restoreErr == nil && nextVersion == "" {
+							restoreErr = runtime.ErrHostArrayVersionTokenInvalid
+						}
+						if restoreErr == nil {
+							target.arrayVersion = nextVersion
+						}
 					} else {
 						restoreErr = target.reference.Write(target.original.Clone())
 					}
 					if restoreErr != nil {
-						rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
+						rollbackErrors = append(rollbackErrors, HostArgumentRollbackError{InputIndex: target.inputIndex + 1, Err: restoreErr})
 						if target.arrayVersioned != nil {
 							// The generic recovery queue only stores scalar values
 							// and cannot safely restore array declaration metadata.
 							continue
 						}
 						item := &hostByRefRecovery{
-							argumentIndex: target.inputIndex+1,
-							reference: target.reference,
-							original: target.original.Clone(),
-							lastError: restoreErr.Error(),
-							attempts: 1,
-							failureKind: HostByRefCompensationFailureWriteError,
+							argumentIndex: target.inputIndex + 1,
+							reference:     target.reference,
+							original:      target.original.Clone(),
+							lastError:     restoreErr.Error(),
+							attempts:      1,
+							failureKind:   HostByRefCompensationFailureWriteError,
 						}
 						if target.recoveryLease != nil {
 							item.recoveryLease = target.recoveryLease
 							release, leaseErr := acquireHostByRefRecoveryLease(target.recoveryLease)
-							if leaseErr == nil && release == nil { leaseErr = errors.New("adapter returned nil recovery lease release function") }
+							if leaseErr == nil && release == nil {
+								leaseErr = errors.New("adapter returned nil recovery lease release function")
+							}
 							// An adapter may return both a cleanup callback and an error
 							// when acquisition partially succeeds. Retain the callback so
 							// the recovery task can finish under that lease and release it.
@@ -3302,7 +3578,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				if len(pending) > 0 {
 					o.byRefRecoveryMu.Lock()
 					for _, item := range pending {
-						if item == nil { continue }
+						if item == nil {
+							continue
+						}
 						item.id = o.nextHostByRefRecoveryIDLocked()
 						item.status = HostByRefCompensationPending
 						if item.id == 0 {
@@ -3316,24 +3594,37 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					pendingCount := len(o.pendingByRefRecovery)
 					o.byRefRecoveryMu.Unlock()
 					return result, updated, &HostByRefWritebackError{
-						ArgumentIndex: group.inputIndex+1,
-						CommitError: writeErr,
-						CompensationErrors: rollbackErrors,
+						ArgumentIndex:        group.inputIndex + 1,
+						CommitError:          writeErr,
+						CompensationErrors:   rollbackErrors,
 						PendingCompensations: pendingCount,
 					}
 				}
-				return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, writeErr)
+				// Rollback may have succeeded without leaving recovery tasks. The
+				// typed error still reports the failed publication, and its message
+				// retains any rollback failures for the caller.
+				return result, updated, &HostByRefWritebackError{
+					ArgumentIndex:      group.inputIndex + 1,
+					CommitError:        writeErr,
+					CompensationErrors: rollbackErrors,
+				}
 			}
 		}
 		hostWritesCommitted = true
 		// Publish the final parameter snapshots to the adapter in the original
 		// argument order. Aliased parameters intentionally expose the same value.
+		// A staged cell keeps its authoritative value in the group callback
+		// rather than in the raw field, so read through the cell accessor.
 		for parameterIndex, inputIndex := range positions {
 			if inputIndex < 0 || parameterIndex >= len(bound) {
 				continue
 			}
 			if bound[parameterIndex].cell != nil {
-				updated[inputIndex].Value = bound[parameterIndex].cell.value.Clone()
+				final, valueErr := bound[parameterIndex].cell.currentValue()
+				if valueErr != nil {
+					return runtime.Variant{}, updated, valueErr
+				}
+				updated[inputIndex].Value = final
 			} else {
 				updated[inputIndex].Value = bound[parameterIndex].value.Clone()
 			}
@@ -3390,7 +3681,7 @@ func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied [
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return updated, err
 	}
-	_, updated, err = o.invokeNamedProcedure(procedure, supplied)
+	_, updated, err := o.invokeNamedProcedure(procedure, supplied)
 	return updated, err
 }
 
@@ -3534,7 +3825,13 @@ func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
 }
 
 func (o *classInstance) readArrayField(name string, indices []int64) (runtime.Variant, error) {
-	if err := o.beginInvocation(); err != nil {
+	return o.readArrayFieldWithTerminationPermit(name, indices, false)
+}
+
+// readArrayFieldWithTerminationPermit keeps the plain entry point host-gated
+// while letting the instance's own Class_Terminate frame read its array fields.
+func (o *classInstance) readArrayFieldWithTerminationPermit(name string, indices []int64, terminationPermit bool) (runtime.Variant, error) {
+	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer o.endInvocation()
@@ -3550,7 +3847,13 @@ func (o *classInstance) readArrayField(name string, indices []int64) (runtime.Va
 }
 
 func (o *classInstance) writeArrayField(name string, indices []int64, value runtime.Variant, kind ast.AssignmentKind) error {
-	if err := o.beginInvocation(); err != nil {
+	return o.writeArrayFieldWithTerminationPermit(name, indices, value, kind, false)
+}
+
+// writeArrayFieldWithTerminationPermit mirrors readArrayFieldWithTerminationPermit
+// for source-level writes issued from Class_Terminate.
+func (o *classInstance) writeArrayFieldWithTerminationPermit(name string, indices []int64, value runtime.Variant, kind ast.AssignmentKind, terminationPermit bool) error {
+	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return err
 	}
 	defer o.endInvocation()
@@ -3646,7 +3949,14 @@ func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []
 func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
 	// Source-level argument evaluation and binding precede invokeBound's
 	// execution lease. Reserve the receiver for this complete call transaction.
-	if err := o.beginInvocation(); err != nil {
+	// The terminating instance's own Class_Terminate frame may call sibling
+	// members of the same instance; host-facing accessors still gate with
+	// beginInvocation so they never borrow that one-shot permit.
+	return o.invokeCallWithTerminationPermit(name, call, caller, o.internalTerminationPermit())
+}
+
+func (o *classInstance) invokeCallWithTerminationPermit(name string, call *ast.CallExpression, caller *EvaluationContext, terminationPermit bool) (runtime.Variant, error) {
+	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer o.endInvocation()
@@ -3689,7 +3999,6 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 	}
 	return o.invokeBound(procedure, arguments)
 }
-
 
 func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *classInstance, parameter *ast.Parameter) (procedureArgument, error) {
 	if caller == nil || instance == nil || instance.class == nil {
@@ -3747,14 +4056,38 @@ func (o *classInstance) beginInvocationWithTerminationPermit(terminationPermit b
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
 	allowTermination := terminationPermit && o.terminating
+	// Class_Terminate keeps its own instance reachable for the calls it issues
+	// itself. Host/external callers never qualify because their currentObject is
+	// not this instance; they still need an explicit termination permit.
 	internalTerminationCall := o.terminating && o.isInternalCaller()
 	contextClosing := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth.Load() == 0
 	if ((o.disposed || o.disposing || o.referenceDisposing) && !allowTermination) ||
+		(o.terminating && !allowTermination && !internalTerminationCall) ||
 		(contextClosing && !internalTerminationCall) {
 		return ErrObjectDisposed
 	}
 	o.activeInvocations++
 	return nil
+}
+
+// internalTerminationPermit reports whether the call originates from the
+// instance's own Class_Terminate frame. Such calls may take the one-shot
+// termination lease; host-facing accessors must not.
+func (o *classInstance) internalTerminationPermit() bool {
+	if o == nil {
+		return false
+	}
+	o.referenceMu.Lock()
+	terminating := o.terminating
+	o.referenceMu.Unlock()
+	return terminating && o.isInternalCaller()
+}
+
+// beginSourceInvocation admits a source-language call issued by VBA code. Only
+// the terminating instance's own frame can extend the one-shot Class_Terminate
+// permit, so host member accessors keep their stricter admission gate.
+func (o *classInstance) beginSourceInvocation() error {
+	return o.beginInvocationWithTerminationPermit(o.internalTerminationPermit())
 }
 
 func (o *classInstance) endInvocation() {
@@ -3769,7 +4102,10 @@ func (o *classInstance) endInvocation() {
 }
 
 func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
-	return o.invokeBoundWithTerminationPermit(procedure, arguments, false)
+	// Nested source-language calls issued by the terminating instance itself
+	// inherit the one-shot Class_Terminate permit. Host entry points gate with
+	// beginInvocation before reaching this helper, so they cannot borrow it.
+	return o.invokeBoundWithTerminationPermit(procedure, arguments, o.internalTerminationPermit())
 }
 
 func (o *classInstance) invokeBoundWithTerminationPermit(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit bool) (result runtime.Variant, resultErr error) {
@@ -3784,6 +4120,7 @@ func (o *classInstance) invokeBoundWithTerminationPermit(procedure *ast.Procedur
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures
 	previousOptions := ctx.Options
 	previousModule := ctx.currentModule
+	previousDeclarationScope := ctx.declarationScope
 	previousObject := ctx.currentObject
 	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(o.class.procedures))
 	for key, item := range previousProcedures {
@@ -3805,11 +4142,13 @@ func (o *classInstance) invokeBoundWithTerminationPermit(procedure *ast.Procedur
 		ctx.Variables, ctx.procedures = previousVariables, previousProcedures
 		ctx.Options = previousOptions
 		ctx.currentModule = previousModule
+		ctx.declarationScope = previousDeclarationScope
 		ctx.currentObject = previousObject
 	}()
 	ctx.Variables, ctx.procedures = o.fields, merged
 	ctx.Options = o.class.options
 	ctx.currentModule = nil
+	ctx.declarationScope = classDeclarationScope(o.class)
 	ctx.currentObject = runtime.ObjectValue(o)
 	return ctx.invokeProcedure(procedure.Name, arguments)
 }
@@ -4141,7 +4480,9 @@ func (o *classInstance) finishDispose() error {
 		o.disposing = false
 		o.referenceMu.Unlock()
 	}()
-	if err := o.beginHostByRefRecoveryShutdown(); err != nil { return err }
+	if err := o.beginHostByRefRecoveryShutdown(); err != nil {
+		return err
+	}
 	return o.finishDisposeUnderGuard()
 }
 
@@ -4159,7 +4500,7 @@ func closeClassEnvironment(environment *Environment, description string) (err er
 			err = errors.Join(err, interpreterCallbackPanic(description, recover()))
 		}
 	}()
-	err = environment.Close()
+	err = environment.CloseOwnedSubtree()
 	if err != nil {
 		err = fmt.Errorf("%s: %w", description, err)
 	}
@@ -4276,8 +4617,10 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	o.referenceMu.Lock()
 	o.disposed = disposed
 	o.referenceMu.Unlock()
-	if disposed && o.context != nil {
-		o.context.unregisterClassInstance(o)
+	if disposed {
+		if o.context != nil {
+			o.context.unregisterClassInstance(o)
+		}
 	} else {
 		if pendingRecovery != 0 {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("%w: %d task(s) remain", ErrClassInstanceByRefRecoveryPending, pendingRecovery))
@@ -4310,16 +4653,20 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 // from panicking again while the lifecycle boundary is converting it to an error.
 type classLifecycleError struct {
 	message string
-	cause error
+	cause   error
 }
 
 func (e *classLifecycleError) Error() string {
-	if e == nil { return "class lifecycle failed" }
+	if e == nil {
+		return "class lifecycle failed"
+	}
 	return e.message
 }
 
 func (e *classLifecycleError) Unwrap() error {
-	if e == nil { return nil }
+	if e == nil {
+		return nil
+	}
 	return e.cause
 }
 
@@ -4327,16 +4674,20 @@ func (e *classLifecycleError) Unwrap() error {
 // panic payload while keeping formatting safe for hostile payloads.
 type classLifecyclePanicError struct {
 	lifecycle string
-	value any
+	value     any
 }
 
 func (e *classLifecyclePanicError) Error() string {
-	if e == nil { return "class lifecycle callback panicked" }
+	if e == nil {
+		return "class lifecycle callback panicked"
+	}
 	return fmt.Sprintf("%s panicked: %s", e.lifecycle, safeLifecyclePanicMessage(e.value))
 }
 
 func (e *classLifecyclePanicError) Unwrap() error {
-	if e == nil { return nil }
+	if e == nil {
+		return nil
+	}
 	cause, _ := e.value.(error)
 	return cause
 }
@@ -4346,7 +4697,9 @@ func (e *classLifecyclePanicError) Unwrap() error {
 // available to errors.Is and errors.As, but its Error method is never invoked
 // again by callers formatting the returned lifecycle error.
 func preserveClassLifecycleError(err error) error {
-	if err == nil { return nil }
+	if err == nil {
+		return nil
+	}
 	return &classLifecycleError{message: safeHostByRefErrorMessage(err), cause: err}
 }
 
@@ -4360,6 +4713,9 @@ func safeLifecyclePanicMessage(value any) (message string) {
 	}()
 	message = fmt.Sprint(value)
 	completed = true
+	if isPanicFormattingPlaceholder(message) {
+		return "panic value formatting panicked"
+	}
 	return message
 }
 
@@ -4402,6 +4758,19 @@ func invokeClassTerminate(context *EvaluationContext, invoke func() error) (err 
 // callbacks may panic after partial progress; the instance remains registered
 // and its retryable ownership state is retained by the underlying disposal.
 func (o *classInstance) dispose() (err error) {
+	return o.disposeWithTeardownPolicy(false)
+}
+
+// disposeForContextTeardown disposes an instance as part of Context.Close.
+// Unlike explicit release, Close is a snapshot-driven pass: a Class_Terminate
+// panic leaves the instance's owned resources in an unknown state, so the
+// instance must stay registered for a later Close pass instead of being
+// retired optimistically on the strength of the current snapshot.
+func (o *classInstance) disposeForContextTeardown() (err error) {
+	return o.disposeWithTeardownPolicy(true)
+}
+
+func (o *classInstance) disposeWithTeardownPolicy(retainOnPanic bool) (err error) {
 	if o == nil {
 		return nil
 	}
@@ -4411,7 +4780,7 @@ func (o *classInstance) dispose() (err error) {
 			err = errors.Join(err, interpreterCallbackPanic("class instance disposal panicked", recover()))
 		}
 	}()
-	err = o.disposeUnderPanicBoundary()
+	err = o.disposeUnderPanicBoundary(retainOnPanic)
 	completed = true
 	return err
 }
@@ -4419,7 +4788,7 @@ func (o *classInstance) dispose() (err error) {
 // disposeUnderPanicBoundary runs Class_Terminate at most once. Explicit
 // release is deterministic; automatic reference-counted destruction is
 // intentionally not implied.
-func (o *classInstance) disposeUnderPanicBoundary() error {
+func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 	// The disposal guard is shared by every reference lease and by explicit
 	// ReleaseObject calls. A second entry must not report success while the
 	// first teardown is still running: callers such as a lease would then
@@ -4459,7 +4828,9 @@ func (o *classInstance) disposeUnderPanicBoundary() error {
 		o.disposing = false
 		o.referenceMu.Unlock()
 	}()
-	if err := o.beginHostByRefRecoveryShutdown(); err != nil { return err }
+	if err := o.beginHostByRefRecoveryShutdown(); err != nil {
+		return err
+	}
 	o.referenceMu.Lock()
 	alreadyDisposed := o.disposed
 	o.referenceMu.Unlock()
@@ -4479,7 +4850,7 @@ func (o *classInstance) disposeUnderPanicBoundary() error {
 				o.referenceMu.Lock()
 				o.terminating = true
 				o.referenceMu.Unlock()
-				_, terminationErr = invokeClassTerminate(o.context, func() error {
+				terminationErr = invokeClassTerminate(o.context, func() error {
 					arguments, _, bindErr := o.bindHostMemberArguments(terminator, nil)
 					if bindErr != nil {
 						return bindErr
@@ -4490,11 +4861,34 @@ func (o *classInstance) disposeUnderPanicBoundary() error {
 			}
 		}
 	}
-	cleanupErr := o.finishDisposeUnderGuard()
 	if terminationErr != nil {
 		terminationErr = fmt.Errorf("%w: Class_Terminate %s: %w", ErrClassTerminateFailed, o.class.module.Name, preserveClassLifecycleError(terminationErr))
 	}
-	return errors.Join(terminationErr, cleanupErr)
+	// During a snapshot-driven Context.Close pass a panicking terminator leaves
+	// owned resources in an unknown state. Keep the instance registered (its
+	// terminationDone flag already prevents a replay) so the next Close pass
+	// finishes the release with fresh information. An explicit release has no
+	// later pass, so it retires the instance here.
+	if retainOnPanic {
+		var panicErr *classLifecyclePanicError
+		if errors.As(terminationErr, &panicErr) {
+			// finishDisposeUnderGuard normally clears this flag. Skipping the
+			// pass must not leave the instance permanently "terminating", or
+			// later invocations would be refused forever.
+			o.referenceMu.Lock()
+			o.terminating = false
+			o.referenceMu.Unlock()
+			return terminationErr
+		}
+	}
+	// Fields, Static scopes and event bindings back the retained compensations,
+	// so they must survive until every restore has reached the Host. Report the
+	// barrier without consuming the instance: a later disposal pass picks the
+	// work up again once the compensation queue drains.
+	if err := o.requireHostByRefRecoveryDrained(); err != nil {
+		return errors.Join(terminationErr, err)
+	}
+	return errors.Join(terminationErr, o.finishDisposeUnderGuard())
 }
 
 // ReleaseObject deterministically releases a GoVBA class instance and runs its

@@ -131,7 +131,8 @@ func TestFileMutationReceiptStoreRejectsMissingVersionInJournal(t *testing.T) {
 	if err := store.Save(context.Background(), request, first); err != nil { t.Fatal(err) }
 	prefix, _ := store.journalPrefix(request, 1)
 	second := first
-	second.ObservedState, _ = NewHostArgumentTransactionStateCondition(true, []byte("updated"))
+	updated, _ := NewHostArgumentTransactionStateCondition(true, []byte("updated"))
+	second.ObservedState = &updated
 	if err := store.Save(context.Background(), request, second); err != nil { t.Fatal(err) }
 	if err := os.Remove(receiptJournalPath(prefix, 1)); err != nil { t.Fatal(err) }
 	if _, err := store.Load(context.Background(), request, 1); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {

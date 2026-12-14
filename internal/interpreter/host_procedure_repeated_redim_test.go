@@ -1,13 +1,13 @@
 package interpreter
 
 import (
-	"errors"
-	"reflect"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"reflect"
+"strings"
+"testing"
 )
 
 func TestHostProcedureRepeatedReDimPreserveCommitsFinalArrayMetadataOnce(t *testing.T) {
@@ -25,7 +25,7 @@ func TestHostProcedureRepeatedReDimPreserveCommitsFinalArrayMetadataOnce(t *test
 		t.Fatalf("register module: %v", err)
 	}
 
-	initialBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	initialBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailu
 		t.Fatal(err)
 	}
 	for index, number := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
-		if err := value.SetArrayAt([]int64{index}, runtime.Long(number)); err != nil {
+		if err := value.SetArrayAt([]int64{index}, runtime.Long(int32(number))); err != nil {
 			t.Fatalf("initialize element %d: %v", index, err)
 		}
 	}
@@ -154,8 +154,8 @@ func TestHostProcedureRepeatedReDimPreserveRollsBackAfterLaterArgumentWriteFailu
 	if storage.reads != 1 || storage.writes != 2 {
 		t.Fatalf("Host array reads/writes = %d/%d, want one snapshot and commit plus rollback", storage.reads, storage.writes)
 	}
-	if marker.writes != 1 {
-		t.Fatalf("marker writes = %d, want one failed write", marker.writes)
+	if marker.writes != 2 {
+		t.Fatalf("marker writes = %d, want the failed write plus one compensating write", marker.writes)
 	}
 	assertHostArrayRestored(t, storage)
 	if !reflect.DeepEqual(storage.metadata, initialMetadata) {
@@ -196,7 +196,7 @@ func TestHostProcedureMultiDimensionalReDimPreserveChangesOnlyLastDimension(t *t
 		{[]int64{1, 1}, 21},
 		{[]int64{1, 2}, 22},
 	} {
-		if err := value.SetArrayAt(item.index, runtime.Long(item.value)); err != nil {
+		if err := value.SetArrayAt(item.index, runtime.Long(int32(item.value))); err != nil {
 			t.Fatalf("initialize element %v: %v", item.index, err)
 		}
 	}
@@ -345,7 +345,7 @@ func TestHostProcedureThreeDimensionalReDimPreserveKeepsNonZeroLowerBounds(t *te
 		{[]int64{-1, 2, -2}, 122},
 		{[]int64{0, 3, 0}, 330},
 	} {
-		if err := value.SetArrayAt(item.index, runtime.Long(item.value)); err != nil {
+		if err := value.SetArrayAt(item.index, runtime.Long(int32(item.value))); err != nil {
 			t.Fatalf("initialize element %v: %v", item.index, err)
 		}
 	}

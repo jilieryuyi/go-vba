@@ -353,7 +353,7 @@ func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error
 	if err != nil {
 		return err
 	}
-	_, err = v.instance.invokePropertySetter(actual, []runtime.Variant{value})
+	_, err = v.instance.invokePropertySetter(actual, []runtime.NamedArgument{{Value: value}}, value)
 	return err
 }
 
@@ -366,7 +366,7 @@ func (v *classInterfaceView) SetMember(name string, value runtime.Variant) error
 	if err != nil {
 		return err
 	}
-	_, err = v.instance.invokePropertySetter(actual, []runtime.Variant{value})
+	_, err = v.instance.invokePropertySetter(actual, []runtime.NamedArgument{{Value: value}}, value)
 	return err
 }
 
@@ -379,8 +379,11 @@ func (v *classInterfaceView) LetMemberWithArguments(name string, arguments []run
 	if err != nil {
 		return err
 	}
-	values := append(append([]runtime.Variant(nil), arguments...), value)
-	_, err = v.instance.invokePropertySetter(actual, values)
+	named := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		named[i] = runtime.NamedArgument{Value: argument}
+	}
+	_, err = v.instance.invokePropertySetter(actual, named, value)
 	return err
 }
 
@@ -393,8 +396,11 @@ func (v *classInterfaceView) SetMemberWithArguments(name string, arguments []run
 	if err != nil {
 		return err
 	}
-	values := append(append([]runtime.Variant(nil), arguments...), value)
-	_, err = v.instance.invokePropertySetter(actual, values)
+	named := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		named[i] = runtime.NamedArgument{Value: argument}
+	}
+	_, err = v.instance.invokePropertySetter(actual, named, value)
 	return err
 }
 

@@ -62,7 +62,11 @@ func TestArrayArgumentMetadataValidateValueAcceptsUDTDataWithMatchingShape(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata := ArrayArgumentMetadata{ElementDefault: expectedParent, Bounds: bounds}
+	metadata := ArrayArgumentMetadata{
+		ElementDefault:      expectedParent,
+		Bounds:              bounds,
+		ElementTypeIdentity: "project.Parent",
+	}
 	if err := metadata.ValidateValue(value); err != nil {
 		t.Fatalf("matching UDT declaration shape rejected due to field data: %v", err)
 	}

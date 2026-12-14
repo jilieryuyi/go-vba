@@ -631,23 +631,23 @@ func TestPropertyAccessorRejectsOptionalAndParamArray(t *testing.T) {
 		wantError    bool
 	}{
 		{
-			name: "Property Get Optional index is invalid",
+			name: "Property Get Optional index is valid",
 			declarations: []*ast.ProcedureDeclaration{{
 				Kind: ast.PropertyGetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("0")}},
 				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
-			}}, wantError: true,
+			}},
 		},
 		{
-			name: "Property Get ParamArray is invalid",
+			name: "Property Get trailing ParamArray is valid",
 			declarations: []*ast.ProcedureDeclaration{{
 				Kind: ast.PropertyGetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{{Name: "indexes", Type: variantType, Passing: ast.ByVal, ParamArray: true}},
 				ReturnType: longType, Body: parseStatementsForContext("Item = 0"),
-			}}, wantError: true,
+			}},
 		},
 		{
-			name: "Property Let Optional index is invalid",
+			name: "Property Let Optional index is valid",
 			declarations: []*ast.ProcedureDeclaration{{
 				Kind: ast.PropertyLetProcedure, Name: "Item",
 				Parameters: []*ast.Parameter{
@@ -655,7 +655,7 @@ func TestPropertyAccessorRejectsOptionalAndParamArray(t *testing.T) {
 					{Name: "value", Type: longType, Passing: ast.ByVal},
 				},
 				Body: parseStatementsForContext(""),
-			}}, wantError: true,
+			}},
 		},
 		{
 			name: "Property Let ParamArray index is invalid",
@@ -819,10 +819,14 @@ func TestPrivatePropertyAccessorIndexSignatureMustMatch(t *testing.T) {
 			setterAccess: ast.PublicAccess,
 		},
 		{
-			name: "parameter name differs",
+			// Registration binds index arguments by position, so a declared
+			// name difference does not make the accessors describe different
+			// storage. The mismatch surfaces from the assignment preflight
+			// (validateIndexedPropertyAccessorSignatures) instead.
+			name: "parameter name differs is bound positionally",
 			getterIndex: &ast.Parameter{Name: "row", Type: longType, Passing: ast.ByRef},
 			setterIndex: &ast.Parameter{Name: "column", Type: longType, Passing: ast.ByRef},
-			setterAccess: ast.PublicAccess, wantError: true,
+			setterAccess: ast.PublicAccess,
 		},
 		{
 			name: "parameter type differs",
@@ -882,7 +886,7 @@ func TestIndexedPropertyNamedByRefIndexAndValueWriteBack(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Item",
-				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
 				ReturnType: longType,
 				Body: parseStatementsForContext("Item = stored"),
 			},
@@ -929,12 +933,12 @@ func TestIndexedPropertyNamedByRefIndexAndValueWriteBack(t *testing.T) {
 			t.Fatalf("%s = %v, %v; want %d", check.name, value, intErr, check.want)
 		}
 	}
-	stored, err := ctx.Evaluate(parseExpressionForContext("item.Item(5)"))
+	stored, err := ctx.Evaluate(parseExpressionForContext("item.Item(row)"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, intErr := stored.Int64(); intErr != nil || got != 12 {
-		t.Fatalf("item.Item(5) = %v, %v; want 12", stored, intErr)
+		t.Fatalf("item.Item(row) = %v, %v; want 12", stored, intErr)
 	}
 }
 

@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -19,7 +20,7 @@ func externalBindingFixture() *Symbol {
 					{Name: "fileName", Type: "String", Direction: typelib.DirectionIn},
 					{Name: "mode", Type: "Long", Optional: true, HasDefault: true, Default: int64(1)},
 					{Name: "locale", Type: "Long", IsLCID: true},
-					{Name: "result", Type: "Long", IsRetval: true},
+					{Name: "result", Type: "Long", Direction: typelib.DirectionOut, IsRetval: true},
 				},
 			}},
 		}},
@@ -468,7 +469,7 @@ func TestBindExternalMemberRejectsInvalidSetterValuePassingMode(t *testing.T) {
 }
 
 func TestBindExternalMemberAllowsInputAssignedValue(t *testing.T) {
-	for _, direction := range []string{"", typelib.DirectionIn} {
+	for _, direction := range []typelib.ParameterDirection{"", typelib.DirectionIn} {
 		symbol := externalBindingFixture()
 		symbol.ExternalMember.Kind = typelib.MemberProperty
 		symbol.ExternalMember.InvokeKind = typelib.InvokePropertyPut

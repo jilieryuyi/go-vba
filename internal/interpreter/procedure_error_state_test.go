@@ -112,7 +112,37 @@ func assertErrMetadata(t *testing.T, ctx *EvaluationContext, number int64, descr
 
 func descriptionNumber(number int64) string { return fmt.Sprint(number) }
 
+// assertErrClearedAfterResume applies the post-Resume contract: executing
+// Resume resets the public Err properties while the most recently raised
+// error stays observable through Error() without an argument.
+func assertErrClearedAfterResume(t *testing.T, ctx *EvaluationContext, number int64, description string) {
+	t.Helper()
+	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
+		t.Errorf("Err public properties were not cleared by Resume: %+v", ctx.errState)
+	}
+	if int64(ctx.errState.lastRaisedNumber) != number || ctx.errState.lastRaisedDescription != description {
+		t.Errorf("last raised error = (%d, %q), want (%d, %q)",
+			ctx.errState.lastRaisedNumber, ctx.errState.lastRaisedDescription, number, description)
+	}
+}
+
 func assertProcedureFrameRestored(t *testing.T, ctx *EvaluationContext) {
+	t.Helper()
+	assertProcedureFrameRestoredExpectingResumeNext(t, ctx, true)
+}
+
+// assertProcedureFrameRestoredWithoutHandler applies the same frame and scope
+// contract for a caller that never installed an error handler. Such a caller
+// expects the raised error to propagate and Resume Next to remain off.
+func assertProcedureFrameRestoredWithoutHandler(t *testing.T, ctx *EvaluationContext) {
+	t.Helper()
+	assertProcedureFrameRestoredExpectingResumeNext(t, ctx, false)
+}
+
+// assertProcedureFrameRestoredWithErrorLabel applies the frame and scope
+// contract for a caller whose named handler stayed installed while the frame
+// unwound. Installing `On Error GoTo` retains the label, so it must survive.
+func assertProcedureFrameRestoredWithErrorLabel(t *testing.T, ctx *EvaluationContext, label string) {
 	t.Helper()
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v",
@@ -121,9 +151,24 @@ func assertProcedureFrameRestored(t *testing.T, ctx *EvaluationContext) {
 	if ctx.Variables != ctx.rootVariables {
 		t.Error("caller variable environment was not restored")
 	}
-	if !ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+	if ctx.resumeState.resumeNext || ctx.resumeState.errorLabel != label || ctx.resumeState.handlerActive {
 		t.Errorf("caller error mode was not restored: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
-			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+			ctx.resumeState.resumeNext, ctx.resumeState.errorLabel, ctx.resumeState.handlerActive)
+	}
+}
+
+func assertProcedureFrameRestoredExpectingResumeNext(t *testing.T, ctx *EvaluationContext, resumeNext bool) {
+	t.Helper()
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+	if ctx.Variables != ctx.rootVariables {
+		t.Error("caller variable environment was not restored")
+	}
+	if ctx.resumeState.resumeNext != resumeNext || ctx.resumeState.errorLabel != "" || ctx.resumeState.handlerActive {
+		t.Errorf("caller error mode was not restored: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
+			ctx.resumeState.resumeNext, ctx.resumeState.errorLabel, ctx.resumeState.handlerActive)
 	}
 }
 
@@ -372,7 +417,7 @@ func TestNestedProcedureHandlersRestoreCallerHandler(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -395,7 +440,7 @@ func TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes(t *testing.T) {
 	}
 	for name, initial := range map[string]runtime.Variant{
 		"innerNumber": runtime.Long(0),
-		"observedNumber": runtime.Long(-1),
+		"observedNumber": runtime.Long(int32(-1)),
 		"observedDescription": runtime.String("not cleared"),
 		"observedLastError": runtime.String(""),
 		"outerNumber": runtime.Long(0),
@@ -432,7 +477,7 @@ func TestNestedProcedureErrClearAndGoToZeroHaveDistinctScopes(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -485,7 +530,7 @@ func TestCallerGoToHandlerReceivesUnhandledErrorFromNestedCallee(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // An error raised while a procedure's handler is active cannot be handled
@@ -505,14 +550,14 @@ func TestErrorRaisedInsideActiveHandlerPropagatesOutward(t *testing.T) {
 		mapped.Description != "handler failure" {
 		t.Fatalf("error escaping active handler = %#v (raw %v), want error 715 from handler body", mapped, err)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler-active state leaked after procedure unwound")
 	}
 	if ctx.errState.number != 715 || ctx.errState.description != "handler failure" {
 		t.Fatalf("Err after active-handler failure = (%d, %q), want (715, handler failure)",
 			ctx.errState.number, ctx.errState.description)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -570,7 +615,7 @@ func TestErrorInsideActiveMiddleHandlerSkipsToInactiveOuterHandler(t *testing.T)
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -629,13 +674,16 @@ func TestErrRaiseInActiveCalleeHandlerPreservesOmittedMetadataToCaller(t *testin
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
 func TestErrorStatementRaisesIntrinsicVBAErrorAndPopulatesErr(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	program := parseStatementsForContext("On Error Resume Next\nError 91\nafterError = 1")
+	if err := ctx.DeclareVariable("afterError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Resume Next should handle Error statement: %v", err)
 	}
@@ -674,10 +722,10 @@ func TestCalleeRestoresCallersPendingResumeContinuations(t *testing.T) {
 	}
 
 	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
-	ctx.resumeContinuation = []ast.Statement{pending}
-	ctx.resumeRetryContinuation = []ast.Statement{pending}
+	ctx.resumeState.continuation = []ast.Statement{pending}
+	ctx.resumeState.retryContinuation = []ast.Statement{pending}
 	loopContinuationCalls := 0
-	ctx.resumeLoopContinuation = func(skipFault bool) error {
+	ctx.resumeState.loopContinuation = func(skipFault bool, cursor *goSubFrameCursor) error {
 		loopContinuationCalls++
 		if !skipFault {
 			t.Error("restored caller loop continuation received skipFault=false")
@@ -688,23 +736,23 @@ func TestCalleeRestoresCallersPendingResumeContinuations(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("CalleeHandlesItsOwnError")); err != nil {
 		t.Fatalf("callee should handle its own error and return: %v", err)
 	}
-	if len(ctx.resumeContinuation) != 1 || ctx.resumeContinuation[0] != pending {
+	if len(ctx.resumeState.continuation) != 1 || ctx.resumeState.continuation[0] != pending {
 		t.Fatal("callee consumed or replaced caller's pending statement continuation")
 	}
-	if len(ctx.resumeRetryContinuation) != 1 || ctx.resumeRetryContinuation[0] != pending {
+	if len(ctx.resumeState.retryContinuation) != 1 || ctx.resumeState.retryContinuation[0] != pending {
 		t.Fatal("callee consumed or replaced caller's pending retry continuation")
 	}
-	if ctx.resumeLoopContinuation == nil {
+	if ctx.resumeState.loopContinuation == nil {
 		t.Fatal("callee consumed caller's pending loop continuation")
 	}
 	if loopContinuationCalls != 0 {
 		t.Fatalf("callee invoked caller's suspended loop continuation %d times", loopContinuationCalls)
 	}
-	if ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+	if ctx.resumeState.resumeNext || ctx.resumeState.errorLabel != "" || ctx.resumeState.handlerActive {
 		t.Fatalf("callee error mode leaked into caller: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
-			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+			ctx.resumeState.resumeNext, ctx.resumeState.errorLabel, ctx.resumeState.handlerActive)
 	}
-	if err := ctx.resumeLoopContinuation(true); err != nil {
+	if err := ctx.resumeState.loopContinuation(true, nil); err != nil {
 		t.Fatalf("invoke restored caller loop continuation: %v", err)
 	}
 	if loopContinuationCalls != 1 {
@@ -762,7 +810,10 @@ func TestExitFunctionFromActiveErrorHandlerPreservesAssignedReturnValue(t *testi
 	if err := ctx.DeclareVariable("handlerReached", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tvalue, err := ctx.Evaluate(parseExpressionForContext("HandleAndExitFunction()"))
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("HandleAndExitFunction()"))
 	if err != nil {
 		t.Fatalf("Exit Function from active error handler: %v", err)
 	}

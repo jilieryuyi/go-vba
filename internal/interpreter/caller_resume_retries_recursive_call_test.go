@@ -80,9 +80,9 @@ func TestCallerResumeRetriesWholeRecursiveCallWithFreshActivationLocals(t *testi
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 761, "first recursive traversal fails", "recursive.callee")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 761, "first recursive traversal fails")
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller or recursive handler state leaked after whole-call Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

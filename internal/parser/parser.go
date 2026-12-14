@@ -166,6 +166,14 @@ func (p *Parser) parsePrefix() ast.Expression {
 				_ = dot
 			}
 			return &ast.NewExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: end}}, TypeName: typeName}
+		default:
+			// VBA reserves words such as String, Date and Time for both a type
+			// name and a builtin function. A keyword followed by an argument
+			// list in expression position is a function call.
+			if p.peekN(1).Kind == token.LeftParen {
+				p.advance()
+				return &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: t.Span}, Name: t.Lexeme}
+			}
 		}
 	}
 	p.errorAt(t, diagPAR005, "expected expression")

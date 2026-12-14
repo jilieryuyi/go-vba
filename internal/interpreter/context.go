@@ -4,9 +4,11 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -71,6 +73,9 @@ type goSubReturnFrame struct {
 	statements []ast.Statement
 	labels     map[string]int
 	pc         int
+	// swappedScope records whether the suspended stream was already a
+	// borrowed GoSub target stream, so Return restores the right scope.
+	swappedScope bool
 }
 
 type resumeSignal struct {
@@ -143,6 +148,24 @@ func cloneWithReceiverStack(values []runtime.Variant) []runtime.Variant {
 	return cloned
 }
 
+// deepenWithReceiverStack keeps the deeper of two With snapshots. A fault
+// raised inside nested With blocks is described by the innermost stack; as the
+// enclosing scopes unwind they only see their own shallower stack and must not
+// truncate the receivers that replaying the faulting statement still needs.
+func deepenWithReceiverStack(previous, current []runtime.Variant) []runtime.Variant {
+	if len(current) > len(previous) {
+		return cloneWithReceiverStack(current)
+	}
+	return cloneWithReceiverStack(previous)
+}
+
+func deepenWithCellStack(previous, current []*variable) []*variable {
+	if len(current) > len(previous) {
+		return append([]*variable(nil), current...)
+	}
+	return append([]*variable(nil), previous...)
+}
+
 func (s resumeExecutionState) clone() resumeExecutionState {
 	s.continuation = cloneStatementSlice(s.continuation)
 	s.retryContinuation = cloneStatementSlice(s.retryContinuation)
@@ -160,6 +183,11 @@ type resumeContinuationError struct {
 	goSubFrames   []goSubReturnFrame
 	withStack     []runtime.Variant
 	withCellStack []*variable
+	// recovered marks a payload whose owning frame already routed its own
+	// error handler and saved the exact statement tail Resume must replay.
+	// An enclosing frame must forward it unchanged instead of deriving a new
+	// payload, which would re-prepend the statement holding the inner stream.
+	recovered bool
 }
 
 func (e *resumeContinuationError) Error() string {
@@ -191,6 +219,7 @@ func (e *resumeContinuationError) clone() *resumeContinuationError {
 		goSubFrames:   cloneGoSubReturnFrames(e.goSubFrames),
 		withStack:     cloneWithReceiverStack(e.withStack),
 		withCellStack: append([]*variable(nil), e.withCellStack...),
+		recovered:     e.recovered,
 	}
 }
 
@@ -313,11 +342,21 @@ type EvaluationContext struct {
 	Variables                *Environment
 	resumeState              resumeExecutionState
 	executeDepth             int
+	// procedureGoSubScope points at the frame that owns the procedure's
+	// statement stream. GoSub/Return labels belong to that stream even when the
+	// GoSub is issued by a nested loop or conditional body, which owns only its
+	// own sub-slice of statements.
+	procedureGoSubScope      *executionFrame
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
 	ambiguousProcedures      map[string]bool
 	modules                  map[string]*moduleRuntime
 	currentModule            *moduleRuntime
+	// declarationScope carries a class module's own declarations while its
+	// member procedure runs, which is when currentModule must stay nil because
+	// the storage frame belongs to the instance. Type identity queries read it
+	// after currentModule so class-private Type and Enum declarations resolve.
+	declarationScope         *moduleRuntime
 	currentStaticLocals      *Environment
 	currentProcedureStatic   bool
 	moduleStaticResetActive  bool
@@ -561,6 +600,31 @@ func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedT
 	if c == nil || len(c.modules) != 0 {
 		return fmt.Errorf("referenced VBA UDT imports must be registered before local modules")
 	}
+	if c.userTypes == nil {
+		c.userTypes = make(map[string]*ast.UserTypeDeclaration)
+	}
+	if c.userTypeIdentities == nil {
+		c.userTypeIdentities = make(map[string]string)
+	}
+	target := &referencedUserTypeImportTarget{
+		classes:            c.classes,
+		userTypes:          c.userTypes,
+		userTypeIdentities: c.userTypeIdentities,
+	}
+	return target.importReferencedUserType(resolved)
+}
+
+// referencedUserTypeImportTarget is the narrow view of an EvaluationContext
+// that a referenced-UDT import mutates. Extracting it lets a caller build the
+// whole import graph against private maps without copying an
+// EvaluationContext, whose cleanup locks must never be duplicated.
+type referencedUserTypeImportTarget struct {
+	classes            map[string]*classDefinition
+	userTypes          map[string]*ast.UserTypeDeclaration
+	userTypeIdentities map[string]string
+}
+
+func (t *referencedUserTypeImportTarget) importReferencedUserType(resolved semantic.ResolvedType) error {
 	if resolved.Kind != semantic.UserDefinedType || resolved.Symbol == nil {
 		return fmt.Errorf("referenced type %q is not a user-defined type", resolved.Name)
 	}
@@ -579,8 +643,8 @@ func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedT
 		return fmt.Errorf("referenced VBA UDT %q has incomplete project identity", resolved.Name)
 	}
 	key := normalizeIdentifier(declaration.Name)
-	if existing := c.userTypes[key]; existing != nil {
-		existingIdentity := c.userTypeIdentities[key]
+	if existing := t.userTypes[key]; existing != nil {
+		existingIdentity := t.userTypeIdentities[key]
 		if existingIdentity == projectID+"."+normalizeIdentifier(moduleName)+"."+key {
 			return nil
 		}
@@ -589,22 +653,16 @@ func (c *EvaluationContext) ImportReferencedUserType(resolved semantic.ResolvedT
 	// Validate against already imported declarations. Nested referenced UDTs
 	// must be imported first; silently resolving them by name would permit a
 	// same-name declaration from another project to capture the field.
-	staged := make(map[string]*ast.UserTypeDeclaration, len(c.userTypes)+1)
-	for name, item := range c.userTypes {
+	staged := make(map[string]*ast.UserTypeDeclaration, len(t.userTypes)+1)
+	for name, item := range t.userTypes {
 		staged[name] = item
 	}
 	staged[key] = declaration
-	if err := validateUDTDeclarations(staged, c.classes); err != nil {
+	if err := validateUDTDeclarations(staged, t.classes); err != nil {
 		return fmt.Errorf("referenced VBA UDT %s.%s: %w", moduleName, declaration.Name, err)
 	}
-	if c.userTypes == nil {
-		c.userTypes = make(map[string]*ast.UserTypeDeclaration)
-	}
-	if c.userTypeIdentities == nil {
-		c.userTypeIdentities = make(map[string]string)
-	}
-	c.userTypes[key] = declaration
-	c.userTypeIdentities[key] = projectID + "." + normalizeIdentifier(moduleName) + "." + key
+	t.userTypes[key] = declaration
+	t.userTypeIdentities[key] = projectID + "." + normalizeIdentifier(moduleName) + "." + key
 	return nil
 }
 
@@ -644,12 +702,14 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphPathFromResolver(
 	}
 	// Build the complete graph against private staging maps. A failure in a
 	// later dependency must not leave earlier dependencies visible to callers.
-	staged := *c
-	staged.userTypes = make(map[string]*ast.UserTypeDeclaration, len(c.userTypes))
+	staged := &referencedUserTypeImportTarget{
+		classes:            c.classes,
+		userTypes:          make(map[string]*ast.UserTypeDeclaration, len(c.userTypes)),
+		userTypeIdentities: make(map[string]string, len(c.userTypeIdentities)),
+	}
 	for name, declaration := range c.userTypes {
 		staged.userTypes[name] = declaration
 	}
-	staged.userTypeIdentities = make(map[string]string, len(c.userTypeIdentities))
 	for name, identity := range c.userTypeIdentities {
 		staged.userTypeIdentities[name] = identity
 	}
@@ -704,7 +764,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphPathFromResolver(
 			}
 		}
 		delete(visiting, identity)
-		if err := staged.ImportReferencedUserType(resolved); err != nil {
+		if err := staged.importReferencedUserType(resolved); err != nil {
 			return fmt.Errorf("import referenced VBA UDT %s.%s: %w", resolved.ModuleName, declaration.Name, err)
 		}
 		imported[identity] = true
@@ -871,6 +931,13 @@ func (c *EvaluationContext) registeredVBAUDTLayout(value runtime.Variant) (VBAUD
 	}
 	if identity != "" {
 		if layout, ok := c.udtLayouts["identity:"+identity]; ok && strings.EqualFold(layout.Name, name) {
+			return layout, true
+		}
+		// Legacy host layouts are registered by name only and therefore do not
+		// discriminate between declarations that share a type name. They remain
+		// usable for identity-bearing values, but never shadow a layout that was
+		// explicitly registered for a different declaration identity.
+		if layout, ok := c.udtLayouts[normalizeIdentifier(name)]; ok && layout.TypeIdentity == "" {
 			return layout, true
 		}
 		return VBAUDTLayout{}, false
@@ -1109,6 +1176,17 @@ func (c *EvaluationContext) findVisibleVariable(name string) (*variable, error) 
 	return found, nil
 }
 
+// moduleRuntimeName returns a diagnostic label for a module runtime. A module
+// runtime may exist without its backing declaration when the context hosts
+// dynamically declared scopes, so callers must never dereference module.module
+// directly.
+func moduleRuntimeName(module *moduleRuntime) string {
+	if module == nil || module.module == nil {
+		return "<unnamed>"
+	}
+	return module.module.Name
+}
+
 func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string) (*variable, error) {
 	if c == nil || module == nil {
 		return nil, ErrUnknownVariable
@@ -1116,14 +1194,14 @@ func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string)
 	key := normalizeIdentifier(name)
 	access, exists := module.members[key]
 	if !exists {
-		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, module.module.Name, name)
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, moduleRuntimeName(module), name)
 	}
 	if access == ast.PrivateAccess && c.currentModule != module {
-		return nil, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, module.module.Name, name)
+		return nil, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleRuntimeName(module), name)
 	}
 	cell := module.variables.values[key]
 	if cell == nil {
-		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, module.module.Name, name)
+		return nil, fmt.Errorf("%w: %s.%s", ErrUnknownIdentifier, moduleRuntimeName(module), name)
 	}
 	return cell, nil
 }
@@ -1174,8 +1252,10 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 		bodyErr := c.Execute(statement.Body)
 		var continuation *resumeContinuationError
 		if errors.As(bodyErr, &continuation) {
-			continuation.withStack = cloneWithReceiverStack(c.withStack)
-			continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+			if len(continuation.withStack) == 0 && len(continuation.withCellStack) == 0 {
+				continuation.withStack = cloneWithReceiverStack(c.withStack)
+				continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+			}
 		}
 		return bodyErr
 	})
@@ -1215,11 +1295,10 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 		if value, handled, dispatchErr := c.readRegisteredExternalMember(object, member.Name); handled {
 			return value, true, dispatchErr
 		}
-		reader, ok := object.(runtime.MemberReader)
-		if !ok {
+		if _, ok := object.(runtime.MemberReader); !ok {
 			return runtime.Variant{}, true, fmt.Errorf("%w: With receiver does not expose member %s", ErrUnsupportedMember, member.Name)
 		}
-		value, err := reader.ReadMember(member.Name)
+		value, err := readObjectMember(object, member.Name)
 		return value, true, err
 	}
 	identifier, ok := member.Receiver.(*ast.IdentifierExpression)
@@ -1491,7 +1570,7 @@ func (c *EvaluationContext) declareLocal(declaration ast.Declaration) error {
 					}
 				}
 				arrayValue := runtime.UnallocatedArrayWithDefault(arrayElementInitial)
-				fixed := len(item.Dimensions) > 0
+				fixed := hasDeclaredArrayBounds(item.Dimensions)
 				if fixed {
 					bounds, boundsErr := c.evaluateArrayBounds(item.Dimensions)
 					if boundsErr != nil {
@@ -1613,7 +1692,7 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 		declaredObjectIdentity: c.declaredObjectIdentity(declaration.Type),
 		ownerEnvironment:       environment,
 		ownsObjectReferences:   true,
-	}
+	})
 	cell.readValue = func() (runtime.Variant, error) {
 		if cell.value.Kind() == runtime.NothingKind {
 			created, err := c.newClassInstance(declaration.Type.Name)
@@ -1634,7 +1713,7 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 			return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
 		}
 		return cell.replaceOwnedValue(value)
-	})
+	}
 	environment.values[key] = cell
 	environment.order = append(environment.order, cell)
 	return nil
@@ -1650,6 +1729,11 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 			return declaration
 		}
 	}
+	if c.declarationScope != nil {
+		if declaration := c.declarationScope.userTypes[key]; declaration != nil {
+			return declaration
+		}
+	}
 	return c.userTypes[key]
 }
 
@@ -1660,6 +1744,11 @@ func (c *EvaluationContext) userTypeIdentity(typeName string) string {
 	key := normalizeIdentifier(typeName)
 	if c.currentModule != nil {
 		if identity := c.currentModule.udtIdentities[key]; identity != "" {
+			return identity
+		}
+	}
+	if c.declarationScope != nil {
+		if identity := c.declarationScope.udtIdentities[key]; identity != "" {
 			return identity
 		}
 	}
@@ -1713,6 +1802,12 @@ func (c *EvaluationContext) matchesUDTValueIdentity(value runtime.Variant, typeN
 		return false
 	}
 	if actualIdentity == "" {
+		if expectedIdentity == "" {
+			// Neither the declaration nor the value carries a declaration
+			// identity (host-constructed UDTs), so the type name is the whole
+			// contract. This mirrors runtime.validateUDTIdentityGraph.
+			return true
+		}
 		return c.acceptsIdentitylessHostUDT(typeName, expectedIdentity)
 	}
 	return actualIdentity == expectedIdentity
@@ -1731,6 +1826,14 @@ func (c *EvaluationContext) lookupEnumType(name string) (*ast.EnumDeclaration, *
 			enum, ok := item.(*ast.EnumDeclaration)
 			if ok && enum != nil && normalizeIdentifier(enum.Name) == key {
 				return enum, c.currentModule
+			}
+		}
+	}
+	if c.declarationScope != nil && c.declarationScope.module != nil {
+		for _, item := range c.declarationScope.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if ok && enum != nil && normalizeIdentifier(enum.Name) == key {
+				return enum, c.declarationScope
 			}
 		}
 	}
@@ -1963,6 +2066,18 @@ func (c *EvaluationContext) variableDefault(reference *ast.TypeReference) (runti
 	return c.variableDefaultForType(reference, make(map[string]bool))
 }
 
+// hasDeclaredArrayBounds reports whether dimensions carry real bounds. Test
+// fixtures and some producers use a single empty ArrayBound as the "dynamic
+// array" marker, which is not a fixed-size declaration.
+func hasDeclaredArrayBounds(dimensions []*ast.ArrayBound) bool {
+	for _, dimension := range dimensions {
+		if dimension != nil && dimension.Upper != nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference, visiting map[string]bool) (runtime.Variant, runtime.Kind, bool, error) {
 	if reference != nil && strings.EqualFold(strings.TrimSpace(reference.Name), "String") && reference.FixedLength != nil {
 		length, ok := literalInteger(reference.FixedLength)
@@ -2004,7 +2119,7 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 			return runtime.Variant{}, 0, false, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, fieldErr)
 		}
 		if field.IsArray {
-			if len(field.Dimensions) == 0 {
+			if !hasDeclaredArrayBounds(field.Dimensions) {
 				value = runtime.UnallocatedArrayWithDefault(value)
 			} else {
 				bounds, boundsErr := c.evaluateArrayBounds(field.Dimensions)
@@ -2407,7 +2522,11 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 		return err
 	}
 	defer func() { c.moduleStaticResetActive = false }()
-	if c.hasPendingCleanupObligations() {
+	// The reset owns the Environment teardown phase, so a failed scope retained
+	// for retry (owner context:environment-retry) must not reject the retry that
+	// is supposed to discharge it. Only work outside this phase blocks admission,
+	// matching how Close relaxes its own guard by exactly one phase.
+	if c.hasPendingCleanupOutsideEnvironmentPhase() {
 		return ErrHostCleanupPending
 	}
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
@@ -2424,7 +2543,20 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 		return err
 	}
 	defer func() { c.moduleStaticResetActive = false }()
-	if c.hasPendingCleanupObligations() {
+	// The exported reset must not run while any obligation outside the
+	// Environment teardown phase is pending; that phase is exactly what this
+	// call retries and discharges.
+	if c.hasPendingCleanupOutsideEnvironmentPhase() {
+		return ErrHostCleanupPending
+	}
+	return c.resetAllModuleStaticLocalsUnguarded()
+}
+
+// resetAllModuleStaticLocalsUnguarded performs the context-wide Static reset
+// without the admission guard. Close already owns the teardown claim, so its
+// own reset pass must not be rejected by beginModuleStaticReset.
+func (c *EvaluationContext) resetAllModuleStaticLocalsUnguarded() error {
+	if c.hasPendingCleanupOutsideEnvironmentPhase() {
 		return ErrHostCleanupPending
 	}
 	moduleNames := make([]string, 0, len(c.modules))
@@ -2457,7 +2589,7 @@ func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []st
 		sort.Strings(keys)
 
 		for _, key := range keys {
-			if c.hasPendingCleanupObligations() {
+			if c.hasPendingCleanupOutsideEnvironmentPhase() {
 				handoffPending = true
 				break
 			}
@@ -2482,8 +2614,8 @@ func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []st
 			err := c.closeTrackedEnvironment(environment)
 			seen[environment] = err
 			if err != nil {
-				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
-				if c.hasPendingCleanupObligations() {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleRuntimeName(moduleState), key, err))
+				if c.hasPendingCleanupOutsideEnvironmentPhase() {
 					handoffPending = true
 					break
 				}
@@ -2493,7 +2625,7 @@ func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []st
 			c.removeStaticEnvironmentAliases(environment)
 			// Release callbacks can hand new cleanup obligations to the context.
 			// Stop before closing further scopes that those obligations may need.
-			if c.hasPendingCleanupObligations() {
+			if c.hasPendingCleanupOutsideEnvironmentPhase() {
 				handoffPending = true
 				break
 			}
@@ -2961,6 +3093,30 @@ func isVariantParameter(parameter *ast.Parameter) bool {
 	return strings.EqualFold(parameter.Type.Name, "Variant")
 }
 
+// lookupStatementProcedure reports the procedure a parenthesized-free
+// statement name resolves to, or nil when the name is not a procedure. It
+// mirrors the precedence of evaluateCallAt without evaluating arguments.
+func (c *EvaluationContext) lookupStatementProcedure(key string) *ast.ProcedureDeclaration {
+	if c == nil {
+		return nil
+	}
+	if c.currentModule != nil {
+		if procedure := c.currentModule.procedures[key]; procedure != nil {
+			return procedure
+		}
+	}
+	if object, err := c.currentObject.Object(); err == nil {
+		if instance, ok := object.(*classInstance); ok && instance.class != nil {
+			for _, procedure := range instance.class.procedures[key] {
+				if procedure != nil {
+					return procedure
+				}
+			}
+		}
+	}
+	return c.procedures[key]
+}
+
 func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureArgument) (runtime.Variant, error) {
 	key := normalizeIdentifier(name)
 	procedure := c.procedures[key]
@@ -3059,9 +3215,15 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	}
 	// Keep the final invocation boundary defensive as well as the call-site
 	// binders: event dispatch, host adapters, and internal callers may provide
-	// already-bound arguments without passing through invokeCall.
-	if _, _, signatureErr := validateProcedureParameters(procedure.Parameters, true); signatureErr != nil {
-		return runtime.Variant{}, signatureErr
+	// already-bound arguments without passing through invokeCall. Property
+	// setters are exempt because their required value parameter legitimately
+	// follows optional index parameters; validatePropertySetterSignature owns
+	// that shape.
+	switch procedure.Kind {
+	case ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure:
+		if _, _, signatureErr := validateProcedureParameters(procedure.Parameters, true); signatureErr != nil {
+			return runtime.Variant{}, signatureErr
+		}
 	}
 	// Resolve parameter and return declarations in the callee's module scope.
 	// This is essential when caller and callee each declare a same-named Private Type.
@@ -3096,6 +3258,16 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// remain borrowed because Environment.Close only releases cells whose
 	// ownerEnvironment is this frame. A returned object is cloned into a
 	// separate owner before this deferred cleanup runs.
+	//
+	// The caller-side binding graph is released separately. frame.Declare
+	// clones each ByVal value, so the argument binding itself owns exactly one
+	// release of the temporary it evaluated. ByRef aliases (argument.cell) are
+	// borrowed caller storage and are skipped by the helper.
+	defer func() {
+		if releaseErr := c.releaseBoundArgumentValues(arguments); releaseErr != nil {
+			resultErr = errors.Join(resultErr, releaseErr)
+		}
+	}()
 	defer func() {
 		if closeErr := closeProcedureActivation(frame); closeErr != nil {
 			// A panic bypasses the named return value, so retain failed cleanup
@@ -3164,7 +3336,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 				if err := validateObjectType(value, objectType); err != nil {
 					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 				}
-				if err := validateObjectTypeIdentity(value, c.declaredObjectIdentity(parameter.Type)); err != nil {
+				if err := validateObjectTypeIdentity(value, objectType, c.declaredObjectIdentity(parameter.Type)); err != nil {
 					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 				}
 				if objectType != "" && value.Kind() == runtime.ObjectKind {
@@ -3328,6 +3500,17 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 						}
 						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, actualKind)
 					}
+					// A ByRef argument must alias storage of the parameter's exact
+					// declared subtype. An untyped cell carries no declaration to
+					// compare, so fall back to the subtype it currently holds;
+					// otherwise a String alias would silently become a Long alias.
+					// Object and Empty storage are handled by the object/UDT and
+					// optional-argument paths above and below.
+					if typed && !isVariantParameter(parameter) && !argument.cell.hasDeclaredKind && !argument.cell.declaredVariant {
+						if actualKind := argument.value.Kind(); actualKind != runtime.EmptyKind && actualKind != runtime.ObjectKind && actualKind != expectedKind {
+							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, actualKind)
+						}
+					}
 					if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
 						if !strings.EqualFold(argument.cell.declaredObjectType, objectType) {
 							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.declaredObjectType)
@@ -3366,6 +3549,16 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
 				return runtime.Variant{}, err
 			}
+			// A proxy cell (array element, UDT field, class property) yields a
+			// freshly owned snapshot on every read, and the ByRef alias bound
+			// above re-reads the cell at each use. The snapshot that only served
+			// declaration validation is therefore a temporary of this frame.
+			if runtime.HasOwnedObjectReferences(argument.value) {
+				if releaseErr := c.closeTransactionSnapshot(argument.value, "release ByRef argument snapshot"); releaseErr != nil {
+					resultErr = errors.Join(resultErr, releaseErr)
+				}
+				argument.value = runtime.Variant{}
+			}
 			continue
 		}
 		if parameter.Passing != ast.ByVal {
@@ -3374,15 +3567,20 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		value := argument.value
 		isArrayParameter := parameter.IsArray || len(parameter.Dimensions) > 0
 		if isArrayParameter {
-			if value.Kind() != runtime.ArrayKind || argument.cell == nil || !argument.cell.arrayDeclared {
-				return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
+			// ByVal receives a value snapshot, so an array value is sufficient:
+			// the caller's storage cell is neither required nor consulted for
+			// write-back. Declaration metadata is only available when the
+			// argument came from an addressable cell, so the element contract
+			// checks below are limited to that case.
+			if value.Kind() != runtime.ArrayKind {
+				return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires an array argument, got %s", ErrUnsupportedArgument, parameter.Name, value.Kind())
 			}
 			if bounds, boundsErr := value.ArrayBounds(); boundsErr != nil {
 				return runtime.Variant{}, fmt.Errorf("%w: inspect ByVal array parameter %s: %v", ErrUnsupportedArgument, parameter.Name, boundsErr)
 			} else if len(parameter.Dimensions) > 0 && len(bounds) != len(parameter.Dimensions) {
 				return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
 			}
-			if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
+			if objectType := c.declaredObjectType(parameter.Type); objectType != "" && argument.cell != nil && argument.cell.arrayDeclared {
 				if !strings.EqualFold(argument.cell.arrayElementObjectType, objectType) {
 					return runtime.Variant{}, fmt.Errorf("%w: ByVal array parameter %s requires %s elements, got %s", ErrObjectTypeMismatch, parameter.Name, objectType, argument.cell.arrayElementObjectType)
 				}
@@ -3397,7 +3595,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			if err := validateObjectType(value, objectType); err != nil {
 				return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 			}
-			if err := validateObjectTypeIdentity(value, c.declaredObjectIdentity(parameter.Type)); err != nil {
+			if err := validateObjectTypeIdentity(value, objectType, c.declaredObjectIdentity(parameter.Type)); err != nil {
 				return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 			}
 		}
@@ -3413,7 +3611,10 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			if typed {
+			// An array parameter carries a container, not a scalar: coercing the
+			// container to the element kind would always be a type mismatch.
+			// Element coercion is the assignment's responsibility.
+			if typed && !isArrayParameter {
 				value, err = runtime.Convert(value, kind)
 				if err != nil {
 					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
@@ -3608,7 +3809,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// Keep the execution frame transactional. VBA runtime errors are returned
 	// normally, while an unexpected Go panic must still unwind every piece of
 	// interpreter state before it propagates to the host.
-	err := func() (executionErr error) {
+	err = func() (executionErr error) {
 		defer func() {
 			var exitSignal *controlFlowSignal
 			if c.resumeState.handlerActive && errors.As(executionErr, &exitSignal) &&
@@ -3695,7 +3896,62 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	return runtime.Empty(), nil
 }
 
-func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
+// preflightIndexedPropertyAssignment rejects structurally invalid Property
+// Let/Set argument lists before the right-hand side or any supplied index
+// expression is evaluated. Only the shared slot planner is consulted, and only
+// for targets that resolve to a class property setter; every other target
+// shape keeps its existing evaluation order.
+func (c *EvaluationContext) preflightIndexedPropertyAssignment(target ast.Expression, kind ast.AssignmentKind) error {
+	call, ok := target.(*ast.CallExpression)
+	if !ok || call == nil {
+		return nil
+	}
+	member, ok := call.Callee.(*ast.MemberExpression)
+	if !ok || member == nil || member.Receiver == nil {
+		return nil
+	}
+	procedureKind := ast.PropertyLetProcedure
+	if kind == ast.SetAssignment {
+		procedureKind = ast.PropertySetProcedure
+	}
+	if _, resolveErr := c.resolveUDTFieldParent(member.Receiver); !errors.Is(resolveErr, ErrNotUDTFieldTarget) {
+		return nil
+	}
+	receiverValue, evalErr := c.Evaluate(member.Receiver)
+	if evalErr != nil {
+		return evalErr
+	}
+	object, objectErr := receiverValue.Object()
+	if objectErr != nil {
+		return nil
+	}
+	instance, isClass := object.(*classInstance)
+	if !isClass {
+		return nil
+	}
+	procedure := instance.findProcedure(member.Name, procedureKind)
+	if procedure == nil {
+		return nil
+	}
+	// An accessor family that cannot address one shared slot must be reported
+	// before any index expression runs. The LValue resolver applies the same
+	// check, but only after the caller-supplied indexes were evaluated.
+	if getter := instance.findProcedure(member.Name, ast.PropertyGetProcedure); getter != nil {
+		letter := instance.findProcedure(member.Name, ast.PropertyLetProcedure)
+		setter := instance.findProcedure(member.Name, ast.PropertySetProcedure)
+		if err := validateIndexedPropertyAccessorSignatures(member.Name, getter, letter, setter); err != nil {
+			return err
+		}
+	}
+	indexParameters, _, signatureErr := validatePropertySetterSignature(procedure)
+	if signatureErr != nil {
+		return signatureErr
+	}
+	_, planErr := planProcedureArgumentPositions(indexParameters, call.Arguments, -1, member.Name)
+	return planErr
+}
+
+func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr error) {
 	if err := c.ensureOpen(); err != nil {
 		return err
 	}
@@ -3716,8 +3972,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			blockErr := c.Execute(node.Statements)
 			var continuation *resumeContinuationError
 			if errors.As(blockErr, &continuation) {
-				continuation.withStack = cloneWithReceiverStack(c.withStack)
-				continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+				if len(continuation.withStack) == 0 && len(continuation.withCellStack) == 0 {
+					continuation.withStack = cloneWithReceiverStack(c.withStack)
+					continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+				}
 			}
 			return blockErr
 		})
@@ -3726,6 +3984,15 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if member, ok := node.Expression.(*ast.MemberExpression); ok && member != nil {
 			_, err := c.evaluateCall(&ast.CallExpression{Callee: member})
 			return err
+		}
+		// A bare procedure name is a parenthesized-free Sub call. VBA accepts
+		// `Run` for `Run()`, and a procedure wins over a same-named variable in
+		// statement position.
+		if identifier, ok := node.Expression.(*ast.IdentifierExpression); ok && identifier != nil {
+			if name := normalizeIdentifier(identifier.Name); c.lookupStatementProcedure(name) != nil {
+				_, err := c.evaluateCall(&ast.CallExpression{Callee: identifier})
+				return err
+			}
 		}
 		_, err := c.Evaluate(node.Expression)
 		return err
@@ -3813,10 +4080,21 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if handled, assignErr := c.tryAssignRegisteredExternalExpression(node.Target, node.Value, node.Kind); handled {
 			return assignErr
 		}
+		// A structurally invalid indexed property assignment (unknown named slot,
+		// duplicate slot, positional-after-named) must be rejected before the
+		// right-hand side or any index expression runs.
+		if err := c.preflightIndexedPropertyAssignment(node.Target, node.Kind); err != nil {
+			return err
+		}
 		value, err := c.Evaluate(node.Value)
 		if err != nil {
 			return err
 		}
+		// The right-hand side is an owned temporary graph. Every assignment
+		// destination retains its own copy, so the temporary must be released
+		// once the statement finishes, including when the destination rejects
+		// the value.
+		defer func() { resultErr = errors.Join(resultErr, c.releaseAssignmentTemporary(value)) }()
 		switch target := node.Target.(type) {
 		case *ast.IdentifierExpression:
 			if target == nil {
@@ -3858,7 +4136,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, target.Name)
 			}
-			if handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, nil, value, node.Kind); handled {
+			if handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, value, node.Kind); handled {
 				return dispatchErr
 			}
 			if view, ok := object.(*classInterfaceView); ok {
@@ -3960,8 +4238,18 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 					return writer.LetDefaultWithArguments(arguments, value)
 				}
 			}
-			if member == nil || member.Receiver == nil {
+			if member == nil {
 				return fmt.Errorf("%w: indexed assignment target %T", ErrInvalidAssignment, target.Callee)
+			}
+			if member.Receiver == nil {
+				// Inside With the receiver is the top of the With stack. The
+				// LValue resolver already knows how to address an indexed
+				// property on it, including the class accessor-family checks.
+				cell, cellErr := c.resolveLValue(target)
+				if cellErr != nil {
+					return cellErr
+				}
+				return cell.assignValue(value, node.Kind)
 			}
 			if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
 				field, fieldErr := c.udtFieldCell(parent, member.Name)
@@ -4271,7 +4559,6 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 						size += width
 					}
 				}
-			}
 			}
 		} else if udtLayout != nil {
 			size = udtLayout.Size
@@ -5178,9 +5465,13 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 					return nil
 				}
 				nested := snapshotResumeContinuationError(bodyErr)
-				if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+				if nested != nil {
 					retry := append([]ast.Statement(nil), nested.retry...)
 					remaining := append([]ast.Statement(nil), nested.remaining...)
+					// An empty payload still requires an advance continuation:
+					// a loop nested in this body already owns the replay of the
+					// recovered statements, so this loop only has to step its
+					// own counter and run the next iteration.
 					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 						return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, nil, func() error {
 							return advanceAndContinue(cursor)
@@ -5263,7 +5554,8 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			return nil
 		})
 	}
-	finishEnumerator := func() error {
+	var finishEnumerator func() error
+	finishEnumerator = func() error {
 		if closeEnumerator == nil || closed {
 			return nil
 		}
@@ -5377,9 +5669,12 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			return true, nil
 		}
 		nested := snapshotResumeContinuationError(bodyErr)
-		if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+		if nested != nil {
 			retry := append([]ast.Statement(nil), nested.retry...)
 			remaining := append([]ast.Statement(nil), nested.remaining...)
+			// An empty payload still requires a continuation so this enumerator
+			// advances: a nested loop already owns the replay of the recovered
+			// statements, so only the next element remains here.
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 				return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, finishEnumerator, func() error {
 					return runRemaining(cursor)
@@ -5467,6 +5762,15 @@ func (c *EvaluationContext) withResumeContinuationContext(withStack []runtime.Va
 	return c.withWithContext(withStack, withCellStack, run)
 }
 
+// pendingLoopReplay reports whether a suspended loop continuation is already
+// armed. When a loop body faults, its recovery payload carries the statement
+// tail to replay; the innermost loop claims that replay. An enclosing loop that
+// also observes the payload must only advance its own counter, otherwise the
+// recovered tail runs once per enclosing loop and iterates past the bound.
+func (c *EvaluationContext) pendingLoopReplay() bool {
+	return c.resumeState.loopContinuation != nil
+}
+
 func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault bool, cursor *goSubFrameCursor) error) {
 	if continuation == nil {
 		return
@@ -5475,6 +5779,15 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 	c.resumeState.loopContinuation = func(skipFault bool, cursor *goSubFrameCursor) error {
 		if previous != nil {
 			if err := previous(skipFault, cursor); err != nil {
+				// A loop or procedure exit that escaped the inner continuation
+				// is control flow, not a fault. The loop that owns the exit has
+				// already unwound, so suspending this outer continuation would
+				// revive a loop the program has left.
+				var exit *controlFlowSignal
+				if errors.As(err, &exit) {
+					c.resumeState.loopContinuation = nil
+					return err
+				}
 				// An inner continuation may have re-armed itself after a
 				// repeated fault. Preserve the suspended outer continuation
 				// behind that newly registered inner continuation. Even when
@@ -5523,7 +5836,11 @@ func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.State
 	return nil
 }
 
-func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, allowExit bool, cursor *goSubFrameCursor, continueLoop func(*goSubFrameCursor) error) error {
+// executeResumableLoopBody runs a loop body that Resume may replay. It reports
+// whether the body left the loop through Exit Do, which the caller must treat
+// as termination rather than as a completed pass.
+func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, allowExit bool, cursor *goSubFrameCursor, continueLoop func(*goSubFrameCursor) error) (bool, error) {
+	exited := false
 	var schedule func(retry, remaining []ast.Statement)
 	schedule = func(retry, remaining []ast.Statement) {
 		retry = append([]ast.Statement(nil), retry...)
@@ -5541,7 +5858,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 						return nil
 					}
 					nested := snapshotResumeContinuationError(err)
-					if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+					if nested != nil {
 						schedule(nested.retry, nested.remaining)
 					}
 					return err
@@ -5553,18 +5870,22 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 
 	bodyErr := c.executeWithGoSubFrames(body, cursor)
 	if bodyErr == nil {
-		return nil
+		return false, nil
 	}
 	var signal *controlFlowSignal
 	if allowExit && errors.As(bodyErr, &signal) && signal.target == exitTarget {
 		cursor.frames = nil
-		return nil
+		exited = true
+		return true, nil
 	}
 	nested := snapshotResumeContinuationError(bodyErr)
-	if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+	if nested != nil {
+		// An empty payload still schedules a continuation: a nested loop
+		// already claimed the replay of the recovered statements, so this loop
+		// only has to continue with its next iteration.
 		schedule(nested.retry, nested.remaining)
 	}
-	return bodyErr
+	return exited, bodyErr
 }
 
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
@@ -5598,7 +5919,7 @@ func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement,
 					if !retried {
 						return nil
 					}
-					return c.executeDoIterationWithGoSubCursor(statement, cursor)
+					return c.executeDoWithGoSubCursor(statement, cursor)
 				}
 				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePreCondition(skipFault, cursor) })
 				return err
@@ -5610,8 +5931,15 @@ func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement,
 				return nil
 			}
 		}
-		if err := c.executeDoIterationWithGoSubCursor(statement, cursor); err != nil {
+		// The iteration reports whether another pass is due. A pre-test loop
+		// always is (this loop re-checks the precondition); a post-test loop
+		// decides through the condition it evaluates after the body.
+		next, err := c.executeDoIterationWithGoSubCursor(statement, cursor)
+		if err != nil {
 			return err
+		}
+		if !next {
+			return nil
 		}
 	}
 }
@@ -5620,11 +5948,16 @@ func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement,
 // succeeded. Keeping this separate lets Resume retry a failed precondition
 // without evaluating it twice or replaying earlier loop work.
 func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error {
-	return c.executeDoIterationWithGoSubCursor(statement, &goSubFrameCursor{})
+	_, err := c.executeDoIterationWithGoSubCursor(statement, &goSubFrameCursor{})
+	return err
 }
 
-func (c *EvaluationContext) executeDoIterationWithGoSubCursor(statement *ast.DoStatement, cursor *goSubFrameCursor) error {
-	if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, cursor, func(cursor *goSubFrameCursor) error {
+// executeDoIterationWithGoSubCursor runs the body once and reports whether the
+// loop should run another pass. The postcondition is evaluated exactly once on
+// the ordinary path; the continueLoop callback covers only the Resume path,
+// where the retried body completion decides continuation itself.
+func (c *EvaluationContext) executeDoIterationWithGoSubCursor(statement *ast.DoStatement, cursor *goSubFrameCursor) (bool, error) {
+	exited, err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, cursor, func(cursor *goSubFrameCursor) error {
 		if statement.PostCondition != nil {
 			matched, conditionErr := c.evaluateLoopCondition(statement.PostCondition)
 			if conditionErr != nil {
@@ -5638,46 +5971,49 @@ func (c *EvaluationContext) executeDoIterationWithGoSubCursor(statement *ast.DoS
 			}
 		}
 		return c.executeDoWithGoSubCursor(statement, cursor)
-	}); err != nil {
-		return err
+	})
+	if err != nil {
+		return false, err
+	}
+	if exited {
+		// Exit Do ends the loop; the postcondition must not run.
+		return false, nil
+	}
+	if statement.PostCondition == nil {
+		return true, nil
 	}
 
-	if statement.PostCondition != nil {
-		matched, err := c.evaluateLoopCondition(statement.PostCondition)
-		if err != nil {
-			// The body has already completed. Resume must retry the
-			// postcondition, not restart the whole Do statement and execute
-			// the body a second time. Resume Next treats the failed
-			// postcondition as skipped and leaves the loop.
-			var resumePostCondition func(skipFault bool, cursor *goSubFrameCursor) error
-			resumePostCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
-				if skipFault {
-					return nil
-				}
-				retried, retryErr := c.evaluateLoopCondition(statement.PostCondition)
-				if retryErr != nil {
-					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePostCondition(skipFault, cursor) })
-					return retryErr
-				}
-				if statement.PostUntil {
-					retried = !retried
-				}
-				if !retried {
-					return nil
-				}
-				return c.executeDoWithGoSubCursor(statement, cursor)
+	matched, err := c.evaluateLoopCondition(statement.PostCondition)
+	if err != nil {
+		// The body has already completed. Resume must retry the
+		// postcondition, not restart the whole Do statement and execute
+		// the body a second time. Resume Next treats the failed
+		// postcondition as skipped and leaves the loop.
+		var resumePostCondition func(skipFault bool, cursor *goSubFrameCursor) error
+		resumePostCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
+			if skipFault {
+				return nil
 			}
-			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePostCondition(skipFault, cursor) })
-			return err
+			retried, retryErr := c.evaluateLoopCondition(statement.PostCondition)
+			if retryErr != nil {
+				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePostCondition(skipFault, cursor) })
+				return retryErr
+			}
+			if statement.PostUntil {
+				retried = !retried
+			}
+			if !retried {
+				return nil
+			}
+			return c.executeDoWithGoSubCursor(statement, cursor)
 		}
-		if statement.PostUntil {
-			matched = !matched
-		}
-		if !matched {
-			return nil
-		}
+		c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePostCondition(skipFault, cursor) })
+		return false, err
 	}
-	return nil
+	if statement.PostUntil {
+		matched = !matched
+	}
+	return matched, nil
 }
 
 func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bool, error) {
@@ -5721,7 +6057,8 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 				if !retried {
 					return nil
 				}
-				return c.executeWhileIterationWithGoSubCursor(statement, cursor)
+				_, err := c.executeWhileIterationWithGoSubCursor(statement, cursor)
+				return err
 			}
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumeCondition(skipFault, cursor) })
 			return err
@@ -5729,8 +6066,12 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 		if !matched {
 			return nil
 		}
-		if err := c.executeWhileIterationWithGoSubCursor(statement, cursor); err != nil {
+		exited, err := c.executeWhileIterationWithGoSubCursor(statement, cursor)
+		if err != nil {
 			return err
+		}
+		if exited {
+			return nil
 		}
 	}
 }
@@ -5739,11 +6080,14 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 // Keeping condition evaluation outside this helper lets Resume retry a
 // failing condition without replaying an already completed body.
 func (c *EvaluationContext) executeWhileIteration(statement *ast.WhileStatement) error {
-	return c.executeWhileIterationWithGoSubCursor(statement, &goSubFrameCursor{})
+	_, err := c.executeWhileIterationWithGoSubCursor(statement, &goSubFrameCursor{})
+	return err
 }
 
-func (c *EvaluationContext) executeWhileIterationWithGoSubCursor(statement *ast.WhileStatement, cursor *goSubFrameCursor) error {
-	return c.executeResumableLoopBody(statement.Body, ast.ExitDo, false, cursor, func(cursor *goSubFrameCursor) error {
+func (c *EvaluationContext) executeWhileIterationWithGoSubCursor(statement *ast.WhileStatement, cursor *goSubFrameCursor) (bool, error) {
+	// Exit Do terminates the While loop the same way it terminates Do: the
+	// body consumes the signal, so the enclosing condition must not run again.
+	return c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, cursor, func(cursor *goSubFrameCursor) error {
 		return c.executeWhileWithGoSubCursor(statement, cursor)
 	})
 }
@@ -5870,6 +6214,144 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
 }
 
+// isBranchStatement reports whether a statement dispatches its body as a
+// separate statement stream (an If branch or a Select Case clause). For those
+// statements the nested continuation produced by the body is already the
+// precise replay payload for the branch that faulted.
+func isBranchStatement(statement ast.Statement) bool {
+	switch statement.(type) {
+	case *ast.IfStatement, *ast.SelectStatement:
+		return true
+	}
+	return false
+}
+
+// truncateBranchAtFault rewrites a conditional so its selected branch body
+// starts at the statement that faulted. Resume semantics replay from the
+// faulting statement, and for a branch body the preceding statements in the
+// same body already ran. The branch tests are preserved so that a handler
+// which repaired the fault condition can still leave the branch.
+func truncateBranchAtFault(statement ast.Statement, firstRetried ast.Statement) (ast.Statement, bool) {
+	switch node := statement.(type) {
+	case *ast.IfStatement:
+		branches := make([]*ast.IfBranch, len(node.Branches))
+		matched := false
+		for i, branch := range node.Branches {
+			if branch == nil {
+				continue
+			}
+			copied := *branch
+			if !matched {
+				if tail, ok := branchBodyFrom(&copied, firstRetried); ok {
+					copied.Body = tail
+					matched = true
+				}
+			}
+			branches[i] = &copied
+		}
+		if !matched {
+			return nil, false
+		}
+		trimmed := *node
+		trimmed.Branches = branches
+		return &trimmed, true
+	case *ast.SelectStatement:
+		clauses := make([]*ast.CaseClause, len(node.Cases))
+		matched := false
+		for i, clause := range node.Cases {
+			if clause == nil {
+				continue
+			}
+			copied := *clause
+			if !matched {
+				if tail, ok := clauseBodyFrom(&copied, firstRetried); ok {
+					copied.Body = tail
+					matched = true
+				}
+			}
+			clauses[i] = &copied
+		}
+		if !matched {
+			return nil, false
+		}
+		trimmed := *node
+		trimmed.Cases = clauses
+		return &trimmed, true
+	}
+	return nil, false
+}
+
+// truncateWithAtFault rewrites a With block so its body starts at the statement
+// that faulted. Leading-dot assignments resolve against the receiver stack, so a
+// replayed statement can only address the correct receiver by re-entering the
+// With block itself: a flat receiver snapshot cannot describe statements that
+// live at different nesting depths. Nested With blocks are truncated
+// recursively so every replayed statement keeps its own push/pop position.
+func truncateWithAtFault(statement ast.Statement, firstRetried ast.Statement) (ast.Statement, bool) {
+	node, ok := statement.(*ast.WithStatement)
+	if !ok || node == nil || firstRetried == nil {
+		return nil, false
+	}
+	for i, candidate := range node.Body {
+		if candidate == firstRetried {
+			trimmed := *node
+			trimmed.Body = append([]ast.Statement(nil), node.Body[i:]...)
+			return &trimmed, true
+		}
+	}
+	for i, candidate := range node.Body {
+		nested, nestedOK := truncateWithAtFault(candidate, firstRetried)
+		if !nestedOK {
+			continue
+		}
+		trimmed := *node
+		trimmed.Body = append([]ast.Statement{nested}, node.Body[i+1:]...)
+		return &trimmed, true
+	}
+	return nil, false
+}
+
+// retryLeaf reports the statement a replay payload actually re-executes. A
+// payload headed by a truncated With re-enters that block, so the faulting
+// statement is the first element of its body.
+func retryLeaf(retry []ast.Statement) ast.Statement {
+	for len(retry) > 0 {
+		switch node := retry[0].(type) {
+		case *ast.WithStatement:
+			if node == nil || len(node.Body) == 0 {
+				return retry[0]
+			}
+			retry = node.Body
+		case *ast.BlockStatement:
+			if node == nil || len(node.Statements) == 0 {
+				return retry[0]
+			}
+			retry = node.Statements
+		default:
+			return retry[0]
+		}
+	}
+	return nil
+}
+
+func branchBodyFrom(branch *ast.IfBranch, first ast.Statement) ([]ast.Statement, bool) {
+	for i, candidate := range branch.Body {
+		if candidate == first {
+			return append([]ast.Statement(nil), branch.Body[i:]...), true
+		}
+	}
+	return nil, false
+}
+
+func clauseBodyFrom(clause *ast.CaseClause, first ast.Statement) ([]ast.Statement, bool) {
+	for i, candidate := range clause.Body {
+		if candidate == first {
+			return append([]ast.Statement(nil), clause.Body[i:]...), true
+		}
+	}
+	return nil, false
+}
+
 // executeWithGoSubFrames starts an isolated statement execution and explicitly
 // seeds only that execution frame with a suspended GoSub return stack. Ordinary
 // nested Execute calls never consume another continuation's return addresses.
@@ -5879,7 +6361,17 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 	}
 	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
 	c.executeDepth++
+	isProcedureLevel := c.executeDepth == 1
+	previousScope := c.procedureGoSubScope
+	if isProcedureLevel {
+		// GoSub and Return labels belong to the procedure's statement stream.
+		// Nested bodies below this frame look their target up here.
+		c.procedureGoSubScope = frame
+	}
 	defer func() {
+		if isProcedureLevel {
+			c.procedureGoSubScope = previousScope
+		}
 		cursor.frames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 		c.executeDepth--
 	}()
@@ -5913,6 +6405,16 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		var goSub *goSubSignal
 		if errors.As(err, &goSub) {
 			target, ok := frame.labels[strings.ToLower(goSub.label)]
+			scope := frame
+			if !ok && c.procedureGoSubScope != nil && c.procedureGoSubScope != frame {
+				// VBA GoSub labels belong to the procedure's statement stream,
+				// not to the loop or conditional body that issues the call. Run
+				// the subroutine from the procedure stream, but suspend this
+				// body's own position so Return lands inside the body.
+				if procedureTarget, found := c.procedureGoSubScope.labels[strings.ToLower(goSub.label)]; found {
+					target, ok, scope = procedureTarget, true, c.procedureGoSubScope
+				}
+			}
 			if !ok {
 				if c.executeDepth > 1 {
 					return err
@@ -5920,10 +6422,16 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				return fmt.Errorf("gosub label not found: %s", goSub.label)
 			}
 			frame.goSubReturnStack = append(frame.goSubReturnStack, goSubReturnFrame{
-				statements: append([]ast.Statement(nil), frame.statements...),
-				labels:     cloneStatementLabels(frame.labels),
-				pc:         frame.pc + 1,
+				statements:   append([]ast.Statement(nil), frame.statements...),
+				labels:       cloneStatementLabels(frame.labels),
+				pc:           frame.pc + 1,
+				swappedScope: frame.swappedScope,
 			})
+			if scope != frame {
+				frame.statements = append([]ast.Statement(nil), scope.statements...)
+				frame.labels = cloneStatementLabels(scope.labels)
+				frame.swappedScope = true
+			}
 			frame.pc = target
 			continue
 		}
@@ -5937,6 +6445,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			frame.statements = returnedFrame.statements
 			frame.labels = returnedFrame.labels
 			frame.pc = returnedFrame.pc
+			frame.swappedScope = returnedFrame.swappedScope
 			continue
 		}
 		var jump *jumpSignal
@@ -5955,7 +6464,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		if errors.As(err, &resume) {
 			// Resume belongs to the procedure-level execution loop, not to
 			// a nested If/With/loop body that happens to contain the handler.
-			if c.executeDepth > 1 {
+			// A frame that borrowed the procedure's statement stream through
+			// GoSub is the exception: its pc, labels, and saved recovery index
+			// are all procedure-relative, so it must consume the Resume itself
+			// instead of handing a bare signal to an outer loop body.
+			if c.executeDepth > 1 && !frame.swappedScope {
 				return err
 			}
 			// Resolve a named Resume target before consuming any saved recovery
@@ -5976,6 +6489,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			loopContinuation := recovery.loopContinuation
 			savedWithStack := recovery.withStack
 			savedWithCellStack := recovery.withCellStack
+			// The suspend point belongs to this frame. Replaying a saved
+			// continuation runs nested frames that re-arm the shared recovery
+			// state with body-relative indexes, so capture the procedure-level
+			// index before they can overwrite it.
+			suspendIndex := frame.resumeState.index
 			resumeFailed := false
 			if resume.label != "" {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
@@ -5987,23 +6505,33 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					return loopContinuation(resume.next, cursor)
 				})
 				frame.goSubReturnStack = cloneGoSubReturnFrames(cursor.frames)
-				if continuationErr != nil {
+				// A loop exit raised while replaying the suspended continuation
+				// has already unwound every loop that owns it, so it is control
+				// flow rather than a fault: the enclosing statement stream simply
+				// resumes after the statement whose body raised the original
+				// error instead of re-entering the handler.
+				var replayedExit *controlFlowSignal
+				if continuationErr != nil && !errors.As(continuationErr, &replayedExit) {
 					// Re-dispatch a fault raised while replaying a saved loop
 					// continuation through this procedure's normal On Error path.
+					// The statement that owns the loop is still the suspend
+					// point, so keep the frame parked there: the next Resume
+					// must continue after the loop, not after this Resume.
 					err = continuationErr
 					resumeFailed = true
-					if frame.resumeState.index >= 0 && frame.resumeState.index < len(frame.statements) {
-						statement = frame.statements[frame.resumeState.index]
+					if suspendIndex >= 0 && suspendIndex < len(frame.statements) {
+						statement = frame.statements[suspendIndex]
+						frame.pc = suspendIndex
 					}
 				} else {
-					frame.pc = frame.resumeState.index + 1
+					frame.pc = suspendIndex + 1
 				}
 			} else if resume.next {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
 				if len(continuation) > 0 {
 					frame.resumeState.withStack = savedWithStack
 					frame.resumeState.withCellStack = savedWithCellStack
-					insertAt := frame.resumeState.index + 1
+					insertAt := suspendIndex + 1
 					block := &ast.BlockStatement{Statements: continuation}
 					frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt:]...)...)
 					for label, index := range frame.labels {
@@ -6012,18 +6540,18 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 						}
 					}
 				}
-				frame.pc = frame.resumeState.index + 1
+				frame.pc = suspendIndex + 1
 			} else if len(retryContinuation) > 0 {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
 				frame.resumeState.withStack = savedWithStack
 				frame.resumeState.withCellStack = savedWithCellStack
-				insertAt := frame.resumeState.index
+				insertAt := suspendIndex
 				block := &ast.BlockStatement{Statements: retryContinuation}
 				frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt+1:]...)...)
 				frame.pc = insertAt
 			} else {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
-				frame.pc = frame.resumeState.index
+				frame.pc = suspendIndex
 			}
 			if !resumeFailed {
 				if c.errState != nil {
@@ -6038,6 +6566,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		nestedContinuation, err := cloneResumeContinuationError(err)
 		err = MapExecutionError(err)
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshotFor(c.activeProjectFrame))
+		if nestedContinuation != nil && nestedContinuation.recovered {
+			// An inner frame already handled this fault and saved the exact
+			// statement tail that Resume must replay. Re-deriving a payload
+			// here would re-prepend the statement that carried the inner
+			// stream (for example a GoSub call) to the replay.
+			return err
+		}
 		line := 0
 		if lineNode, ok := statement.(ast.ErlLineNode); ok {
 			line = int(lineNode.GetErlLine())
@@ -6047,7 +6582,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		c.recordRuntimeErrorAt(err, line)
 		if c.resumeState.resumeNext {
-			if nestedContinuation != nil {
+			if nestedContinuation != nil && !nestedContinuation.recovered {
 				// Resume Next skips the failing nested statement, not the rest of
 				// the nested statement stream. Reinsert that tail into the owning
 				// procedure frame before advancing its program counter.
@@ -6068,14 +6603,31 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), frame.statements[frame.pc+1:]...)
 					retry := []ast.Statement{statement}
-					if nestedContinuation != nil {
-						if len(nestedContinuation.retry) > 0 {
-							retry = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.retry}}, remaining...)
+					if c.pendingLoopReplay() {
+						// A loop inside this body already armed its own
+						// continuation for the fault. Replaying the faulting
+						// statement here as well would run that loop twice, so
+						// this frame contributes only the statements after it.
+						retry = append([]ast.Statement(nil), remaining...)
+					} else if nestedContinuation != nil {
+						if truncated, ok := truncateWithAtFault(statement, retryLeaf(nestedContinuation.retry)); ok {
+							// Re-entering the With block rebinds every leading-dot
+							// receiver at its own nesting depth. A flat statement
+							// list cannot: the same receiver stack would be used
+							// for statements that ran at different depths. The
+							// truncated block already carries every nested
+							// statement that still has to run, so the nested
+							// tail must not be folded in a second time.
+							retry = append([]ast.Statement{truncated}, remaining...)
 						} else {
-							retry = append(retry, remaining...)
-						}
-						if len(nestedContinuation.remaining) > 0 {
-							remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.remaining}}, remaining...)
+							if len(nestedContinuation.retry) > 0 {
+								retry = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.retry}}, remaining...)
+							} else {
+								retry = append(retry, remaining...)
+							}
+							if len(nestedContinuation.remaining) > 0 {
+								remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.remaining}}, remaining...)
+							}
 						}
 					} else {
 						retry = append(retry, remaining...)
@@ -6087,22 +6639,67 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					if nestedContinuation != nil && nestedContinuation.line > 0 {
 						line = nestedContinuation.line
 					}
+					// The replay runs at the procedure frame's own scope. Nested
+					// With receivers are rebuilt when the retried statement
+					// re-enters them, so the base stack is this frame's.
 					return &resumeContinuationError{
 						cause: err, line: line, remaining: remaining, retry: retry,
-						goSubFrames: cloneGoSubReturnFrames(frame.goSubReturnStack),
-						withStack: cloneWithReceiverStack(frame.resumeState.withStack),
-						withCellStack: append([]*variable(nil), frame.resumeState.withCellStack...),
+						goSubFrames:   cloneGoSubReturnFrames(frame.goSubReturnStack),
+						withStack:     cloneWithReceiverStack(c.withStack),
+						withCellStack: append([]*variable(nil), c.withCellStack...),
 					}
 				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.resumeState.errorLabel, err)
 			}
-			if nestedContinuation != nil {
-				frame.goSubReturnStack = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
-				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
-				frame.resumeState.continuation = cloneStatementSlice(nestedContinuation.remaining)
-				frame.resumeState.retryContinuation = cloneStatementSlice(nestedContinuation.retry)
+			if nestedContinuation != nil && !nestedContinuation.recovered {
+				// Resume replays the statements that actually faulted inside
+				// the nested body. Replaying the enclosing statement instead
+				// would repeat every side effect that ran before the fault.
+				if len(nestedContinuation.goSubFrames) > 0 {
+					frame.goSubReturnStack = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
+					frame.resumeState.goSubFrames = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
+				} else {
+					// An inline body has no GoSub stack of its own. Keeping this
+					// frame's suspended Return addresses lets the retried
+					// subroutine return to its caller instead of unwinding.
+					frame.resumeState.goSubFrames = cloneGoSubReturnFrames(frame.goSubReturnStack)
+				}
+				if isBranchStatement(statement) {
+					// An If/Select body runs as its own statement stream, so the
+					// nested payload is already positioned inside the branch that
+					// faulted. Re-enter that branch at the faulting statement
+					// instead of replaying the whole conditional, which would
+					// repeat the side effects that ran before the fault. The
+					// branch conditions are kept so a handler that cleared the
+					// fault condition can still skip the branch on the retry.
+					replayed := statement
+					if len(nestedContinuation.retry) > 0 {
+						if truncated, ok := truncateBranchAtFault(statement, nestedContinuation.retry[0]); ok {
+							replayed = truncated
+						}
+					}
+					frame.resumeState.continuation = cloneStatementSlice(nestedContinuation.remaining)
+					frame.resumeState.retryContinuation = []ast.Statement{replayed}
+				} else if truncated, ok := truncateWithAtFault(statement, retryLeaf(nestedContinuation.retry)); ok {
+					// A fault inside a With block is replayed by re-entering the
+					// block itself: only the With statement pushes the leading-dot
+					// receiver, so a flattened retry cannot address it. The
+					// truncated block carries the nested statements that still
+					// have to run after the fault, so the frame's own tail is all
+					// that has to be appended.
+					frame.resumeState.continuation = cloneStatementSlice(nestedContinuation.remaining)
+					frame.resumeState.retryContinuation = []ast.Statement{truncated}
+				} else {
+					frame.resumeState.continuation = cloneStatementSlice(nestedContinuation.remaining)
+					frame.resumeState.retryContinuation = []ast.Statement{statement}
+				}
 				frame.resumeState.withStack = cloneWithReceiverStack(nestedContinuation.withStack)
 				frame.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
+			} else if nestedContinuation == nil {
+				// A fault raised directly by this frame must still preserve the
+				// GoSub return addresses that were live at the fault, otherwise
+				// Resume returns to a subroutine with no caller to unwind to.
+				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 			}
 			frame.resumeState.index, c.resumeState.handlerActive = frame.pc, true
 			frame.pc = target

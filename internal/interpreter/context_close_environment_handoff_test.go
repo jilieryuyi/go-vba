@@ -65,7 +65,10 @@ func TestEvaluationContextCloseStaticEnvironmentHandoffRetainsModuleAndRootAcros
 	ctx.modules["staticleasehandoff"] = module
 
 	firstErr := ctx.Close()
-	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup obligations were registered during context teardown") {
+	// The Static reset stops on handoff and reports the retryable Host sentinel;
+	// it deliberately does not continue far enough to reach the context-level
+	// "registered during teardown" report, because parent scopes must survive.
+	if !errors.Is(firstErr, ErrHostCleanupPending) {
 		t.Fatalf("first Close error = %v, want retained teardown after Static callback handoff", firstErr)
 	}
 	if state.closeCalls != 1 || state.handoffCalls != 1 || state.leaseAttempts != 0 {

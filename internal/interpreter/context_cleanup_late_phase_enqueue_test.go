@@ -58,10 +58,10 @@ func TestEvaluationContextCloseRetainsEarlierPhaseObligationsEnqueuedByRootClean
 		{
 			name: "Host lease",
 			enqueue: func(ctx *EvaluationContext, calls *int) {
-				ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error {
+				ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error {
 					(*calls)++
 					return nil
-				})
+				}))
 			},
 			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingHostLeaseCleanup) },
 		},
@@ -133,7 +133,7 @@ func TestEvaluationContextCloseRetainsVariantAndLValueObligationsEnqueuedByRootC
 			name: "Variant",
 			enqueue: func(ctx *EvaluationContext, calls *int) {
 				ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
-					runtime.ObjectValue(&teardownReentrantObject{calls: calls}))
+					ctx.trackVariantCleanup(ownedLValueCleanupValue(t, &teardownReentrantObject{calls: calls})))
 			},
 			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingVariantCleanup) },
 		},
@@ -141,7 +141,7 @@ func TestEvaluationContextCloseRetainsVariantAndLValueObligationsEnqueuedByRootC
 			name: "persistent LValue",
 			enqueue: func(ctx *EvaluationContext, calls *int) {
 				ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup,
-					runtime.ObjectValue(&teardownReentrantObject{calls: calls}))
+					ctx.trackLValueCleanup(ownedLValueCleanupValue(t, &teardownReentrantObject{calls: calls})))
 			},
 			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingLValueCleanup) },
 		},

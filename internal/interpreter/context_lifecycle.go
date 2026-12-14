@@ -15,11 +15,6 @@ import (
 // Host cleanup obligations and deferred class/environment teardown for a retry.
 var ErrHostCleanupPending = errors.New("VBA Host cleanup obligations remain; context teardown is retryable")
 
-// ErrClassInstanceCleanupPending indicates that one or more VBA Class instances
-// still own resources or pending recovery work and must be retried before the
-// EvaluationContext can release dependent environments.
-var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup remains pending; context teardown is retryable")
-
 // beginOperation admits one ownerless proxy operation. It deliberately counts
 // rather than holds a mutex across callbacks, so nested Host re-entry remains
 // legal. Close seals admission atomically and refuses to tear down while an
@@ -30,6 +25,34 @@ func (c *EvaluationContext) beginOperation() (func(), error) {
 	}
 	c.operationMu.Lock()
 	if c.closedState.Load() || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
+		c.operationMu.Unlock()
+		return nil, ErrEvaluationContextClosed
+	}
+	c.activeOperations++
+	c.operationMu.Unlock()
+	var releaseOnce sync.Once
+	return func() {
+		releaseOnce.Do(func() {
+			c.operationMu.Lock()
+			if c.activeOperations > 0 {
+				c.activeOperations--
+			}
+			c.operationMu.Unlock()
+		})
+	}, nil
+}
+
+// beginAdmittedOperation admits one further step of work that Close already
+// accepted before sealing admission. A class-member invocation that was in
+// flight when teardown began still has to publish its final parameter
+// snapshots, so this entry only rejects a completed teardown. Sealing remains
+// authoritative for work that had not started yet.
+func (c *EvaluationContext) beginAdmittedOperation() (func(), error) {
+	if c == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	c.operationMu.Lock()
+	if c.closedState.Load() {
 		c.operationMu.Unlock()
 		return nil, ErrEvaluationContextClosed
 	}
@@ -92,6 +115,15 @@ func (c *EvaluationContext) sealOperationsForClose() error {
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
 	if c == nil || c.closedState.Load() || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
+		return ErrEvaluationContextClosed
+	}
+	return nil
+}
+
+// ensureOpenForAdmittedOperation mirrors ensureOpen for work the Context
+// accepted before teardown began: only completion closes it.
+func (c *EvaluationContext) ensureOpenForAdmittedOperation() error {
+	if c == nil || c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
 	return nil
@@ -173,6 +205,14 @@ func (c *EvaluationContext) CleanupRegistrationErrors() []error {
 }
 
 func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environment, owner string) (*CleanupDependencyToken, error) {
+	return c.resolveEnvironmentCleanupToken(environment, owner, true)
+}
+
+// resolveEnvironmentCleanupToken binds an Environment to a diagnostic
+// dependency token. Teardown callers pass recordDiagnostics=false: their
+// tokenless fallback is the documented ownership record, so an exhausted
+// registry there is not a degradation worth double-reporting.
+func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environment, owner string, recordDiagnostics bool) (*CleanupDependencyToken, error) {
 	if environment == nil || c == nil {
 		return nil, nil
 	}
@@ -186,6 +226,14 @@ func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environme
 	}
 	environment.ownerContext = c
 	token := environment.contextCleanupToken
+	if token != nil && environment.contextCleanupRegistry == c.cleanupDependencies && token.IsCompleted() {
+		// A completed token is no longer an obligation. Drop the stale
+		// attachment so a later teardown registers a fresh dependency instead
+		// of inheriting an owner that already discharged its obligation.
+		environment.contextCleanupToken = nil
+		environment.contextCleanupRegistry = nil
+		token = nil
+	}
 	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
 		err := fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
 		c.recordCleanupRegistrationError(err)
@@ -195,9 +243,11 @@ func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environme
 		var err error
 		token, err = c.cleanupDependencies.Register(owner)
 		if err != nil {
-			err = fmt.Errorf("register Environment cleanup dependency: %w", err)
-			c.recordCleanupRegistrationError(err)
-			return nil, err
+			wrapped := fmt.Errorf("register Environment cleanup dependency: %w", err)
+			if recordDiagnostics {
+				c.recordCleanupRegistrationError(wrapped)
+			}
+			return nil, wrapped
 		}
 		environment.contextCleanupToken = token
 		environment.contextCleanupRegistry = c.cleanupDependencies
@@ -233,7 +283,7 @@ func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) error 
 // requireCleanupTokenReady prevents a queue callback from releasing a
 // prerequisite resource while dependent obligations are still pending.
 func requireCleanupTokenReady(token *CleanupDependencyToken, resource string) error {
-	if token == nil || token.CanComplete() {
+	if token == nil || token.IsCompleted() || token.CanComplete() {
 		return nil
 	}
 	return fmt.Errorf("%w: %s token %d still has dependent cleanup obligations",
@@ -247,7 +297,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	if c == nil {
 		return environment.Close()
 	}
-	token, err := c.ensureEnvironmentCleanupToken(environment, owner)
+	token, err := c.resolveEnvironmentCleanupToken(environment, owner, false)
 	if err != nil {
 		// Token IDs are diagnostic ownership metadata; the retained queue is
 		// still the authoritative fallback when the registry is exhausted.
@@ -266,6 +316,14 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	}
 	currentOwner := token.Owner()
 	if currentOwner != owner && currentOwner != cleanupOwnerEnvironmentRetry {
+		// A retry owner may observe an Environment whose first owner is still
+		// inside Host Release. The obligation has not failed yet, so there is
+		// nothing to retry: report the overlap instead of an ownership
+		// invariant violation. The first owner either completes the token or
+		// transfers it to the retry owner, and only then may a retry proceed.
+		if owner == cleanupOwnerEnvironmentRetry && currentOwner == cleanupOwnerEnvironment {
+			return ErrEnvironmentClosing
+		}
 		return fmt.Errorf("Environment cleanup token owner changed unexpectedly: %w", ErrCleanupDependencyOwnerMismatch)
 	}
 	if err := environment.Close(); err != nil {
@@ -674,13 +732,15 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 	if c.closeActive.Load() {
 		return ErrEvaluationContextCloseReentrant
 	}
-	if c.closingState.Load() {
-		return ErrEvaluationContextClosed
-	}
+	// Admission stays open while the context is closing but not closed. Close
+	// never retries compensations itself: class instance disposal only reports
+	// them as pending, so an external retry is the only way to make a later
+	// Close succeed. Rejecting here would strand the context in a permanently
+	// unclosable state.
 	if c.moduleStaticResetActive {
 		return ErrModuleStaticResetInProgress
 	}
-	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive ||
+	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive.Load() ||
 		(c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
@@ -718,6 +778,98 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 	// rather than maintaining a partial list that can drift as new owners are
 	// added.
 	return c.cleanupDependencies != nil && len(c.cleanupDependencies.PendingOwners()) > 0
+}
+
+// isEnvironmentCleanupOwner reports whether owner belongs to the Environment
+// teardown phase. Such tokens are either the scope this phase is closing or a
+// managed-parent barrier that only exists to keep child scopes ordered before
+// their parent; neither is "fresh work" handed back to the context by a
+// callback, so they must not stop the Environment phase from running.
+func isEnvironmentCleanupOwner(owner string) bool {
+	switch owner {
+	case cleanupOwnerEnvironment, cleanupOwnerEnvironmentRetry, cleanupOwnerEnvironmentLValue:
+		return true
+	default:
+		return false
+	}
+}
+
+// hasUnownedEnvironmentLValueDependency reports Environment l-value tokens that
+// no Environment can discharge. Snapshot dependencies are registered in the
+// owning Environment's registry, which normally aliases the context registry, so
+// the Environment phase drains them. A token registered directly on the context
+// (for example while ownership is in transit between scopes) has no Environment
+// queue to drain it; running the phase would release the very scopes that keep
+// the detached snapshot alive. Treat it as a blocker so Close stays retryable
+// instead of silently dropping the obligation.
+func (c *EvaluationContext) hasUnownedEnvironmentLValueDependency(root *Environment) bool {
+	if c == nil || c.cleanupDependencies == nil {
+		return false
+	}
+	pending := c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue)
+	if pending == 0 {
+		return false
+	}
+	owned := 0
+	for environment := range c.environmentCloseCandidates(root) {
+		if environment != nil && environment.cleanupDependencies != nil {
+			owned += environment.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue)
+		}
+	}
+	return owned < pending
+}
+
+// environmentCloseCandidates lists every Environment this Close pass may close.
+func (c *EvaluationContext) environmentCloseCandidates(root *Environment) map[*Environment]struct{} {
+	candidates := make(map[*Environment]struct{})
+	add := func(environment *Environment) {
+		if environment != nil {
+			candidates[environment] = struct{}{}
+		}
+	}
+	add(root)
+	add(c.Variables)
+	for _, module := range c.modules {
+		if module == nil {
+			continue
+		}
+		add(module.variables)
+		for _, environment := range module.staticLocals {
+			add(environment)
+		}
+	}
+	for _, environment := range c.staticLocals {
+		add(environment)
+	}
+	return candidates
+}
+
+// hasPendingCleanupOutsideEnvironmentPhase reports cleanup work that must be
+// discharged before the Environment teardown phase may advance. Dependencies
+// owned by the Environment phase itself are excluded because this phase is
+// exactly what retries and discharges them.
+func (c *EvaluationContext) hasPendingCleanupOutsideEnvironmentPhase() bool {
+	if c == nil {
+		return false
+	}
+	if len(c.pendingHostLeaseCleanup) > 0 ||
+		len(c.pendingEnumeratorCleanup) > 0 ||
+		len(c.pendingTransactionCleanup) > 0 ||
+		len(c.pendingCloneCleanup) > 0 ||
+		len(c.pendingVariantCleanup) > 0 ||
+		len(c.pendingFrameCleanup) > 0 ||
+		len(c.pendingLValueCleanup) > 0 {
+		return true
+	}
+	if c.cleanupDependencies == nil {
+		return false
+	}
+	for owner := range c.cleanupDependencies.PendingOwners() {
+		if !isEnvironmentCleanupOwner(owner) {
+			return true
+		}
+	}
+	return false
 }
 
 // Cleanup phase predicates encode the teardown dependency order. A later
@@ -864,6 +1016,23 @@ func (c *EvaluationContext) cleanupPhaseError(phase cleanupPhase) error {
 func (c *EvaluationContext) cleanupPhaseBlocked(phase cleanupPhase) bool {
 	return len(c.cleanupPhaseBlockers(phase)) > 0
 }
+
+// deferredCleanupError reports work that appeared after this Close pass
+// drained the phase's own queue: a cleanup callback transferred a new
+// obligation into an earlier phase, or a retry failed and stayed queued. Both
+// are retained rather than lost, so the caller simply has to call Close again.
+func (c *EvaluationContext) deferredCleanupError(phase cleanupPhase) error {
+	blockers := c.cleanupPhaseBlockers(phase)
+	if len(blockers) == 0 {
+		return fmt.Errorf("cleanup obligations were registered during context teardown; call Close again: %w", ErrHostCleanupPending)
+	}
+	details := make([]string, 0, len(blockers))
+	for _, blocker := range blockers {
+		details = append(details, fmt.Sprintf("%s=%d", blocker.Owner, blocker.Pending))
+	}
+	return fmt.Errorf("cleanup phase %d blocked by %s: cleanup obligations were registered during context teardown; call Close again: %w",
+		phase, strings.Join(details, ", "), ErrHostCleanupPending)
+}
 func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
 	return c.cleanupPhaseBlocked(cleanupPhaseCloneRollback)
 }
@@ -968,11 +1137,22 @@ func (c *EvaluationContext) Close() error {
 		return errors.Join(ErrHostCleanupPending, err)
 	}
 
+	// Detach all three pre-class queues up front. A callback in an earlier
+	// sub-phase may register work for a later sub-phase of this same group;
+	// that work belongs to the next Close pass because this pass already
+	// crossed the phase boundary. Draining it here would run a later phase's
+	// obligation before the pass that observed it, and would hide the handoff
+	// from the caller.
+	pendingEnumerators := c.pendingEnumeratorCleanup
+	pendingHostLeases := c.pendingHostLeaseCleanup
+	pendingTransactions := c.pendingTransactionCleanup
+	c.pendingEnumeratorCleanup = nil
+	c.pendingHostLeaseCleanup = nil
+	c.pendingTransactionCleanup = nil
+
 	// Host enumerators may depend on Host ByRef leases acquired by their provider.
 	// Release the cursor first, while its backing Host storage is still leased;
 	// release the leases only after every enumerator close attempt has run.
-	pendingEnumerators := c.pendingEnumeratorCleanup
-	c.pendingEnumeratorCleanup = nil
 	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(entry trackedCleanupObligation) error {
 		// Another owner may have completed this shared obligation after it was
 		// queued. Drop the stale entry without invoking its release callback again.
@@ -1004,12 +1184,6 @@ func (c *EvaluationContext) Close() error {
 	// Host leases protect external storage used by class termination and object
 	// teardown. They are released after enumerators, which may still need them
 	// while closing, but before any dependent object graph is disposed.
-	// Detach each queue before invoking callbacks. A callback may transfer a
-	// second cleanup obligation to this context; ranging over a slice reused
-	// with [:0] would let append overwrite the active batch and silently lose
-	// that newly registered obligation.
-	pendingHostLeases := c.pendingHostLeaseCleanup
-	c.pendingHostLeaseCleanup = nil
 	remainingHostLeases, cleanupErr := drainContextCleanupBatch(pendingHostLeases, func(entry trackedCleanupObligation) error {
 		// A completed token means the lease was released by another owner;
 		// the context queue must not issue a second Release.
@@ -1041,8 +1215,6 @@ func (c *EvaluationContext) Close() error {
 	// Rejected idempotent Begin handles own adapter-side resources even though
 	// the response was not accepted. Retry these before dependent context
 	// resources, retaining every failed callback for the next Close attempt.
-	pendingTransactions := c.pendingTransactionCleanup
-	c.pendingTransactionCleanup = nil
 	remainingTransactions, cleanupErr := drainContextCleanupBatch(pendingTransactions, func(entry trackedCleanupObligation) error {
 		// Rejected-Begin cleanup may have been completed by the adapter before
 		// the original error path reaches Context.Close.
@@ -1099,7 +1271,7 @@ func (c *EvaluationContext) Close() error {
 			continue
 		}
 		if err := invokeContextCleanup(instance, func(instance *classInstance) error {
-			return instance.dispose()
+			return instance.disposeForContextTeardown()
 		}); err != nil {
 			result = errors.Join(result, fmt.Errorf("dispose class instance %s: %w", instance.className(), err))
 		}
@@ -1169,8 +1341,12 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
 	result = errors.Join(result, cleanupErr)
+	// Clone rollback releases Host-backed references, and a failing Release may
+	// register fresh external work. The variant-phase gate includes every
+	// external queue and token, so it stops this pass before dependent graphs
+	// are disposed and defers the new obligation to the next Close.
 	if c.cleanupPhaseBlocked(cleanupPhaseVariant) {
-		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseVariant))
+		return errors.Join(result, c.deferredCleanupError(cleanupPhaseVariant))
 	}
 
 	// Host member argument/result temporaries are normally released at the
@@ -1197,7 +1373,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingVariantCleanup = prependContextCleanupRetries(remainingVariants, c.pendingVariantCleanup)
 	result = errors.Join(result, cleanupErr)
 	if c.cleanupPhaseBlocked(cleanupPhaseProcedureFrame) {
-		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseProcedureFrame))
+		return errors.Join(result, c.deferredCleanupError(cleanupPhaseVariant))
 	}
 
 	// Procedure activations normally close during invocation unwind. If a
@@ -1217,9 +1393,13 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0) {
-		return errors.Join(result, c.cleanupPhaseError(cleanupPhasePersistentLValue))
+	// Only the procedure-frame phase gates the l-value drain. A pending
+	// cleanupOwnerLValue token is what this phase is about to discharge, so
+	// testing for it here would prevent the queue from ever being entered.
+	// Tokens that survive the drain are still caught by the environment-phase
+	// gate below.
+	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) {
+		return errors.Join(result, c.deferredCleanupError(cleanupPhasePersistentLValue))
 	}
 
 	// Pending procedure activations are closed before persistent l-value
@@ -1247,19 +1427,32 @@ func (c *EvaluationContext) Close() error {
 	result = errors.Join(result, cleanupErr)
 	// Environment retry tokens belong to this phase: they must be retried
 	// here rather than preventing the phase from being entered on a later Close.
-	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) || c.hasPendingCleanupObligations() {
+	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) || c.hasPendingCleanupOutsideEnvironmentPhase() {
 		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseEnvironment))
+	}
+	// An Environment l-value token that no Environment in this pass can drain
+	// keeps this phase from running at all. Closing scopes here would release
+	// the storage the detached snapshot points into, and no later retry could
+	// observe the obligation. Report it so Close stays retryable. This check
+	// must precede the Static reset below: that reset closes Static scopes,
+	// which are exactly the Environments the gate inspects.
+	if phaseRoot := c.projectEnvironment(); c.hasUnownedEnvironmentLValueDependency(phaseRoot) {
+		return errors.Join(result, fmt.Errorf(
+			"%w: %d Environment l-value cleanup token(s) remain outside every closing scope",
+			ErrHostCleanupPending,
+			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue),
+		))
 	}
 
 	// Do not reset Static storage if an earlier cleanup callback handed
 	// fresh work to the context. That work may still depend on Static cells.
-	if !c.hasPendingCleanupObligations() {
+	if !c.hasPendingCleanupOutsideEnvironmentPhase() {
 		// The module reset helper already implements retry-safe Static cleanup.
 		// If any Static Environment fails, stop this Close pass here. Context-
 		// level Static registries may alias the same Environment; proceeding
 		// would retry that failed close a second time in the same pass and could
 		// release its parent scopes before the original failure is resolved.
-		if err := c.ResetAllModuleStaticLocals(); err != nil {
+		if err := c.resetAllModuleStaticLocalsUnguarded(); err != nil {
 			return errors.Join(result, err)
 		}
 	}
@@ -1267,14 +1460,47 @@ func (c *EvaluationContext) Close() error {
 	seen := make(map[*Environment]struct{})
 	failedEnvironments := make(map[*Environment]error)
 	blockedEnvironments := make(map[*Environment]struct{})
-	blockedEnvironmentReasons := make(map[*Environment][]string)
+	// parent -> claiming child Environment -> label of that child.
+	blockedEnvironmentReasons := make(map[*Environment]map[*Environment]string)
 	// A child Environment that failed to close still depends on every parent
 	// in its lexical chain. Preserve those parents and retain the child label
-	// so Close can explain why each ancestor was not released.
+	// so Close can explain why each ancestor was not released. Claims are keyed
+	// by the child Environment pointer (not by label) so that the same child
+	// registered twice stays a single claim and a child that closes later in
+	// this pass can release exactly its own claim.
 	blockEnvironmentAncestors := func(environment *Environment, childLabel string) {
+		if environment == nil {
+			return
+		}
 		for parent := environment.parent; parent != nil; parent = parent.parent {
+			reasons := blockedEnvironmentReasons[parent]
+			if reasons == nil {
+				reasons = make(map[*Environment]string)
+				blockedEnvironmentReasons[parent] = reasons
+			}
+			reasons[environment] = childLabel
 			blockedEnvironments[parent] = struct{}{}
-			blockedEnvironmentReasons[parent] = append(blockedEnvironmentReasons[parent], childLabel)
+		}
+	}
+	// unblockEnvironmentAncestors drops the claim held by a child Environment
+	// that closed successfully in this pass. Without it the pre-pass below
+	// would keep every ancestor of every registered Static scope blocked even
+	// after the scope is gone, which leaks the parent `context:environment`
+	// cleanup token and makes an otherwise clean Close report a retry.
+	unblockEnvironmentAncestors := func(environment *Environment) {
+		if environment == nil {
+			return
+		}
+		for parent := environment.parent; parent != nil; parent = parent.parent {
+			reasons := blockedEnvironmentReasons[parent]
+			if reasons == nil {
+				continue
+			}
+			delete(reasons, environment)
+			if len(reasons) == 0 {
+				delete(blockedEnvironmentReasons, parent)
+				delete(blockedEnvironments, parent)
+			}
 		}
 	}
 	closeEnvironment := func(label string, environment *Environment) error {
@@ -1296,6 +1522,7 @@ func (c *EvaluationContext) Close() error {
 			blockEnvironmentAncestors(environment, label)
 			return fmt.Errorf("%s: %w", label, err)
 		}
+		unblockEnvironmentAncestors(environment)
 		return nil
 	}
 
@@ -1310,7 +1537,7 @@ func (c *EvaluationContext) Close() error {
 			if environment != nil {
 				// The registry contains only entries not removed by a successful
 				// reset; therefore every non-nil entry is still pending.
-				blockEnvironmentAncestors(environment, "module "+module.module.Name+" Static locals")
+				blockEnvironmentAncestors(environment, "module "+moduleRuntimeName(module)+" Static locals")
 			}
 		}
 	}
@@ -1332,12 +1559,12 @@ func (c *EvaluationContext) Close() error {
 		// A child cleanup callback may have transferred fresh work to the
 		// context. Without an explicit dependency token, conservatively retain
 		// every not-yet-closed parent scope for the next Close pass.
-		if c.hasPendingCleanupObligations() {
+		if c.hasPendingCleanupOutsideEnvironmentPhase() {
 			for _, remainingName := range moduleNames {
 				remaining := c.modules[remainingName]
 				if remaining != nil && remaining.variables != nil {
 					blockedEnvironments[remaining.variables] = struct{}{}
-					blockEnvironmentAncestors(remaining.variables, "module "+remaining.module.Name+" variables")
+					blockEnvironmentAncestors(remaining.variables, "module "+moduleRuntimeName(remaining)+" variables")
 				}
 			}
 			break
@@ -1349,7 +1576,7 @@ func (c *EvaluationContext) Close() error {
 		if _, blocked := blockedEnvironments[module.variables]; blocked {
 			continue
 		}
-		if err := closeEnvironment("module "+module.module.Name+" variables", module.variables); err != nil {
+		if err := closeEnvironment("module "+moduleRuntimeName(module)+" variables", module.variables); err != nil {
 			result = errors.Join(result, err)
 			continue
 		}
@@ -1358,7 +1585,7 @@ func (c *EvaluationContext) Close() error {
 
 	// Static locals for procedures not associated with a registered module
 	// are stored separately from moduleRuntime.staticLocals.
-	if c.staticLocals != nil && !c.hasPendingCleanupObligations() {
+	if c.staticLocals != nil && !c.hasPendingCleanupOutsideEnvironmentPhase() {
 		type contextStaticCloseSlot struct {
 			procedure  *ast.ProcedureDeclaration
 			environment *Environment
@@ -1374,7 +1601,7 @@ func (c *EvaluationContext) Close() error {
 				c.staticLocalSequence[slots[i].procedure], c.staticLocalSequence[slots[j].procedure])
 		})
 		for _, slot := range slots {
-			if c.hasPendingCleanupObligations() {
+			if c.hasPendingCleanupOutsideEnvironmentPhase() {
 				for _, remaining := range c.staticLocals {
 					blockEnvironmentAncestors(remaining, "procedure Static locals")
 				}
@@ -1394,11 +1621,11 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	root := c.projectEnvironment()
-	if c.hasPendingCleanupObligations() {
+	if c.hasPendingCleanupOutsideEnvironmentPhase() {
 		for _, module := range c.modules {
 			if module != nil && module.variables != nil {
 				blockedEnvironments[module.variables] = struct{}{}
-				blockEnvironmentAncestors(module.variables, "module "+module.module.Name+" variables")
+				blockEnvironmentAncestors(module.variables, "module "+moduleRuntimeName(module)+" variables")
 			}
 		}
 		for _, environment := range c.staticLocals {
@@ -1406,22 +1633,28 @@ func (c *EvaluationContext) Close() error {
 		}
 		blockEnvironmentAncestors(c.Variables, "current variables")
 	}
-	if _, blocked := blockedEnvironments[root]; !blocked &&
-		(c.cleanupDependencies == nil || c.cleanupDependencies.PendingFor(cleanupOwnerEnvironment) == 0) &&
-		!c.hasPendingCleanupObligations() {
-		if err := closeEnvironment("project variables", root); err != nil {
-			result = errors.Join(result, err)
-		} else {
-			c.rootVariables = nil
-		}
-	}
-	if c.Variables != nil && !c.hasPendingCleanupObligations() {
+	// Environment-phase tokens that remain at this point are either barriers
+	// for the parent scopes closed below or belong to a scope already recorded
+	// in blockedEnvironments. Requiring an empty Environment owner count here
+	// would deadlock the managed-parent barrier.
+	// Close the innermost scope first: a parent Environment refuses to close
+	// while a child is still live, so closing the root before c.Variables would
+	// always cost an extra Close pass even when both can be released now.
+	if c.Variables != nil && !c.hasPendingCleanupOutsideEnvironmentPhase() {
 		if _, blocked := blockedEnvironments[c.Variables]; !blocked {
 			if err := closeEnvironment("current variables", c.Variables); err != nil {
 				result = errors.Join(result, err)
 			} else {
 				c.Variables = nil
 			}
+		}
+	}
+	if _, blocked := blockedEnvironments[root]; !blocked &&
+		!c.hasPendingCleanupOutsideEnvironmentPhase() {
+		if err := closeEnvironment("project variables", root); err != nil {
+			result = errors.Join(result, err)
+		} else {
+			c.rootVariables = nil
 		}
 	}
 
@@ -1678,8 +1911,9 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 	}
 	if c.cleanupDependencies != nil {
-		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
-		result.DependencyEdges = c.cleanupDependencies.DependencyEdges()
+		pending, edges, events, invariantErr := c.cleanupDependencies.SnapshotWithDependencies()
+		result.PendingDependencies, result.DependencyEdges, result.DependencyEvents = pending, edges, events
+		result.DependencyInvariantError = invariantErr
 	}
 	registeredPendingTokenIDs := make(map[uint64]struct{}, len(result.PendingDependencies))
 	for _, dependency := range result.PendingDependencies {

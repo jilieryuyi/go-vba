@@ -33,13 +33,13 @@ func TestAutomationArgumentErrorMapsNamedArgumentsAfterDISPPARAMSReordering(t *t
 	// source order or formal-parameter order.
 	for rawIndex, wantName := range wantOrder {
 		invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
-			InvokeHRESULT: int32(uint32(0x80020005)),
+			InvokeHRESULT: int32(-2147352571),
 			ArgumentIndex: uint32(rawIndex),
 			HasArgumentIndex: true,
 		})
 		info, err := EnrichAutomationArgumentErrorInfo(
 			AutomationExceptionInfo{
-				InvokeHRESULT: int32(uint32(0x80020005)),
+				InvokeHRESULT: int32(-2147352571),
 				ArgumentIndex: uint32(rawIndex),
 				HasArgumentIndex: true,
 			},
@@ -83,7 +83,7 @@ func TestAutomationArgumentErrorMapsPropertyPutValueSlot(t *testing.T) {
 	}
 
 	info, err := EnrichAutomationArgumentErrorInfo(AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020005)),
+		InvokeHRESULT: int32(-2147352571),
 		ArgumentIndex: 0,
 		HasArgumentIndex: true,
 		Description: "property value rejected",

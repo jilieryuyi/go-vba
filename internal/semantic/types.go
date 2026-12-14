@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/typelib"
 	"github.com/jilieryuyi/go-vba/internal/token"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // TypeKind identifies the language-level category of a resolved VBA type.
@@ -141,9 +141,11 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 	if key == "decimal" {
 		return ResolvedType{}, fmt.Errorf("%w: Decimal is only valid as a Variant subtype", ErrInvalidTypeTarget)
 	}
-	if key == "object" || key == "collection" || key == "errobject" {
-		return ResolvedType{Name: name, Kind: ObjectType}, nil
-	}
+	// Object, Collection and ErrObject are Automation-provided types, so a
+	// type library may declare them explicitly. Use the built-in identity only
+	// when no declaration is visible; otherwise a CoClass/interface of the same
+	// name must win so its members stay reachable.
+	intrinsicObjectType := key == "object" || key == "collection" || key == "errobject"
 
 	moduleScope, moduleExists := p.ModuleScope(moduleName)
 	if moduleExists {
@@ -164,18 +166,31 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 					typeSymbols = append(typeSymbols, candidate)
 				case EnumSymbol, UserTypeSymbol, ClassSymbol:
 					typeSymbols = append(typeSymbols, candidate)
+				case BuiltinSymbol:
+					// The lexical builtins scope also declares Object, Collection
+					// and ErrObject. Those placeholders must not shadow a real
+					// CoClass/interface declaration of the same name.
+					if !intrinsicObjectType {
+						hasNonType = true
+					}
 				default:
 					hasNonType = true
 				}
 			}
-			// The imported name group is a single precedence layer. Do not
-			// discard non-type exports when deciding whether that name can
-			// denote a type; doing so would hide cross-module name collisions.
+			// The visible name group is a single precedence layer. A name only
+			// denotes a type when at least one member is a type declaration;
+			// competing non-type declarations alone must not be reported as
+			// type ambiguity.
 			if hasNonType {
-				if len(typeSymbols) > 0 || len(imported) > 1 {
+				if len(typeSymbols) > 0 && len(imported) > 1 {
 					return ResolvedType{}, fmt.Errorf("%w: %s", ErrAmbiguousType, name)
 				}
-				return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+				if len(typeSymbols) == 0 {
+					if intrinsicObjectType {
+						return ResolvedType{Name: name, Kind: ObjectType}, nil
+					}
+					return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+				}
 			}
 			if len(typeSymbols) > 0 {
 				if len(typeSymbols) == 1 && typeSymbols[0].Kind == ExternalTypeSymbol {
@@ -183,10 +198,16 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 				}
 				return resolvedDeclaredType(name, typeSymbols)
 			}
+			if intrinsicObjectType {
+				return ResolvedType{Name: name, Kind: ObjectType}, nil
+			}
 			return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
 		}
 	}
 	if p.Project == nil {
+		if intrinsicObjectType {
+			return ResolvedType{Name: name, Kind: ObjectType}, nil
+		}
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
 	var candidates []*Symbol
@@ -219,6 +240,9 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 	if len(candidates) == 0 {
 		if visibleNonType {
 			return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+		}
+		if intrinsicObjectType {
+			return ResolvedType{Name: name, Kind: ObjectType}, nil
 		}
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
@@ -263,9 +287,9 @@ func resolvedExternalType(symbol *Symbol) (ResolvedType, error) {
 	return ResolvedType{
 		Name: symbol.Name, Kind: ExternalLibraryType, Symbol: symbol,
 		ProjectIdentity: symbol.ExternalLibrary.Identity.Key(),
-		ModuleName: symbol.ExternalLibrary.Name,
+		ModuleName:      symbol.ExternalLibrary.Name,
 		ExternalLibrary: symbol.ExternalLibrary,
-		ExternalType: symbol.ExternalType,
+		ExternalType:    symbol.ExternalType,
 	}, nil
 }
 
@@ -343,7 +367,6 @@ func (a ArrayTypeDescriptor) CompatibleWith(other ArrayTypeDescriptor) bool {
 	return true
 }
 
-
 // ErrInvalidReDim describes an invalid ReDim shape transition.
 var ErrInvalidReDim = errors.New("invalid ReDim operation")
 
@@ -362,8 +385,8 @@ func (a ArrayTypeDescriptor) ReDim(bounds []ArrayDimension, preserve bool) (Arra
 	}
 	next := ArrayTypeDescriptor{
 		Element: a.Element,
-		Rank: len(bounds),
-		Bounds: append([]ArrayDimension(nil), bounds...),
+		Rank:    len(bounds),
+		Bounds:  append([]ArrayDimension(nil), bounds...),
 		Dynamic: true,
 	}
 	if err := next.Validate(); err != nil {
@@ -445,7 +468,7 @@ func (p *ProjectScopes) ResolveReDimBoundsInScope(scope *Scope, moduleName strin
 	}
 	candidate := ArrayTypeDescriptor{
 		Element: ResolvedType{Name: "Variant", Kind: VariantType},
-		Rank: len(bounds), Bounds: bounds, Dynamic: true,
+		Rank:    len(bounds), Bounds: bounds, Dynamic: true,
 	}
 	if err := candidate.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidReDim, err)
@@ -484,6 +507,12 @@ func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaratio
 // their source module may not be part of the consuming project's module map.
 func (p *ProjectScopes) resolveTypeReferenceInScope(scope *Scope, moduleName string, reference *ast.TypeReference) (ResolvedType, error) {
 	if p == nil || scope == nil || reference == nil {
+		return ResolvedType{}, ErrUnknownType
+	}
+	// A qualified name is a project/member path, not a lexical identifier. It
+	// must reach the project reference resolver instead of being looked up as
+	// a browsable symbol in the surrounding scope chain.
+	if len(reference.ProjectAliases) > 0 {
 		return ResolvedType{}, ErrUnknownType
 	}
 	if reference.IsVariant || normalizeName(reference.Name) == "variant" ||

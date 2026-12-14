@@ -104,8 +104,8 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 		"innerError": runtime.Long(0),
 		"outerError": runtime.Long(0),
 		"callerError": runtime.Long(0),
-		"clearedInnerNumber": runtime.Long(-1),
-		"observed": runtime.Long(-1),
+		"clearedInnerNumber": runtime.Long(int32(-1)),
+		"observed": runtime.Long(int32(-1)),
 		"afterInner": runtime.Long(0),
 		"afterOuter": runtime.Long(0),
 		"continued": runtime.Long(0),
@@ -141,7 +141,7 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 
 	assertErrMetadata(t, ctx, 756, "failure after setter handler", "outer.after.handler")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("nested accessor/caller handler state leaked after completion")
 	}
 }

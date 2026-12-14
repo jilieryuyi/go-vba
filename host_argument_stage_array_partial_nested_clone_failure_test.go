@@ -336,7 +336,7 @@ func (lease *panicOnceObjectReferenceLease) Close() error {
 }
 
 type panicOnceObjectReferenceOwner struct {
-	lease *panicOnceObjectReferenceLease
+	lease runtime.ObjectReferenceLease
 }
 
 func (owner *panicOnceObjectReferenceOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {

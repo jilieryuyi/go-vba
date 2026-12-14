@@ -140,7 +140,7 @@ func TestContextCloseReentrantQueueHandoffRetainsNewObligation(t *testing.T) {
 
 
 func TestContextCloseReentrantCrossQueueHandoffRespectsPhaseOrder(t *testing.T) {
-	t.Run("Enumerator hands off to Host lease in same pass", func(t *testing.T) {
+	t.Run("Enumerator hands off to Host lease in a later pass", func(t *testing.T) {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{})
 		enumeratorCalls, leaseCalls := 0, 0
 		var nestedCloseErr error
@@ -154,11 +154,27 @@ func TestContextCloseReentrantCrossQueueHandoffRespectsPhaseOrder(t *testing.T) 
 			return nil
 		})
 
-		if err := ctx.Close(); err != nil {
-			t.Fatalf("Close() should drain later Host lease phase in the same pass: %v", err)
+		// Close detaches all three pre-class queues before draining any of them,
+		// so a callback that registers work for a later sub-phase of the same
+		// group is deliberately deferred: this pass already crossed that phase
+		// boundary, and running the new obligation here would hide the handoff.
+		firstErr := ctx.Close()
+		if !errors.Is(firstErr, ErrHostCleanupPending) {
+			t.Fatalf("first Close error = %v, want ErrHostCleanupPending for the deferred Host lease", firstErr)
 		}
 		if !errors.Is(nestedCloseErr, ErrEvaluationContextCloseReentrant) {
 			t.Fatalf("nested Close error = %v, want ErrEvaluationContextCloseReentrant", nestedCloseErr)
+		}
+		if enumeratorCalls != 1 || leaseCalls != 0 || ctx.closed {
+			t.Fatalf("after first Close: enumerator=%d lease=%d closed=%v, want 1/0/false",
+				enumeratorCalls, leaseCalls, ctx.closed)
+		}
+		if err := ctx.ValidateCleanup(); err != nil {
+			t.Fatalf("cleanup ledger after cross-queue handoff: %v", err)
+		}
+
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("second Close should drain the handed-off Host lease: %v", err)
 		}
 		if enumeratorCalls != 1 || leaseCalls != 1 || !ctx.closed {
 			t.Fatalf("callbacks enumerator=%d lease=%d closed=%v, want 1/1/true",

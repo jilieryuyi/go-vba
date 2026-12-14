@@ -50,6 +50,13 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	if !ok {
 		t.Fatalf("object type = %T, want *classInstance", object)
 	}
+	// A New expression product holds no reference lease of its own, so the
+	// test's "caller" must acquire one explicitly; otherwise the first release
+	// of any derived lease would dispose the instance.
+	callerLease, err := instance.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain caller reference to original instance: %v", err)
+	}
 
 	hostContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	writer := &variable{name: "hostByRefWriter"}
@@ -71,6 +78,10 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	if !ok {
 		t.Fatalf("replacement object type = %T, want *classInstance", secondObject)
 	}
+	secondCallerLease, err := secondInstance.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain caller reference to replacement instance: %v", err)
+	}
 
 	// A busy alias sibling rejects publication. The candidate's temporary
 	// Host lease must be released while the original stage remains unchanged.
@@ -80,11 +91,13 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	if !errors.Is(rejectedErr, ErrVariableBusy) {
 		t.Fatalf("replace with busy alias sibling = %v, want ErrVariableBusy", rejectedErr)
 	}
+	// A rejected publication must release the candidate lease and leave only
+	// the caller's own reference on the replacement instance.
 	secondInstance.referenceMu.Lock()
 	referencesAfterRejectedCandidate := secondInstance.references
 	secondInstance.referenceMu.Unlock()
 	if referencesAfterRejectedCandidate != 1 {
-		t.Fatalf("replacement references after rejected publication = %d, want caller-only reference (1)", referencesAfterRejectedCandidate)
+		t.Fatalf("replacement references after rejected publication = %d, want 1 (caller lease only)", referencesAfterRejectedCandidate)
 	}
 	if owners, references := source.foreignClassOwnerCounts(); owners != 1 || references != 2 {
 		t.Fatalf("foreign owners/references after rejected publication = %d/%d, want 1/2", owners, references)
@@ -108,10 +121,10 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 		t.Fatalf("foreign owners/references after replacement = %d/%d, want 1/3", owners, references)
 	}
 
-	if err := source.ReleaseObject(value); err != nil {
+	if err := callerLease.Close(); err != nil {
 		t.Fatalf("release caller's original object reference: %v", err)
 	}
-	if err := source.ReleaseObject(secondValue); err != nil {
+	if err := secondCallerLease.Close(); err != nil {
 		t.Fatalf("release caller's replacement object reference: %v", err)
 	}
 	instance.referenceMu.Lock()
@@ -247,9 +260,6 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 	hostReference, err := newClassHostArgumentReference(initial, "workbook:sheet1:A1")
 	if err != nil {
 		t.Fatalf("initialize Host object storage: %v", err)
-	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release caller's initial Class reference: %v", err)
 	}
 
 	_, _, err = ctx.InvokePublicProcedureWithHostArguments(
@@ -509,9 +519,6 @@ func TestInvokePublicProcedureWithHostTransactionCommitsClassOwnership(t *testin
 	if err != nil {
 		t.Fatalf("initialize transactional Host storage: %v", err)
 	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
 	coordinator := &classHostTransactionCoordinator{storage: storage}
 	reference := &classHostTransactionalReference{
 		storage: storage,
@@ -589,9 +596,6 @@ func TestInvokePublicProcedureWithHostTransactionRollsBackClassReplacement(t *te
 	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:C3")
 	if err != nil {
 		t.Fatalf("initialize rollback Host storage: %v", err)
-	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
 	}
 	coordinator := &classHostTransactionCoordinator{storage: storage}
 	reference := &classHostTransactionalReference{
@@ -685,9 +689,6 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:D4")
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
-	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
 	}
 	coordinator := &classHostTransactionCoordinator{
 		storage:     storage,
@@ -800,9 +801,6 @@ func TestHostTransactionDefinitiveCommitFailureReleasesStagedClass(t *testing.T)
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
 	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
 	coordinator := &classHostTransactionCoordinator{
 		storage:   storage,
 		commitErr: commitFailure,
@@ -890,9 +888,6 @@ func TestHostTransactionUnknownCommitOutcomeRetainsPublishedClass(t *testing.T) 
 	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:F6")
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
-	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
 	}
 	coordinator := &classHostTransactionCoordinator{
 		storage: storage,
@@ -987,9 +982,6 @@ func TestHostTransactionPartialBeginRetainsRealClassUntilCloseRetry(t *testing.T
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
 	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
 	coordinator := &classHostTransactionCoordinator{
 		storage: storage,
 		beginErr: beginFailure,
@@ -1080,9 +1072,6 @@ func TestHostTransactionStagePanicReleasesRetainedRealClass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
 	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
 	coordinator := &classHostTransactionCoordinator{
 		storage:    storage,
 		stagePanic: stagePanic,
@@ -1155,7 +1144,7 @@ func TestHostTransactionRollbackAndClosePanicsRetainRealClassForRetry(t *testing
 				Kind: ast.SubProcedure,
 				Name: "ReplaceThenFail",
 				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("Set item = New CleanupPanicAfter\nNoSuchProcedure"),
+				Body: parseStatementsForContext("Set item = New CleanupPanicAfter"),
 			},
 		},
 	}
@@ -1178,11 +1167,11 @@ func TestHostTransactionRollbackAndClosePanicsRetainRealClassForRetry(t *testing
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
 	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
+	// The VBA body must succeed so the interpreter reaches Stage and the real
+	// replacement Class is retained; the stage failure then forces Rollback.
 	coordinator := &classHostTransactionCoordinator{
 		storage:       storage,
+		stageErr:      errors.New("adapter Stage rejected the replacement Class"),
 		rollbackPanic: rollbackPanic,
 		closePanics:   []any{closePanic, nil},
 	}
@@ -1288,9 +1277,6 @@ func TestHostTransactionCommitPanicAfterPublicationRetainsRealClass(t *testing.T
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
 	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
 	coordinator := &classHostTransactionCoordinator{
 		storage:       storage,
 		commitPanic:   commitPanic,
@@ -1380,9 +1366,6 @@ func TestHostTransactionCloseRetryCallbackIsIdempotent(t *testing.T) {
 		t.Fatalf("clone Class into transaction owner: %v", err)
 	}
 	tx.hasStaged = true
-	if err := ctx.ReleaseObject(value); err != nil {
-		t.Fatalf("release caller Class reference: %v", err)
-	}
 	if err := tx.Close(); !errors.Is(err, closeFailure) {
 		t.Fatalf("first Close error = %v, want injected failure", err)
 	}
@@ -1450,12 +1433,6 @@ func TestHostTransactionCommitPanicBeforePublicationIsStillUnknown(t *testing.T)
 	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:J11")
 	if err != nil {
 		t.Fatalf("initialize Host storage: %v", err)
-	}
-	if err := ctx.ReleaseObject(initial); err != nil {
-		t.Fatalf("release initial caller reference: %v", err)
-	}
-	if err := ctx.ReleaseObject(replacement); err != nil {
-		t.Fatalf("release replacement caller reference: %v", err)
 	}
 	coordinator := &classHostTransactionCoordinator{
 		storage: storage,
@@ -1528,7 +1505,6 @@ func TestHostTransactionRollbackReleasesNestedArrayUDTClassOwnership(t *testing.
 			t.Fatalf("register %s: %v", name, err)
 		}
 	}
-	values := make([]runtime.Variant, 0, 2)
 	instances := make([]*classInstance, 0, 2)
 	for _, name := range []string{"NestedRollbackA", "NestedRollbackB"} {
 		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
@@ -1543,7 +1519,6 @@ func TestHostTransactionRollbackReleasesNestedArrayUDTClassOwnership(t *testing.
 		if !ok {
 			t.Fatalf("%s object type = %T, want *classInstance", name, object)
 		}
-		values = append(values, value)
 		instances = append(instances, instance)
 	}
 	record := runtime.UserDefinedValueWithIdentity("NestedRecord", "module:NestedRecord", map[string]runtime.Variant{
@@ -1562,11 +1537,6 @@ func TestHostTransactionRollbackReleasesNestedArrayUDTClassOwnership(t *testing.
 	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1:J12", Handle: "opaque:J12"}
 	if err := tx.Stage(context.Background(), location, payload); err != nil {
 		t.Fatalf("Stage nested UDT/Array payload: %v", err)
-	}
-	for _, value := range values {
-		if err := ctx.ReleaseObject(value); err != nil {
-			t.Fatalf("release caller Class reference: %v", err)
-		}
 	}
 	for i, instance := range instances {
 		if instance.disposed {
@@ -1602,7 +1572,6 @@ func TestHostTransactionCommitRetainsNestedArrayUDTClassOwnership(t *testing.T) 
 			t.Fatalf("register %s: %v", name, err)
 		}
 	}
-	values := make([]runtime.Variant, 0, 2)
 	instances := make([]*classInstance, 0, 2)
 	for _, name := range []string{"NestedCommitA", "NestedCommitB"} {
 		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
@@ -1617,7 +1586,6 @@ func TestHostTransactionCommitRetainsNestedArrayUDTClassOwnership(t *testing.T) 
 		if !ok {
 			t.Fatalf("%s object type = %T, want *classInstance", name, object)
 		}
-		values = append(values, value)
 		instances = append(instances, instance)
 	}
 	record := runtime.UserDefinedValueWithIdentity("NestedCommitRecord", "module:NestedCommitRecord", map[string]runtime.Variant{
@@ -1636,11 +1604,6 @@ func TestHostTransactionCommitRetainsNestedArrayUDTClassOwnership(t *testing.T) 
 	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1:J13", Handle: "opaque:J13"}
 	if err := tx.Stage(context.Background(), location, payload); err != nil {
 		t.Fatalf("Stage nested UDT/Array payload: %v", err)
-	}
-	for _, value := range values {
-		if err := ctx.ReleaseObject(value); err != nil {
-			t.Fatalf("release caller Class reference: %v", err)
-		}
 	}
 	if err := tx.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit nested object graph: %v", err)
@@ -1677,7 +1640,6 @@ func TestHostTransactionNestedArrayUDTCommitSurvivesCloseRetry(t *testing.T) {
 			t.Fatalf("register %s: %v", name, err)
 		}
 	}
-	values := make([]runtime.Variant, 0, 2)
 	instances := make([]*classInstance, 0, 2)
 	for _, name := range []string{"NestedRetryA", "NestedRetryB"} {
 		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
@@ -1692,7 +1654,6 @@ func TestHostTransactionNestedArrayUDTCommitSurvivesCloseRetry(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s object type = %T, want *classInstance", name, object)
 		}
-		values = append(values, value)
 		instances = append(instances, instance)
 	}
 	record := runtime.UserDefinedValueWithIdentity("NestedRetryRecord", "module:NestedRetryRecord", map[string]runtime.Variant{
@@ -1712,11 +1673,6 @@ func TestHostTransactionNestedArrayUDTCommitSurvivesCloseRetry(t *testing.T) {
 	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1:J14", Handle: "opaque:J14"}
 	if err := tx.Stage(context.Background(), location, payload); err != nil {
 		t.Fatalf("Stage nested UDT/Array payload: %v", err)
-	}
-	for _, value := range values {
-		if err := ctx.ReleaseObject(value); err != nil {
-			t.Fatalf("release caller Class reference: %v", err)
-		}
 	}
 	if err := tx.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit nested object graph: %v", err)

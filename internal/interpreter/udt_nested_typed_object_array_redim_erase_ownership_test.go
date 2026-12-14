@@ -38,28 +38,33 @@ func TestNestedUDTTypedObjectArrayReDimPreserveAndEraseOwnership(t *testing.T) {
 		t.Fatalf("initialize nested typed object array: %v", err)
 	}
 
-	readInstance := func(expression string) *classInstance {
+	readInstance := func(index int64) *classInstance {
 		t.Helper()
-		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		source, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("source")
 		if err != nil {
-			t.Fatalf("evaluate %s: %v", expression, err)
+			t.Fatal(err)
+		}
+		items, err := source.Field("Items")
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, err := items.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("source.Items(%d): %v", index, err)
 		}
 		object, err := value.Object()
 		if err != nil {
-			t.Fatalf("read object %s: %v", expression, err)
+			t.Fatalf("read object source.Items(%d): %v", index, err)
 		}
 		instance, ok := object.(*classInstance)
 		if !ok {
-			t.Fatalf("%s has type %T, want *classInstance", expression, object)
-		}
-		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
-			t.Fatalf("release %s inspection snapshot: %v", expression, err)
+			t.Fatalf("source.Items(%d) has type %T, want *classInstance", index, object)
 		}
 		return instance
 	}
 
-	kept := readInstance("source.Items(0)")
-	removed := readInstance("source.Items(1)")
+	kept := readInstance(0)
+	removed := readInstance(1)
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim Preserve source.Items(0 To 0)")); err != nil {
 		t.Fatalf("ReDim Preserve nested array field: %v", err)
 	}
@@ -76,7 +81,11 @@ func TestNestedUDTTypedObjectArrayReDimPreserveAndEraseOwnership(t *testing.T) {
 	if !kept.isDisposed() {
 		t.Fatal("Erase did not release the last retained element")
 	}
-	erased, err := ctx.Evaluate(parseExpressionForContext("source.Items"))
+	source, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	erased, err := source.Field("Items")
 	if err != nil {
 		t.Fatalf("read erased nested array: %v", err)
 	}

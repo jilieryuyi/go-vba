@@ -264,7 +264,7 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 		"items": runtime.ObjectValue(collection),
 		"item": runtime.Empty(),
 		"divisor": runtime.Long(0),
-		"errAfterResume": runtime.Long(-1),
+		"errAfterResume": runtime.Long(int32(-1)),
 		"visits": runtime.Long(0),
 		"total": runtime.Long(0),
 		"workerTail": runtime.Long(0),

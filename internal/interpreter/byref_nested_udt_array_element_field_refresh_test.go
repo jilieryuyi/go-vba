@@ -31,10 +31,8 @@ func TestByRefNestedUDTArrayElementFieldRefreshesAfterLaterArgumentErasesIt(t *t
 				Name: "records",
 				Type: containerType,
 				IsArray: true,
-				Dimensions: []*ast.ArrayBound{{
-					Lower: parseExpressionForContext("0"),
-					Upper: parseExpressionForContext("0"),
-				}},
+				// Dynamic array: the scenario sizes it with ReDim.
+				Dimensions: []*ast.ArrayBound{{}},
 			}}},
 			procedure("EraseNestedFieldAndReturn", ast.FunctionProcedure, []*ast.Parameter{{
 				Name: "values",

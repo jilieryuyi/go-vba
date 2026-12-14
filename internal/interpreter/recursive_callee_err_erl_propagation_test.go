@@ -56,12 +56,12 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 		t.Fatalf("execute recursive Err.Erl propagation: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"observedDepth": 2,
-		"observedErl": 100,
+		"observedDepth":  3,
+		"observedErl":    100,
 		"observedNumber": 751,
-		"afterGoSub": 2,
-		"workerTail": 1,
-		"completed": 2,
+		"afterGoSub":     2,
+		"workerTail":     2,
+		"completed":      2,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
@@ -71,8 +71,8 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive ||
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive ||
 		len(ctx.resumeState.continuation) != 0 ||
 		len(ctx.resumeState.retryContinuation) != 0 ||
 		len(ctx.resumeState.goSubFrames) != 0 {

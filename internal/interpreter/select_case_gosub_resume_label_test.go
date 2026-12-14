@@ -97,7 +97,7 @@ func TestSelectCaseGoSubErrorHandlerResumeLabelRestoresCaseContinuation(t *testi
 			t.Errorf("Err.%s = %q, %v; want %q", member, got, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after named Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

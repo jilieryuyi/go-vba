@@ -628,7 +628,10 @@ func coerceDeclaredValue(expected, actual Variant) (Variant, error) {
 			}
 			return converted, nil
 		}
-	case NothingKind:
+	case NothingKind, ObjectKind:
+		// An object-typed declaration accepts any object reference and
+		// Nothing. Coercing Nothing through Convert would raise VBA 91, which
+		// no assignment context wants.
 		if actual.Kind() != ObjectKind && actual.Kind() != NothingKind {
 			return mismatch()
 		}
@@ -1154,11 +1157,20 @@ func (v Variant) Uint64() (uint64, error) {
 	return v.unsigned, nil
 }
 
+// Float64 returns the value as a float64. Integral and scaled numeric subtypes
+// widen losslessly here so callers never have to special-case a Long result
+// that arrived from arithmetic promotion.
 func (v Variant) Float64() (float64, error) {
-	if v.kind != SingleKind && v.kind != DoubleKind {
+	switch v.kind {
+	case SingleKind, DoubleKind:
+		return v.real, nil
+	case ByteKind:
+		return float64(v.unsigned), nil
+	case IntegerKind, LongKind, LongLongKind, LongPtrKind, CurrencyKind:
+		return float64(v.signed), nil
+	default:
 		return 0, ErrKindMismatch
 	}
-	return v.real, nil
 }
 
 func (v Variant) DecimalValue() (*big.Rat, error) {
@@ -1631,6 +1643,14 @@ func variantContainsObjectReference(value Variant) bool {
 		}
 	}
 	return false
+}
+
+// HasOwnedObjectReferences reports whether a Variant tree carries object
+// references this process must release. Storage that caches a per-cell
+// ownership flag uses this predicate so a flag never claims ownership of a
+// value that has nothing to release.
+func HasOwnedObjectReferences(value Variant) bool {
+	return variantHasOwnedObjectReferences(value)
 }
 
 func variantHasOwnedObjectReferences(value Variant) bool {

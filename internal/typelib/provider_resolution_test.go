@@ -36,15 +36,20 @@ func TestResolveTypeReferenceWithProviderFollowsCrossLibraryAliasChain(t *testin
 			t.Fatalf("register %s: %v", library.Name, err)
 		}
 	}
-	key, resolved, err := libA.ResolveTypeReferenceWithProvider(context.Background(), registry, "PublicWidget")
+	resolved, err := libA.ResolveTypeReferenceWithProvider(context.Background(), registry, "PublicWidget")
 	if err != nil {
 		t.Fatalf("resolve cross-library alias chain: %v", err)
 	}
-	if resolved == nil || resolved.Name != "IWidget" {
-		t.Fatalf("resolved type = %#v, want IWidget", resolved)
+	widget, ok := libC.FindType("IWidget")
+	if !ok {
+		t.Fatal("LibraryC is missing IWidget")
 	}
-	if key != resolved.Identity(libC.Identity).Key() {
-		t.Fatalf("resolved identity = %q, want %q", key, resolved.Identity(libC.Identity).Key())
+	want := widget.Identity(libC.Identity)
+	if resolved != want {
+		t.Fatalf("resolved identity = %#v, want %#v", resolved, want)
+	}
+	if resolved.Name != "IWidget" {
+		t.Fatalf("resolved type name = %q, want IWidget", resolved.Name)
 	}
 }
 
@@ -62,7 +67,7 @@ func TestResolveTypeReferenceWithProviderDetectsCrossLibraryAliasCycle(t *testin
 	registry := NewRegistry()
 	if err := registry.Register(libA); err != nil { t.Fatal(err) }
 	if err := registry.Register(libB); err != nil { t.Fatal(err) }
-	_, _, err := libA.ResolveTypeReferenceWithProvider(context.Background(), registry, "AliasA")
+	_, err := libA.ResolveTypeReferenceWithProvider(context.Background(), registry, "AliasA")
 	if err == nil || !strings.Contains(err.Error(), "type alias cycle") {
 		t.Fatalf("cycle error = %v, want type alias cycle", err)
 	}
@@ -80,8 +85,8 @@ func TestResolveTypeReferenceWithProviderRejectsWrongLibraryIdentity(t *testing.
 		Name: "Wrong", Types: []Type{{Name: "IThing", Kind: KindInterface}},
 	}
 	provider := fixedLibraryProvider{library: wrong}
-	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(), provider, "ExternalAlias")
-	if err == nil || !strings.Contains(err.Error(), "provider returned type library") {
+	_, err := root.ResolveTypeReferenceWithProvider(context.Background(), provider, "ExternalAlias")
+	if err == nil || !strings.Contains(err.Error(), "provider returned mismatched identity") {
 		t.Fatalf("wrong identity error = %v, want provider identity mismatch", err)
 	}
 }
@@ -104,9 +109,9 @@ func TestResolveTypeReferenceWithProviderRejectsUndeclaredLibrary(t *testing.T) 
 		Identity: requested, Name: "External",
 		Types: []Type{{Name: "IThing", Kind: KindInterface}},
 	}
-	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(),
+	_, err := root.ResolveTypeReferenceWithProvider(context.Background(),
 		fixedLibraryProvider{library: external}, "ExternalAlias")
-	if err == nil || !strings.Contains(err.Error(), "is not declared") {
+	if err == nil || !strings.Contains(err.Error(), "undeclared type library") {
 		t.Fatalf("undeclared reference error = %v, want undeclared-library error", err)
 	}
 }
@@ -119,9 +124,9 @@ func TestResolveTypeReferenceWithProviderRejectsInvalidLoadedLibrary(t *testing.
 		Types: []Type{{Name: "ExternalAlias", Kind: KindAlias, BaseType: "IThing", BaseTypeLibrary: &requested}},
 	}
 	invalid := &Library{Identity: requested, Name: ""}
-	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(),
+	_, err := root.ResolveTypeReferenceWithProvider(context.Background(),
 		fixedLibraryProvider{library: invalid}, "ExternalAlias")
-	if err == nil || !strings.Contains(err.Error(), "is invalid") {
+	if err == nil || !strings.Contains(err.Error(), "invalid type library") {
 		t.Fatalf("invalid library error = %v, want invalid-library error", err)
 	}
 }
@@ -138,7 +143,7 @@ func TestResolveTypeReferenceWithProviderRejectsStructurallyInvalidLoadedLibrary
 		Identity: requested, Name: "Broken",
 		Types: []Type{{Name: "IThing", Kind: KindInterface}, {Name: "IThing", Kind: KindDispatch}},
 	}
-	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(),
+	_, err := root.ResolveTypeReferenceWithProvider(context.Background(),
 		fixedLibraryProvider{library: invalid}, "ExternalAlias")
 	if err == nil || !strings.Contains(err.Error(), "provider returned invalid type library") {
 		t.Fatalf("invalid provider library error = %v, want structural validation failure", err)

@@ -250,7 +250,7 @@ func TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects(t *testing.T
 		return ctx, value
 	}
 	first, firstValue := newContext(t, "{ARRAY-UDT-PROJECT-A}")
-	second, secondValue := newContext(t, "{ARRAY-UDT-PROJECT-B}")
+	_, secondValue := newContext(t, "{ARRAY-UDT-PROJECT-B}")
 	element, err := first.resolveLValue(parseExpressionForContext("items(0)"))
 	if err != nil {
 		t.Fatal(err)
@@ -306,21 +306,15 @@ func TestUDTArrayFieldBulkAssignmentRejectsForeignProjectElements(t *testing.T) 
 		return ctx, value
 	}
 	first, firstValue := newValue(t, "{ARRAY-FIELD-PROJECT-A}")
-	second, secondValue := newValue(t, "{ARRAY-FIELD-PROJECT-B}")
+	_, secondValue := newValue(t, "{ARRAY-FIELD-PROJECT-B}")
 	identity := first.userTypeIdentity("Record")
 
-	sameProject, err := runtime.ArrayWithLowerBound([]runtime.Variant{firstValue}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	sameProject := runtime.ArrayWithLowerBound([]runtime.Variant{firstValue}, 0)
 	if err := validateUDTArrayElementIdentities(first, sameProject, "Record", identity); err != nil {
 		t.Fatalf("same-project UDT array assignment: %v", err)
 	}
 
-	foreignProject, err := runtime.ArrayWithLowerBound([]runtime.Variant{secondValue}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	foreignProject := runtime.ArrayWithLowerBound([]runtime.Variant{secondValue}, 0)
 	if err := validateUDTArrayElementIdentities(first, foreignProject, "Record", identity); !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("foreign-project UDT array assignment = %v, want ErrUDTTypeMismatch", err)
 	}
@@ -339,8 +333,8 @@ func TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue(t *testing.T)
 	module := &ast.Module{
 		Name: "ArrayFieldOwner",
 		Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "Record", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
-			&ast.UserTypeDeclaration{Name: "Holder", Access: ast.PrivateAccess, Fields: []*ast.VariableDeclarator{{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "Holder", Fields: []*ast.VariableDeclarator{{
 				Name: "Items", Type: udtType("Record"), IsArray: true,
 			}}},
 		},
@@ -356,10 +350,7 @@ func TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue(t *testing.T)
 		t.Fatal(err)
 	}
 	ownRecord := runtime.UserDefinedValueWithIdentity("Record", recordIdentity, map[string]runtime.Variant{"Value": runtime.Long(1)})
-	ownArray, err := runtime.ArrayWithLowerBound([]runtime.Variant{ownRecord}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ownArray := runtime.ArrayWithLowerBound([]runtime.Variant{ownRecord}, 0)
 	if err := ctx.DeclareVariable("ownItems", ownArray); err != nil {
 		t.Fatal(err)
 	}
@@ -368,10 +359,7 @@ func TestUDTArrayFieldAssignmentRejectsForeignProjectThroughLValue(t *testing.T)
 	}
 
 	foreignRecord := runtime.UserDefinedValueWithIdentity("Record", "another-project.record", map[string]runtime.Variant{"Value": runtime.Long(2)})
-	foreignArray, err := runtime.ArrayWithLowerBound([]runtime.Variant{foreignRecord}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	foreignArray := runtime.ArrayWithLowerBound([]runtime.Variant{foreignRecord}, 0)
 	if err := ctx.DeclareVariable("foreignItems", foreignArray); err != nil {
 		t.Fatal(err)
 	}
@@ -420,17 +408,11 @@ func TestUDTArrayParameterIdentityValidationChecksEveryElement(t *testing.T) {
 	foreign := runtime.UserDefinedValueWithIdentity("Record", "{FOREIGN-UDT-DECLARATION}", map[string]runtime.Variant{
 		"Value": runtime.Long(2),
 	})
-	mixed, err := runtime.ArrayWithLowerBound([]runtime.Variant{own, foreign}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	mixed := runtime.ArrayWithLowerBound([]runtime.Variant{own, foreign}, 0)
 	if err := validateUDTArrayElementIdentities(ctx, mixed, "Record", ctx.userTypeIdentity("Record")); !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("mixed-identity UDT array validation = %v, want ErrUDTTypeMismatch", err)
 	}
-	valid, err := runtime.ArrayWithLowerBound([]runtime.Variant{own, own}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	valid := runtime.ArrayWithLowerBound([]runtime.Variant{own, own}, 0)
 	if err := validateUDTArrayElementIdentities(ctx, valid, "Record", ctx.userTypeIdentity("Record")); err != nil {
 		t.Fatalf("same-identity UDT array validation: %v", err)
 	}
@@ -500,8 +482,8 @@ Erase items
 	if nameErr != nil || identityErr != nil {
 		t.Fatalf("read erased array UDT default: name error=%v, identity error=%v", nameErr, identityErr)
 	}
-	if name != "Record" || identity != ctx.userTypeIdentity("Record") {
-		t.Fatalf("erased array default identity = %s (%s), want Record (%s)", name, identity, ctx.userTypeIdentity("Record"))
+	if name != wantName || identity != wantIdentity {
+		t.Fatalf("erased array default identity = %s (%s), want %s (%s)", name, identity, wantName, wantIdentity)
 	}
 }
 
@@ -529,14 +511,8 @@ func TestNestedUDTIdentityGraphRejectsForeignProjectFieldAndArrayElement(t *test
 	outerIdentity := ctx.userTypeIdentity("OuterRecord")
 	ownInner := runtime.UserDefinedValueWithIdentity("InnerRecord", innerIdentity, map[string]runtime.Variant{"Value": runtime.Long(1)})
 	foreignInner := runtime.UserDefinedValueWithIdentity("InnerRecord", "{FOREIGN-PROJECT}.innerrecord", map[string]runtime.Variant{"Value": runtime.Long(2)})
-	ownItems, err := runtime.ArrayWithLowerBound([]runtime.Variant{ownInner}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foreignItems, err := runtime.ArrayWithLowerBound([]runtime.Variant{foreignInner}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ownItems := runtime.ArrayWithLowerBound([]runtime.Variant{ownInner}, 0)
+	foreignItems := runtime.ArrayWithLowerBound([]runtime.Variant{foreignInner}, 0)
 	validOuter := runtime.UserDefinedValueWithIdentity("OuterRecord", outerIdentity, map[string]runtime.Variant{
 		"Inner": ownInner,
 		"Items": ownItems,

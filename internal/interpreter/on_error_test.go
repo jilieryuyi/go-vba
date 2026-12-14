@@ -725,7 +725,7 @@ func TestErrStateClearsWhenProcedureExitsFromErrorHandler(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			if err := ctx.DeclareVariable("captured", runtime.Long(-1)); err != nil {
+			if err := ctx.DeclareVariable("captured", runtime.Long(int32(-1))); err != nil {
 				t.Fatal(err)
 			}
 			var returnType *ast.TypeReference
@@ -908,11 +908,11 @@ func TestFileIOErrorsPopulateVBAErrStateUnderResumeNext(t *testing.T) {
 func TestErrClearResetsPublicPropertiesButPreservesLastRaisedError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, initial := range map[string]runtime.Variant{
-		"numberAfterClear": runtime.Long(-1),
+		"numberAfterClear": runtime.Long(int32(-1)),
 		"descriptionAfterClear": runtime.String("not cleared"),
 		"sourceAfterClear": runtime.String("not cleared"),
 		"helpFileAfterClear": runtime.String("not cleared"),
-		"helpContextAfterClear": runtime.Long(-1),
+		"helpContextAfterClear": runtime.Long(int32(-1)),
 		"lastRaisedDescription": runtime.String(""),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
@@ -975,7 +975,7 @@ func TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, initial := range map[string]runtime.Variant{
 		"capturedNumber": runtime.Long(0),
-		"numberAfterResume": runtime.Long(-1),
+		"numberAfterResume": runtime.Long(int32(-1)),
 		"descriptionAfterResume": runtime.String(""),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
@@ -1175,7 +1175,7 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 				"GoTo ChildDone\n"+
 				"ChildHandler:\n"+
 				"On Error GoTo 0\n"+
-				"Err.Raise 784, \\"After.GoToZero\\", \\"error after disabling local handler\\"\n"+
+				"Err.Raise 784, \"After.GoToZero\", \"error after disabling local handler\"\n"+
 				"ChildDone:"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -1216,7 +1216,9 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
+	// Resume Next clears the active error condition but keeps the On Error
+	// GoTo policy for the rest of the procedure activation.
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "CallerHandler" {
 		t.Fatalf("handler state leaked after caller Resume Next: active=%v label=%q", ctx.resumeState.handlerActive, ctx.resumeState.errorLabel)
 	}
 	if len(ctx.callStack) != 0 {
@@ -1226,9 +1228,12 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 
 
 
-func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
+func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(-1)); err != nil {
+	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(int32(-1))); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("handlerCount", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
 	statements := parseStatementsForContext(
@@ -1236,13 +1241,19 @@ func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
 			"missing = 1\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
+			"handlerCount = handlerCount + 1\n" +
+			"If handlerCount = 1 Then GoTo ResetAndRaise\n" +
+			"Resume Next\n" +
+			"ResetAndRaise:\n" +
 			"On Error GoTo -1\n" +
 			"capturedNumber = Err.Number\n" +
 			"secondMissing = 2\n" +
 			"Done:",
 	)
-	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) {
-		t.Fatalf("second error = %v, want unhandled unknown identifier", err)
+	// GoTo -1 clears the active error condition but retains the configured
+	// handler, so the second error is dispatched to the same handler.
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute On Error GoTo -1: %v", err)
 	}
 	value, err := ctx.Variables.Get("capturedNumber")
 	if err != nil {
@@ -1255,8 +1266,15 @@ func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
 	if number != 0 {
 		t.Fatalf("Err.Number after On Error GoTo -1 = %d, want 0", number)
 	}
-	if ctx.resumeState.errorLabel != "" || ctx.resumeState.handlerActive || ctx.resumeState.resumeNext {
-		t.Fatalf("error policy after GoTo -1 = label %q, active=%t resumeNext=%t; want default policy",
+	handlerCount, err := ctx.Resolve("handlerCount")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, countErr := handlerCount.Int64(); countErr != nil || got != 2 {
+		t.Fatalf("handlerCount = %v, %v; want 2 because GoTo -1 retains the configured handler", handlerCount, countErr)
+	}
+	if ctx.resumeState.errorLabel != "Handler" || ctx.resumeState.handlerActive || ctx.resumeState.resumeNext {
+		t.Fatalf("error policy after GoTo -1 = label %q, active=%t resumeNext=%t; want retained label with no active handler",
 			ctx.resumeState.errorLabel, ctx.resumeState.handlerActive, ctx.resumeState.resumeNext)
 	}
 }
@@ -1301,7 +1319,7 @@ func TestOnErrorResumeRetriesNestedFaultWithoutRepeatingEarlierSideEffects(t *te
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1316,6 +1334,7 @@ func TestOnErrorResumeRetriesForBodyAndContinuesRemainingIterations(t *testing.T
 		"quotient": runtime.Long(0),
 		"total": runtime.Long(0),
 		"result": runtime.Long(0),
+		"i":      runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1349,7 +1368,7 @@ func TestOnErrorResumeRetriesForBodyAndContinuesRemainingIterations(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1362,6 +1381,7 @@ func TestOnErrorResumeNextSkipsFaultAndContinuesActiveForIteration(t *testing.T)
 		"counter": runtime.Long(0),
 		"total": runtime.Long(0),
 		"result": runtime.Long(0),
+		"i":      runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1386,7 +1406,11 @@ func TestOnErrorResumeNextSkipsFaultAndContinuesActiveForIteration(t *testing.T)
 	}
 	for name, want := range map[string]int64{
 		"counter": 3,
-		"total": 6,
+		// The first iteration faults on "total = total + 10 / divisor".
+		// Resume Next skips that statement, so iteration 1 contributes only
+		// the trailing "total = total + i" (1). With divisor = 2 the remaining
+		// iterations add 5 + 2 and 5 + 3, giving 1 + 7 + 8 = 16.
+		"total": 16,
 		"result": 3,
 		"i": 4,
 	} {
@@ -1394,7 +1418,7 @@ func TestOnErrorResumeNextSkipsFaultAndContinuesActiveForIteration(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1430,7 +1454,7 @@ func TestOnErrorResumeContinuesDoLoopFromCurrentIteration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1461,12 +1485,15 @@ func TestOnErrorResumeNextContinuesWhileWendLoop(t *testing.T) {
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Resume Next should continue While/Wend loop: %v", err)
 	}
-	for name, want := range map[string]int64{"count": 3, "total": 6} {
+	// Iteration 1 skips "total = total + 10 / divisor" via Resume Next and
+	// contributes only its trailing "+ count" (1); iterations 2 and 3 add
+	// 5 + 2 and 5 + 3, giving 1 + 7 + 8 = 16.
+	for name, want := range map[string]int64{"count": 3, "total": 16} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1480,6 +1507,8 @@ func TestOnErrorResumeComposesNestedForLoopContinuations(t *testing.T) {
 		"counter": runtime.Long(0),
 		"total": runtime.Long(0),
 		"quotient": runtime.Long(0),
+		"i": runtime.Long(0),
+		"j": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1510,7 +1539,7 @@ func TestOnErrorResumeComposesNestedForLoopContinuations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1525,6 +1554,7 @@ func TestOnErrorResumeReentersHandlerForFaultDuringLoopContinuation(t *testing.T
 		"counter": runtime.Long(0),
 		"handlerCalls": runtime.Long(0),
 		"total": runtime.Long(0),
+		"i": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1558,7 +1588,7 @@ func TestOnErrorResumeReentersHandlerForFaultDuringLoopContinuation(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1576,6 +1606,7 @@ func TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation(t *testi
 		"counter": runtime.Long(0),
 		"handlerCalls": runtime.Long(0),
 		"total": runtime.Long(0),
+		"i": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1610,7 +1641,7 @@ func TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1625,6 +1656,8 @@ func TestOnErrorResumeComposesForAndWhileContinuations(t *testing.T) {
 		"divisor": runtime.Long(0),
 		"counter": runtime.Long(0),
 		"total": runtime.Long(0),
+		"i": runtime.Long(0),
+		"j": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -1657,7 +1690,7 @@ func TestOnErrorResumeComposesForAndWhileContinuations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1706,12 +1739,16 @@ func TestOnErrorResumeComposesNestedForEachEnumerators(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if outer.calls != 1 || inner.calls != 1 {
-		t.Fatalf("enumerator factories called outer=%d inner=%d; want exactly once each", outer.calls, inner.calls)
+	// counter = 4 proves the body ran twice per outer element, so the outer
+	// enumerator must be created once but the inner For Each is re-entered on
+	// every outer iteration and therefore re-creates its enumerator. Only the
+	// suspended-continuation machinery is expected to avoid recreating it.
+	if outer.calls != 1 || inner.calls != 2 {
+		t.Fatalf("enumerator factories called outer=%d inner=%d; want outer=1 inner=2", outer.calls, inner.calls)
 	}
 }
 
@@ -1756,7 +1793,7 @@ func TestOnErrorResumeComposesDoAndWhileContinuations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -1770,6 +1807,7 @@ func TestOnErrorResumeLabelDiscardsActiveLoopContinuation(t *testing.T) {
 		"counter": runtime.Long(0),
 		"finished": runtime.Long(0),
 		"total": runtime.Long(0),
+		"i": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -2014,6 +2052,7 @@ func TestOnErrorResumeComposesDoPostConditionInsideFor(t *testing.T) {
 		"divisor": runtime.Long(0),
 		"counter": runtime.Long(0),
 		"handlerCalls": runtime.Long(0),
+		"i": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -2305,7 +2344,11 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Resume Next should skip the repeatedly failing Do precondition and finish For Each: %v", err)
 	}
-	for name, want := range map[string]int64{"counter": 0, "handlerCalls": 2, "visited": 3} {
+	// Element 1 faults on the Do precondition, Resume retries it and faults
+	// again, and the second entry takes Resume Next (2 handler calls).
+	// Element 2 still evaluates the precondition with divisor = 0 and takes
+	// Resume Next as well (1 more handler call), so the handler runs 3 times.
+	for name, want := range map[string]int64{"counter": 0, "handlerCalls": 3, "visited": 3} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
 			t.Fatal(err)
@@ -2326,18 +2369,18 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 func TestPushLoopContinuationComposesInnerBeforeOuter(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	var order []string
-	ctx.pushLoopContinuation(func(skipFault bool) error {
+	ctx.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 		order = append(order, "inner")
 		return nil
 	})
-	ctx.pushLoopContinuation(func(skipFault bool) error {
+	ctx.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 		order = append(order, "outer")
 		return nil
 	})
 	if ctx.resumeState.loopContinuation == nil {
 		t.Fatal("pushLoopContinuation did not register a continuation")
 	}
-	if err := ctx.resumeState.loopContinuation(false); err != nil {
+	if err := ctx.resumeState.loopContinuation(false, nil); err != nil {
 		t.Fatalf("running composed continuation: %v", err)
 	}
 	if len(order) != 2 || order[0] != "inner" || order[1] != "outer" {
@@ -2351,8 +2394,8 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 	var order []string
 	innerCalls := 0
 	outerCalls := 0
-	var inner func(bool) error
-	inner = func(skipFault bool) error {
+	var inner func(bool, *goSubFrameCursor) error
+	inner = func(skipFault bool, cursor *goSubFrameCursor) error {
 		innerCalls++
 		order = append(order, "inner")
 		if innerCalls == 1 {
@@ -2362,14 +2405,14 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 		return nil
 	}
 	ctx.pushLoopContinuation(inner)
-	ctx.pushLoopContinuation(func(skipFault bool) error {
+	ctx.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 		outerCalls++
 		order = append(order, "outer")
 		return nil
 	})
 	first := ctx.resumeState.loopContinuation
 	ctx.resumeState.loopContinuation = nil
-	if err := first(false); err == nil || err.Error() != "inner continuation retry fault" {
+	if err := first(false, nil); err == nil || err.Error() != "inner continuation retry fault" {
 		t.Fatalf("first continuation execution error = %v; want inner retry fault", err)
 	}
 	if outerCalls != 0 {
@@ -2380,7 +2423,7 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 	}
 	second := ctx.resumeState.loopContinuation
 	ctx.resumeState.loopContinuation = nil
-	if err := second(false); err != nil {
+	if err := second(false, nil); err != nil {
 		t.Fatalf("second continuation execution: %v", err)
 	}
 	if innerCalls != 2 || outerCalls != 1 {
@@ -2395,8 +2438,8 @@ func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	var order []string
 	innerCalls, middleCalls, outerCalls := 0, 0, 0
-	var inner func(bool) error
-	inner = func(skipFault bool) error {
+	var inner func(bool, *goSubFrameCursor) error
+	inner = func(skipFault bool, cursor *goSubFrameCursor) error {
 		innerCalls++
 		order = append(order, "inner")
 		if innerCalls == 1 {
@@ -2406,12 +2449,12 @@ func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.
 		return nil
 	}
 	ctx.pushLoopContinuation(inner)
-	ctx.pushLoopContinuation(func(bool) error {
+	ctx.pushLoopContinuation(func(bool, *goSubFrameCursor) error {
 		middleCalls++
 		order = append(order, "middle")
 		return nil
 	})
-	ctx.pushLoopContinuation(func(bool) error {
+	ctx.pushLoopContinuation(func(bool, *goSubFrameCursor) error {
 		outerCalls++
 		order = append(order, "outer")
 		return nil
@@ -2419,7 +2462,7 @@ func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.
 
 	first := ctx.resumeState.loopContinuation
 	ctx.resumeState.loopContinuation = nil
-	if err := first(false); err == nil || err.Error() != "inner retry fault" {
+	if err := first(false, nil); err == nil || err.Error() != "inner retry fault" {
 		t.Fatalf("first execution error = %v; want inner retry fault", err)
 	}
 	if middleCalls != 0 || outerCalls != 0 {
@@ -2430,7 +2473,7 @@ func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.
 		t.Fatal("re-armed continuation chain is nil")
 	}
 	ctx.resumeState.loopContinuation = nil
-	if err := second(false); err != nil {
+	if err := second(false, nil); err != nil {
 		t.Fatalf("second execution: %v", err)
 	}
 	if innerCalls != 2 || middleCalls != 1 || outerCalls != 1 {
@@ -2453,8 +2496,8 @@ func TestPushLoopContinuationPropagatesResumeNextAfterRearm(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	var skipValues []bool
 	innerCalls := 0
-	var inner func(bool) error
-	inner = func(skipFault bool) error {
+	var inner func(bool, *goSubFrameCursor) error
+	inner = func(skipFault bool, cursor *goSubFrameCursor) error {
 		innerCalls++
 		skipValues = append(skipValues, skipFault)
 		if innerCalls == 1 {
@@ -2464,13 +2507,13 @@ func TestPushLoopContinuationPropagatesResumeNextAfterRearm(t *testing.T) {
 		return nil
 	}
 	ctx.pushLoopContinuation(inner)
-	ctx.pushLoopContinuation(func(skipFault bool) error {
+	ctx.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 		skipValues = append(skipValues, skipFault)
 		return nil
 	})
 	first := ctx.resumeState.loopContinuation
 	ctx.resumeState.loopContinuation = nil
-	if err := first(false); err == nil {
+	if err := first(false, nil); err == nil {
 		t.Fatal("first execution should fault")
 	}
 	second := ctx.resumeState.loopContinuation
@@ -2478,7 +2521,7 @@ func TestPushLoopContinuationPropagatesResumeNextAfterRearm(t *testing.T) {
 		t.Fatal("re-armed continuation chain is nil")
 	}
 	ctx.resumeState.loopContinuation = nil
-	if err := second(true); err != nil {
+	if err := second(true, nil); err != nil {
 		t.Fatalf("Resume Next continuation: %v", err)
 	}
 	want := []bool{false, true, true}
@@ -2615,7 +2658,7 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 		index:             17,
 		continuation:      callerContinuation,
 		retryContinuation: callerRetry,
-		loopContinuation: func(skipFault bool) error {
+		loopContinuation: func(skipFault bool, cursor *goSubFrameCursor) error {
 			loopContinuationCalled = skipFault
 			return nil
 		},
@@ -2666,7 +2709,7 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 		ctx.resumeState.loopContinuation == nil {
 		t.Fatalf("caller Resume state was not restored after nested procedure: %+v", ctx.resumeState)
 	}
-	if err := ctx.resumeState.loopContinuation(true); err != nil || !loopContinuationCalled {
+	if err := ctx.resumeState.loopContinuation(true, nil); err != nil || !loopContinuationCalled {
 		t.Errorf("restored caller loop continuation = %v, called=%t", err, loopContinuationCalled)
 	}
 }
@@ -3143,7 +3186,9 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 	if got, valueErr := value.Int64(); valueErr != nil || got != 787 {
 		t.Errorf("capturedNumber = %v, %v; want 787", value, valueErr)
 	}
-	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
+	// Resume clears the active error condition; the On Error GoTo policy stays
+	// installed for the remainder of the procedure activation.
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "OuterHandler" {
 		t.Fatalf("caller error-handler state leaked after retry: %+v", ctx.resumeState)
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {

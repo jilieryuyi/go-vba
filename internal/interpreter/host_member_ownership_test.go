@@ -823,60 +823,6 @@ func TestByRefAliasDoesNotReleaseCallerActivationLValue(t *testing.T) {
 	}
 }
 
-
-func TestByRefAliasDoesNotReleaseCallerActivationLValue(t *testing.T) {
-	state := &environmentOwnedObjectState{}
-	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	if err := ctx.DeclareVariable("indexObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
-		t.Fatal(err)
-	}
-	root := ctx.Variables
-	rootCell, err := root.findVariable("indexObject")
-	if err != nil {
-		t.Fatal(err)
-	}
-	borrowed, err := rootCell.currentValue()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	caller := NewChildEnvironment(root)
-	ctx.Variables = caller
-	proxy, err := indexedMemberCell(ctx, &indexedObjectArgumentHost{}, "Item", []runtime.Variant{borrowed})
-	if err != nil {
-		t.Fatalf("create caller indexed l-value: %v", err)
-	}
-	callee := NewChildEnvironment(caller)
-	if err := callee.BindReference("item", proxy); err != nil {
-		t.Fatalf("bind ByRef alias in callee: %v", err)
-	}
-	if err := callee.Close(); err != nil {
-		t.Fatalf("close callee activation: %v", err)
-	}
-	if state.releases != 0 {
-		t.Fatalf("callee activation released caller-owned l-value snapshot = %d, want 0", state.releases)
-	}
-	if _, err := proxy.currentValue(); err != nil {
-		t.Fatalf("caller proxy became invalid after callee returned: %v", err)
-	}
-	if _, err := borrowed.Object(); err != nil {
-		t.Fatalf("ByRef alias cleanup consumed caller's original object: %v", err)
-	}
-	if err := caller.Close(); err != nil {
-		t.Fatalf("close caller activation: %v", err)
-	}
-	if state.releases != 1 {
-		t.Fatalf("caller activation Release count = %d, want 1", state.releases)
-	}
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("close root context: %v", err)
-	}
-	if state.releases != 2 {
-		t.Fatalf("total Release count = %d, want 2 (caller snapshot and root Environment owner)", state.releases)
-	}
-}
-
-
 type panicCloneOwnershipState struct {
 	cloneCalls int
 	releaseCalls int

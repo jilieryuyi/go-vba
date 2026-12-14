@@ -112,7 +112,10 @@ func TestClassHostTypedObjectArrayAliasesCommitReplacementAndPreserveIdentity(t 
 		if objectErr != nil || object != replacement {
 			t.Fatalf("committed element %d object = %p, err=%v; want replacement %p", index, object, objectErr, replacement)
 		}
-		typed, ok := object.(runtime.ObjectTypeProvider)
+		typed, ok := object.(interface {
+			VBATypeName() string
+			VBATypeIdentity() string
+		})
 		if !ok || typed.VBATypeName() != customerTypeName || typed.VBATypeIdentity() != customerIdentity {
 			t.Fatalf("committed element %d lost declared object identity: %T, provider=%t", index, object, ok)
 		}
@@ -129,7 +132,7 @@ func TestClassHostTypedObjectArrayAliasesCommitReplacementAndPreserveIdentity(t 
 			object, objectErr := element.Object()
 			if objectErr != nil || object != replacement {
 				t.Fatalf("returned alias %d element %d = %p, err=%v; want replacement %p",
-					aliasIndex+1, elementIndex, objectErr, replacement)
+						aliasIndex+1, elementIndex, object, objectErr, replacement)
 			}
 		}
 	}

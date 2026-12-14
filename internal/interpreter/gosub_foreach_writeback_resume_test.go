@@ -101,8 +101,8 @@ func TestResumeRetriesForEachWritebackInsideGoSub(t *testing.T) {
 	if want := []int64{2, 2, 3}; !reflect.DeepEqual(attempts, want) {
 		t.Errorf("control-variable write attempts = %v, want %v", attempts, want)
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after GoSub For Each Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -207,8 +207,8 @@ func TestResumeNextSkipsForEachWritebackInsideGoSub(t *testing.T) {
 	if want := []int64{2, 3}; !reflect.DeepEqual(attempts, want) {
 		t.Errorf("control-variable write attempts = %v, want %v", attempts, want)
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after GoSub For Each Resume Next")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

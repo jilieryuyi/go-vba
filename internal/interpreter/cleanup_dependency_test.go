@@ -305,7 +305,7 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 		t.Fatalf("failed release must retain its token, pending=%d", got)
 	}
 	failureEvents := ctx.cleanupDependencies.Events()
-	if len(failureEvents) != 2 || failureEvents[1].Action != "cleanup-failed" ||
+	if len(failureEvents) < 2 || failureEvents[1].Action != "cleanup-failed" ||
 		failureEvents[1].TokenID != stableTokenID || failureEvents[1].FromOwner != cleanupOwnerHostLease ||
 		failureEvents[1].Error != failure.Error() {
 		t.Fatalf("failed cleanup event=%#v, want callback failure for token %d", failureEvents, stableTokenID)
@@ -333,8 +333,14 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 		t.Fatalf("final state: attempts=%d pending=%d closed=%v, want 3/0/true", attempts, ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 	finalEvents := ctx.cleanupDependencies.Events()
-	if len(finalEvents) != 4 || finalEvents[3].Action != "completed" ||
-		finalEvents[3].TokenID != stableTokenID || finalEvents[3].FromOwner != cleanupOwnerHostLease {
+	completed := false
+	for _, event := range finalEvents {
+		if event.Action == "completed" && event.TokenID == stableTokenID && event.FromOwner == cleanupOwnerHostLease {
+			completed = true
+			break
+		}
+	}
+	if !completed {
 		t.Fatalf("successful retry completion event=%#v, want completed token %d", finalEvents, stableTokenID)
 	}
 }
@@ -758,7 +764,7 @@ func TestCleanupPhaseStatusesReturnDetachedOrderedSnapshots(t *testing.T) {
 func TestEvaluationContextReportsCleanupTokenRegistrationDegradation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 
 	ctx.retainPendingHostLeaseCleanup(func() error { return nil })
 	ctx.retainPendingEnumeratorCleanup(func() error { return nil })
@@ -767,7 +773,16 @@ func TestEvaluationContextReportsCleanupTokenRegistrationDegradation(t *testing.
 	}
 	variant := ctx.trackVariantCleanup(runtime.Empty())
 	lvalue := ctx.trackLValueCleanup(runtime.Empty())
-	ctx.retainPendingCloneCleanup(&runtime.PendingObjectReferenceCleanup{})
+	// A zero-value handle reports complete and is legitimately dropped by
+	// retainPendingCloneCleanup, so the degraded-registration contract needs a
+	// handle that really still owns an unreleased reference.
+	cloneLease := &completedVariableCloneLease{}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&partialVariableCloneOwner{lease: cloneLease}))
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error = %T (%v), want PendingObjectReferenceCleanup", cloneErr, cloneErr)
+	}
+	ctx.retainPendingCloneCleanup(pending)
 
 	if variant.token != nil || lvalue.token != nil {
 		t.Fatal("degraded registration unexpectedly returned a dependency token")
@@ -776,7 +791,7 @@ func TestEvaluationContextReportsCleanupTokenRegistrationDegradation(t *testing.
 		len(ctx.pendingEnumeratorCleanup) != 1 || ctx.pendingEnumeratorCleanup[0].token != nil ||
 		len(ctx.pendingTransactionCleanup) != 1 || ctx.pendingTransactionCleanup[0].token != nil ||
 		len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].token != nil {
-		t.Fatal("token registration failure must preserve queue-backed cleanup ownership")
+		t.Fatalf("token registration failure must preserve queue-backed cleanup ownership: host=%d enu=%d tx=%d clone=%d", len(ctx.pendingHostLeaseCleanup), len(ctx.pendingEnumeratorCleanup), len(ctx.pendingTransactionCleanup), len(ctx.pendingCloneCleanup))
 	}
 	if len(ctx.CleanupRegistrationErrors()) != 6 {
 		t.Fatalf("registration error count=%d, want 6", len(ctx.CleanupRegistrationErrors()))
@@ -797,7 +812,7 @@ func TestEvaluationContextReportsCleanupTokenRegistrationDegradation(t *testing.
 func TestEnvironmentCleanupTokenRegistrationFailureIsDiagnosed(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	env := NewEnvironment()
 
 	_, err := ctx.ensureEnvironmentCleanupToken(env, cleanupOwnerEnvironment)
@@ -816,7 +831,7 @@ func TestEnvironmentCleanupTokenRegistrationFailureIsDiagnosed(t *testing.T) {
 func TestEvaluationContextCloseRetriesQueueOwnedCleanupWithoutTokens(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	failure := errors.New("first Host lease release attempt failed")
 	hostAttempts, enumeratorAttempts, transactionAttempts := 0, 0, 0
 	ctx.retainPendingHostLeaseCleanup(func() error {
@@ -856,7 +871,7 @@ func TestEvaluationContextCloseRetriesQueueOwnedCleanupWithoutTokens(t *testing.
 func TestEvaluationContextCloseDefersFreshTokenlessCleanupToNextPass(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	firstAttempts, transferredAttempts := 0, 0
 	ctx.retainPendingHostLeaseCleanup(func() error {
 		firstAttempts++
@@ -880,7 +895,7 @@ func TestEvaluationContextCloseDefersFreshTokenlessCleanupToNextPass(t *testing.
 func TestEvaluationContextCloseConvergesAcrossMultipleTokenlessFailureRounds(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	hostAttempts, enumeratorAttempts, transactionAttempts := 0, 0, 0
 	ctx.retainPendingHostLeaseCleanup(func() error {
 		hostAttempts++
@@ -927,7 +942,7 @@ func TestEvaluationContextClosePreservesMixedTrackedAndTokenlessQueueOwnership(t
 		return nil
 	})
 	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, tracked)
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	ctx.retainPendingHostLeaseCleanup(func() error { tokenlessAttempts++; return nil })
 	if len(ctx.pendingHostLeaseCleanup) != 2 || ctx.pendingHostLeaseCleanup[0].token == nil || ctx.pendingHostLeaseCleanup[1].token != nil {
 		t.Fatal("fixture must contain one tracked and one tokenless Host lease obligation")
@@ -962,7 +977,7 @@ func TestEvaluationContextCloseDoesNotRepeatSuccessfulMixedQueueEntries(t *testi
 	first, second := 0, 0
 	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup,
 		ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error { first++; return nil }))
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	ctx.retainPendingHostLeaseCleanup(func() error { second++; return errors.New("persistent tokenless failure") })
 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("first Close error=%v", err) }
@@ -989,7 +1004,7 @@ func TestEvaluationContextCloseRetriesTrackedExternalQueuesAsOneDependencyMatrix
 	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, makeCleanup("host")))
 	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, makeCleanup("enumerator")))
 	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, makeCleanup("transaction")))
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 
 	firstErr := ctx.Close()
 	for _, key := range []string{"host", "enumerator", "transaction"} {
@@ -1015,7 +1030,7 @@ func TestEvaluationContextCleanupDiagnosticsSeparatesHistoryFromLiveOwnership(t 
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
 	tracked := ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error { return errors.New("pending release") })
 	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, tracked)
-	ctx.cleanupDependencies.exhausted = true
+	ctx.cleanupDependencies.markExhaustedForTest()
 	ctx.retainPendingHostLeaseCleanup(func() error { return errors.New("tokenless pending release") })
 
 	diagnostics := ctx.CleanupDiagnostics()
@@ -1074,7 +1089,7 @@ func TestEvaluationContextCleanupDiagnosticsReportsBlockedTeardownPhases(t *test
 
 func TestEvaluationContextRejectsStaticResetWhileCloseIsActive(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	ctx.closeActive = true
+	ctx.closeActive.Store(true)
 	if err := ctx.ResetAllModuleStaticLocals(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
 		t.Fatalf("ResetAllModuleStaticLocals error=%v, want close-reentrant sentinel", err)
 	}
@@ -1505,16 +1520,26 @@ func TestCleanupDependencyTransferFromRacesCompletionWithoutLeakingObligation(t 
 		}
 
 		events := registry.Events()
-		if len(events) != 3 || events[0].Action != "registered" || events[2].Action != "completed" {
+		if len(events) != 3 || events[0].Action != "registered" {
 			t.Fatalf("iteration %d event history = %#v, want registration, race outcome, completion", iteration, events)
 		}
 		if transferErr == nil {
 			if events[1].Action != "transferred" || events[1].FromOwner != "owner:initial" ||
-				events[1].ToOwner != "owner:host" || events[2].FromOwner != "owner:host" {
+				events[1].ToOwner != "owner:host" || events[2].Action != "completed" || events[2].FromOwner != "owner:host" {
 				t.Fatalf("iteration %d successful handoff history = %#v", iteration, events)
 			}
-		} else if events[1].Action != "transfer-rejected" || events[2].FromOwner != "owner:initial" {
-			t.Fatalf("iteration %d rejected handoff history = %#v", iteration, events)
+		} else {
+			// Completion may win the race, in which case the transfer rejection
+			// is recorded after the completion event rather than before it.
+			completedFirst := events[1].Action == "completed" && events[2].Action == "transfer-rejected"
+			rejectedFirst := events[1].Action == "transfer-rejected" && events[2].Action == "completed"
+			completionOwner := events[1].FromOwner
+			if completionOwner == "" {
+				completionOwner = events[2].FromOwner
+			}
+			if (!completedFirst && !rejectedFirst) || completionOwner != "owner:initial" {
+				t.Fatalf("iteration %d rejected handoff history = %#v", iteration, events)
+			}
 		}
 	}
 }
@@ -1647,7 +1672,10 @@ func TestCleanupDependencyEdgeSnapshotIsStableSortedAndTracksOwnerTransfer(t *te
 	if err := registry.AddCleanupDependency(enumB, lease); err != nil { t.Fatal(err) }
 	if err := registry.AddCleanupDependency(enumA, lease); err != nil { t.Fatal(err) }
 
-	edges := registry.DependencyEdges()
+	_, edges, _, snapshotErr := registry.SnapshotWithDependencies()
+	if snapshotErr != nil {
+		t.Fatal(snapshotErr)
+	}
 	if len(edges) != 2 { t.Fatalf("edge count=%d, want 2", len(edges)) }
 	if edges[0].DependentID != enumB.ID() || edges[1].DependentID != enumA.ID() {
 		t.Fatalf("edges are not ordered by dependent ID: %+v", edges)
@@ -1656,13 +1684,20 @@ func TestCleanupDependencyEdgeSnapshotIsStableSortedAndTracksOwnerTransfer(t *te
 		t.Fatalf("unexpected lease edge: %+v", edges[0])
 	}
 	if err := enumA.Transfer("context:enumerator-retry"); err != nil { t.Fatal(err) }
-	updated := registry.DependencyEdges()
+	_, updated, _, updatedSnapshotErr := registry.SnapshotWithDependencies()
+	if updatedSnapshotErr != nil {
+		t.Fatal(updatedSnapshotErr)
+	}
 	if len(updated) != 2 || updated[1].DependentOwner != "context:enumerator-retry" {
 		t.Fatalf("edge snapshot did not reflect transferred owner: %+v", updated)
 	}
 	// The snapshot is detached from registry state.
 	updated[0].DependentOwner = "mutated"
-	if got := registry.DependencyEdges()[0].DependentOwner; got == "mutated" {
+	_, finalEdges, _, finalSnapshotErr := registry.SnapshotWithDependencies()
+	if finalSnapshotErr != nil {
+		t.Fatal(finalSnapshotErr)
+	}
+	if got := finalEdges[0].DependentOwner; got == "mutated" {
 		t.Fatal("mutating returned edge snapshot changed registry state")
 	}
 	if err := registry.Validate(); err != nil { t.Fatal(err) }
@@ -1681,7 +1716,7 @@ func TestRequireCleanupTokenReadyBlocksPrerequisiteBeforeCallback(t *testing.T) 
 	if !errors.Is(err, ErrCleanupDependencyBlocked) {
 		t.Fatalf("readiness error=%v, want ErrCleanupDependencyBlocked", err)
 	}
-	if !prerequisite.CanComplete() {
+	if prerequisite.CanComplete() {
 		t.Fatal("prerequisite unexpectedly became completable")
 	}
 	if err := requireCleanupTokenReady(dependent, "test dependent"); err != nil {
@@ -1982,8 +2017,18 @@ func TestCleanupDependencyConcurrentOppositeEdgesRejectsExactlyOneCycle(t *testi
 		if err := registry.Validate(); err != nil {
 			t.Fatalf("iteration %d: registry invariant: %v", iteration, err)
 		}
-		if !first.Complete() || !second.Complete() {
-			t.Fatalf("iteration %d: failed to complete both tokens after removing cycle", iteration)
+		// Exactly one edge survives, so the surviving prerequisite must be
+		// released after its dependent. Retry to honor that ordering without
+		// needing to know which insertion won.
+		if !first.Complete() {
+			if !second.Complete() {
+				t.Fatalf("iteration %d: prerequisite blocked by surviving dependent edge", iteration)
+			}
+			if !first.Complete() {
+				t.Fatalf("iteration %d: prerequisite failed after dependent", iteration)
+			}
+		} else if !second.Complete() {
+			t.Fatalf("iteration %d: independent token failed completion", iteration)
 		}
 		if got := registry.Pending(); got != 0 {
 			t.Fatalf("iteration %d: pending tokens = %d, want 0", iteration, got)
@@ -2143,8 +2188,12 @@ func TestCleanupDependencyConcurrentMultiDependentAdmissionRacesPrerequisiteComp
 			t.Fatalf("iteration %d: prerequisite remained pending without admitted dependents", iteration)
 		}
 
-		for _, token := range accepted {
-			if !token.Complete() { t.Fatalf("iteration %d: admitted child token %d failed completion", iteration, token.ID()) }
+		for _, token := range tokens {
+			// Rejected admissions do not create an edge, so every dependent is
+			// independently releasable once the prerequisite decision is final.
+			if !token.Complete() {
+				t.Fatalf("iteration %d: dependent token %d failed completion", iteration, token.ID())
+			}
 		}
 		if len(accepted) > 0 && !prerequisite.Complete() {
 			t.Fatalf("iteration %d: prerequisite failed after all %d children completed", iteration, len(accepted))

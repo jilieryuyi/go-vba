@@ -94,18 +94,18 @@ func TestByRefRecoveryReleaseFailureRetriesLeaseWithoutRepeatingRestore(t *testi
 }
 
 
-type blockingByRefRecoveryReference struct {
+type blockingSerializedByRefRecoveryReference struct {
 	entered chan struct{}
 	resume chan struct{}
 	writes int
 	value runtime.Variant
 }
 
-func (r *blockingByRefRecoveryReference) Read() (runtime.Variant, error) {
+func (r *blockingSerializedByRefRecoveryReference) Read() (runtime.Variant, error) {
 	return r.value.Clone(), nil
 }
 
-func (r *blockingByRefRecoveryReference) Write(value runtime.Variant) error {
+func (r *blockingSerializedByRefRecoveryReference) Write(value runtime.Variant) error {
 	r.writes++
 	r.value = value.Clone()
 	select {
@@ -117,7 +117,7 @@ func (r *blockingByRefRecoveryReference) Write(value runtime.Variant) error {
 }
 
 func TestByRefRecoverySerializesRetryAndBlocksDisposeUntilCallbackReturns(t *testing.T) {
-	reference := &blockingByRefRecoveryReference{
+	reference := &blockingSerializedByRefRecoveryReference{
 		entered: make(chan struct{}, 1),
 		resume: make(chan struct{}),
 		value: runtime.Long(99),
@@ -184,17 +184,17 @@ func TestByRefRecoverySerializesRetryAndBlocksDisposeUntilCallbackReturns(t *tes
 }
 
 
-type panicOnceByRefRecoveryReference struct {
+type transientPanicByRefRecoveryReference struct {
 	value runtime.Variant
 	writes int
 	panicked bool
 }
 
-func (r *panicOnceByRefRecoveryReference) Read() (runtime.Variant, error) {
+func (r *transientPanicByRefRecoveryReference) Read() (runtime.Variant, error) {
 	return r.value.Clone(), nil
 }
 
-func (r *panicOnceByRefRecoveryReference) Write(value runtime.Variant) error {
+func (r *transientPanicByRefRecoveryReference) Write(value runtime.Variant) error {
 	r.writes++
 	if !r.panicked {
 		r.panicked = true
@@ -205,7 +205,7 @@ func (r *panicOnceByRefRecoveryReference) Write(value runtime.Variant) error {
 }
 
 func TestByRefRecoveryPanicRetainsTaskClearsGateAndKeepsDisposeBlocked(t *testing.T) {
-	reference := &panicOnceByRefRecoveryReference{value: runtime.Long(99)}
+	reference := &transientPanicByRefRecoveryReference{value: runtime.Long(99)}
 	instance := &classInstance{
 		class: &classDefinition{module: &ast.Module{Name: "RecoveryPanicRetry"}},
 		pendingByRefRecovery: []*hostByRefRecovery{{

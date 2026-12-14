@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -443,7 +442,7 @@ func cleanupHostArgumentTransactionStoreOrphanTemps(root string, expected os.Fil
 	}
 	return removed, retErr
 }
-\n// cleanupHostArgumentTransactionStoreEntry always closes the staging handle
+// cleanupHostArgumentTransactionStoreEntry always closes the staging handle
 // and preserves unlink/close failures for the caller.
 func cleanupHostArgumentTransactionStoreEntry(file *os.File, unlink func(*os.File) error) error {
 	return cleanupHostArgumentTransactionStoreEntryWithOps(file, unlink, func(file *os.File) error {

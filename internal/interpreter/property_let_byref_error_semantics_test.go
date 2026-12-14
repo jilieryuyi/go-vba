@@ -59,5 +59,5 @@ func TestPropertyLetByRefChangesRemainVisibleWhenSetterReturnsError(t *testing.T
 			t.Errorf("%s = %v, %v; want %d because completed ByRef writes are not rolled back", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

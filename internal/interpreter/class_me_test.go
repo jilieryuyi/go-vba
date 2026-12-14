@@ -121,9 +121,9 @@ func TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller(t *testing.T) {
 		t.Fatalf("nested accessor failure leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
-	if !ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+	if !ctx.resumeState.resumeNext || ctx.resumeState.errorLabel != "" || ctx.resumeState.handlerActive {
 		t.Fatalf("caller Resume Next state not retained: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
-			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+			ctx.resumeState.resumeNext, ctx.resumeState.errorLabel, ctx.resumeState.handlerActive)
 	}
 }
 
@@ -181,10 +181,10 @@ func TestClassMethodHandlesNestedPropertyGetErrorWithoutLeakingHandler(t *testin
 	if got, _ := value.Int64(); got != 736 {
 		t.Fatalf("method result = %v, want handled Err.Number 736", value)
 	}
-	assertErrMetadata(t, ctx, 736, "method handles getter fault", "nested.getter")
-	if ctx.errorLabel != "CallerFailed" || ctx.resumeNext || ctx.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 736, "method handles getter fault")
+	if ctx.resumeState.errorLabel != "CallerFailed" || ctx.resumeState.resumeNext || ctx.resumeState.handlerActive {
 		t.Fatalf("caller handler frame changed: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
-			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
+			ctx.resumeState.errorLabel, ctx.resumeState.resumeNext, ctx.resumeState.handlerActive)
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("method-local recovery leaked frames: callDepth=%d executeDepth=%d callStack=%#v",

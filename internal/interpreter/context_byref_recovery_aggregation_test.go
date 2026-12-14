@@ -36,7 +36,7 @@ func newContextRetryInstance(ctx *EvaluationContext, name string, reference *con
 		class: &classDefinition{module: &ast.Module{Name: name}},
 		pendingByRefRecovery: []*hostByRefRecovery{{
 			id: 1, argumentIndex: 0, reference: reference,
-			original: runtime.Long(original), status: HostByRefCompensationFailed,
+			original: runtime.Long(int32(original)), status: HostByRefCompensationFailed,
 		}},
 		nextByRefRecoveryID: 1,
 	}

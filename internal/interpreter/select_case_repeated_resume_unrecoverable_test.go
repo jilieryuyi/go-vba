@@ -103,7 +103,7 @@ func TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises(t *t
 		ctx.errState.source != "second.handler" {
 		t.Errorf("final Err state = %+v; want the escaping second.handler error", ctx.errState)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler-active state leaked after the error escaped")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

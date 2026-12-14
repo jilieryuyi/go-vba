@@ -79,7 +79,7 @@ func TestResumeLabelRestoresNestedGoSubReturnFrames(t *testing.T) {
 		}
 	}
 
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after named Resume")
 	}
 	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {

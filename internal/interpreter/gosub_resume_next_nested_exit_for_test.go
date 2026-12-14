@@ -80,7 +80,7 @@ func TestResumeNextThenExitForFromNestedGoSubTargetUnwindsBothFrames(t *testing.
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error-handler state leaked after resumed loop exit")
 	}
 	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {

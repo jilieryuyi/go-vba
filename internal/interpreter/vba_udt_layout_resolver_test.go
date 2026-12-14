@@ -186,7 +186,7 @@ func TestBuildVBAUDTLayoutSupportsFixedArraysOfNestedUDTs(t *testing.T) {
 			}},
 			&ast.UserTypeDeclaration{Name: "Drawing", Fields: []*ast.VariableDeclarator{
 				{Name: "Points", Type: udtType("Point"), IsArray: true, Dimensions: []*ast.ArrayBound{
-					{Lower: resolverInteger(1), Upper: resolverInteger(2)},
+					{Lower: resolverInteger("1"), Upper: resolverInteger("2")},
 				}},
 			}},
 		},
@@ -423,7 +423,7 @@ func TestVBAUDTEnumFieldRoundTripPreservesDeclarationIdentity(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	name, gotIdentity, ok = gotElement.EnumType()
 	if !ok || name != "State" || gotIdentity != identity { t.Fatalf("decoded array Enum = %q/%q/%v", name, gotIdentity, ok) }
-	if _, err := EncodeVBAUDTValue(layout, runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": runtime.Long(1), "History": array}))); err == nil { t.Fatal("encoder accepted untagged Long for Enum field") }
+	if _, err := EncodeVBAUDTValue(layout, runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": runtime.Long(1), "History": array})); err == nil { t.Fatal("encoder accepted untagged Long for Enum field") }
 	foreign, _ := runtime.Long(1).WithEnumType("State", "foreign.state")
 	if _, err := EncodeVBAUDTValue(layout, runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": foreign, "History": array})); err == nil { t.Fatal("encoder accepted foreign Enum declaration identity") }
 }

@@ -52,7 +52,7 @@ func TestIndexedPropertyGetByRefAccessorErrorFlowsThroughResumeNext(t *testing.T
 	for name, value := range map[string]runtime.Variant{
 		"item": instance,
 		"indexValue": runtime.Long(40),
-		"observed": runtime.Long(-1),
+		"observed": runtime.Long(int32(-1)),
 		"capturedNumber": runtime.Long(0),
 		"continued": runtime.Long(0),
 	} {
@@ -86,7 +86,7 @@ func TestIndexedPropertyGetByRefAccessorErrorFlowsThroughResumeNext(t *testing.T
 		t.Errorf("captured Err.Number = %v, %v; want a non-zero accessor error", captured, numberErr)
 	}
 
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after Resume Next")
 	}
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {

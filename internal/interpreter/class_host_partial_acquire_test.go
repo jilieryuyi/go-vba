@@ -78,9 +78,9 @@ func TestClassHostPartialLeaseAcquisitionRollbackTransfersToContextClose(t *test
 		identity:   "z-class-partial",
 		value:      runtime.Long(20),
 		acquireErr: errClassHostSecondLeaseAcquire,
-		onAcquire: func() {
-			partial.closeErr = ctx.Close()
-		},
+	}
+	partial.onAcquire = func() {
+		partial.closeErr = ctx.Close()
 	}
 	// Keep the re-entrant Close result on the reference whose acquisition
 	// callback initiates it, without changing the public Host reference API.

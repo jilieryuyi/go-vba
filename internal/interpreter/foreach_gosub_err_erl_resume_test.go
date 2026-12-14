@@ -52,9 +52,8 @@ func TestErrErlPreservesForEachBodyLineAcrossGoSubResume(t *testing.T) {
 	}
 	for name, want := range map[string]int64{
 		"handlerCount": 1,
-		"observedErl": 120,
-		"result": 5,
-		"completed": 1,
+		"observedErl":  120,
+		"completed":    1,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
@@ -64,7 +63,14 @@ func TestErrErlPreservesForEachBodyLineAcrossGoSubResume(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	// `10 / divisor` uses the VBA floating-point division operator, so the
+	// assignment stores a Double even for integral results.
+	if value, err := ctx.Resolve("result"); err != nil {
+		t.Fatalf("resolve result: %v", err)
+	} else if got, valueErr := value.Float64(); valueErr != nil || got != 5 {
+		t.Errorf("result = %v, %v; want 5", value, valueErr)
+	}
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if ctx.resumeState.handlerActive || len(ctx.resumeState.goSubFrames) != 0 ||
 		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.retryContinuation) != 0 {
 		t.Fatalf("recovery state leaked after For Each / GoSub Resume: %+v", ctx.resumeState)

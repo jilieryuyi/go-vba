@@ -51,6 +51,17 @@ func (e *AutomationExceptionError) Unwrap() error {
 	return e.cause
 }
 
+// HRESULT returns EXCEPINFO.SCODE when present, otherwise the Invoke HRESULT.
+func (e *AutomationExceptionError) HRESULT() int32 {
+	if e == nil {
+		return 0
+	}
+	if e.Info.SCODE != 0 {
+		return e.Info.SCODE
+	}
+	return e.Info.InvokeHRESULT
+}
+
 // NewAutomationExceptionHostError converts a copied EXCEPINFO payload and the
 // Invoke HRESULT into an inspectable host error. SCODE has priority; when it is
 // absent, WCode/Code is treated as the server's VBA-compatible error number.

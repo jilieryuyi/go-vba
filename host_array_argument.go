@@ -207,6 +207,7 @@ type publicHostVersionedArrayIdentityAdapter struct {
 	*publicHostArrayIdentityAdapter
 	versioned VersionedHostArrayArgumentReference
 }
+
 func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
 	value, metadata, version, err := readPublicVersionedHostArraySnapshot(r.versioned)
 	if err != nil {
@@ -230,6 +231,102 @@ func (r *publicHostVersionedArrayIdentityAdapter) CompareAndWriteArray(expected 
 		return "", runtime.ErrHostArrayVersionTokenInvalid
 	}
 	return newVersion, nil
+}
+
+type publicHostArrayLeaseAdapter struct {
+	*publicHostArrayArgumentAdapter
+	lease HostArgumentLease
+}
+
+func (r *publicHostArrayLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type publicHostArrayTransactionAdapter struct {
+	*publicHostArrayArgumentAdapter
+	transaction HostArgumentTransactionIdentity
+}
+
+func (r *publicHostArrayTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
+}
+
+type publicHostArrayLeaseTransactionAdapter struct {
+	*publicHostArrayArgumentAdapter
+	lease       HostArgumentLease
+	transaction HostArgumentTransactionIdentity
+}
+
+func (r *publicHostArrayLeaseTransactionAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+func (r *publicHostArrayLeaseTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
+}
+
+type publicHostArrayIdentityLeaseAdapter struct {
+	*publicHostArrayIdentityAdapter
+	lease HostArgumentLease
+}
+
+func (r *publicHostArrayIdentityLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type publicHostArrayIdentityTransactionAdapter struct {
+	*publicHostArrayIdentityAdapter
+	transaction HostArgumentTransactionIdentity
+}
+
+func (r *publicHostArrayIdentityTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
+}
+
+type publicHostArrayIdentityLeaseTransactionAdapter struct {
+	*publicHostArrayIdentityAdapter
+	lease       HostArgumentLease
+	transaction HostArgumentTransactionIdentity
+}
+
+func (r *publicHostArrayIdentityLeaseTransactionAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+func (r *publicHostArrayIdentityLeaseTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
+}
+
+type publicHostVersionedArrayIdentityLeaseAdapter struct {
+	*publicHostVersionedArrayIdentityAdapter
+	lease HostArgumentLease
+}
+
+func (r *publicHostVersionedArrayIdentityLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type publicHostVersionedArrayIdentityTransactionAdapter struct {
+	*publicHostVersionedArrayIdentityAdapter
+	transaction HostArgumentTransactionIdentity
+}
+
+func (r *publicHostVersionedArrayIdentityTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
+}
+
+type publicHostVersionedArrayIdentityLeaseTransactionAdapter struct {
+	*publicHostVersionedArrayIdentityAdapter
+	lease       HostArgumentLease
+	transaction HostArgumentTransactionIdentity
+}
+
+func (r *publicHostVersionedArrayIdentityLeaseTransactionAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+func (r *publicHostVersionedArrayIdentityLeaseTransactionAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
 }
 
 func adaptPublicHostArrayArgumentReference(reference HostArrayArgumentReference) (runtime.ArgumentReference, error) {

@@ -13,18 +13,19 @@ import (
 )
 
 var (
-	ErrDuplicateVariable  = errors.New("VBA variable already declared")
-	ErrUnknownVariable    = errors.New("unknown VBA variable")
-	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
-	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
-	ErrEnvironmentClosing = errors.New("VBA environment teardown is already in progress")
-	ErrVariableBusy = errors.New("VBA variable is already being accessed")
+	ErrDuplicateVariable         = errors.New("VBA variable already declared")
+	ErrUnknownVariable           = errors.New("unknown VBA variable")
+	ErrConstantAssignment        = errors.New("cannot assign to VBA constant")
+	ErrInvalidAssignment         = errors.New("invalid VBA assignment kind or target")
+	ErrEnvironmentClosing        = errors.New("VBA environment teardown is already in progress")
+	ErrEnvironmentClosed         = errors.New("VBA environment is already closed")
+	ErrVariableBusy              = errors.New("VBA variable is already being accessed")
 	ErrEnvironmentCleanupPending = errors.New("VBA environment cleanup obligations remain; teardown is retryable")
-	ErrEnvironmentParentClosed = errors.New("VBA parent environment is already closed")
-	ErrEnvironmentBorrowCycle = errors.New("VBA ByRef Environment dependency would create a lifecycle cycle")
-	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
-	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
-	errAssignmentCommitted = errors.New("VBA assignment committed before cleanup error")
+	ErrEnvironmentParentClosed   = errors.New("VBA parent environment is already closed")
+	ErrEnvironmentBorrowCycle    = errors.New("VBA ByRef Environment dependency would create a lifecycle cycle")
+	ErrObjectTypeMismatch        = errors.New("VBA object type mismatch")
+	ErrUDTTypeMismatch           = errors.New("VBA user-defined type mismatch")
+	errAssignmentCommitted       = errors.New("VBA assignment committed before cleanup error")
 )
 
 var nextEnvironmentDispatchOrder atomic.Uint64
@@ -39,37 +40,39 @@ type environmentLValueCleanup struct {
 }
 
 type Environment struct {
-	dispatchOrder            uint64
-	dispatchMu               sync.RWMutex
-	lvalueCleanupMu          sync.Mutex
-	cleanupTokenMu           sync.Mutex
-	values                   map[string]*variable
-	order                    []*variable
-	parent                   *Environment
-	childrenMu               sync.Mutex
-	children                 map[*Environment]struct{}
+	dispatchOrder   uint64
+	dispatchMu      sync.RWMutex
+	lvalueCleanupMu sync.Mutex
+	cleanupTokenMu  sync.Mutex
+	values          map[string]*variable
+	order           []*variable
+	parent          *Environment
+	childrenMu      sync.Mutex
+	children        map[*Environment]struct{}
 	// borrowers are Environments that hold ByRef aliases to cells owned here.
 	// Protected by childrenMu so Close and BindReference agree on admission.
-	borrowers                map[*Environment]struct{}
+	borrowers map[*Environment]struct{}
 	// borrowedOwners records the owners this Environment must keep alive until
 	// its own teardown has completed successfully. Mutated under dispatchMu.
-	borrowedOwners           map[*Environment]struct{}
-	closeComplete            atomic.Bool
-	parentErr                error
-	closed                   bool
-	closing                  bool
-	lvalueCleanup             []environmentLValueCleanup
-	cleanupDependencies      *CleanupDependencyRegistry
+	borrowedOwners      map[*Environment]struct{}
+	closeComplete       atomic.Bool
+	closeAttemptsMu     sync.Mutex
+	closeAttempts       int
+	parentErr           error
+	closed              bool
+	closing             bool
+	lvalueCleanup       []environmentLValueCleanup
+	cleanupDependencies *CleanupDependencyRegistry
 	// contextCleanupToken travels with this Environment across failed Close retries.
 	// cleanupTokenMu protects attachment when an Environment is presented to multiple contexts.
-	contextCleanupToken      *CleanupDependencyToken
-	contextCleanupRegistry   *CleanupDependencyRegistry
-	pendingCloneCleanupMu    sync.Mutex
-	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
-	pendingCloneCleanupSet   map[*runtime.PendingObjectReferenceCleanup]struct{}
-	objectReferenceOwnerMu   sync.Mutex
-	objectReferenceOwner     *runtime.ObjectReferenceOwnerToken
-	ownerContext             *EvaluationContext
+	contextCleanupToken    *CleanupDependencyToken
+	contextCleanupRegistry *CleanupDependencyRegistry
+	pendingCloneCleanupMu  sync.Mutex
+	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
+	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
+	objectReferenceOwnerMu sync.Mutex
+	objectReferenceOwner   *runtime.ObjectReferenceOwnerToken
+	ownerContext           *EvaluationContext
 }
 
 type assignmentCommittedError struct {
@@ -135,17 +138,27 @@ type variable struct {
 	fixedStringLength             int
 	readValue                     func() (runtime.Variant, error)
 	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
-	refreshByRefValue             bool
-	referenceIdentity              any
-	ownerEnvironment               *Environment
-	temporary                      bool
-	ownsObjectReferences            bool
-	pendingObjectCleanup            []runtime.Variant
+	// withEventsTarget points at the storage cell a WithEvents field proxy
+	// forwards to. bindWithEvents resolves the proxy back to this cell so a
+	// caller that passes the published field cell cannot re-enter the same
+	// field reservation.
+	withEventsTarget     *variable
+	refreshByRefValue    bool
+	referenceIdentity    any
+	ownerEnvironment     *Environment
+	temporary            bool
+	// admittedTransaction marks a Host ByRef parameter cell created by a
+	// class-member invocation that the Context admitted before teardown began.
+	// Such a cell still has to publish its final snapshot after Close seals
+	// admission, so it keeps using the admitted-operation boundary.
+	admittedTransaction  bool
+	ownsObjectReferences bool
+	pendingObjectCleanup []runtime.Variant
 	// pendingObjectCleanupInFlight keeps detached Release batches visible to diagnostics.
 	// It is a count (rather than a slice) so nested/reentrant retries compose safely.
-	pendingObjectCleanupInFlight     int
-	pendingCloneCleanup             []*runtime.PendingObjectReferenceCleanup
-	pendingCloneCleanupSet          map[*runtime.PendingObjectReferenceCleanup]struct{}
+	pendingObjectCleanupInFlight int
+	pendingCloneCleanup          []*runtime.PendingObjectReferenceCleanup
+	pendingCloneCleanupSet       map[*runtime.PendingObjectReferenceCleanup]struct{}
 }
 
 // variableStoragePath identifies proxy cells reconstructed for the same
@@ -153,6 +166,57 @@ type variable struct {
 type variableStoragePath struct {
 	parent  any
 	segment string
+}
+
+// stagedCopy detaches the cell metadata so a caller can probe an assignment
+// without mutating or publishing to the real storage cell. The access lock and
+// the private dispatch revision counter are intentionally not carried over: the
+// staged copy is never shared, and copying a lock would both trip copylocks and
+// alias the original cell's mutual exclusion.
+func (v *variable) stagedCopy() *variable {
+	if v == nil {
+		return nil
+	}
+	return &variable{
+		name:                          v.name,
+		proxyContext:                  v.proxyContext,
+		value:                         v.value,
+		sharedDispatchRevision:        v.sharedDispatchRevision,
+		externalDispatchRevision:      v.externalDispatchRevision,
+		readDispatchSnapshot:          v.readDispatchSnapshot,
+		constant:                      v.constant,
+		declaredKind:                  v.declaredKind,
+		hasDeclaredKind:               v.hasDeclaredKind,
+		declaredVariant:               v.declaredVariant,
+		declaredObjectType:            v.declaredObjectType,
+		declaredObjectIdentity:        v.declaredObjectIdentity,
+		arrayElementObjectType:        v.arrayElementObjectType,
+		arrayElementObjectIdentity:    v.arrayElementObjectIdentity,
+		declaredUDTType:               v.declaredUDTType,
+		declaredUDTIdentity:           v.declaredUDTIdentity,
+		declaredEnumType:              v.declaredEnumType,
+		declaredEnumIdentity:          v.declaredEnumIdentity,
+		allowIdentitylessUDT:          v.allowIdentitylessUDT,
+		arrayFixed:                    v.arrayFixed,
+		arrayDeclared:                 v.arrayDeclared,
+		arrayRank:                     v.arrayRank,
+		arrayElementDefault:           v.arrayElementDefault,
+		arrayElementFixedStringLength: v.arrayElementFixedStringLength,
+		fixedStringLength:             v.fixedStringLength,
+		readValue:                     v.readValue,
+		writeValue:                    v.writeValue,
+		withEventsTarget:              v.withEventsTarget,
+		refreshByRefValue:             v.refreshByRefValue,
+		referenceIdentity:             v.referenceIdentity,
+		ownerEnvironment:              v.ownerEnvironment,
+		temporary:                     v.temporary,
+		admittedTransaction:           v.admittedTransaction,
+		ownsObjectReferences:          v.ownsObjectReferences,
+		pendingObjectCleanup:          v.pendingObjectCleanup,
+		pendingObjectCleanupInFlight:  v.pendingObjectCleanupInFlight,
+		pendingCloneCleanup:           v.pendingCloneCleanup,
+		pendingCloneCleanupSet:        v.pendingCloneCleanupSet,
+	}
 }
 
 func (v *variable) storageIdentity() any {
@@ -165,15 +229,17 @@ func (v *variable) storageIdentity() any {
 	return v
 }
 
-
 // revisionCounter selects the shared counter for proxy cells and the embedded
 // counter for ordinary Environment-owned variables.
 func (v *variable) revisionCounter() *atomic.Uint64 {
-	if v == nil { return nil }
-	if v.sharedDispatchRevision != nil { return v.sharedDispatchRevision }
+	if v == nil {
+		return nil
+	}
+	if v.sharedDispatchRevision != nil {
+		return v.sharedDispatchRevision
+	}
 	return &v.dispatchRevision
 }
-
 
 // currentDispatchRevision prefers a Host-owned revision when the proxy exposes
 // one. This makes out-of-band Host mutations visible to Automation snapshots;
@@ -191,7 +257,7 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 	}
 	defer releaseContext()
 	if v.proxyContext != nil {
-		if err := v.proxyContext.ensureOpen(); err != nil {
+		if err := v.ensureAdmittedOpen(); err != nil {
 			return 0, err
 		}
 	}
@@ -200,7 +266,6 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 	}
 	return v.revisionCounter().Load(), nil
 }
-
 
 // publishStagedAliasGroup updates every parameter cell backed by one Host
 // ByRef staging location. The assigning cell has already advanced its revision
@@ -236,7 +301,7 @@ func publishStagedAliasGroup(cells []*variable, writer *variable, value runtime.
 		}
 		releases = append(releases, releaseContext)
 		if cell.proxyContext != nil {
-			if err := cell.proxyContext.ensureOpen(); err != nil {
+			if err := cell.ensureAdmittedOpen(); err != nil {
 				return err
 			}
 		}
@@ -264,7 +329,23 @@ func (v *variable) acquireContextOperationLease() (func(), error) {
 	if v == nil || v.proxyContext == nil {
 		return func() {}, nil
 	}
+	if v.admittedTransaction {
+		return v.proxyContext.beginAdmittedOperation()
+	}
 	return v.proxyContext.beginOperation()
+}
+
+// ensureAdmittedOpen applies the Context admission rule that matches this
+// cell: an admitted Host ByRef transaction only stops at completion, while an
+// ordinary cell also stops once Close seals admission.
+func (v *variable) ensureAdmittedOpen() error {
+	if v == nil || v.proxyContext == nil {
+		return nil
+	}
+	if v.admittedTransaction {
+		return v.proxyContext.ensureOpenForAdmittedOperation()
+	}
+	return v.proxyContext.ensureOpen()
 }
 
 func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevision bool) error {
@@ -280,7 +361,7 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 	}
 	defer releaseContext()
 	if v.proxyContext != nil {
-		if err := v.proxyContext.ensureOpen(); err != nil {
+		if err := v.ensureAdmittedOpen(); err != nil {
 			return err
 		}
 	}
@@ -300,7 +381,7 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 
 // currentDispatchSnapshot reads a proxy value and its revision as one
 // lifecycle operation. Snapshot callbacks can reach Host storage directly,
- // so they must enforce the owning EvaluationContext guard just like ordinary
+// so they must enforce the owning EvaluationContext guard just like ordinary
 // variable reads do.
 func (v *variable) currentDispatchSnapshot() (runtime.Variant, uint64, error) {
 	if v == nil {
@@ -312,7 +393,7 @@ func (v *variable) currentDispatchSnapshot() (runtime.Variant, uint64, error) {
 	}
 	defer releaseContext()
 	if v.proxyContext != nil {
-		if err := v.proxyContext.ensureOpen(); err != nil {
+		if err := v.ensureAdmittedOpen(); err != nil {
 			return runtime.Variant{}, 0, err
 		}
 	}
@@ -375,7 +456,7 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 	}
 	defer v.accessMu.RUnlock()
 	if v.proxyContext != nil {
-		if err := v.proxyContext.ensureOpen(); err != nil {
+		if err := v.ensureAdmittedOpen(); err != nil {
 			return runtime.Variant{}, err
 		}
 	}
@@ -384,7 +465,13 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		value = value.Clone()
+		// A proxy read may produce an independently owned graph (a class
+		// Property Get retains its result before returning). Cloning it would
+		// discard that ownership without releasing it, so only borrowed reads
+		// are detached from their storage.
+		if !runtime.HasOwnedObjectReferences(value) {
+			value = value.Clone()
+		}
 		if v.declaredEnumType != "" && value.Kind() == runtime.LongKind {
 			annotated, err := value.WithEnumType(v.declaredEnumType, v.declaredEnumIdentity)
 			if err != nil {
@@ -403,6 +490,24 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 		value = annotated
 	}
 	return value, nil
+}
+
+// currentOwnedValue returns a snapshot whose contained Automation references
+// are owned by the caller: every nested reference is AddRef'd and must be
+// matched by CloseOwnedObjectReferences. currentValue alone yields a borrowed
+// graph, so a transaction that stages a whole replacement array must read
+// through this form to keep the snapshots it defers release on balanced.
+func (v *variable) currentOwnedValue() (runtime.Variant, error) {
+	value, err := v.currentValue()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	owned, err := cloneEnvironmentOwnedObjectReferences(v.ownerEnvironment, value)
+	if err != nil {
+		v.retainPendingCloneCleanup(err)
+		return runtime.Variant{}, err
+	}
+	return owned, nil
 }
 
 // prepareAssignment performs the deterministic, side-effect-free portion of
@@ -488,6 +593,18 @@ func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentK
 }
 
 func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
+	return v.assignValueWithOwnerLease(value, kind, true)
+}
+
+// assignValueUnderDispatchWriteLease commits a value for a caller that already
+// holds this cell's Environment lifecycle exclusion through a dispatch write
+// lease. The lease is the owner guard, so acquiring the nested owner read lease
+// here would deadlock: sync.RWMutex is not reentrant.
+func (v *variable) assignValueUnderDispatchWriteLease(value runtime.Variant, kind ast.AssignmentKind) error {
+	return v.assignValueWithOwnerLease(value, kind, false)
+}
+
+func (v *variable) assignValueWithOwnerLease(value runtime.Variant, kind ast.AssignmentKind, acquireOwner bool) error {
 	if v == nil {
 		return ErrUnknownVariable
 	}
@@ -496,17 +613,19 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		return err
 	}
 	defer releaseContext()
-	releaseOwner, err := v.acquireOwnerLease()
-	if err != nil {
-		return err
+	if acquireOwner {
+		releaseOwner, err := v.acquireOwnerLease()
+		if err != nil {
+			return err
+		}
+		defer releaseOwner()
 	}
-	defer releaseOwner()
 	if !v.accessMu.TryLock() {
 		return ErrVariableBusy
 	}
 	defer v.accessMu.Unlock()
 	if v.proxyContext != nil {
-		if err := v.proxyContext.ensureOpen(); err != nil {
+		if err := v.ensureAdmittedOpen(); err != nil {
 			return err
 		}
 	}
@@ -536,7 +655,12 @@ func (v *variable) replaceOwnedValue(value runtime.Variant) error {
 	previous := v.value
 	hadPrevious := v.ownsObjectReferences
 	v.value = next
-	v.ownsObjectReferences = true
+	// The flag is the cell's cleanup obligation, not a record of having been
+	// assigned: Environment.Close and temporary argument cleanup both release
+	// and then empty any cell that claims ownership. Scalar payloads have
+	// nothing to release, so claiming ownership of them would discard the
+	// stored value.
+	v.ownsObjectReferences = runtime.HasOwnedObjectReferences(next)
 	if hadPrevious {
 		if err := runtime.CloseOwnedObjectReferences(previous); err != nil {
 			v.pendingObjectCleanup = append(v.pendingObjectCleanup, previous)
@@ -556,7 +680,9 @@ func (v *variable) hasPendingCleanupObligations() bool {
 }
 
 func (v *variable) retainPendingCloneCleanup(err error) {
-	if v == nil || err == nil { return }
+	if v == nil || err == nil {
+		return
+	}
 	var pending *runtime.PendingObjectReferenceCleanup
 	if errors.As(err, &pending) && pending != nil {
 		// An error can be propagated after another cleanup owner has already
@@ -682,6 +808,14 @@ func validateObjectTypeIdentity(value runtime.Variant, expectedType, expectedIde
 				return nil
 			}
 		}
+	}
+	// A concrete Class that implements the declared interface satisfies the
+	// interface's declaration identity: the slot asks for that contract, not
+	// for an instance whose own class is the contract.
+	if membership, supported := object.(interface {
+		ImplementsVBATypeIdentity(string) bool
+	}); supported && membership.ImplementsVBATypeIdentity(expectedIdentity) {
+		return nil
 	}
 	typed, ok := object.(interface{ VBATypeIdentity() string })
 	if !ok {
@@ -988,19 +1122,18 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		return fmt.Errorf("retain initial object references for variable %s: %w", name, err)
 	}
 	cell := &variable{
-		name: name,
-		value: ownedValue,
-		constant: constant,
-		declaredKind: kind,
-		hasDeclaredKind: typed,
-		ownerEnvironment: e,
+		name:                 name,
+		value:                ownedValue,
+		constant:             constant,
+		declaredKind:         kind,
+		hasDeclaredKind:      typed,
+		ownerEnvironment:     e,
 		ownsObjectReferences: true,
 	}
 	e.values[key] = cell
 	e.order = append(e.order, cell)
 	return nil
 }
-
 
 // objectReferenceOwnerToken is the receiving-owner identity for object
 // references stored in this Environment. It is created lazily so rejected or
@@ -1022,10 +1155,34 @@ func (e *Environment) objectReferenceOwnerToken() *runtime.ObjectReferenceOwnerT
 }
 
 func cloneEnvironmentOwnedObjectReferences(owner *Environment, value runtime.Variant) (runtime.Variant, error) {
+	return cloneEnvironmentOwnedObjectReferencesGuarded(owner, value)
+}
+
+// cloneEnvironmentOwnedObjectReferencesGuarded converts a Host clone-hook
+// panic into an error so the Environment can retain the partial-clone rollback
+// obligation. Without this the panic escapes Declare/Assign and the caller has
+// no way to observe the retryable cleanup the runtime already recorded.
+func cloneEnvironmentOwnedObjectReferencesGuarded(owner *Environment, value runtime.Variant) (cloned runtime.Variant, err error) {
+	completed := false
+	defer func() {
+		if completed {
+			return
+		}
+		recovered := recover()
+		cloned = runtime.Variant{}
+		if cause, ok := recovered.(error); ok {
+			err = cause
+			return
+		}
+		err = interpreterCallbackPanic("COM object AddRef panicked", recovered)
+	}()
 	if owner == nil {
-		return runtime.CloneOwnedObjectReferences(value)
+		cloned, err = runtime.CloneOwnedObjectReferences(value)
+	} else {
+		cloned, err = runtime.CloneOwnedObjectReferencesFor(value, owner.objectReferenceOwnerToken())
 	}
-	return runtime.CloneOwnedObjectReferencesFor(value, owner.objectReferenceOwnerToken())
+	completed = true
+	return cloned, err
 }
 
 // retainPendingCloneCleanup transfers a failed clone transaction's retry handle
@@ -1223,7 +1380,6 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 	return item.assignValue(value, kind)
 }
 
-
 // GetOwned returns an independently owned copy of a variable's COM object
 // references. The caller must release it with runtime.CloseOwnedObjectReferences.
 // Get remains a borrowed read whose object references are valid while the
@@ -1308,6 +1464,78 @@ func (e *Environment) cloneCleanupStatus() (handles, pendingReferences, retrying
 		}
 	}
 	return
+}
+
+// CloseOwnedSubtree releases this scope together with every descendant scope.
+//
+// A parent refuses to become complete while a child is still retryable, and no
+// other code path revisits that child, so a procedure frame whose Release
+// callback failed once would stay attached forever. Pending teardown uses this
+// entry point so a later attempt can drain the whole tree.
+//
+// The first attempt on a scope does not pre-drain: a Release failure raised by
+// this pass must be reported to the caller, who retains the instance and
+// retries. Draining descendants inside the same pass would let a later
+// transient success mask the failure the caller still has to observe.
+func (e *Environment) CloseOwnedSubtree() error {
+	if e == nil {
+		return nil
+	}
+	if e.closeComplete.Load() {
+		return nil
+	}
+	if !e.beginSubtreeAttempt() {
+		return e.Close()
+	}
+	if err := e.retryIncompleteChildScopes(); err != nil {
+		return err
+	}
+	return e.Close()
+}
+
+// beginSubtreeAttempt reports whether this is a retry, i.e. an earlier pending
+// teardown already visited this scope and left work behind.
+func (e *Environment) beginSubtreeAttempt() bool {
+	e.closeAttemptsMu.Lock()
+	defer e.closeAttemptsMu.Unlock()
+	previous := e.closeAttempts
+	e.closeAttempts++
+	return previous > 0
+}
+
+// retryIncompleteChildScopes visits unfinished descendants deepest first. Each
+// scope gates its Close on its own children, so the descend-before-close order
+// is required for a nested failure to become retryable in a single pass.
+//
+// The first reported failure stops the walk. Continuing would let a later,
+// successful Release mask the failure that the caller must still observe, and
+// would complete a teardown pass whose transaction has already been rolled
+// back. The remaining descendants stay attached for the next retry.
+func (e *Environment) retryIncompleteChildScopes() error {
+	if e == nil {
+		return nil
+	}
+	e.childrenMu.Lock()
+	children := make([]*Environment, 0, len(e.children))
+	for child := range e.children {
+		if child == nil || child.closeComplete.Load() {
+			continue
+		}
+		children = append(children, child)
+	}
+	e.childrenMu.Unlock()
+	sort.Slice(children, func(i, j int) bool {
+		return children[i].dispatchOrder < children[j].dispatchOrder
+	})
+	for _, child := range children {
+		if err := child.retryIncompleteChildScopes(); err != nil {
+			return err
+		}
+		if err := child.Close(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Close releases COM references owned by variables declared in this scope.
@@ -1528,6 +1756,11 @@ func (e *Environment) Close() error {
 	if _, active := ownerToken.Status(); active > 0 {
 		result = errors.Join(result, fmt.Errorf("%w: %d owner-aware object references remain", ErrEnvironmentCleanupPending, active))
 	}
+	if result != nil {
+		// Every retained obligation makes this Environment's teardown retryable,
+		// so the caller must always be able to classify the pass as pending.
+		result = errors.Join(result, ErrEnvironmentCleanupPending)
+	}
 	if result == nil {
 		e.closeComplete.Store(true)
 		// A successful borrower teardown releases every owner dependency.
@@ -1650,7 +1883,7 @@ func (e *Environment) retainLValueSnapshotsUnderDispatchLease(values []runtime.V
 	}
 	for i, value := range values {
 		e.lvalueCleanup = append(e.lvalueCleanup, environmentLValueCleanup{
-			value: value,
+			value:    value,
 			token:    tokens[i],
 			hasValue: true,
 		})
@@ -1735,19 +1968,26 @@ func normalizeFixedLengthStringArray(value runtime.Variant, length int) (runtime
 	return result, nil
 }
 
-
 // environmentBorrowPathExists reports whether start already borrows from target.
 // The caller must hold environmentBorrowGraphMu; all graph mutations use it.
 func environmentBorrowPathExists(start, target *Environment) bool {
 	visited := make(map[*Environment]struct{})
 	var visit func(*Environment) bool
 	visit = func(current *Environment) bool {
-		if current == nil { return false }
-		if current == target { return true }
-		if _, ok := visited[current]; ok { return false }
+		if current == nil {
+			return false
+		}
+		if current == target {
+			return true
+		}
+		if _, ok := visited[current]; ok {
+			return false
+		}
 		visited[current] = struct{}{}
 		for owner := range current.borrowedOwners {
-			if visit(owner) { return true }
+			if visit(owner) {
+				return true
+			}
 		}
 		return false
 	}

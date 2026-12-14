@@ -102,7 +102,7 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 		t.Fatalf("caller object identity after panic = %T (%v), want original sentinel %T",
 			actualObject, actualObjectErr, sentinelObject)
 	}
-	if ctx.Variables != previousVariables || ctx.procedures != previousProcedures ||
+	if ctx.Variables != previousVariables || len(ctx.procedures) != len(previousProcedures) ||
 		ctx.Options != previousOptions || ctx.currentModule != previousModule ||
 		ctx.currentObject.Kind() != previousObject.Kind() ||
 		ctx.currentStaticLocals != previousStaticLocals ||

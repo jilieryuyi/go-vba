@@ -38,7 +38,7 @@ func TestRecursiveErrClearDoesNotDisableParentErrorHandler(t *testing.T) {
 	for name, initial := range map[string]runtime.Variant{
 		"handledCount": runtime.Long(0),
 		"lastNumber": runtime.Long(0),
-		"observedErr": runtime.Long(-1),
+		"observedErr": runtime.Long(int32(-1)),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatalf("declare %s: %v", name, err)

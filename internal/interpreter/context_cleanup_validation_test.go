@@ -24,7 +24,7 @@ func TestValidateCleanupAcceptsEmptyAndConsistentContext(t *testing.T) {
 func TestValidateCleanupReportsQueueTokenMisplacementAndDuplicate(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	entry := ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, func() error { return nil })
-	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, entry)
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, trackedCleanupObligation{cleanup: func() error { return nil }, token: entry.token})
 	// Simulate a bookkeeping defect: the same token is attached to two queues.
 	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{
 		token: entry.token,

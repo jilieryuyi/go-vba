@@ -1,15 +1,15 @@
 package interpreter
 
 import (
-	"errors"
-	"fmt"
-	"strings"
-	"testing"
-	"time"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+"errors"
+"fmt"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"reflect"
+"strings"
+"testing"
+"time"
 )
 
 func TestClassModuleNewAndPropertyGetLet(t *testing.T) {
@@ -1953,7 +1953,7 @@ func TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity(t *tes
 			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
 				{Name: "Inner", Type: innerType},
 			}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "records", Type: outerType, IsArray: true},
 				{Name: "result", Type: &ast.TypeReference{Name: "Variant"}},
 			}},
@@ -2289,8 +2289,8 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 				Kind: ast.SubProcedure,
 				Name: "MutateWithOptional",
 				Parameters: []*ast.Parameter{
-					{Name: "middle", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, Optional: true},
 					{Name: "last", Type: longType, Passing: ast.ByRef},
+					{Name: "middle", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByRef, Optional: true},
 				},
 				Body: parseStatementsForContext("last = last + 1"),
 			},
@@ -2298,8 +2298,8 @@ func newHostByRefAliasTestInstance(t *testing.T) *classInstance {
 				Kind: ast.SubProcedure,
 				Name: "MutateWithDefaultOptional",
 				Parameters: []*ast.Parameter{
-					{Name: "middle", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("5")},
 					{Name: "last", Type: longType, Passing: ast.ByRef},
+					{Name: "middle", Type: longType, Passing: ast.ByRef, Optional: true, Default: parseExpressionForContext("5")},
 				},
 				Body: parseStatementsForContext("last = last + middle"),
 			},
@@ -2345,8 +2345,8 @@ func TestHostByRefArgumentsWithSameIdentityShareStagedStorage(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "caller-cell-1", value: runtime.Long(10)}
 	result, updated, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
-		{Name: "second", Value: runtime.Long(-2), Reference: reference},
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2375,8 +2375,8 @@ func TestHostByRefArgumentsWithoutIdentityRemainIndependent(t *testing.T) {
 	first := &independentTestArgumentReference{value: runtime.Long(10)}
 	second := &independentTestArgumentReference{value: runtime.Long(20)}
 	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(-1), Reference: first},
-		{Name: "second", Value: runtime.Long(-2), Reference: second},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: first},
+		{Name: "second", Value: runtime.Long(int32(-2)), Reference: second},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2393,7 +2393,7 @@ func TestHostByRefAliasDoesNotCaptureByValParameter(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "caller-cell-mixed", value: runtime.Long(10)}
 	_, _, err := instance.InvokeMemberWithNamedArguments("MutateMixed", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 		{Name: "second", Value: runtime.Long(10), Reference: reference},
 	})
 	if err != nil {
@@ -2470,8 +2470,8 @@ func TestHostPropertyGetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
 	instance := newHostByRefAliasPropertyInstance(t)
 	reference := &identityTestArgumentReference{identity: "property-get-index", value: runtime.Long(10)}
 	value, updated, err := instance.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
-		{Name: "second", Value: runtime.Long(-2), Reference: reference},
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2497,8 +2497,8 @@ func TestHostPropertyLetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
 	reference := &identityTestArgumentReference{identity: "property-let-index", value: runtime.Long(10)}
 	updated, err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
 		{Name: "value", Value: runtime.Long(99)},
-		{Name: "second", Value: runtime.Long(-2), Reference: reference},
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 	}, ast.LetAssignment)
 	if err != nil {
 		t.Fatal(err)
@@ -2523,8 +2523,8 @@ func TestHostPropertySetByRefIndexArgumentsPreserveAliasIdentity(t *testing.T) {
 	reference := &identityTestArgumentReference{identity: "property-set-index", value: runtime.Long(10)}
 	updated, err := instance.AssignPropertyWithNamedArguments("ObjectItem", []HostCallArgument{
 		{Name: "value", Value: runtime.ObjectValue(&struct{}{})},
-		{Name: "second", Value: runtime.Long(-2), Reference: reference},
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 	}, ast.SetAssignment)
 	if err != nil {
 		t.Fatal(err)
@@ -2607,7 +2607,7 @@ func TestHostByRefAliasWithOmittedOptionalParameter(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "optional-skipped", value: runtime.Long(30)}
 	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithOptional", []HostCallArgument{
-		{Name: "last", Value: runtime.Long(-1), Reference: reference},
+		{Name: "last", Value: runtime.Long(int32(-1)), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2630,7 +2630,7 @@ func TestHostByRefAliasWithParamArrayExtras(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "paramarray-first", value: runtime.Long(40)}
 	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithParamArray", []HostCallArgument{
-		{Name: "", Value: runtime.Long(-1), Reference: reference},
+		{Name: "", Value: runtime.Long(int32(-1)), Reference: reference},
 		{Name: "", Value: runtime.String("extra-1")},
 		{Name: "", Value: runtime.Long(7)},
 	})
@@ -2658,7 +2658,7 @@ func TestHostByRefAliasWithExplicitMissingOptionalDoesNotTouchReference(t *testi
 	lastReference := &identityTestArgumentReference{identity: "after-explicit-missing", value: runtime.Long(50)}
 	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithOptional", []HostCallArgument{
 		{Name: "middle", Value: runtime.Missing(), Reference: missingReference},
-		{Name: "last", Value: runtime.Long(-1), Reference: lastReference},
+		{Name: "last", Value: runtime.Long(int32(-1)), Reference: lastReference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2688,7 +2688,7 @@ func TestHostByRefAliasWithEmptyParamArray(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "paramarray-empty-first", value: runtime.Long(60)}
 	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithParamArray", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2708,7 +2708,7 @@ func TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences(t *testing.
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "paramarray-named-first", value: runtime.Long(70)}
 	_, _, err := instance.InvokeMemberWithNamedArguments("MutateWithParamArray", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(-1), Reference: reference},
+		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
 		{Name: "rest", Value: runtime.Array([]runtime.Variant{runtime.Long(1)})},
 	})
 	if err == nil || !strings.Contains(err.Error(), "unknown named argument rest") {
@@ -2727,7 +2727,7 @@ func TestHostOptionalDefaultForByRefParameterIsLocalAndDoesNotRequireHostReferen
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "default-optional-last", value: runtime.Long(80)}
 	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithDefaultOptional", []HostCallArgument{
-		{Name: "last", Value: runtime.Long(-1), Reference: reference},
+		{Name: "last", Value: runtime.Long(int32(-1)), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -2762,8 +2762,8 @@ func TestHostByRefAliasRejectsIncompatibleDeclaredTypesBeforeReading(t *testing.
 			instance := newHostByRefAliasTestInstance(t)
 			reference := &identityTestArgumentReference{identity: "incompatible-type-alias", value: runtime.Long(90)}
 			_, _, err := instance.InvokeMemberWithNamedArguments(tc.procedure, []HostCallArgument{
-				{Name: "first", Value: runtime.Long(-1), Reference: reference},
-				{Name: "second", Value: runtime.Long(-2), Reference: reference},
+				{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+				{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
 			})
 			if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
 				t.Fatalf("aliased ByRef type error = %v, want incompatible declaration error", err)
@@ -3201,9 +3201,9 @@ func TestClassPropertyGetAndLetRestoreCallerErrorHandlerFrame(t *testing.T) {
 	if got, _ := value.Int64(); got != 41 {
 		t.Fatalf("observed property value = %v, want 41", value)
 	}
-	if ctx.errorLabel != "CallerFailed" || ctx.resumeNext || ctx.handlerActive {
+	if ctx.resumeState.errorLabel != "CallerFailed" || ctx.resumeState.resumeNext || ctx.resumeState.handlerActive {
 		t.Fatalf("caller handler frame was not restored: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
-			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
+			ctx.resumeState.errorLabel, ctx.resumeState.resumeNext, ctx.resumeState.handlerActive)
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("accessor execution leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
@@ -3273,9 +3273,9 @@ func TestClassPropertySetRestoresCallerHandlerAndObjectReference(t *testing.T) {
 	if _, ok := object.(*testHostObject); !ok {
 		t.Fatalf("Property Set stored object type %T, want *testHostObject", object)
 	}
-	if ctx.errorLabel != "CallerFailed" || ctx.resumeNext || ctx.handlerActive {
+	if ctx.resumeState.errorLabel != "CallerFailed" || ctx.resumeState.resumeNext || ctx.resumeState.handlerActive {
 		t.Fatalf("caller handler frame was not restored: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
-			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
+			ctx.resumeState.errorLabel, ctx.resumeState.resumeNext, ctx.resumeState.handlerActive)
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("Property Set leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
@@ -3318,12 +3318,19 @@ func TestClassInstanceStaticLocalsAreIsolatedPerInstance(t *testing.T) {
 	if err := ctx.DeclareVariable("first", first); err != nil { t.Fatal(err) }
 	if err := ctx.DeclareVariable("second", second); err != nil { t.Fatal(err) }
 
-	for _, call := range []struct{ expression string; want int64 }{
+	for _, call := range []struct {
+		expression string
+		want       int64
+	}{
 		{"first.NextValue()", 1},
 		{"first.NextValue()", 2},
 		{"second.NextValue()", 1},
-		{"first.RecursiveValue(2)", 33},
-		{"second.RecursiveValue(1)", 12},
+		// A Static local is shared by every invocation of its procedure, so
+		// the recursion leaves counter == 3 and each unwinding frame reads
+		// that final value: 3, then 3+30, then 33+30.
+		{"first.RecursiveValue(2)", 63},
+		// The second instance owns an independent counter: 2, then 2+20.
+		{"second.RecursiveValue(1)", 22},
 		{"first.NextValue()", 3},
 		{"second.NextValue()", 2},
 	} {
@@ -4302,7 +4309,8 @@ type blockingHostArgumentReference struct {
 
 func (r *blockingHostArgumentReference) Read() (runtime.Variant, error) {
 	r.reads++
-	if r.reads == 1 {
+	// The write-back variant of this helper deliberately omits the read gate.
+	if r.entered != nil && r.reads == 1 {
 		close(r.entered)
 		<-r.resume
 	}
@@ -4338,8 +4346,8 @@ func TestPropertyGetByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *tes
 	readDone := make(chan readResult, 1)
 	go func() {
 		value, _, err := instance.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
-			{Name: "first", Value: runtime.Long(-1), Reference: reference},
-			{Name: "second", Value: runtime.Long(-2), Reference: reference},
+			{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+			{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
 		})
 		readDone <- readResult{value: value, err: err}
 	}()
@@ -4426,8 +4434,8 @@ func TestPropertySetterByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *
 			go func() {
 				_, err := instance.AssignPropertyWithNamedArguments(test.member, []HostCallArgument{
 					{Name: "value", Value: test.value},
-					{Name: "first", Value: runtime.Long(-1), Reference: reference},
-					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+					{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+					{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
 				}, test.kind)
 				assignDone <- err
 			}()
@@ -4500,8 +4508,8 @@ func TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease(t *test
 			name: "Property Get",
 			run: func(instance *classInstance, reference *blockingHostArgumentReference) error {
 				_, _, err := instance.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
-					{Name: "first", Value: runtime.Long(-1), Reference: reference},
-					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+					{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+					{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
 				})
 				return err
 			},
@@ -4511,8 +4519,8 @@ func TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease(t *test
 			run: func(instance *classInstance, reference *blockingHostArgumentReference) error {
 				_, err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
 					{Name: "value", Value: runtime.Long(99)},
-					{Name: "first", Value: runtime.Long(-1), Reference: reference},
-					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+					{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+					{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
 				}, ast.LetAssignment)
 				return err
 			},
@@ -4522,8 +4530,8 @@ func TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease(t *test
 			run: func(instance *classInstance, reference *blockingHostArgumentReference) error {
 				_, err := instance.AssignPropertyWithNamedArguments("ObjectItem", []HostCallArgument{
 					{Name: "value", Value: runtime.ObjectValue(&struct{}{})},
-					{Name: "first", Value: runtime.Long(-1), Reference: reference},
-					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+					{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+					{Name: "second", Value: runtime.Long(int32(-2)), Reference: reference},
 				}, ast.SetAssignment)
 				return err
 			},

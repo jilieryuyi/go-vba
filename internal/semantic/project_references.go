@@ -108,7 +108,6 @@ func buildProjectReferenceResolver(owner *project.Project, nestedResolvers map[s
 	return resolver, nil
 }
 
-
 // finalizeProjectReferenceGraph wires imports only after every project view
 // and resolver has been created. This two-phase construction is required for
 // cycles: every project sees complete snapshots for all of its direct edges.
@@ -136,7 +135,9 @@ func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
 	for _, identity := range identities {
 		resolver := root.nestedResolvers[identity]
 		view := root.nestedViews[identity]
-		if resolver == nil || view == nil || view.scopes == nil { continue }
+		if resolver == nil || view == nil || view.scopes == nil {
+			continue
+		}
 		registry, err := buildTypeRegistry(view.scopes, resolver)
 		if err != nil {
 			return fmt.Errorf("project %q type registry: %w", resolver.owner.Name, err)
@@ -161,6 +162,10 @@ func attachProjectReferenceImports(model *project.Project, scopes *ProjectScopes
 		_ = parent.Declare(projectReferenceAliasSymbol(reference.Name))
 	}
 	imports := resolver.importScope(parent)
+	if scopes.ProjectMembers != nil {
+		scopes.ProjectMembers.Parent = parent
+		imports.Parent = scopes.ProjectMembers
+	}
 	for _, module := range model.Modules {
 		if module == nil {
 			continue
@@ -205,10 +210,13 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 	}
 	moduleKey := normalizeName(moduleName)
 	if !view.Modules[moduleKey] {
-		// A VB Class Module is itself a public type when explicitly exposed.
-		// It is not a standard module and must not be treated as an exported
-		// container for flattened members, but its own type symbol remains
-		// addressable through the qualified type resolver.
+		// A VB Class Module and a referenced project's type declared directly
+		// in the shorthand Alias.Type form are both addressed by a name that is
+		// not a standard module. Prefer an exact type match, then fall back to
+		// an exposed class module named after the terminal segment.
+		if symbol := unqualifiedExportedType(view, memberName); symbol != nil {
+			return symbol, nil
+		}
 		matches := view.Lookup(memberName)
 		var classType *Symbol
 		for _, candidate := range matches {
@@ -243,7 +251,6 @@ func (r *ProjectReferenceResolver) ResolveQualified(alias, moduleName, memberNam
 	}
 	return found, nil
 }
-
 
 // ResolveQualifiedClassMember resolves a Public instance member on an
 // explicitly exposed class in a referenced project. The lookup is performed
@@ -295,7 +302,6 @@ func (r *ProjectReferenceResolver) ResolveQualifiedClassMember(alias, className,
 	}
 	return found, nil
 }
-
 
 // ResolveClassInstanceMemberForType binds member lookup to a previously
 // resolved receiver type. It verifies that the receiver's declaration identity
@@ -385,7 +391,6 @@ func (r *ProjectReferenceResolver) ReferencedProject(alias string) (*project.Pro
 	return view.project, nil
 }
 
- 
 // ReferencedProjectPath walks a loaded multi-hop alias path and returns the
 // terminal project. It uses the resolver's immutable nested snapshots and
 // rejects repeated project identities rather than looping through cycles.
@@ -552,6 +557,33 @@ func (r *ProjectReferenceResolver) importScope(parent *Scope) *Scope {
 	return imports
 }
 
+// unqualifiedExportedType returns the single exported declared type with the
+// requested name. It backs the Alias.Type shorthand, where the alias names a
+// project and the terminal segment names a type declared in any of its
+// standard modules. It returns nil when no single type matches, leaving the
+// caller to report the failure.
+func unqualifiedExportedType(view *ProjectExportView, name string) *Symbol {
+	if view == nil {
+		return nil
+	}
+	var found *Symbol
+	for _, symbol := range view.Lookup(name) {
+		if symbol == nil || normalizeName(symbol.Name) != normalizeName(name) {
+			continue
+		}
+		switch symbol.Kind {
+		case EnumSymbol, UserTypeSymbol, ClassSymbol:
+		default:
+			continue
+		}
+		if found != nil {
+			return nil
+		}
+		found = symbol
+	}
+	return found
+}
+
 // projectReferenceAliasSymbol registers an alias so Option Explicit does
 // not misclassify a known (including currently unloaded) reference as unknown.
 func projectReferenceAliasSymbol(alias string) *Symbol {
@@ -575,4 +607,3 @@ func (r *ProjectReferenceResolver) ResolveQualifiedTypeReference(reference *ast.
 	}
 	return r.ResolveQualifiedTypePath(reference.ProjectAliases, moduleName, reference.Name)
 }
-

@@ -59,7 +59,17 @@ func TestValidateWithDependencyGraphRejectsWrongRootAndMissingDependency(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Corrupt the graph by dropping the dependency entirely: a library that
+	// is absent from the snapshot cannot satisfy the root's reference.
 	delete(emptyGraph.Libraries, dependency.Key())
+	kept := emptyGraph.Order[:0]
+	for _, identity := range emptyGraph.Order {
+		if identity.Key() == dependency.Key() {
+			continue
+		}
+		kept = append(kept, identity)
+	}
+	emptyGraph.Order = kept
 	if err := root.ValidateWithDependencyGraph(context.Background(), emptyGraph); err == nil ||
 		!strings.Contains(err.Error(), "missing dependency") {
 		t.Fatalf("missing-dependency error = %v", err)

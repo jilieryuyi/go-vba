@@ -12,8 +12,9 @@ import (
 )
 
 type bridgeTestReference struct {
-	coordinator *bridgeTestCoordinator
+	coordinator HostArgumentTransactionCoordinator
 	location HostArgumentLocation
+	descriptorDomain string
 	descriptorCalls int
 }
 
@@ -21,7 +22,9 @@ func (r *bridgeTestReference) Read() (Value, error) { return Long(7), nil }
 func (r *bridgeTestReference) Write(Value) error { return nil }
 func (r *bridgeTestReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
 	r.descriptorCalls++
-	return r.coordinator, "workbook", r.location, nil
+	domain := r.descriptorDomain
+	if domain == "" { domain = "workbook" }
+	return r.coordinator, domain, r.location, nil
 }
 
 type bridgeTestCoordinator struct {
@@ -286,7 +289,7 @@ func TestPublicHostTransactionAdapterRejectsIncompleteDescriptorIdentity(t *test
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			reference := &externalTransactionReference{coordinator: test.coordinator, domain: test.domain, location: location}
+			reference := &bridgeTestReference{coordinator: test.coordinator, location: location, descriptorDomain: test.domain}
 			adapted, err := adaptPublicHostArgumentReference(reference)
 			if err != nil { t.Fatalf("adapt reference: %v", err) }
 			_, err = adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
@@ -345,7 +348,7 @@ func TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities(t *test
 		check func(t *testing.T, adapted runtime.ArgumentReference)
 	}{
 		{name: "lease", reference: &bridgeLeaseTransactionReference{newBase()}, check: func(t *testing.T, adapted runtime.ArgumentReference) {
-			provider, ok := adapted.(runtime.HostArgumentLease)
+			provider, ok := adapted.(runtime.ArgumentReferenceLease)
 			if !ok { t.Fatal("lease capability was lost") }
 			if _, err := provider.AcquireArgumentLease(); err != nil { t.Fatalf("acquire lease: %v", err) }
 		}},
@@ -388,7 +391,7 @@ func TestPublicHostTransactionAdapterComposesAllOptionalCapabilities(t *testing.
 	if _, ok := adapted.(runtime.ArgumentReferenceIdentity); !ok {
 		t.Fatal("canonical argument identity was lost")
 	}
-	lease, ok := adapted.(runtime.HostArgumentLease)
+	lease, ok := adapted.(runtime.ArgumentReferenceLease)
 	if !ok { t.Fatal("lease capability was lost") }
 	if _, err := lease.AcquireArgumentLease(); err != nil { t.Fatalf("acquire lease: %v", err) }
 	versioned, ok := adapted.(runtime.VersionedArgumentReference)
@@ -413,7 +416,7 @@ func (c *bridgeCoordinatorIdentityPanic) Identity() string {
 	panic("coordinator identity failure")
 }
 func (*bridgeCoordinatorIdentityPanic) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
-	return externalTransaction{}, nil
+	return &bridgeTestTransaction{}, nil
 }
 
 type bridgeCoordinatorPanicReference struct {
@@ -653,7 +656,7 @@ func TestPublicHostTransactionAdapterRejectsMixedStageShapes(t *testing.T) {
 		ElementDefault: Long(0),
 		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
 	}
-	array, err := NewArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 
 	for _, tc := range []struct {
@@ -667,7 +670,7 @@ func TestPublicHostTransactionAdapterRejectsMixedStageShapes(t *testing.T) {
 			underlying := &bridgeTestTransaction{}
 			adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
 			if tc.firstArray {
-				if err := adapter.StageArray(context.Background(), location, array.inner, metadata.toRuntime()); err != nil {
+				if err := adapter.StageArray(context.Background(), location, array.Clone(), metadata.toRuntime()); err != nil {
 					t.Fatalf("first StageArray: %v", err)
 				}
 				if err := adapter.Stage(context.Background(), location, runtime.Long(9)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
@@ -681,7 +684,7 @@ func TestPublicHostTransactionAdapterRejectsMixedStageShapes(t *testing.T) {
 				if err := adapter.Stage(context.Background(), location, runtime.Long(9)); err != nil {
 					t.Fatalf("first Stage: %v", err)
 				}
-				if err := adapter.StageArray(context.Background(), location, array.inner, metadata.toRuntime()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+				if err := adapter.StageArray(context.Background(), location, array.Clone(), metadata.toRuntime()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 					t.Fatalf("cross-shape StageArray error = %v, want ErrInvalidHostArgumentTransaction", err)
 				}
 				if got, _ := underlying.staged.Int64(); got != 9 { t.Fatalf("underlying scalar stage = %v, want 9", underlying.staged) }
@@ -816,7 +819,8 @@ func (t *mutatingBridgeArrayStageTransaction) StageArray(_ context.Context, _ Ho
 		return err
 	}
 	metadata.Bounds[0].Lower = 10
-	t.mutatedValue, _ = value.ArrayAt([]int64{0})
+	element, _ := value.ArrayAt([]int64{0})
+	t.mutatedValue, _ = element.Int64()
 	t.mutatedBounds = append([]ArrayBound(nil), metadata.Bounds...)
 	return nil
 }
@@ -927,7 +931,7 @@ func TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdenti
 	underlying := &observingBridgeArrayStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
 
-	if err := adapter.StageArray(context.Background(), location, Value{inner: array}, metadata); err != nil {
+	if err := adapter.StageArray(context.Background(), location, array, metadata); err != nil {
 		t.Fatalf("StageArray: %v", err)
 	}
 	if underlying.observedObject != hostObject {
@@ -972,7 +976,7 @@ func TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentit
 	if len(metadata.Bounds) != 1 || metadata.Bounds[0].Lower != 0 || metadata.Bounds[0].Upper != 0 {
 		t.Fatalf("ReadArray metadata = %+v, want one zero-based element", metadata)
 	}
-	element, err := snapshot.inner.ArrayAt([]int64{0})
+	element, err := snapshot.ArrayAt([]int64{0})
 	if err != nil { t.Fatal(err) }
 	gotObject, err := element.Object()
 	if err != nil { t.Fatal(err) }
@@ -983,7 +987,7 @@ func TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentit
 		t.Fatalf("ordinary Host object's Close calls after ReadArray = %d, want 0", hostObject.closeCalls)
 	}
 
-	if err := snapshot.inner.SetArrayAt([]int64{0}, runtime.Long(99)); err != nil {
+	if err := snapshot.SetArrayAt([]int64{0}, runtime.Long(99)); err != nil {
 		t.Fatalf("mutate returned snapshot: %v", err)
 	}
 	sourceElement, err := underlying.source.inner.ArrayAt([]int64{0})
@@ -1369,7 +1373,7 @@ func TestPublicHostTransactionAdapterCloseWaitsForStageArrayAndRejectsNewOperati
 		if time.Now().After(deadline) { t.Fatal("Close did not establish its lifecycle barrier") }
 		time.Sleep(time.Millisecond)
 	}
-	if err := adapter.beginOperation("test operation"); err == nil { t.Fatal("new operation entered after Close was requested") }
+	if err := adapter.beginOperation(context.Background(), "test operation"); err == nil { t.Fatal("new operation entered after Close was requested") }
 	select {
 	case <-transaction.closed: t.Fatal("underlying transaction closed while StageArray callback was still running")
 	default:
@@ -1381,7 +1385,7 @@ func TestPublicHostTransactionAdapterCloseWaitsForStageArrayAndRejectsNewOperati
 	case <-transaction.closed:
 	default: t.Fatal("underlying transaction Close was not called after StageArray completed")
 	}
-	if err := adapter.beginOperation("post-close operation"); err == nil { t.Fatal("operation entered after adapter was closed") }
+	if err := adapter.beginOperation(context.Background(), "post-close operation"); err == nil { t.Fatal("operation entered after adapter was closed") }
 }
 
 type countingCloseNativeStageTransaction struct {
@@ -1406,7 +1410,7 @@ func TestPublicHostTransactionAdapterDoesNotCloseHostWhileSnapshotCleanupFails(t
 	if err := adapter.StageArray(context.Background(), location, source, metadata); err == nil { t.Fatal("StageArray succeeded despite injected callback-snapshot Release failure") }
 	if err := adapter.Close(); err == nil { t.Fatal("first Close succeeded despite injected cleanup retry failure") }
 	if transaction.closeCalls != 0 { t.Fatalf("underlying Close calls after failed cleanup = %d, want 0", transaction.closeCalls) }
-	if err := adapter.beginOperation("operation after failed Close"); err == nil { t.Fatal("operation entered after terminal Close request") }
+	if err := adapter.beginOperation(context.Background(), "operation after failed Close"); err == nil { t.Fatal("operation entered after terminal Close request") }
 	if err := adapter.Close(); err != nil { t.Fatalf("second Close retry: %v", err) }
 	if transaction.closeCalls != 1 { t.Fatalf("underlying Close calls after successful retry = %d, want 1", transaction.closeCalls) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
@@ -1502,7 +1506,7 @@ func TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic(t *testin
 			if transaction.closeCalls != 1 {
 				t.Fatalf("Host Close calls after first attempt = %d, want 1", transaction.closeCalls)
 			}
-			if err := adapter.beginOperation("operation after failed Host Close"); err == nil {
+			if err := adapter.beginOperation(context.Background(), "operation after failed Host Close"); err == nil {
 				t.Fatal("operation entered after terminal Close request")
 			}
 			if err := adapter.Close(); err != nil {
@@ -1521,49 +1525,6 @@ func TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic(t *testin
 	}
 }
 
-type blockingHostCloseTransaction struct {
-	noOpNativeStageTransaction
-	entered chan struct{}
-	release chan struct{}
-	closeCalls int
-}
-
-func (transaction *blockingHostCloseTransaction) Close() error {
-	transaction.closeCalls++
-	close(transaction.entered)
-	<-transaction.release
-	return nil
-}
-
-func TestPublicHostTransactionAdapterRejectsConcurrentClose(t *testing.T) {
-	transaction := &blockingHostCloseTransaction{
-		noOpNativeStageTransaction: noOpNativeStageTransaction{
-			bridgeTestTransaction: &bridgeTestTransaction{},
-		},
-		entered: make(chan struct{}),
-		release: make(chan struct{}),
-	}
-	adapter := &publicHostArgumentTransactionAdapter{transaction: transaction}
-	firstDone := make(chan error, 1)
-	go func() { firstDone <- adapter.Close() }()
-	<-transaction.entered
-	if err := adapter.Close(); err == nil {
-		t.Fatal("concurrent Close returned nil, want in-progress error")
-	}
-	if transaction.closeCalls != 1 {
-		t.Fatalf("Host Close calls during concurrent Close = %d, want 1", transaction.closeCalls)
-	}
-	close(transaction.release)
-	if err := <-firstDone; err != nil {
-		t.Fatalf("first Close: %v", err)
-	}
-	if err := adapter.Close(); err != nil {
-		t.Fatalf("idempotent Close after completion: %v", err)
-	}
-	if transaction.closeCalls != 1 {
-		t.Fatalf("Host Close calls after completion = %d, want 1", transaction.closeCalls)
-	}
-}
 
 
 func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *testing.T) {

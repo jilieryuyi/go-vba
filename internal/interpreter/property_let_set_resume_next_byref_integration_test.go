@@ -126,7 +126,7 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 	}
 	assertErrMetadata(t, ctx, 782, "Property Set failed", "property.set.resume.next")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after Property Let/Set failures")
 	}
 }
@@ -209,7 +209,7 @@ func TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext(t *
 	}
 	assertErrMetadata(t, ctx, 783, "Duplicate alias setter failed", "property.let.duplicate.alias")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after duplicate-alias Property Let failure")
 	}
 }
@@ -307,7 +307,7 @@ func TestPropertySetNestedDuplicateByRefIndicesResumeNextKeepsAssignedObjectIsol
 	}
 	assertErrMetadata(t, ctx, 784, "Duplicate alias Property Set failed", "property.set.duplicate.alias")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after duplicate-alias Property Set failure")
 	}
 }
@@ -395,7 +395,7 @@ func TestPropertySetNestedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext
 	}
 	assertErrMetadata(t, ctx, 785, "Parenthesized alias boundary failed", "property.set.parenthesized.alias")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after parenthesized Property Set failure")
 	}
 }
@@ -483,7 +483,7 @@ func TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext(t *testi
 	}
 	assertErrMetadata(t, ctx, 786, "Named reordered alias failed", "property.set.named.alias")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after named-reordered Property Set failure")
 	}
 }
@@ -567,7 +567,7 @@ func TestPropertyLetNestedNamedParenthesizedAndTrueByRefSlotsStayDistinctOnResum
 	}
 	assertErrMetadata(t, ctx, 787, "Named parenthesized Let failed", "property.let.named.parenthesized")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after named Property Let failure")
 	}
 }

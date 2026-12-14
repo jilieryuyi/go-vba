@@ -16,7 +16,7 @@ func TestErrClearThenLaterHandledErrorReplacesLastErrorDescription(t *testing.T)
 		"firstNumber": runtime.Long(0),
 		"firstDescription": runtime.String(""),
 		"firstLastError": runtime.String(""),
-		"clearedNumber": runtime.Long(-1),
+		"clearedNumber": runtime.Long(int32(-1)),
 		"lastErrorAfterClear": runtime.String(""),
 		"secondNumber": runtime.Long(0),
 		"secondDescription": runtime.String(""),
@@ -87,7 +87,7 @@ func TestErrClearInsideGoToHandlerPreservesErrorDescriptionAfterResumeNext(t *te
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
 		"result": runtime.Double(0),
-		"capturedNumber": runtime.Long(-1),
+		"capturedNumber": runtime.Long(int32(-1)),
 		"capturedDescription": runtime.String(""),
 		"capturedLastError": runtime.String(""),
 	} {

@@ -1138,7 +1138,6 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 						}},
 					},
 				},
-				},
 			},
 		},
 	}, "API.bas")
@@ -1634,6 +1633,12 @@ func TestQualifiedUDTFieldsRetainReferencedTypeIdentity(t *testing.T) {
 	library, err := project.New("UDTFieldLibrary")
 	if err != nil { t.Fatal(err) }
 	if err := library.AddProjectReference("PointAlias", pointProject); err != nil { t.Fatal(err) }
+	// The consumer addresses Point through LibAlias.API, so the directly
+	// referenced project must own that module itself. LibraryModels only
+	// exercises the nested alias case below.
+	addUDTModule(t, library, "API",
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+	)
 	addUDTModule(t, library, "LibraryModels",
 		&ast.UserTypeDeclaration{
 			Access: ast.PublicAccess, Name: "RemoteRecord",
@@ -1736,7 +1741,7 @@ func TestProjectAnalysisResolvesQualifiedEnumAgainstSameNamedLocalEnum(t *testin
 	reference := &ast.TypeReference{Name: "Mode", ModuleName: "API", ProjectAliases: []string{"LibAlias"}}
 	resolved, err := analysis.ResolveTypeReference("Main", reference)
 	if err != nil { t.Fatal(err) }
-	if resolved.Kind != EnumerationType || resolved.ProjectIdentity != library.Identity() || resolved.ModuleName != "API" || resolved.Name != "Mode" {
+	if resolved.Kind != EnumType || resolved.ProjectIdentity != library.Identity() || resolved.ModuleName != "API" || resolved.Name != "Mode" {
 		t.Fatalf("qualified Enum identity = %#v", resolved)
 	}
 	descriptor, ok := analysis.Scopes.LookupType(resolved.Identity())

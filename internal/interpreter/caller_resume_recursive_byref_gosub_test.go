@@ -97,9 +97,9 @@ func TestCallerResumeRebuildsRecursiveGoSubFramesAndPreservesByRef(t *testing.T)
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 763, "deepest GoSub traversal fails", "recursive.gosub")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 763, "deepest GoSub traversal fails")
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after recursive GoSub whole-call retry")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

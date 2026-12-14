@@ -139,7 +139,9 @@ func TestErrCapturesRuntimeErrorNumberAndDescription(t *testing.T) {
 
 func TestErrRaiseHelpMetadataAndReadOnlyLastDllError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 700, \"host\", \"failed\", \"help.chm\", 42\nGoTo Done\nHandler:\nResume Next\nDone:")
+	// Resume clears the public Err properties, so the handler leaves the active
+	// error condition intact for the metadata assertions below.
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 700, \"host\", \"failed\", \"help.chm\", 42\nGoTo Done\nHandler:\nGoTo Done\nDone:")
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -418,9 +420,13 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 			t.Errorf("%s = %d, want %s", name, actual, want)
 		}
 	}
-	wantNumber := runtime.VBObjectError + 17
-	if int64(ctx.errState.number) != wantNumber {
-		t.Fatalf("stored Err.Number = %d, want %d", ctx.errState.number, wantNumber)
+	// Resume Next clears the public Err properties. The most recently raised
+	// error stays observable through Error() without an argument.
+	if ctx.errState.number != 0 || ctx.errState.source != "" || ctx.errState.description != "" {
+		t.Fatalf("Err public properties were not cleared by Resume Next: %+v", ctx.errState)
+	}
+	if wantNumber := runtime.VBObjectError + 17; int64(ctx.errState.lastRaisedNumber) != wantNumber {
+		t.Fatalf("last raised Err.Number = %d, want %d", ctx.errState.lastRaisedNumber, wantNumber)
 	}
 }
 
@@ -638,7 +644,7 @@ func TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription(t *testing.T) {
 				t.Fatalf("description after Clear + Raise = %q / %q, want %q",
 					secondRuntimeErr.Description, ctx.errState.description, tc.want)
 			}
-			if ctx.errState.source != "" || ctx.errState.helpFile != "" || ctx.errState.helpContext != 0 {
+			if ctx.errState.source != "GoVBA" || ctx.errState.helpFile != "" || ctx.errState.helpContext != 0 {
 				t.Fatalf("omitted metadata resurrected values from before Err.Clear: %#v", ctx.errState)
 			}
 			value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
@@ -685,7 +691,7 @@ lastDescription = Error()`)
 
 	for name, want := range map[string]string{
 		"description": "Overflow",
-		"source": "",
+		"source": "GoVBA",
 		"helpFile": "",
 		"lastDescription": "Overflow",
 	} {
@@ -1063,7 +1069,7 @@ func TestErrErlReportsFailingStatementLineAndClearResetsIt(t *testing.T) {
 		t.Fatalf("Err.Erl = %d, want numeric VBA line label 30", got)
 	}
 
-	if _, err := ctx.Evaluate(parseExpressionForContext("Err.Clear")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
 		t.Fatalf("Err.Clear: %v", err)
 	}
 	erl, err := ctx.Evaluate(parseExpressionForContext("Err.Erl"))
@@ -1119,7 +1125,7 @@ func TestErrErlPreservesInnerFaultLineThroughNestedBlock(t *testing.T) {
 
 func TestErrErlIsZeroWithoutNumericLineLabel(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("reportedLine", runtime.Long(-1)); err != nil {
+	if err := ctx.DeclareVariable("reportedLine", runtime.Long(int32(-1))); err != nil {
 		t.Fatal(err)
 	}
 	program := parseStatementsForContext(
@@ -1436,7 +1442,7 @@ func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
 		"handlerDescription": runtime.String(""),
 		"handlerLastError": runtime.String(""),
 		"afterResume": runtime.Long(0),
-		"publicNumberAfterResume": runtime.Long(-1),
+		"publicNumberAfterResume": runtime.Long(int32(-1)),
 		"lastErrorAfterResume": runtime.String(""),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -1680,7 +1686,7 @@ func TestErrErlPreservesFailingCalleeLineAtCallerHandler(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 

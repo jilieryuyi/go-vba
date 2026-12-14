@@ -51,9 +51,9 @@ func TestClassAsNewLazyInitializationFailureCanBeRetried(t *testing.T) {
 		Name: "RetryLazyAsNewParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "Child",
-				Type: &ast.TypeReference{Name: "RetryLazyAsNewChild", IsObject: true},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name:    "Child",
+				Type:    &ast.TypeReference{Name: "RetryLazyAsNewChild"},
 				IsAsNew: true,
 			}}},
 		},
@@ -128,7 +128,6 @@ func TestClassAsNewLazyInitializationFailureCanBeRetried(t *testing.T) {
 	}
 }
 
-
 func TestClassAsNewLazyInitializationCanRecoverAfterMultipleFailures(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	firstFailure := errors.New("first initialization attempt failed")
@@ -170,9 +169,9 @@ func TestClassAsNewLazyInitializationCanRecoverAfterMultipleFailures(t *testing.
 		Name: "MultiRetryAsNewParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "Child",
-				Type: &ast.TypeReference{Name: "MultiRetryAsNewChild", IsObject: true},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name:    "Child",
+				Type:    &ast.TypeReference{Name: "MultiRetryAsNewChild"},
 				IsAsNew: true,
 			}}},
 		},

@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // validateProcedureArgumentShape performs the structural part of argument

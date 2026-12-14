@@ -67,20 +67,24 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	if member.Kind == typelib.MemberMethod && member.InvokeKind != typelib.InvokeMethod {
 		return nil, fmt.Errorf("external member binding: method %q has incompatible invoke kind %q", member.Name, member.InvokeKind)
 	}
+	// valueParameterIndex is the index of a property setter's assigned value
+	// slot, or -1 for every other member. Automation type libraries routinely
+	// declare `Item([index], [locale], rhs)` shapes, so that slot is exempt
+	// from the required-parameter-after-Optional rule.
+	valueParameterIndex := -1
 	if member.Kind == typelib.MemberProperty {
 		switch member.InvokeKind {
 		case typelib.InvokePropertyGet:
 		case typelib.InvokePropertyPut, typelib.InvokePropertyPutRef:
 			// The final visible parameter is the assigned value. Hidden LCID
 			// and retval slots do not participate in source-level assignment.
-			valueParameterFound := false
 			for i := len(member.Parameters) - 1; i >= 0; i-- {
 				parameter := member.Parameters[i]
 				if parameter.IsLCID || parameter.IsRetval {
 					continue
 				}
 				if parameter.IsParamArray {
-					return nil, fmt.Errorf("external member binding: property setter %q cannot use ParamArray %q as its assigned value parameter", member.Name, parameter.Name)
+					return nil, fmt.Errorf("external member binding: property setter %q cannot use its final ParamArray parameter %q as the assigned value slot", member.Name, parameter.Name)
 				}
 				if parameter.Optional || parameter.HasDefault {
 					return nil, fmt.Errorf("external member binding: property setter %q assigned value parameter %q cannot be Optional or have a default", member.Name, parameter.Name)
@@ -88,10 +92,10 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 				if parameter.ByReference || parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut {
 					return nil, fmt.Errorf("external member binding: property setter %q assigned value parameter %q must be an input value, not ByRef or output", member.Name, parameter.Name)
 				}
-				valueParameterFound = true
+				valueParameterIndex = i
 				break
 			}
-			if !valueParameterFound {
+			if valueParameterIndex < 0 {
 				return nil, fmt.Errorf("external member binding: property setter %q has no assigned value parameter", member.Name)
 			}
 		default:
@@ -138,8 +142,14 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 		}
 		if parameter.Optional {
 			optionalSeen = true
-		} else if optionalSeen && !parameter.IsLCID && !parameter.IsRetval && !parameter.IsParamArray {
-			return nil, fmt.Errorf("external member binding: %q required parameter %q follows Optional parameter", member.Name, parameter.Name)
+		} else if optionalSeen && i != valueParameterIndex && !parameter.IsLCID && !parameter.IsRetval && !parameter.IsParamArray {
+			// VBA source cannot declare a required parameter after an Optional
+			// one, but Automation type libraries routinely publish such
+			// signatures (for example `Update([Optional] middle, last)`). Named
+			// arguments let the caller supply the trailing required parameter,
+			// and BindArguments still rejects a call that omits it, so the
+			// source-level ordering rule does not apply at this boundary.
+			optionalSeen = true
 		}
 	}
 	if retvalCount > 1 {

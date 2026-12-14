@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"fmt"
-	"reflect"
 	"strings"
 	"sync"
 
@@ -40,6 +39,46 @@ type externalInterfaceView struct {
 type externalInterfaceNoopLease struct{}
 
 func (externalInterfaceNoopLease) Close() error { return nil }
+
+// unwrapExternalInterfaceViews peels every typed interface projection off a
+// Host object so identity and storage resolution see the underlying receiver.
+// Bindings that hold an interface projection are split across separate cells
+// otherwise, and interface queries would refuse an already-projected value.
+// A malformed projection chain that points back at itself is reported as a
+// disposed object instead of looping forever.
+func unwrapExternalInterfaceViews(object runtime.Object) (runtime.Object, error) {
+	var seen map[runtime.Object]bool
+	for {
+		switch view := object.(type) {
+		case *externalInterfaceView:
+			if view == nil || view.instance == nil {
+				return nil, ErrObjectDisposed
+			}
+			if seen[view] {
+				return nil, ErrObjectDisposed
+			}
+			if seen == nil {
+				seen = make(map[runtime.Object]bool, 2)
+			}
+			seen[view] = true
+			object = view.instance
+		case *classInterfaceView:
+			if view == nil || view.instance == nil {
+				return nil, ErrObjectDisposed
+			}
+			if seen[view] {
+				return nil, ErrObjectDisposed
+			}
+			if seen == nil {
+				seen = make(map[runtime.Object]bool, 2)
+			}
+			seen[view] = true
+			object = view.instance
+		default:
+			return object, nil
+		}
+	}
+}
 
 // RetainObjectReference forwards ownership to the underlying Host object when
 // it supports the runtime lease contract. A projected interface is not a new

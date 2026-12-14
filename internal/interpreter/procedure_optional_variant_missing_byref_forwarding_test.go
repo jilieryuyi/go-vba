@@ -108,5 +108,5 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 	if got, boolErr := omitted.Bool(); boolErr != nil || !got {
 		t.Fatalf("omitted Optional Variant IsMissing = %v (%v), want true", got, boolErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

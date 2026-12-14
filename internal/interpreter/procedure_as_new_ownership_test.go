@@ -68,8 +68,8 @@ func TestFailedClassInitializationReleasesAsNewChild(t *testing.T) {
 		Name: "AsNewFailureParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "Child", Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}, IsAsNew: true},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Child", Type: &ast.TypeReference{Name: "AsNewProcedureChild"}, IsAsNew: true},
 			}},
 			&ast.ProcedureDeclaration{
 				Name: "Class_Initialize",
@@ -134,8 +134,8 @@ func registerAsNewArgumentFixture(t *testing.T, ctx *EvaluationContext) {
 		Name: "AsNewArgumentParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "Child", Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}, IsAsNew: true},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Child", Type: &ast.TypeReference{Name: "AsNewProcedureChild"}, IsAsNew: true},
 			}},
 		},
 	}
@@ -280,8 +280,8 @@ func TestAsNewObjectStoredInArrayOutlivesItsDeclaringField(t *testing.T) {
 	newAsNewParentForArgumentTest(t, ctx)
 
 	if err := ctx.Execute(parseStatementsForContext(
-		"Dim items() As AsNewProcedureChild\n"+
-			"ReDim items(0 To 0)\n"+
+		"Dim items() As AsNewProcedureChild\n" +
+			"ReDim items(0 To 0)\n" +
 			"Set items(0) = parent.Child",
 	)); err != nil {
 		t.Fatalf("store As New child in object array: %v", err)
@@ -322,8 +322,8 @@ func TestAsNewObjectStoredInVariantArrayOutlivesItsDeclaringField(t *testing.T) 
 	newAsNewParentForArgumentTest(t, ctx)
 
 	if err := ctx.Execute(parseStatementsForContext(
-		"Dim items()\n"+
-			"ReDim items(0 To 0)\n"+
+		"Dim items()\n" +
+			"ReDim items(0 To 0)\n" +
 			"Set items(0) = parent.Child",
 	)); err != nil {
 		t.Fatalf("store As New child in Variant array: %v", err)
@@ -385,7 +385,19 @@ func TestAsNewObjectSurvivesWholeArrayCopyIntoUDTField(t *testing.T) {
 	)); err != nil {
 		t.Fatalf("copy source array into UDT field: %v", err)
 	}
-	stored, err := ctx.Evaluate(parseExpressionForContext("holder.Items(0)"))
+	holderCell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.findVariable("holder")
+	if err != nil {
+		t.Fatalf("find UDT holder: %v", err)
+	}
+	stored, err := holderCell.currentValue()
+	if err != nil {
+		t.Fatalf("read UDT holder: %v", err)
+	}
+	stored, err = stored.Field("Items")
+	if err != nil {
+		t.Fatalf("read copied UDT array field: %v", err)
+	}
+	stored, err = stored.ArrayAt([]int64{0})
 	if err != nil {
 		t.Fatalf("read copied UDT array element: %v", err)
 	}
@@ -476,7 +488,7 @@ func TestByValVariantUDTReleasesOnlyItsNestedAsNewReference(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
 		t.Fatalf("release payload snapshot: %v", err)
 	}
-	if err := ctx.Variables.Assign("payload", runtime.Nothing(), ast.LetAssignment); err != nil {
+	if err := ctx.Variables.Assign("payload", runtime.Empty(), ast.LetAssignment); err != nil {
 		t.Fatalf("clear caller Variant payload: %v", err)
 	}
 	if child.isDisposed() {

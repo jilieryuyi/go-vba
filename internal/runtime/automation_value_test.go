@@ -1144,10 +1144,7 @@ func TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := AutomationByRefValue(cell, AutomationVTUnknown)
-	if err != nil {
-		t.Fatal(err)
-	}
+	first := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell}
 	secondReference := &panicOnReadAutomationReference{
 		identity: "convert/provider-panic",
 		value:    AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},

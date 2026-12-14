@@ -44,7 +44,7 @@ func TestGoSubResumeRetriesNestedPropertyGetLetAssignment(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "setAttempts", Type: longType},
-				{Name: "storedValue", Type: longType},
+				{Name: "storedAmount", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
@@ -53,7 +53,7 @@ func TestGoSubResumeRetriesNestedPropertyGetLetAssignment(t *testing.T) {
 				Body: parseStatementsForContext(
 					"setAttempts = setAttempts + 1\n" +
 						"If setAttempts = 1 Then Err.Raise 791, \"gosub.property.let\", \"first setter attempt fails\"\n" +
-						"storedValue = newValue",
+						"storedAmount = newValue",
 				),
 			},
 			&ast.ProcedureDeclaration{
@@ -66,7 +66,7 @@ func TestGoSubResumeRetriesNestedPropertyGetLetAssignment(t *testing.T) {
 				Kind: ast.PropertyGetProcedure,
 				Name: "StoredValue",
 				ReturnType: longType,
-				Body: parseStatementsForContext("StoredValue = storedValue"),
+				Body: parseStatementsForContext("StoredValue = storedAmount"),
 			},
 		},
 	}
@@ -143,9 +143,9 @@ func TestGoSubResumeRetriesNestedPropertyGetLetAssignment(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 791, "first setter attempt fails", "gosub.property.let")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 791, "first setter attempt fails")
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after GoSub Property Get/Let retry")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

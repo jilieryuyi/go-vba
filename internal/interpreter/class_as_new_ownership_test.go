@@ -22,10 +22,10 @@ func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
 		Name: "AsNewParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{
 					Name:    "Child",
-					Type:    &ast.TypeReference{Name: "AsNewChild", IsObject: true},
+					Type:    &ast.TypeReference{Name: "AsNewChild"},
 					IsAsNew: true,
 				},
 			}},
@@ -97,7 +97,6 @@ func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
 
 }
 
-
 func TestClassAsNewFieldRepeatedReadsReuseSingleOwnedInstance(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	var childTerminateCalls int
@@ -125,9 +124,9 @@ func TestClassAsNewFieldRepeatedReadsReuseSingleOwnedInstance(t *testing.T) {
 		Name: "RepeatedAsNewParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "Child",
-				Type: &ast.TypeReference{Name: "RepeatedAsNewChild", IsObject: true},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name:    "Child",
+				Type:    &ast.TypeReference{Name: "RepeatedAsNewChild"},
 				IsAsNew: true,
 			}}},
 		},
@@ -224,8 +223,8 @@ func TestClassAsNewFieldReplacementReleasesOnlyItsOwnedReference(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
-				Name: "Child",
-				Type: &ast.TypeReference{Name: "ReplacementAsNewChild", IsObject: true},
+				Name:    "Child",
+				Type:    &ast.TypeReference{Name: "ReplacementAsNewChild"},
 				IsAsNew: true,
 			}}},
 		},
@@ -354,9 +353,9 @@ func TestClassAsNewFieldClearedThroughVBARecreatesOnNextRead(t *testing.T) {
 		Name: "ClearRecreateAsNewParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "Child",
-				Type: &ast.TypeReference{Name: "ClearRecreateAsNewChild", IsObject: true},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name:    "Child",
+				Type:    &ast.TypeReference{Name: "ClearRecreateAsNewChild"},
 				IsAsNew: true,
 			}}},
 		},

@@ -185,14 +185,20 @@ func (r *panickingReentrantEnqueueByRefRecoveryReference) Read() (runtime.Varian
 
 func (r *panickingReentrantEnqueueByRefRecoveryReference) Write(value runtime.Variant) error {
 	r.writes++
-	r.instance.byRefRecoveryMu.Lock()
-	id := r.instance.nextHostByRefRecoveryIDLocked()
-	r.instance.pendingByRefRecovery = append(r.instance.pendingByRefRecovery, &hostByRefRecovery{
-		id: id, argumentIndex: 1, reference: r.later,
-		original: runtime.Long(20), status: HostByRefCompensationPending,
-	})
-	r.instance.byRefRecoveryMu.Unlock()
-	panic("simulated Host callback panic after enqueue")
+	if r.writes == 1 {
+		r.instance.byRefRecoveryMu.Lock()
+		id := r.instance.nextHostByRefRecoveryIDLocked()
+		r.instance.pendingByRefRecovery = append(r.instance.pendingByRefRecovery, &hostByRefRecovery{
+			id: id, argumentIndex: 1, reference: r.later,
+			original: runtime.Long(20), status: HostByRefCompensationPending,
+		})
+		r.instance.byRefRecoveryMu.Unlock()
+		// Only the first attempt panics: a transient Host fault must leave a
+		// retryable obligation, and the retry must be able to complete.
+		panic("simulated Host callback panic after enqueue")
+	}
+	r.value = value.Clone()
+	return nil
 }
 
 func TestBatchByRefRecoveryPreservesReentrantEnqueueWhenHostCallbackPanics(t *testing.T) {

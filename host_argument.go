@@ -1434,7 +1434,7 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (adapted 
 		}
 		return adaptPublicHostArrayArgumentReference(array)
 	}
-	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
+	adapted = &publicHostArgumentReference{reference: reference}
 	if identity, ok := reference.(HostArgumentReferenceIdentity); ok {
 		adapted = &publicHostArgumentIdentityAdapter{ArgumentReference: adapted, identity: identity}
 	}
@@ -1550,6 +1550,7 @@ func (s *Session) invokePublicProcedureWithHostArgumentsContext(ctx context.Cont
 
 	var value runtime.Variant
 	var committed []interpreter.HostCallArgument
+	var err error
 	if operationID != "" {
 		value, committed, err = s.context.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(ctx, operationID, metadata, moduleName, procedureName, internal)
 	} else {

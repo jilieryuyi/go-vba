@@ -36,7 +36,7 @@ func enqueueConstructionRecovery(instance *classInstance, reference runtime.Argu
 	id := instance.nextHostByRefRecoveryIDLocked()
 	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
 		id: id, argumentIndex: int(id), reference: reference,
-		original: runtime.Long(original), status: HostByRefCompensationPending,
+		original: runtime.Long(int32(original)), status: HostByRefCompensationPending,
 	})
 	instance.byRefRecoveryMu.Unlock()
 }

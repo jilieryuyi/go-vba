@@ -58,7 +58,7 @@ func TestReturnWithoutGoSubInCalleeDoesNotConsumeCallerGoSubFrame(t *testing.T) 
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state should be inactive after recovery")
 	}
 }
@@ -155,7 +155,7 @@ func TestResumeNextInsideGoSubPreservesReturnAddress(t *testing.T) {
 func TestResumeLabelInsideGoSubPreservesReturnAddress(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name := range map[string]bool{
-		"handlerReached": true, "recovered": true,
+		"handlerReached": true, "recovered": true, "handlerErrNumber": true,
 		"afterGoSub": true, "errNumber": true,
 	} {
 		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
@@ -173,6 +173,7 @@ func TestResumeLabelInsideGoSubPreservesReturnAddress(t *testing.T) {
 			"Return\n" +
 			"Handler:\n" +
 			"handlerReached = 1\n" +
+			"handlerErrNumber = Err.Number\n" +
 			"Resume Recovery\n" +
 			"Recovery:\n" +
 			"recovered = 2\n" +
@@ -184,8 +185,8 @@ func TestResumeLabelInsideGoSubPreservesReturnAddress(t *testing.T) {
 		t.Fatalf("Resume <label> inside GoSub should recover and preserve Return address: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"handlerReached": 1, "recovered": 2,
-		"afterGoSub": 3, "errNumber": 702,
+		"handlerReached": 1, "handlerErrNumber": 702, "recovered": 2,
+		"afterGoSub": 3,
 	} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
@@ -195,7 +196,13 @@ func TestResumeLabelInsideGoSubPreservesReturnAddress(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	// Any Resume statement resets the public Err properties.
+	if errNumber, getErr := ctx.Variables.Get("errNumber"); getErr != nil {
+		t.Fatalf("read errNumber: %v", getErr)
+	} else if got, valueErr := errNumber.Int64(); valueErr != nil || got != 0 {
+		t.Errorf("errNumber after Resume = %v, %v; want 0", errNumber, valueErr)
+	}
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after Resume <label>")
 	}
 }
@@ -245,7 +252,7 @@ func TestHandlerReentryInsideGoSubPreservesReturnAddress(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }
@@ -298,7 +305,7 @@ func TestResumeNextInsideGoSubNestedInForPreservesBothContinuations(t *testing.T
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }
@@ -354,7 +361,7 @@ func TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }

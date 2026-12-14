@@ -61,7 +61,7 @@ func TestInterfaceTypedByRefRejectsNonImplementingReplacementWithoutWriteback(t 
 	if err != nil {
 		t.Fatalf("read retained object: %v", err)
 	}
-	if got := object.VBATypeName(); got != "ValidByRefTarget" {
+	if got := objectTypeName(t, object); got != "ValidByRefTarget" {
 		t.Fatalf("failed ByRef call changed caller reference to %q", got)
 	}
 }

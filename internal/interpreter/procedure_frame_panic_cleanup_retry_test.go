@@ -85,12 +85,16 @@ func TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose(t *testi
 
 
 type procedureActivationPanicNilReleaseState struct {
-	attempts int
+	attempts  int
 	successes int
+	// neverPanic models an activation whose Release succeeds on the first
+	// attempt. Without it every state panics once, so a batch test could not
+	// distinguish a failing activation from a succeeding one.
+	neverPanic bool
 }
 
 type procedureActivationPanicNilReleaseObject struct {
-	state *procedureActivationPanicNilReleaseState
+	state  *procedureActivationPanicNilReleaseState
 	closed bool
 }
 
@@ -103,7 +107,7 @@ func (o *procedureActivationPanicNilReleaseObject) Close() error {
 		return nil
 	}
 	o.state.attempts++
-	if o.state.attempts == 1 {
+	if o.state.attempts == 1 && !o.state.neverPanic {
 		panic(nil)
 	}
 	o.closed = true
@@ -247,8 +251,11 @@ func TestContextCloseRetainsActivationWhenRetryReleasePanics(t *testing.T) {
 	if err := ctx.Close(); err == nil {
 		t.Fatal("first Context.Close should report the injected cleanup panic")
 	}
-	if len(ctx.pendingFrameCleanup) != 1 || state.attempts != 3 || state.successes != 1 {
-		t.Fatalf("after panicking retry: pending frames=%d attempts=%d successes=%d, want 1/3/1",
+	// The panicking retry retains the activation, and the frame-phase gate stops
+	// this pass before the Environment releases the caller's own reference. Only
+	// the second Close retries the activation and then releases the caller.
+	if len(ctx.pendingFrameCleanup) != 1 || state.attempts != 2 || state.successes != 0 {
+		t.Fatalf("after panicking retry: pending frames=%d attempts=%d successes=%d, want 1/2/0",
 			len(ctx.pendingFrameCleanup), state.attempts, state.successes)
 	}
 

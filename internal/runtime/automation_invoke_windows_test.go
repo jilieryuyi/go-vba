@@ -585,7 +585,7 @@ func TestInvokeNativeAutomationDispatchMapsEXCEPINFOAndRawArgumentIndex(t *testi
 	}
 	var automationError *AutomationExceptionError
 	if !errors.As(invokeErr, &automationError) { t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr) }
-	if automationError.Info.InvokeHRESULT != int32(uint32(0x80020005)) { t.Fatalf("Invoke HRESULT=%#x", uint32(automationError.Info.InvokeHRESULT)) }
+	if automationError.Info.InvokeHRESULT != int32(-2147352571) { t.Fatalf("Invoke HRESULT=%#x", uint32(automationError.Info.InvokeHRESULT)) }
 	if automationError.Info.SCODE != -2147352571 { t.Fatalf("EXCEPINFO scode=%#x", uint32(automationError.Info.SCODE)) }
 	if automationError.Info.ArgumentIndex != 4 || !automationError.Info.HasArgumentIndex {
 		t.Fatalf("puArgErr metadata=%#v", automationError.Info)
@@ -989,7 +989,7 @@ func TestNativeAutomationInvokeStatusSeparatesHRESULTFromByRefSync(t *testing.T)
 	}
 
 	parameters.invokeAttempted = true
-	parameters.invokeHRESULT = int32(uint32(0x80020009))
+	parameters.invokeHRESULT = int32(-2147352567)
 	status := parameters.InvokeStatus()
 	if !status.Attempted || status.Succeeded || uint32(status.HRESULT) != 0x80020009 {
 		t.Fatalf("failed HRESULT status = %+v", status)
@@ -1098,7 +1098,7 @@ func TestCopyNativeEXCEPINFOPreservesReadableFieldsWhenOneBSTRFails(t *testing.T
 	info.bstrDescription = description
 	info.bstrHelpFile = helpFile
 	info.dwHelpContext = 42
-	info.scode = int32(uint32(0x80020005))
+	info.scode = int32(-2147352571)
 
 	nativeBSTRLenCall = func(pointer uintptr) uintptr {
 		if pointer == description {
@@ -1183,7 +1183,7 @@ func TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS
 			}
 		}
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
-		exception.scode = int32(uint32(0x80020005))
+		exception.scode = int32(-2147352571)
 		exception.bstrSource = allocate("Fixture.Dispatch")
 		exception.bstrDescription = allocate("second argument rejected")
 		*(*uint32)(unsafe.Pointer(args[8])) = rawIndex
@@ -1260,7 +1260,7 @@ func TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr(t *testi
 		if err != nil { t.Fatalf("copy native property value: %v", err) }
 		if value != "replacement" { t.Fatalf("native property value=%q want replacement", value) }
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
-		exception.scode = int32(uint32(0x80020005))
+		exception.scode = int32(-2147352571)
 		exception.bstrDescription = allocate("property value rejected")
 		*(*uint32)(unsafe.Pointer(args[8])) = 0
 		return uintptr(uint32(0x80020005)), 0, 0
@@ -1311,7 +1311,7 @@ func TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException
 		if callback != 0x4567 { t.Fatalf("deferred callback=%#x want=0x4567", callback) }
 		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
 		info.wCode = 23
-		info.scode = int32(uint32(0x80020009))
+		info.scode = int32(-2147352567)
 		info.bstrSource = allocate("Deferred.Server")
 		info.bstrDescription = allocate("deferred automation exception")
 		info.bstrHelpFile = allocate("deferred-help.chm")
@@ -1339,8 +1339,8 @@ func TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException
 		t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr)
 	}
 	info := automationError.Info
-	if info.InvokeHRESULT != int32(uint32(0x80020009)) || info.WCode != 23 ||
-		info.SCODE != int32(uint32(0x80020009)) || info.Source != "Deferred.Server" ||
+	if info.InvokeHRESULT != int32(-2147352567) || info.WCode != 23 ||
+		info.SCODE != int32(-2147352567) || info.Source != "Deferred.Server" ||
 		info.Description != "deferred automation exception" ||
 		info.HelpFile != "deferred-help.chm" || info.HelpContext != 91 {
 		t.Fatalf("deferred EXCEPINFO was not preserved: %#v", info)
@@ -1369,7 +1369,7 @@ func TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFai
 		if callback != 0x5678 { t.Fatalf("deferred callback=%#x want=0x5678", callback) }
 		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
 		info.wCode = 37
-		info.scode = int32(uint32(0x80020009))
+		info.scode = int32(-2147352567)
 		info.bstrSource = allocate("Partial.Deferred.Server")
 		info.bstrDescription = allocate("partial diagnostic retained")
 		return uintptr(uint32(0x80004005))

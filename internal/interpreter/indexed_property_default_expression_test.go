@@ -9,11 +9,7 @@ import (
 func TestIndexedPropertyOptionalDefaultExpressionStructure(t *testing.T) {
 	parse := func(source string) ast.Expression {
 		t.Helper()
-		expression, err := parseExpressionForContext(source)
-		if err != nil {
-			t.Fatalf("parse %q: %v", source, err)
-		}
-		return expression
+		return parseExpressionForContext(source)
 	}
 
 	tests := []struct {
@@ -46,11 +42,7 @@ func TestIndexedPropertyOptionalDefaultExpressionStructure(t *testing.T) {
 func TestIndexedPropertyAccessorRejectsStructurallyDifferentOptionalDefaults(t *testing.T) {
 	parse := func(source string) ast.Expression {
 		t.Helper()
-		expression, err := parseExpressionForContext(source)
-		if err != nil {
-			t.Fatalf("parse %q: %v", source, err)
-		}
-		return expression
+		return parseExpressionForContext(source)
 	}
 
 	getter := &ast.ProcedureDeclaration{
@@ -89,11 +81,7 @@ func TestIndexedPropertyAccessorRejectsStructurallyDifferentOptionalDefaults(t *
 func TestIndexedPropertyTypeShapeComparison(t *testing.T) {
 	parse := func(source string) ast.Expression {
 		t.Helper()
-		expression, err := parseExpressionForContext(source)
-		if err != nil {
-			t.Fatalf("parse %q: %v", source, err)
-		}
-		return expression
+		return parseExpressionForContext(source)
 	}
 	tests := []struct {
 		name string
@@ -119,11 +107,7 @@ func TestIndexedPropertyTypeShapeComparison(t *testing.T) {
 func TestIndexedPropertyArrayBoundsComparison(t *testing.T) {
 	parse := func(source string) ast.Expression {
 		t.Helper()
-		expression, err := parseExpressionForContext(source)
-		if err != nil {
-			t.Fatalf("parse %q: %v", source, err)
-		}
-		return expression
+		return parseExpressionForContext(source)
 	}
 	left := []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("7")}}
 	equal := []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("7")}}
@@ -157,11 +141,7 @@ func TestIndexedPropertyAccessorRejectsDifferentQualifiedValueTypes(t *testing.T
 func TestIndexedPropertyAccessorRejectsDifferentArrayBounds(t *testing.T) {
 	parse := func(source string) ast.Expression {
 		t.Helper()
-		expression, err := parseExpressionForContext(source)
-		if err != nil {
-			t.Fatalf("parse %q: %v", source, err)
-		}
-		return expression
+		return parseExpressionForContext(source)
 	}
 	getter := &ast.ProcedureDeclaration{
 		Kind: ast.PropertyGetProcedure, Name: "Item",

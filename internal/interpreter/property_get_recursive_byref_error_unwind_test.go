@@ -19,7 +19,7 @@ func TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind(t *testing.T) 
 		Name: "RecursiveIndexedGetByRef",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			{
+			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Item",
 				Parameters: []*ast.Parameter{{
@@ -59,7 +59,7 @@ func TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind(t *testing.T) 
 	for name, value := range map[string]runtime.Variant{
 		"item": instance,
 		"indexValue": runtime.Long(40),
-		"observed": runtime.Long(-1),
+		"observed": runtime.Long(int32(-1)),
 		"continued": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -97,8 +97,8 @@ func TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind(t *testing.T) 
 		}
 	}
 	assertErrMetadata(t, ctx, 7, "recursive Property Get index failure", "recursive.index.deepest")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after recursive Property Get unwind")
 	}
 }

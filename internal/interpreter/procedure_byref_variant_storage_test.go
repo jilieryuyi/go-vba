@@ -46,7 +46,7 @@ func TestTypedByRefRejectsVariantStorageWithoutExecutingCallee(t *testing.T) {
 	if getErr != nil {
 		t.Fatal(getErr)
 	}
-	number, numberErr := value.Number()
+	number, numberErr := value.Float64()
 	if numberErr != nil || number != 3.1415 {
 		t.Fatalf("caller Variant = %v, %v; want 3.1415", number, numberErr)
 	}
@@ -54,7 +54,7 @@ func TestTypedByRefRejectsVariantStorageWithoutExecutingCallee(t *testing.T) {
 	if getErr != nil {
 		t.Fatal(getErr)
 	}
-	got, numberErr := observed.Number()
+	got, numberErr := observed.Float64()
 	if numberErr != nil || got != 0 {
 		t.Fatalf("callee body ran before ByRef validation: observed = %v, %v", got, numberErr)
 	}
@@ -69,7 +69,7 @@ func TestParenthesizedVariantTypedByRefUsesConvertedTemporary(t *testing.T) {
 	if getErr != nil {
 		t.Fatal(getErr)
 	}
-	number, numberErr := value.Number()
+	number, numberErr := value.Float64()
 	if numberErr != nil || number != 3.1415 {
 		t.Fatalf("caller Variant = %v, %v; want unchanged 3.1415", number, numberErr)
 	}
@@ -77,7 +77,7 @@ func TestParenthesizedVariantTypedByRefUsesConvertedTemporary(t *testing.T) {
 	if getErr != nil {
 		t.Fatal(getErr)
 	}
-	got, numberErr := observed.Number()
+	got, numberErr := observed.Float64()
 	if numberErr != nil || got != 4 {
 		t.Fatalf("callee observed = %v, %v; want 4 after Variant-to-Integer conversion and increment", got, numberErr)
 	}

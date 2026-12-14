@@ -1,12 +1,13 @@
 package interpreter
 
 import (
-	"reflect"
-	"sort"
-	"testing"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/source"
+"reflect"
+"sort"
+"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/source"
+"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestProcedureStaticLessUsesSourcePositionForNameKindTies(t *testing.T) {

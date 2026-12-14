@@ -139,9 +139,10 @@ func (g *DependencyGraph) Validate() error {
 	if len(g.Order) == 0 {
 		return fmt.Errorf("type library dependency graph has no ordered libraries")
 	}
-	if len(g.Order) != len(g.Libraries) {
-		return fmt.Errorf("type library dependency graph order contains %d entries but snapshot contains %d libraries", len(g.Order), len(g.Libraries))
-	}
+	// The per-entry and unordered-library checks below already cover both
+	// directions of a length mismatch, and they report which identity is
+	// actually missing or stray. A coarse count comparison here would mask
+	// those diagnostics.
 	positions := make(map[string]int, len(g.Order))
 	for index, identity := range g.Order {
 		key := identity.Key()

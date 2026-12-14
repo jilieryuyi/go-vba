@@ -1705,7 +1705,7 @@ func TestExternalMultipleOutWritesKeepEarlierSuccessfulWriteWhenLaterWriteFails(
 	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
 	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
 	for name, initial := range map[string]int32{"first": 1, "second": 2, "capturedError": 0} {
-		if err := ctx.Variables.DeclareTyped(name, runtime.Long(initial), runtime.LongKind, false); err != nil { t.Fatal(err) }
+		if err := ctx.Variables.DeclareTyped(name, runtime.Long(int32(initial)), runtime.LongKind, false); err != nil { t.Fatal(err) }
 	}
 
 	source := `Option Explicit
@@ -1983,7 +1983,7 @@ func TestExternalOutWritebackFailureFlowsThroughVBAOnErrorGoToHandler(t *testing
 		got, valueErr := value.Int64()
 		if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
 	}
-	if ctx.handlerActive { t.Fatal("error handler remained active after Resume Next") }
+	if ctx.resumeState.handlerActive { t.Fatal("error handler remained active after Resume Next") }
 }
 
 type hostMetadataErrorDispatchHost struct {
@@ -2215,7 +2215,7 @@ func TestHostAutomationErrorHandlerErrClearRetainsLastErrorDescription(t *testin
 		"ignored": runtime.Empty(),
 		"capturedNumber": runtime.Long(0),
 		"capturedDescription": runtime.String(""),
-		"numberAfterClear": runtime.Long(-1),
+		"numberAfterClear": runtime.Long(int32(-1)),
 		"lastErrorAfterClear": runtime.String(""),
 		"continued": runtime.Long(0),
 	} {
@@ -3131,7 +3131,7 @@ func (o *failingDefaultMemberLValueHost) InvokeDefaultWithArgumentReferences(arg
 		if o.invokeErr != nil { continue }
 		n, err := current.Int64()
 		if err != nil { return runtime.Variant{}, err }
-		if err := argument.Reference.Write(runtime.Long(n + 1)); err != nil { return runtime.Variant{}, err }
+		if err := argument.Reference.Write(runtime.Long(int32(n + 1))); err != nil { return runtime.Variant{}, err }
 	}
 	if o.invokeErr != nil { return runtime.Variant{}, o.invokeErr }
 	return o.value.Clone(), nil
@@ -3192,7 +3192,7 @@ func (o *defaultMemberLValueHost) InvokeDefaultWithArgumentReferences(arguments 
 		if err != nil { return runtime.Variant{}, err }
 		n, err := current.Int64()
 		if err != nil { return runtime.Variant{}, err }
-		if err := argument.Reference.Write(runtime.Long(n + 1)); err != nil { return runtime.Variant{}, err }
+		if err := argument.Reference.Write(runtime.Long(int32(n + 1))); err != nil { return runtime.Variant{}, err }
 	}
 	return o.value.Clone(), nil
 }
@@ -4272,7 +4272,7 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 		marker, err := request.Arguments[0].Value.Int64()
 		if err != nil { return runtime.Variant{}, err }
 		host.sequence = append(host.sequence, marker)
-		return runtime.Long(marker * 10), nil
+		return runtime.Long(int32(marker * 10)), nil
 	case "item":
 		indices := make([]int64, 0, 2)
 		for i := 0; i < len(request.Arguments) && i < 2; i++ {
@@ -4284,7 +4284,7 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 		case runtime.DispatchInvokePropertyGet:
 			host.getIndices = append(host.getIndices, indices)
 			if len(request.Arguments) > 2 {
-				optional, err := request.Arguments[2].Value.Int64()
+				optional, err := dispatchOptionalInt64(request.Arguments[2])
 				if err != nil { return runtime.Variant{}, err }
 				host.getOptional = append(host.getOptional, optional)
 			}
@@ -4295,7 +4295,7 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 		case runtime.DispatchInvokePropertyPut:
 			host.putIndices = append(host.putIndices, indices)
 			if len(request.Arguments) > 3 {
-				optional, err := request.Arguments[2].Value.Int64()
+				optional, err := dispatchOptionalInt64(request.Arguments[2])
 				if err != nil { return runtime.Variant{}, err }
 				host.putOptional = append(host.putOptional, optional)
 			}
@@ -4310,6 +4310,19 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 		}
 	}
 	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+// dispatchOptionalInt64 reads an omitted Optional argument slot the way an
+// adapter must: an omitted slot carries the Missing sentinel in Value and the
+// declared default separately in Default.
+func dispatchOptionalInt64(argument runtime.DispatchArgument) (int64, error) {
+	if argument.Missing || argument.Value.Kind() == runtime.MissingKind || argument.Value.Kind() == runtime.EmptyKind {
+		if !argument.HasDefault {
+			return 0, fmt.Errorf("omitted argument %q has no declared default", argument.Name)
+		}
+		return argument.Default.Int64()
+	}
+	return argument.Value.Int64()
 }
 
 func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.T) {
@@ -5742,7 +5755,7 @@ func (o *partialWriteFailingDefaultMemberHost) InvokeDefaultWithArgumentReferenc
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	if err := arguments[0].Reference.Write(runtime.Long(number + 10)); err != nil {
+	if err := arguments[0].Reference.Write(runtime.Long(int32(number + 10))); err != nil {
 		return runtime.Variant{}, err
 	}
 	return runtime.Variant{}, o.failure
@@ -6291,7 +6304,7 @@ func TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates(t *testin
 	for index, reference := range []runtime.ArgumentReference{completedRef, panicRef, unattemptedRef} {
 		item := &hostByRefRecovery{
 			argumentIndex: index + 1, reference: reference,
-			original: runtime.Long(int64(index + 1)),
+			original: runtime.Long(int32(int64(index + 1))),
 			status: HostByRefCompensationPending,
 		}
 		item.id = instance.nextHostByRefRecoveryIDLocked()
@@ -6391,7 +6404,7 @@ func TestHostByRefRetryPanicPreservesEarlierWriteErrors(t *testing.T) {
 		item := &hostByRefRecovery{
 			argumentIndex: index + 1,
 			reference: reference,
-			original: runtime.Long(int64(index + 1)),
+			original: runtime.Long(int32(int64(index + 1))),
 			status: HostByRefCompensationPending,
 		}
 		item.id = instance.nextHostByRefRecoveryIDLocked()
@@ -6451,8 +6464,10 @@ func TestClassInstanceDisposalWaitsForHostByRefCompensation(t *testing.T) {
 	instance.referenceMu.Lock()
 	disposed, terminating, fieldsPresent := instance.disposed, instance.terminationDone, instance.fields != nil
 	instance.referenceMu.Unlock()
-	if disposed || terminating || !fieldsPresent {
-		t.Fatalf("blocked disposal state: disposed=%t terminationDone=%t fieldsPresent=%t; want false/false/true", disposed, terminating, fieldsPresent)
+	// Class_Terminate runs before the compensation barrier so a termination body
+	// can enqueue recovery work itself; only the field teardown is deferred.
+	if disposed || !terminating || !fieldsPresent {
+		t.Fatalf("blocked disposal state: disposed=%t terminationDone=%t fieldsPresent=%t; want false/true/true", disposed, terminating, fieldsPresent)
 	}
 	if tasks := instance.HostByRefCompensationTasks(); len(tasks) != 1 || tasks[0].Status != HostByRefCompensationPending {
 		t.Fatalf("task after blocked disposal = %+v, want unchanged pending task", tasks)
@@ -6876,7 +6891,7 @@ func TestHostMemberRevisionProviderConcurrentMutationAndSnapshotReads(t *testing
 	go func() {
 		defer wg.Done()
 		for i := 1; i <= writes; i++ {
-			if err := host.LetMember("value", runtime.Long(i)); err != nil {
+			if err := host.LetMember("value", runtime.Long(int32(i))); err != nil {
 				t.Errorf("Host mutation %d: %v", i, err)
 				return
 			}

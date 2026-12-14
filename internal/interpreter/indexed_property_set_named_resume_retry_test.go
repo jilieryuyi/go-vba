@@ -19,7 +19,7 @@ func TestIndexedPropertySetNamedResumeRetriesFailedSetterStatement(t *testing.T)
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "attempts", Type: longType},
+				{Name: "mAttempts", Type: longType},
 				{Name: "stored", Type: variantType},
 			}},
 			&ast.ProcedureDeclaration{
@@ -30,10 +30,10 @@ func TestIndexedPropertySetNamedResumeRetriesFailedSetterStatement(t *testing.T)
 					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
 				},
 				Body: parseStatementsForContext(
-					"attempts = attempts + 1\n" +
+					"mAttempts = mAttempts + 1\n" +
 						"index = index + 1\n" +
 						"Set newValue = Nothing\n" +
-						"If attempts = 1 Then Err.Raise 752, \"property.set.retry\", \"retry indexed Property Set\"\n" +
+						"If mAttempts = 1 Then Err.Raise 752, \"property.set.retry\", \"retry indexed Property Set\"\n" +
 						"Set stored = newValue",
 				),
 			},
@@ -41,7 +41,7 @@ func TestIndexedPropertySetNamedResumeRetriesFailedSetterStatement(t *testing.T)
 				Kind: ast.PropertyGetProcedure,
 				Name: "Attempts",
 				ReturnType: longType,
-				Body: parseStatementsForContext("Attempts = attempts"),
+				Body: parseStatementsForContext("Attempts = mAttempts"),
 			},
 		},
 	}
@@ -105,9 +105,9 @@ func TestIndexedPropertySetNamedResumeRetriesFailedSetterStatement(t *testing.T)
 	if got, valueErr := attempts.Int64(); valueErr != nil || got != 2 {
 		t.Errorf("setter attempts = %v, %v; want 2", attempts, valueErr)
 	}
-	assertErrMetadata(t, ctx, 752, "retry indexed Property Set", "property.set.retry")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 752, "retry indexed Property Set")
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
+	if ctx.resumeState.handlerActive {
 		t.Fatal("named handler state leaked after Property Set Resume retry")
 	}
 }

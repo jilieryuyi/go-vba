@@ -19,7 +19,7 @@ func TestPropertyLetOptionalByRefDefaultNestedForwardingRespectsStorageBoundary(
 		Name: "OptionalByRefNestedForwarding",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "captured", Type: variantType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mCaptured", Type: variantType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Advance",
@@ -33,13 +33,13 @@ func TestPropertyLetOptionalByRefDefaultNestedForwardingRespectsStorageBoundary(
 					{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef},
 					{Name: "newValue", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("Advance index\ncaptured = index"),
+				Body: parseStatementsForContext("Advance index\nmCaptured = index"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Captured",
 				ReturnType: variantType,
-				Body: parseStatementsForContext("Captured = captured"),
+				Body: parseStatementsForContext("Captured = mCaptured"),
 			},
 		},
 	}
@@ -60,12 +60,12 @@ func TestPropertyLetOptionalByRefDefaultNestedForwardingRespectsStorageBoundary(
 	if err := ctx.Execute(parseStatementsForContext("item.Value = 1")); err != nil {
 		t.Fatalf("invoke with omitted default: %v", err)
 	}
-	captured, err := ctx.Evaluate(parseExpressionForContext("item.Captured"))
+	mCaptured, err := ctx.Evaluate(parseExpressionForContext("item.Captured"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, convErr := captured.Int64(); convErr != nil || got != 11 {
-		t.Fatalf("captured omitted default after nested ByRef forwarding = %v (%v), want 11", captured, convErr)
+	if got, convErr := mCaptured.Int64(); convErr != nil || got != 11 {
+		t.Fatalf("mCaptured omitted default after nested ByRef forwarding = %v (%v), want 11", mCaptured, convErr)
 	}
 	caller, err := ctx.Evaluate(parseExpressionForContext("callerIndex"))
 	if err != nil {
@@ -85,12 +85,12 @@ func TestPropertyLetOptionalByRefDefaultNestedForwardingRespectsStorageBoundary(
 	if got, convErr := caller.Int64(); convErr != nil || got != 31 {
 		t.Fatalf("callerIndex after supplied nested ByRef forwarding = %v (%v), want 31", caller, convErr)
 	}
-	captured, err = ctx.Evaluate(parseExpressionForContext("item.Captured"))
+	mCaptured, err = ctx.Evaluate(parseExpressionForContext("item.Captured"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, convErr := captured.Int64(); convErr != nil || got != 31 {
-		t.Fatalf("captured supplied value after nested ByRef forwarding = %v (%v), want 31", captured, convErr)
+	if got, convErr := mCaptured.Int64(); convErr != nil || got != 31 {
+		t.Fatalf("mCaptured supplied value after nested ByRef forwarding = %v (%v), want 31", mCaptured, convErr)
 	}
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)

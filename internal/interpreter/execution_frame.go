@@ -23,6 +23,11 @@ type executionFrame struct {
 	pc               int
 	goSubReturnStack []goSubReturnFrame
 	resumeState       *resumeExecutionState
+	// swappedScope reports that this frame is currently running a GoSub
+	// target's statement stream borrowed from an enclosing procedure frame.
+	// The frame's lexical body is suspended on goSubReturnStack; its pc and
+	// labels describe the borrowed stream instead.
+	swappedScope bool
 }
 
 // cloneStatementSlice isolates the mutable slice backing array while keeping
@@ -43,9 +48,10 @@ func cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
 	cloned := make([]goSubReturnFrame, len(frames))
 	for index, frame := range frames {
 		cloned[index] = goSubReturnFrame{
-			statements: cloneStatementSlice(frame.statements),
-			labels:     cloneStatementLabels(frame.labels),
-			pc:         frame.pc,
+			statements:   cloneStatementSlice(frame.statements),
+			labels:       cloneStatementLabels(frame.labels),
+			pc:           frame.pc,
+			swappedScope: frame.swappedScope,
 		}
 	}
 	return cloned

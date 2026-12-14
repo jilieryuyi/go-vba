@@ -168,7 +168,7 @@ func TestExternalPropertyReferenceIdentityForArrayValuedIndexArguments(t *testin
 	arrayIndex := func(values ...int32) runtime.Variant {
 		elements := make([]runtime.Variant, len(values))
 		for i, value := range values {
-			elements[i] = runtime.Long(value)
+			elements[i] = runtime.Long(int32(value))
 		}
 		return runtime.Array(elements)
 	}
@@ -193,7 +193,7 @@ func TestExternalPropertyReferenceIdentityForNestedArrayValuedIndexArguments(t *
 	receiver := runtime.Object(&struct{ ID int }{ID: 12})
 	nestedIndex := func(value int32) runtime.Variant {
 		return runtime.Array([]runtime.Variant{
-			runtime.Array([]runtime.Variant{runtime.Long(value)}),
+			runtime.Array([]runtime.Variant{runtime.Long(int32(value))}),
 		})
 	}
 	first := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
@@ -211,8 +211,8 @@ func TestExternalPropertyReferenceIdentityForUDTValuedIndexArguments(t *testing.
 	receiver := runtime.Object(&struct{ ID int }{ID: 13})
 	udtIndex := func(first, second int32) runtime.Variant {
 		return runtime.UserDefined(map[string]runtime.Variant{
-			"First": runtime.Long(first),
-			"Second": runtime.Long(second),
+			"First": runtime.Long(int32(first)),
+			"Second": runtime.Long(int32(second)),
 		})
 	}
 	first := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{

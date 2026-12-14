@@ -50,7 +50,7 @@ func TestBinaryGetPutScalarRoundTripFromSource(t *testing.T) {
 func TestRandomGetPutScalarRoundTripFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["scalar.dat"] = &memoryVBAStream{}
-	if err := ctx.Variables.Declare("value", runtime.Long(-7654321), false); err != nil {
+	if err := ctx.Variables.Declare("value", runtime.Long(int32(-7654321)), false); err != nil {
 		t.Fatal(err)
 	}
 	executeFileSource(t, ctx, "Open \"scalar.dat\" For Random As #2 Len = 4\nPut #2, 2, value\nvalue = 0\nGet #2, 2, value\nClose #2")
@@ -715,7 +715,7 @@ func TestRandomGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource(t *tes
 	for i, pair := range [][2]int32{{101, 102}, {201, 202}} {
 		if err := points.SetArrayAt([]int64{int64(i + 1)}, runtime.UserDefinedValueWithIdentity(
 			"Point", fmt.Sprintf("project:geometry:point:%d", i+1), map[string]runtime.Variant{
-				"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+				"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 			},
 		)); err != nil {
 			t.Fatal(err)
@@ -790,7 +790,7 @@ func TestBinaryGetPutNestedUDTArrayPreservesDeclarationIdentityFromSource(t *tes
 	for i, pair := range [][2]int32{{11, 12}, {21, 22}} {
 		if err := points.SetArrayAt([]int64{int64(i - 1)}, runtime.UserDefinedValueWithIdentity(
 			"Point", fmt.Sprintf("project:binary:point:%d", i+1), map[string]runtime.Variant{
-				"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+				"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 			},
 		)); err != nil {
 			t.Fatal(err)
@@ -875,7 +875,10 @@ func TestBinaryAndRandomGetPutFixedUDTArrayFromSource(t *testing.T) {
 			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
 				t.Fatal(err)
 			}
-			defaultPoint := runtime.UserDefinedValueWithIdentity("Point", "project:files:point-default", map[string]runtime.Variant{
+			// No project module declares Point here, so the fixture must stay
+			// identity-free: an identity-bearing value cannot be checked
+			// against a declaration the context does not know.
+			defaultPoint := runtime.UserDefinedValue("Point", map[string]runtime.Variant{
 				"X": runtime.Long(0), "Y": runtime.Long(0),
 			})
 			points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, defaultPoint)
@@ -883,8 +886,8 @@ func TestBinaryAndRandomGetPutFixedUDTArrayFromSource(t *testing.T) {
 				t.Fatal(err)
 			}
 			for index, pair := range [][2]int32{{101, 102}, {201, 202}} {
-				point := runtime.UserDefinedValueWithIdentity("Point", fmt.Sprintf("project:files:point:%d", index+1), map[string]runtime.Variant{
-					"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+				point := runtime.UserDefinedValue("Point", map[string]runtime.Variant{
+					"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 				})
 				if err := points.SetArrayAt([]int64{int64(index + 1)}, point); err != nil {
 					t.Fatal(err)
@@ -915,9 +918,8 @@ func TestBinaryAndRandomGetPutFixedUDTArrayFromSource(t *testing.T) {
 				y, _ := elements[index].Field("Y")
 				xv, _ := x.Int64()
 				yv, _ := y.Int64()
-				wantIdentity := fmt.Sprintf("project:files:point:%d", index+1)
-				if identity != wantIdentity || xv != want[0] || yv != want[1] {
-					t.Fatalf("element %d: identity=%q X=%d Y=%d; want %q (%d,%d)", index, identity, xv, yv, wantIdentity, want[0], want[1])
+				if identity != "" || xv != want[0] || yv != want[1] {
+					t.Fatalf("element %d: identity=%q X=%d Y=%d; want no identity (%d,%d)", index, identity, xv, yv, want[0], want[1])
 				}
 			}
 			wantSize := 16
@@ -946,11 +948,11 @@ func TestPutRejectsUDTArrayElementsFromDifferentDeclarationIdentity(t *testing.T
 	}
 	defaultPoint := runtime.UserDefinedValueWithIdentity("Point", "project:one:Point", map[string]runtime.Variant{"X": runtime.Long(0)})
 	wrongPoint := runtime.UserDefinedValueWithIdentity("Point", "project:two:Point", map[string]runtime.Variant{"X": runtime.Long(123)})
-	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 1}}, defaultPoint)
+	// The array's own element declaration is the foreign one; the declaration
+	// the context knows about is defaultPoint. Put must reject the mismatch
+	// from the declaration-identity validator rather than from array mutation.
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 1}}, wrongPoint)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := points.SetArrayAt([]int64{1}, wrongPoint); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.Variables.Declare("points", points, false); err != nil {
@@ -1052,7 +1054,7 @@ func TestRandomGetPutDynamicUDTArrayFromSource(t *testing.T) {
 		0:  {31, 32},
 	} {
 		value := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
-			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+			"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 		})
 		if err := points.SetArrayAt([]int64{index}, value); err != nil {
 			t.Fatal(err)

@@ -17,8 +17,15 @@ func TestWithEventsCallbackCanReleaseAnotherObjectAndRunClassTerminate(t *testin
         &ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
         &ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Changed(value)")},
     }}
+    // ctx.Close detaches the root Environment, so the post-close assertion has
+    // to observe Class_Terminate through a Go-side counter.
+    terminations := 0
+    if err := ctx.RegisterBuiltinFunction("TickTermination", func([]runtime.Variant) (runtime.Variant, error) {
+        terminations++
+        return runtime.Long(0), nil
+    }); err != nil { t.Fatalf("register termination probe: %v", err) }
     target := &ast.Module{Name: "NestedTerminationTarget", Kind: ast.ClassModule, Declarations: []ast.Declaration{
-        &ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("terminationCount = terminationCount + 1")},
+        &ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("terminationCount = terminationCount + 1\nterminationCount = terminationCount + TickTermination()")},
     }}
     sink := &ast.Module{Name: "NestedEventSink", Kind: ast.ClassModule, Declarations: []ast.Declaration{
         &ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "NestedEventSource", IsObject: true}}}},
@@ -36,5 +43,5 @@ func TestWithEventsCallbackCanReleaseAnotherObjectAndRunClassTerminate(t *testin
     if got := readLong("receivedCount"); got != 2 { t.Fatalf("event callback count after second dispatch = %d, want 2", got) }
     if got := readLong("terminationCount"); got != 1 { t.Fatalf("target Class_Terminate replayed: %d", got) }
     if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
-    if got := readLong("terminationCount"); got != 1 { t.Fatalf("context close replayed target termination: %d", got) }
+    if terminations != 1 { t.Fatalf("context close replayed target termination: %d calls", terminations) }
 }

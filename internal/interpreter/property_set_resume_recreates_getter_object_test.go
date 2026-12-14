@@ -32,7 +32,7 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "getAttempts", Type: longType},
-				{Name: "firstCreated", Type: objectType},
+				{Name: "mFirstCreated", Type: objectType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
@@ -42,14 +42,14 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 					"getAttempts = getAttempts + 1\n" +
 						"Set Value = New ResumeRetryObjectChild\n" +
 						"Value.Value = getAttempts\n" +
-						"If getAttempts = 1 Then Set firstCreated = Value",
+						"If getAttempts = 1 Then Set mFirstCreated = Value",
 				),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "FirstCreated",
 				ReturnType: objectType,
-				Body: parseStatementsForContext("Set FirstCreated = firstCreated"),
+				Body: parseStatementsForContext("Set FirstCreated = mFirstCreated"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
@@ -65,7 +65,7 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "setAttempts", Type: longType},
-				{Name: "stored", Type: objectType},
+				{Name: "mStored", Type: objectType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure,
@@ -74,14 +74,14 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 				Body: parseStatementsForContext(
 					"setAttempts = setAttempts + 1\n" +
 						"If setAttempts = 1 Then Err.Raise 758, \"object.resume.retry\", \"retry object Property Set\"\n" +
-						"Set stored = newValue",
+						"Set mStored = newValue",
 				),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Child",
 				ReturnType: objectType,
-				Body: parseStatementsForContext("Set Child = stored"),
+				Body: parseStatementsForContext("Set Child = mStored"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
@@ -145,9 +145,9 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		}
 	}
 
-	assertErrMetadata(t, ctx, 758, "retry object Property Set", "object.resume.retry")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertErrClearedAfterResume(t, ctx, 758, "retry object Property Set")
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after object-valued Property Set Resume retry")
 	}
 }

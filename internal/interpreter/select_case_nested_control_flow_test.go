@@ -12,7 +12,7 @@ func TestSelectCasePropagatesExitDoThroughNestedFor(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectExitDo",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "i", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "j", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
@@ -71,7 +71,7 @@ func TestSelectCaseAndIfNestedControlFlow(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectIfNesting",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "elseHits", Type: &ast.TypeReference{Name: "Long"}},
 			}},

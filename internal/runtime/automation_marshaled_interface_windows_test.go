@@ -103,7 +103,7 @@ func TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot(t *testing.T) {
 	if unmarshalThread != target.threadID || streamReleaseThread != target.threadID || resultReleaseThread != target.threadID {
 		t.Fatalf("target thread mismatch: unmarshal=%d stream Release=%d result Release=%d target=%d", unmarshalThread, streamReleaseThread, resultReleaseThread, target.threadID)
 	}
-	if err := target.UnmarshalDispatchReference(lease); !errors.Is(err, ErrNativeAutomationMarshaledInterfaceConsumed) {
+	if _, err := target.UnmarshalDispatchReference(lease); !errors.Is(err, ErrNativeAutomationMarshaledInterfaceConsumed) {
 		t.Fatalf("second unmarshal error=%v want consumed", err)
 	}
 	if err := source.Do(func() error { return reference.Close() }); err != nil { t.Fatal(err) }

@@ -126,9 +126,7 @@ func TestHostInjectedUDTValueDoesNotImplyVBADeclaredUDTType(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("Touch(record)")},
-	}); err == nil {
+	if err := ctx.Execute(parseStatementsForContext("Touch(record)")); err == nil {
 		t.Fatal("host-injected value without VBA declaration metadata must not satisfy a typed ByRef UDT parameter")
 	}
 }
@@ -243,9 +241,7 @@ func TestByRefUDTArrayParameterRejectsUnallocatedForeignProjectArray(t *testing.
 		t.Fatal(err)
 	}
 
-	err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("ConsumeRecords(foreignItems)")},
-	})
+	err := ctx.Execute(parseStatementsForContext("ConsumeRecords(foreignItems)"))
 	if err == nil {
 		t.Fatal("expected unallocated foreign-project UDT array to be rejected by typed ByRef parameter")
 	}
@@ -396,11 +392,16 @@ func TestUDTArrayElementAssignmentRejectsForeignNestedDeclaration(t *testing.T) 
 		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
 		map[string]runtime.Variant{"Inner": foreignInner},
 	)
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	ctx.Variables, ctx.currentModule = state.variables, state
 	cell, err := ctx.resolveLValue(parseExpressionForContext("records(0)"))
 	if err != nil {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
 		t.Fatalf("resolve UDT array element: %v", err)
 	}
 	err = cell.assignValue(outer, ast.LetAssignment)
+	ctx.Variables, ctx.currentModule = previousVariables, previousModule
 	if !errors.Is(err, ErrUDTTypeMismatch) {
 		t.Fatalf("nested foreign UDT array element assignment error = %v, want ErrUDTTypeMismatch", err)
 	}

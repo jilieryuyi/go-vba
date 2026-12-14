@@ -229,9 +229,9 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 	firstEnv := NewEnvironment()
 	secondEnv := NewEnvironment()
 	for _, item := range []struct {
-		env *Environment
+		env  *Environment
 		name string
-	}{{firstEnv, "first"}, {secondEnv, "second"}} {
+	}{{firstEnv, "first"}, {secondEnv, "second"}, {firstEnv, "firstSibling"}} {
 		if err := item.env.DeclareTyped(item.name, runtime.Long(1), runtime.LongKind, false); err != nil {
 			t.Fatal(err)
 		}
@@ -241,23 +241,44 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 		if err := secondEnv.Close(); err != nil { t.Errorf("close second environment: %v", err) }
 	}()
 	firstRef, err := firstEnv.DispatchReference("first")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	secondRef, err := secondEnv.DispatchReference("second")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A batch provider only ever receives references from its own storage
+	// domain: the runtime's cross-domain path (writeBackBatchDomains) groups
+	// staged writes per domain and acquires one lease per domain, so a provider
+	// must reject foreign references outright.
+	siblingRef, err := firstEnv.DispatchReference("firstSibling")
+	if err != nil {
+		t.Fatal(err)
+	}
 	singleProvider := firstRef.(runtime.DispatchReferenceWriteLeaseProvider)
 	batchProvider := firstRef.(runtime.DispatchReferenceWriteBatchProvider)
 
-	// A single-reference lease must exclude a cross-domain batch lease that
-	// includes the same Environment.
+	if _, err := batchProvider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{firstRef, secondRef}); err == nil {
+		t.Fatal("batch provider accepted a reference from another storage domain")
+	}
+
+	// A single-reference lease must exclude a batch lease over the same
+	// Environment, because both take that Environment's lifecycle lock.
 	singleLease, err := singleProvider.BeginDispatchReferenceWrite()
-	if err != nil { t.Fatalf("begin single lease: %v", err) }
+	if err != nil {
+		t.Fatalf("begin single lease: %v", err)
+	}
 	batchAcquired := make(chan runtime.DispatchReferenceWriteBatchLease, 1)
 	batchErr := make(chan error, 1)
 	batchStarted := make(chan struct{})
 	go func() {
 		close(batchStarted)
-		lease, acquireErr := batchProvider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{firstRef, secondRef})
-		if acquireErr != nil { batchErr <- acquireErr; return }
+		lease, acquireErr := batchProvider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{firstRef, siblingRef})
+		if acquireErr != nil {
+			batchErr <- acquireErr
+			return
+		}
 		batchAcquired <- lease
 	}()
 	<-batchStarted
@@ -267,8 +288,13 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 		_ = singleLease.Close()
 		t.Fatal("batch lease acquired while single-reference lease held")
 	case err := <-batchErr:
+		// A rejected acquisition is only valid if it is the lifecycle
+		// conflict, not a domain mismatch.
 		_ = singleLease.Close()
-		t.Fatalf("batch acquisition failed: %v", err)
+		if !errors.Is(err, ErrEnvironmentClosing) {
+			t.Fatalf("batch acquisition failed: %v", err)
+		}
+		t.Fatalf("batch acquisition rejected outright instead of blocking on the single lease: %v", err)
 	case <-time.After(50 * time.Millisecond):
 	}
 	if err := singleLease.Close(); err != nil { t.Fatalf("close single lease: %v", err) }

@@ -3,9 +3,9 @@ package interpreter
 import (
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/ast"
-	"github.com/jilieryuyi/go-vba/runtime"
-	"github.com/jilieryuyi/go-vba/semantic"
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 // Exit Sub from a procedure-level error handler must unwind every suspended
@@ -68,7 +68,7 @@ func TestExitSubFromErrorHandlerUnwindsGoSubInsideForEach(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("callee error-handler state leaked after Exit Sub")
 	}
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {

@@ -62,7 +62,7 @@ func TestInterfaceTypedByRefReplacementRemainsVisibleAfterLaterError(t *testing.
 	if err != nil {
 		t.Fatalf("read retained object: %v", err)
 	}
-	if got := object.VBATypeName(); got != "SecondByRefAfterError" {
+	if got := objectTypeName(t, object); got != "SecondByRefAfterError" {
 		t.Fatalf("caller reference = %q, want replacement SecondByRefAfterError despite later error", got)
 	}
 }

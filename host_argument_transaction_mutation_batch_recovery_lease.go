@@ -677,6 +677,9 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 		return 0, fmt.Errorf("govba: persisted recovery fencing epoch must be greater than zero")
 	}
 	if err := ctx.Err(); err != nil { return 0, err }
+	return epoch, nil
+}
+
 func incrementHostArgumentTransactionMutationBatchRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (uint64, error) {
 	return incrementRecoveryEpochAtRoot(root, expected, request, syncDirectory)
 }

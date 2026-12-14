@@ -503,7 +503,13 @@ func TestEnvironmentNestedVariantStorageUsesReceivingOwnerToken(t *testing.T) {
 	if _, err := receiving.ensureEnvironmentCleanupToken(udtEnvironment, cleanupOwnerEnvironment); err != nil {
 		t.Fatalf("register UDT receiving Environment: %v", err)
 	}
-	udtValue := runtime.UserDefinedValue("ForeignHolder", map[string]runtime.Variant{"Object": value})
+	// The array phase above released its only owner-aware lease, which retires
+	// the instance. A UDT field needs its own live object.
+	udtSource, err := declaring.Evaluate(parseExpressionForContext("New NestedForeignClass"))
+	if err != nil {
+		t.Fatalf("construct Class for UDT: %v", err)
+	}
+	udtValue := runtime.UserDefinedValue("ForeignHolder", map[string]runtime.Variant{"Object": udtSource})
 	if err := udtEnvironment.Declare("nestedUDT", udtValue, false); err != nil {
 		t.Fatalf("declare nested UDT: %v", err)
 	}

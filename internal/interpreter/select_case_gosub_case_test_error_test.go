@@ -67,7 +67,7 @@ func TestResumeNextSkipsSelectWhenCaseTestFailsInsideGoSub(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after failed Case test")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -76,5 +76,5 @@ func TestResumeNextSkipsSelectWhenCaseTestFailsInsideGoSub(t *testing.T) {
 		ctx.resumeState.loopContinuation != nil {
 		t.Fatalf("continuation state leaked after failed Case test: %+v", ctx.resumeState)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

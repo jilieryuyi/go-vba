@@ -181,7 +181,7 @@ func TestResumeRetryInsideGoSubPreservesNestedForEachCursors(t *testing.T) {
 		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after nested GoSub retry")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

@@ -78,7 +78,7 @@ func TestSelectCaseGoSubErrorHandlerResumeRetriesFaultingStatement(t *testing.T)
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after Resume retry")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

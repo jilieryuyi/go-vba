@@ -48,7 +48,7 @@ func TestMutationExecutorDoesNotReobserveTerminalConflict(t *testing.T) {
 	external, _ := NewHostArgumentTransactionStateCondition(true, []byte("external"))
 	mutation := HostArgumentTransactionMutation{Sequence: 1, ExpectedBefore: &before, ExpectedAfter: &after}
 	adapter := &mutationReconciliationTestAdapter{state: external}
-	first, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
+	_, err = ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
 	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) { t.Fatalf("first error = %v, want conflict", err) }
 	adapter.state = before
 	second, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)

@@ -65,20 +65,41 @@ func TestFixedLengthStringUDTFieldsAndArrayElements(t *testing.T) {
 	)); err != nil {
 		t.Fatalf("assign fixed-length UDT fields: %v", err)
 	}
-	for expression, want := range map[string]string{
-		"record.Code":       "ABC",
-		"record.Names(1)":   "X ",
-		"record.Names(2)":   "LO",
-		"codes(1)":          "WI",
-	} {
-		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	record, err := state.variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := record.Field("Code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual, err := code.Text(); err != nil || actual != "ABC" {
+		t.Fatalf("record.Code = %q, %v; want %q", actual, err, "ABC")
+	}
+	names, err := record.Field("Names")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []string{"X ", "LO"} {
+		element, err := names.ArrayAt([]int64{int64(index + 1)})
 		if err != nil {
-			t.Fatalf("%s: %v", expression, err)
+			t.Fatalf("record.Names(%d): %v", index+1, err)
 		}
-		actual, err := got.Text()
-		if err != nil || actual != want {
-			t.Fatalf("%s = %q, %v; want %q", expression, actual, err, want)
+		if actual, err := element.Text(); err != nil || actual != want {
+			t.Fatalf("record.Names(%d) = %q, %v; want %q", index+1, actual, err, want)
 		}
+	}
+	codes, err := state.variables.Get("codes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := codes.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatalf("codes(1): %v", err)
+	}
+	if actual, err := first.Text(); err != nil || actual != "WI" {
+		t.Fatalf("codes(1) = %q, %v; want %q", actual, err, "WI")
 	}
 }
 

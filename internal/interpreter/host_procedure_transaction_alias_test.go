@@ -323,7 +323,7 @@ func TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce(t *tes
 			procedure("IncrementAliases", ast.SubProcedure, []*ast.Parameter{
 				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
-			}, parseStatementsForContext("first = first + 1\nsecond = first + second"), ""),
+			}, nil, "first = first + 1\nsecond = first + second"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -476,6 +476,7 @@ func TestHostProcedureStageRestoresValueWhenAliasPublicationFails(t *testing.T) 
 type hostStageReferenceOwner struct {
 	mu sync.Mutex
 	active int
+	retains int
 	releases int
 	failNextRelease bool
 	failReleases int
@@ -487,9 +488,14 @@ type hostStageReferenceLease struct {
 	closed bool
 }
 
+func (o *hostStageReferenceOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return o.RetainObjectReferenceFor(nil)
+}
+
 func (o *hostStageReferenceOwner) RetainObjectReferenceFor(*runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
 	o.mu.Lock()
 	o.active++
+	o.retains++
 	o.mu.Unlock()
 	return &hostStageReferenceLease{owner: o}, nil
 }

@@ -200,6 +200,14 @@ func (apartment *NativeAutomationMTA) Close() error {
 
 func (apartment *NativeAutomationMTA) currentThread() bool {
     if apartment == nil || apartment.threadID == 0 { return false }
+    // Once the worker exits its thread ID may be recycled by the OS, so an
+    // unrelated goroutine could match it. done closes before UnlockOSThread,
+    // which makes this guard race-free.
+    select {
+    case <-apartment.done:
+        return false
+    default:
+    }
     threadID, _, _ := nativeCOMGetCurrentThreadID.Call()
     return uint32(threadID) == apartment.threadID
 }
@@ -209,12 +217,14 @@ func (apartment *NativeAutomationMTA) loop() {
     defer runtime.UnlockOSThread()
     defer close(apartment.done)
 
-    workerCompleted := false
     defer func() {
-        if workerCompleted {
+        value := recover()
+        if value == nil {
+            // Normal return, including the deferred CoUninitialize completing
+            // cleanly. recover also returns nil here, so the failure branch
+            // must not treat a clean shutdown as a worker panic.
             return
         }
-        value := recover()
         err := fmt.Errorf("%w: %v", ErrNativeAutomationMTAWorkerPanicked, value)
         apartment.mu.Lock()
         pending := apartment.queue
@@ -244,10 +254,9 @@ func (apartment *NativeAutomationMTA) loop() {
         apartment.cond.Broadcast()
         apartment.mu.Unlock()
         apartment.ready <- initErr
-        workerCompleted = true
         return
     }
-    defer nativeMTAUninitializeCOMCall()
+    defer runNativeCOMUninitialize(nativeMTAUninitializeCOMCall)
     apartment.ready <- nil
 
     for {
@@ -257,7 +266,6 @@ func (apartment *NativeAutomationMTA) loop() {
         }
         if len(apartment.queue) == 0 && apartment.closed {
             apartment.mu.Unlock()
-            workerCompleted = true
             return
         }
         task := apartment.queue[0]
@@ -278,5 +286,21 @@ func (apartment *NativeAutomationMTA) loop() {
 
 func runNativeAutomationApartmentTask(fn func() error) error {
     return runNativeAutomationCallback("native Automation apartment task", fn)
+}
+
+// runNativeCOMUninitialize runs the injectable CoUninitialize seam but never
+// leaves the OS thread inside a COM apartment. The worker thread is handed
+// back to the Go runtime's M pool, so an abandoned apartment there makes every
+// later CoInitializeEx on that thread fail with RPC_E_CHANGED_MODE. The panic
+// still propagates so the worker recovery boundary can report it.
+func runNativeCOMUninitialize(call func()) {
+    completed := false
+    defer func() {
+        if !completed {
+            nativeCOMCoUninitialize.Call()
+        }
+    }()
+    call()
+    completed = true
 }
 

@@ -50,7 +50,7 @@ func TestMultiTargetReDimPreflightsEveryTargetBeforeEvaluatingBounds(t *testing.
 	if closeErr := runtime.CloseOwnedObjectReferences(dynamicValues); closeErr != nil {
 		t.Fatalf("close dynamic array snapshot: %v", closeErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}

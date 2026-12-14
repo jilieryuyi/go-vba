@@ -75,23 +75,25 @@ func TestChildEnvironmentAssignmentUpdatesNearestExistingScope(t *testing.T) {
 }
 
 type environmentOwnedObjectState struct {
-	clones int
+	clones   int
 	releases int
 	failNext int
 }
 
 type environmentOwnedObject struct {
-	state *environmentOwnedObjectState
+	state  *environmentOwnedObjectState
 	closed bool
 }
 
 func (o *environmentOwnedObject) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.clones++
-	return &environmentOwnedObject{state:o.state}, nil
+	return &environmentOwnedObject{state: o.state}, nil
 }
 
 func (o *environmentOwnedObject) Close() error {
-	if o.closed { return nil }
+	if o.closed {
+		return nil
+	}
 	if o.state.failNext > 0 {
 		o.state.failNext--
 		return errors.New("simulated COM Release failure")

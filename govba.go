@@ -60,7 +60,7 @@ func ErrorValue(code int32) Value { return Value{inner: runtime.ErrorValue(code)
 func Boolean(v bool) Value        { return Value{inner: runtime.Boolean(v)} }
 func Byte(v byte) Value           { return Value{inner: runtime.Byte(v)} }
 func Integer(v int16) Value       { return Value{inner: runtime.Integer(v)} }
-func Long(v int32) Value          { return Value{inner: runtime.Long(v)} }
+func Long(v int32) Value          { return Value{inner: runtime.Long(int32(v))} }
 func LongLong(v int64) Value      { return Value{inner: runtime.LongLong(v)} }
 func LongPtr(v int64) Value       { return Value{inner: runtime.LongPtr(v)} }
 func Single(v float32) Value      { return Value{inner: runtime.Single(v)} }

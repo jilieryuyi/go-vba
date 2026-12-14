@@ -36,9 +36,7 @@ func TestByValUDTArrayElementNestedMutationDoesNotWriteBack(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("MutateArrayRecordSnapshot records(0)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("MutateArrayRecordSnapshot records(0)")); err != nil {
 		t.Fatalf("invoke ByVal UDT array-element mutator: %v", err)
 	}
 

@@ -180,8 +180,8 @@ func TestObjectArrayParameterPassingPreservesReferenceAndContainerSemantics(t *t
 				t.Fatal(err)
 			}
 
-			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
-			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
 			if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
 				t.Fatal(err)
 			}
@@ -253,8 +253,8 @@ func TestMultidimensionalObjectArrayPreserveRetainsObjectIdentity(t *testing.T) 
 	}); err != nil {
 		t.Fatal(err)
 	}
-	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
-	foreign := &arrayIdentityTestObject{name: "Customer", identity: "project.billing.customer"}
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	foreign := &arrayIdentityTestObject{name: "Customer", identity: "project.billing::customer"}
 	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
 		t.Fatal(err)
 	}
@@ -322,8 +322,8 @@ func TestVariantFunctionAndPropertyGetReturnObjectArrayWithoutLosingReferences(t
 		t.Fatal(err)
 	}
 
-	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
-	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
 	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
 		t.Fatal(err)
 	}
@@ -331,10 +331,10 @@ func TestVariantFunctionAndPropertyGetReturnObjectArrayWithoutLosingReferences(t
 		t.Fatal(err)
 	}
 	if err := ctx.Execute(parseStatementsForContext(`
-Dim customers() As Customer
-ReDim customers(4 To 5)
-Set customers(4) = originalCustomer
-Set customers(5) = replacementCustomer
+Dim sourceCustomers() As Customer
+ReDim sourceCustomers(4 To 5)
+Set sourceCustomers(4) = originalCustomer
+Set sourceCustomers(5) = replacementCustomer
 `)); err != nil {
 		t.Fatalf("initialize source object array: %v", err)
 	}
@@ -343,7 +343,7 @@ Set customers(5) = replacementCustomer
 		&ast.ProcedureDeclaration{
 			Kind: ast.FunctionProcedure, Name: "MakeCustomers",
 			ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
-			Body: parseStatementsForContext("MakeCustomers = customers"),
+			Body: parseStatementsForContext("MakeCustomers = sourceCustomers"),
 		},
 	}}
 	if err := ctx.RegisterModule(factory); err != nil {
@@ -353,7 +353,10 @@ Set customers(5) = replacementCustomer
 		&ast.ProcedureDeclaration{
 			Kind: ast.PropertyGetProcedure, Name: "Customers",
 			ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
-			Body: parseStatementsForContext("Customers = customers"),
+			// The getter's own result slot is named Customers. Refer to the
+			// source array by a name that does not collide with it, because a
+			// procedure-local return variable shadows module scope.
+			Body: parseStatementsForContext("Customers = sourceCustomers"),
 		},
 	}}
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", holderModule); err != nil {
@@ -406,8 +409,8 @@ func TestVariantObjectArrayParameterPassingCopiesOrAliasesContainer(t *testing.T
 	} {
 		t.Run(passing.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
-			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
 			if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
 				t.Fatal(err)
 			}
@@ -471,8 +474,8 @@ Set customers(2) = originalCustomer
 
 func TestVariantScalarByValParameterReceivesArrayWithIndependentContainer(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
-	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
 	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
 		t.Fatal(err)
 	}
@@ -771,8 +774,8 @@ func TestReDimPreserveParameterRespectsByValAndByRefOwnership(t *testing.T) {
 
 func TestVariantScalarByRefParameterAliasesArrayContainer(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
-	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm.customer"}
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
 	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
 		t.Fatal(err)
 	}

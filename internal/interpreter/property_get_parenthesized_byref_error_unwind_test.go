@@ -17,7 +17,7 @@ func TestIndexedPropertyGetParenthesizedByRefTemporaryStaysIsolatedOnError(t *te
 	classModule := &ast.Module{
 		Name: "ParenthesizedIndexedGetByRef",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{{
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Kind: ast.PropertyGetProcedure,
 			Name: "Item",
 			Parameters: []*ast.Parameter{{
@@ -56,7 +56,7 @@ func TestIndexedPropertyGetParenthesizedByRefTemporaryStaysIsolatedOnError(t *te
 	for name, value := range map[string]runtime.Variant{
 		"item": instance,
 		"indexValue": runtime.Long(40),
-		"observed": runtime.Long(-1),
+		"observed": runtime.Long(int32(-1)),
 		"continued": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -93,8 +93,8 @@ func TestIndexedPropertyGetParenthesizedByRefTemporaryStaysIsolatedOnError(t *te
 		}
 	}
 	assertErrMetadata(t, ctx, 7, "temporary Property Get index failure", "parenthesized.index.deepest")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after recursive Property Get unwind")
 	}
 }

@@ -1,11 +1,11 @@
 package interpreter
 
 import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"testing"
 )
 
 func TestClassPropertyLetByRefValueParameterWritesBack(t *testing.T) {
@@ -78,7 +78,7 @@ func TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields(t *testing
 			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
 				{Name: "Inner", Type: innerType},
 			}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
 				Name: "records", Type: outerType, IsArray: true,
 				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
 			}}},
@@ -144,7 +144,7 @@ func TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation
 			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
 				{Name: "Inner", Type: innerType},
 			}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
 				Name: "records", Type: outerType, IsArray: true,
 				Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("0")}},
 			}}},
@@ -243,7 +243,7 @@ func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T
 			&ast.UserTypeDeclaration{Name: "OuterRecord", Fields: []*ast.VariableDeclarator{
 				{Name: "Inner", Type: innerType},
 			}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
 				Name: "records", Type: outerType, IsArray: true,
 			}}},
 		},

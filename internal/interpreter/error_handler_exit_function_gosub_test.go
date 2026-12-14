@@ -74,7 +74,7 @@ func TestExitFunctionFromErrorHandlerUnwindsGoSubInsideForEach(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, gotValue, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("callee error-handler state leaked after Exit Function")
 	}
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {

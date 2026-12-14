@@ -18,7 +18,7 @@ func TestPropertySetOptionalByRefVariantDefaultIsLocalAndSuppliedValueAliases(t 
 		Name: "OptionalByRefVariantDefaultPropertySet",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "captured", Type: variantType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mCaptured", Type: variantType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure,
 				Name: "Child",
@@ -26,13 +26,13 @@ func TestPropertySetOptionalByRefVariantDefaultIsLocalAndSuppliedValueAliases(t 
 					{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef},
 					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("index = index + 1\ncaptured = index"),
+				Body: parseStatementsForContext("index = index + 1\nmCaptured = index"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Captured",
 				ReturnType: variantType,
-				Body: parseStatementsForContext("Captured = captured"),
+				Body: parseStatementsForContext("Captured = mCaptured"),
 			},
 		},
 	}
@@ -56,12 +56,12 @@ func TestPropertySetOptionalByRefVariantDefaultIsLocalAndSuppliedValueAliases(t 
 	if err := ctx.Execute(parseStatementsForContext("Set item.Child = child")); err != nil {
 		t.Fatalf("invoke Property Set with omitted Optional Variant default: %v", err)
 	}
-	captured, err := ctx.Evaluate(parseExpressionForContext("item.Captured"))
+	mCaptured, err := ctx.Evaluate(parseExpressionForContext("item.Captured"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, convErr := captured.Int64(); convErr != nil || got != 11 {
-		t.Fatalf("captured omitted default = %v (%v), want 11", captured, convErr)
+	if got, convErr := mCaptured.Int64(); convErr != nil || got != 11 {
+		t.Fatalf("mCaptured omitted default = %v (%v), want 11", mCaptured, convErr)
 	}
 	caller, err := ctx.Evaluate(parseExpressionForContext("indexValue"))
 	if err != nil {
@@ -81,11 +81,11 @@ func TestPropertySetOptionalByRefVariantDefaultIsLocalAndSuppliedValueAliases(t 
 	if got, convErr := caller.Int64(); convErr != nil || got != 21 {
 		t.Fatalf("caller index after supplied ByRef = %v (%v), want 21", caller, convErr)
 	}
-	captured, err = ctx.Evaluate(parseExpressionForContext("item.Captured"))
+	mCaptured, err = ctx.Evaluate(parseExpressionForContext("item.Captured"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, convErr := captured.Int64(); convErr != nil || got != 21 {
-		t.Fatalf("captured supplied ByRef value = %v (%v), want 21", captured, convErr)
+	if got, convErr := mCaptured.Int64(); convErr != nil || got != 21 {
+		t.Fatalf("mCaptured supplied ByRef value = %v (%v), want 21", mCaptured, convErr)
 	}
 }

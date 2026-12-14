@@ -71,7 +71,7 @@ func TestRecursiveResumeNextContinuesInsideGoSubAndReturnsPerActivation(t *testi
 	if ctx.errState.number != 11 {
 		t.Errorf("Err.Number = %d; want division-by-zero error 11", ctx.errState.number)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after recursive GoSub completion")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

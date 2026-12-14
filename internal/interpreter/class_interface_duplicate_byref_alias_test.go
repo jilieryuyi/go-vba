@@ -59,7 +59,7 @@ func TestDuplicateInterfaceByRefArgumentsShareReferenceReplacement(t *testing.T)
 	if err != nil {
 		t.Fatalf("read caller object: %v", err)
 	}
-	if name := object.VBATypeName(); name != "FirstSharedByRefTarget" {
+	if name := objectTypeName(t, object); name != "FirstSharedByRefTarget" {
 		t.Fatalf("caller reference = %q, want FirstSharedByRefTarget; second alias must observe the first replacement", name)
 	}
 }

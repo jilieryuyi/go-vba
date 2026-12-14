@@ -1,7 +1,6 @@
 package govba
 
 import (
-	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"

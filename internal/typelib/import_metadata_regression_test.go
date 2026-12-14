@@ -35,7 +35,7 @@ func TestImportLibraryPreservesAutomationSignatureMetadataAndCloneIsolation(t *t
 					ReturnType: "IExternal", ReturnTypeLibrary: &dependency,
 					Parameters: []ParameterDescriptor{{
 						Name: "request", Type: "IExternal", TypeLibrary: &dependency,
-						Direction: DirectionInOut,
+						Direction: DirectionInOut, ByReference: true,
 						ParamFlags: ParamFlagIn | ParamFlagOut,
 						HasParamFlags: true,
 					}, {

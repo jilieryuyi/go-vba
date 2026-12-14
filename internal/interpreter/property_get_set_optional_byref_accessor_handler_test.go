@@ -29,7 +29,7 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 			parameters:   []*ast.Parameter{{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
 			omittedCall:  "observed = item.Value",
 			suppliedCall: "observed = item.Value(callerValue)",
-			body:         "On Error GoTo Handler\nMutateThenRaise index\nValue = captured\nExit Property\nHandler:\nhandledNumber = Err.Number\nResume Next",
+			body:         "On Error GoTo Handler\nMutateThenRaise index\nValue = mCaptured\nExit Property\nHandler:\nmHandledNumber = Err.Number\nResume Next",
 		},
 		{
 			name: "Property Set", kind: ast.PropertySetProcedure, property: "Child",
@@ -39,7 +39,7 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 			},
 			omittedCall:  "Set item.Child = child",
 			suppliedCall: "Set item.Child(index:=callerValue) = child",
-			body:         "On Error GoTo Handler\nMutateThenRaise index\nExit Property\nHandler:\nhandledNumber = Err.Number\nResume Next",
+			body:         "On Error GoTo Handler\nMutateThenRaise index\nExit Property\nHandler:\nmHandledNumber = Err.Number\nResume Next",
 		},
 	}
 	for _, tt := range tests {
@@ -51,13 +51,13 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 				Kind: ast.ClassModule,
 				Declarations: []ast.Declaration{
 					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-						{Name: "captured", Type: variantType},
-						{Name: "handledNumber", Type: longType},
+						{Name: "mCaptured", Type: variantType},
+						{Name: "mHandledNumber", Type: longType},
 					}},
 					&ast.ProcedureDeclaration{
 						Kind: ast.SubProcedure, Name: "MutateThenRaise",
 						Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
-						Body:       parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 723, \"property.accessor.nested\", \"nested mutation failed\""),
+						Body:       parseStatementsForContext("target = target + 1\nmCaptured = target\nErr.Raise 723, \"property.accessor.nested\", \"nested mutation failed\""),
 					},
 					&ast.ProcedureDeclaration{
 						Kind: tt.kind, Name: tt.property, ReturnType: tt.returnType,
@@ -65,11 +65,11 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 					},
 					&ast.ProcedureDeclaration{
 						Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: variantType,
-						Body: parseStatementsForContext("Captured = captured"),
+						Body: parseStatementsForContext("Captured = mCaptured"),
 					},
 					&ast.ProcedureDeclaration{
 						Kind: ast.PropertyGetProcedure, Name: "HandledNumber", ReturnType: longType,
-						Body: parseStatementsForContext("HandledNumber = handledNumber"),
+						Body: parseStatementsForContext("HandledNumber = mHandledNumber"),
 					},
 				},
 			}
@@ -128,8 +128,8 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 					t.Errorf("%s = %v (%v), want %d", name, value, convErr, want)
 				}
 			}
-			assertProcedureFrameRestored(t, ctx)
-			if ctx.handlerActive || ctx.resumeState.handlerActive {
+			assertProcedureFrameRestoredWithoutHandler(t, ctx)
+			if ctx.resumeState.handlerActive {
 				t.Fatal("accessor handler state leaked into caller")
 			}
 		})

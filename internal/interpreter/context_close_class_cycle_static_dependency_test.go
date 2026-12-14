@@ -23,9 +23,9 @@ func TestEvaluationContextCloseBlocksModuleStaticUntilClassCycleRetrySucceeds(t 
 	}
 	ctx.modules["cycledependencymodule"] = module
 
-	staticState := &cyclicClassReleaseState{}
+	staticState := &cyclingStaticReleaseState{}
 	staticEnvironment := NewChildEnvironment(moduleVariables)
-	if err := staticEnvironment.Declare("resource", runtime.ObjectValue(&cyclicClassReleaseObject{state: staticState}), false); err != nil {
+	if err := staticEnvironment.Declare("resource", runtime.ObjectValue(&cyclingStaticReleaseObject{state: staticState}), false); err != nil {
 		t.Fatalf("declare module Static resource: %v", err)
 	}
 	module.staticLocals["worker"] = staticEnvironment
@@ -79,6 +79,7 @@ func TestEvaluationContextCloseBlocksModuleStaticUntilClassCycleRetrySucceeds(t 
 		t.Fatalf("link B to A: %v", err)
 	}
 	failingState := &cyclicClassReleaseState{}
+	failingState.alwaysFail.Store(true)
 	if err := instanceA.fields.Assign("mResource", runtime.ObjectValue(&cyclicClassReleaseObject{state: failingState}), ast.SetAssignment); err != nil {
 		t.Fatalf("assign failing resource: %v", err)
 	}
@@ -96,9 +97,13 @@ func TestEvaluationContextCloseBlocksModuleStaticUntilClassCycleRetrySucceeds(t 
 	if staticState.closes.Load() != 0 {
 		t.Fatalf("module Static resource Close attempts during blocked pass = %d, want 0", staticState.closes.Load())
 	}
-	if failingState.closes.Load() != 1 {
-		t.Fatalf("cycle resource Close attempts after first pass = %d, want 1", failingState.closes.Load())
+	// The cycle resource keeps failing through the first Close pass, so nothing
+	// dependent on it may be released yet.
+	if failingState.closes.Load() != 2 {
+		t.Fatalf("cycle resource Close attempts after first pass = %d, want 2", failingState.closes.Load())
 	}
+	// The retry now succeeds, so the whole remaining teardown can finish.
+	failingState.alwaysFail.Store(false)
 	if terminateA.Load() != 1 || terminateB.Load() != 1 {
 		t.Fatalf("Class_Terminate counts after first pass: A=%d B=%d, want 1/1", terminateA.Load(), terminateB.Load())
 	}
@@ -109,8 +114,8 @@ func TestEvaluationContextCloseBlocksModuleStaticUntilClassCycleRetrySucceeds(t 
 	if !instanceA.isDisposed() || !instanceB.isDisposed() {
 		t.Fatalf("cycle instances after retry: A disposed=%v B disposed=%v", instanceA.isDisposed(), instanceB.isDisposed())
 	}
-	if failingState.closes.Load() != 2 {
-		t.Fatalf("cycle resource Close attempts after retry = %d, want 2", failingState.closes.Load())
+	if failingState.closes.Load() != 3 {
+		t.Fatalf("cycle resource Close attempts after retry = %d, want 3", failingState.closes.Load())
 	}
 	if staticState.closes.Load() != 1 || !staticEnvironment.closed {
 		t.Fatalf("module Static cleanup after retry: Close calls=%d closed=%v, want 1/true", staticState.closes.Load(), staticEnvironment.closed)

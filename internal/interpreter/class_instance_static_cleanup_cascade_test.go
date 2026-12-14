@@ -74,9 +74,13 @@ func TestClassInstanceDisposeRetriesSuccessiveReentrantStaticScopes(t *testing.T
 	}
 	state.instance, state.second, state.third = instance, second, third
 
-	lease, err := instance.RetainObjectReference()
+	leaseRef, err := instance.RetainObjectReference()
 	if err != nil {
 		t.Fatalf("retain class instance reference: %v", err)
+	}
+	lease, ok := leaseRef.(*classInstanceReferenceLease)
+	if !ok {
+		t.Fatalf("RetainObjectReference returned %T, want *classInstanceReferenceLease", leaseRef)
 	}
 
 	if err := lease.Close(); err == nil {
@@ -159,9 +163,9 @@ func TestClassInstanceProcedureStaticEnvironmentPublishesOneConcurrentScope(t *t
 	if registrySize != 1 {
 		t.Fatalf("published Static registry entries = %d, want exactly 1", registrySize)
 	}
-	fields.childrenMu.RLock()
+	fields.childrenMu.Lock()
 	childCount := len(fields.children)
-	fields.childrenMu.RUnlock()
+	fields.childrenMu.Unlock()
 	if childCount != 1 {
 		t.Fatalf("field Environment child ownership edges = %d, want exactly 1", childCount)
 	}
@@ -209,9 +213,9 @@ func TestClassInstanceProcedureStaticEnvironmentPublishesDistinctConcurrentScope
 	if registrySize != callers {
 		t.Fatalf("published Static registry entries = %d, want %d", registrySize, callers)
 	}
-	fields.childrenMu.RLock()
+	fields.childrenMu.Lock()
 	childCount := len(fields.children)
-	fields.childrenMu.RUnlock()
+	fields.childrenMu.Unlock()
 	if childCount != callers {
 		t.Fatalf("field Environment child ownership edges = %d, want %d", childCount, callers)
 	}

@@ -167,7 +167,7 @@ func TestAtomicHostTransactionsConcurrentPartiallyOverlappingSetsCommitAtomicall
 		{second, secondLocations["sheet1!B1"], 200},
 		{second, secondLocations["sheet1!C1"], 300},
 	} {
-		if err := stage.tx.Stage(context.Background(), stage.location, runtime.Long(stage.value)); err != nil {
+		if err := stage.tx.Stage(context.Background(), stage.location, runtime.Long(int32(stage.value))); err != nil {
 			t.Fatalf("stage %s: %v", stage.location.Identity, err)
 		}
 	}

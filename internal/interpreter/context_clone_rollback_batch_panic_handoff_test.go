@@ -88,8 +88,12 @@ func TestContextCloneRollbackBatchPreservesDistinctReentrantHandleAfterPanic(t *
 	if firstErr == nil {
 		t.Fatal("first Close unexpectedly succeeded after Release panic")
 	}
-	if firstAttempts != 2 || secondAttempts != 0 {
-		t.Fatalf("attempts after panic = first:%d second:%d, want 2/0", firstAttempts, secondAttempts)
+	// firstAttempts = 2: attempt 1 was the clone rollback that produced the
+	// handle, attempt 2 is this Close pass (which panics). secondAttempts = 1:
+	// its only attempt so far is its own clone rollback; it was enqueued by the
+	// panicking callback and must not run in this pass.
+	if firstAttempts != 2 || secondAttempts != 1 {
+		t.Fatalf("attempts after panic = first:%d second:%d, want 2/1", firstAttempts, secondAttempts)
 	}
 	if len(ctx.pendingCloneCleanup) != 2 {
 		t.Fatalf("pending clone rollback entries = %d, want 2", len(ctx.pendingCloneCleanup))

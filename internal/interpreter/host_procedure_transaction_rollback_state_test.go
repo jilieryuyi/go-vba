@@ -290,8 +290,12 @@ func (tx *concurrentTransactionClose) Close() error {
 		}
 		return errors.New("initial Close failed")
 	case 2:
-		close(tx.entered)
-		<-tx.release
+		if tx.entered != nil {
+			close(tx.entered)
+		}
+		if tx.release != nil {
+			<-tx.release
+		}
 		return nil
 	default:
 		return errors.New("duplicate Close attempt")
@@ -344,11 +348,7 @@ func TestHostArgumentTransactionCloseRetrySerializesConcurrentCallbacks(t *testi
 
 
 func TestHostArgumentTransactionClosePanicCanBeRetriedExactlyOnce(t *testing.T) {
-	tx := &concurrentTransactionClose{
-		panicFirst: true,
-		entered:    make(chan struct{}),
-		release:    make(chan struct{}),
-	}
+	tx := &concurrentTransactionClose{panicFirst: true}
 	scope := &hostArgumentTransactionScope{
 		ctx:         context.Background(),
 		transaction: tx,

@@ -206,7 +206,8 @@ func TestResolveExternalDefaultMemberUsesCoClassDefaultInterface(t *testing.T) {
 			{
 				Name: "ICollection", Kind: typelib.KindDispatch,
 				Members: []typelib.Member{
-					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DefaultMember: true, DISPID: 0, HasDISPID: true, ReturnType: "Variant"},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DefaultMember: true, DISPID: 0, HasDISPID: true, ReturnType: "Variant",
+						Parameters: []typelib.Parameter{{Name: "index", Type: "Long"}}},
 					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DefaultMember: true, DISPID: 0, HasDISPID: true,
 						Parameters: []typelib.Parameter{{Name: "index", Type: "Long"}, {Name: "rhs", Type: "Variant"}}},
 				},

@@ -2841,7 +2841,7 @@ func TestStandardModuleHostByRefUDTArrayReDimPreservePartialWriteFailureRestores
 	}
 	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
 		value := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
-			"Value": runtime.Long(want),
+			"Value": runtime.Long(int32(want)),
 		})
 		if err := array.SetArrayAt([]int64{index}, value); err != nil {
 			t.Fatalf("initialize UDT array(%d): %v", index, err)
@@ -2936,7 +2936,7 @@ func TestStandardModuleHostByRefEnumArrayReDimPreservePartialWriteFailureRestore
 		t.Fatal(err)
 	}
 	for index, raw := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
-		value, valueErr := runtime.Long(raw).WithEnumType("Mode", identity)
+		value, valueErr := runtime.Long(int32(raw)).WithEnumType("Mode", identity)
 		if valueErr != nil {
 			t.Fatal(valueErr)
 		}
@@ -3020,7 +3020,7 @@ func TestStandardModuleHostByRefUDTAliasesReDimPreservePartialWriteFailureRestor
 		t.Fatal(err)
 	}
 	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
-		value := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(want)})
+		value := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{"Value": runtime.Long(int32(want))})
 		if err := array.SetArrayAt([]int64{index}, value); err != nil {
 			t.Fatalf("initialize UDT array(%d): %v", index, err)
 		}
@@ -3113,7 +3113,7 @@ func TestStandardModuleHostByRefEnumAliasesReDimPreservePartialWriteFailureResto
 		t.Fatal(err)
 	}
 	for index, raw := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
-		value, valueErr := runtime.Long(raw).WithEnumType("Mode", identity)
+		value, valueErr := runtime.Long(int32(raw)).WithEnumType("Mode", identity)
 		if valueErr != nil {
 			t.Fatal(valueErr)
 		}
@@ -3204,7 +3204,7 @@ func TestStandardModuleHostByRefTypedArrayMultiStorageRollbackRestoresInReverseO
 		t.Fatal(err)
 	}
 	for index, want := range map[int64]int64{-1: 11, 0: 22, 1: 33} {
-		value := runtime.UserDefinedValueWithIdentity("Record", udtIdentity, map[string]runtime.Variant{"Value": runtime.Long(want)})
+		value := runtime.UserDefinedValueWithIdentity("Record", udtIdentity, map[string]runtime.Variant{"Value": runtime.Long(int32(want))})
 		if err := udtArray.SetArrayAt([]int64{index}, value); err != nil {
 			t.Fatalf("initialize UDT array(%d): %v", index, err)
 		}
@@ -3218,7 +3218,7 @@ func TestStandardModuleHostByRefTypedArrayMultiStorageRollbackRestoresInReverseO
 		t.Fatal(err)
 	}
 	for index, raw := range map[int64]int64{-1: 0, 0: 1, 1: 0} {
-		value, valueErr := runtime.Long(raw).WithEnumType("Mode", enumIdentity)
+		value, valueErr := runtime.Long(int32(raw)).WithEnumType("Mode", enumIdentity)
 		if valueErr != nil {
 			t.Fatal(valueErr)
 		}
@@ -3333,10 +3333,10 @@ func TestStandardModuleHostByRefArrayMultipleRollbackFailuresAreAggregatedInReve
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := value.SetArrayAt([]int64{0}, runtime.Long(initial)); err != nil {
+		if err := value.SetArrayAt([]int64{0}, runtime.Long(int32(initial))); err != nil {
 			t.Fatal(err)
 		}
-		if err := value.SetArrayAt([]int64{1}, runtime.Long(initial+1)); err != nil {
+		if err := value.SetArrayAt([]int64{1}, runtime.Long(int32(initial+1))); err != nil {
 			t.Fatal(err)
 		}
 		return &hostArrayLifecycleTestReference{
@@ -3435,7 +3435,7 @@ func TestStandardModuleHostByRefArrayPreMutationWriteFailureRestoresFailingStage
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	for index, value := range map[int64]int64{-1: 17, 0: 23} {
-		if err := array.SetArrayAt([]int64{index}, runtime.Long(value)); err != nil {
+		if err := array.SetArrayAt([]int64{index}, runtime.Long(int32(value))); err != nil {
 			t.Fatalf("initialize array(%d): %v", index, err)
 		}
 	}

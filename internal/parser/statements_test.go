@@ -163,8 +163,33 @@ func TestParseUnparenthesizedProcedureCalls(t *testing.T) {
 	}
 }
 
-func TestParseUnparenthesizedCallRejectsTrailingComma(t *testing.T) {
-	tokens, _ := lexer.New("Foo first,").Scan()
+// An unparenthesized call may omit positional arguments, exactly like the
+// parenthesized form. The omission must occupy its own slot so the binding
+// plan keeps later arguments aligned with their declared parameters.
+func TestParseUnparenthesizedCallPreservesOmittedArgumentPlaceholders(t *testing.T) {
+	statements := parseStatements(t, "obj.Run counter, , 3, 4")
+	expression, ok := statements[0].(*ast.ExpressionStatement)
+	if !ok {
+		t.Fatalf("statement = %T, want ExpressionStatement", statements[0])
+	}
+	call, ok := expression.Expression.(*ast.CallExpression)
+	if !ok {
+		t.Fatalf("expression = %T, want CallExpression", expression.Expression)
+	}
+	if len(call.Arguments) != 4 {
+		t.Fatalf("got %d arguments, want 4", len(call.Arguments))
+	}
+	if _, ok := call.Arguments[1].Value.(*ast.MissingExpression); !ok {
+		t.Fatalf("argument 1 = %T, want MissingExpression placeholder", call.Arguments[1].Value)
+	}
+	for _, index := range []int{0, 2, 3} {
+		if _, ok := call.Arguments[index].Value.(*ast.MissingExpression); ok {
+			t.Fatalf("argument %d was unexpectedly treated as omitted", index)
+		}
+	}
+}
+
+func TestParseUnparenthesizedCallRejectsTrailingComma(t *testing.T) {	tokens, _ := lexer.New("Foo first,").Scan()
 	statements, diagnostics := New(tokens).ParseStatements()
 	if len(statements) != 0 || len(diagnostics) == 0 {
 		t.Fatalf("statements=%#v diagnostics=%+v; expected syntax diagnostic", statements, diagnostics)
@@ -742,15 +767,15 @@ func TestParseGoToNumericLineLabel(t *testing.T) {
 
 func TestParseGoSubAndReturn(t *testing.T) {
 	statements := parseStatements(t, "GoSub 100\nGoTo Done\n100 Print \"subroutine\"\nReturn\nDone:")
-	if len(statements) != 5 {
-		t.Fatalf("got %d statements, want GoSub, GoTo, label, Return, label", len(statements))
+	if len(statements) != 6 {
+		t.Fatalf("got %d statements, want GoSub, GoTo, label, Print, Return, label", len(statements))
 	}
 	goSub, ok := statements[0].(*ast.GoSubStatement)
 	if !ok || goSub.Label != "100" {
 		t.Fatalf("first statement = %#v, want GoSub 100", statements[0])
 	}
-	if _, ok := statements[3].(*ast.ReturnStatement); !ok {
-		t.Fatalf("fourth statement = %#v, want Return", statements[3])
+	if _, ok := statements[4].(*ast.ReturnStatement); !ok {
+		t.Fatalf("fifth statement = %#v, want Return", statements[4])
 	}
 }
 

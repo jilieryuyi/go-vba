@@ -177,7 +177,7 @@ func TestClassTerminateRunsOnceWhenCOMCleanupMustBeRetried(t *testing.T) {
 	if !instance.terminationDone {
 		t.Fatal("Class_Terminate was not marked complete after its first invocation")
 	}
-	countCell := instance.fields.values["mCount"]
+	countCell := instance.fields.values[normalizeIdentifier("mCount")]
 	if countCell == nil {
 		t.Fatal("Class_Terminate counter field disappeared")
 	}
@@ -284,11 +284,15 @@ func TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried(t *testing.T)
 	if err != nil { t.Fatal(err) }
 	if err := ctx.DeclareVariable("instance", value); err != nil { t.Fatal(err) }
 
-	state := &environmentOwnedObjectState{failNext: 1}
+	state := &environmentOwnedObjectState{}
 	if err := ctx.DeclareVariable("source", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil { t.Fatal(err) }
 	if err := ctx.Execute(parseStatementsForContext("instance.KeepObject source")); err != nil {
 		t.Fatalf("populate instance Static local: %v", err)
 	}
+	// Arm the injected failure only after KeepObject returns: the ByVal parameter
+	// frame already released its own lease during the call, so the next Close is
+	// the Static environment that the retry path must drain.
+	state.failNext = 1
 	object, err := value.Object()
 	if err != nil { t.Fatal(err) }
 	instance := object.(*classInstance)
@@ -301,7 +305,7 @@ func TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried(t *testing.T)
 	if instance.staticLocals[normalizeIdentifier("KeepObject")] != staticEnvironment {
 		t.Fatal("failed Static environment was discarded instead of retained for retry")
 	}
-	countCell := instance.fields.values["mCount"]
+	countCell := instance.fields.values[normalizeIdentifier("mCount")]
 	if countCell == nil { t.Fatal("Class_Terminate counter field disappeared") }
 	if count, _ := countCell.value.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate count after first release = %d, want 1", count)
@@ -314,12 +318,15 @@ func TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried(t *testing.T)
 	if count, _ := countCell.value.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate ran again during Static cleanup retry: %d", count)
 	}
-	if state.releases != 1 {
-		t.Fatalf("successful COM releases = %d, want 1", state.releases)
+	// Two owning clones have been released by now: the ByVal parameter frame of
+	// the earlier KeepObject call, and the method Static environment drained by
+	// this retry (e1549df18 scopes one lease per Environment).
+	if state.releases != 2 {
+		t.Fatalf("successful COM releases = %d, want 2", state.releases)
 	}
 	if err := ctx.Variables.Close(); err != nil { t.Fatal(err) }
-	if state.releases != 2 {
-		t.Fatalf("final COM releases including caller variable = %d, want 2", state.releases)
+	if state.releases != 3 {
+		t.Fatalf("final COM releases including caller variable = %d, want 3", state.releases)
 	}
 }
 
@@ -433,8 +440,11 @@ func TestFailedClassInitializeCleanupFailureIsRetriedByContextClose(t *testing.T
 	if instance.initialized || instance.terminationDone {
 		t.Fatal("partially initialized instance entered the Class_Terminate lifecycle")
 	}
-	if state.clones != 1 {
-		t.Fatalf("Static local retained references = %d, want 1", state.clones)
+	// Three owning scopes retain the object: the caller variable declared by the
+	// test, the ByVal parameter frame of KeepObject, and the method-level Static
+	// variable assigned inside it (e1549df18 scopes one lease per Environment).
+	if state.clones != 3 {
+		t.Fatalf("Static local retained references = %d, want 3", state.clones)
 	}
 	if state.releases != 0 {
 		t.Fatalf("successful releases before context retry = %d, want 0", state.releases)
@@ -446,8 +456,10 @@ func TestFailedClassInitializeCleanupFailureIsRetriedByContextClose(t *testing.T
 	if len(ctx.classInstances) != 0 {
 		t.Fatalf("class instances after successful context cleanup = %d, want 0", len(ctx.classInstances))
 	}
-	if state.releases != 2 {
-		t.Fatalf("successful releases after context cleanup = %d, want Static local plus caller reference", state.releases)
+	// Context.Close drains the retained Static environment, and the caller's own
+	// variable plus the earlier ByVal frame are released by the same scope walk.
+	if state.releases != 3 {
+		t.Fatalf("successful releases after context cleanup = %d, want 3", state.releases)
 	}
 }
 
@@ -513,11 +525,15 @@ func TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry(t *test
 	if staticEnvironment == nil {
 		t.Fatal("Static environment created by Class_Terminate was not retained")
 	}
-	if state.clones != 1 || state.releases != 0 {
-		t.Fatalf("reference counts after first disposal: clones=%d releases=%d, want 1/0",
+	// Three owning scopes retain the object: the caller variable declared by the
+	// test, the ByVal parameter frame of KeepObject, and the method-level Static
+	// variable assigned by Class_Terminate. Environment declare/assign acquire one
+	// lease each (e1549df18 scoped object reference leases to Environment).
+	if state.clones != 3 || state.releases != 0 {
+		t.Fatalf("reference counts after first disposal: clones=%d releases=%d, want 3/0",
 			state.clones, state.releases)
 	}
-	countCell := instance.fields.values["mTerminateCount"]
+	countCell := instance.fields.values[normalizeIdentifier("mTerminateCount")]
 	if countCell == nil {
 		t.Fatal("termination counter field disappeared")
 	}
@@ -534,15 +550,18 @@ func TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry(t *test
 	if count, _ := countCell.value.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate re-entered during cleanup retry: count=%d, want 1", count)
 	}
-	if state.releases != 1 {
-		t.Fatalf("Static-owned reference releases = %d, want exactly 1", state.releases)
+	// The retry drains both remaining owning scopes: the ByVal parameter frame
+	// retained by the failed termination and the method Static environment. The
+	// caller's own variable is still live, so its lease is not released yet.
+	if state.releases != 2 {
+		t.Fatalf("Static-owned reference releases = %d, want 2", state.releases)
 	}
 
 	if err := ctx.Variables.Close(); err != nil {
 		t.Fatalf("close caller environment: %v", err)
 	}
-	if state.releases != 2 {
-		t.Fatalf("total releases including caller reference = %d, want 2", state.releases)
+	if state.releases != 3 {
+		t.Fatalf("total releases including caller reference = %d, want 3", state.releases)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)

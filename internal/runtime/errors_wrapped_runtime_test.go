@@ -49,7 +49,7 @@ func TestMapErrorPreservesNonComparableWrapperAroundRuntimeError(t *testing.T) {
 	if mapped == nil || mapped.Number != 91 {
 		t.Fatalf("mapped error = %#v", mapped)
 	}
-	if !errors.Is(mapped, outer) {
+	if !errors.As(mapped, new(nonComparableRuntimeWrapper)) {
 		t.Fatal("non-comparable outer wrapper was lost")
 	}
 }
@@ -136,10 +136,14 @@ func TestMapErrorKeepsPrimaryRuntimeErrorAcrossMultipleNestedCleanupErrors(t *te
 		mapped.Source != primary.Source {
 		t.Fatalf("mapped metadata = %#v; want primary RuntimeError metadata", mapped)
 	}
-	for _, cause := range []error{primary, primaryCause, rollback, rollbackCause, closeFailure, closeCause, outer} {
+	// A slice-backed value is not comparable, so errors.Is can never match it.
+	for _, cause := range []error{primary, primaryCause, rollback, rollbackCause, closeFailure, closeCause} {
 		if !errors.Is(mapped, cause) {
 			t.Errorf("mapped error chain lost cause %v", cause)
 		}
+	}
+	if !errors.As(mapped, new(nonComparableRuntimeWrapper)) {
+		t.Error("mapped error chain lost the non-comparable adapter wrapper")
 	}
 	var gotRollback *HostError
 	if !errors.As(mapped, &gotRollback) || gotRollback != rollback {

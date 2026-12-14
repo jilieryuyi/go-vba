@@ -17,7 +17,7 @@ func TestPropertyGetOptionalByRefDefaultNestedForwardingRespectsStorageBoundary(
 		Name: "OptionalGetNestedByRefForwarding",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "captured", Type: variantType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mCaptured", Type: variantType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "Advance",
 				Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
@@ -27,11 +27,11 @@ func TestPropertyGetOptionalByRefDefaultNestedForwardingRespectsStorageBoundary(
 				Kind: ast.PropertyGetProcedure, Name: "Value",
 				Parameters: []*ast.Parameter{{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
 				ReturnType: variantType,
-				Body: parseStatementsForContext("Advance index\ncaptured = index\nValue = index"),
+				Body: parseStatementsForContext("Advance index\nmCaptured = index\nValue = index"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: variantType,
-				Body: parseStatementsForContext("Captured = captured"),
+				Body: parseStatementsForContext("Captured = mCaptured"),
 			},
 		},
 	}

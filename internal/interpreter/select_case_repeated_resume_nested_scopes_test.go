@@ -32,10 +32,10 @@ func TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach(t *te
 					"  workerVisits = workerVisits + 1\n"+
 					"  Select Case item / divisor\n"+
 					"  Case 1\n"+
-					"    .Value = .Value + 10\n"+
+					"    innerTarget.Value = innerTarget.Value + 10\n"+
 					"    caseHits = caseHits + 1\n"+
 					"  Case 2\n"+
-					"    .Value = .Value + 20\n"+
+					"    innerTarget.Value = innerTarget.Value + 20\n"+
 					"    caseHits = caseHits + 1\n"+
 					"  Case Else\n"+
 					"    caseElse = caseElse + 1\n"+
@@ -115,7 +115,7 @@ func TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach(t *te
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Errorf("With state leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after repeated Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

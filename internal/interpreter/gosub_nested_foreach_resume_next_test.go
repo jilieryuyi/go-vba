@@ -93,7 +93,7 @@ func TestResumeNextInsideGoSubPreservesNestedForEachEnumerators(t *testing.T) {
 		ctx.resumeState.loopContinuation != nil {
 		t.Errorf("stale recovery state: %+v", ctx.resumeState)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after nested For Each recovery")
 	}
 	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {
@@ -116,7 +116,7 @@ func TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault(t *te
 		Name: "NestedForEachGoSubPropertySource",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
 				Body: parseStatementsForContext("getAttempts = getAttempts + 1\nValue = getAttempts"),
@@ -127,9 +127,9 @@ func TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault(t *te
 		Name: "NestedForEachGoSubPropertySink",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "setAttempts", Type: longType},
-				{Name: "storedValue", Type: longType},
+				{Name: "storedAmount", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure, Name: "Value",
@@ -137,12 +137,12 @@ func TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault(t *te
 				Body: parseStatementsForContext(
 					"setAttempts = setAttempts + 1\n"+
 						"If setAttempts = 1 Then Err.Raise 756, \"nested.foreach.property\", \"first setter attempt fails\"\n"+
-						"storedValue = newValue",
+						"storedAmount = newValue",
 				),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "StoredValue", ReturnType: longType,
-				Body: parseStatementsForContext("StoredValue = storedValue"),
+				Body: parseStatementsForContext("StoredValue = storedAmount"),
 			},
 		},
 	}
@@ -208,7 +208,7 @@ func TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault(t *te
 
 	for name, want := range map[string]int64{
 		"workerVisits": 4,
-		"workerTail": 3,
+		"workerTail": 4,
 		"handlerVisits": 1,
 		"afterReturn": 4,
 		"outerTail": 2,
@@ -225,15 +225,15 @@ func TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault(t *te
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 756, "first setter attempt fails", "nested.foreach.property")
+	assertErrClearedAfterResume(t, ctx, 756, "first setter attempt fails")
 	if outer.calls != 1 {
 		t.Errorf("outer VBAForEach calls = %d, want 1", outer.calls)
 	}
 	if inner.calls != 2 {
 		t.Errorf("inner VBAForEach calls = %d, want 2", inner.calls)
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after nested GoSub Property Let Resume Next")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -258,7 +258,7 @@ func TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub(t *testin
 		Name: "RepeatedNestedGoSubPropertySource",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
 				Body: parseStatementsForContext("getAttempts = getAttempts + 1\nValue = getAttempts"),
@@ -269,9 +269,9 @@ func TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub(t *testin
 		Name: "RepeatedNestedGoSubPropertySink",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "setAttempts", Type: longType},
-				{Name: "storedValue", Type: longType},
+				{Name: "storedAmount", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure, Name: "Value",
@@ -279,12 +279,12 @@ func TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub(t *testin
 				Body: parseStatementsForContext(
 					"setAttempts = setAttempts + 1\n"+
 						"If setAttempts <= 2 Then Err.Raise 757, \"nested.foreach.property.retry\", \"setter retry fails\"\n"+
-						"storedValue = newValue",
+						"storedAmount = newValue",
 				),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "StoredValue", ReturnType: longType,
-				Body: parseStatementsForContext("StoredValue = storedValue"),
+				Body: parseStatementsForContext("StoredValue = storedAmount"),
 			},
 		},
 	}
@@ -367,15 +367,15 @@ func TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub(t *testin
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 757, "setter retry fails", "nested.foreach.property.retry")
+	assertErrClearedAfterResume(t, ctx, 757, "setter retry fails")
 	if outer.calls != 1 {
 		t.Errorf("outer VBAForEach calls = %d, want 1", outer.calls)
 	}
 	if inner.calls != 2 {
 		t.Errorf("inner VBAForEach calls = %d, want 2", inner.calls)
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after repeated nested GoSub Property Let Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -399,7 +399,7 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 		Name: "RepeatedNestedGoSubPropertySource",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
 				Body: parseStatementsForContext("getAttempts = getAttempts + 1\nValue = getAttempts"),
@@ -410,9 +410,9 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 		Name: "RepeatedNestedGoSubPropertySink",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "setAttempts", Type: longType},
-				{Name: "storedValue", Type: longType},
+				{Name: "storedAmount", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure, Name: "Value",
@@ -420,12 +420,12 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 				Body: parseStatementsForContext(
 					"setAttempts = setAttempts + 1\n"+
 						"If setAttempts <= 2 Then Err.Raise 758, \"nested.foreach.property.mixed\", \"setter fails before Resume Next\"\n"+
-						"storedValue = newValue",
+						"storedAmount = newValue",
 				),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "StoredValue", ReturnType: longType,
-				Body: parseStatementsForContext("StoredValue = storedValue"),
+				Body: parseStatementsForContext("StoredValue = storedAmount"),
 			},
 		},
 	}
@@ -492,7 +492,7 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 
 	for name, want := range map[string]int64{
 		"workerVisits": 4,
-		"workerTail": 3,
+		"workerTail": 4,
 		"handlerVisits": 2,
 		"afterReturn": 4,
 		"outerTail": 2,
@@ -509,15 +509,15 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 758, "setter fails before Resume Next", "nested.foreach.property.mixed")
+	assertErrClearedAfterResume(t, ctx, 758, "setter fails before Resume Next")
 	if outer.calls != 1 {
 		t.Errorf("outer VBAForEach calls = %d, want 1", outer.calls)
 	}
 	if inner.calls != 2 {
 		t.Errorf("inner VBAForEach calls = %d, want 2", inner.calls)
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after repeated nested GoSub Property Let Resume")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

@@ -33,7 +33,7 @@ func TestLibrarySnapshotRoundTripPreservesMetadataAndValueTypes(t *testing.T) {
 				Parameters: []ParameterDescriptor{
 					{Name: "precision", Type: "Long", Direction: DirectionIn, Default: int16(7), HasDefault: true, Optional: true},
 					{Name: "owner", Type: "IUser", TypeLibrary: &external, Direction: DirectionInOut, ByReference: true},
-					{Name: "when", Type: "Date", Direction: DirectionIn, Default: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC), HasDefault: true},
+					{Name: "when", Type: "Date", Direction: DirectionIn, Optional: true, Default: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC), HasDefault: true},
 				},
 				Value: float32(1.25),
 			}},
@@ -111,7 +111,7 @@ func TestLibrarySnapshotRejectsUnsupportedOpaqueValues(t *testing.T) {
 	library := &Library{
 		Identity: Identity{GUID: "{OPAQUE}", Version: "1", LCID: "0"},
 		Name: "Opaque",
-		Constants: []Member{{Name: "Unsupported", Value: map[string]any{"answer": 42}}},
+		Constants: []Member{{Name: "Unsupported", Kind: MemberConstant, Value: map[string]any{"answer": 42}}},
 	}
 	_, err := MarshalLibrary(library)
 	if err == nil || !strings.Contains(err.Error(), "unsupported opaque value type") {
@@ -222,7 +222,7 @@ func TestLibrarySnapshotRoundTripPreservesAutomationVariantValues(t *testing.T) 
 				Name: "SetValue", Kind: MemberMethod, InvokeKind: InvokeMethod,
 				Parameters: []ParameterDescriptor{{
 					Name: "value", Type: "Variant", Direction: DirectionIn,
-					Default: values[17], HasDefault: true,
+					Optional: true, Default: values[17], HasDefault: true,
 				}},
 			}},
 		}},
@@ -342,7 +342,11 @@ func TestLibrarySnapshotRoundTripPreservesByRefAndNestedVariant(t *testing.T) {
 	if err != nil { t.Fatalf("MarshalLibrary: %v", err) }
 	restored, err := UnmarshalLibrary(data)
 	if err != nil { t.Fatalf("UnmarshalLibrary: %v", err) }
-	if !reflect.DeepEqual(library, restored) { t.Fatal("ByRef/nested Variant changed during snapshot round trip") }
+	// MarshalLibrary serializes a normalized Clone(), so the comparison
+	// baseline must be the clone rather than the caller's raw struct.
+	if before := library.Clone(); !reflect.DeepEqual(before, restored) {
+		t.Fatal("ByRef/nested Variant changed during snapshot round trip")
+	}
 	gotRef := restored.Constants[0].Value.(AutomationValue)
 	if !gotRef.ByRef || gotRef.ReferenceID != "call-1:arg-0" || gotRef.Referent.Int64 != 41 { t.Fatalf("ByRef metadata lost: %#v", gotRef) }
 	gotNested := restored.Constants[1].Value.(AutomationValue)

@@ -46,7 +46,7 @@ func TestDistinctNestedUDTMultidimensionalArrayFieldsRemainSeparateByRef(t *test
 	makeContainer := func(initial int64) runtime.Variant {
 		leaf := runtime.UserDefinedValueWithIdentity(
 			"LeafRecord", ctx.userTypeIdentity("LeafRecord"),
-			map[string]runtime.Variant{"Value": runtime.Long(initial)},
+			map[string]runtime.Variant{"Value": runtime.Long(int32(initial))},
 		)
 		return runtime.UserDefinedValueWithIdentity(
 			"ContainerRecord", ctx.userTypeIdentity("ContainerRecord"),

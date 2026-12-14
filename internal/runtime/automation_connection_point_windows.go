@@ -81,9 +81,16 @@ type NativeAutomationEventSubscription struct {
 	unadvising bool
 }
 
+// nativeAutomationConnectionPointSource is any owned COM wrapper that can
+// QueryInterface for IConnectionPointContainer. Both the IDispatch and the
+// generic interface wrappers satisfy it.
+type nativeAutomationConnectionPointSource interface {
+	QueryInterface(iid NativeAutomationInterfaceID) (*NativeAutomationInterfaceReference, error)
+}
+
 // FindConnectionPoint queries IConnectionPointContainer and requests the
 // outgoing event IID. The returned connection point owns its COM reference.
-func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceReference, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
+func findNativeAutomationConnectionPoint(source nativeAutomationConnectionPointSource, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
 	if source == nil { return nil, errors.New("nil COM event source reference") }
 	container, err := source.QueryInterface(NativeAutomationIIDConnectionPointContainer)
 	if err != nil { return nil, fmt.Errorf("query IConnectionPointContainer: %w", err) }
@@ -144,7 +151,7 @@ func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceRefere
 }
 
 // FindConnectionPoint runs lookup on this STA.
-func (apartment *NativeAutomationSTA) FindConnectionPoint(source *NativeAutomationInterfaceReference, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
+func (apartment *NativeAutomationSTA) FindConnectionPoint(source nativeAutomationConnectionPointSource, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
 	if apartment == nil { return nil, errors.New("nil source STA") }
 	var result *NativeAutomationConnectionPoint
 	err := apartment.Do(func() error {
@@ -157,7 +164,7 @@ func (apartment *NativeAutomationSTA) FindConnectionPoint(source *NativeAutomati
 }
 
 // FindConnectionPoint runs lookup on this MTA.
-func (apartment *NativeAutomationMTA) FindConnectionPoint(source *NativeAutomationInterfaceReference, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
+func (apartment *NativeAutomationMTA) FindConnectionPoint(source nativeAutomationConnectionPointSource, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
 	if apartment == nil { return nil, errors.New("nil source MTA") }
 	var result *NativeAutomationConnectionPoint
 	err := apartment.Do(func() error {

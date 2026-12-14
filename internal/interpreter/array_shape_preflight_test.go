@@ -57,7 +57,7 @@ func TestArrayBoundsShapeIsValidatedBeforeEvaluatingAnyBound(t *testing.T) {
 	if got, _ := counter.Int64(); got != 0 {
 		t.Fatalf("first dimension expression ran before shape validation: counter = %d, want 0", got)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}

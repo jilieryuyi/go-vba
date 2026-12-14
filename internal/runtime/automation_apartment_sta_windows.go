@@ -273,6 +273,14 @@ func (apartment *NativeAutomationSTA) currentThread() bool {
 	if apartment == nil || apartment.threadID == 0 {
 		return false
 	}
+	// Once the worker exits its thread ID may be recycled by the OS, so an
+	// unrelated goroutine could match it. done closes before UnlockOSThread,
+	// which makes this guard race-free.
+	select {
+	case <-apartment.done:
+		return false
+	default:
+	}
 	id, _, _ := nativeCOMGetCurrentThreadID.Call()
 	return uint32(id) == apartment.threadID
 }
@@ -281,12 +289,14 @@ func (apartment *NativeAutomationSTA) loop() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer close(apartment.done)
-	workerCompleted := false
 	defer func() {
-		if workerCompleted {
+		value := recover()
+		if value == nil {
+			// Normal return, including the deferred CoUninitialize completing
+			// cleanly. recover also returns nil here, so the failure branch
+			// must not treat a clean shutdown as a worker panic.
 			return
 		}
-		value := recover()
 		err := fmt.Errorf("%w: %v", ErrNativeAutomationSTAWorkerPanicked, value)
 		apartment.mu.Lock()
 		pending := apartment.queue
@@ -320,10 +330,9 @@ func (apartment *NativeAutomationSTA) loop() {
 		apartment.terminalErr = initErr
 		apartment.mu.Unlock()
 		apartment.ready <- initErr
-		workerCompleted = true
 		return
 	}
-	defer nativeSTAUninitializeCOMCall()
+	defer runNativeCOMUninitialize(nativeSTAUninitializeCOMCall)
 
 	// Force creation of this thread's message queue before publishing readiness.
 	var msg nativeSTAMessage
@@ -365,7 +374,6 @@ func (apartment *NativeAutomationSTA) loop() {
 		apartment.mu.Unlock()
 		if closed {
 			// Admission is closed and no accepted task remains.
-			workerCompleted = true
 			return
 		}
 
@@ -383,7 +391,6 @@ func (apartment *NativeAutomationSTA) loop() {
 			for _, task := range pending {
 				task.done <- err
 			}
-			workerCompleted = true
 			return
 		}
 		for {
@@ -401,7 +408,6 @@ func (apartment *NativeAutomationSTA) loop() {
 				for _, task := range pending {
 					task.done <- ErrNativeAutomationApartmentClosed
 				}
-				workerCompleted = true
 				return
 			}
 			nativeSTATranslateMessage.Call(uintptr(syscallPointer(&msg)))

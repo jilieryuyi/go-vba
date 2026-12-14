@@ -54,7 +54,10 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 				// references remain valid throughout the synchronous callback.
 				cloned, cloneErr := cloneEnvironmentOwnedObjectReferences(c.Variables, arguments[i])
 				if cloneErr != nil {
-					c.retainPendingCloneCleanup(cloneErr)
+					var pending *runtime.PendingObjectReferenceCleanup
+					if errors.As(cloneErr, &pending) && pending != nil {
+						c.retainPendingCloneCleanup(pending)
+					}
 					cleanupErr := closeExternalEventArguments(c, copied[:i])
 					return errors.Join(fmt.Errorf("clone external event argument %d: %w", i+1, cloneErr), cleanupErr)
 				}
@@ -377,11 +380,29 @@ func (o *classInstance) endWithEventsCommit() {
 	o.withEventsMu.Unlock()
 }
 
+// canonicalWithEventsStorage returns the storage cell that owns a WithEvents
+// field's value. The cell published in the instance Environment is a proxy
+// whose writeValue re-enters bindWithEvents, so callers that pass the field
+// cell back must be resolved to the underlying storage before a reservation is
+// taken.
+func canonicalWithEventsStorage(cell *variable) *variable {
+	if cell == nil {
+		return nil
+	}
+	return cell.withEventsTarget
+}
+
 func (o *classInstance) bindWithEvents(fieldName string, storage *variable, value runtime.Variant, kind ast.AssignmentKind) error {
 	if kind != ast.SetAssignment {
 		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
 	}
 	key := normalizeIdentifier(fieldName)
+	// The field cell exposed to callers is a proxy whose writeValue re-enters
+	// bindWithEvents. Resolve it back to the canonical storage cell so the
+	// assignment below cannot re-enter this same field reservation.
+	if canonical := canonicalWithEventsStorage(storage); canonical != nil {
+		storage = canonical
+	}
 	unlock, reserveErr := o.beginWithEventsBinding(key)
 	if reserveErr != nil {
 		return reserveErr
@@ -621,7 +642,9 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 }
 
 func (o *classInstance) withEventsGenerationMatches(key string, generation uint64) bool {
-	if o == nil { return false }
+	if o == nil {
+		return false
+	}
 	o.eventMu.RLock()
 	defer o.eventMu.RUnlock()
 	return !o.eventClosed && o.withEventsGeneration[key] == generation
@@ -726,17 +749,28 @@ func (o *classInstance) isEventClosed() bool {
 }
 
 func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
-	if o == nil { return nil }
+	if o == nil {
+		return nil
+	}
 	o.eventMu.RLock()
 	defer o.eventMu.RUnlock()
 	listeners := o.listeners[normalizeIdentifier(eventName)]
 	ids := make([]uint64, 0, len(listeners))
-	for id, handler := range listeners { if handler != nil { ids = append(ids, id) } }
+	for id, handler := range listeners {
+		if handler != nil {
+			ids = append(ids, id)
+		}
+	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	handlers := make([]EventHandler, 0, len(ids))
-	for _, id := range ids { if handler := listeners[id]; handler != nil { handlers = append(handlers, handler) } }
+	for _, id := range ids {
+		if handler := listeners[id]; handler != nil {
+			handlers = append(handlers, handler)
+		}
+	}
 	return handlers
 }
+
 // invokeHostEventCallback contains panics from callbacks entered by a host event source.
 // Unlike RaiseEvent, these callbacks are entered from an external source and
 // must never unwind through a COM/host callback boundary.
@@ -866,7 +900,6 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 	}
 	return nil
 }
-
 
 // writeBackAutomationEventArguments applies event ByRef updates after the VBA
 // handler has completed successfully. It snapshots every target before the
@@ -1115,7 +1148,6 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 	}
 	return nil
 }
-
 
 // invokeExternalEventHandler owns the callback-scoped object references until
 // the handler returns. Its defer also runs when user/Host callback code panics;

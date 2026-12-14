@@ -42,7 +42,7 @@ func TestLibraryRejectsDuplicateTypeAndMemberNames(t *testing.T) {
 		t.Fatalf("duplicate type error = %v", err)
 	}
 	library = sampleLibrary()
-	library.Types[0].Members = append(library.Types[0].Members, Member{Name: "open"})
+	library.Types[0].Members = append(library.Types[0].Members, Member{Name: "open", Kind: MemberMethod})
 	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "duplicate member") {
 		t.Fatalf("duplicate member error = %v", err)
 	}
@@ -141,6 +141,7 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			edit: func(library *Library) {
 				first := library.Types[0].Members[0].Parameters[0]
 				first.Direction = DirectionOut
+				first.Optional = false
 				first.IsRetval = true
 				second := first
 				second.Name = "secondResult"
@@ -162,6 +163,7 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			edit: func(library *Library) {
 				parameter := &library.Types[0].Members[0].Parameters[0]
 				parameter.Direction = DirectionOut
+				parameter.Optional = false
 				parameter.IsRetval = true
 				parameter.IsLCID = true
 			},
@@ -308,7 +310,8 @@ func TestDefaultMemberMetadataSupportsPropertyAccessorFamily(t *testing.T) {
 		Types: []Type{{
 			Name: "ICollection", Kind: KindDispatch,
 			Members: []Member{
-				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DISPID: 0, HasDISPID: true, DefaultMember: true, ReturnType: "Variant"},
+				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DISPID: 0, HasDISPID: true, DefaultMember: true, ReturnType: "Variant",
+					Parameters: []Parameter{{Name: "index", Type: "Long"}}},
 				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPut, DISPID: 0, HasDISPID: true, DefaultMember: true,
 					Parameters: []Parameter{{Name: "index", Type: "Long"}, {Name: "rhs", Type: "Variant"}}},
 				{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef, DISPID: 0, HasDISPID: true, DefaultMember: true,
@@ -548,7 +551,11 @@ func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
 		},
 		{
 			name: "index direction mismatch",
-			edit: func(library *Library) { library.Types[0].Members[1].Parameters[0].Direction = DirectionInOut },
+			edit: func(library *Library) {
+				index := &library.Types[0].Members[1].Parameters[0]
+				index.Direction = DirectionInOut
+				index.ByReference = true
+			},
 			want: "incompatible index parameter contract",
 		},
 		{
@@ -559,6 +566,7 @@ func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
 		{
 			name: "put and putref value types may differ",
 			edit: func(library *Library) {
+				library.Types[0].Members[0].ReturnType = "Long"
 				library.Types[0].Members[1].Parameters[1].Type = "Long"
 				library.Types[0].Members[2].Parameters[1].Type = "Object"
 			},
@@ -702,7 +710,7 @@ func TestResolveTypeReferenceRejectsUndeclaredAndMissingExternalTargets(t *testi
 		Identity: Identity{GUID: "{LIB-A}", Version: "1.0", LCID: "0"}, Name: "LibraryA",
 		Types: []Type{{Name: "ExternalValue", Kind: KindAlias, BaseType: "Missing", BaseTypeLibrary: &libraryBID}},
 	}
-	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "undeclared type library") {
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "undeclared base type library") {
 		t.Fatalf("validation error = %v, want undeclared reference", err)
 	}
 	library.References = []Identity{libraryBID}
@@ -787,7 +795,7 @@ func TestValidateWithProviderResolvesCrossLibraryPropertyLetTypes(t *testing.T) 
 					{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyGet, ReturnType: getAlias},
 					{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut, Parameters: []Parameter{{Name: "rhs", Type: putAlias}}},
 				}},
-			}
+			},
 		}
 	}
 	if err := newLibrary("AlphaAlias", "AlphaAlias").ValidateWithProvider(context.Background(), registry); err != nil {
@@ -821,7 +829,7 @@ func TestValidateWithProviderChecksPropertySetObjectType(t *testing.T) {
 					Name: "Child", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef,
 					Parameters: []Parameter{{Name: "rhs", Type: "ChildAlias"}},
 				}}},
-			}
+			},
 		}
 	}
 	if err := newLibrary("IChild").ValidateWithProvider(context.Background(), registry); err != nil {
@@ -1063,21 +1071,21 @@ func TestLibraryCloneDeepCopiesAutomationValuePayloads(t *testing.T) {
 		}},
 	}
 	clone := library.Clone()
-	clone.Constants[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text = "changed-global"
-	clone.Variables[0].Value.(AutomationValue).Inner.Inner.Bounds[0].LowerBound = 99
-	clone.Types[0].Members[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text = "changed-member"
-	clone.Types[0].Members[0].Parameters[0].Default.(AutomationValue).Inner.Inner.Elements[0].Inner.Text = "changed-default"
+	clone.Constants[0].Value.(AutomationValue).Inner.Elements[0].Inner.Text = "changed-global"
+	clone.Variables[0].Value.(AutomationValue).Inner.Bounds[0].LowerBound = 99
+	clone.Types[0].Members[0].Value.(AutomationValue).Inner.Elements[0].Inner.Text = "changed-member"
+	clone.Types[0].Members[0].Parameters[0].Default.(AutomationValue).Inner.Elements[0].Inner.Text = "changed-default"
 
-	if got := library.Constants[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text; got != "original" {
+	if got := library.Constants[0].Value.(AutomationValue).Inner.Elements[0].Inner.Text; got != "original" {
 		t.Fatalf("global constant payload mutated through clone: %q", got)
 	}
-	if got := library.Variables[0].Value.(AutomationValue).Inner.Inner.Bounds[0].LowerBound; got != -1 {
+	if got := library.Variables[0].Value.(AutomationValue).Inner.Bounds[0].LowerBound; got != -1 {
 		t.Fatalf("variable bounds mutated through clone: %d", got)
 	}
-	if got := library.Types[0].Members[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text; got != "original" {
+	if got := library.Types[0].Members[0].Value.(AutomationValue).Inner.Elements[0].Inner.Text; got != "original" {
 		t.Fatalf("member payload mutated through clone: %q", got)
 	}
-	if got := library.Types[0].Members[0].Parameters[0].Default.(AutomationValue).Inner.Inner.Elements[0].Inner.Text; got != "original" {
+	if got := library.Types[0].Members[0].Parameters[0].Default.(AutomationValue).Inner.Elements[0].Inner.Text; got != "original" {
 		t.Fatalf("parameter default mutated through clone: %q", got)
 	}
 }

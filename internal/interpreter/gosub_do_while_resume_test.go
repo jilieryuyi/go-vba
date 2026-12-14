@@ -57,7 +57,7 @@ func TestResumeNextInsideGoSubNestedInDoWhilePreservesBothContinuations(t *testi
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }

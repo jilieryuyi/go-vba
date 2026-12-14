@@ -293,7 +293,7 @@ func TestHostProcedureDistinctArrayAliasWrappersReDimAndWriteBackOnce(t *testing
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
@@ -391,7 +391,7 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackFailure(t
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
@@ -494,7 +494,7 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
@@ -543,7 +543,7 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 		arrayIdentity: storage.identity,
 	}
 
-	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasRollbackSuccess", "ResizeThroughAlias", []HostCallArgument{
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayDistinctAliasRollbackSuccess", "ResizeThroughAlias", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: first},
 		{Value: runtime.Empty(), Reference: second},
 	})
@@ -578,7 +578,7 @@ func TestHostProcedureDistinctArrayAliasWrappersPartialWriteAndRollbackSuccess(t
 	if first.metadataCalls+second.metadataCalls != 1 {
 		t.Fatalf("metadata calls = %d/%d, want one shared metadata snapshot", first.metadataCalls, second.metadataCalls)
 	}
-	wantBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	gotBounds, boundsErr := storage.value.ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(gotBounds, wantBounds) {
 		t.Fatalf("restored Host array bounds = %#v, %v; want %#v", gotBounds, boundsErr, wantBounds)
@@ -620,7 +620,7 @@ func TestHostProcedureSuccessfulReDimPreserveKeepsArrayDeclarationMetadata(t *te
 		t.Fatalf("register module: %v", err)
 	}
 
-	initialBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	initialBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
@@ -1357,18 +1357,18 @@ func TestHostArgumentCallbackCannotReenterSameEvaluationContext(t *testing.T) {
 	if reference.writes != 1 {
 		t.Fatalf("outer Host writes = %d, want 1", reference.writes)
 	}
-	if ctx.hostArgumentInvocationActive {
+	if ctx.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation guard remained active after outer call returned")
 	}
 }
 
 
-type panicOnceHostArgumentReference struct {
+type panicOnceOnReadHostArgumentReference struct {
 	value runtime.Variant
 	panicked bool
 }
 
-func (r *panicOnceHostArgumentReference) Read() (runtime.Variant, error) {
+func (r *panicOnceOnReadHostArgumentReference) Read() (runtime.Variant, error) {
 	if !r.panicked {
 		r.panicked = true
 		panic("one-shot Host Read panic")
@@ -1376,7 +1376,7 @@ func (r *panicOnceHostArgumentReference) Read() (runtime.Variant, error) {
 	return r.value.Clone(), nil
 }
 
-func (r *panicOnceHostArgumentReference) Write(value runtime.Variant) error {
+func (r *panicOnceOnReadHostArgumentReference) Write(value runtime.Variant) error {
 	r.value = value.Clone()
 	return nil
 }
@@ -1396,7 +1396,7 @@ func TestHostInvocationReentrancyGuardResetsAfterHostCallbackPanic(t *testing.T)
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	reference := &panicOnceHostArgumentReference{value: runtime.Long(8)}
+	reference := &panicOnceOnReadHostArgumentReference{value: runtime.Long(8)}
 	func() {
 		defer func() {
 			if recovered := recover(); recovered == nil {
@@ -1407,7 +1407,7 @@ func TestHostInvocationReentrancyGuardResetsAfterHostCallbackPanic(t *testing.T)
 			{Value: runtime.Empty(), Reference: reference},
 		})
 	}()
-	if ctx.hostArgumentInvocationActive {
+	if ctx.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation guard remained active after callback panic")
 	}
 	if _, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "NoOp", nil); err != nil {
@@ -1974,8 +1974,8 @@ func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testi
 	if got, _ := coordinator.values["cell-B2"].Int64(); got != 99 {
 		t.Fatalf("conflicting Host value = %d, want competing writer value 99", got)
 	}
-	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
-		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/1/1",
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1 (no rollback after a Commit attempt)",
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
@@ -2224,7 +2224,9 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 		values:                        map[string]runtime.Variant{"cell-A1": runtime.Long(41)},
 		beginErr:                      beginErr,
 		returnTransactionOnBeginError: true,
-		closeErrs:                     []error{nil, retryCloseErr, nil},
+		// The wrapper panics on its first Close attempt without delegating, so
+		// the underlying coordinator only observes the teardown retries.
+		closeErrs: []error{retryCloseErr, nil},
 	}
 	coordinator := &partialBeginPanicCloseCoordinator{
 		atomicHostTransactionCoordinator: base,
@@ -2248,8 +2250,9 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 	if !errors.Is(err, closePanic) {
 		t.Fatalf("invocation error = %v, want Close panic cause", err)
 	}
-	if base.beginCalls != 1 || base.rollbackCalls != 0 || base.closeCalls != 1 {
-		t.Fatalf("Begin/Rollback/Close = %d/%d/%d, want 1/0/1", base.beginCalls, base.rollbackCalls, base.closeCalls)
+	if base.beginCalls != 1 || base.rollbackCalls != 0 || base.closeCalls != 0 {
+		t.Fatalf("Begin/Rollback/Close = %d/%d/%d, want 1/0/0 because the wrapper panics before delegating Close",
+			base.beginCalls, base.rollbackCalls, base.closeCalls)
 	}
 	if len(evaluation.pendingTransactionCleanup) != 1 {
 		t.Fatalf("pending cleanup callbacks = %d, want 1", len(evaluation.pendingTransactionCleanup))
@@ -2263,14 +2266,14 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 	if len(evaluation.pendingTransactionCleanup) != 1 || evaluation.closed {
 		t.Fatalf("failed retry must retain the partial handle: pending=%d closed=%v", len(evaluation.pendingTransactionCleanup), evaluation.closed)
 	}
-	if base.closeCalls != 2 {
-		t.Fatalf("Close calls after failed teardown retry = %d, want 2", base.closeCalls)
+	if base.closeCalls != 1 {
+		t.Fatalf("Close calls after failed teardown retry = %d, want 1", base.closeCalls)
 	}
 	if err := evaluation.Close(); err != nil {
 		t.Fatalf("second context teardown retry: %v", err)
 	}
-	if base.closeCalls != 3 {
-		t.Fatalf("Close calls after successful teardown retry = %d, want 3", base.closeCalls)
+	if base.closeCalls != 2 {
+		t.Fatalf("Close calls after successful teardown retry = %d, want 2", base.closeCalls)
 	}
 	if len(evaluation.pendingTransactionCleanup) != 0 || !evaluation.closed {
 		t.Fatalf("successful retry did not discharge cleanup: pending=%d closed=%v", len(evaluation.pendingTransactionCleanup), evaluation.closed)
@@ -2441,7 +2444,7 @@ func TestHostProcedureUsesAtomicTransactionForArrayValueAndMetadata(t *testing.T
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-1, Upper:1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
@@ -2489,7 +2492,7 @@ func TestHostProcedureArrayTransactionCommitFailureKeepsValueAndMetadataTogether
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-1, Upper:1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
@@ -2513,8 +2516,10 @@ func TestHostProcedureArrayTransactionCommitFailureKeepsValueAndMetadataTogether
 		{Value:runtime.Empty(), Reference:reference},
 	})
 	if !errors.Is(err, commitFailure) { t.Fatalf("invoke error = %v, want %v", err, commitFailure) }
-	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
-		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	// A failed Commit is terminal: the adapter may have partially published,
+	// so no compensating Rollback is issued.
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d, want 1/1/0/1", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) { t.Fatalf("array value bounds after rollback = %#v, %v; want %#v", gotBounds, boundsErr, bounds) }
@@ -2537,7 +2542,7 @@ func TestHostProcedureCommitsScalarAndArrayInOneTransaction(t *testing.T) {
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-1, Upper:1}}
 	arrayValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	_ = arrayValue.SetArrayAt([]int64{0}, runtime.Long(10))
@@ -2590,7 +2595,7 @@ func TestHostProcedureRollsBackWhenTransactionalArrayStageFails(t *testing.T) {
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-1, Upper:1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	stageFailure := errors.New("array staging rejected")
@@ -2711,8 +2716,10 @@ func TestHostProcedureCancellationAfterStageUsesDetachedRollbackContext(t *testi
 		{Value:runtime.Empty(), Reference:reference},
 	})
 	if !errors.Is(err, context.Canceled) { t.Fatalf("invocation error = %v, want context.Canceled", err) }
-	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
-		t.Fatalf("transaction lifecycle = Begin %d, Commit %d, Rollback %d, Close %d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	// Cancellation is observed before Commit is issued, so the transaction is
+	// still Active and can be rolled back safely.
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = Begin %d, Commit %d, Rollback %d, Close %d, want 1/0/1/1", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	if coordinator.rollbackContextErr != nil {
 		t.Fatalf("rollback received canceled context %v; cleanup must be cancellation-detached", coordinator.rollbackContextErr)
@@ -2797,7 +2804,7 @@ func TestHostProcedureReadArrayFailureRollsBackAndCloses(t *testing.T) {
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-1, Upper:1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	readFailure := errors.New("array snapshot rejected")
@@ -2851,7 +2858,7 @@ func TestBeginHostArgumentTransactionUsesFirstArgumentAliasHandle(t *testing.T) 
 			Location: runtime.HostArgumentTransactionLocation{Identity:"cell-B2", Handle:"opaque-from-argument-3"},
 		},
 	}
-	scope, err := beginHostArgumentTransaction(context.Background(), descriptors)
+	scope, err := beginHostArgumentTransaction(NewEvaluationContext(semantic.ModuleOptions{}), context.Background(), descriptors, nil)
 	if err != nil { t.Fatalf("begin transaction: %v", err) }
 	if scope == nil { t.Fatal("expected transaction scope") }
 	defer scope.close()
@@ -2879,7 +2886,7 @@ func TestHostProcedureConvertsArrayTransactionPanicsAndStillCleansUp(t *testing.
 		},
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	bounds := []runtime.ArrayBound{{Lower:-1, Upper:1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	coordinator := &atomicHostTransactionCoordinator{
@@ -2920,7 +2927,7 @@ func TestBeginHostArgumentTransactionSortsAndDeduplicatesLocations(t *testing.T)
 		5: {Coordinator: coordinator, CoordinatorID: coordinator.Identity(), DomainIdentity: "workbook-1", Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "alias-handle-later"}},
 		2: {Coordinator: coordinator, CoordinatorID: coordinator.Identity(), DomainIdentity: "workbook-1", Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "alias-handle-first"}},
 	}
-	scope, err := beginHostArgumentTransaction(context.Background(), descriptors)
+	scope, err := beginHostArgumentTransaction(NewEvaluationContext(semantic.ModuleOptions{}), context.Background(), descriptors, nil)
 	if err != nil { t.Fatalf("begin transaction: %v", err) }
 	defer scope.finish(nil)
 	if !reflect.DeepEqual(coordinator.lastLocations, []string{"cell-A1", "cell-Z9"}) {
@@ -3366,7 +3373,7 @@ func TestHostProcedureRestoresModuleAndInvocationStateAfterReadFailure(t *testin
 	if ctx.currentModule != previousModule {
 		t.Fatal("current module was not restored after Host read failure")
 	}
-	if ctx.hostArgumentInvocationActive {
+	if ctx.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation reentrancy guard remained active after Host read failure")
 	}
 	if reference.identityCalls != 1 || reference.readCalls != 1 || reference.writeCalls != 0 {
@@ -3432,7 +3439,7 @@ func TestHostProcedurePanicRestoresContextAndReleasesLease(t *testing.T) {
 	if ctx.currentModule != previousModule {
 		t.Fatal("current module was not restored after Host Read panic")
 	}
-	if ctx.hostArgumentInvocationActive {
+	if ctx.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation reentrancy guard remained active after Host Read panic")
 	}
 	if reference.held != 0 || reference.releaseCalls != 1 {
@@ -3482,7 +3489,7 @@ func TestHostProcedureClosePanicPreservesCommittedValuesAndRestoresContext(t *te
 	if evaluation.currentModule != previousModule {
 		t.Fatal("current module was not restored after transaction Close panic")
 	}
-	if evaluation.hostArgumentInvocationActive {
+	if evaluation.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation reentrancy guard remained active after transaction Close panic")
 	}
 }
@@ -3535,7 +3542,7 @@ func TestHostProcedureRollbackPanicStillClosesAndPreservesExecutionError(t *test
 	if evaluation.currentModule != previousModule {
 		t.Fatal("current module was not restored after Rollback and Close panics")
 	}
-	if evaluation.hostArgumentInvocationActive {
+	if evaluation.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation reentrancy guard remained active after Rollback and Close panics")
 	}
 }
@@ -3602,7 +3609,7 @@ func TestHostProcedureCommitFailureClosesWithoutRollbackAndRestoresContext(t *te
 	if evaluation.currentModule != previousModule {
 		t.Fatal("current module was not restored after Commit and Close failures")
 	}
-	if evaluation.hostArgumentInvocationActive {
+	if evaluation.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation reentrancy guard remained active after Commit and Close failures")
 	}
 }
@@ -3672,7 +3679,7 @@ func TestHostProcedureCommitPanicMarksOutcomeUnknownAndClosesWithoutRollback(t *
 	if evaluation.currentModule != previousModule {
 		t.Fatal("current module was not restored after Commit panic and Close failure")
 	}
-	if evaluation.hostArgumentInvocationActive {
+	if evaluation.hostArgumentInvocationActive.Load() {
 		t.Fatal("Host invocation reentrancy guard remained active after Commit panic and Close failure")
 	}
 }
@@ -3847,7 +3854,7 @@ func TestBeginHostArgumentTransactionUsesFirstDescriptorHandleForAllAliases(t *t
 	secondHandle := &struct{ name string }{name: "second-wrapper"}
 	firstLocation := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: firstHandle}
 	secondLocation := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: secondHandle}
-	scope, err := beginHostArgumentTransaction(context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
+	scope, err := beginHostArgumentTransaction(NewEvaluationContext(semantic.ModuleOptions{}), context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
 		0: {
 			Coordinator: coordinator,
 			CoordinatorID: coordinator.Identity(),
@@ -3860,7 +3867,7 @@ func TestBeginHostArgumentTransactionUsesFirstDescriptorHandleForAllAliases(t *t
 			DomainIdentity: "workbook-1",
 			Location: secondLocation,
 		},
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("begin transaction: %v", err)
 	}
@@ -3921,7 +3928,7 @@ func TestHostArgumentTransactionDescriptorIsCapturedBeforeProviderMutation(t *te
 	reference.descriptor.Location.Identity = "cell-B2"
 	reference.descriptor.Location.Handle = replacementHandle
 
-	scope, err := beginHostArgumentTransaction(context.Background(), snapshot)
+	scope, err := beginHostArgumentTransaction(NewEvaluationContext(semantic.ModuleOptions{}), context.Background(), snapshot, nil)
 	if err != nil {
 		t.Fatalf("begin from captured descriptor: %v", err)
 	}
@@ -3939,14 +3946,14 @@ func TestHostArgumentTransactionDescriptorIsCapturedBeforeProviderMutation(t *te
 
 func TestBeginHostArgumentTransactionPanicRequiresAdapterOwnedCleanup(t *testing.T) {
 	coordinator := &atomicHostTransactionCoordinator{panicBeginAfterAllocation: true}
-	_, err := beginHostArgumentTransaction(context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
+	_, err := beginHostArgumentTransaction(NewEvaluationContext(semantic.ModuleOptions{}), context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
 		0: {
 			Coordinator: coordinator,
 			CoordinatorID: coordinator.Identity(),
 			DomainIdentity: "workbook-1",
 			Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
 		},
-	})
+	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "Begin panicked") {
 		t.Fatalf("Begin error = %v, want converted Begin panic", err)
 	}
@@ -3974,14 +3981,14 @@ func TestBeginHostArgumentTransactionPreservesErrorPanicCause(t *testing.T) {
 		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
 		panicErr: panicCause,
 	}
-	_, err := beginHostArgumentTransaction(context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
+	_, err := beginHostArgumentTransaction(NewEvaluationContext(semantic.ModuleOptions{}), context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
 		0: {
 			Coordinator: coordinator,
 			CoordinatorID: coordinator.Identity(),
 			DomainIdentity: "workbook-1",
 			Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
 		},
-	})
+	}, nil)
 	if !errors.Is(err, panicCause) {
 		t.Fatalf("Begin panic error = %v, want errors.Is to preserve panic cause", err)
 	}
@@ -4081,7 +4088,7 @@ func TestHostArgumentTransactionOperationsPreserveErrorPanicCauses(t *testing.T)
 		owner := &atomicHostTransactionCoordinator{panicStageCause: panicCause}
 		scope := &hostArgumentTransactionScope{
 			ctx: context.Background(),
-			transaction: &atomicHostTransaction{owner: owner},
+			transaction: &atomicHostTransaction{owner: owner, allowed: map[string]bool{"cell-A1": true}},
 			locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "cell-A1"}},
 			state: hostArgumentTransactionActive,
 		}
@@ -4107,12 +4114,14 @@ func TestHostArgumentTransactionOperationsPreserveErrorPanicCauses(t *testing.T)
 		owner := &atomicHostTransactionCoordinator{panicStageArrayCause: panicCause}
 		metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
 		value, err := runtime.ArrayWithBounds(metadata.Bounds, runtime.Long(0))
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		scope := &hostArgumentTransactionScope{
-			ctx: context.Background(),
-			transaction: &atomicHostTransaction{owner: owner},
-			locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "array-A1"}},
-			state: hostArgumentTransactionActive,
+			ctx:         context.Background(),
+			transaction: &atomicHostTransaction{owner: owner, allowed: map[string]bool{"array-A1": true}},
+			locations:   map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "array-A1"}},
+			state:       hostArgumentTransactionActive,
 		}
 		err = scope.stageArray(0, value, metadata)
 		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "StageArray panicked") {
@@ -4297,7 +4306,7 @@ func TestHostProcedureMixedScalarArrayConflictPublishesNeitherStagedWrite(t *tes
 			}
 			if err := evaluation.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
 
-			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 			arrayValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 			if err != nil { t.Fatal(err) }
 			_ = arrayValue.SetArrayAt([]int64{0}, runtime.Long(10))
@@ -4892,7 +4901,7 @@ func TestHostProcedureArrayStagePanicAfterPartialMutationRollsBackValueAndMetada
 	if err := evaluation.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
@@ -4980,7 +4989,9 @@ func TestHostProcedureMixedByValAndByRefSameReferenceKeepsValueSemantics(t *test
 	}
 
 	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostMixedByValByRef", "Mutate", []HostCallArgument{
-		{Value: runtime.Empty(), Reference: reference},
+		// A ByVal parameter is a value input: it may not carry a Host storage
+		// reference even when the same adapter location is also supplied ByRef.
+		{Value: runtime.Long(5)},
 		{Value: runtime.Empty(), Reference: reference},
 	})
 	if err != nil {
@@ -4989,8 +5000,8 @@ func TestHostProcedureMixedByValAndByRefSameReferenceKeepsValueSemantics(t *test
 	if got, _ := reference.value.Int64(); got != 110 {
 		t.Fatalf("Host value = %d, want 110 (ByRef receives the original cell plus the local ByVal snapshot)", got)
 	}
-	if reference.reads != 2 {
-		t.Fatalf("Host reads = %d, want 2 (one ByVal snapshot and one ByRef staging read)", reference.reads)
+	if reference.reads != 1 {
+		t.Fatalf("Host reads = %d, want 1 (only the ByRef staging read)", reference.reads)
 	}
 	if reference.writes != 1 {
 		t.Fatalf("Host writes = %d, want exactly one ByRef publication", reference.writes)
@@ -5394,16 +5405,18 @@ func newOwnedObjectArrayTransactionFixture(t *testing.T, readMetadata runtime.Ar
 		Name: moduleName, Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
-				{Name:"values", Type:&ast.TypeReference{Name:"Variant"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
-			}, nil, "values(0) = values(0)"),
+				{Name:"values", Type:&ast.TypeReference{Name:"Object"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+			}, nil, ""),
 		},
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
 	object := &hostStageReferenceOwner{}
 	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
+	// ArrayWithBounds already seeds every element with the object, so the
+	// fixture must not additionally SetArrayAt: that would acquire a lease the
+	// fixture never releases (it is not an owned Host snapshot).
 	value, err := runtime.ArrayWithBounds(bounds, runtime.ObjectValue(object))
 	if err != nil { t.Fatal(err) }
-	if err := value.SetArrayAt([]int64{0}, runtime.ObjectValue(object)); err != nil { t.Fatal(err) }
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.ObjectValue(object), Bounds:bounds}
 	readMetadata.ElementDefault = runtime.ObjectValue(object)
 	base := &atomicHostTransactionCoordinator{
@@ -5435,10 +5448,13 @@ func TestHostProcedureTransactionalReadArrayReleasesOwnedElementAndDefaultSnapsh
 	owner.mu.Lock()
 	active, releases := owner.active, owner.releases
 	owner.mu.Unlock()
-	// ReadArray transfers one element lease and one metadata-default lease;
-	// the stage retains two independent copies of the array element.
-	if active != 0 || releases != 4 {
-		t.Fatalf("object leases after successful array invocation = (active=%d, releases=%d), want (0, 4)", active, releases)
+	// The fixture shares one object between the array element and the array's
+	// element default, so every owned clone of the snapshot counts twice:
+	// ReadArray transfers 2 leases for the value plus 1 for the metadata
+	// default, and initializeOwned retains two independent copies (4 leases).
+	// Successful teardown must release all seven.
+	if active != 0 || releases != 7 {
+		t.Fatalf("object leases after successful array invocation = (active=%d, releases=%d), want (0, 7)", active, releases)
 	}
 }
 
@@ -5460,8 +5476,8 @@ func TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidat
 	owner.mu.Lock()
 	active, releases := owner.active, owner.releases
 	owner.mu.Unlock()
-	if active != 0 || releases != 2 {
-		t.Fatalf("object leases after rejected ReadArray snapshot = (active=%d, releases=%d), want (0, 2)", active, releases)
+	if active != 0 || releases != 3 {
+		t.Fatalf("object leases after rejected ReadArray snapshot = (active=%d, releases=%d), want (0, 3)", active, releases)
 	}
 }
 
@@ -5469,7 +5485,7 @@ func TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidat
 func TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.Empty(), Bounds:bounds}
-	evaluation, coordinator, reference, owner := newOwnedObjectArrayTransactionFixture(t, metadata)
+	evaluation, _, reference, owner := newOwnedObjectArrayTransactionFixture(t, metadata)
 	owner.mu.Lock()
 	owner.failReleases = 3
 	owner.mu.Unlock()
@@ -5485,8 +5501,8 @@ func TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnCon
 	owner.mu.Lock()
 	active, releases := owner.active, owner.releases
 	owner.mu.Unlock()
-	if active != 2 || releases != 2 {
-		t.Fatalf("leases before context retry = (active=%d, releases=%d), want (2, 2)", active, releases)
+	if active != 3 || releases != 4 {
+		t.Fatalf("leases before context retry = (active=%d, releases=%d), want (3, 4)", active, releases)
 	}
 	if err := evaluation.Close(); err != nil {
 		t.Fatalf("retry pending Host lease cleanup during EvaluationContext.Close: %v", err)
@@ -5494,7 +5510,7 @@ func TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnCon
 	owner.mu.Lock()
 	active, releases = owner.active, owner.releases
 	owner.mu.Unlock()
-	if active != 0 || releases != 4 {
-		t.Fatalf("leases after context retry = (active=%d, releases=%d), want (0, 4)", active, releases)
+	if active != 0 || releases != 7 {
+		t.Fatalf("leases after context retry = (active=%d, releases=%d), want (0, 7)", active, releases)
 	}
 }

@@ -40,11 +40,9 @@ func TestUDTArrayElementNestedFieldMixedByRefAndByVal(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext(
-			"MutateArrayFieldAliases records(0).Payload.Value, records(0).Payload.Value, records(0).Payload.Value",
-		)},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext(
+		"MutateArrayFieldAliases records(0).Payload.Value, records(0).Payload.Value, records(0).Payload.Value",
+	)); err != nil {
 		t.Fatalf("invoke mixed arguments from UDT array element: %v", err)
 	}
 

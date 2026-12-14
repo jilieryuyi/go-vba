@@ -95,7 +95,7 @@ func TestEvaluationContextCleanupPhaseBlockersExplainTransitiveDependencies(t *t
 		t.Fatalf("environment blockers after completion = %+v, want none", got)
 	}
 
-	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, func() error { return nil })
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, trackedVariantCleanup{})
 	blockers = ctx.cleanupPhaseBlockers(cleanupPhaseEnvironment)
 	found = false
 	for _, blocker := range blockers {
@@ -116,7 +116,7 @@ func TestEvaluationContextCleanupDiagnosticsDoNotDoubleCountTrackedQueueEntries(
 		t.Fatalf("tracked Host lease blockers = %+v, want one owner blocker (not a duplicate queue count)", blockers)
 	}
 
-	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error { return nil })
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{cleanup: func() error { return nil }})
 	blockers = ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination)
 	if len(blockers) != 2 {
 		t.Fatalf("mixed tracked/legacy Host lease blockers = %+v, want two distinct sources", blockers)
@@ -233,11 +233,12 @@ func TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPendin
 		pendingByRefRecovery: []*hostByRefRecovery{{}},
 	}
 	ctx.registerClassInstance(instance)
-	if err := ctx.Close(); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
-		t.Fatalf("Close error = %v, want pending ByRef recovery", err)
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("Close error = %v, want pending ByRef recovery", closeErr)
 	}
-	if !errors.Is(err, ErrClassInstanceCleanupPending) {
-		t.Fatalf("Close error = %v, want ErrClassInstanceCleanupPending", err)
+	if !errors.Is(closeErr, ErrClassInstanceCleanupPending) {
+		t.Fatalf("Close error = %v, want ErrClassInstanceCleanupPending", closeErr)
 	}
 	if ctx.closed || instance.disposed { t.Fatal("context or instance was marked disposed with pending recovery") }
 	if instance.fields == nil { t.Fatal("class field environment was discarded while recovery remained pending") }
@@ -359,15 +360,15 @@ func TestEvaluationContextCloseReportsChildEnvironmentBlockingParent(t *testing.
 	if !strings.Contains(err.Error(), "module Probe variables") {
 		t.Fatalf("Close error = %v, want child dependency in parent diagnostic", err)
 	}
-	if root.closed || child.closed || ctx.closed {
-		t.Fatalf("first Close released a dependent scope: root=%v child=%v context=%v", root.closed, child.closed, ctx.closed)
+	if root.closed || child.closeComplete.Load() || ctx.closed {
+		t.Fatalf("first Close released a dependent scope: root=%v child=%v context=%v", root.closed, child.closeComplete.Load(), ctx.closed)
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if !root.closed || !child.closed || !ctx.closed {
-		t.Fatalf("retry did not close all scopes: root=%v child=%v context=%v", root.closed, child.closed, ctx.closed)
+	if !root.closed || !child.closeComplete.Load() || !ctx.closed {
+		t.Fatalf("retry did not close all scopes: root=%v child=%v context=%v", root.closed, child.closeComplete.Load(), ctx.closed)
 	}
 	if state.releases != 1 {
 		t.Fatalf("child owned references released = %d, want exactly once", state.releases)
@@ -534,7 +535,10 @@ func TestEnvironmentChildCreationRacesWithParentClose(t *testing.T) {
 func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	state := &environmentOwnedObjectState{failNext: 1}
 	root := NewEnvironment()
-	moduleVariables := newCleanupTestEnvironment(t, state)
+	moduleVariables := NewChildEnvironment(root)
+	if err := moduleVariables.Declare("item", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.rootVariables = root
 	ctx.Variables = moduleVariables
@@ -552,7 +556,7 @@ func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	if ctx.modules["probe"].variables != moduleVariables {
 		t.Fatal("failed module environment was discarded")
 	}
-	moduleToken := ctx.environmentCleanupTokens[moduleVariables]
+	moduleToken := moduleVariables.contextCleanupToken
 	if moduleToken == nil {
 		t.Fatal("failed module Environment did not retain its lifecycle token")
 	}
@@ -569,11 +573,20 @@ func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 		t.Fatalf("Evaluate during retryable teardown error = %v, want ErrEvaluationContextClosed", err)
 	}
 
+	moduleRuntime := ctx.modules["probe"]
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if !ctx.closed || ctx.modules["probe"].variables != nil {
+	if !ctx.closed {
 		t.Fatal("retry did not complete context teardown")
+	}
+	// A successful Close drops the whole module registry, so the released
+	// environment may be unreachable through the map at all.
+	if current := ctx.modules["probe"]; current != nil && current.variables != nil {
+		t.Fatal("retry retained the successfully closed module environment")
+	}
+	if moduleRuntime != nil && moduleRuntime.variables != nil {
+		t.Fatal("retry retained the successfully closed module environment")
 	}
 	if state.releases != 1 {
 		t.Fatalf("successful COM Release count = %d, want 1", state.releases)
@@ -581,7 +594,7 @@ func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	if ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("cleanup dependencies after module retry=%d, want 0", ctx.cleanupDependencies.Pending())
 	}
-	if _, retained := ctx.environmentCleanupTokens[moduleVariables]; retained {
+	if moduleVariables.contextCleanupToken != nil {
 		t.Fatal("successfully closed module Environment retained its lifecycle token")
 	}
 }
@@ -1163,8 +1176,8 @@ func TestEvaluationContextCloseRejectsReentrantCloseFromHostLeaseCleanup(t *test
 	if calls != 1 {
 		t.Fatalf("lease cleanup callback calls = %d, want 1", calls)
 	}
-	if !ctx.closed || ctx.closeActive {
-		t.Fatalf("context lifecycle after Close: closed=%v closeActive=%v, want true/false", ctx.closed, ctx.closeActive)
+	if !ctx.closed || ctx.closeActive.Load() {
+		t.Fatalf("context lifecycle after Close: closed=%v closeActive=%v, want true/false", ctx.closed, ctx.closeActive.Load())
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("subsequent idempotent Close: %v", err)
@@ -1203,8 +1216,8 @@ func TestEvaluationContextConcurrentCloseRejectsSecondTeardownPass(t *testing.T)
 	if calls != 1 {
 		t.Fatalf("cleanup callback calls = %d, want 1", calls)
 	}
-	if !ctx.closed || ctx.closeActive {
-		t.Fatalf("context after concurrent Close: closed=%v closeActive=%v, want true/false", ctx.closed, ctx.closeActive)
+	if !ctx.closed || ctx.closeActive.Load() {
+		t.Fatalf("context after concurrent Close: closed=%v closeActive=%v, want true/false", ctx.closed, ctx.closeActive.Load())
 	}
 }
 
@@ -1253,7 +1266,7 @@ func TestEvaluationContextRejectsTransactionCleanupTransferAfterClose(t *testing
 	}
 }
 
-func TestEvaluationContextAcceptsTransactionCleanupWhileRetryableTeardownIsPending(t *testing.T) {
+func TestEvaluationContextRejectsTransactionCleanupWhileRetryableTeardownIsPending(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	firstAttempts, secondAttempts := 0, 0
 	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
@@ -1268,26 +1281,31 @@ func TestEvaluationContextAcceptsTransactionCleanupWhileRetryableTeardownIsPendi
 	if err := ctx.Close(); err == nil {
 		t.Fatal("first Close should retain an outstanding transaction cleanup")
 	}
-	if !ctx.closing || ctx.closed || ctx.closeActive {
+	if !ctx.closing || ctx.closed || ctx.closeActive.Load() {
 		t.Fatal("context did not return to retryable sealed state")
 	}
-	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+	// A context that has entered teardown refuses new transfers even between
+	// failed Close attempts: the caller keeps ownership of the callback it
+	// could not hand off, and the retained obligation is drained by retrying
+	// Close rather than by accepting late work.
+	err := ctx.RetainHostArgumentTransactionCleanup(func() error {
 		secondAttempts++
 		return nil
-	}); err != nil {
-		t.Fatalf("register cleanup during retryable teardown: %v", err)
+	})
+	if !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("late cleanup transfer during retryable teardown = %v, want ErrEvaluationContextClosed", err)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if firstAttempts != 2 || secondAttempts != 1 || !ctx.closed {
-		t.Fatalf("cleanup attempts first=%d second=%d closed=%v", firstAttempts, secondAttempts, ctx.closed)
+	if firstAttempts != 2 || secondAttempts != 0 || !ctx.closed {
+		t.Fatalf("cleanup attempts first=%d second=%d closed=%v, want 2/0/true", firstAttempts, secondAttempts, ctx.closed)
 	}
 }
 
 func TestEvaluationContextRejectsTransactionCleanupTransferDuringCloseCallback(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	ctx.closeActive = true
+	ctx.closeActive.Store(true)
 	called := false
 	err := ctx.RetainHostArgumentTransactionCleanup(func() error {
 		called = true
@@ -1299,7 +1317,7 @@ func TestEvaluationContextRejectsTransactionCleanupTransferDuringCloseCallback(t
 	if called || len(ctx.pendingTransactionCleanup) != 0 {
 		t.Fatal("active Close accepted a cleanup callback")
 	}
-	ctx.closeActive = false
+	ctx.closeActive.Store(false)
 }
 
 func TestEvaluationContextRetriesTransactionCleanupAfterCallbackPanic(t *testing.T) {
@@ -1373,9 +1391,11 @@ func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *t
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close: %v", err)
 	}
+	// Close drains enumerators before Host leases: an enumerator's cursor must
+	// close while its provider's Host storage is still leased.
 	want := []string{
-		"lease-1", "enumerator-1", "transaction-1",
-		"lease-2", "enumerator-2", "transaction-2",
+		"enumerator-1", "lease-1", "transaction-1",
+		"enumerator-2", "lease-2", "transaction-2",
 	}
 	if len(order) != len(want) {
 		t.Fatalf("cleanup callback order = %v, want %v", order, want)
@@ -1543,7 +1563,7 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	if ctx.closed || ctx.modules["staticprobe"].variables != moduleVariables {
 		t.Fatal("context discarded the module parent while its Static child remained pending")
 	}
-	if ctx.modules["staticprobe"].staticLocals["staticworker"] != staticEnvironment {
+	if ctx.modules["staticprobe"].staticLocals["zstatic-failure"] != staticEnvironment {
 		t.Fatal("failed Static environment was removed from its retry registry")
 	}
 	if _, err := moduleVariables.findVariable("moduleItem"); err != nil {
@@ -1565,8 +1585,11 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	if parentState.releases != 2 {
 		t.Fatalf("parent reference releases = %d, want module and project references (2)", parentState.releases)
 	}
-	if _, exists := ctx.modules["staticprobe"].staticLocals["staticworker"]; exists {
-		t.Fatal("successfully closed Static environment remained registered")
+	// A successful teardown drops the module registries entirely.
+	if ctx.modules != nil {
+		if _, exists := ctx.modules["staticprobe"]; exists {
+			t.Fatal("successfully closed Static environment remained registered")
+		}
 	}
 }
 
@@ -1725,7 +1748,7 @@ func TestEvaluationContextVariantCleanupRequeuesEarlierHostPhase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("retain Variant cleanup owner: %v", err)
 	}
-	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, owned)
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ctx.trackVariantCleanup(owned))
 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("first Close error = %v, want earlier Host phase to be pending", err)
@@ -1919,7 +1942,7 @@ func TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork
 	if err != nil {
 		t.Fatalf("retain Variant cleanup: %v", err)
 	}
-	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ownedVariant)
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ctx.trackVariantCleanup(ownedVariant))
 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("first Close error = %v, want Host cleanup pending after Class_Terminate", err)
@@ -1967,16 +1990,24 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	ctx.Variables = root
 	var order []string
 	releaseAttempts := 0
+	// The first attempt fails while the clone transaction is still being built,
+	// before Close. The handoff to the Host-lease phase only happens on the
+	// retry that Close itself performs, which is the case this test covers:
+	// the external phase has already drained when the lease appears.
 	firstOwner := &lifecycleCleanupOwner{
 		onRelease: func() error {
 			releaseAttempts++
-			if releaseAttempts == 1 {
+			switch releaseAttempts {
+			case 1:
 				order = append(order, "clone-release-failed")
+				return errors.New("injected Release failure")
+			case 2:
+				order = append(order, "clone-release-retry-with-handoff")
 				ctx.retainPendingHostLeaseCleanup(func() error {
 					order = append(order, "host-retry")
 					return nil
 				})
-				return errors.New("injected Release failure")
+				return errors.New("injected Release failure with Host handoff")
 			}
 			order = append(order, "clone-release-retry")
 			return nil
@@ -2004,15 +2035,37 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	if len(ctx.pendingCloneCleanup) != 1 {
 		t.Fatalf("duplicate clone handoff queued %d entries, want 1", len(ctx.pendingCloneCleanup))
 	}
+	// A later-phase obligation pins the ordering contract: the Host lease the
+	// clone rollback registers must defer the Variant drain to the next Close.
+	// Otherwise the dependent graph would be disposed while the new lease is
+	// still held.
+	lateOwner := &lifecycleCleanupOwner{onRelease: func() error {
+		order = append(order, "variant-release")
+		return nil
+	}}
+	lateValue, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(lateOwner))
+	if err != nil {
+		t.Fatalf("retain Variant cleanup: %v", err)
+	}
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ctx.trackVariantCleanup(lateValue))
 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
 	}
-	if len(order) != 1 || order[0] != "clone-release-failed" {
-		t.Fatalf("first cleanup order = %v, want only failed Clone rollback release", order)
+	wantFirst := []string{"clone-release-failed", "clone-release-retry-with-handoff"}
+	if len(order) != len(wantFirst) {
+		t.Fatalf("first cleanup order = %v, want %v", order, wantFirst)
 	}
-	if releaseAttempts != 1 || len(ctx.pendingCloneCleanup) != 1 || len(ctx.pendingHostLeaseCleanup) != 1 {
+	for i := range wantFirst {
+		if order[i] != wantFirst[i] {
+			t.Fatalf("first cleanup order = %v, want %v", order, wantFirst)
+		}
+	}
+	if releaseAttempts != 2 || len(ctx.pendingCloneCleanup) != 1 || len(ctx.pendingHostLeaseCleanup) != 1 {
 		t.Fatalf("first pass: release attempts=%d ClonePending=%d HostPending=%d", releaseAttempts, len(ctx.pendingCloneCleanup), len(ctx.pendingHostLeaseCleanup))
+	}
+	if lateOwner.releases != 0 || len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("later Variant cleanup ran before the newly registered Host lease: releases=%d pending=%d", lateOwner.releases, len(ctx.pendingVariantCleanup))
 	}
 	if got := ctx.pendingCloneCleanup[0].token; got == nil || got.ID() != cloneTokenID || got.Owner() != cleanupOwnerCloneRollback {
 		t.Fatalf("failed clone retry token = %#v, want original token ID %d and owner %q", got, cloneTokenID, cleanupOwnerCloneRollback)
@@ -2024,7 +2077,7 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close: %v", err)
 	}
-	want := []string{"clone-release-failed", "host-retry", "clone-release-retry"}
+	want := []string{"clone-release-failed", "clone-release-retry-with-handoff", "host-retry", "clone-release-retry", "variant-release"}
 	if len(order) != len(want) {
 		t.Fatalf("final cleanup order = %v, want %v", order, want)
 	}
@@ -2033,8 +2086,11 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 			t.Fatalf("final cleanup order = %v, want %v", order, want)
 		}
 	}
-	if releaseAttempts != 2 || len(ctx.pendingCloneCleanup) != 0 || !root.closed || !ctx.closed {
+	if releaseAttempts != 3 || len(ctx.pendingCloneCleanup) != 0 || !root.closed || !ctx.closed {
 		t.Fatalf("final state: release attempts=%d ClonePending=%d root.closed=%v context.closed=%v", releaseAttempts, len(ctx.pendingCloneCleanup), root.closed, ctx.closed)
+	}
+	if lateOwner.releases != 1 || len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("final Variant cleanup: releases=%d pending=%d", lateOwner.releases, len(ctx.pendingVariantCleanup))
 	}
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 0 {
 		t.Fatalf("successful clone rollback retry left %d pending tokens, want 0", got)
@@ -2071,8 +2127,15 @@ func TestEvaluationContextFrameAndLValueCleanupRequeueHostPhase(t *testing.T) {
 		if len(order) != 1 || order[0] != "frame-release" {
 			t.Fatalf("first cleanup order = %v, want only frame release", order)
 		}
-		if root.closed || ctx.closed || frame.closed {
-			t.Fatalf("first pass closed dependent scope: root=%v frame=%v context=%v", root.closed, frame.closed, ctx.closed)
+		if root.closed || ctx.closed {
+			// Environment.Close publishes closed=true at admission, so a frame
+			// that completed its own teardown reports closed=true even while the
+			// Host obligation its Release callback registered defers the pass.
+			// The dependent project scope is what must survive for the retry.
+			t.Fatalf("first pass closed dependent scope: root=%v context=%v", root.closed, ctx.closed)
+		}
+		if !frame.closeComplete.Load() {
+			t.Fatalf("first pass left the released frame incomplete: frame.closeComplete=%v", frame.closeComplete.Load())
 		}
 		if err := ctx.Close(); err != nil {
 			t.Fatalf("second Close: %v", err)
@@ -2109,7 +2172,7 @@ func TestEvaluationContextFrameAndLValueCleanupRequeueHostPhase(t *testing.T) {
 		if err != nil {
 			t.Fatalf("retain LValue snapshot: %v", err)
 		}
-		ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, owned)
+		ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, ctx.trackLValueCleanup(owned))
 
 		if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 			t.Fatalf("first Close error = %v, want Host cleanup pending", err)
@@ -2157,14 +2220,22 @@ func TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction(t *testin
 			ctx.rootVariables = root
 			ctx.Variables = root
 			var order []string
-			owner := &lifecycleCleanupOwner{onRelease: func() error {
+			releaseAttempts := 0
+			owner := &lifecycleCleanupOwner{}
+			owner.onRelease = func() error {
+				releaseAttempts++
+				if releaseAttempts == 1 {
+					// The first rollback must fail so the reference is retained
+					// as a pending handle the teardown retry can reach.
+					return errors.New("injected initial Release failure")
+				}
 				order = append(order, "clone-release")
 				tc.register(ctx, func() error {
 					order = append(order, tc.name+"-cleanup")
 					return nil
 				})
 				return nil
-			}}
+			}
 			source := runtime.Array([]runtime.Variant{
 				runtime.ObjectValue(owner),
 				runtime.ObjectValue(&lifecycleRejectingReferenceOwner{}),
@@ -2230,25 +2301,36 @@ func TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder(t *testing
 	}
 	assert("empty", false, false, false, false)
 
-	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error { return nil })
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{cleanup: func() error { return nil }})
 	assert("Host", true, true, true, true)
 	ctx.pendingHostLeaseCleanup = nil
-	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, func() error { return nil }))
+	// trackCleanupObligationEntry also registers a dependency token, so the
+	// stage must complete that token when it drops the queue entry; otherwise
+	// the token outlives the queue and blocks every later phase.
+	enumeratorEntry := ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, func() error { return nil })
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, enumeratorEntry)
 	assert("Enumerator", true, true, true, true)
 	ctx.pendingEnumeratorCleanup = nil
-	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error { return nil }))
+	if enumeratorEntry.token != nil {
+		enumeratorEntry.token.Complete()
+	}
+	transactionEntry := ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error { return nil })
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, transactionEntry)
 	assert("Transaction", true, true, true, true)
 	ctx.pendingTransactionCleanup = nil
+	if transactionEntry.token != nil {
+		transactionEntry.token.Complete()
+	}
 	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{})
 	assert("Clone", false, true, true, true)
 	ctx.pendingCloneCleanup = nil
-	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, runtime.Empty())
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, trackedVariantCleanup{value: runtime.Empty()})
 	assert("Variant", false, false, true, true)
 	ctx.pendingVariantCleanup = nil
 	ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, NewEnvironment())
 	assert("Frame", false, false, false, true)
 	ctx.pendingFrameCleanup = nil
-	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, runtime.Empty())
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, trackedVariantCleanup{value: runtime.Empty()})
 	assert("LValue", false, false, false, false)
 }
 
@@ -2256,14 +2338,14 @@ func TestEvaluationContextTransfersFailedEnvironmentCleanupToRetryOwner(t *testi
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	state := &lvalueCleanupRetryState{failNext: 1}
 	environment := NewEnvironment()
-	if err := environment.retainLValueSnapshot(runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})); err != nil {
+	if err := environment.retainLValueSnapshot(ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state})); err != nil {
 		t.Fatalf("retain Environment l-value snapshot: %v", err)
 	}
 
 	if err := ctx.closeTrackedEnvironment(environment); err == nil {
 		t.Fatal("first close should preserve the failed snapshot")
 	}
-	token := ctx.environmentCleanupTokens[environment]
+	token := environment.contextCleanupToken
 	if token == nil {
 		t.Fatal("failed Environment cleanup token was not retained")
 	}
@@ -2281,10 +2363,10 @@ func TestEvaluationContextTransfersFailedEnvironmentCleanupToRetryOwner(t *testi
 	if err := ctx.closeTrackedEnvironment(environment); err != nil {
 		t.Fatalf("retry Environment close: %v", err)
 	}
-	if state.releases != 1 || len(ctx.environmentCleanupTokens) != 0 ||
+	if state.releases != 1 || environment.contextCleanupToken != nil ||
 		ctx.cleanupDependencies.Pending() != 0 {
-		t.Fatalf("successful retry state: releases=%d tokens=%d pending=%d",
-			state.releases, len(ctx.environmentCleanupTokens), ctx.cleanupDependencies.Pending())
+		t.Fatalf("successful retry state: releases=%d retainedToken=%t pending=%d",
+			state.releases, environment.contextCleanupToken != nil, ctx.cleanupDependencies.Pending())
 	}
 }
 
@@ -2293,7 +2375,7 @@ func TestEvaluationContextTransfersProcedureFrameCleanupToRetryOwner(t *testing.
 	state := &lvalueCleanupRetryState{failNext: 1}
 	frame := NewEnvironment()
 	if err := frame.retainLValueSnapshots([]runtime.Variant{
-		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}),
+		ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state}),
 	}, ctx.cleanupDependencies); err != nil {
 		t.Fatalf("retain procedure-frame l-value snapshot: %v", err)
 	}
@@ -2301,7 +2383,7 @@ func TestEvaluationContextTransfersProcedureFrameCleanupToRetryOwner(t *testing.
 	if err := ctx.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err == nil {
 		t.Fatal("first procedure-frame close should retain failed snapshot")
 	}
-	token := ctx.environmentCleanupTokens[frame]
+	token := frame.contextCleanupToken
 	if token == nil {
 		t.Fatal("failed procedure-frame cleanup token was not retained")
 	}
@@ -2319,7 +2401,7 @@ func TestEvaluationContextTransfersProcedureFrameCleanupToRetryOwner(t *testing.
 	if state.releases != 1 || ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("procedure-frame retry result: releases=%d pending=%d", state.releases, ctx.cleanupDependencies.Pending())
 	}
-	if _, retained := ctx.environmentCleanupTokens[frame]; retained {
+	if frame.contextCleanupToken != nil {
 		t.Fatal("successfully closed procedure frame retained its lifecycle token")
 	}
 }

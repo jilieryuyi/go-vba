@@ -77,7 +77,7 @@ func TestPropertySetByValValueExpressionEvaluatedOnce(t *testing.T) {
 		Name: "PropertySetByValSingleEvaluation",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "calls", Type: longType},
 				{Name: "source", Type: objectType},
 			}},

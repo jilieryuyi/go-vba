@@ -275,7 +275,7 @@ func TestProcedureArgumentBindingSupportsPositionalThenNamedAndOmittedOptional(t
 	}
 }
 
-func TestMutatedByValArrayMarkerIsRejectedBeforeArgumentEvaluation(t *testing.T) {
+func TestMutatedInvalidParameterModeIsRejectedBeforeArgumentEvaluation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
 		t.Fatal(err)
@@ -291,8 +291,8 @@ func TestMutatedByValArrayMarkerIsRejectedBeforeArgumentEvaluation(t *testing.T)
 	}
 
 	// Simulate a stale/mutated declaration after registration. The call planner
-	// must enforce the same array restriction before evaluating any argument.
-	accept.Parameters[0].IsArray = true
+	// must re-validate the signature before evaluating any argument.
+	accept.Parameters[0].Passing = ast.PassingMode(99)
 	if _, err := ctx.Evaluate(parseExpressionForContext("Accept(NextValue())")); !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("call error = %v, want ErrUnsupportedArgument", err)
 	}

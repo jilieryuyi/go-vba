@@ -1135,15 +1135,16 @@ func TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips(t *testing.T) {
 }
 
 func TestNativeAutomationByRefErrorCodeRoundTrip(t *testing.T) {
-	const code int32 = -2147352571 // DISP_E_MEMBERNOTFOUND
+	code := int32(-2147352571) // DISP_E_TYPEMISMATCH
+	unsignedCode := uint32(code)
 	cell, err := NewAutomationReferenceCell("byref-error", AutomationValue{VARTYPE:AutomationVTError,Value:code}); if err != nil { t.Fatal(err) }
 	descriptor, err := AutomationByRefValue(cell, AutomationVTError); if err != nil { t.Fatal(err) }
 	var scope AutomationResourceScope
 	argument, err := BuildNativeAutomationByRefArgument(descriptor,&scope); if err != nil { t.Fatalf("build native ByRef: %v",err) }
-	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())),4),uint32(code))
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())),4),unsignedCode)
 	if err:=argument.Sync(); err!=nil { t.Fatalf("Sync: %v",err) }
 	got,_,err:=cell.Read(); if err!=nil { t.Fatal(err) }
-	if got.VARTYPE!=AutomationVTError || got.Value!=code { t.Fatalf("error result=%#v want SCODE %#x",got,uint32(code)) }
+	if got.VARTYPE!=AutomationVTError || got.Value!=code { t.Fatalf("error result=%#v want SCODE %#x",got,unsignedCode) }
 	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
 }
 
@@ -1442,13 +1443,21 @@ func TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure(t *testin
 
 
 type countingByRefTestReference struct {
-	byRefTestReference
-	reads int
+	value  Variant
+	reads  int
+	writes int
 }
 
-func (r *countingByRefTestReference) Read() (Variant, error) {
+func (r *countingByRefTestReference) Identity() string { return "counting-byref-test-reference" }
+
+func (r *countingByRefTestReference) Read() (AutomationValue, uint64, error) {
 	r.reads++
-	return r.byRefTestReference.Read()
+	return AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)}, 0, nil
+}
+
+func (r *countingByRefTestReference) Write(AutomationValue) error {
+	r.writes++
+	return nil
 }
 
 func TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller(t *testing.T) {
@@ -1477,9 +1486,7 @@ func TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller(t *testing
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			reference := &countingByRefTestReference{
-				byRefTestReference: byRefTestReference{value: Long(7)},
-			}
+			reference := &countingByRefTestReference{value: Long(7)}
 			var scope AutomationResourceScope
 			_, err := BuildNativeAutomationByRefArgument(test.descriptor(reference), &scope)
 			if err == nil {

@@ -16,6 +16,15 @@ func TestWithEventsBindingOwnsSourceUntilDetachment(t *testing.T) {
 	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
 		t.Fatalf("declare termination counter: %v", err)
 	}
+	// Close() detaches the root Environment, so post-close reads have to go
+	// through a Go-side counter instead of a VBA binding.
+	terminations := 0
+	if err := ctx.RegisterBuiltinFunction("TickTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminations++
+		return runtime.Long(0), nil
+	}); err != nil {
+		t.Fatalf("register termination probe: %v", err)
+	}
 	longType := &ast.TypeReference{Name: "Long"}
 	sourceClass := &ast.Module{
 		Name: "OwnedEventSource",
@@ -33,7 +42,7 @@ func TestWithEventsBindingOwnsSourceUntilDetachment(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "Class_Terminate",
-				Body: parseStatementsForContext("terminationCount = terminationCount + 1"),
+				Body: parseStatementsForContext("terminationCount = terminationCount + 1\nterminationCount = terminationCount + TickTermination()"),
 			},
 		},
 	}
@@ -47,12 +56,12 @@ func TestWithEventsBindingOwnsSourceUntilDetachment(t *testing.T) {
 			},
 			&ast.VariableDeclaration{
 				Access: ast.PrivateAccess,
-				Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}},
+				Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}},
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("lastValue = value"),
+				Body: parseStatementsForContext("mLast = value"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -70,7 +79,7 @@ func TestWithEventsBindingOwnsSourceUntilDetachment(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 		},
 	}
@@ -136,5 +145,9 @@ secondSink.Attach source
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	assertTerminationCount(1)
+	// The context detaches its root Environment on Close, so verify the
+	// post-close state through the Go-side probe registered above.
+	if terminations != 1 {
+		t.Fatalf("Class_Terminate calls after close = %d; want 1", terminations)
+	}
 }

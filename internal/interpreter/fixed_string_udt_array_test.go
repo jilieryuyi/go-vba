@@ -10,7 +10,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-func executeFixedStringUDTArrayStatement(t *testing.T, moduleName, sourceCode, statement string) runtime.Variant {
+func executeFixedStringUDTArrayStatement(t *testing.T, moduleName, sourceCode, statement string) *Environment {
 	t.Helper()
 	tokens, lexDiagnostics := lexer.New(sourceCode).Scan()
 	if len(lexDiagnostics) != 0 {

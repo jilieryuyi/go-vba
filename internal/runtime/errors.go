@@ -19,36 +19,37 @@ type ErrorDefinition struct {
 
 var (
 	ErrHostArgumentCommitOutcomeUnknown = errors.New("Host transaction Commit outcome is unknown")
-	ErrHostArgumentTransactionConflict = errors.New("Host argument transaction conflict")
-	ErrReturnWithoutGoSub    = errors.New("VBA Return without GoSub")
-	ErrOutOfStackSpace       = errors.New("VBA out of stack space")
-	ErrSubFunctionNotDefined = errors.New("VBA Sub or Function not defined")
-	ErrForLoopNotInitialized = errors.New("VBA For loop not initialized")
-	ErrPropertyLetNotDefined = errors.New("VBA Property Let procedure not defined")
-	ErrResumeWithoutError    = errors.New("VBA Resume without error")
+	ErrHostArgumentTransactionConflict  = errors.New("Host argument transaction conflict")
+	ErrReturnWithoutGoSub               = errors.New("VBA Return without GoSub")
+	ErrOutOfStackSpace                  = errors.New("VBA out of stack space")
+	ErrSubFunctionNotDefined            = errors.New("VBA Sub or Function not defined")
+	ErrForLoopNotInitialized            = errors.New("VBA For loop not initialized")
+	ErrPropertyLetNotDefined            = errors.New("VBA Property Let procedure not defined")
+	ErrResumeWithoutError               = errors.New("VBA Resume without error")
+	ErrInvalidProcedureCall             = errors.New("VBA invalid procedure call or argument")
 )
 
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
 var VBAErrorCatalog = map[int]ErrorDefinition{
-	3:   {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
-	10:  {Number: 10, Name: "ArrayFixedOrLocked", Description: "This array is fixed or temporarily locked"},
-	14:  {Number: 14, Name: "OutOfStringSpace", Description: "Out of string space"},
-	16:  {Number: 16, Name: "ExpressionTooComplex", Description: "Expression too complex"},
-	17:  {Number: 17, Name: "CantPerformRequestedOperation", Description: "Can't perform requested operation"},
-	18:  {Number: 18, Name: "UserInterrupt", Description: "User interrupt occurred"},
-	47:  {Number: 47, Name: "TooManyDLLApplicationClients", Description: "Too many DLL application clients"},
-	48:  {Number: 48, Name: "ErrorLoadingDLL", Description: "Error in loading DLL"},
-	49:  {Number: 49, Name: "BadDLLCallingConvention", Description: "Bad DLL calling convention"},
-	51:  {Number: 51, Name: "InternalError", Description: "Internal error"},
-	57:  {Number: 57, Name: "DeviceIOError", Description: "Device I/O error"},
-	59:  {Number: 59, Name: "BadRecordLength", Description: "Bad record length"},
-	63:  {Number: 63, Name: "BadRecordNumber", Description: "Bad record number"},
-	67:  {Number: 67, Name: "TooManyFiles", Description: "Too many files"},
-	68:  {Number: 68, Name: "DeviceUnavailable", Description: "Device unavailable"},
-	71:  {Number: 71, Name: "DiskNotReady", Description: "Disk not ready"},
-	93:  {Number: 93, Name: "InvalidPatternString", Description: "Invalid pattern string"},
-	97:  {Number: 97, Name: "FriendProcedureWrongInstance", Description: "Can't call Friend procedure on an object that is not an instance of the defining class"},
-	98:  {Number: 98, Name: "PrivateObjectReference", Description: "A property or method call cannot include a reference to a private object, either as an argument or as a return value"},
+	3:  {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
+	10: {Number: 10, Name: "ArrayFixedOrLocked", Description: "This array is fixed or temporarily locked"},
+	14: {Number: 14, Name: "OutOfStringSpace", Description: "Out of string space"},
+	16: {Number: 16, Name: "ExpressionTooComplex", Description: "Expression too complex"},
+	17: {Number: 17, Name: "CantPerformRequestedOperation", Description: "Can't perform requested operation"},
+	18: {Number: 18, Name: "UserInterrupt", Description: "User interrupt occurred"},
+	47: {Number: 47, Name: "TooManyDLLApplicationClients", Description: "Too many DLL application clients"},
+	48: {Number: 48, Name: "ErrorLoadingDLL", Description: "Error in loading DLL"},
+	49: {Number: 49, Name: "BadDLLCallingConvention", Description: "Bad DLL calling convention"},
+	51: {Number: 51, Name: "InternalError", Description: "Internal error"},
+	57: {Number: 57, Name: "DeviceIOError", Description: "Device I/O error"},
+	59: {Number: 59, Name: "BadRecordLength", Description: "Bad record length"},
+	63: {Number: 63, Name: "BadRecordNumber", Description: "Bad record number"},
+	67: {Number: 67, Name: "TooManyFiles", Description: "Too many files"},
+	68: {Number: 68, Name: "DeviceUnavailable", Description: "Device unavailable"},
+	71: {Number: 71, Name: "DiskNotReady", Description: "Disk not ready"},
+	93: {Number: 93, Name: "InvalidPatternString", Description: "Invalid pattern string"},
+	97: {Number: 97, Name: "FriendProcedureWrongInstance", Description: "Can't call Friend procedure on an object that is not an instance of the defining class"},
+	98: {Number: 98, Name: "PrivateObjectReference", Description: "A property or method call cannot include a reference to a private object, either as an argument or as a return value"},
 
 	5:   {Number: 5, Name: "InvalidProcedureCall", Description: "Invalid procedure call or argument"},
 	6:   {Number: 6, Name: "Overflow", Description: "Overflow"},
@@ -266,6 +267,22 @@ func MapError(err error) *RuntimeError {
 		}
 	}
 
+	// A RuntimeError that encloses a HostError already carries authoritative
+	// VBA metadata: the interpreter classifies the host failure and builds the
+	// RuntimeError before the value reaches this boundary. Walking into the
+	// nested HostError here would let an unclassifiable host cause replace an
+	// already established VBA error number and description.
+	if primary := firstTypedRuntimeOrHostError(err); primary != nil {
+		if runtimeErr, ok := primary.(*RuntimeError); ok && runtimeErr.Number != 0 {
+			copy := *runtimeErr
+			copy.CallStack = append([]ErrorFrame(nil), runtimeErr.CallStack...)
+			if direct, isDirect := err.(*RuntimeError); !isDirect || direct != runtimeErr {
+				copy.Cause = err
+			}
+			return &copy
+		}
+	}
+
 	// Host wrappers may be nested (for example, an Office adapter wrapping
 	// a transport adapter). Map the cause first so inner metadata is retained,
 	// then let each outer wrapper override only the fields it explicitly sets.
@@ -276,6 +293,11 @@ func MapError(err error) *RuntimeError {
 		if mappedCause := MapError(host.Cause); mappedCause != nil {
 			copy := *mappedCause
 			copy.CallStack = append([]ErrorFrame(nil), mappedCause.CallStack...)
+			// Remember whether the inherited description is merely the
+			// canonical text of the inherited number. Only that derived text
+			// becomes stale when an outer host selects a different number;
+			// a description an inner host supplied explicitly still applies.
+			inheritedNumber, inheritedDescription := copy.Number, copy.Description
 			if host.Number != 0 {
 				copy.Number = host.Number
 			}
@@ -284,10 +306,13 @@ func MapError(err error) *RuntimeError {
 			} else if host.Number != 0 || copy.Description == "" {
 				// When the host changes the VBA number but omits a description,
 				// do not retain a description belonging to the previous number.
-				if definition, ok := ErrorDefinitionFor(copy.Number); ok {
-					copy.Description = definition.Description
-				} else if host.Number != 0 {
-					copy.Description = ""
+				inheritedDefinition, inheritedCanonical := ErrorDefinitionFor(inheritedNumber)
+				if inheritedCanonical && inheritedDefinition.Description == inheritedDescription {
+					if definition, ok := ErrorDefinitionFor(copy.Number); ok {
+						copy.Description = definition.Description
+					} else {
+						copy.Description = ""
+					}
 				}
 			}
 			if host.Source != "" {
@@ -348,6 +373,15 @@ func MapError(err error) *RuntimeError {
 		return &copy
 	}
 	number := classifyError(err)
+	// Error 5 is both the canonical "Invalid procedure call or argument" and the
+	// catch-all number used for failures GoVBA cannot classify. Only the
+	// explicit ErrInvalidProcedureCall sentinel owns the canonical text; an
+	// unclassified adapter failure keeps its native diagnostic so
+	// Err.Description stays actionable instead of naming a call that never
+	// happened.
+	if number == ErrNumberApplicationDefined && !errors.Is(err, ErrInvalidProcedureCall) {
+		return &RuntimeError{Number: number, Description: err.Error(), Cause: err}
+	}
 	definition, ok := ErrorDefinitionFor(number)
 	description := err.Error()
 	if ok {
@@ -355,8 +389,6 @@ func MapError(err error) *RuntimeError {
 	}
 	return &RuntimeError{Number: number, Description: description, Cause: err}
 }
-
-
 
 // firstJoinedPrimaryBranch finds the first branch of an errors.Join tree
 // without crossing an explicitly typed RuntimeError or HostError boundary.
@@ -378,9 +410,10 @@ func firstJoinedPrimaryBranch(err error) error {
 
 		// A known VBA/runtime failure in the first branch is the operation's
 		// primary outcome, even when a later cleanup branch carries HostError
-		// metadata. An unclassified adapter diagnostic (the generic 440
-		// fallback) is not enough evidence to displace a typed HostError in a
-		// later branch; retain the established typed-error discovery behavior.
+		// metadata. An unclassified adapter diagnostic (the generic
+		// ErrNumberApplicationDefined fallback) is not enough evidence to displace
+		// a typed HostError in a later branch; retain the established typed-error
+		// discovery behavior.
 		primary := causes[0]
 		if hasExplicitErrorClassification(primary) {
 			return primary
@@ -394,8 +427,8 @@ func firstJoinedPrimaryBranch(err error) error {
 }
 
 // hasExplicitErrorClassification distinguishes a genuinely classified VBA
-// error 440 from the generic 440 fallback used for unknown adapter errors.
-// A recognized HRESULT that maps to Automation error 440 is still an
+// error from the generic application-defined fallback used for unknown adapter
+// errors. A recognized HRESULT that maps to Automation error 440 is still an
 // authoritative operation result and must not be displaced by cleanup.
 func hasExplicitErrorClassification(err error) bool {
 	if err == nil {
@@ -410,7 +443,7 @@ func hasExplicitErrorClassification(err error) bool {
 			return true
 		}
 	}
-	return classifyError(err) != 440
+	return classifyError(err) != ErrNumberApplicationDefined
 }
 
 func hasTypedRuntimeOrHostError(err error) bool {
@@ -503,66 +536,4 @@ func ErrorSummary(err error) string {
 		return fmt.Sprintf("VBA error %d", mapped.Number)
 	}
 	return mapped.Description
-}
-
-
-// AutomationExceptionInfo is the platform-neutral portion of COM EXCEPINFO
-// plus the argument index returned through IDispatch::Invoke's puArgErr.
-// ArgumentIndex is the raw rgvarg index (right-to-left COM argument order);
-// it is intentionally not rewritten into VBA's formal parameter order.
-type AutomationExceptionInfo struct {
-	WCode            uint16
-	SCODE            int32
-	InvokeHRESULT    int32
-	Description      string
-	Source           string
-	HelpFile         string
-	HelpContext      int32
-	ArgumentIndex    uint32
-	HasArgumentIndex bool
-}
-
-// AutomationExceptionError preserves native Automation exception metadata
-// for diagnostics while exposing the most specific HRESULT to the runtime
-// error classifier. A non-zero EXCEPINFO.SCODE takes precedence over the
-// IDispatch::Invoke HRESULT; otherwise InvokeHRESULT is retained.
-type AutomationExceptionError struct {
-	Info AutomationExceptionInfo
-}
-
-func (e *AutomationExceptionError) Error() string {
-	if e == nil {
-		return "Automation exception"
-	}
-	if e.Info.Description != "" {
-		return e.Info.Description
-	}
-	return fmt.Sprintf("Automation exception (HRESULT 0x%08X)", uint32(e.HRESULT()))
-}
-
-// HRESULT returns EXCEPINFO.SCODE when present, otherwise the Invoke HRESULT.
-func (e *AutomationExceptionError) HRESULT() int32 {
-	if e == nil {
-		return 0
-	}
-	if e.Info.SCODE != 0 {
-		return e.Info.SCODE
-	}
-	return e.Info.InvokeHRESULT
-}
-
-// NewAutomationExceptionHostError converts native Automation exception
-// metadata into the host-neutral error contract consumed by MapError and
-// Err. EXCEPINFO.wCode is authoritative when non-zero; otherwise the runtime
-// classifies SCODE (or, when absent, the original Invoke HRESULT).
-func NewAutomationExceptionHostError(info AutomationExceptionInfo) error {
-	cause := &AutomationExceptionError{Info: info}
-	return NewHostError(
-		int(info.WCode),
-		info.Description,
-		info.Source,
-		info.HelpFile,
-		int(info.HelpContext),
-		cause,
-	)
 }

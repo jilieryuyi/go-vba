@@ -1,14 +1,14 @@
 package interpreter
 
 import (
-	"errors"
-	"sync"
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"strings"
+"sync"
+"sync/atomic"
+"testing"
 )
 
 func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
@@ -242,11 +242,11 @@ func TestWithEventsFailedReplacementKeepsPreviousBinding(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
-			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value")},
-			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Renamed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value + 100")},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mLast = value")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Renamed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mLast = value + 100")},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set source = item")},
-			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast")},
 		},
 	}
 	if err := ctx.RegisterClassModule(makeSource("CompleteEventSource", true)); err != nil {
@@ -340,16 +340,16 @@ func TestWithEventsNestedCallbacksRestoreOuterClassFrame(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "outer", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "inner", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "outer_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("inner.FireChanged(value + 1)\nlastValue = value + 100"),
+				Body: parseStatementsForContext("inner.FireChanged(value + 1)\nmLast = value + 100"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "inner_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("lastValue = value"),
+				Body: parseStatementsForContext("mLast = value"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -361,7 +361,7 @@ func TestWithEventsNestedCallbacksRestoreOuterClassFrame(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 		},
 	}
@@ -451,7 +451,7 @@ func TestCallerResumeNextHandlesUnhandledWithEventsCallbackError(t *testing.T) {
 	if got, _ := errNumber.Int64(); got != 777 {
 		t.Fatalf("Err.Number after callback failure = %d, want 777", got)
 	}
-	if !ctx.resumeNext {
+	if !ctx.resumeState.resumeNext {
 		t.Fatal("caller Resume Next mode should remain active")
 	}
 	if ctx.Variables != ctx.rootVariables || ctx.executeDepth != 0 || ctx.callDepth != 0 {
@@ -483,11 +483,11 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("On Error Resume Next\nErr.Raise 777, \"Event.Handler\", \"handled locally\"\nlastValue = value"),
+				Body: parseStatementsForContext("On Error Resume Next\nErr.Raise 777, \"Event.Handler\", \"handled locally\"\nmLast = value"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -496,7 +496,7 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 		},
 	}
@@ -523,7 +523,7 @@ func TestWithEventsHandlerResumeNextHandlesItsOwnError(t *testing.T) {
 	if got, _ := last.Int64(); got != 23 {
 		t.Fatalf("handler did not continue after locally handled error: LastValue=%d, want 23", got)
 	}
-	if ctx.resumeNext {
+	if ctx.resumeState.resumeNext {
 		t.Fatal("handler-local Resume Next leaked into the caller")
 	}
 	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
@@ -555,11 +555,11 @@ func TestWithEventsHandlerGoToResumeNextHandlesItsOwnError(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}, {Name: "capturedError", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}, {Name: "savedErrorNumber", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("On Error GoTo Failed\nErr.Raise 777, \"Event.Handler\", \"handled locally\"\nlastValue = value\nExit Sub\nFailed:\ncapturedError = Err.Number\nResume Next"),
+				Body: parseStatementsForContext("On Error GoTo Failed\nErr.Raise 777, \"Event.Handler\", \"handled locally\"\nmLast = value\nExit Sub\nFailed:\nsavedErrorNumber = Err.Number\nResume Next"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -568,11 +568,11 @@ func TestWithEventsHandlerGoToResumeNextHandlesItsOwnError(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "CapturedError",
-				ReturnType: longType, Body: parseStatementsForContext("CapturedError = capturedError"),
+				ReturnType: longType, Body: parseStatementsForContext("CapturedError = savedErrorNumber"),
 			},
 		},
 	}
@@ -599,7 +599,7 @@ func TestWithEventsHandlerGoToResumeNextHandlesItsOwnError(t *testing.T) {
 	if got, _ := last.Int64(); got != 23 {
 		t.Fatalf("handler did not continue after locally handled error: LastValue=%d, want 23", got)
 	}
-	if ctx.resumeNext {
+	if ctx.resumeState.resumeNext {
 		t.Fatal("handler-local GoTo/Resume Next leaked into the caller")
 	}
 	errorNumber, err := ctx.Evaluate(parseExpressionForContext("sink.CapturedError"))
@@ -617,7 +617,7 @@ func TestWithEventsHandlerGoToResumeNextHandlesItsOwnError(t *testing.T) {
 	if got, _ := lastError.Text(); got != "handled locally" {
 		t.Fatalf("Error() after local Resume Next = %q, want handled locally", got)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after Resume Next")
 	}
 	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
@@ -652,11 +652,11 @@ func TestOuterHandlerGoToResumeNextHandlesNestedEventCallbackError(t *testing.T)
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "outer", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "inner", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}, {Name: "capturedSource", Type: &ast.TypeReference{Name: "String"}}, {Name: "capturedDescription", Type: &ast.TypeReference{Name: "String"}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}, {Name: "capturedSource", Type: &ast.TypeReference{Name: "String"}}, {Name: "capturedDescription", Type: &ast.TypeReference{Name: "String"}}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "outer_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("On Error GoTo Failed\ninner.FireChanged(value + 1)\nlastValue = value + 100\nExit Sub\nFailed:\ncapturedSource = Err.Source\ncapturedDescription = Err.Description\nResume Next"),
+				Body: parseStatementsForContext("On Error GoTo Failed\ninner.FireChanged(value + 1)\nmLast = value + 100\nExit Sub\nFailed:\ncapturedSource = Err.Source\ncapturedDescription = Err.Description\nResume Next"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "inner_Changed",
@@ -673,7 +673,7 @@ func TestOuterHandlerGoToResumeNextHandlesNestedEventCallbackError(t *testing.T)
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "ErrorSource", ReturnType: &ast.TypeReference{Name: "String"}, Body: parseStatementsForContext("ErrorSource = capturedSource")},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "ErrorDescription", ReturnType: &ast.TypeReference{Name: "String"}, Body: parseStatementsForContext("ErrorDescription = capturedDescription")},
@@ -731,7 +731,7 @@ func TestOuterHandlerGoToResumeNextHandlesNestedEventCallbackError(t *testing.T)
 	if got, _ := errDescription.Text(); got != "inner callback failed" {
 		t.Fatalf("Err.Description captured by outer handler = %q, want inner callback failed", got)
 	}
-	if ctx.resumeNext {
+	if ctx.resumeState.resumeNext {
 		t.Fatal("outer handler GoTo/Resume Next state leaked into the root caller")
 	}
 	if ctx.procedures == nil || len(ctx.procedures) != len(callerProcedures) || ctx.Options != callerOptions || ctx.currentModule != callerModule || ctx.currentObject.Kind() != callerObjectKind {
@@ -763,10 +763,10 @@ func TestWithEventsHandlerSuffixUsesCaseFoldedIdentifier(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "Key", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
-			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "key_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value")},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "key_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mLast = value")},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set Key = item")},
-			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast")},
 		},
 	}
 	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
@@ -804,15 +804,15 @@ func TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber(t *testing.T) {
 	makeSink := func(name, body string) *ast.Module {
 		return &ast.Module{Name: name, Kind: ast.ClassModule, Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "MultiSinkRecoverySource", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "seen", Type: longType}, {Name: "captured", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "seenCount", Type: longType}, {Name: "savedNumber", Type: longType}}},
 			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext(body)},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "MultiSinkRecoverySource", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set source = item")},
-			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Seen", ReturnType: longType, Body: parseStatementsForContext("Seen = seen")},
-			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: longType, Body: parseStatementsForContext("Captured = captured")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Seen", ReturnType: longType, Body: parseStatementsForContext("Seen = seenCount")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: longType, Body: parseStatementsForContext("Captured = savedNumber")},
 		}}
 	}
-	firstClass := makeSink("MultiSinkRecoveryFirst", "On Error GoTo Failed\nErr.Raise 779, \"First.Subscriber\", \"locally handled\"\nseen = value\nExit Sub\nFailed:\ncaptured = Err.Number\nResume Next")
-	secondClass := makeSink("MultiSinkRecoverySecond", "seen = value")
+	firstClass := makeSink("MultiSinkRecoveryFirst", "On Error GoTo Failed\nErr.Raise 779, \"First.Subscriber\", \"locally handled\"\nseenCount = value\nExit Sub\nFailed:\nsavedNumber = Err.Number\nResume Next")
+	secondClass := makeSink("MultiSinkRecoverySecond", "seenCount = value")
 	for _, module := range []*ast.Module{sourceClass, firstClass, secondClass} {
 		if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
 	}
@@ -874,16 +874,16 @@ func TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSo
 			},
 			&ast.VariableDeclaration{
 				Access: ast.PrivateAccess,
-				Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}},
+				Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}},
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("lastValue = value"),
+				Body: parseStatementsForContext("mLast = value"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -994,10 +994,10 @@ func TestWithEventsHandlerCanDetachItsOwnSourceReentrantly(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "ReentrantDetachSource", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
-			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value\nSet source = Nothing")},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mLast = value\nSet source = Nothing")},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "ReentrantDetachSource", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set source = item")},
-			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast")},
 		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{sourceClass, sinkClass}); err != nil {
@@ -1066,11 +1066,11 @@ func TestWithEventsHandlerCanReplaceItsSourceDuringDispatch(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "ReentrantReplaceEventSource", IsObject: true}}}},
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLast", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("lastValue = value\nSet source = replacementSource"),
+				Body: parseStatementsForContext("mLast = value\nSet source = replacementSource"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
@@ -1079,7 +1079,7 @@ func TestWithEventsHandlerCanReplaceItsSourceDuringDispatch(t *testing.T) {
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
-				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = mLast"),
 			},
 		},
 	}

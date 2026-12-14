@@ -25,7 +25,10 @@ func TestMapErrorWrappedHostWithNonComparableOuterError(t *testing.T) {
 	if !errors.Is(mapped, host.(*HostError).Cause) {
 		t.Fatal("host cause was lost")
 	}
-	if !errors.Is(mapped, outer) {
+	// A slice-backed value is not comparable, so errors.Is can never match it.
+	// Verify discoverability by type instead: errors.As walks the same chain.
+	var gotOuter sliceBackedError
+	if !errors.As(mapped, &gotOuter) {
 		t.Fatal("non-comparable outer error was lost")
 	}
 }
@@ -43,7 +46,7 @@ func TestMapErrorWrappedHostWithoutCauseAndNonComparableOuterError(t *testing.T)
 	if mapped.Number != 70001 || mapped.Description != "host-defined failure" {
 		t.Fatalf("mapped host metadata = %#v", mapped)
 	}
-	if !errors.Is(mapped, outer) {
+	if !errors.As(mapped, new(sliceBackedError)) {
 		t.Fatal("non-comparable outer wrapper was lost")
 	}
 	if !errors.Is(mapped, host.(*HostError)) {

@@ -261,7 +261,7 @@ func TestEvaluateArrayIndexExpressionsConvertsEachSubscriptOnce(t *testing.T) {
 		case "first":
 			return runtime.Long(4), nil
 		case "second":
-			return runtime.Long(-2), nil
+			return runtime.Long(int32(-2)), nil
 		default:
 			return runtime.Variant{}, ErrUnknownIdentifier
 		}

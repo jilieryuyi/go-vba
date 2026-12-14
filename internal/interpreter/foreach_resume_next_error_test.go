@@ -12,23 +12,28 @@ var errTransientForEachNext = errors.New("transient enumerator Next failure")
 
 type transientForEachCollection struct {
 	values []runtime.Variant
-	calls  int
-	enum   *transientForEachEnumerator
+	// failFirstNext injects exactly one Next failure. Only the recovery tests
+	// that install an error handler opt into it; the Exit For lifecycle tests
+	// drive a fault-free enumeration.
+	failFirstNext bool
+	calls         int
+	enum          *transientForEachEnumerator
 }
 
 func (c *transientForEachCollection) VBAForEach() (runtime.Enumerator, error) {
 	c.calls++
-	c.enum = &transientForEachEnumerator{values: c.values}
+	c.enum = &transientForEachEnumerator{values: c.values, failFirstNext: c.failFirstNext}
 	return c.enum, nil
 }
 
 type transientForEachEnumerator struct {
-	values     []runtime.Variant
-	index      int
-	calls      int
-	failed     bool
-	closed     bool
-	closeCalls int
+	values        []runtime.Variant
+	index         int
+	calls         int
+	failFirstNext bool
+	failed        bool
+	closed        bool
+	closeCalls    int
 }
 
 func (e *transientForEachEnumerator) Next() (runtime.Variant, bool, error) {
@@ -36,7 +41,7 @@ func (e *transientForEachEnumerator) Next() (runtime.Variant, bool, error) {
 	if e.closed {
 		return runtime.Variant{}, false, errors.New("Next called after enumerator Close")
 	}
-	if !e.failed {
+	if e.failFirstNext && !e.failed {
 		e.failed = true
 		return runtime.Variant{}, false, errTransientForEachNext
 	}
@@ -65,7 +70,7 @@ func TestForEachResumeNextSkipsTransientEnumeratorNextWithoutRestart(t *testing.
 func testForEachEnumeratorNextRecovery(t *testing.T, resumeStatement string) {
 	t.Helper()
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	collection := &transientForEachCollection{values: []runtime.Variant{
+	collection := &transientForEachCollection{failFirstNext: true, values: []runtime.Variant{
 		runtime.Long(2), runtime.Long(3), runtime.Long(5),
 	}}
 	for name, value := range map[string]runtime.Variant{
@@ -105,7 +110,7 @@ func testForEachEnumeratorNextRecovery(t *testing.T, resumeStatement string) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -159,7 +164,7 @@ func TestForEachExitForClosesEnumeratorOnceAndContinuesAfterLoop(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -211,7 +216,7 @@ func TestNestedForEachExitForReleasesInnerEnumeratorAndContinuesOuter(t *testing
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -266,7 +271,7 @@ func TestForEachExitForCrossesInnerDoAndClosesEnumerator(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}

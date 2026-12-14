@@ -73,7 +73,7 @@ func TestClassMethodIsMissingDistinguishesOmittedAndNamedValues(t *testing.T) {
 		Name: "MissingProbe",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			{
+			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess,
 				Kind: ast.FunctionProcedure,
 				Name: "WasOmitted",

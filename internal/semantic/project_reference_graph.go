@@ -74,6 +74,19 @@ func BuildProjectReferenceGraph(root *project.Project) (*ProjectReferenceGraph, 
 		state[identity] = 1
 		graph.Projects = append(graph.Projects, current)
 		stack = append(stack, current)
+		// Record every edge declared by this project before descending, so the
+		// edge list preserves the declaration order of each project's
+		// references instead of interleaving them with nested traversals.
+		for _, reference := range current.References {
+			target := reference.Target
+			if target == nil {
+				continue
+			}
+			graph.Edges = append(graph.Edges, ProjectReferenceEdge{
+				FromIdentity: identity, FromName: current.Name,
+				Alias: reference.Name, ToIdentity: target.Identity(), ToName: target.Name,
+			})
+		}
 		for _, reference := range current.References {
 			target := reference.Target
 			if target == nil {
@@ -83,7 +96,6 @@ func BuildProjectReferenceGraph(root *project.Project) (*ProjectReferenceGraph, 
 				FromIdentity: identity, FromName: current.Name,
 				Alias: reference.Name, ToIdentity: target.Identity(), ToName: target.Name,
 			}
-			graph.Edges = append(graph.Edges, edge)
 			switch state[edge.ToIdentity] {
 			case 0:
 				stackEdges = append(stackEdges, edge)

@@ -20,15 +20,15 @@ func TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage(t *testing.T
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "captured", Type: variantType},
-				{Name: "handledNumber", Type: longType},
+				{Name: "mCaptured", Type: variantType},
+				{Name: "mHandledNumber", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "MutateThenRaise",
 				Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
 				Body: parseStatementsForContext(
-					"target = target + 1\ncaptured = target\n" +
+					"target = target + 1\nmCaptured = target\n" +
 						"Err.Raise 723, \"property.let.nested\", \"nested mutation failed\"",
 				),
 			},
@@ -42,19 +42,19 @@ func TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage(t *testing.T
 				Body: parseStatementsForContext(
 					"On Error GoTo Handler\n" +
 						"MutateThenRaise index\n" +
-						"captured = index\n" +
+						"mCaptured = index\n" +
 						"GoTo Done\n" +
-						"Handler:\nhandledNumber = Err.Number\nResume Next\n" +
+						"Handler:\nmHandledNumber = Err.Number\nResume Next\n" +
 						"Done:",
 				),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: variantType,
-				Body: parseStatementsForContext("Captured = captured"),
+				Body: parseStatementsForContext("Captured = mCaptured"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "HandledNumber", ReturnType: longType,
-				Body: parseStatementsForContext("HandledNumber = handledNumber"),
+				Body: parseStatementsForContext("HandledNumber = mHandledNumber"),
 			},
 		},
 	}
@@ -73,9 +73,9 @@ func TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage(t *testing.T
 	}
 	for name, value := range map[string]runtime.Variant{
 		"observed": runtime.Long(0),
-		"capturedAfterOmitted": runtime.Long(0),
+		"mCapturedAfterOmitted": runtime.Long(0),
 		"callerAfterOmitted": runtime.Long(0),
-		"capturedAfterSupplied": runtime.Long(0),
+		"mCapturedAfterSupplied": runtime.Long(0),
 		"handlerAfterCall": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -85,11 +85,11 @@ func TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage(t *testing.T
 
 	program := parseStatementsForContext(
 		"item.Value = 1\n" +
-			"capturedAfterOmitted = item.Captured\n" +
+			"mCapturedAfterOmitted = item.Captured\n" +
 			"callerAfterOmitted = callerValue\n" +
 			"handlerAfterCall = item.HandledNumber\n" +
 			"item.Value(callerValue) = 1\n" +
-			"capturedAfterSupplied = item.Captured\n" +
+			"mCapturedAfterSupplied = item.Captured\n" +
 			"handlerAfterCall = item.HandledNumber",
 	)
 	if err := ctx.Execute(program); err != nil {
@@ -97,9 +97,9 @@ func TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage(t *testing.T
 	}
 
 	for name, want := range map[string]int64{
-		"capturedAfterOmitted": 11,
+		"mCapturedAfterOmitted": 11,
 		"callerAfterOmitted": 30,
-		"capturedAfterSupplied": 31,
+		"mCapturedAfterSupplied": 31,
 		"callerValue": 31,
 		"handlerAfterCall": 723,
 	} {
@@ -111,8 +111,8 @@ func TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage(t *testing.T
 			t.Errorf("%s = %v (%v), want %d", name, value, convErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Property Let handler state leaked into caller")
 	}
 }

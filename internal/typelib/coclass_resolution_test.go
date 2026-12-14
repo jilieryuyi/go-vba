@@ -2,6 +2,7 @@ package typelib
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -51,23 +52,42 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 }
 
 func TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict(t *testing.T) {
+	externalID := Identity{GUID: "{COCLASS-CONFLICT-EXT}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalID, Name: "ExternalConflict",
+		Types: []Type{{Name: "ISecond", Kind: KindInterface, GUID: "{EXTERNAL-SECOND-IID}"}},
+	}
+	// Validate compares accessor metadata by name only, so the conflict is
+	// only observable once both references are resolved to identities.
 	library := &Library{
 		Identity: Identity{GUID: "{COCLASS-CONFLICT}", Version: "1.0", LCID: "0"},
-		Name: "Conflict",
+		Name: "Conflict", References: []Identity{externalID},
 		Types: []Type{
-			{Name: "IFirst", Kind: KindInterface, GUID: "{FIRST-IID}"},
-			{Name: "ISecond", Kind: KindInterface, GUID: "{SECOND-IID}"},
+			{Name: "ISecond", Kind: KindInterface, GUID: "{LOCAL-SECOND-IID}"},
 			{
 				Name: "WidgetClass", Kind: KindCoClass,
-				DefaultInterfaceRef: &TypeReference{Name: "ISecond"},
-				ImplementedInterfaces: []ImplementedInterface{{Reference: TypeReference{Name: "IFirst"}, Default: true}},
+				DefaultInterfaceRef: &TypeReference{Name: "ISecond", Library: &externalID},
+				ImplementedInterfaces: []ImplementedInterface{{
+					Reference: TypeReference{Name: "ISecond"},
+					Default:   true,
+				}},
 			},
 		},
 	}
+	if err := library.Validate(); err != nil {
+		t.Fatalf("fixture must be structurally valid so resolution is reached: %v", err)
+	}
 	registry := NewRegistry()
-	if err := registry.Register(library); err != nil { t.Fatal(err) }
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(library); err != nil {
+		t.Fatal(err)
+	}
 	_, err := library.ResolveCoClassInterfacesWithProvider(context.Background(), registry, "WidgetClass")
-	if err == nil { t.Fatal("expected default interface identity conflict") }
+	if err == nil || !strings.Contains(err.Error(), "conflicts with default implemented interface") {
+		t.Fatalf("resolution error = %v, want default interface identity conflict", err)
+	}
 }
 
 func TestResolveCoClassInterfacesWithProviderRequiresCoClass(t *testing.T) {

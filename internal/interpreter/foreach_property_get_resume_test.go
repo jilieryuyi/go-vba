@@ -93,7 +93,7 @@ func TestForEachResumeRetriesFailingPropertyGetCollectionExpression(t *testing.T
 	}
 	assertErrMetadata(t, ctx, 756, "collection getter failed once", "foreach.property.get")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after retrying For Each collection expression")
 	}
 }

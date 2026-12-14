@@ -21,6 +21,7 @@ type crossInstanceDualPendingState struct {
 	ownerTerminateCalls int
 	targetTerminateCalls int
 	targetFailure error
+	lateCleanupFailure error
 }
 
 type crossInstanceDualPendingObject struct {
@@ -43,13 +44,17 @@ func (o *crossInstanceDualPendingObject) Close() error {
 	case "target-resource":
 		o.state.targetResourceCloseCalls++
 		if o.state.targetResourceCloseCalls == 1 {
-			if err := o.state.owner.fields.retainLValueSnapshotFromCleanup(
-				runtime.ObjectValue(&crossInstanceDualPendingObject{state: o.state, kind: "late-owner-cleanup"}), nil,
-			); err != nil {
+			// Transfer a real owned obligation to the owner's field scope, then
+			// fail so this target resource stays un-released for a later pass.
+			// The snapshot must own a reference: releasing a plain Host object
+			// value is a no-op, so it would never become a retryable obligation.
+			snapshot, err := acquireOwnedObjectReference(&crossInstanceDualPendingObject{state: o.state, kind: "late-owner-cleanup"})
+			if err != nil {
 				return err
 			}
-			// The new owner obligation has been transferred, but this target
-			// resource itself remains un-released and must be retried separately.
+			if err := o.state.owner.fields.retainLValueSnapshotFromCleanup(snapshot, nil); err != nil {
+				return err
+			}
 			return o.state.targetFailure
 		}
 		if o.state.targetResourceCloseCalls == 2 {
@@ -57,6 +62,9 @@ func (o *crossInstanceDualPendingObject) Close() error {
 		}
 	case "late-owner-cleanup":
 		o.state.lateCleanupCloseCalls++
+		if o.state.lateCleanupCloseCalls == 1 {
+			return o.state.lateCleanupFailure
+		}
 	}
 	return nil
 }
@@ -66,6 +74,7 @@ func TestEvaluationContextCloseRetainsBothCrossInstanceCleanupObligationsAfterCa
 	state := &crossInstanceDualPendingState{
 		context: ctx,
 		targetFailure: errors.New("target resource failed after owner cleanup handoff"),
+		lateCleanupFailure: errors.New("owner field cleanup failed after handoff"),
 	}
 
 	for _, item := range []struct {
@@ -112,6 +121,7 @@ func TestEvaluationContextCloseRetainsBothCrossInstanceCleanupObligationsAfterCa
 	targetInstance := targetObject.(*classInstance)
 	ownerInstance := ownerObject.(*classInstance)
 	state.owner = ownerInstance
+	ownerFields := ownerInstance.fields
 
 	if err := targetInstance.fields.Assign("mResource", runtime.ObjectValue(&crossInstanceDualPendingObject{state: state, kind: "target-resource"}), ast.SetAssignment); err != nil {
 		t.Fatalf("assign target resource: %v", err)
@@ -130,12 +140,15 @@ func TestEvaluationContextCloseRetainsBothCrossInstanceCleanupObligationsAfterCa
 	if targetInstance.isDisposed() {
 		t.Fatal("target marked disposed despite failed resource release")
 	}
-	if ownerInstance.isDisposed() || ownerInstance.fields.closeComplete.Load() {
-		t.Fatal("owner marked disposed/complete despite callback-enqueued cleanup")
+	if ownerInstance.isDisposed() {
+		t.Fatal("owner marked disposed despite callback-enqueued cleanup")
+	}
+	if ownerFields != nil && ownerFields.closeComplete.Load() {
+		t.Fatal("owner field scope marked complete despite callback-enqueued cleanup")
 	}
 	if state.ownerTriggerCalls != 1 || state.targetReleaseCalls != 1 ||
-		state.targetResourceCloseCalls != 2 || state.lateCleanupCloseCalls != 0 {
-		t.Fatalf("first Close callbacks: trigger=%d nestedRelease=%d targetResource=%d lateOwner=%d, want 1/1/2/0",
+		state.targetResourceCloseCalls != 2 || state.lateCleanupCloseCalls != 1 {
+		t.Fatalf("first Close callbacks: trigger=%d nestedRelease=%d targetResource=%d lateOwner=%d, want 1/1/2/1",
 			state.ownerTriggerCalls, state.targetReleaseCalls, state.targetResourceCloseCalls, state.lateCleanupCloseCalls)
 	}
 	if state.ownerTerminateCalls != 1 || state.targetTerminateCalls != 1 {
@@ -149,8 +162,8 @@ func TestEvaluationContextCloseRetainsBothCrossInstanceCleanupObligationsAfterCa
 		t.Fatalf("final lifecycle owner=%v target=%v context=%v, want all closed",
 			ownerInstance.isDisposed(), targetInstance.isDisposed(), ctx.closed)
 	}
-	if state.lateCleanupCloseCalls != 1 {
-		t.Fatalf("late owner cleanup calls=%d, want 1", state.lateCleanupCloseCalls)
+	if state.lateCleanupCloseCalls != 2 {
+		t.Fatalf("late owner cleanup calls=%d, want 2", state.lateCleanupCloseCalls)
 	}
 	if state.ownerTriggerCalls != 1 || state.targetReleaseCalls != 1 ||
 		state.targetResourceCloseCalls != 3 || state.ownerTerminateCalls != 1 || state.targetTerminateCalls != 1 {

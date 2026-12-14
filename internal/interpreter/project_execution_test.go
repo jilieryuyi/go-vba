@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -171,8 +172,7 @@ func TestInvokePublicProcedureRejectsReferencesOutsideNonMissingByRef(t *testing
 			if _, err := target.InvokePublicProcedure("Api", tc.procedure, tc.arguments); !errors.Is(err, ErrUnsupportedArgument) {
 				t.Fatalf("InvokePublicProcedure error = %v, want ErrUnsupportedArgument", err)
 			}
-		}
-		)
+		})
 	}
 	value, err := caller.Variables.Get("value")
 	if err != nil {
@@ -774,7 +774,7 @@ func TestCrossProjectPanicRestoresEveryExecutionFrame(t *testing.T) {
 		if context.currentModule != nil || context.currentStaticLocals != nil || context.currentProcedureStatic {
 			t.Errorf("%s module/static frame leaked after panic", name)
 		}
-		if context.resumeNext || context.errorLabel != "" || context.handlerActive || context.resumeIndex != 0 {
+		if context.resumeState.resumeNext || context.resumeState.errorLabel != "" || context.resumeState.handlerActive || context.resumeState.index != 0 {
 			t.Errorf("%s error-handler state leaked after panic", name)
 		}
 	}
@@ -1575,10 +1575,19 @@ func TestSourceLevelCrossProjectStringArrayByRefTypeAndBoundsMatrix(t *testing.T
 		t.Fatalf("Long() passed to String() ByRef parameter error = %v, want ErrUnsupportedArgument", err)
 	}
 
-	// VBA array parameters cannot be declared ByVal; a Variant parameter is
-	// the supported value-isolation route.
-	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.ByValArray(strings)")); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("ByVal String() parameter error = %v, want ErrUnsupportedArgument", err)
+	// A ByVal array parameter receives a value snapshot; object elements and
+	// host references keep identity, but caller element writes are isolated.
+	if err := caller.ExecuteModule("Client", parseStatementsForContext("Call Lib.Api.ByValArray(strings)")); err != nil {
+		t.Fatalf("ByVal String() parameter: %v", err)
+	}
+	updated, err := caller.modules["client"].variables.Get("strings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if element, err := updated.ArrayAt([]int64{1}); err != nil {
+		t.Fatalf("read caller array after ByVal call: %v", err)
+	} else if got, _ := element.Text(); got != "last" {
+		t.Fatalf("ByVal array parameter mutated caller element: %q, want last", got)
 	}
 }
 
@@ -2401,9 +2410,9 @@ func TestCrossProjectErrorIsHandledByCallingProjectsResumeNext(t *testing.T) {
 	if got, _ := calls.Int64(); got != 1 {
 		t.Fatalf("target Calls = %d, want 1", got)
 	}
-	if target.resumeNext || target.handlerActive || target.errorLabel != "" {
+	if target.resumeState.resumeNext || target.resumeState.handlerActive || target.resumeState.errorLabel != "" {
 		t.Fatalf("caller error handler leaked into target context: resumeNext=%v active=%v label=%q",
-			target.resumeNext, target.handlerActive, target.errorLabel)
+			target.resumeState.resumeNext, target.resumeState.handlerActive, target.resumeState.errorLabel)
 	}
 	if caller.callDepth != 0 || target.callDepth != 0 ||
 		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
@@ -2451,9 +2460,9 @@ func TestReferencedProjectResumeNextRemainsLocalToTargetProcedure(t *testing.T) 
 			t.Errorf("%s.%s = %d, want %d", tc.module, tc.name, got, tc.want)
 		}
 	}
-	if caller.resumeNext || caller.handlerActive || caller.errorLabel != "" {
+	if caller.resumeState.resumeNext || caller.resumeState.handlerActive || caller.resumeState.errorLabel != "" {
 		t.Fatalf("target Resume Next leaked into caller context: resumeNext=%v active=%v label=%q",
-			caller.resumeNext, caller.handlerActive, caller.errorLabel)
+			caller.resumeState.resumeNext, caller.resumeState.handlerActive, caller.resumeState.errorLabel)
 	}
 	if caller.projectExecution.depth() != 0 || caller.callDepth != 0 || target.callDepth != 0 {
 		t.Fatal("project-local Resume Next left execution depth behind")
@@ -2796,12 +2805,12 @@ After = After + 1`),
 	if got, _ := calls.Int64(); got != 1 {
 		t.Fatalf("target Calls = %d, want 1", got)
 	}
-	if caller.handlerActive || caller.errorLabel != "" {
-		t.Fatalf("caller handler state after Resume Next = active:%v label:%q", caller.handlerActive, caller.errorLabel)
+	if caller.resumeState.handlerActive || caller.resumeState.errorLabel != "" {
+		t.Fatalf("caller handler state after Resume Next = active:%v label:%q", caller.resumeState.handlerActive, caller.resumeState.errorLabel)
 	}
-	if target.resumeNext || target.handlerActive || target.errorLabel != "" {
+	if target.resumeState.resumeNext || target.resumeState.handlerActive || target.resumeState.errorLabel != "" {
 		t.Fatalf("caller handler leaked into target: resumeNext=%v active=%v label=%q",
-			target.resumeNext, target.handlerActive, target.errorLabel)
+			target.resumeState.resumeNext, target.resumeState.handlerActive, target.resumeState.errorLabel)
 	}
 	if caller.callDepth != 0 || target.callDepth != 0 ||
 		len(caller.callStack) != 0 || len(target.callStack) != 0 ||
@@ -2877,9 +2886,9 @@ MiddleDone:`),
 		}
 	}
 	for name, ctx := range map[string]*EvaluationContext{"A": projectA, "B": projectB} {
-		if ctx.handlerActive || ctx.resumeNext || ctx.errorLabel != "" {
+		if ctx.resumeState.handlerActive || ctx.resumeState.resumeNext || ctx.resumeState.errorLabel != "" {
 			t.Errorf("project %s retained handler state: active=%v resumeNext=%v label=%q",
-				name, ctx.handlerActive, ctx.resumeNext, ctx.errorLabel)
+				name, ctx.resumeState.handlerActive, ctx.resumeState.resumeNext, ctx.resumeState.errorLabel)
 		}
 		if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.executeDepth != 0 {
 			t.Errorf("project %s retained execution frames: depth=%d stack=%d execute=%d",
@@ -2938,7 +2947,7 @@ Done:`),
 	if got, _ := after.Int64(); got != 1 {
 		t.Fatalf("caller After = %d, want 1", got)
 	}
-	if caller.handlerActive || caller.errorLabel != "" || target.handlerActive || target.errorLabel != "" {
+	if caller.resumeState.handlerActive || caller.resumeState.errorLabel != "" || target.resumeState.handlerActive || target.resumeState.errorLabel != "" {
 		t.Fatal("Resume retry left an active handler in one of the projects")
 	}
 	if caller.projectExecution.depth() != 0 || caller.callDepth != 0 || target.callDepth != 0 {
@@ -2995,7 +3004,7 @@ Done:`),
 	if got, _ := calls.Int64(); got != 1 {
 		t.Fatalf("target Calls = %d, want 1", got)
 	}
-	if caller.handlerActive || caller.errorLabel != "" || caller.projectExecution.depth() != 0 {
+	if caller.resumeState.handlerActive || caller.resumeState.errorLabel != "" || caller.projectExecution.depth() != 0 {
 		t.Fatal("cross-project Resume label left caller handler/coordinator state behind")
 	}
 }
@@ -3070,9 +3079,9 @@ Done:`),
 		}
 	}
 	for name, ctx := range map[string]*EvaluationContext{"A": projectA, "B": projectB} {
-		if ctx.handlerActive || ctx.resumeNext || ctx.errorLabel != "" {
+		if ctx.resumeState.handlerActive || ctx.resumeState.resumeNext || ctx.resumeState.errorLabel != "" {
 			t.Errorf("project %s retained handler state: active=%v resumeNext=%v label=%q",
-				name, ctx.handlerActive, ctx.resumeNext, ctx.errorLabel)
+				name, ctx.resumeState.handlerActive, ctx.resumeState.resumeNext, ctx.resumeState.errorLabel)
 		}
 		if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.executeDepth != 0 {
 			t.Errorf("project %s retained execution frames: depth=%d stack=%d execute=%d",
@@ -4087,9 +4096,13 @@ func TestReferencedPublicProcedureHoldsBothContextOperationLeases(t *testing.T) 
 	}
 	entered := make(chan struct{})
 	release := make(chan struct{})
+	var enteredOnce, releaseOnce sync.Once
+	// A ByRef argument may read the source cell more than once during
+	// normalization and write-back. Only the first read blocks; later reads
+	// must not re-close the coordination channels.
 	cell.readValue = func() (runtime.Variant, error) {
-		close(entered)
-		<-release
+		enteredOnce.Do(func() { close(entered) })
+		releaseOnce.Do(func() { <-release })
 		return runtime.Long(4), nil
 	}
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{

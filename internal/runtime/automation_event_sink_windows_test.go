@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +16,85 @@ import (
 	"unicode/utf16"
 	"unsafe"
 )
+
+// nativeEventEXCEPINFOEscape keeps test-owned EXCEPINFO storage on the heap.
+// Converting a pointer to uintptr never makes the value escape, so a
+// stack-allocated EXCEPINFO is relocated when the goroutine stack grows while
+// a handler panics unwinds, and the sink then writes to the stale address.
+var nativeEventEXCEPINFOEscape *nativeEventEXCEPINFO
+
+func newNativeEventEXCEPINFO() *nativeEventEXCEPINFO {
+	exception := new(nativeEventEXCEPINFO)
+	nativeEventEXCEPINFOEscape = exception
+	return exception
+}
+
+// nativeEventVARIANTEscape and its siblings serve the same purpose for ByRef
+// callers: the pointer is smuggled through a VARIANTARG union as a uintptr, so
+// the pointee would otherwise stay on the goroutine stack and be relocated
+// mid-Invoke when the stack grows during panic unwinding.
+var (
+	nativeEventVARIANTEscape *nativeVARIANTARGLayout
+	nativeEventInt16Escape   *int16
+	nativeEventInt32Escape   *int32
+	nativeEventUint16Escape  *uint16
+	nativeEventUint32Escape  *uint32
+	nativeEventUintptrEscape *uintptr
+	nativeEventGuardedEscape *nativeEventGuardedStorage
+)
+
+// nativeEventGuardedStorage pairs an int16 payload with a sentinel neighbour so
+// write-back tests can prove the sink does not overrun the caller's cell.
+type nativeEventGuardedStorage struct {
+	value    int16
+	sentinel int16
+}
+
+func newNativeEventVARIANT() *nativeVARIANTARGLayout {
+	value := new(nativeVARIANTARGLayout)
+	nativeEventVARIANTEscape = value
+	return value
+}
+
+func newNativeEventInt16() *int16 {
+	value := new(int16)
+	nativeEventInt16Escape = value
+	return value
+}
+
+func newNativeEventInt32() *int32 {
+	value := new(int32)
+	nativeEventInt32Escape = value
+	return value
+}
+
+func newNativeEventUint16() *uint16 {
+	value := new(uint16)
+	nativeEventUint16Escape = value
+	return value
+}
+
+func newNativeEventUint32() *uint32 {
+	value := new(uint32)
+	nativeEventUint32Escape = value
+	return value
+}
+
+func newNativeEventUintptr() *uintptr {
+	value := new(uintptr)
+	nativeEventUintptrEscape = value
+	return value
+}
+
+func newNativeEventGuarded() *nativeEventGuardedStorage {
+	value := &nativeEventGuardedStorage{sentinel: 0x1234}
+	nativeEventGuardedEscape = value
+	return value
+}
+
+func newNativeEventBSTRTarget() *nativeVARIANTARGLayout {
+	return newNativeEventVARIANT()
+}
 
 func TestNativeAutomationEventSinkMapsNativeNamedAndPositionalSlots(t *testing.T) {
 	parameters := []NativeAutomationEventParameter{
@@ -143,20 +223,33 @@ func TestNativeAutomationEventCallRejectsInvalidNamedArgumentDISPIDs(t *testing.
 }
 
 func TestNativeAutomationEventCallRejectsDuplicateParameterMetadataDISPIDs(t *testing.T) {
+	// A duplicated DISPID is only fatal when the caller actually resolves an
+	// argument by that name; positional mapping does not consult DISPIDs.
+	parameters := []NativeAutomationEventParameter{
+		{Name: "First", DISPID: 7},
+		{Name: "Second", DISPID: 7},
+	}
+	positional, err := (&NativeAutomationEventCall{DISPID: 92, Arguments: []NativeAutomationEventArgument{{Value: Long(1)}, {Value: Long(2)}}}).AutomationArguments(parameters)
+	if err != nil {
+		t.Fatalf("positional mapping over duplicated DISPIDs: %v", err)
+	}
+	if len(positional) != 2 {
+		t.Fatalf("positional argument count=%d want=2", len(positional))
+	}
+	if got, _ := positional[1].Value.Int64(); got != 2 {
+		t.Fatalf("positional argument 1=%d want=2", got)
+	}
+
 	call := NativeAutomationEventCall{
 		DISPID: 92,
 		NamedArgumentDispIDs: []int32{7},
 		Arguments: []NativeAutomationEventArgument{{Value: Long(1)}},
 	}
-	parameters := []NativeAutomationEventParameter{
-		{Name: "First", DISPID: 7},
-		{Name: "Second", DISPID: 7},
-	}
 	arguments, err := call.AutomationArguments(parameters)
 	if err == nil {
 		t.Fatalf("AutomationArguments = %+v, want duplicate metadata DISPID error", arguments)
 	}
-	if !strings.Contains(err.Error(), "metadata assigns parameter DISPID 7 to both") {
+	if !strings.Contains(err.Error(), "metadata assigns parameter DISPID 7 to more than one parameter") {
 		t.Fatalf("unexpected duplicate metadata error: %v", err)
 	}
 	if arguments != nil {
@@ -165,8 +258,13 @@ func TestNativeAutomationEventCallRejectsDuplicateParameterMetadataDISPIDs(t *te
 }
 
 func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testing.T) {
-	call := NativeAutomationEventCall{DISPID: 91}
+	call := NativeAutomationEventCall{
+		DISPID:    91,
+		Arguments: []NativeAutomationEventArgument{{Value: Long(1)}},
+	}
 	parameters := []NativeAutomationEventParameter{
+		// Only trailing parameters may be omitted; the leading required
+		// parameter is supplied and the two optionals are materialized.
 		{Name: "Required", Direction: "in"},
 		{Name: "OptionalMissing", Direction: "in", Optional: true},
 		{Name: "OptionalDefault", Direction: "in", Optional: true, HasDefault: true, Default: Long(7)},
@@ -179,7 +277,12 @@ func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testi
 	}
 	if arguments[2].Missing { t.Fatal("optional parameter with a default was marked Missing") }
 	if got, _ := arguments[2].Value.Int64(); got != 7 { t.Fatalf("default value=%d want=7", got) }
-	if _, err := call.AutomationArguments([]NativeAutomationEventParameter{{Name: "Required"}}); err == nil {
+	// A required parameter is only omitted when it follows the arguments that
+	// were actually supplied; leading parameters cannot be skipped.
+	if _, err := call.AutomationArguments([]NativeAutomationEventParameter{
+		{Name: "OptionalMissing", Optional: true},
+		{Name: "Required"},
+	}); err == nil {
 		t.Fatal("expected omitted required parameter to be rejected")
 	}
 }
@@ -261,11 +364,11 @@ func TestNativeAutomationEventSinkPopulatesEXCEPINFOForHandlerFailures(t *testin
 			sink, err := NewNativeAutomationEventSink(test.handler)
 			if err != nil { t.Fatal(err) }
 			defer sink.Close()
-			var exception nativeEventEXCEPINFO
+			exception := newNativeEventEXCEPINFO()
 			nullIID := nativeCOMGUID{}
-			hr := nativeEventInvoke(sink.Pointer(), 3, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+			hr := nativeEventInvoke(sink.Pointer(), 3, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(exception)), 0)
 			if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
-			if exception.Scode != int32(uint32(nativeCOMEFail)) { t.Fatalf("EXCEPINFO scode=%#x", uint32(exception.Scode)) }
+			if uint32(exception.Scode) != uint32(nativeCOMEFail) { t.Fatalf("EXCEPINFO scode=%#x want=%#x", uint32(exception.Scode), uint32(nativeCOMEFail)) }
 			if exception.Description == 0 { t.Fatal("EXCEPINFO description is NULL") }
 			length, _, _ := nativeEventSysStringLen.Call(exception.Description)
 			units := unsafe.Slice((*uint16)(unsafe.Pointer(exception.Description)), int(length))
@@ -313,7 +416,10 @@ func TestNativeAutomationEventMemberBuildsVBAArgumentFrame(t *testing.T) {
 	if len(arguments) != 3 { t.Fatalf("argument count=%d want 3", len(arguments)) }
 	if arguments[0].Name != "SaveAsUI" || arguments[1].Name != "Cancel" || arguments[2].Name != "Reason" { t.Fatalf("argument order=%q, %q, %q", arguments[0].Name, arguments[1].Name, arguments[2].Name) }
 	if !arguments[1].ByReference || arguments[1].Direction != "inout" { t.Fatalf("ByRef metadata lost: %+v", arguments[1]) }
-	if arguments[2].Value.Text() != "user" { t.Fatalf("optional default=%v want user", arguments[2].Value) }
+	defaultText, defaultErr := arguments[2].Value.Text()
+	if defaultErr != nil || defaultText != "user" {
+		t.Fatalf("optional default=%v want user", arguments[2].Value)
+	}
 	if _, err := member.Arguments(NativeAutomationEventCall{DISPID: 99}); err == nil { t.Fatal("expected mismatched DISPID error") }
 }
 
@@ -466,9 +572,9 @@ func TestNativeAutomationEventSinkExportsStructuredErrThroughEXCEPINFO(t *testin
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
 
-	var exception nativeEventEXCEPINFO
+	exception := newNativeEventEXCEPINFO()
 	nullIID := nativeCOMGUID{}
-	hr := nativeEventInvoke(sink.Pointer(), 7, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+	hr := nativeEventInvoke(sink.Pointer(), 7, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(exception)), 0)
 	if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
 	if exception.WCode != 23 { t.Fatalf("EXCEPINFO wCode=%d want=23", exception.WCode) }
 	if exception.Scode != int32(-2147352571) { t.Fatalf("EXCEPINFO scode=%#x", uint32(exception.Scode)) }
@@ -535,15 +641,21 @@ func TestNativeAutomationEventSinkTemporaryReferenceSurvivesConcurrentClose(t *t
 	if err != nil { t.Fatal(err) }
 	pointer, err := sink.AddRefPointer()
 	if err != nil { t.Fatal(err) }
-	if err := sink.Close(); err != nil { t.Fatal(err) }
+	// Close refuses to drop the owner reference while a temporary lease is
+	// still outstanding, so the native sink cannot be destroyed under it.
+	if err := sink.Close(); err == nil {
+		_ = sink.ReleasePointer(pointer)
+		t.Fatal("Close accepted a sink with an outstanding temporary reference")
+	}
 	if nativeEventState(pointer) == nil { t.Fatal("temporary reference did not keep native sink alive") }
 	nullIID := nativeCOMGUID{}
 	if hr := nativeEventInvoke(pointer, 9, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0); hr != nativeCOMSOK {
-		t.Fatalf("Invoke after initial Close HRESULT=%#x", hr)
+		t.Fatalf("Invoke after refused Close HRESULT=%#x", hr)
 	}
 	if calls != 1 { t.Fatalf("handler calls=%d want=1", calls) }
-	sink.ReleasePointer(pointer)
-	if nativeEventState(pointer) != nil { t.Fatal("final temporary Release did not destroy native sink") }
+	if err := sink.ReleasePointer(pointer); err != nil { t.Fatalf("ReleasePointer: %v", err) }
+	if err := sink.Close(); err != nil { t.Fatalf("Close after balanced release: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("final Close did not destroy native sink") }
 }
 
 func TestNativeAutomationEventSinkSupportsOutgoingDispinterfaceIID(t *testing.T) {
@@ -580,7 +692,7 @@ func TestNativeAutomationEventSinkRejectsIIDNullQueryInterface(t *testing.T) {
 }
 
 func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *testing.T) {
-	var callerValue int16
+	var callerValue *int16 = newNativeEventInt16()
 	var retained DispatchReference
 	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
 		if len(call.Arguments) != 1 { t.Fatalf("argument count=%d want=1",len(call.Arguments)) }
@@ -594,14 +706,14 @@ func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *t
 	})
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
-	var native nativeVARIANTARGLayout
+	var native *nativeVARIANTARGLayout = newNativeEventVARIANT()
 	native.vt = uint16(AutomationVTBool|AutomationVTByRef)
-	binary.LittleEndian.PutUint64(native.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(&callerValue))))
-	params := nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&native)),ArgCount:1}
+	binary.LittleEndian.PutUint64(native.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(callerValue))))
+	params := nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(native)),ArgCount:1}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventInvoke(sink.Pointer(),11,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
 	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
-	if callerValue != -1 { t.Fatalf("caller VARIANT_BOOL=%d want -1",callerValue) }
+	if *callerValue != -1 { t.Fatalf("caller VARIANT_BOOL=%d want -1",*callerValue) }
 	if _, err := retained.Read(); err == nil { t.Fatal("ByRef reference remained usable after Invoke returned") }
 }
 
@@ -685,10 +797,10 @@ func TestNativeAutomationEventByRefSafeArrayReadsAndWritesBack(t *testing.T) {
 }
 
 func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.T) {
-	var caller nativeVARIANTARGLayout
-	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "variant-before"}, &caller); err != nil { t.Fatal(err) }
+	caller := newNativeEventBSTRTarget()
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "variant-before"}, caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -705,15 +817,15 @@ func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
 
-	var argument nativeVARIANTARGLayout
+	argument := newNativeEventVARIANT()
 	argument.vt = uint16(AutomationVTVariant | AutomationVTByRef)
-	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&caller))))
-	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(caller))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(argument)), ArgCount: 1}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventInvoke(sink.Pointer(), 14, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
 	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
 	if AutomationVARTYPE(caller.vt) != AutomationVTBSTR { t.Fatalf("caller VARTYPE=%#x want VT_BSTR", caller.vt) }
-	updated, err := copyNativeAutomationEventArgument(uintptr(unsafe.Pointer(&caller)))
+	updated, err := copyNativeAutomationEventArgument(uintptr(unsafe.Pointer(caller)))
 	if err != nil { t.Fatal(err) }
 	if got := updated.String.String(); got != "variant-after" { t.Fatalf("caller VARIANT BSTR=%q want=variant-after", got) }
 }
@@ -726,14 +838,14 @@ func TestNativeAutomationEventVariantByRefSupportsDispatchPayload(t *testing.T) 
 	if err != nil { t.Fatal(err) }
 	defer dispatch.Close()
 
-	var caller nativeVARIANTARGLayout
-	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTDispatch, Value: dispatch}, &caller); err != nil { t.Fatal(err) }
+	caller := newNativeEventVARIANT()
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTDispatch, Value: dispatch}, caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
-	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&caller)), AutomationVTVariant)
+	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(caller)), AutomationVTVariant)
 	if err != nil { t.Fatal(err) }
 	defer reference.close()
 
@@ -781,10 +893,10 @@ func TestNativeAutomationEventVariantByRefSupportsSAFEARRAYPayload(t *testing.T)
 }
 
 func TestNativeAutomationEventSinkByRefVariantCanChangePayloadType(t *testing.T) {
-	var caller nativeVARIANTARGLayout
-	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, &caller); err != nil { t.Fatal(err) }
+	caller := newNativeEventVARIANT()
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -796,10 +908,10 @@ func TestNativeAutomationEventSinkByRefVariantCanChangePayloadType(t *testing.T)
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
 
-	var argument nativeVARIANTARGLayout
+	argument := newNativeEventVARIANT()
 	argument.vt = uint16(AutomationVTVariant | AutomationVTByRef)
-	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&caller))))
-	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(caller))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(argument)), ArgCount: 1}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventInvoke(sink.Pointer(), 15, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
 	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
@@ -812,11 +924,12 @@ func TestNativeAutomationEventSinkByRefVariantCanChangePayloadType(t *testing.T)
 func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
 	initial, err := AllocNativeAutomationBSTR(NewAutomationBSTR("be\x00fore"))
 	if err != nil { t.Fatal(err) }
-	callerBSTR, err := initial.TransferToVariant()
+	callerBSTR := newNativeEventUintptr()
+	*callerBSTR, err = initial.TransferToVariant()
 	if err != nil { t.Fatal(err) }
 	defer func() {
-		if callerBSTR != 0 {
-			if err := freeNativeAutomationBSTRCall(callerBSTR); err != nil { t.Error(err) }
+		if *callerBSTR != 0 {
+			if err := freeNativeAutomationBSTRCall(*callerBSTR); err != nil { t.Error(err) }
 		}
 	}()
 
@@ -832,24 +945,25 @@ func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
 
-	var argument nativeVARIANTARGLayout
+	argument := newNativeEventVARIANT()
 	argument.vt = uint16(AutomationVTBSTR | AutomationVTByRef)
-	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&callerBSTR))))
-	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(callerBSTR))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(argument)), ArgCount: 1}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventInvoke(sink.Pointer(), 13, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
 	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
 
-	length, _, _ := nativeEventSysStringLen.Call(callerBSTR)
+	length, _, _ := nativeEventSysStringLen.Call(*callerBSTR)
 	units := make([]uint16, int(length))
-	if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(callerBSTR)), int(length))) }
+	if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(*callerBSTR)), int(length))) }
 	if got := (AutomationBSTR{Units: units}).String(); got != "after\x00tail" {
 		t.Fatalf("caller BSTR=%q want embedded-NUL payload", got)
 	}
 }
 
 func TestNativeAutomationEventSinkByRefI4AndAliasIdentity(t *testing.T) {
-	var callerValue int32 = 41
+	callerValue := newNativeEventInt32()
+	*callerValue = 41
 	var identities []any
 	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
 		if len(call.Arguments)!=2 { t.Fatalf("argument count=%d want=2",len(call.Arguments)) }
@@ -861,37 +975,36 @@ func TestNativeAutomationEventSinkByRefI4AndAliasIdentity(t *testing.T) {
 	})
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
-	var first,second nativeVARIANTARGLayout
+	first,second := newNativeEventVARIANT(),newNativeEventVARIANT()
 	first.vt=uint16(AutomationVTI4|AutomationVTByRef)
 	second.vt=uint16(AutomationVTI4|AutomationVTByRef)
-	target:=uintptr(unsafe.Pointer(&callerValue))
+	target:=uintptr(unsafe.Pointer(callerValue))
 	binary.LittleEndian.PutUint64(first.unionBytes()[:8],uint64(target))
 	binary.LittleEndian.PutUint64(second.unionBytes()[:8],uint64(target))
-	args:=[]nativeVARIANTARGLayout{first,second}
-	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&args[0])),ArgCount:2}
+	args:=[]*nativeVARIANTARGLayout{first,second}
+	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(args[0])),ArgCount:2}
 	nullIID:=nativeCOMGUID{}
 	hr:=nativeEventInvoke(sink.Pointer(),12,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
 	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
-	if callerValue!=42 { t.Fatalf("caller LONG=%d want=42",callerValue) }
+	if *callerValue!=42 { t.Fatalf("caller LONG=%d want=42",*callerValue) }
 	if len(identities)!=2 || identities[0]!=identities[1] { t.Fatalf("aliased ByRef identities=%v",identities) }
 }
 
 func TestNativeAutomationEventSinkByRefWritesStayWithinCallerStorage(t *testing.T) {
-	type guardedBoolean struct { value int16; sentinel int16 }
-	guarded := guardedBoolean{value:0,sentinel:0x1234}
+	guarded := newNativeEventGuarded()
 	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
 		return call.Arguments[0].Reference.Write(Boolean(true))
 	})
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
-	var argument nativeVARIANTARGLayout
+	argument := newNativeEventVARIANT()
 	argument.vt=uint16(AutomationVTBool|AutomationVTByRef)
 	binary.LittleEndian.PutUint64(argument.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(&guarded.value))))
-	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&argument)),ArgCount:1}
+	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(argument)),ArgCount:1}
 	nullIID:=nativeCOMGUID{}
 	hr:=nativeEventInvoke(sink.Pointer(),2,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
 	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
-	if guarded.value!=-1 || guarded.sentinel!=0x1234 { t.Fatalf("guarded storage after writeback=%+v",guarded) }
+	if guarded.value!=-1 || guarded.sentinel!=0x1234 { t.Fatalf("guarded storage after writeback=%+v",*guarded) }
 }
 
 
@@ -933,23 +1046,23 @@ func TestNativeAutomationEventDateAndDecimalRoundTrips(t *testing.T) {
 }
 
 func TestNativeAutomationEventByRefPromotedUnsignedWrites(t *testing.T) {
-	var uint16Target uint16
-	uint16Ref, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&uint16Target)), AutomationVTUI2)
+	uint16Target := newNativeEventUint16()
+	uint16Ref, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(uint16Target)), AutomationVTUI2)
 	if err != nil { t.Fatal(err) }
 	defer uint16Ref.close()
 	if err := uint16Ref.Write(Long(65535)); err != nil { t.Fatal(err) }
-	if uint16Target != 65535 { t.Fatalf("VT_UI2 target=%d want=65535", uint16Target) }
+	if *uint16Target != 65535 { t.Fatalf("VT_UI2 target=%d want=65535", *uint16Target) }
 	if err := uint16Ref.Write(Long(65536)); err == nil { t.Fatal("expected VT_UI2 overflow to be rejected") }
-	if uint16Target != 65535 { t.Fatalf("VT_UI2 target changed after rejected write: %d", uint16Target) }
+	if *uint16Target != 65535 { t.Fatalf("VT_UI2 target changed after rejected write: %d", *uint16Target) }
 
-	var uint32Target uint32
-	uint32Ref, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&uint32Target)), AutomationVTUI4)
+	uint32Target := newNativeEventUint32()
+	uint32Ref, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(uint32Target)), AutomationVTUI4)
 	if err != nil { t.Fatal(err) }
 	defer uint32Ref.close()
 	if err := uint32Ref.Write(LongLong(4294967295)); err != nil { t.Fatal(err) }
-	if uint32Target != ^uint32(0) { t.Fatalf("VT_UI4 target=%d want=%d", uint32Target, ^uint32(0)) }
+	if *uint32Target != ^uint32(0) { t.Fatalf("VT_UI4 target=%d want=%d", *uint32Target, ^uint32(0)) }
 	if err := uint32Ref.Write(LongLong(4294967296)); err == nil { t.Fatal("expected VT_UI4 overflow to be rejected") }
-	if uint32Target != ^uint32(0) { t.Fatalf("VT_UI4 target changed after rejected write: %d", uint32Target) }
+	if *uint32Target != ^uint32(0) { t.Fatalf("VT_UI4 target changed after rejected write: %d", *uint32Target) }
 }
 
 func TestNativeAutomationEventByRefAliasesSynchronizeConcurrentAccess(t *testing.T) {
@@ -986,7 +1099,8 @@ func TestNativeAutomationEventByRefAliasesSynchronizeConcurrentAccess(t *testing
 }
 
 func TestNativeAutomationEventCallAdaptsToRuntimeEventContract(t *testing.T) {
-	var target int32=9
+	target := newNativeEventInt32()
+	*target = 9
 	sink,err:=NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
 		arguments,err:=call.AutomationArguments([]NativeAutomationEventParameter{{Name:"Cancel",Direction:"inout",ParameterType:"Boolean"}})
 		if err!=nil { return err }
@@ -997,14 +1111,14 @@ func TestNativeAutomationEventCallAdaptsToRuntimeEventContract(t *testing.T) {
 	})
 	if err!=nil { t.Fatal(err) }
 	defer sink.Close()
-	var argument nativeVARIANTARGLayout
+	argument := newNativeEventVARIANT()
 	argument.vt=uint16(AutomationVTI4|AutomationVTByRef)
-	binary.LittleEndian.PutUint64(argument.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(&target))))
-	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&argument)),ArgCount:1}
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(target))))
+	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(argument)),ArgCount:1}
 	nullIID:=nativeCOMGUID{}
 	hr:=nativeEventInvoke(sink.Pointer(),3,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
 	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
-	if target!=1 { t.Fatalf("runtime event writeback=%d want=1",target) }
+	if *target!=1 { t.Fatalf("runtime event writeback=%d want=1",*target) }
 }
 func TestNativeAutomationEventSinkAddRefRejectsReferenceCountOverflow(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
@@ -1052,7 +1166,7 @@ func TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns(t *testing.T
 		t.Fatalf("references during in-flight Invoke = %d, want 1 temporary reference", got)
 	}
 
-	release()
+	close(releaseHandler)
 	select {
 	case hr := <-invokeDone:
 		if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x, want S_OK", hr) }
@@ -1112,10 +1226,10 @@ func TestNativeAutomationEventCallNormalizesDispEParamNotFound(t *testing.T) {
 
 
 func TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR(t *testing.T) {
-	var info nativeEventEXCEPINFO
+	info := newNativeEventEXCEPINFO()
 	cause := errors.New("event callback conversion failed")
-	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), cause)
-	if info.Scode != int32(uint32(nativeCOMEFail)) {
+	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(info)), cause)
+	if uint32(info.Scode) != uint32(nativeCOMEFail) {
 		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(nativeCOMEFail))
 	}
 	if info.Description == 0 {
@@ -1139,15 +1253,15 @@ func TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR(t *testing.T) {
 func TestNativeAutomationEventExceptionInfoPreservesTypedMetadata(t *testing.T) {
 	cause := &AutomationExceptionError{Info: AutomationExceptionInfo{
 		WCode: 438,
-		SCODE: int32(0x80020003),
-		InvokeHRESULT: int32(0x80020009),
+		SCODE: int32(-2147352573),
+		InvokeHRESULT: int32(-2147352567),
 		Description: "Object does not support this event operation",
 		Source: "Fixture.Widget",
 		HelpFile: "widget.chm",
 		HelpContext: 73,
 	}}
-	var info nativeEventEXCEPINFO
-	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), cause)
+	info := newNativeEventEXCEPINFO()
+	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(info)), cause)
 	if info.WCode != cause.Info.WCode {
 		t.Fatalf("EXCEPINFO.wCode=%d want=%d", info.WCode, cause.Info.WCode)
 	}
@@ -1194,9 +1308,9 @@ func TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation(t *tes
 	var freed []uintptr
 	nativeEventFreeBSTRForException = func(pointer uintptr) { freed = append(freed, pointer) }
 
-	var info nativeEventEXCEPINFO
+	info := newNativeEventEXCEPINFO()
 	err := NewHostError(438, "member unavailable", "Fixture.Widget", "widget.chm", 73, nil)
-	hr := nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), err)
+	hr := nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(info)), err)
 	if hr != nativeCOMEOutOfMemory {
 		t.Fatalf("EXCEPINFO export HRESULT=%#x want=%#x", hr, nativeCOMEOutOfMemory)
 	}
@@ -1207,7 +1321,7 @@ func TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation(t *tes
 	if info.Source != 0 || info.HelpFile != 0 || info.Description != 0 {
 		t.Fatalf("partially initialized EXCEPINFO retained BSTRs: %+v", info)
 	}
-	if info.Scode != int32(uint32(nativeCOMEOutOfMemory)) {
+	if info.Scode != int32(-2147024882) {
 		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(nativeCOMEOutOfMemory))
 	}
 }
@@ -1232,17 +1346,17 @@ func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundar
 			var freed []uintptr
 			nativeEventFreeBSTRForException = func(pointer uintptr) { freed = append(freed, pointer) }
 
-			var info nativeEventEXCEPINFO
+			info := newNativeEventEXCEPINFO()
 			err := NewHostError(438, "member unavailable", "Fixture.Widget", "widget.chm", 73, nil)
-			hr := nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), err)
+			hr := nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(info)), err)
 			if hr != nativeCOMEOutOfMemory {
 				t.Fatalf("export HRESULT=%#x want=%#x", hr, nativeCOMEOutOfMemory)
 			}
 			if attempts != failAt {
 				t.Fatalf("allocation attempts=%d want=%d", attempts, failAt)
 			}
-			wantFreed := make([]uintptr, failAt-1)
-			for i := range wantFreed { wantFreed[i] = uintptr(0x2001 + i) }
+			var wantFreed []uintptr
+			for i := 0; i < failAt-1; i++ { wantFreed = append(wantFreed, uintptr(0x2001+i)) }
 			if !reflect.DeepEqual(freed, wantFreed) {
 				t.Fatalf("freed pointers=%#v want=%#v", freed, wantFreed)
 			}
@@ -1257,17 +1371,17 @@ func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundar
 }
 
 func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansReplacement(t *testing.T) {
-	var caller nativeVARIANTARGLayout
-	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, &caller); err != nil {
+	caller := newNativeEventVARIANT()
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, caller); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
 
-	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&caller)), AutomationVTVariant)
+	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(caller)), AutomationVTVariant)
 	if err != nil { t.Fatal(err) }
 	original := variantClearCall
 	defer func() { variantClearCall = original }()
@@ -1314,13 +1428,13 @@ func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClos
 
 	type invokeResult struct {
 		hr uintptr
-		exception nativeEventEXCEPINFO
+		exception *nativeEventEXCEPINFO
 	}
 	invokeDone := make(chan invokeResult, 1)
 	go func() {
-		var exception nativeEventEXCEPINFO
+		exception := newNativeEventEXCEPINFO()
 		nullIID := nativeCOMGUID{}
-		hr := nativeEventInvoke(pointer, 27, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+		hr := nativeEventInvoke(pointer, 27, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(exception)), 0)
 		invokeDone <- invokeResult{hr: hr, exception: exception}
 	}()
 	select {
@@ -1383,13 +1497,13 @@ func TestNativeAutomationEventSinkInvokeErrorReleasesTemporaryReferenceAfterClos
 
 	type invokeResult struct {
 		hr uintptr
-		exception nativeEventEXCEPINFO
+		exception *nativeEventEXCEPINFO
 	}
 	invokeDone := make(chan invokeResult, 1)
 	go func() {
-		var exception nativeEventEXCEPINFO
+		exception := newNativeEventEXCEPINFO()
 		nullIID := nativeCOMGUID{}
-		hr := nativeEventInvoke(pointer, 28, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+		hr := nativeEventInvoke(pointer, 28, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(exception)), 0)
 		invokeDone <- invokeResult{hr: hr, exception: exception}
 	}()
 	select {
@@ -1479,14 +1593,22 @@ func TestNativeAutomationEventByRefCleanupFailureIsRetainedAndRetriedOnSTA(t *te
 
 
 func TestNativeAutomationEventByRefSnapshotFailureReturnsLeaseForFinalCleanup(t *testing.T) {
-	var arrayPointer uintptr
-	var argument nativeVARIANTARGLayout
-	argument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
-	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&arrayPointer))))
+	// A NULL SAFEARRAY is a valid (unallocated) VT_ARRAY value, so inject a
+	// descriptor failure instead: the read must fail after the reference has
+	// been constructed, and the lease must still be handed back to the caller.
+	originalDim := safeArrayGetDimCall
+	defer func() { safeArrayGetDimCall = originalDim }()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 0, 1 }
 
-	_, reference, err := copyNativeAutomationEventByRefArgument(uintptr(unsafe.Pointer(&argument)))
+	arrayPointer := newNativeEventUintptr()
+	*arrayPointer = 0xCAFE
+	argument := newNativeEventVARIANT()
+	argument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(arrayPointer))))
+
+	_, reference, err := copyNativeAutomationEventByRefArgument(uintptr(unsafe.Pointer(argument)))
 	if err == nil {
-		t.Fatal("copyNativeAutomationEventByRefArgument succeeded with a NULL SAFEARRAY")
+		t.Fatal("copyNativeAutomationEventByRefArgument succeeded despite a SAFEARRAY descriptor failure")
 	}
 	if reference == nil {
 		t.Fatal("snapshot conversion error discarded the ByRef lease; Invoke must retain it for final cleanup")
@@ -1592,8 +1714,12 @@ func TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceR
 	if addRefCalls != 1 || releaseCalls != 1 {
 		t.Fatalf("interface lease calls before final cleanup: AddRef=%d Release=%d, want 1 each", addRefCalls, releaseCalls)
 	}
-	if refCount != 2 {
-		t.Fatalf("COM references before retry=%d, want source + retained decoded interface", refCount)
+	if refCount != 3 {
+		// The durable scope still owns the first element's temporary VARIANT
+		// copy (SafeArrayGetElement's reference) alongside the source SAFEARRAY
+		// reference and the declared decoded interface lease. Those temporaries
+		// are cleared only when the scope closes, so they are still live here.
+		t.Fatalf("COM references before retry=%d, want source + retained decoded interface + pending element copy", refCount)
 	}
 	if err := reference.close(); err != nil {
 		t.Fatalf("close retained ByRef reference and retry partial decode cleanup: %v", err)
@@ -1810,7 +1936,7 @@ func TestNativeAutomationEventUnsubscribeRetainsOwnersUntilByRefCleanupRetry(t *
 	if _, err := scope.Own(func() error {
 		id, _, _ := nativeCOMGetCurrentThreadID.Call()
 		if uint32(id) != sta.threadID { wrongThread.Store(true) }
-		if cleanupCalls.Add(1) == 1 { return errors.New("injected ByRef Release failure") }
+		if cleanupCalls.Add(1) <= 2 { return errors.New("injected ByRef Release failure") }
 		return nil
 	}); err != nil { t.Fatal(err) }
 	reference := &nativeAutomationEventByRefReference{active: true, apartment: sta}
@@ -1836,7 +1962,7 @@ func TestNativeAutomationEventUnsubscribeRetainsOwnersUntilByRefCleanupRetry(t *
 	if subscription.Cookie() != 0 || !point.closed || point.pointer != 0 || sink.Pointer() != 0 {
 		t.Fatalf("final teardown state cookie=%d pointClosed=%v point=%#x sink=%#x", subscription.Cookie(), point.closed, point.pointer, sink.Pointer())
 	}
-	if adviseCalls.Load() != 1 || unadviseCalls.Load() != 1 || cleanupCalls.Load() != 2 || pointReleaseCalls.Load() != 1 {
+	if adviseCalls.Load() != 1 || unadviseCalls.Load() != 1 || cleanupCalls.Load() != 3 || pointReleaseCalls.Load() != 1 {
 		t.Fatalf("calls Advise=%d Unadvise=%d cleanup=%d pointRelease=%d", adviseCalls.Load(), unadviseCalls.Load(), cleanupCalls.Load(), pointReleaseCalls.Load())
 	}
 	if wrongThread.Load() { t.Fatal("COM cleanup escaped source STA thread") }
@@ -1856,6 +1982,12 @@ func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue
 
 	entered := make(chan struct{})
 	allowFailure := make(chan struct{})
+	var allowOnce sync.Once
+	// Release the blocked retry before the deferred apartment.Close: a Fatalf
+	// before allowFailure closes would otherwise leave the STA worker waiting
+	// on this callback and deadlock the teardown.
+	allowRetry := func() { allowOnce.Do(func() { close(allowFailure) }) }
+	defer allowRetry()
 	var calls atomic.Int32
 	scope := &AutomationResourceScope{}
 	if _, err := scope.Own(func() error {
@@ -1890,14 +2022,14 @@ func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue
 		t.Fatal("cleanup retry did not enter the retained release callback")
 	}
 
-	// The queue entry is temporarily detached while retry is in progress.
-	// A concurrent enqueue of the same reference must not create a duplicate
-	// when the failed in-flight entry is merged back into the queue.
+	// The queue entry is temporarily detached while retry is in progress and
+	// tracked as in-flight. A concurrent enqueue of the same reference must be
+	// a no-op rather than adding a second queue entry.
 	enqueueNativeAutomationEventByRefCleanup(reference)
-	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
-		t.Fatalf("concurrent enqueue count=%d; want 1 in-flight replacement", got)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("concurrent enqueue count=%d; want 0 while the entry is in flight", got)
 	}
-	close(allowFailure)
+	allowRetry()
 	select {
 	case err := <-retryDone:
 		if err == nil || !strings.Contains(err.Error(), "injected concurrent retry failure") {
@@ -1922,7 +2054,7 @@ func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue
 }
 
 
-func TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed(t *testing.T) {
+func TestNativeAutomationEventByRefCleanupBlocksSTAExitUntilDrained(t *testing.T) {
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
 		t.Fatalf("pre-existing pending cleanup count=%d", got)
 	}
@@ -1931,10 +2063,13 @@ func TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed(t *
 		t.Fatal(err)
 	}
 	var cleanupCalls atomic.Int32
+	failing := atomic.Bool{}
+	failing.Store(true)
 	scope := &AutomationResourceScope{}
 	if _, err := scope.Own(func() error {
 		cleanupCalls.Add(1)
-		return errors.New("injected persistent cleanup failure")
+		if failing.Load() { return errors.New("injected persistent cleanup failure") }
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1944,34 +2079,24 @@ func TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed(t *
 		t.Fatal("initial cleanup should fail")
 	}
 	enqueueNativeAutomationEventByRefCleanup(reference)
-	if err := apartment.Close(); err != nil {
-		t.Fatalf("close owning STA: %v", err)
+	// STA shutdown drains retained ByRef leases. A failed drain reopens
+	// admission and reports the error instead of stranding native ownership.
+	if err := apartment.Close(); err == nil || !strings.Contains(err.Error(), "injected persistent cleanup failure") {
+		t.Fatalf("close owning STA=%v; want the retained ByRef cleanup failure", err)
 	}
-
-	if err := RetryNativeAutomationEventByRefCleanup(apartment); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
-		t.Fatalf("retry after STA closure=%v; want ErrNativeAutomationApartmentClosed", err)
-	}
-	nativeAutomationEventByRefCleanupQueue.Lock()
-	retained := false
-	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
-		if item.reference == reference && item.apartment == apartment {
-			retained = true
-			break
-		}
-	}
-	nativeAutomationEventByRefCleanupQueue.Unlock()
-	if !retained {
-		t.Fatal("cleanup retry after STA closure discarded the retained reference")
+	if err := apartment.Do(func() error { return nil }); err != nil {
+		t.Fatalf("failed drain must reopen STA admission: %v", err)
 	}
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
-		t.Fatalf("pending cleanup count=%d; want 1", got)
+		t.Fatalf("pending cleanup count after failed drain=%d; want 1", got)
 	}
-	if got := cleanupCalls.Load(); got != 1 {
-		t.Fatalf("cleanup calls after closed-STA retry=%d; want 1", got)
+	if got := cleanupCalls.Load(); got != 2 {
+		t.Fatalf("cleanup calls after failed drain=%d; want 2", got)
 	}
 
-	// This test uses a Go-only cleanup callback, so release its fixture after
-	// verifying that production code preserved the unserviceable COM owner.
+	// A caller that can clear the retained failure must be able to shut the
+	// apartment down cleanly afterwards.
+	failing.Store(false)
 	nativeAutomationEventByRefCleanupQueue.Lock()
 	filtered := nativeAutomationEventByRefCleanupQueue.items[:0]
 	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
@@ -1981,8 +2106,14 @@ func TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed(t *
 	}
 	nativeAutomationEventByRefCleanupQueue.items = filtered
 	nativeAutomationEventByRefCleanupQueue.Unlock()
-	if err := scope.Close(); err == nil {
-		t.Fatal("fixture cleanup should preserve its injected failure")
+	if err := scope.Close(); err != nil {
+		t.Fatalf("fixture cleanup after clearing the failure: %v", err)
+	}
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("close STA after draining retained cleanup: %v", err)
+	}
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("retry after STA closure=%v; want ErrNativeAutomationApartmentClosed", err)
 	}
 }
 

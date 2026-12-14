@@ -45,7 +45,7 @@ func TestRecursiveResumeNextGoSubCalleeFailurePreservesWithAndForEach(t *testing
 					"  beforeCall = beforeCall + 1\n"+
 					"  RaiseSecondaryFromHandler\n"+
 					"  afterCall = afterCall + 1\n"+
-					"  .Value = .Value + item\n"+
+					"  target.Value = target.Value + item\n"+
 					"  workerTail = workerTail + 1\n"+
 					"  Return\n"+
 					"Finished:"),
@@ -101,7 +101,7 @@ func TestRecursiveResumeNextGoSubCalleeFailurePreservesWithAndForEach(t *testing
 		ctx.errState.description != "secondary failure" {
 		t.Errorf("Err state = %#v; want secondary error 742", ctx.errState)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after recursive recovery")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||

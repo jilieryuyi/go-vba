@@ -238,7 +238,7 @@ func TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity(t *testing.
 		return ctx, value
 	}
 	first, firstValue := newContext(t, "guid:{enum-project-a}")
-	second, secondValue := newContext(t, "guid:{enum-project-b}")
+	_, secondValue := newContext(t, "guid:{enum-project-b}")
 	firstArray, err := first.modules["enumarray"].variables.findVariable("modes")
 	if err != nil {
 		t.Fatal(err)

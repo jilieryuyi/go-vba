@@ -565,7 +565,7 @@ func TestNativeAutomationVariantDecimalUsesOverlayLayout(t *testing.T) {
 	bytes:=unsafe.Slice((*byte)(unsafe.Pointer(&layout)),16)
 	if binary.LittleEndian.Uint16(bytes[:2])!=uint16(AutomationVTDecimal) || bytes[2]!=4 || bytes[3]!=0x80 { t.Fatalf("DECIMAL overlay header=%x",bytes[:4]) }
 	got,err:=automationValueFromNativeVariantWithScope(&layout,nil); if err!=nil { t.Fatalf("decode VT_DECIMAL: %v",err) }
-	want:=new(big.Rat); want.SetString(input.Value)
+	want:=new(big.Rat); want.SetString(input.Value.(string))
 	actual:=new(big.Rat); actual.SetString(got.Value.(string))
 	if got.VARTYPE!=AutomationVTDecimal || actual.Cmp(want)!=0 { t.Fatalf("decoded=%#v want %s",got,want.RatString()) }
 }
@@ -1003,7 +1003,7 @@ func TestNativeAutomationVariantArgMarshalsMissingAsDISP_E_PARAMNOTFOUND(t *test
 	}
 	got := int32(binary.LittleEndian.Uint32(native.layout.unionBytes()[:4]))
 	if got != AutomationDISP_E_PARAMNOTFOUND {
-		t.Fatalf("VT_ERROR payload=%d (%#x), want DISP_E_PARAMNOTFOUND %d (%#x)", got, uint32(got), AutomationDISP_E_PARAMNOTFOUND, uint32(AutomationDISP_E_PARAMNOTFOUND))
+		t.Fatalf("VT_ERROR payload=%d (%#x), want DISP_E_PARAMNOTFOUND %d", got, uint32(got), AutomationDISP_E_PARAMNOTFOUND)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatal(err)

@@ -139,7 +139,7 @@ func TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed(t *testing.T)
 	}
 	assertErrMetadata(t, ctx, 757, "retry outer setter", "nested.resume.retry")
 	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after nested Property Get Resume retry")
 	}
 }

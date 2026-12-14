@@ -116,7 +116,7 @@ func TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots(t *testing.T) {
 		t.Fatalf("borrower activation released caller snapshots: order=%v attempts=%v", state.order, state.attempts)
 	}
 
-	err := owner.Close()
+	err = owner.Close()
 	if !errors.Is(err, errSelectiveRelease) {
 		t.Fatalf("owner Close error = %v, want retained snapshot Release failure", err)
 	}

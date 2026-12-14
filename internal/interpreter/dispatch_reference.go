@@ -85,6 +85,31 @@ func (r *environmentDispatchReference) DispatchReferenceIdentity() any {
 	return r.cell.storageIdentity()
 }
 
+// ArgumentReferenceIdentity lets Host ByRef binding group duplicate arguments
+// that name one interpreter cell. Without it every argument would fall back to
+// positional isolation, so writes through one alias would be invisible to the
+// other even though both address the same variable.
+func (r *environmentDispatchReference) ArgumentReferenceIdentity() string {
+	if r == nil {
+		return ""
+	}
+	return argumentReferenceIdentityOf(r.cell)
+}
+
+// argumentReferenceIdentityOf renders a cell's storage identity as the stable
+// string used to group duplicate Host ByRef arguments. Proxy cells that view
+// one Host location share referenceIdentity; ordinary cells fall back to their
+// own address so that only genuine aliases collapse into one group.
+func argumentReferenceIdentityOf(cell *variable) string {
+	if cell == nil {
+		return ""
+	}
+	if cell.referenceIdentity == nil {
+		return fmt.Sprintf("environment-cell:%p", cell)
+	}
+	return fmt.Sprintf("environment-cell:%T:%v", cell.referenceIdentity, cell.referenceIdentity)
+}
+
 // BeginDispatchReferenceWrite pins the declaring Environment against Close
 // until the returned lease is released. It is intentionally scoped to one
 // reference write; it does not make arbitrary Environment operations concurrent-safe.
@@ -175,7 +200,8 @@ func (l *environmentDispatchReferenceWriteBatchLease) WriteDispatchReference(ref
 	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
 		kind = ast.SetAssignment
 	}
-	return cell.assignValue(value, kind)
+	// The batch lease already owns this Environment's lifecycle exclusion.
+	return cell.assignValueUnderDispatchWriteLease(value, kind)
 }
 
 func (l *environmentDispatchReferenceWriteBatchLease) Close() error {
@@ -201,7 +227,9 @@ func (l *environmentDispatchReferenceWriteLease) WriteDispatchReference(value ru
 	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
 		kind = ast.SetAssignment
 	}
-	return l.reference.cell.assignValue(value, kind)
+	// The single-reference write lease already owns this Environment's
+	// lifecycle exclusion, so the assignment must not re-acquire it.
+	return l.reference.cell.assignValueUnderDispatchWriteLease(value, kind)
 }
 
 func (l *environmentDispatchReferenceWriteLease) Close() error {
@@ -269,6 +297,7 @@ func (r *environmentDispatchReference) Write(value runtime.Variant) (result erro
 
 var _ runtime.DispatchReference = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceIdentity = (*environmentDispatchReference)(nil)
+var _ runtime.ArgumentReferenceIdentity = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceLifecycle = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteValidator = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteLeaseProvider = (*environmentDispatchReference)(nil)

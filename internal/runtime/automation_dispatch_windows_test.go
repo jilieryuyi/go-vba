@@ -1284,7 +1284,7 @@ type panickingNativeExternalByRefCell struct {
 
 func (cell *panickingNativeExternalByRefCell) Identity() string { return "panicking-native-external-cell" }
 func (cell *panickingNativeExternalByRefCell) Read() (AutomationValue, uint64, error) {
-	return cell.value.Clone(), 0, nil
+	return cloneAutomationValue(cell.value), 0, nil
 }
 func (cell *panickingNativeExternalByRefCell) Write(AutomationValue) error {
 	panic(errors.New("external ByRef cell write exploded"))

@@ -34,7 +34,13 @@ func TestByRefArrayElementRefreshesAfterLaterArgumentMutation(t *testing.T) {
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("values(0) = 1")); err != nil {
 		t.Fatalf("initialize array element: %v", err)
 	}
+	// The ByRef l-value is module-scoped, so the call must be evaluated with
+	// the module as the active scope rather than from the root context.
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = state.variables, state
 	got, err := ctx.Evaluate(parseExpressionForContext("AddToByRefTarget(values(0), MutateArrayElementAndReturn())"))
+	ctx.Variables, ctx.currentModule = previousVariables, previousModule
 	if err != nil {
 		t.Fatalf("invoke procedure after later argument mutates array element: %v", err)
 	}
@@ -73,7 +79,13 @@ func TestByRefUDTScalarFieldRefreshesAfterLaterArgumentMutation(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
+	// `counter` is module-scoped, so the call must be evaluated with the
+	// module as the active scope rather than from the root context.
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = state.variables, state
 	got, err := ctx.Evaluate(parseExpressionForContext("AddToByRefField(counter.Value, MutateUDTFieldAndReturn())"))
+	ctx.Variables, ctx.currentModule = previousVariables, previousModule
 	if err != nil {
 		t.Fatalf("invoke procedure after later argument mutates UDT field: %v", err)
 	}

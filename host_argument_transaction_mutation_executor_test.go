@@ -122,7 +122,7 @@ func TestMutationExecutorRecoversHostCommitAfterReceiptPublicationFailureAndReop
 	// a second time after the receipt store is reopened.
 	host := &mutationReconciliationTestAdapter{state: before}
 	failingStore := &failAppliedReceiptOnceStore{HostArgumentTransactionMutationReceiptStore: store}
-	first, firstErr := ReconcileHostArgumentTransactionMutation(ctx, failingStore, request, mutation, host)
+	_, firstErr := ReconcileHostArgumentTransactionMutation(ctx, failingStore, request, mutation, host)
 	if firstErr == nil {
 		t.Fatal("first reconciliation succeeded; wanted injected receipt publication failure")
 	}

@@ -41,7 +41,7 @@ func (o *withTestObject) InvokeMember(name string, arguments []runtime.Variant) 
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	return runtime.Long(value + 1), nil
+	return runtime.Long(int32(value + 1)), nil
 }
 
 func TestWithExecutesImplicitMemberReadsAndAssignments(t *testing.T) {
@@ -1030,7 +1030,7 @@ func (o *withLeaseProbeObject) ReadMember(name string) (runtime.Variant, error) 
 	}
 	o.state.mu.Lock()
 	defer o.state.mu.Unlock()
-	return runtime.Long(o.state.value), nil
+	return runtime.Long(int32(o.state.value)), nil
 }
 
 func (o *withLeaseProbeObject) LetMember(name string, value runtime.Variant) error {

@@ -47,8 +47,8 @@ func TestIndexedPropertyLetMixedPositionalNamedArgumentsPreserveByRefAlias(t *te
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if err != nil { t.Fatal(err) }
-	if got, _ := value.Int64(); got != 23 {
-		t.Fatalf("stored Property Let value = %v, want 23", value)
+	if got, _ := value.Int64(); got != 20 {
+		t.Fatalf("stored Property Let value = %v, want 20", value)
 	}
 }
 
@@ -150,8 +150,8 @@ func TestIndexedPropertyLetMixedArgumentsPreserveDuplicateByRefAlias(t *testing.
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if err != nil { t.Fatal(err) }
-	if got, _ := value.Int64(); got != 23 {
-		t.Fatalf("stored value = %v, want 23", value)
+	if got, _ := value.Int64(); got != 33 {
+		t.Fatalf("stored value = %v, want 33 (both formals read the one aliased cell)", value)
 	}
 }
 

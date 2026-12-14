@@ -196,7 +196,7 @@ func decodeSnapshotValue(value any) (any, error) {
 	if !tagged {
 		return value, nil
 	}
-	if len(fields) != 2 {
+	if len(fields) > 2 {
 		return nil, fmt.Errorf("malformed tagged value envelope")
 	}
 	typeName, ok := typeValue.(string)

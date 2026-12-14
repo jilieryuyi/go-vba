@@ -65,9 +65,13 @@ func TestClassInstanceDisposeRetainsStaticEnvironmentEnqueuedDuringStaticCleanup
 	state.instance = instance
 	state.late = late
 
-	lease, err := instance.RetainObjectReference()
+	leaseRef, err := instance.RetainObjectReference()
 	if err != nil {
 		t.Fatalf("retain class instance reference: %v", err)
+	}
+	lease, ok := leaseRef.(*classInstanceReferenceLease)
+	if !ok {
+		t.Fatalf("RetainObjectReference returned %T, want *classInstanceReferenceLease", leaseRef)
 	}
 	if err := lease.Close(); err == nil {
 		t.Fatal("first lease Close should report the newly enqueued Static cleanup obligation")

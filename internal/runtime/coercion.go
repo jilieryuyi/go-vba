@@ -40,11 +40,21 @@ type RuntimeError struct {
 	Number      int
 	Description string
 	Source      string
-	HelpFile    string
-	HelpContext int
-	Cause       error
-	Location    source.Span
-	CallStack   []ErrorFrame
+	// SourceExplicit records that Source was supplied by the raiser rather
+	// than left absent. VBA distinguishes an omitted Source (fall back to the
+	// project identity) from an explicitly empty one (stays empty), and an
+	// empty string alone cannot carry that difference.
+	SourceExplicit bool
+	HelpFile       string
+	HelpContext    int
+	Cause          error
+	Location       source.Span
+	CallStack      []ErrorFrame
+	// Erl records the numeric VBA line label of the statement that raised the
+	// error. The deepest frame owns it: enclosing frames only observe their own
+	// call site, so a line already attached to the error stays authoritative
+	// while the error unwinds outward.
+	Erl int
 }
 
 // WithExecutionContext enriches an error with the active VBA source location
@@ -63,7 +73,7 @@ func WithExecutionContext(err error, location source.Span, frames []ErrorFrame) 
 		if len(copy.CallStack) == 0 && len(frames) > 0 {
 			copy.CallStack = append([]ErrorFrame(nil), frames...)
 		}
-		if copy.Source == "" && len(copy.CallStack) > 0 {
+		if copy.Source == "" && !copy.SourceExplicit && len(copy.CallStack) > 0 {
 			copy.Source = copy.CallStack[len(copy.CallStack)-1].Procedure
 		}
 		return &copy

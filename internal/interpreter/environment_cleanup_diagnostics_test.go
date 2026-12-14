@@ -7,6 +7,14 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+func findEnvironmentDiagnostic(diagnostics CleanupDiagnostics, scope, name string) (CleanupEnvironmentDiagnostic, bool) {
+	for _, item := range diagnostics.Environments {
+		if item.Scope == scope && item.Name == name {
+			return item, true
+		}
+	}
+	return CleanupEnvironmentDiagnostic{}, false
+}
 func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	sharedStatic := NewEnvironment()
@@ -38,15 +46,15 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 		}
 		byScope[key] = item
 	}
-	root, ok := byScope["root-variables:project"]
+	root, ok := byScope["root-variables"]
 	if !ok || root.HasToken {
 		t.Fatalf("root Environment diagnostic = %+v, want visible untracked scope", root)
 	}
-	current, ok := byScope["context-variables:current"]
+	current, ok := byScope["context-variables"]
 	if !ok || current.HasToken {
 		t.Fatalf("current Variables diagnostic = %+v, want visible untracked scope", current)
 	}
-	module, ok := byScope["module-variables:alpha"]
+	module, ok := byScope["module-variables"]
 	if !ok || module.HasToken {
 		t.Fatalf("module Variables diagnostic = %+v, want visible untracked scope", module)
 	}
@@ -95,20 +103,26 @@ func TestCleanupDiagnosticsMarksForeignRegistryEnvironmentToken(t *testing.T) {
 	ctx.staticLocals[nil] = environment
 
 	diagnostics := ctx.CleanupDiagnostics()
-	if len(diagnostics.Environments) != 1 {
-		t.Fatalf("Environment diagnostics count = %d, want 1: %+v", len(diagnostics.Environments), diagnostics.Environments)
+	item, ok := findEnvironmentDiagnostic(diagnostics, "context-static", "<procedure>")
+	if !ok {
+		t.Fatalf("registered Environment is missing from the inventory: %+v", diagnostics.Environments)
 	}
-	item := diagnostics.Environments[0]
 	if !item.HasToken || item.TokenID != token.ID() {
 		t.Fatalf("foreign token identity not reported: %+v", item)
 	}
 	if item.RegistryMatch || item.TokenPending {
 		t.Fatalf("foreign Registry token was accepted as local pending dependency: %+v", item)
 	}
+	if err := foreignContext.closeTrackedEnvironment(environment); err != nil {
+		t.Fatalf("release foreign Environment token: %v", err)
+	}
+	if err := ctx.closeTrackedEnvironment(localEnvironment); err != nil {
+		t.Fatalf("release local Environment token: %v", err)
+	}
+	delete(ctx.staticLocals, nil)
 	if err := foreignContext.Close(); err != nil {
 		t.Fatalf("close foreign token owner: %v", err)
 	}
-	delete(ctx.staticLocals, nil)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close local context: %v", err)
 	}
@@ -127,10 +141,10 @@ func TestCleanupDiagnosticsMarksAttachedCompletedEnvironmentToken(t *testing.T) 
 	ctx.staticLocals[nil] = environment
 
 	diagnostics := ctx.CleanupDiagnostics()
-	if len(diagnostics.Environments) != 1 {
-		t.Fatalf("Environment diagnostics count = %d, want 1: %+v", len(diagnostics.Environments), diagnostics.Environments)
+	item, ok := findEnvironmentDiagnostic(diagnostics, "context-static", "<procedure>")
+	if !ok {
+		t.Fatalf("registered Environment is missing from the inventory: %+v", diagnostics.Environments)
 	}
-	item := diagnostics.Environments[0]
 	if !item.HasToken || !item.RegistryMatch {
 		t.Fatalf("completed but still attached token identity = %+v", item)
 	}
@@ -182,6 +196,15 @@ func TestCleanupDiagnosticsInventoriesLexicalParentChain(t *testing.T) {
 	}
 	if rootSlot.AliasCount != 2 {
 		t.Fatalf("project root alias count = %d, want 2: %+v", rootSlot.AliasCount, rootSlot)
+	}
+	// Teardown requires every lexical scope to be released before its parent.
+	// The intermediate scope is only reachable through the parent chain, so the
+	// test releases the chain explicitly before closing the context.
+	if err := leaf.Close(); err != nil {
+		t.Fatalf("close leaf Environment: %v", err)
+	}
+	if err := middle.Close(); err != nil {
+		t.Fatalf("close middle Environment: %v", err)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("Close: %v", err)

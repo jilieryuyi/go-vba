@@ -119,7 +119,7 @@ func TestHostArgumentTransactionRegistryWALBaselineTailMatchesFullHistoryValidat
 	for chainIndex, chain := range chains {
 		t.Run(fmt.Sprintf("chain-%d", chainIndex), func(t *testing.T) {
 			operationID := HostArgumentTransactionOperationID(fmt.Sprintf("baseline-parity-%d", chainIndex))
-			prepared := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, operationID)
+			prepared := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, string(operationID))
 			history := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: prepared}}
 			for index := 1; index < len(chain); index++ {
 				next := history[len(history)-1].Record.Resolution

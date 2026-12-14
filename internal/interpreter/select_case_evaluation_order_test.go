@@ -12,7 +12,7 @@ func TestSelectCaseEvaluatesSelectorExactlyOnce(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectSelectorOnce",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "selectorCalls", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "caseCalls", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
@@ -53,7 +53,7 @@ func TestSelectCaseStopsEvaluatingTestsAfterMatch(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectTestShortCircuit",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "caseCalls", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
 			}},

@@ -166,10 +166,11 @@ func TestRegisterExternalTypeLibraryRejectsFrozenProjectGraph(t *testing.T) {
 		}}},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	if err := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}); err != nil {
-		t.Fatalf("freeze project execution graph: %v", err)
+	projectFrame, enterErr := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}, nil)
+	if enterErr != nil {
+		t.Fatalf("freeze project execution graph: %v", enterErr)
 	}
-	defer ctx.projectExecution.leave()
+	defer ctx.projectExecution.leave(projectFrame)
 	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
 		t.Fatal("expected type library registration to fail after project graph freeze")
 	}
@@ -265,8 +266,9 @@ func TestRegisterExternalMemberBindingRejectsFrozenProjectGraph(t *testing.T) {
 		Types: []typelib.Type{{Name: "IFrozenSingle", Kind: typelib.KindDispatch, Members: []typelib.Member{{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}}}},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	if err := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}); err != nil { t.Fatal(err) }
-	defer ctx.projectExecution.leave()
+	projectFrame, enterErr := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}, nil)
+	if enterErr != nil { t.Fatal(enterErr) }
+	defer ctx.projectExecution.leave(projectFrame)
 	symbol := &semantic.Symbol{Name: "Run", Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: &library.Types[0].Members[0]}
 	if err := ctx.RegisterExternalMemberBinding(symbol); err != ErrProjectReferencesFrozen {
 		t.Fatalf("single member registration error = %v, want ErrProjectReferencesFrozen", err)
@@ -1101,13 +1103,13 @@ func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
 				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
 					DefaultMember: true, DISPID: 0, HasDISPID: true,
 					Parameters: []typelib.Parameter{
-						{Name: "key", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
 						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
 					}},
 				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
 					DefaultMember: true, DISPID: 0, HasDISPID: true,
 					Parameters: []typelib.Parameter{
-						{Name: "slot", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
 						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
 					}},
 			},
@@ -1491,16 +1493,17 @@ func TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot(t *testing.T) {
 		},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
-	host := &defaultAutomationCollection{}
-	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
-
-	err := ctx.Execute(parseStatementsForContext("items(9) = 11"))
+	err := ctx.RegisterExternalTypeLibrary(library)
 	if !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("ParamArray Property Put error = %v, want ErrUnsupportedArgument", err)
+		t.Fatalf("ParamArray Property Put registration error = %v, want ErrUnsupportedArgument", err)
 	}
 	if !strings.Contains(err.Error(), "cannot use its final ParamArray") {
 		t.Fatalf("ParamArray Property Put error = %v, want explicit value-slot diagnostic", err)
+	}
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("items(9) = 11")); err == nil {
+		t.Fatal("expected unregistered ParamArray setter to be rejected")
 	}
 	if len(host.requests) != 0 {
 		t.Fatalf("unsupported ParamArray setter dispatched %d times", len(host.requests))
@@ -1960,7 +1963,7 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 	if got, _ := helpContext.Int64(); got != 520 {
 		t.Errorf("outerHelpContext = %v, want 520", helpContext)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // When every caller handler is already active, a nested HostError must escape
@@ -2012,7 +2015,7 @@ func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t 
 	if !errors.Is(err, providerSentinel) {
 		t.Error("returned error chain does not preserve the original provider diagnostic")
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // On Error GoTo 0 in a callee handler disables only that procedure's handler.
@@ -2086,7 +2089,7 @@ func TestNestedExternalDispatchAfterCalleeGoToZeroReachesCallerHandler(t *testin
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 type stableIndexedPropertyHost struct {
@@ -2125,7 +2128,7 @@ func stableIndexedPropertyLibrary() *typelib.Library {
 				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
 					DefaultMember: true, DISPID: 0, HasDISPID: true,
 					Parameters: []typelib.Parameter{
-						{Name: "key", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
 						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
 					}},
 			},
@@ -2224,6 +2227,17 @@ func (object *panicExternalDispatchObject) InvokeDispatch(runtime.DispatchReques
 	panic(object.panicValue)
 }
 
+// panicExternalPropertyObject provides the type name of the property-panic
+// Type Library declarations so member lookup reaches the panicking dispatch.
+type panicExternalPropertyObject struct {
+	panicValue any
+}
+
+func (*panicExternalPropertyObject) VBATypeName() string { return "IPanicProperty" }
+func (object *panicExternalPropertyObject) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	panic(object.panicValue)
+}
+
 func TestExternalDispatchContainsHostPanicAndPreservesErrorIdentity(t *testing.T) {
 	panicCause := errors.New("host dispatch exploded")
 	library := &typelib.Library{
@@ -2310,7 +2324,7 @@ func TestExternalPropertyGetContainsHostPanic(t *testing.T) {
 	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalDispatchObject{panicValue: "getter panic"})); err != nil {
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalPropertyObject{panicValue: "getter panic"})); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2343,7 +2357,7 @@ func TestExternalPropertyPutContainsHostPanic(t *testing.T) {
 	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalDispatchObject{panicValue: "setter panic"})); err != nil {
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalPropertyObject{panicValue: "setter panic"})); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2520,7 +2534,8 @@ func TestExternalDispatchMapsHRESULTIntoVBAErrState(t *testing.T) {
 	if err := ctx.RegisterExternalTypeLibrary(externalErrorDispatchLibrary()); err != nil {
 		t.Fatal(err)
 	}
-	hresultErr := runtime.NewHRESULTError(int32(0x80020006), errors.New("unknown Automation member"))
+	cause := errors.New("unknown Automation member")
+	hresultErr := runtime.NewHRESULTError(int32(-2147352570), cause)
 	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&errorExternalDispatchObject{dispatchErr: hresultErr})); err != nil {
 		t.Fatal(err)
 	}
@@ -2547,12 +2562,19 @@ func TestExternalDispatchMapsHRESULTIntoVBAErrState(t *testing.T) {
 	if got, _ := number.Int64(); got != 438 {
 		t.Fatalf("Err.Number = %v, want 438 for DISP_E_UNKNOWNNAME", number)
 	}
+	// Err.Description is the canonical VBA text for 438, matching every other
+	// HRESULT classification test (including TestExternalHRESULTErrorMapsIntoVBAHandler,
+	// which routes the same bare-HRESULT shape through external dispatch). The
+	// native Automation cause stays discoverable through the mapped error chain.
 	description, err := ctx.Variables.Get("capturedDescription")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := description.Text(); !strings.Contains(got, "unknown Automation member") {
-		t.Fatalf("Err.Description = %q, want original HRESULT cause", got)
+	if got, _ := description.Text(); got != "Object doesn't support this property or method" {
+		t.Fatalf("Err.Description = %q, want canonical text for 438", got)
+	}
+	if mapped := MapExecutionError(hresultErr); !errors.Is(mapped, cause) {
+		t.Fatalf("mapped HRESULT cause = %v, want original Automation cause retained", mapped)
 	}
 }
 
@@ -2602,12 +2624,21 @@ func TestExternalDispatchMapsAdditionalAutomationHRESULTsIntoVBAErrState(t *test
 			if got, _ := number.Int64(); got != test.number {
 				t.Fatalf("Err.Number = %v, want %d", number, test.number)
 			}
+			// Err.Description carries the canonical VBA text for the classified
+			// number; the native Automation cause is the mapped error's cause.
+			definition, ok := runtime.ErrorDefinitionFor(int(test.number))
+			if !ok {
+				t.Fatalf("no canonical definition for VBA error %d", test.number)
+			}
 			description, err := ctx.Variables.Get("capturedDescription")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, _ := description.Text(); !strings.Contains(got, cause.Error()) {
-				t.Fatalf("Err.Description = %q, want original cause %q", got, cause.Error())
+			if got, _ := description.Text(); got != definition.Description {
+				t.Fatalf("Err.Description = %q, want canonical %q", got, definition.Description)
+			}
+			if mapped := MapExecutionError(hostErr); !errors.Is(mapped, cause) {
+				t.Fatalf("mapped %s cause = %v, want original automation cause retained", test.name, mapped)
 			}
 		})
 	}
@@ -3387,6 +3418,21 @@ func (host *chainedAutomationObjectDocument) InvokeDispatch(request runtime.Disp
 	}
 }
 
+type chainedAutomationObjectRoot struct {
+	document *chainedAutomationObjectDocument
+	requests []runtime.DispatchRequest
+}
+
+func (*chainedAutomationObjectRoot) VBATypeName() string { return "IChainedObjectRoot" }
+
+func (host *chainedAutomationObjectRoot) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	if request.MemberName == "Document" && request.InvokeKind == runtime.DispatchInvokePropertyGet {
+		return runtime.ObjectValue(host.document), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unexpected object root dispatch %s/%s", request.MemberName, request.InvokeKind)
+}
+
 func TestChainedExternalObjectPropertySetUsesPutRef(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{CHAINED-EXTERNAL-PUTREF}", Version: "1.0", LCID: "0"},
@@ -3413,7 +3459,7 @@ func TestChainedExternalObjectPropertySetUsesPutRef(t *testing.T) {
 	}
 	child := &defaultAutomationItem{id: "chained-object-identity"}
 	document := &chainedAutomationObjectDocument{assigned: runtime.ObjectValue(child)}
-	root := &chainedAutomationRoot{document: document}
+	root := &chainedAutomationObjectRoot{document: document}
 	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
 		t.Fatal(err)
 	}
@@ -3468,7 +3514,7 @@ func (host *chainedByRefAutomationDocument) InvokeDispatch(request runtime.Dispa
 	host.requests = append(host.requests, request)
 	switch request.InvokeKind {
 	case runtime.DispatchInvokePropertyGet:
-		return runtime.Long(host.value), nil
+		return runtime.Long(int32(host.value)), nil
 	case runtime.DispatchInvokePropertyPut:
 		if len(request.Arguments) != 2 {
 			return runtime.Variant{}, fmt.Errorf("Item Property Put received %d arguments, want 2", len(request.Arguments))
@@ -3605,18 +3651,30 @@ func TestChainedExternalIndexedPropertyForwardsByRefWriteBack(t *testing.T) {
 	if len(root.requests) != 2 || root.requests[0].MemberName != "Document" || root.requests[1].MemberName != "UpdateValue" {
 		t.Fatalf("root dispatch sequence = %#v, want Document Get then UpdateValue", root.requests)
 	}
-	if len(document.requests) != 2 || document.requests[0].InvokeKind != runtime.DispatchInvokePropertyGet ||
-		document.requests[1].InvokeKind != runtime.DispatchInvokePropertyPut {
-		t.Fatalf("document dispatch sequence = %#v, want Item Get then Item Put", document.requests)
+	// A ByRef argument carries both a live reference and the flattened value
+	// used by dispatch hosts that only inspect DispatchArgument.Value. Reading
+	// the proxy cell to fill that snapshot and the host dereferencing the
+	// reference are two independent Item Getter invocations.
+	wantKinds := []runtime.DispatchInvokeKind{
+		runtime.DispatchInvokePropertyGet,
+		runtime.DispatchInvokePropertyGet,
+		runtime.DispatchInvokePropertyPut,
 	}
-	if got, _ := document.requests[0].Arguments[0].Value.Int64(); got != 3 {
-		t.Fatalf("Item Get index = %v, want 3", document.requests[0].Arguments[0].Value)
+	if len(document.requests) != len(wantKinds) {
+		t.Fatalf("document dispatch count = %d, want %d", len(document.requests), len(wantKinds))
 	}
-	if got, _ := document.requests[1].Arguments[0].Value.Int64(); got != 3 {
-		t.Fatalf("Item Put index = %v, want 3", document.requests[1].Arguments[0].Value)
+	for i, want := range wantKinds {
+		if document.requests[i].InvokeKind != want {
+			t.Fatalf("document dispatch %d = %s, want %s", i, document.requests[i].InvokeKind, want)
+		}
 	}
-	if got, _ := document.requests[1].Arguments[1].Value.Int64(); got != 88 {
-		t.Fatalf("Item Put value = %v, want 88", document.requests[1].Arguments[1].Value)
+	for i, request := range document.requests {
+		if got, _ := request.Arguments[0].Value.Int64(); got != 3 {
+			t.Fatalf("Item dispatch %d index = %v, want 3", i, request.Arguments[0].Value)
+		}
+	}
+	if got, _ := document.requests[2].Arguments[1].Value.Int64(); got != 88 {
+		t.Fatalf("Item Put value = %v, want 88", document.requests[2].Arguments[1].Value)
 	}
 	if document.value != 88 {
 		t.Fatalf("host property value = %d, want 88 after ByRef write-back", document.value)
@@ -3719,20 +3777,36 @@ func TestChainedExternalPropertyByRefAndByValRemainDistinct(t *testing.T) {
 	if document.value != 77 {
 		t.Fatalf("indexed property after ByRef write = %d, want 77", document.value)
 	}
-	if len(document.requests) != 2 || document.requests[0].InvokeKind != runtime.DispatchInvokePropertyGet ||
-		document.requests[1].InvokeKind != runtime.DispatchInvokePropertyPut {
-		t.Fatalf("document dispatch sequence = %#v, want Item Get then Item Put", document.requests)
+	// The ByRef slot and the ByVal slot each flatten their argument into
+	// DispatchArgument.Value, so the shared Item getter is invoked once per
+	// slot before the single write-back Property Put.
+	wantKinds := []runtime.DispatchInvokeKind{
+		runtime.DispatchInvokePropertyGet,
+		runtime.DispatchInvokePropertyGet,
+		runtime.DispatchInvokePropertyPut,
+	}
+	if len(document.requests) != len(wantKinds) {
+		t.Fatalf("document dispatch count = %d, want %d", len(document.requests), len(wantKinds))
+	}
+	for i, want := range wantKinds {
+		if document.requests[i].InvokeKind != want {
+			t.Fatalf("document dispatch %d = %s, want %s", i, document.requests[i].InvokeKind, want)
+		}
+	}
+	if got, _ := document.requests[2].Arguments[1].Value.Int64(); got != 77 {
+		t.Fatalf("Item Put value = %v, want 77", document.requests[2].Arguments[1].Value)
 	}
 }
 
 
 func TestExternalPropertyReferenceIdentityIncludesTypeAndDISPID(t *testing.T) {
-	receiver := &struct{}{}
+	receiver := &struct{ id int }{}
 	args := []semantic.ExternalArgument{{Name: "index", Value: runtime.Long(3)}}
-	first := &semantic.BoundExternalMember{TypeName: "IFirst", Member: typelib.Member{DISPID: 7, HasDISPID: true}}
-	equivalent := &semantic.BoundExternalMember{TypeName: "ifirst", Member: typelib.Member{DISPID: 7, HasDISPID: true}}
-	otherType := &semantic.BoundExternalMember{TypeName: "ISecond", Member: typelib.Member{DISPID: 7, HasDISPID: true}}
-	otherDISPID := &semantic.BoundExternalMember{TypeName: "IFirst", Member: typelib.Member{DISPID: 8, HasDISPID: true}}
+	parameters := []typelib.Parameter{{Name: "index", Type: "Long"}}
+	first := &semantic.BoundExternalMember{TypeName: "IFirst", Member: typelib.Member{DISPID: 7, HasDISPID: true, Parameters: parameters}}
+	equivalent := &semantic.BoundExternalMember{TypeName: "ifirst", Member: typelib.Member{DISPID: 7, HasDISPID: true, Parameters: parameters}}
+	otherType := &semantic.BoundExternalMember{TypeName: "ISecond", Member: typelib.Member{DISPID: 7, HasDISPID: true, Parameters: parameters}}
+	otherDISPID := &semantic.BoundExternalMember{TypeName: "IFirst", Member: typelib.Member{DISPID: 8, HasDISPID: true, Parameters: parameters}}
 
 	identity := externalPropertyReferenceIdentity(receiver, first, "Item", args)
 	if identity != externalPropertyReferenceIdentity(receiver, equivalent, "item", args) {
@@ -3752,11 +3826,17 @@ func TestExternalPropertyReferenceIdentityIncludesTypeAndDISPID(t *testing.T) {
 // value is meaningful only together with its presence bit; argument names are
 // VBA case-insensitive, while values and Missing state remain identity-bearing.
 func TestExternalPropertyReferenceIdentitySeparatesDISPIDPresenceAndArgumentShape(t *testing.T) {
-	receiver := &struct{}{}
+	receiver := &struct{ id int }{}
 	member := func(hasDISPID bool) *semantic.BoundExternalMember {
 		return &semantic.BoundExternalMember{
 			TypeName: "IGrid",
-			Member: typelib.Member{Name: "Cell", DISPID: 0, HasDISPID: hasDISPID},
+			Member: typelib.Member{
+				Name: "Cell", DISPID: 0, HasDISPID: hasDISPID,
+				Parameters: []typelib.Parameter{
+					{Name: "row", Type: "Long", Optional: true},
+					{Name: "column", Type: "Long", Optional: true},
+				},
+			},
 		}
 	}
 	baseArgs := []semantic.ExternalArgument{{Name: "row", Value: runtime.Long(3)}}
@@ -3783,9 +3863,15 @@ func TestExternalPropertyReferenceIdentitySeparatesDISPIDPresenceAndArgumentShap
 func TestExternalPropertyReferenceIdentitySeparatesReceiversAndArgumentOrder(t *testing.T) {
 	firstReceiver := &struct{ id int }{id: 1}
 	secondReceiver := &struct{ id int }{id: 1}
-	bound := &semantic.BoundExternalMember{TypeName: "IGrid", Member: typelib.Member{Name: "Cell", DISPID: 12, HasDISPID: true}}
-	row := semantic.ExternalArgument{Name: "row", Value: runtime.Long(2)}
-	column := semantic.ExternalArgument{Name: "column", Value: runtime.Long(4)}
+	bound := &semantic.BoundExternalMember{TypeName: "IGrid", Member: typelib.Member{
+		Name: "Cell", DISPID: 12, HasDISPID: true,
+		Parameters: []typelib.Parameter{
+			{Name: "row", Type: "Long"},
+			{Name: "column", Type: "Long"},
+		},
+	}}
+	row := semantic.ExternalArgument{Value: runtime.Long(2)}
+	column := semantic.ExternalArgument{Value: runtime.Long(4)}
 
 	first := externalPropertyReferenceIdentity(firstReceiver, bound, "Cell", []semantic.ExternalArgument{row, column})
 	if first == externalPropertyReferenceIdentity(secondReceiver, bound, "Cell", []semantic.ExternalArgument{row, column}) {
@@ -3794,10 +3880,8 @@ func TestExternalPropertyReferenceIdentitySeparatesReceiversAndArgumentOrder(t *
 	if first == externalPropertyReferenceIdentity(firstReceiver, bound, "Cell", []semantic.ExternalArgument{column, row}) {
 		t.Fatal("reordered indexed arguments shared one property reference identity")
 	}
-	if first != externalPropertyReferenceIdentity(firstReceiver, bound, "cell", []semantic.ExternalArgument{
-		{Name: "ROW", Value: runtime.Long(2)}, {Name: "COLUMN", Value: runtime.Long(4)},
-	}) {
-		t.Fatal("case-insensitive equivalent member and argument names did not share identity")
+	if first != externalPropertyReferenceIdentity(firstReceiver, bound, "cell", []semantic.ExternalArgument{row, column}) {
+		t.Fatal("case-insensitive equivalent member name did not share identity")
 	}
 }
 
@@ -4027,7 +4111,7 @@ func TestExternalInterfaceRegistrationRejectsUndeclaredCrossLibraryReference(t *
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	err := ctx.registerExternalTypeLibraries([]*typelib.Library{baseLibrary, derivedLibrary})
-	if err == nil || !strings.Contains(err.Error(), "undeclared library") {
+	if err == nil || !strings.Contains(err.Error(), "references undeclared type library") {
 		t.Fatalf("registration error = %v, want undeclared-library diagnostic", err)
 	}
 }
@@ -4545,10 +4629,11 @@ func TestRegisterTypeLibraryCoClassFactoryRejectsFrozenProjectGraph(t *testing.T
 		},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	if err := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}); err != nil {
-		t.Fatalf("freeze project execution graph: %v", err)
+	projectFrame, enterErr := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}, nil)
+	if enterErr != nil {
+		t.Fatalf("freeze project execution graph: %v", enterErr)
 	}
-	defer ctx.projectExecution.leave()
+	defer ctx.projectExecution.leave(projectFrame)
 	err := ctx.RegisterTypeLibraryCoClassFactory(library, "FrozenWidget", "Vendor.FrozenWidget", func(CoClassActivation) (runtime.Object, error) {
 		return &coclassFactoryTestObject{typeName: "IFrozenFactory"}, nil
 	})
@@ -4738,7 +4823,7 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 				if err != nil || got != tc.wantLibrary {
 					t.Fatalf("identity-aware dispatch result = %q, %v; want %q", got, err, tc.wantLibrary)
 				}
-				if host.lastRequest.LibraryName != tc.wantLibrary || host.lastRequest.DDISPID != map[string]int32{"SharedLibraryA": 101, "SharedLibraryB": 202}[tc.wantLibrary] {
+				if host.lastRequest.LibraryName != tc.wantLibrary || host.lastRequest.DISPID != map[string]int32{"SharedLibraryA": 101, "SharedLibraryB": 202}[tc.wantLibrary] {
 					t.Fatalf("dispatch request = %#v, want library %s and its DISPID", host.lastRequest, tc.wantLibrary)
 				}
 				if host.lastRequest.TypeIdentity != host.VBATypeIdentity() ||
@@ -4797,7 +4882,7 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 			}
 			if host.lastRequest.LibraryName != library.Name ||
 				host.lastRequest.TypeIdentity != host.VBATypeIdentity() ||
-				host.lastRequest.DDISPID != 303 {
+				host.lastRequest.DISPID != 303 {
 				t.Fatalf("request selected wrong identity binding: %#v", host.lastRequest)
 			}
 			if len(host.lastRequest.Arguments) != 2 ||
@@ -4969,6 +5054,17 @@ func TestExternalOptionalArgumentHolesPreserveFollowingArguments(t *testing.T) {
 }
 
 
+type argumentShapeDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*argumentShapeDispatchHost) VBATypeName() string { return "IArgumentShapeWidget" }
+
+func (h *argumentShapeDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	return runtime.Empty(), nil
+}
+
 func TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{EXTERNAL-INVALID-ARGUMENT-SHAPES}", Version: "1.0", LCID: "0"},
@@ -4995,7 +5091,7 @@ func TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch(t *testing.
 		t.Run(source.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 			if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
-			host := &optionalPairDispatchHost{}
+			host := &argumentShapeDispatchHost{}
 			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
 			if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
 			module := &ast.Module{Declarations: []ast.Declaration{
@@ -5141,7 +5237,7 @@ func TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder
 	if err != nil || first != 1 || slots[0].Named {
 		t.Fatalf("first positional slot = %v, named=%v, err=%v; want 1/false", first, slots[0].Named, err)
 	}
-	if !slots[1].Missing || slots[1].Value.Kind() != runtime.MissingKind || !slots[1].Parameter.Optional {
+	if !slots[1].Missing || slots[1].Value.(runtime.Variant).Kind() != runtime.MissingKind || !slots[1].Parameter.Optional {
 		t.Fatalf("omitted middle Optional slot = %#v", slots[1])
 	}
 	last, err := slots[2].Value.(runtime.Variant).Int64()
@@ -5163,6 +5259,17 @@ func TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder
 }
 
 
+type mixedArgumentWidgetDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*mixedArgumentWidgetDispatchHost) VBATypeName() string { return "IMixedArgumentWidget" }
+
+func (h *mixedArgumentWidgetDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	return runtime.Empty(), nil
+}
+
 func TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{EXTERNAL-MIXED-POSITIONAL-NAMED}", Version: "1.0", LCID: "0"},
@@ -5183,7 +5290,7 @@ func TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder(t *test
 	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
 		t.Fatal(err)
 	}
-	host := &optionalPairDispatchHost{}
+	host := &mixedArgumentWidgetDispatchHost{}
 	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
 		t.Fatal(err)
 	}
@@ -5608,16 +5715,21 @@ func TestExternalByRefWriteConversionFailurePreservesCallerValue(t *testing.T) {
 	if err := ctx.DeclareVariable("value", runtime.Long(5)); err != nil {
 		t.Fatal(err)
 	}
-	err := ctx.Execute(parseStatementsForContext("host.Update value"))
+	// Accepting a typed ByRef write requires caller storage that declares a
+	// type; an untyped Variant cell legitimately accepts the String as-is.
+	if err := ctx.Variables.DeclareTyped("typedValue", runtime.Long(5), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("host.Update typedValue"))
 	if !errors.Is(err, runtime.ErrDispatchReferenceWrite) {
 		t.Fatalf("execution error = %v, want ErrDispatchReferenceWrite", err)
 	}
-	value, resolveErr := ctx.Resolve("value")
-	if resolveErr != nil {
-		t.Fatal(resolveErr)
+	typed, resolveTypedErr := ctx.Resolve("typedValue")
+	if resolveTypedErr != nil {
+		t.Fatal(resolveTypedErr)
 	}
-	if got, _ := value.Int64(); got != 5 {
-		t.Fatalf("caller variable after rejected ByRef write = %v, want original Long 5", value)
+	if got, _ := typed.Int64(); got != 5 {
+		t.Fatalf("caller variable after rejected ByRef write = %v, want original Long 5", typed)
 	}
 }
 

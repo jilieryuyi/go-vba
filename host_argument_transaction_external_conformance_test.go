@@ -95,6 +95,7 @@ type conformanceTransaction struct {
 	staged   map[string]govba.Value
 	stagedArrays map[string]govba.Value
 	stagedMetadata map[string]govba.HostArrayArgumentMetadata
+	stagedShape map[string]uint8
 	closed   bool
 }
 
@@ -814,11 +815,12 @@ func TestExternalHostAdapterRejectsMixedScalarArrayConflictWithoutPartialCommit(
 	// A competing Host writer changes only the array after the transaction snapshot.
 	// The scalar stage must not leak when the combined commit detects this conflict.
 	store.mu.Lock()
-	store.arrayValues["doc:array:B1"] = arrayValue.Clone()
-	if err := store.arrayValues["doc:array:B1"].SetArrayAt([]int64{1}, govba.Long(999)); err != nil {
+	competingArray := arrayValue.Clone()
+	if err := competingArray.SetArrayAt([]int64{1}, govba.Long(999)); err != nil {
 		store.mu.Unlock()
 		t.Fatal(err)
 	}
+	store.arrayValues["doc:array:B1"] = competingArray
 	store.arrayMetadata["doc:array:B1"] = govba.HostArrayArgumentMetadata{
 		ElementDefault: govba.Long(0), Bounds: bounds,
 	}

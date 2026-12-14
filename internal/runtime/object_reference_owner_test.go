@@ -295,7 +295,7 @@ func TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle(t *testing.T) 
 func TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization(t *testing.T) {
 	var token ObjectReferenceOwnerToken
 	const workers = 32
-	channels := make(chan <-chan struct{}, workers)
+	channels := make(chan (<-chan struct{}), workers)
 	var wait sync.WaitGroup
 	wait.Add(workers)
 	for i := 0; i < workers; i++ {

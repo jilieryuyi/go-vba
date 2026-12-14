@@ -117,13 +117,13 @@ func TestEvaluationContextCloseStopsVariantAndLValueBackEdges(t *testing.T) {
         {
             name: "Variant callback registers Host lease",
             enqueue: func(ctx *EvaluationContext, value runtime.Variant) {
-                ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, value)
+                ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ctx.trackVariantCleanup(value))
             },
         },
         {
             name: "LValue callback registers Host lease",
             enqueue: func(ctx *EvaluationContext, value runtime.Variant) {
-                ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, value)
+                ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, ctx.trackLValueCleanup(value))
             },
         },
     }
@@ -132,7 +132,7 @@ func TestEvaluationContextCloseStopsVariantAndLValueBackEdges(t *testing.T) {
         t.Run(test.name, func(t *testing.T) {
             ctx := NewEvaluationContext(semantic.ModuleOptions{})
             state := &cleanupHandoffState{context: ctx}
-            test.enqueue(ctx, runtime.ObjectValue(&cleanupHandoffObject{state: state}))
+            test.enqueue(ctx, ownedLValueCleanupValue(t, &cleanupHandoffObject{state: state}))
 
             err := ctx.Close()
             if !errors.Is(err, ErrHostCleanupPending) {
@@ -187,14 +187,23 @@ func TestEvaluationContextCloseStopsCloneRetryWhenReleaseRegistersHostLease(t *t
 }
 
 type lvalueToFrameHandoffObject struct { context *EvaluationContext; frame *Environment; closeRuns *int }
-func (o *lvalueToFrameHandoffObject) Close() error { *o.closeRuns++; o.context.pendingFrameCleanup = append(o.context.pendingFrameCleanup, o.frame); return nil }
+
+func (o *lvalueToFrameHandoffObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &lvalueToFrameHandoffObject{context: o.context, frame: o.frame, closeRuns: o.closeRuns}, nil
+}
+
+func (o *lvalueToFrameHandoffObject) Close() error {
+	*o.closeRuns++
+	o.context.pendingFrameCleanup = append(o.context.pendingFrameCleanup, o.frame)
+	return nil
+}
 
 func TestEvaluationContextCloseDefersFrameRegisteredByLValueCleanup(t *testing.T) {
  ctx := NewEvaluationContext(semantic.ModuleOptions{})
  frame := NewEnvironment()
  closeRuns := 0
- value := runtime.ObjectValue(&lvalueToFrameHandoffObject{context:ctx, frame:frame, closeRuns:&closeRuns})
- ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, value)
+ value := ownedLValueCleanupValue(t, &lvalueToFrameHandoffObject{context:ctx, frame:frame, closeRuns:&closeRuns})
+ ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, ctx.trackLValueCleanup(value))
  if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err) }
  if closeRuns != 1 || len(ctx.pendingFrameCleanup) != 1 || frame.closed { t.Fatalf("after first Close: callback=%d frame queue=%d frame.closed=%v, want 1/1/false", closeRuns, len(ctx.pendingFrameCleanup), frame.closed) }
  if ctx.closed { t.Fatal("context closed while LValue callback handed off a Frame obligation") }

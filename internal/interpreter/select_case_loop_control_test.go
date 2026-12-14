@@ -12,7 +12,7 @@ func TestSelectCasePropagatesExitForFromSelectedBody(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectExitFor",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "i", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "result", Type: &ast.TypeReference{Name: "Long"}},

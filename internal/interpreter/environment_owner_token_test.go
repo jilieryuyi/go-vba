@@ -321,8 +321,10 @@ func TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight(t *testing.T) {
 	if env.closeComplete.Load() {
 		t.Fatal("Environment completed Close while an owner-token retain was in flight")
 	}
-	if closed, outstanding := token.Status(); !closed || outstanding != 1 {
-		t.Fatalf("owner status during in-flight retain = (%v, %d), want (true, 1)", closed, outstanding)
+	// Status counts active leases plus in-flight acquisitions, so the declared
+	// variable and the blocked Retain callback both contribute (d49772fc6).
+	if closed, outstanding := token.Status(); !closed || outstanding != 2 {
+		t.Fatalf("owner status during in-flight retain = (%v, %d), want (true, 2)", closed, outstanding)
 	}
 
 	close(state.resume)

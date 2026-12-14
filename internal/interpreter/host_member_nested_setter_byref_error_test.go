@@ -7,7 +7,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"github.com/jilieryuyi/go-vba/typelib"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 type failingSetterByRefDispatchHost struct {

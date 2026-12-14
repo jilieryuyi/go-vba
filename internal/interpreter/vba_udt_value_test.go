@@ -256,7 +256,7 @@ func TestDecodeVBAUDTArrayIntoPreservesElementDeclarationIdentities(t *testing.T
 	}
 	for i, pair := range [][2]int32{{10, 20}, {30, 40}} {
 		if err := sourcePoints.SetArrayAt([]int64{int64(i + 1)}, runtime.UserDefinedValue("Point", map[string]runtime.Variant{
-			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+			"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 		})); err != nil {
 			t.Fatal(err)
 		}
@@ -343,7 +343,7 @@ func TestDynamicVBAUDTArrayCodecPreservesMultidimensionalBoundsAndOrder(t *testi
 	}
 	for indices, pair := range values {
 		value := runtime.UserDefinedValueWithIdentity("Point", identity, map[string]runtime.Variant{
-			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+			"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 		})
 		if err := source.SetArrayAt([]int64{indices[0], indices[1]}, value); err != nil {
 			t.Fatal(err)
@@ -505,7 +505,7 @@ func TestLSetVBAUDTValueReinterpretsSourceBytesUsingDestinationLayout(t *testing
 		{Name: "High", Kind: runtime.IntegerKind, Offset: 2},
 	})
 	if err != nil { t.Fatal(err) }
-	source := runtime.UserDefinedValue("Packed", map[string]runtime.Variant{"Bits": runtime.Long(0x00020001)})
+	source := runtime.UserDefinedValue("Packed", map[string]runtime.Variant{"Bits": runtime.Long(int32(0x00020001))})
 	destination := runtime.UserDefinedValueWithIdentity("Pair", "project:module:Pair", map[string]runtime.Variant{
 		"Low": runtime.Integer(0), "High": runtime.Integer(0),
 	})
@@ -555,7 +555,7 @@ func TestLSetVBAUDTValuePreservesNestedDestinationDeclarationIdentity(t *testing
 	})
 	if err != nil { t.Fatal(err) }
 	destinationLayout.TypeIdentity = "project:module:DestinationRecord"
-	source := runtime.UserDefinedValueWithIdentity("SourceRecord", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Raw": runtime.Long(0x00020001)})
+	source := runtime.UserDefinedValueWithIdentity("SourceRecord", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Raw": runtime.Long(int32(0x00020001))})
 	point := runtime.UserDefinedValueWithIdentity("Coordinates", nestedLayout.TypeIdentity, map[string]runtime.Variant{"X": runtime.Integer(0), "Y": runtime.Integer(0)})
 	destination := runtime.UserDefinedValueWithIdentity("DestinationRecord", destinationLayout.TypeIdentity, map[string]runtime.Variant{"Point": point})
 	got, err := LSetVBAUDTValue(destinationLayout, destination, sourceLayout, source)

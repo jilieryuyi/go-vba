@@ -456,7 +456,7 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 	if err != nil {
 		t.Fatalf("Resume Next should handle rejected Property Get assignment: %v", err)
 	}
-	continued, err := ctx.Resolve("continued")
+	continued, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("continued")
 	if err != nil {
 		t.Fatalf("resolve continuation marker: %v", err)
 	}

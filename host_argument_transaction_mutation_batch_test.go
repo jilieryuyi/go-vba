@@ -229,7 +229,7 @@ func TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch(t *testing.T) {
 	}
 	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, initial); err != nil { t.Fatal(err) }
 	host := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
-	adapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: host, epoch: 2}
+	adapter := hostArgumentTransactionFencedMutationAdapter{adapter: host, fence: HostArgumentTransactionMutationFence{FencingEpoch: 2}}
 	got, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
 	if err != nil { t.Fatal(err) }
 	if got.State != HostArgumentTransactionMutationReceiptApplied || got.RecoveryFencingEpoch != 2 {

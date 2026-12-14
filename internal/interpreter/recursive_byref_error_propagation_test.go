@@ -31,7 +31,7 @@ func TestRecursiveByRefMutationsSurviveForwardedErrorAndCallerResumeNext(t *test
 	}
 	for name, initial := range map[string]runtime.Variant{
 		"value": runtime.Long(0),
-		"afterCall": runtime.Long(-1),
+		"afterCall": runtime.Long(int32(-1)),
 		"capturedNumber": runtime.Long(0),
 		"capturedSource": runtime.String(""),
 		"capturedDescription": runtime.String(""),
@@ -81,7 +81,7 @@ func TestRecursiveByRefMutationsSurviveForwardedErrorAndCallerResumeNext(t *test
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 5, "Invalid procedure call or argument", "recursive.worker")
+	assertErrMetadata(t, ctx, 5, "deepest activation failed", "recursive.worker")
 	assertProcedureFrameRestored(t, ctx)
 	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after recursive error")

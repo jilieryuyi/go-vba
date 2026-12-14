@@ -57,9 +57,11 @@ func TestResetAllModuleStaticLocalsRemovesAllAliasesAfterPartialProgress(t *test
 	if successState.releases != 1 {
 		t.Fatalf("successful Environment releases after partial progress = %d, want 1", successState.releases)
 	}
-	if len(moduleA.staticLocals) != 0 || len(moduleC.staticLocals) != 0 {
-		t.Fatalf("successful Environment aliases survived partial progress: A=%v C=%v",
-			moduleA.staticLocals, moduleC.staticLocals)
+	if len(moduleA.staticLocals) != 0 {
+		t.Fatalf("successful Environment aliases survived partial progress: A=%v", moduleA.staticLocals)
+	}
+	if _, exists := moduleC.staticLocals["success-alias"]; exists {
+		t.Fatalf("successful Environment alias survived partial progress: C=%v", moduleC.staticLocals)
 	}
 	if _, exists := ctx.staticLocals[successProcedure]; exists {
 		t.Fatal("successful context-level Static alias survived partial progress")

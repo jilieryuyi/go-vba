@@ -32,11 +32,10 @@ func TestContextCloseRetriesEnumeratorBeforeReleasingDependentHostLease(t *testi
 	})
 
 	diagnostics := ctx.CleanupDiagnostics()
-	if len(diagnostics.PendingDependencies) != 1 {
-		t.Fatalf("pending cleanup dependency edges = %d, want 1: %+v",
-			len(diagnostics.PendingDependencies), diagnostics.PendingDependencies)
+	if len(diagnostics.DependencyEdges) != 1 {
+		t.Fatalf("pending cleanup dependency edges = %d, want 1: %+v", len(diagnostics.DependencyEdges), diagnostics.DependencyEdges)
 	}
-	edge := diagnostics.PendingDependencies[0]
+	edge := diagnostics.DependencyEdges[0]
 	if edge.DependentOwner != cleanupOwnerEnumerator || edge.PrerequisiteOwner != cleanupOwnerHostLease {
 		t.Fatalf("cleanup dependency = %+v, want enumerator before Host lease", edge)
 	}
@@ -103,11 +102,10 @@ func TestContextCloseLinksEnumeratorAndLaterHostLease(t *testing.T) {
 	})
 
 	diagnostics := ctx.CleanupDiagnostics()
-	if len(diagnostics.PendingDependencies) != 1 {
-		t.Fatalf("pending cleanup dependency edges = %d, want 1: %+v",
-			len(diagnostics.PendingDependencies), diagnostics.PendingDependencies)
+	if len(diagnostics.DependencyEdges) != 1 {
+		t.Fatalf("pending cleanup dependency edges = %d, want 1: %+v", len(diagnostics.DependencyEdges), diagnostics.DependencyEdges)
 	}
-	edge := diagnostics.PendingDependencies[0]
+	edge := diagnostics.DependencyEdges[0]
 	if edge.DependentOwner != cleanupOwnerEnumerator || edge.PrerequisiteOwner != cleanupOwnerHostLease {
 		t.Fatalf("cleanup dependency = %+v, want enumerator before Host lease", edge)
 	}

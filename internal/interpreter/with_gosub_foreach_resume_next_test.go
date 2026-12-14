@@ -29,7 +29,7 @@ func TestResumeNextInsideGoSubRestoresWithReceiverAndForEachCursor(t *testing.T)
 				"GoTo Finished\n"+
 				"Worker:\n"+
 				"  workerVisits = workerVisits + 1\n"+
-				"  .Value = .Value + item / divisor\n"+
+				"  target.Value = target.Value + item / divisor\n"+
 				"  workerTail = workerTail + 1\n"+
 				"  Return\n"+
 				"Failed:\n"+
@@ -66,7 +66,7 @@ func TestResumeNextInsideGoSubRestoresWithReceiverAndForEachCursor(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+	if got, valueErr := value.Float64(); valueErr != nil || got != 2 {
 		t.Errorf("target.Value = %v, %v; want 2 (first failed assignment skipped)", value, valueErr)
 	}
 	for name, want := range map[string]int64{
@@ -100,7 +100,7 @@ func TestResumeNextInsideGoSubRestoresWithReceiverAndForEachCursor(t *testing.T)
 		t.Errorf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after Resume Next")
 	}
 }

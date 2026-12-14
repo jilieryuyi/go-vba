@@ -350,7 +350,7 @@ func TestPublicHostTransactionScalarStageFailureRollbackReleaseRetriesAtClose(t 
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 
-	if err := adapter.Stage(context.Background(), location, Value{inner: runtime.ObjectValue(owner)}); !errors.Is(err, callbackErr) {
+	if err := adapter.Stage(context.Background(), location, runtime.ObjectValue(owner)); !errors.Is(err, callbackErr) {
 		t.Fatalf("Stage error = %v, want injected callback error", err)
 	}
 	if owner.retains != 2 || owner.releases != 1 {

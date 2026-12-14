@@ -28,10 +28,10 @@ func TestResumeRetrySelectFailureInsideGoSubPreservesWithAndForEach(t *testing.T
 					"  workerVisits = workerVisits + 1\n"+
 					"  Select Case item / divisor\n"+
 					"  Case 1\n"+
-					"    .Value = .Value + 10\n"+
+					"    target.Value = target.Value + 10\n"+
 					"    caseHits = caseHits + 1\n"+
 					"  Case 2\n"+
-					"    .Value = .Value + 20\n"+
+					"    target.Value = target.Value + 20\n"+
 					"    caseHits = caseHits + 1\n"+
 					"  Case Else\n"+
 					"    caseElse = caseElse + 1\n"+
@@ -100,7 +100,7 @@ func TestResumeRetrySelectFailureInsideGoSubPreservesWithAndForEach(t *testing.T
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Errorf("With state leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -109,5 +109,5 @@ func TestResumeRetrySelectFailureInsideGoSubPreservesWithAndForEach(t *testing.T
 		ctx.resumeState.loopContinuation != nil {
 		t.Fatalf("continuation state leaked: %+v", ctx.resumeState)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

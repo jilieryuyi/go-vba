@@ -1128,11 +1128,6 @@ func utf16UnitsContains(value, needle []uint16, fold bool) bool {
 	return false
 }
 
-func utf16UnitsMatch(left, right []uint16, fold bool) bool {
-	if fold { left, right = foldUTF16Units(left, false), foldUTF16Units(right, false) }
-	return compareUTF16Units(left, right) == 0
-}
-
 func findFoldedSubstring(value, needle string, start int) (int, int, bool) {
 	if start < 0 || start > len(value) { return 0, 0, false }
 	if needle == "" { return start, start, true }
@@ -1594,64 +1589,10 @@ func vbaValSuffixKindForIntSize(suffix byte, intSize int) (runtime.Kind, bool) {
 		return runtime.DoubleKind, true
 	case '@':
 		return runtime.CurrencyKind, true
-	case '
-
-func signedVBARadixValue(value uint64) float64 {
-	switch {
-	case value >= 1<<63:
-		return float64(int64(value))
-	case value >= 1<<31 && value <= 1<<32-1:
-		return float64(int32(value))
-	case value >= 1<<15 && value <= 1<<16-1:
-		return float64(int16(value))
-	default:
-		return float64(value)
-	}
-}
-
-func parseVBANumericPrefix(input string) (float64, error) {
-	input = strings.TrimLeftFunc(input, unicode.IsSpace)
-	prefix, ok := scanVBANumericPrefix(input)
-	if !ok {
-		return 0, nil
-	}
-	return parseVBANumericPrefixAt(input, prefix)
-}
-
-// parseVBANumericPrefixAt converts a token whose boundary has already been
-// established by scanVBANumericPrefix. Val uses this helper to avoid scanning
-// the same input again when it also checks a deprecated type suffix.
-func parseVBANumericPrefixAt(input string, prefix vbaNumericPrefix) (float64, error) {
-	sign := 1.0
-	if input[0] == '-' {
-		sign = -1
-	}
-	if prefix.base == 8 || prefix.base == 16 {
-		digitStart := 2
-		if input[0] == '+' || input[0] == '-' {
-			digitStart++
-		}
-		n, err := strconv.ParseUint(input[digitStart:prefix.end], prefix.base, 64)
-		if err != nil {
-			return 0, runtime.ErrOverflow
-		}
-		return sign * signedVBARadixValue(n), nil
-	}
-	numericStart := 0
-	if input[0] == '+' || input[0] == '-' {
-		numericStart = 1
-	}
-	n, err := strconv.ParseFloat(input[numericStart:prefix.end], 64)
-	if err != nil {
-		return 0, runtime.ErrOverflow
-	}
-	return sign * n, nil
-}
-:
+	case '$':
 		return runtime.StringKind, true
-	default:
-		return runtime.Kind(0), false
 	}
+	return runtime.Kind(0), false
 }
 
 func signedVBARadixValue(value uint64) float64 {

@@ -186,25 +186,45 @@ func TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry(t *testing.T) 
 		Name: "ResumeAfterByRefSetBindingFailure",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "calls", Type: longType}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mCalls", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure, Name: "Child",
 				Parameters: []*ast.Parameter{
 					{Name: "index", Type: longType, Passing: ast.ByRef},
 					{Name: "newValue", Type: childType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext("calls = calls + 1\nindex = index + 1"),
+				Body: parseStatementsForContext("mCalls = mCalls + 1\nindex = index + 1"),
 			},
-			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Calls", ReturnType: longType, Body: parseStatementsForContext("Calls = calls")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Calls", ReturnType: longType, Body: parseStatementsForContext("Calls = mCalls")},
 		},
 	}
 	if err := ctx.RegisterClassModule(holderModule); err != nil { t.Fatalf("register holder: %v", err) }
+	// A ByRef object parameter aliases caller storage, so the caller cell must
+	// carry the parameter's declared object type. A `Dim x As <Class>` cell
+	// records that declaration; an untyped host cell does not.
+	slotModule := &ast.Module{
+		Name: "ResumeAfterByRefSetBindingFailureSlot",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access:    ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "RetryExpectedPropertyChild"}}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(slotModule); err != nil {
+		t.Fatalf("register slot module: %v", err)
+	}
 	holder, err := ctx.Evaluate(parseExpressionForContext("New ResumeAfterByRefSetBindingFailure"))
-	if err != nil { t.Fatalf("create holder: %v", err) }
-	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
-	validObject, err := ctx.Evaluate(parseExpressionForContext("New RetryExpectedPropertyChild"))
-	if err != nil { t.Fatalf("create valid object: %v", err) }
-	if err := ctx.DeclareVariable("validObject", validObject); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set ResumeAfterByRefSetBindingFailureSlot.Value = New RetryExpectedPropertyChild")); err != nil {
+		t.Fatalf("seed typed slot: %v", err)
+	}
 
 	state := &environmentOwnedObjectState{}
 	if err := ctx.DeclareVariable("wrongObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
@@ -214,7 +234,7 @@ func TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry(t *testing.T) 
 	program := parseStatementsForContext(
 		"On Error Resume Next\n" +
 			"Set holder.Child(indexValue) = wrongObject\n" +
-			"Set holder.Child(indexValue) = validObject",
+			"Set holder.Child(indexValue) = ResumeAfterByRefSetBindingFailureSlot.Value",
 	)
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Resume Next should continue into valid setter call: %v", err)
@@ -224,10 +244,10 @@ func TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry(t *testing.T) 
 	if got, valueErr := index.Int64(); valueErr != nil || got != 31 {
 		t.Fatalf("indexValue = %v, %v; want 31 (only valid setter invocation executes)", index, valueErr)
 	}
-	calls, err := ctx.Evaluate(parseExpressionForContext("holder.Calls"))
-	if err != nil { t.Fatalf("read setter calls: %v", err) }
-	if got, valueErr := calls.Int64(); valueErr != nil || got != 1 {
-		t.Fatalf("setter calls = %v, %v; want 1", calls, valueErr)
+	mCalls, err := ctx.Evaluate(parseExpressionForContext("holder.Calls"))
+	if err != nil { t.Fatalf("read setter mCalls: %v", err) }
+	if got, valueErr := mCalls.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("setter mCalls = %v, %v; want 1", mCalls, valueErr)
 	}
 	if live := state.clones - state.releases; live != 1 {
 		t.Fatalf("wrong object live references after Resume Next = %d; want source variable only", live)

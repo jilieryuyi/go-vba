@@ -232,13 +232,15 @@ func TestNestedWithForEachResumeRetriesFaultWithoutRecreatingEnumerator(t *testi
 		t.Fatalf("nested With For Each Resume retry: %v", err)
 	}
 
-	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+	for name, want := range map[string]int64{"outer": 3, "inner": 3} {
+		object := map[string]*withTestObject{"outer": outer, "inner": inner}[name]
 		value, err := object.ReadMember("value")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
-			t.Errorf("%s.Value = %v, %v; want 3", name, value, valueErr)
+		// inner accumulates through VBA "/", which always yields Double.
+		if got, valueErr := value.Float64(); valueErr != nil || int64(got) != want {
+			t.Errorf("%s.Value = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
 	for name, want := range map[string]int64{
@@ -258,7 +260,7 @@ func TestNestedWithForEachResumeRetriesFaultWithoutRecreatingEnumerator(t *testi
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Errorf("nested With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("successful Resume retained a stale loop continuation")
 	}
 }
@@ -310,13 +312,15 @@ func TestNestedWithForEachResumeRetryReentersHandlerWithoutLosingEnumerator(t *t
 		t.Fatalf("nested With For Each Resume handler reentry: %v", err)
 	}
 
-	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+	for name, want := range map[string]int64{"outer": 3, "inner": 3} {
+		object := map[string]*withTestObject{"outer": outer, "inner": inner}[name]
 		value, err := object.ReadMember("value")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
-			t.Errorf("%s.Value = %v, %v; want 3", name, value, valueErr)
+		// inner accumulates through VBA "/", which always yields Double.
+		if got, valueErr := value.Float64(); valueErr != nil || int64(got) != want {
+			t.Errorf("%s.Value = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
 	for name, want := range map[string]int64{
@@ -411,7 +415,7 @@ func TestExitDoInsideForEachAndNestedWithUnwindsBothLoopsAndReceivers(t *testing
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Errorf("With stacks leaked after Exit Do: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Exit Do retained a stale loop continuation")
 	}
 }

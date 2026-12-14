@@ -357,7 +357,7 @@ func TestPublicHostTransactionCloseRetriesHostCloseError(t *testing.T) {
 	if closedAfterFailure {
 		t.Fatal("adapter marked closed after Host Close returned an error")
 	}
-	if err := adapter.beginOperation("test operation"); err == nil {
+	if err := adapter.beginOperation(context.Background(), "test operation"); err == nil {
 		t.Fatal("operation admitted after Close had been requested")
 	}
 	if err := adapter.Close(); err != nil {
@@ -554,7 +554,7 @@ func TestPublicHostTransactionCommitFailureIsTerminal(t *testing.T) {
 	if err := adapter.Stage(context.Background(), location, runtime.Long(9)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("Stage after failed Commit error = %v, want invalid transaction", err)
 	}
-	if err := adapter.Read(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+	if _, err := adapter.Read(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("Read after failed Commit error = %v, want invalid transaction", err)
 	}
 	if err := adapter.Commit(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {

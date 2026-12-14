@@ -35,6 +35,11 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Unqualified name precedence is: this module's own declarations, imported
+	// project exports, the Public/Global members of sibling modules, known
+	// reference aliases, type libraries, the project scope, then VBA built-ins.
+	// Each layer is linked once because every layer below the module is shared
+	// by the whole project; linking them per module would close a cycle.
 	referenceScope := NewScope("project reference aliases", ProjectScope, scopes.TypeLibraries)
 	for _, reference := range model.References {
 		if reference.Name == "" {
@@ -55,6 +60,10 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	// building the final registry. UDT fields and declared variables may refer
 	// to public types owned by another loaded VBA project.
 	importScope := references.importScope(referenceScope)
+	if scopes.ProjectMembers != nil {
+		scopes.ProjectMembers.Parent = referenceScope
+		importScope.Parent = scopes.ProjectMembers
+	}
 	for _, module := range model.Modules {
 		if module == nil {
 			continue
@@ -88,10 +97,6 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		if !ok {
 			continue
 		}
-		// Resolution order is: current module, imported project symbols in
-		// declared reference order, known reference aliases, project scope,
-		// then VBA built-ins.
-		moduleScope.Parent = importScope
 		if err := BindQualifiedTypeReferences(module.Syntax.Declarations, references, result.Bindings); err != nil {
 			return nil, fmt.Errorf("bind qualified declaration types in module %s: %w", module.Name, err)
 		}
@@ -260,7 +265,6 @@ func diagnoseLocalDeclarationExpressions(statements []ast.Statement, scope *Scop
 	return diagnostics
 }
 
-
 // ProjectValidationError reports all error-severity diagnostics produced by a
 // project semantic pass. The analysis is still returned by
 // ValidateProjectSemantics so callers can present warnings and source details.
@@ -299,7 +303,6 @@ func ValidateProjectSemantics(model *project.Project) (*ProjectAnalysis, error) 
 	}
 	return analysis, nil
 }
-
 
 // ResolveTypeReference resolves a type using the complete project-analysis
 // context. Qualified references must go through the reference graph; resolving

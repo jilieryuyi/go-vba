@@ -46,7 +46,7 @@ func TestNewAutomationExceptionErrorFallsBackToInvokeHRESULT(t *testing.T) {
 }
 
 func TestNewAutomationExceptionErrorWithoutEXCEPINFO(t *testing.T) {
-	err := NewAutomationExceptionError(int32(0x80020005), nil)
+	err := NewAutomationExceptionError(-2147352571, nil)
 	mapped := MapError(err)
 	if mapped.Number != 13 { t.Fatalf("Number = %d, want 13", mapped.Number) }
 }
@@ -54,7 +54,7 @@ func TestNewAutomationExceptionErrorWithoutEXCEPINFO(t *testing.T) {
 
 func TestNewAutomationExceptionHostErrorPreservesInvokeAndArgumentMetadata(t *testing.T) {
 	info := AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020009)),
+		InvokeHRESULT: int32(-2147352567),
 		WCode: 91,
 		ArgumentIndex: 3,
 		HasArgumentIndex: true,
@@ -87,8 +87,8 @@ func TestNewAutomationExceptionHostErrorPreservesInvokeAndArgumentMetadata(t *te
 
 func TestNewAutomationExceptionHostErrorPrefersSCODEOverWCode(t *testing.T) {
 	err := NewAutomationExceptionHostError(AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020009)),
-		SCODE: int32(uint32(0x80020005)),
+		InvokeHRESULT: int32(-2147352567),
+		SCODE: int32(-2147352571),
 		WCode: 91,
 	})
 	mapped := MapError(err)
@@ -99,7 +99,7 @@ func TestNewAutomationExceptionHostErrorPrefersSCODEOverWCode(t *testing.T) {
 
 func TestResolveAutomationArgumentErrorUsesRawDISPPARAMSOrder(t *testing.T) {
 	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020009)),
+		InvokeHRESULT: int32(-2147352567),
 		ArgumentIndex: 1,
 		HasArgumentIndex: true,
 	})
@@ -119,7 +119,7 @@ func TestResolveAutomationArgumentErrorUsesRawDISPPARAMSOrder(t *testing.T) {
 
 func TestResolveAutomationArgumentErrorRejectsOutOfRangeRawIndex(t *testing.T) {
 	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020009)),
+		InvokeHRESULT: int32(-2147352567),
 		ArgumentIndex: 4,
 		HasArgumentIndex: true,
 	})
@@ -132,7 +132,7 @@ func TestResolveAutomationArgumentErrorRejectsOutOfRangeRawIndex(t *testing.T) {
 }
 
 func TestResolveAutomationArgumentErrorWithoutPUArgErr(t *testing.T) {
-	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{InvokeHRESULT: int32(uint32(0x80020009))})
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{InvokeHRESULT: int32(-2147352567)})
 	_, present, err := ResolveAutomationArgumentError(invokeErr, AutomationDispatchParameters{})
 	if present || err != nil {
 		t.Fatalf("no puArgErr: present=%v err=%v", present, err)
@@ -147,7 +147,7 @@ func TestEnrichAutomationArgumentErrorInfoAttachesRawDISPPARAMSMetadata(t *testi
 		{Name: "thirdArgument", Direction: "out"},
 	}}
 	info := AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020005)),
+		InvokeHRESULT: int32(-2147352571),
 		ArgumentIndex: 1,
 		HasArgumentIndex: true,
 		Description: "Server rejected an argument",
@@ -204,7 +204,7 @@ func TestFormatAutomationArgumentErrorIncludesResolvedParameterContext(t *testin
 		Optional: true,
 	}
 	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
-		InvokeHRESULT: int32(uint32(0x80020005)),
+		InvokeHRESULT: int32(-2147352571),
 		ArgumentIndex: 2,
 		HasArgumentIndex: true,
 		ArgumentDetail: &detail,

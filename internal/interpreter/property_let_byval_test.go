@@ -74,7 +74,7 @@ func TestPropertyLetByValValueExpressionEvaluatedOnce(t *testing.T) {
 		Name: "PropertyLetByValSingleEvaluation",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "calls", Type: longType},
 				{Name: "sourceValue", Type: longType},
 				{Name: "stored", Type: longType},

@@ -158,6 +158,10 @@ type NativeAutomationTypeInfoMetadata struct {
 	Documentation string
 	HelpContext uint32
 	HelpFile string
+	// BaseType and BaseTypeLibrary describe the target of a TKIND_ALIAS
+	// (TypeKind 6) type info; they stay empty for every other kind.
+	BaseType string
+	BaseTypeLibrary *typelib.Identity
 }
 
 func nativeAutomationCopyBSTR(pointer uintptr) string {

@@ -476,6 +476,7 @@ func TestVBARadixStringAndValBuiltins(t *testing.T) {
 
 
 func TestVBAStrSpecialVariantSemantics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	value, err := ctx.builtinStr([]runtime.Variant{runtime.Null()})
 	if err != nil {
 		t.Fatalf("Str(Null): %v", err)
@@ -1241,12 +1242,12 @@ func TestVBAMidLeftRightUseUTF16CodeUnitsLosslessly(t *testing.T) {
 
 
 func TestVBAAscWChrWPreserveSurrogateCodeUnits(t *testing.T) {
-	high, err := builtinChrW([]runtime.Variant{runtime.Long(0xD83D)})
+	high, err := builtinChrW([]runtime.Variant{runtime.Long(int32(0xD83D))})
 	if err != nil { t.Fatal(err) }
 	units, err := high.TextUTF16()
 	if err != nil { t.Fatal(err) }
 	if !reflect.DeepEqual(units, []uint16{0xD83D}) { t.Fatalf("ChrW high surrogate = %#v", units) }
-	low, err := builtinChrW([]runtime.Variant{runtime.Long(0xDE00)})
+	low, err := builtinChrW([]runtime.Variant{runtime.Long(int32(0xDE00))})
 	if err != nil { t.Fatal(err) }
 	lowUnits, err := low.TextUTF16()
 	if err != nil { t.Fatal(err) }
@@ -1255,7 +1256,7 @@ func TestVBAAscWChrWPreserveSurrogateCodeUnits(t *testing.T) {
 	asc, err := builtinAscW([]runtime.Variant{high})
 	if err != nil { t.Fatal(err) }
 	got, err := asc.Int64()
-	if err != nil || got != int64(int16(0xD83D)) { t.Fatalf("AscW(high) = %d (err %v)", got, err) }
+	if err != nil || got != -10179 { t.Fatalf("AscW(high) = %d (err %v)", got, err) }
 }
 
 
@@ -1288,7 +1289,7 @@ func TestVBAStrReverseAndByteFunctionsPreserveUTF16(t *testing.T) {
 	want := []uint16{0xDE00, 0xD83D, 'A'}
 	if !reflect.DeepEqual(units, want) { t.Fatalf("StrReverse units=%#v want %#v", units, want) }
 
-	char, err := builtinChrB([]runtime.Variant{runtime.Long(0x3D)})
+	char, err := builtinChrB([]runtime.Variant{runtime.Long(int32(0x3D))})
 	if err != nil { t.Fatal(err) }
 	charUnits, err := char.TextUTF16()
 	if err != nil { t.Fatal(err) }
@@ -1358,7 +1359,7 @@ func TestVBASplitJoinPreserveExactUTF16Payload(t *testing.T) {
 }
 
 func TestVBAStringFunctionPreservesNumericSurrogateUnit(t *testing.T) {
-	got, err := builtinStringRepeat([]runtime.Variant{runtime.Long(3), runtime.Long(0xD800)})
+	got, err := builtinStringRepeat([]runtime.Variant{runtime.Long(3), runtime.Long(int32(0xD800))})
 	if err != nil {
 		t.Fatal(err)
 	}

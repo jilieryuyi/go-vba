@@ -44,7 +44,7 @@ func waitForMutationRelease(t *testing.T, entered <-chan struct{}) {
 
 func TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *testing.T) {
 	state := &blockingMutationLeaseState{entered: make(chan struct{}), release: make(chan struct{})}
-	record := UserDefined("Record", map[string]Variant{"Value": Empty()})
+	record := UserDefinedValue("Record", map[string]Variant{"Value": Empty()})
 	if err := record.SetField("Value", ObjectValue(&blockingMutationOwner{state: state})); err != nil {
 		t.Fatalf("initialize UDT field: %v", err)
 	}
@@ -95,8 +95,8 @@ func TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t 
 	go func() { firstDone <- array.SetArrayAt([]int64{0}, Integer(10)) }()
 	waitForMutationRelease(t, state.entered)
 
-	err := array.SetArrayAt([]int64{0}, Integer(20))
-	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+	overlapErr := array.SetArrayAt([]int64{0}, Integer(20))
+	if !errors.Is(overlapErr, ErrObjectReferenceReleaseInProgress) {
 		t.Fatalf("overlapping SetArrayAt error = %v, want ErrObjectReferenceReleaseInProgress", err)
 	}
 

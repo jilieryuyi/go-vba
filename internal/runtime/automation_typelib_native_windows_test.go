@@ -217,8 +217,8 @@ func TestNativeAutomationPortableTypeSnapshot(t *testing.T) {
 			Name: "Version", VARTYPE: 8, Kind: 2, HasValue: true, Value: &defaultValue,
 		}},
 		[]NativeAutomationImplementedTypeMetadata{
-			{Flags: typelib.ImplTypeFlagDefault, Type: NativeAutomationTypeInfoMetadata{Name: "IWorkbookBase"}},
-			{Flags: typelib.ImplTypeFlagSource, Type: NativeAutomationTypeInfoMetadata{Name: "IWorkbookEvents"}},
+			{Flags: int32(typelib.ImplTypeFlagDefault), Type: NativeAutomationTypeInfoMetadata{Name: "IWorkbookBase"}},
+			{Flags: int32(typelib.ImplTypeFlagSource), Type: NativeAutomationTypeInfoMetadata{Name: "IWorkbookEvents"}},
 		},
 	)
 	if got.Name != "IWorkbook" || got.Kind != typelib.KindInterface || got.GUID != guid.String() || !got.Hidden || !got.Restricted {

@@ -452,7 +452,11 @@ func (l *Library) Validate() error {
 			if implemented.DefaultVTable && !implemented.Default {
 				return fmt.Errorf("CoClass %q marks non-default interface %q as default vtable", name, reference.Name)
 			}
-			if implemented.Default {
+			// A source interface marked default is the default *event*
+			// source, not the CoClass default implemented interface. The
+			// two roles are independent in IMPLTYPEFLAGS, so only
+			// non-source entries compete for the default slot.
+			if implemented.Default && !implemented.Source {
 				if defaultImplemented != "" {
 					return fmt.Errorf("CoClass %q declares multiple default implemented interfaces %q and %q", name, defaultImplemented, reference.Name)
 				}
@@ -525,11 +529,16 @@ func (l *Library) Validate() error {
 			// entries for the same source-level name (propget, propput and
 			// propputref). Reject duplicate dispatch identities, not the
 			// legitimate accessor family sharing one VBA member name.
-			memberKey := strings.ToLower(memberName) + "|" + strings.ToLower(string(member.InvokeKind))
-			if _, exists := seenMembers[memberKey]; exists {
-				return fmt.Errorf("type %q contains duplicate member %q (%s)", name, memberName, member.InvokeKind)
+			// Accessor uniqueness is governed by
+			// validatePropertyAccessorFamilies, which reports the specific
+			// accessor that was duplicated.
+			if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut && member.InvokeKind != InvokePropertyPutRef {
+				memberKey := strings.ToLower(memberName) + "|" + strings.ToLower(string(member.InvokeKind))
+				if _, exists := seenMembers[memberKey]; exists {
+					return fmt.Errorf("type %q contains duplicate member %q (%s)", name, memberName, member.InvokeKind)
+				}
+				seenMembers[memberKey] = struct{}{}
 			}
-			seenMembers[memberKey] = struct{}{}
 			for _, parameter := range member.Parameters {
 				if strings.TrimSpace(parameter.Name) == "" {
 					return fmt.Errorf("member %q.%q contains a parameter with an empty name", name, memberName)

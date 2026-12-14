@@ -33,13 +33,13 @@ func TestWithEventsRejectsCallbackRaisedBeforeBindingPublication(t *testing.T) {
 			},
 			&ast.VariableDeclaration{
 				Access: ast.PrivateAccess,
-				Variables: []*ast.VariableDeclarator{{Name: "calls", Type: &ast.TypeReference{Name: "Long"}}},
+				Variables: []*ast.VariableDeclarator{{Name: "callCount", Type: &ast.TypeReference{Name: "Long"}}},
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess,
 				Kind: ast.SubProcedure,
 				Name: "source_Changed",
-				Body: parseStatementsForContext("calls = calls + 1"),
+				Body: parseStatementsForContext("callCount = callCount + 1"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess,
@@ -53,7 +53,7 @@ func TestWithEventsRejectsCallbackRaisedBeforeBindingPublication(t *testing.T) {
 				Kind: ast.PropertyGetProcedure,
 				Name: "Calls",
 				ReturnType: &ast.TypeReference{Name: "Long"},
-				Body: parseStatementsForContext("Calls = calls"),
+				Body: parseStatementsForContext("Calls = callCount"),
 			},
 		},
 	}

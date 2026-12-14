@@ -103,10 +103,10 @@ func newVersionedArrayTestFixture(t *testing.T, moduleName, body string, withMar
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
-	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = value.SetArrayAt([]int64{-1}, runtime.Long(10))
 	_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
 	array := &versionedHostArrayTestReference{
 		identity: "versioned-" + moduleName,
@@ -202,11 +202,11 @@ func TestHostProcedureRollsBackVersionedArrayWhenLaterScalarCASConflicts(t *test
 	if array.compareCalls != 2 || array.version != "v1-next-next" {
 		t.Fatalf("array CAS/version = %d/%q, want commit plus rollback", array.compareCalls, array.version)
 	}
-	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("array metadata after compensation = %#v, want original bounds", array.metadata.Bounds)
 	}
 	bounds, boundsErr := array.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("array bounds after compensation = %#v, %v", bounds, boundsErr)
 	}
 	if scalar.compareCalls != 1 || scalar.writes != 0 {
@@ -254,9 +254,9 @@ func TestHostProcedureVersionedArrayRollbackUsesPostCommitToken(t *testing.T) {
 	if writeErr.StorageMayBeInconsistent() { t.Fatalf("successful array rollback marked inconsistent: %#v", writeErr.RollbackErrors) }
 	if array.compareCalls != 2 { t.Fatalf("array CAS calls = %d, want commit + rollback", array.compareCalls) }
 	if array.version != "v1-next-next" { t.Fatalf("version after rollback = %q", array.version) }
-	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array metadata not restored: %#v", array.metadata) }
+	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) { t.Fatalf("array metadata not restored: %#v", array.metadata) }
 	bounds, boundsErr := array.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array value not restored: %#v, %v", bounds, boundsErr) }
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) { t.Fatalf("array value not restored: %#v, %v", bounds, boundsErr) }
 }
 
 
@@ -274,7 +274,7 @@ func TestHostProcedureVersionedArrayRejectsEmptySnapshotTokenBeforeVBA(t *testin
 		t.Fatalf("snapshot/CAS/legacy read/write = %d/%d/%d/%d; VBA staging must not proceed", array.snapshotCalls, array.compareCalls, array.legacyReads, array.legacyWrites)
 	}
 	bounds, boundsErr := array.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("Host value changed before VBA invocation: %#v, %v", bounds, boundsErr)
 	}
 }
@@ -344,10 +344,10 @@ func TestHostProcedureVersionedArrayCapabilityNegotiatesAcrossAliasWrappers(t *t
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
-	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = value.SetArrayAt([]int64{-1}, runtime.Long(10))
 	_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
 	storage := &versionedHostArrayTestReference{
 		identity: "versioned-alias-shared",
@@ -414,8 +414,8 @@ func TestHostProcedureVersionedArrayRollbackConflictPreservesExternalMutation(t 
 	if writeErr.RollbackErrors[0].InputIndex != 1 || !errors.Is(writeErr.RollbackErrors[0].Err, runtime.ErrHostArrayVersionConflict) {
 		t.Fatalf("rollback error = %#v, want array CAS conflict at input 1", writeErr.RollbackErrors[0])
 	}
-	if array.compareCalls != 2 || array.version != "v1-external" {
-		t.Fatalf("CAS calls/version = %d/%q, want 2/v1-external", array.compareCalls, array.version)
+	if array.compareCalls != 2 || array.version != "v1-next-external" {
+		t.Fatalf("CAS calls/version = %d/%q, want 2/v1-next-external", array.compareCalls, array.version)
 	}
 	bounds, boundsErr := array.value.ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(bounds, externalBounds) {
@@ -433,7 +433,7 @@ func TestHostProcedureVersionedArrayRollbackConflictPreservesExternalMutation(t 
 func TestHostProcedureVersionedArrayPreserveRetainsAllDimensionBounds(t *testing.T) {
 	const moduleName = "HostVersionedArrayMultiDimensional"
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}, {Lower: -1, Upper: 1}}
 	module := &ast.Module{
 		Name: moduleName,
 		Kind: ast.StandardModule,
@@ -512,7 +512,7 @@ func TestHostProcedureVersionedArrayEmptyRollbackTokenReportsUncertainty(t *test
 		t.Fatalf("CAS calls = %d, want commit + rollback only", array.compareCalls)
 	}
 	bounds, boundsErr := array.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("rollback value was not restored: %#v, %v", bounds, boundsErr)
 	}
 }
@@ -560,7 +560,7 @@ func TestHostProcedureVersionedArrayPreserveRetainsEnumAndUDTIdentity(t *testing
 			if identity == "" {
 				t.Fatal("typed declaration identity is empty")
 			}
-			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 			value, err := runtime.ArrayWithBounds(bounds, elementDefault)
 			if err != nil {
 				t.Fatal(err)
@@ -666,12 +666,12 @@ func TestHostProcedureVersionedArraySelectsFirstCapableAliasInArgumentOrder(t *t
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := value.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+	if err := value.SetArrayAt([]int64{-1}, runtime.Long(10)); err != nil {
 		t.Fatal(err)
 	}
 	if err := value.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil {
@@ -758,7 +758,7 @@ func TestHostProcedureVersionedArrayRejectsMetadataChangedAfterPreflight(t *test
 		t.Fatalf("marker = %d, want unchanged 5", got)
 	}
 	bounds, boundsErr := storage.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("Host array changed before snapshot validation: %#v, %v", bounds, boundsErr)
 	}
 }
@@ -1224,7 +1224,7 @@ func TestHostProcedureMixedVersionedArraysAndScalarRollbackTogether(t *testing.T
 		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
 		{Name: "marker", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 	}
-	body := "ReDim Preserve first(-1 To 3): first(3) = 44: ReDim Preserve second(2 To 4): second(4) = 55: marker = marker + 1"
+	body := "ReDim Preserve first(0 To 3): first(3) = 44: ReDim Preserve second(0 To 4): second(4) = 55: marker = marker + 1"
 	module := &ast.Module{
 		Name: moduleName,
 		Kind: ast.StandardModule,
@@ -1318,7 +1318,7 @@ func TestHostProcedureMultiArrayCommitConflictPreservesExternalRollbackConflict(
 		{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
 		{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
 	}
-	body := "ReDim Preserve first(-1 To 3): first(3) = 44: ReDim Preserve second(2 To 4): second(4) = 55"
+	body := "ReDim Preserve first(0 To 3): first(3) = 44: ReDim Preserve second(0 To 4): second(4) = 55"
 	module := &ast.Module{Name: moduleName, Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{procedure("Mutate", ast.SubProcedure, params, nil, body)}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -1688,18 +1688,18 @@ func TestHostProcedureVersionedArrayRollbackPanicReportsUncertainStorage(t *test
 	if storage.version != "v1-next-next" {
 		t.Fatalf("version after panic-after-compensation = %q, want v1-next-next", storage.version)
 	}
-	if !reflect.DeepEqual(storage.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if !reflect.DeepEqual(storage.metadata.Bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("array metadata after compensation = %#v, want original bounds", storage.metadata.Bounds)
 	}
 	bounds, boundsErr := storage.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("array value after compensation = %#v, %v; want original bounds", bounds, boundsErr)
 	}
-	wantMetadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}}
+	wantMetadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: -1, Upper: 1}}}
 	if !reflect.DeepEqual(storage.metadata, wantMetadata) {
 		t.Fatalf("array metadata after compensation = %#v, want %#v", storage.metadata, wantMetadata)
 	}
-	for index, want := range map[int64]int64{0: 10, 1: 20} {
+	for index, want := range map[int64]int64{-1: 10, 1: 20} {
 		got, readErr := storage.value.ArrayAt([]int64{index})
 		if readErr != nil {
 			t.Errorf("read restored array[%d]: %v", index, readErr)
@@ -1817,7 +1817,7 @@ func TestHostProcedureSecondVersionedArrayCASPanicRollsBackEarlierArray(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := value.SetArrayAt([]int64{0}, runtime.Long(initial)); err != nil {
+		if err := value.SetArrayAt([]int64{0}, runtime.Long(int32(initial))); err != nil {
 			t.Fatal(err)
 		}
 		return &versionedHostArrayTestReference{
@@ -1926,7 +1926,7 @@ func TestHostProcedureThreeVersionedArraysAggregateReverseRollbackConflicts(t *t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := external.SetArrayAt([]int64{0}, runtime.Long(externalValue)); err != nil {
+		if err := external.SetArrayAt([]int64{0}, runtime.Long(int32(externalValue))); err != nil {
 			t.Fatal(err)
 		}
 		return &versionedHostArrayTestReference{
@@ -2319,7 +2319,7 @@ func TestHostProcedureEnumAliasesRequireMatchingDeclarationIdentity(t *testing.T
 
 func TestHostProcedureFixedStringAliasesRequireMatchingWidthBeforeRead(t *testing.T) {
 	const moduleName = "HostFixedStringAliasWidths"
-	source := "Private Sub Touch(ByRef first As String * 4, ByRef second As String * 5)\nfirst = first\nEnd Sub"
+	source := "Public Sub Touch(ByRef first As String * 4, ByRef second As String * 5)\nfirst = first\nEnd Sub"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
 	if len(lexDiagnostics) != 0 {
 		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
@@ -2351,7 +2351,7 @@ func TestHostProcedureFixedStringAliasesRequireMatchingWidthBeforeRead(t *testin
 
 func TestHostProcedureEquivalentFixedStringAliasesAcceptMatchingWidth(t *testing.T) {
 	const moduleName = "HostFixedStringAliasMatchingWidths"
-	source := "Private Sub Touch(ByRef first As String * 5, ByRef second As String * 5)\nfirst = first\nEnd Sub"
+	source := "Public Sub Touch(ByRef first As String * 5, ByRef second As String * 5)\nfirst = first\nEnd Sub"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
 	if len(lexDiagnostics) != 0 {
 		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
@@ -2475,8 +2475,8 @@ func TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity(t *testing.T) {
 		t.Fatalf("register module: %v", err)
 	}
 
-	first := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.Empty()}
-	second := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.Empty()}
+	first := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.UserDefinedValueWithIdentity("RecordValue", "hostudtsamedeclarationidentity.recordvalue", map[string]runtime.Variant{"Value": runtime.Long(1)})}
+	second := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.UserDefinedValueWithIdentity("RecordValue", "hostudtsamedeclarationidentity.recordvalue", map[string]runtime.Variant{"Value": runtime.Long(2)})}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: first},
 		{Value: runtime.Empty(), Reference: second},
@@ -2516,8 +2516,12 @@ func TestHostProcedureEnumAliasesAcceptMatchingDeclarationIdentity(t *testing.T)
 	if err != nil {
 		t.Fatalf("same Enum declaration aliases were rejected: %v", err)
 	}
-	if first.reads != 1 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
-		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want canonical read only", first.reads, first.writes, second.reads, second.writes)
+	// The canonical wrapper owns the only stage for the shared identity, so it
+	// performs the single read and single write of `first = first`; the alias
+	// wrapper is never consulted. This matches the equivalent scalar case in
+	// TestHostProcedureScalarAliasesRequireMatchingDeclarations.
+	if first.reads != 1 || first.writes != 1 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want canonical 1/1 and alias 0/0", first.reads, first.writes, second.reads, second.writes)
 	}
 }
 
@@ -2791,11 +2795,11 @@ func TestHostProcedureScalarCASPanicPreservesEarlierArrayCompensation(t *testing
 	if array.compareCalls != 2 || array.version != "v1-next-next" {
 		t.Fatalf("array CAS/version = %d/%q, want commit and compensation", array.compareCalls, array.version)
 	}
-	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("array metadata after compensation = %#v, want original bounds", array.metadata.Bounds)
 	}
 	bounds, boundsErr := array.value.ArrayBounds()
-	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: -1, Upper: 1}}) {
 		t.Fatalf("array bounds after compensation = %#v, %v", bounds, boundsErr)
 	}
 	if scalar.compareCalls != 1 || scalar.writes != 1 {

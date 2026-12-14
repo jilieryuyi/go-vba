@@ -1,10 +1,11 @@
 package interpreter
 
 import (
-	"errors"
-	"testing"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/runtime"
+"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/runtime"
+"github.com/jilieryuyi/go-vba/internal/ast"
 )
 
 func TestByRefBorrowerKeepsOwnerEnvironmentAlive(t *testing.T) {

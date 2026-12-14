@@ -42,8 +42,8 @@ func assertParenthesizedSetterCallerState(t *testing.T, ctx *EvaluationContext) 
 		}
 	}
 	assertErrMetadata(t, ctx, 9, "temporary indexed setter failure", "indexed.setter.deepest")
-	assertProcedureFrameRestored(t, ctx)
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller Resume Next handler state leaked after indexed setter unwind")
 	}
 }

@@ -54,14 +54,13 @@ func TestGoSubRepeatedResumeReentryPreservesErrErlAndReturnsOnce(t *testing.T) {
 		t.Fatalf("retry numbered GoSub statement after handler re-entry: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"divisor": 2,
-		"quotient": 5,
-		"handlerCount": 2,
-		"observedErl": 100,
+		"divisor":       2,
+		"handlerCount":  2,
+		"observedErl":   100,
 		"observedNumber": 11,
-		"workerTail": 1,
-		"afterGoSub": 1,
-		"completed": 1,
+		"workerTail":    1,
+		"afterGoSub":    1,
+		"completed":     1,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
@@ -71,7 +70,15 @@ func TestGoSubRepeatedResumeReentryPreservesErrErlAndReturnsOnce(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	// VBA "/" always yields Double, so the quotient needs its own assertion.
+	quotient, err := ctx.Resolve("quotient")
+	if err != nil {
+		t.Fatalf("resolve quotient: %v", err)
+	}
+	if got, valueErr := quotient.Float64(); valueErr != nil || got != 5 {
+		t.Errorf("quotient = %v, %v; want 5", quotient, valueErr)
+	}
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after successful second retry")
 	}
 	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {

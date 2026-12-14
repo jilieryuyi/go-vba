@@ -17,7 +17,7 @@ func TestThreeLevelMixedByValByRefVariantObjectForwardingKeepsSlotBoundaries(t *
 	objectClass := &ast.Module{
 		Name: className,
 		Kind: ast.ClassModule,
-		Declarations: []*ast.Declaration{
+		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{
 				Access: ast.PublicAccess,
 				Variables: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
@@ -34,7 +34,7 @@ func TestThreeLevelMixedByValByRefVariantObjectForwardingKeepsSlotBoundaries(t *
 	helpers := &ast.Module{
 		Name: "ThreeLevelVariantForwardingHelpers",
 		Kind: ast.StandardModule,
-		Declarations: []*ast.Declaration{
+		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "InnerClearVariantByVal",

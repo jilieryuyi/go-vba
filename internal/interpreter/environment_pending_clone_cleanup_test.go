@@ -137,23 +137,30 @@ func TestEvaluationContextOwnsFailedCloneCleanupUntilClose(t *testing.T) {
 	}
 }
 
-type getOwnedPartialCloneSource struct {
+// getOwnedPartialCloneObject is the reference retained by Declare for the
+// GetOwned fixture. Declare stores the object returned by the clone hook, so
+// this type stays clonable and releasable itself: the later GetOwned snapshot
+// must reach the same state counter and fail on its second attempt.
+type getOwnedPartialCloneObject struct {
 	state *partialCloneCleanupState
 }
 
-func (o *getOwnedPartialCloneSource) CloneAutomationObjectReference() (runtime.Object, error) {
+func (o *getOwnedPartialCloneObject) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.cloneAttempts++
-	partial := &partialCloneCleanupObject{state: o.state}
 	if o.state.cloneAttempts == 2 {
-		return partial, errPartialCloneForEnvironment
+		return &partialCloneCleanupObject{state: o.state}, errPartialCloneForEnvironment
 	}
-	return partial, nil
+	return &getOwnedPartialCloneObject{state: o.state}, nil
+}
+
+func (o *getOwnedPartialCloneObject) Close() error {
+	return (&partialCloneCleanupObject{state: o.state}).Close()
 }
 
 func TestEnvironmentGetOwnedRetainsFailedPartialCloneCleanup(t *testing.T) {
 	env := NewEnvironment()
 	state := &partialCloneCleanupState{}
-	if err := env.Declare("item", runtime.ObjectValue(&getOwnedPartialCloneSource{state: state}), false); err != nil {
+	if err := env.Declare("item", runtime.ObjectValue(&getOwnedPartialCloneObject{state: state}), false); err != nil {
 		t.Fatalf("Declare: %v", err)
 	}
 	_, err := env.GetOwned("item")
@@ -256,7 +263,10 @@ func TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries(t *te
 		t.Fatalf("final state: releases=%d closed=%v dependencies=%d, want 3/true/0",
 			state.attempts, ctx.closed, ctx.cleanupDependencies.Pending())
 	}
-	if ctx.modules["clone-owner"].variables != nil {
+	// A successful Close detaches the module registry, so the module entry may
+	// already be gone; only an entry that survived must have released its
+	// Environment.
+	if module := ctx.modules["clone-owner"]; module != nil && module.variables != nil {
 		t.Fatal("successfully closed module Environment remains attached to the module registry")
 	}
 }
@@ -864,7 +874,14 @@ type blockingEnvironmentCloneCleanupObject struct {
 
 func (object *blockingEnvironmentCloneCleanupObject) Close() error {
 	object.state.attempts++
+	// The first attempt is the rollback performed by the initial clone, which
+	// runs on the test goroutine before the channels can be observed. Only the
+	// Environment.Close retry blocks, so the test can transfer a second
+	// cleanup batch while this Release callback is still in flight.
 	if object.state.attempts == 1 {
+		return errPartialCloneRelease
+	}
+	if object.state.attempts == 2 {
 		close(object.state.started)
 		<-object.state.release
 		return errPartialCloneRelease
@@ -939,15 +956,16 @@ func TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches
 	if queueCount != 2 || !firstStillTracked || !secondStillTracked {
 		t.Fatalf("merged retry queue count=%d first=%v second=%v, want both handles retained", queueCount, firstStillTracked, secondStillTracked)
 	}
-	if firstState.attempts != 1 || secondState.attempts != 1 {
-		t.Fatalf("first-pass Release attempts=%d/%d, want 1/1", firstState.attempts, secondState.attempts)
+	if firstState.attempts != 2 || secondState.attempts != 1 {
+		t.Fatalf("first-pass Release attempts=%d/%d, want 2/1 (rollback plus one blocked retry, then untried handoff)",
+			firstState.attempts, secondState.attempts)
 	}
 
 	if err := env.Close(); err != nil {
 		t.Fatalf("second Close: %v", err)
 	}
-	if firstState.attempts != 2 || secondState.attempts != 2 {
-		t.Fatalf("final Release attempts=%d/%d, want 2/2", firstState.attempts, secondState.attempts)
+	if firstState.attempts != 3 || secondState.attempts != 2 {
+		t.Fatalf("final Release attempts=%d/%d, want 3/2", firstState.attempts, secondState.attempts)
 	}
 	if got := env.pendingCloneCleanupCount(); got != 0 {
 		t.Fatalf("pending cleanup count after retry = %d, want 0", got)

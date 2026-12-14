@@ -14,6 +14,10 @@ type HostArgumentTransactionMutationBatchRecoveryCoordinator struct {
 	manifestStore HostArgumentTransactionMutationBatchManifestStore
 	receiptStore HostArgumentTransactionMutationReceiptStore
 	adapter HostArgumentTransactionMutationAdapter
+	// fencedAdapter is set instead of adapter by the lease-backed constructor.
+	// A lease-backed Host boundary deliberately exposes no unfenced entry
+	// point, so it cannot satisfy HostArgumentTransactionMutationAdapter.
+	fencedAdapter HostArgumentTransactionLeaseFencedMutationAdapter
 	leaseStore HostArgumentTransactionMutationBatchRecoveryLeaseStore
 }
 
@@ -38,11 +42,12 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	registry HostArgumentTransactionOperationRegistry,
 	manifestStore HostArgumentTransactionMutationBatchManifestStore,
 	receiptStore HostArgumentTransactionMutationReceiptStore,
-	adapter HostArgumentTransactionMutationAdapter,
+	adapter HostArgumentTransactionLeaseFencedMutationAdapter,
 	leaseStore HostArgumentTransactionMutationBatchRecoveryLeaseStore,
 ) (*HostArgumentTransactionMutationBatchRecoveryCoordinator, error) {
-	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
-	if err != nil { return nil, err }
+	if isNilInterface(registry) || isNilInterface(manifestStore) || isNilInterface(receiptStore) || isNilInterface(adapter) {
+		return nil, fmt.Errorf("%w: registry, manifest store, receipt store, and adapter are required", ErrInvalidHostArgumentTransaction)
+	}
 	if isNilInterface(leaseStore) { return nil, fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction) }
 	if _, ok := leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark); !ok {
 		return nil, fmt.Errorf("%w: lease store must expose a durable operation fencing epoch high-water mark", ErrInvalidHostArgumentTransaction)
@@ -53,11 +58,10 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	if _, ok := registry.(HostArgumentTransactionFencedOperationRegistry); !ok {
 		return nil, fmt.Errorf("%w: lease-backed recovery requires an operation registry with atomic fencing-epoch transitions", ErrInvalidHostArgumentTransaction)
 	}
-	if _, ok := adapter.(HostArgumentTransactionLeaseFencedMutationAdapter); !ok {
-		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host adapter that atomically enforces lease token and fencing epoch", ErrInvalidHostArgumentTransaction)
-	}
-	coordinator.leaseStore = leaseStore
-	return coordinator, nil
+	return &HostArgumentTransactionMutationBatchRecoveryCoordinator{
+		registry: registry, manifestStore: manifestStore, receiptStore: receiptStore,
+		fencedAdapter: adapter, leaseStore: leaseStore,
+	}, nil
 }
 
 func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) acquireRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
@@ -104,7 +108,17 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 		if _, err := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, fence.FencingEpoch); err != nil {
 			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
 		}
-		fenced := c.adapter.(HostArgumentTransactionLeaseFencedMutationAdapter)
+		fenced := c.fencedAdapter
+		if isNilInterface(fenced) {
+			var ok bool
+			fenced, ok = c.adapter.(HostArgumentTransactionLeaseFencedMutationAdapter)
+			if !ok {
+				return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(
+					fmt.Errorf("%w: lease-backed recovery requires a lease-fenced Host mutation adapter", ErrInvalidHostArgumentTransaction),
+					lease.Release(),
+				)
+			}
+		}
 		copy := *c
 		copy.adapter = hostArgumentTransactionFencedMutationAdapter{adapter: fenced, fence: fence}
 		copy.receiptStore = hostArgumentTransactionEpochGuardedReceiptStore{store: c.receiptStore, highWater: highWater, leaseValidator: validator, token: fence.OwnershipToken, epoch: fence.FencingEpoch}
@@ -120,7 +134,7 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recoverPrepare
 	request HostArgumentTransactionOperationRequest,
 	mutations []HostArgumentTransactionMutation,
 ) ([]HostArgumentTransactionMutationReceipt, HostArgumentTransactionMutationBatchAudit, error) {
-	if c == nil || isNilInterface(c.registry) || isNilInterface(c.manifestStore) || isNilInterface(c.receiptStore) || isNilInterface(c.adapter) {
+	if c == nil || isNilInterface(c.registry) || isNilInterface(c.manifestStore) || isNilInterface(c.receiptStore) || (isNilInterface(c.adapter) && isNilInterface(c.fencedAdapter)) {
 		return nil, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction)
 	}
 	if ctx == nil {

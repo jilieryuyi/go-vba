@@ -228,13 +228,13 @@ func TestMapErrorNestedJoinKeepsPrimaryRuntimeErrorAndAllCleanupCauses(t *testin
 			t.Errorf("mapped cause chain lost %v", cause)
 		}
 	}
-	var gotRollback *HostError
-	if !errors.As(mapped, &gotRollback) || gotRollback.Source != "Office.Transaction.Rollback" {
-		t.Fatalf("rollback HostError not retained: %#v", gotRollback)
+	// errors.As returns only the first *HostError in the chain, so verify each
+	// cleanup failure by identity instead.
+	if !errors.Is(mapped, rollback) {
+		t.Fatal("rollback HostError not retained")
 	}
-	var gotClose *HostError
-	if !errors.As(mapped, &gotClose) || gotClose.Source != "Office.Range.Close" {
-		t.Fatalf("close HostError not retained: %#v", gotClose)
+	if !errors.Is(mapped, closeErr) {
+		t.Fatal("close HostError not retained")
 	}
 
 	// RuntimeError values are copied at the mapping boundary. Mutating the
@@ -280,9 +280,10 @@ func TestMapErrorPrimaryHostErrorWinsOverLaterRuntimeCleanupError(t *testing.T) 
 	if !errors.As(mapped, &gotPrimary) || gotPrimary.Number != 4605 {
 		t.Fatalf("primary HostError not discoverable: %#v", gotPrimary)
 	}
-	var gotCleanup *RuntimeError
-	if !errors.As(mapped, &gotCleanup) || gotCleanup.Number != 91 {
-		t.Fatalf("cleanup RuntimeError not discoverable: %#v", gotCleanup)
+	// errors.As stops at the first *RuntimeError in the chain, so verify the
+	// cleanup failure by identity instead.
+	if !errors.Is(mapped, cleanup) {
+		t.Fatal("cleanup RuntimeError not discoverable")
 	}
 }
 
@@ -324,7 +325,7 @@ func TestMapErrorUnclassifiedPrimaryDiagnosticDoesNotHideTypedRuntimeCleanupErro
 func TestMapErrorRecognizedAutomationHRESULT440RemainsPrimaryOverCleanupHostError(t *testing.T) {
 	operationCause := errors.New("IDispatch operation raised DISP_E_EXCEPTION")
 	cleanupCause := errors.New("cleanup object release failed")
-	operation := NewHRESULTError(int32(0x80020009), operationCause)
+	operation := NewHRESULTError(int32(-2147352567), operationCause)
 	cleanup := NewHostError(91, "cleanup object not set", "Office.Range.Close", "", 0, cleanupCause)
 
 	joined := fmt.Errorf("evaluation teardown: %w", errors.Join(

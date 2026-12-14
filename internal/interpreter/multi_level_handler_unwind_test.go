@@ -91,7 +91,7 @@ func TestMultiLevelHandlerFailuresUnwindToOutermostHandler(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	if ctx.resumeState.handlerActive || ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler activation leaked after outer Resume Next")
 	}
 	if ctx.errState.number != 733 || ctx.errState.source != "middle.handler" ||

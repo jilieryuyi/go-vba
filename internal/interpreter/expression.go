@@ -19,6 +19,21 @@ var (
 	ErrUnsupportedCompare    = errors.New("Option Compare Database requires a host collation provider")
 )
 
+// readObjectMember reads a member of an opaque object on behalf of VBA source
+// code. A class instance may be inside its own Class_Terminate callback, where
+// the host-facing reader is intentionally gated by beginInvocation; the
+// instance's own frame therefore takes the termination permit path.
+func readObjectMember(object runtime.Object, name string) (runtime.Variant, error) {
+	if instance, ok := object.(*classInstance); ok {
+		return instance.readSourceMember(name)
+	}
+	reader, ok := object.(runtime.MemberReader)
+	if !ok {
+		return runtime.Variant{}, fmt.Errorf("%w: host object does not expose readable member %s", ErrUnsupportedExpression, name)
+	}
+	return reader.ReadMember(name)
+}
+
 // Resolver supplies values for identifiers. The evaluator never reaches into a
 // project, module, Office object model, or host implementation directly.
 type Resolver func(name string) (runtime.Variant, error)
@@ -157,13 +172,16 @@ func evaluateExpression(
 		if err != nil {
 			return runtime.Variant{}, fmt.Errorf("%w: member receiver %s is not an object", ErrUnsupportedExpression, node.Name)
 		}
-		reader, ok := object.(runtime.MemberReader)
-		if !ok {
-			return runtime.Variant{}, fmt.Errorf("%w: host object does not expose readable member %s", ErrUnsupportedExpression, node.Name)
-		}
-		value, err := reader.ReadMember(node.Name)
+		value, err := readObjectMember(object, node.Name)
 		if err != nil {
 			return runtime.Variant{}, err
+		}
+		// A class Property Get returns an independently owned object-reference
+		// graph that this expression now owns. Detaching it would discard the
+		// ownership metadata and leak every reference it acquired, so only
+		// borrowed reads are cloned to detach them from their storage.
+		if runtime.HasOwnedObjectReferences(value) {
+			return value, nil
 		}
 		return value.Clone(), nil
 	case *ast.BinaryExpression:
@@ -297,6 +315,22 @@ func evaluateLiteral(value token.Token) (runtime.Variant, error) {
 
 func evaluateIntegerLiteral(source string) (runtime.Variant, error) {
 	text := strings.ReplaceAll(source, "_", "")
+	// VBA type-declaration characters: % Integer, & Long, ^ LongLong,
+	// # Double, ! Single, @ Currency. The lexer emits a numeric literal for
+	// every one of them, so the suffix decides the value kind here.
+	if suffix := text[len(text)-1]; len(text) > 1 && (suffix == '#' || suffix == '!' || suffix == '@') {
+		number, err := strconv.ParseFloat(text[:len(text)-1], 64)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("invalid floating literal %q: %w", source, err)
+		}
+		if suffix == '!' {
+			return runtime.Single(float32(number)), nil
+		}
+		if suffix == '@' {
+			return runtime.Currency(int64(number * 10000)), nil
+		}
+		return runtime.Double(number), nil
+	}
 	text = strings.TrimRight(text, "%&^")
 	base := 10
 	digits := text

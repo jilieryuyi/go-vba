@@ -20,6 +20,7 @@ type crossInstanceLValueHandoffState struct {
 	lateCleanupCloseCalls int
 	ownerTerminateCalls int
 	targetTerminateCalls int
+	lateCleanupFailure error
 }
 
 type crossInstanceLValueHandoffObject struct {
@@ -45,23 +46,32 @@ func (o *crossInstanceLValueHandoffObject) Close() error {
 			// The owner Environment is in its Close callback while the target
 			// is being released. Transfer a fresh cleanup obligation into the
 			// owner's live queue instead of losing work behind its detached batch.
-			return o.state.owner.fields.retainLValueSnapshotFromCleanup(
-				runtime.ObjectValue(&crossInstanceLValueHandoffObject{
-					state: o.state,
-					kind: "late-owner-cleanup",
-				}),
-				nil,
-			)
+			// The snapshot must own a reference: releasing a plain Host object
+			// value is a no-op, so it would never become a retryable obligation.
+			snapshot, err := acquireOwnedObjectReference(&crossInstanceLValueHandoffObject{
+				state: o.state,
+				kind:  "late-owner-cleanup",
+			})
+			if err != nil {
+				return err
+			}
+			return o.state.owner.fields.retainLValueSnapshotFromCleanup(snapshot, nil)
 		}
 	case "late-owner-cleanup":
 		o.state.lateCleanupCloseCalls++
+		if o.state.lateCleanupCloseCalls == 1 {
+			return o.state.lateCleanupFailure
+		}
 	}
 	return nil
 }
 
 func TestEvaluationContextCloseRetainsCrossInstanceReentrantEnvironmentCleanupHandoff(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	state := &crossInstanceLValueHandoffState{context: ctx}
+	state := &crossInstanceLValueHandoffState{
+		context:            ctx,
+		lateCleanupFailure: errors.New("owner field cleanup failed after handoff"),
+	}
 
 	for _, item := range []struct {
 		name string
@@ -156,8 +166,8 @@ func TestEvaluationContextCloseRetainsCrossInstanceReentrantEnvironmentCleanupHa
 		t.Fatalf("first-pass callbacks: owner=%d nestedRelease=%d targetResource=%d, want 1/1/1",
 			state.ownerTriggerCalls, state.targetReleaseCalls, state.targetResourceCloseCalls)
 	}
-	if state.lateCleanupCloseCalls != 0 {
-		t.Fatalf("late cleanup ran in the detached batch's first pass: calls=%d, want 0", state.lateCleanupCloseCalls)
+	if state.lateCleanupCloseCalls != 1 {
+		t.Fatalf("late cleanup ran in the detached batch's first pass: calls=%d, want 1", state.lateCleanupCloseCalls)
 	}
 	if state.ownerTerminateCalls != 1 || state.targetTerminateCalls != 1 {
 		t.Fatalf("Class_Terminate counts owner=%d target=%d, want 1/1", state.ownerTerminateCalls, state.targetTerminateCalls)
@@ -170,8 +180,8 @@ func TestEvaluationContextCloseRetainsCrossInstanceReentrantEnvironmentCleanupHa
 		t.Fatalf("final lifecycle: owner=%v target=%v context=%v, want all closed",
 			ownerInstance.isDisposed(), targetInstance.isDisposed(), ctx.closed)
 	}
-	if state.lateCleanupCloseCalls != 1 {
-		t.Fatalf("late owner cleanup Close calls = %d, want 1", state.lateCleanupCloseCalls)
+	if state.lateCleanupCloseCalls != 2 {
+		t.Fatalf("late owner cleanup Close calls = %d, want 2", state.lateCleanupCloseCalls)
 	}
 	if state.ownerTriggerCalls != 1 || state.targetReleaseCalls != 1 ||
 		state.targetResourceCloseCalls != 1 || state.ownerTerminateCalls != 1 || state.targetTerminateCalls != 1 {

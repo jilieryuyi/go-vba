@@ -32,8 +32,11 @@ func (r *disposeRecoveryProbeReference) Write(value runtime.Variant) error {
 func TestClassDisposeWaitsForPendingHostByRefRecovery(t *testing.T) {
 	writeFailure := errors.New("Host destination temporarily unavailable")
 	reference := &disposeRecoveryProbeReference{
+		// The fixture task is already marked Failed with a write error, so the
+		// attempt that produced it has been consumed.
+		attempts: 1,
 		failOnce: writeFailure,
-		value: runtime.Long(99),
+		value:    runtime.Long(99),
 	}
 	fields := NewEnvironment()
 	if err := fields.Declare("sentinel", runtime.Long(42), false); err != nil {
@@ -81,7 +84,7 @@ func TestClassDisposeWaitsForPendingHostByRefRecovery(t *testing.T) {
 		t.Fatalf("final disposal state: disposed=%v fieldsNil=%v, want true/true", instance.disposed, instance.fields == nil)
 	}
 	if reference.attempts != 2 {
-		t.Fatalf("Host restore attempts = %d, want 2 (one failed, one successful)", reference.attempts)
+		t.Fatalf("Host restore attempts = %d, want 2 (the failed attempt that created the task, plus one successful retry)", reference.attempts)
 	}
 }
 

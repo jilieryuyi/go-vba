@@ -102,6 +102,53 @@ func (c *EvaluationContext) evaluateArrayBounds(dimensions []*ast.ArrayBound) ([
 	return bounds, nil
 }
 
+// closeTransactionSnapshot releases a transaction-scoped array snapshot. A
+// failed Release must stay discoverable: the snapshot still owns the
+// references whose COM Release callback failed, so the obligation is handed to
+// the EvaluationContext for a later Close retry. Dropping it would leave the
+// reference count permanently unbalanced while the statement reports a
+// transient error.
+// releaseAssignmentTemporary releases an assignment right-hand-side temporary
+// graph. Destinations retain their own copy, so the statement owns exactly one
+// release of this graph regardless of whether the destination accepted it.
+func (c *EvaluationContext) releaseAssignmentTemporary(value runtime.Variant) error {
+	err := closeOwnedObjectReferencesSafely(value)
+	if err == nil {
+		return nil
+	}
+	c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(value))
+	return fmt.Errorf("release assignment value temporary (retained for Close retry): %w", err)
+}
+
+func (c *EvaluationContext) closeTransactionSnapshot(value runtime.Variant, operation string) error {
+	err := closeOwnedObjectReferencesSafely(value)
+	if err == nil {
+		return nil
+	}
+	c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(value))
+	return fmt.Errorf("%s: release array transaction snapshot (retained for Close retry): %w", operation, err)
+}
+
+// releaseBoundArgumentValues releases the object graph held by ByVal argument
+// bindings that evaluated a fresh temporary. The callee activation declares its
+// own clone of every such value, so the binder owns exactly one release of the
+// evaluated graph. ByRef aliases are skipped: they borrow caller storage and
+// hold no acquisition of their own.
+func (c *EvaluationContext) releaseBoundArgumentValues(arguments []procedureArgument) error {
+	var result error
+	for i := range arguments {
+		argument := &arguments[i]
+		if argument.cell != nil || !runtime.HasOwnedObjectReferences(argument.value) {
+			continue
+		}
+		if err := c.closeTransactionSnapshot(argument.value, "release bound argument value"); err != nil {
+			result = errors.Join(result, err)
+		}
+		argument.value = runtime.Variant{}
+	}
+	return result
+}
+
 func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultErr error) {
 	if statement == nil || len(statement.Targets) == 0 {
 		return ErrUnsupportedStatement
@@ -119,7 +166,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 	plans := make([]targetPlan, 0, len(statement.Targets))
 	defer func() {
 		for _, plan := range plans {
-			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(plan.current))
+			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(plan.current, "ReDim "+plan.name))
 		}
 	}()
 	seenCells := make(map[any]struct{}, len(statement.Targets))
@@ -152,7 +199,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 		if cell.arrayFixed {
 			return fmt.Errorf("%w: ReDim cannot resize fixed array %s", ErrInvalidAssignment, targetName)
 		}
-		current, err := cell.currentValue()
+		current, err := cell.currentOwnedValue()
 		if err != nil {
 			return err
 		}
@@ -190,7 +237,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 	pending := make([]pendingResize, 0, len(plans))
 	defer func() {
 		for _, item := range pending {
-			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(item.resized))
+			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(item.resized, "ReDim "+item.name))
 		}
 	}()
 	for _, plan := range plans {
@@ -205,24 +252,24 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 
 		// Run declaration/type normalization against an isolated copy now,
 		// so an assignment error is found before the commit phase.
-		staged := *plan.cell
+		staged := plan.cell.stagedCopy()
 		staged.readValue = nil
 		staged.writeValue = nil
 		staged.value = plan.current.Clone()
 		if assignErr := staged.assignValue(resized, ast.LetAssignment); assignErr != nil {
 			cleanupErr := errors.Join(
-				runtime.CloseOwnedObjectReferences(resized),
-				runtime.CloseOwnedObjectReferences(staged.value),
+				c.closeTransactionSnapshot(resized, "ReDim "+plan.name),
+				c.closeTransactionSnapshot(staged.value, "ReDim "+plan.name),
 			)
 			return fmt.Errorf("ReDim %s: %w", plan.name, errors.Join(assignErr, cleanupErr))
 		}
 		pendingValue := staged.value.Clone()
 		cleanupErr := errors.Join(
-			runtime.CloseOwnedObjectReferences(resized),
-			runtime.CloseOwnedObjectReferences(staged.value),
+			c.closeTransactionSnapshot(resized, "ReDim "+plan.name),
+			c.closeTransactionSnapshot(staged.value, "ReDim "+plan.name),
 		)
 		if cleanupErr != nil {
-			cleanupErr = errors.Join(cleanupErr, runtime.CloseOwnedObjectReferences(pendingValue))
+			cleanupErr = errors.Join(cleanupErr, c.closeTransactionSnapshot(pendingValue, "ReDim "+plan.name))
 			return fmt.Errorf("ReDim %s: release staged array references: %w", plan.name, cleanupErr)
 		}
 		pending = append(pending, pendingResize{
@@ -282,7 +329,7 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 	plans := make([]erasePlan, 0, len(targets))
 	defer func() {
 		for _, plan := range plans {
-			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(plan.previous))
+			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(plan.previous, "Erase "+plan.name))
 		}
 	}()
 	seenCells := make(map[any]struct{}, len(targets))
@@ -308,7 +355,7 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			return fmt.Errorf("%w: duplicate Erase target %s", ErrInvalidAssignment, name)
 		}
 		seenCells[identity] = struct{}{}
-		current, err := cell.currentValue()
+		current, err := cell.currentOwnedValue()
 		if err != nil {
 			return err
 		}
@@ -329,7 +376,7 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 	pending := make([]pendingErase, 0, len(plans))
 	defer func() {
 		for _, item := range pending {
-			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(item.cleared))
+			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(item.cleared, "Erase "+item.name))
 		}
 	}()
 	for _, plan := range plans {
@@ -337,24 +384,24 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 		if err != nil {
 			return fmt.Errorf("Erase %s: %w", plan.name, err)
 		}
-		staged := *plan.cell
+		staged := plan.cell.stagedCopy()
 		staged.readValue = nil
 		staged.writeValue = nil
 		staged.value = plan.previous.Clone()
 		if err := staged.assignValue(cleared, ast.LetAssignment); err != nil {
 			cleanupErr := errors.Join(
-				runtime.CloseOwnedObjectReferences(cleared),
-				runtime.CloseOwnedObjectReferences(staged.value),
+				c.closeTransactionSnapshot(cleared, "Erase "+plan.name),
+				c.closeTransactionSnapshot(staged.value, "Erase "+plan.name),
 			)
 			return fmt.Errorf("Erase %s: %w", plan.name, errors.Join(err, cleanupErr))
 		}
 		pendingValue := staged.value.Clone()
 		cleanupErr := errors.Join(
-			runtime.CloseOwnedObjectReferences(cleared),
-			runtime.CloseOwnedObjectReferences(staged.value),
+			c.closeTransactionSnapshot(cleared, "Erase "+plan.name),
+			c.closeTransactionSnapshot(staged.value, "Erase "+plan.name),
 		)
 		if cleanupErr != nil {
-			cleanupErr = errors.Join(cleanupErr, runtime.CloseOwnedObjectReferences(pendingValue))
+			cleanupErr = errors.Join(cleanupErr, c.closeTransactionSnapshot(pendingValue, "Erase "+plan.name))
 			return fmt.Errorf("Erase %s: release staged array references: %w", plan.name, cleanupErr)
 		}
 		pending = append(pending, pendingErase{

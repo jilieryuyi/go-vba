@@ -101,8 +101,8 @@ func (p *Parser) parseStatement() ast.Statement {
 				end = p.advance().Span.End
 			}
 			return &ast.LabelStatement{
-				NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: end}},
-				Name: t.Lexeme,
+				NodeBase:    ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: end}},
+				Name:        t.Lexeme,
 				NumericLine: t.Kind == token.IntegerLiteral,
 			}
 		}
@@ -746,9 +746,10 @@ func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message s
 				}
 				break
 			}
+			// Counters after the first one close enclosing loops, so they must
+			// not extend the span of the loop that owns this clause.
 			nextCounter := p.advance()
 			p.pendingNext = append(p.pendingNext, nextCounter)
-			end = nextCounter.Span.End
 		}
 	}
 	if actual.Kind == token.Identifier && !strings.EqualFold(actual.Lexeme, variable.Lexeme) {
@@ -923,8 +924,6 @@ func lastStatementEnd(fallback source.Position, body []ast.Statement) source.Pos
 	return body[len(body)-1].GetSpan().End
 }
 
-
-
 func (p *Parser) parseRSetStatement() ast.Statement {
 	start := p.advance()
 	target := p.parsePrefix()
@@ -945,8 +944,8 @@ func (p *Parser) parseRSetStatement() ast.Statement {
 	}
 	return &ast.RSetStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}},
-		Target: target,
-		Value: value,
+		Target:   target,
+		Value:    value,
 	}
 }
 
@@ -970,8 +969,8 @@ func (p *Parser) parseLSetStatement() ast.Statement {
 	}
 	return &ast.LSetStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: value.GetSpan().End}},
-		Target: target,
-		Value: value,
+		Target:   target,
+		Value:    value,
 	}
 }
 
@@ -1114,7 +1113,7 @@ func (p *Parser) parseGoSubStatement() ast.Statement {
 	p.advance()
 	return &ast.GoSubStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: label.Span.End}},
-		Label: label.Lexeme,
+		Label:    label.Lexeme,
 	}
 }
 
@@ -1163,6 +1162,64 @@ func (p *Parser) parseExitStatement() ast.Statement {
 	}
 }
 
+// parseReDimTargetExpression parses the storage location named by a ReDim or
+// Erase target. Erase names one array entirely, so every index group belongs to
+// the target. A ReDim target is followed by its own bounds group, so a
+// parenthesized group is only part of the target when it is an index into a
+// member or is itself followed by another group.
+func (p *Parser) parseReDimTargetExpression(name token.Token, erase bool) ast.Expression {
+	var target ast.Expression = &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: name.Span}, Name: name.Lexeme}
+	for {
+		switch p.peek().Kind {
+		case token.Dot:
+			p.advance()
+			member := p.peek()
+			if member.Kind != token.Identifier && member.Kind != token.Keyword {
+				p.errorAt(member, diagPAR006, "expected member name after dot in ReDim target")
+				return nil
+			}
+			p.advance()
+			target = &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: member.Span.End}}, Receiver: target, Name: member.Lexeme}
+		case token.LeftParen:
+			// records(0).Items keeps the group with the target because a member
+			// follows it, and obj.Item(0)(0 To 2) keeps it because a second
+			// group follows. Any other trailing group is the ReDim bounds and
+			// must stay with the statement.
+			if !erase && !p.parenthesizedGroupLeadsToIndexOrMember() {
+				return target
+			}
+			target = p.parseCallOrIndex(target)
+		default:
+			return target
+		}
+	}
+}
+
+// parenthesizedGroupLeadsToIndexOrMember reports whether the balanced
+// parenthesis at the cursor is followed by a member access dot or another
+// parenthesis group.
+func (p *Parser) parenthesizedGroupLeadsToIndexOrMember() bool {
+	depth := 0
+	for i := p.current; i < len(p.tokens); i++ {
+		switch p.tokens[i].Kind {
+		case token.LeftParen:
+			depth++
+		case token.RightParen:
+			depth--
+			if depth == 0 {
+				if i+1 >= len(p.tokens) {
+					return false
+				}
+				next := p.tokens[i+1].Kind
+				return next == token.Dot || next == token.LeftParen
+			}
+		case token.Newline, token.EOF:
+			return false
+		}
+	}
+	return false
+}
+
 func (p *Parser) parseReDimStatement() ast.Statement {
 	start := p.advance()
 	preserve := p.matchKeyword("preserve")
@@ -1174,16 +1231,9 @@ func (p *Parser) parseReDimStatement() ast.Statement {
 			return nil
 		}
 		p.advance()
-		var target ast.Expression = &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: name.Span}, Name: name.Lexeme}
-		for p.peek().Kind == token.Dot {
-			p.advance()
-			member := p.peek()
-			if member.Kind != token.Identifier && member.Kind != token.Keyword {
-				p.errorAt(member, diagPAR006, "expected member name after dot in ReDim target")
-				return nil
-			}
-			p.advance()
-			target = &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: member.Span.End}}, Receiver: target, Name: member.Lexeme}
+		target := p.parseReDimTargetExpression(name, false)
+		if target == nil {
+			return nil
 		}
 		if p.peek().Kind != token.LeftParen {
 			p.errorAt(p.peek(), diagPAR155, "expected array bounds after ReDim variable")
@@ -1222,16 +1272,9 @@ func (p *Parser) parseEraseStatement() ast.Statement {
 			return nil
 		}
 		p.advance()
-		var target ast.Expression = &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: name.Span}, Name: name.Lexeme}
-		for p.peek().Kind == token.Dot {
-			p.advance()
-			member := p.peek()
-			if member.Kind != token.Identifier && member.Kind != token.Keyword {
-				p.errorAt(member, diagPAR006, "expected member name after dot in Erase target")
-				return nil
-			}
-			p.advance()
-			target = &ast.MemberExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: member.Span.End}}, Receiver: target, Name: member.Lexeme}
+		target := p.parseReDimTargetExpression(name, true)
+		if target == nil {
+			return nil
 		}
 		names = append(names, name.Lexeme)
 		targets = append(targets, target)
@@ -1263,7 +1306,7 @@ func (p *Parser) parseRandomizeStatement() ast.Statement {
 	}
 	return &ast.RandomizeStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
-		Seed: seed,
+		Seed:     seed,
 	}
 }
 
@@ -1401,8 +1444,16 @@ func (p *Parser) parseUnparenthesizedCall(target ast.Expression) ast.Statement {
 	arguments := make([]*ast.Argument, 0, 2)
 	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.Comment {
 		if p.peek().Kind == token.Comma {
-			p.errorAt(p.peek(), diagPAR151, "omitted arguments in unparenthesized calls are not supported")
-			return nil
+			// An omitted positional argument keeps the same MissingExpression
+			// placeholder the parenthesized form uses, so binding sees an
+			// explicit omission rather than a shifted argument list.
+			missing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+			arguments = append(arguments, &ast.Argument{NodeBase: ast.NodeBase{Span: missing.Span}, Value: missing})
+			p.advance()
+			if p.peek().Kind == token.EOF || p.peek().Kind == token.Newline || p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
+				break
+			}
+			continue
 		}
 		start := p.peek().Span.Start
 		name := ""
@@ -1410,6 +1461,18 @@ func (p *Parser) parseUnparenthesizedCall(target ast.Expression) ast.Statement {
 			name = p.advance().Lexeme
 			p.advance()
 			p.advance()
+		}
+		if name != "" && p.terminatesUnparenthesizedArgument() {
+			// "Foo arg:=" omits a named argument; keep the explicit Missing
+			// placeholder so binding sees the omission instead of a syntax
+			// error.
+			missing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+			arguments = append(arguments, &ast.Argument{NodeBase: ast.NodeBase{Span: source.Span{Start: start, End: missing.Span.End}}, Name: name, Value: missing})
+			if p.peek().Kind != token.Comma {
+				break
+			}
+			p.advance()
+			continue
 		}
 		value := p.parse(0)
 		if value == nil {
@@ -1434,6 +1497,16 @@ func (p *Parser) parseUnparenthesizedCall(target ast.Expression) ast.Statement {
 	return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: call.GetSpan()}, Expression: call}
 }
 
+// terminatesUnparenthesizedArgument reports whether the token stream ends the
+// current unparenthesized argument list.
+func (p *Parser) terminatesUnparenthesizedArgument() bool {
+	switch p.peek().Kind {
+	case token.EOF, token.Newline, token.Colon, token.Comment:
+		return true
+	}
+	return false
+}
+
 func (p *Parser) startsArgumentExpression(t token.Token) bool {
 	switch t.Kind {
 	case token.Identifier, token.IntegerLiteral, token.FloatingLiteral, token.StringLiteral, token.DateLiteral, token.LeftParen, token.Dot:
@@ -1446,7 +1519,6 @@ func (p *Parser) startsArgumentExpression(t token.Token) bool {
 	}
 	return false
 }
-
 
 // parseLockUnlockFileStatement parses Lock/Unlock [#] file-number
 // [, [start] To end | record]. An omitted start before To means position 1.
@@ -1498,7 +1570,6 @@ func (p *Parser) parseLockUnlockFileStatement(lock bool) ast.Statement {
 	return &ast.UnlockFileStatement{NodeBase: ast.NodeBase{Span: span}, FileNumber: fileNumber, Range: recordRange}
 }
 
-
 // parseRenameFileStatement parses VBA's Name old-path As new-path statement.
 func (p *Parser) parseRenameFileStatement() ast.Statement {
 	start := p.advance()
@@ -1518,8 +1589,8 @@ func (p *Parser) parseRenameFileStatement() ast.Statement {
 	}
 	return &ast.RenameFileStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: newPath.GetSpan().End}},
-		OldPath: oldPath,
-		NewPath: newPath,
+		OldPath:  oldPath,
+		NewPath:  newPath,
 	}
 }
 
@@ -1532,7 +1603,6 @@ func (p *Parser) parseErrorStatement() ast.Statement {
 	}
 	return &ast.ErrorStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: number.GetSpan().End}},
-		Number: number,
+		Number:   number,
 	}
 }
-

@@ -337,17 +337,24 @@ func TestMalformedNextRecoveryWithColonAndTrailingComment(t *testing.T) {
 		source string
 	}{
 		{
-			name: "colon after recovered counters",
+			name:   "colon after recovered counters",
 			source: "For i = 1 To 2\nFor j = 1 To 3\nNext j,,i: after = True",
 		},
 		{
-			name: "trailing comment after recovered counters",
+			name:   "trailing comment after recovered counters",
 			source: "For i = 1 To 2\nFor j = 1 To 3\nNext j,,i ' trailing comment\nafter = True",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stmts := parseStatements(t, tt.source)
+			// The omitted counter between the two commas is malformed VBA, so a
+			// PAR123 diagnostic is expected; recovery must still close both loops
+			// and leave the following statement reachable.
+			tokens, lexDiagnostics := lexer.New(tt.source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			stmts, diagnostics := New(tokens).ParseStatements()
 			if len(stmts) != 2 {
 				t.Fatalf("got %d top-level statements, want loop and following assignment: %#v", len(stmts), stmts)
 			}
@@ -362,13 +369,25 @@ func TestMalformedNextRecoveryWithColonAndTrailingComment(t *testing.T) {
 			if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
 				t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
 			}
+			count := 0
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == "PAR123" {
+					count++
+				}
+			}
+			if count != 1 {
+				t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
+			}
 		})
 	}
 }
 
 func TestMalformedNextCounterRecoveryAcrossForEachAndForNesting(t *testing.T) {
-	source := "For Each item In items\nFor index = 1 To 2\nvalue = item\nNext index,,item\nafter = True"
-	stmts := parseStatements(t, source)
+	tokens, lexDiagnostics := lexer.New("For Each item In items\nFor index = 1 To 2\nvalue = item\nNext index,,item\nafter = True").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	stmts, diagnostics := New(tokens).ParseStatements()
 	if len(stmts) != 2 {
 		t.Fatalf("got %d top-level statements, want For Each and following assignment: %#v", len(stmts), stmts)
 	}
@@ -382,6 +401,15 @@ func TestMalformedNextCounterRecoveryAcrossForEachAndForNesting(t *testing.T) {
 	}
 	if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
 		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
+	}
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
 	}
 }
 

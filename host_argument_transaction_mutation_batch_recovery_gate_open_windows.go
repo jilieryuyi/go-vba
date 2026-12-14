@@ -102,7 +102,7 @@ func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name strin
 		0,
 		fileAttributeNormal,
 		transactionStoreShareRead|transactionStoreShareWrite,
-		disposition,
+		uintptr(disposition),
 		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
 		0,
 		0,

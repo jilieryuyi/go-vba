@@ -51,9 +51,9 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("govba: Windows recovery lease marker is not regular")
 	}
-	data, err := io.ReadAll(io.LimitReader(file, 64*1024+1))
-	if err != nil {
-		return nil, err
+	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
+	if readErr != nil {
+		return nil, readErr
 	}
 	if len(data) > 64*1024 {
 		return nil, fmt.Errorf("govba: recovery lease marker exceeds size limit")

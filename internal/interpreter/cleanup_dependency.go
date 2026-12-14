@@ -106,6 +106,18 @@ func (t *CleanupDependencyToken) ID() uint64 {
 	return t.id
 }
 
+// markExhaustedForTest simulates an exhausted identifier space while keeping
+// the sticky flag consistent with the watermark that Validate checks.
+func (r *CleanupDependencyRegistry) markExhaustedForTest() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.nextID = ^uint64(0)
+	r.exhausted = true
+}
+
 // Owner returns the current owner. An empty string is returned after completion.
 func (t *CleanupDependencyToken) Owner() string {
 	if t == nil || t.registry == nil {

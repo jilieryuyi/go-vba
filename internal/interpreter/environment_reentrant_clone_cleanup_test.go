@@ -47,14 +47,22 @@ func pendingCloneCleanupForTest(t *testing.T, lease runtime.ObjectReferenceLease
 	return err
 }
 
+func pendingCloneCleanupHandleForTest(t *testing.T, lease runtime.ObjectReferenceLease) *runtime.PendingObjectReferenceCleanup {
+	t.Helper()
+	err := pendingCloneCleanupForTest(t, lease)
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) || pending == nil {
+		t.Fatalf("CloneOwnedObjectReferences error = %v, want pending cleanup handle", err)
+	}
+	return pending
+}
+
 func TestEnvironmentClosePreservesReentrantPendingCloneCleanup(t *testing.T) {
 	env := NewEnvironment()
 	var events []string
 	outerCalls := 0
 	nestedCalls := 0
 	nestedRegistered := false
-
-	var nestedErr error
 	outerLease := &reentrantCloneCleanupLease{close: func() error {
 		outerCalls++
 		switch outerCalls {
@@ -73,8 +81,7 @@ func TestEnvironmentClosePreservesReentrantPendingCloneCleanup(t *testing.T) {
 					events = append(events, "nested-retry")
 					return nil
 				}}
-				nestedErr = pendingCloneCleanupForTest(t, nestedLease)
-				env.retainPendingCloneCleanup(nestedErr)
+								env.retainPendingCloneCleanup(pendingCloneCleanupForTest(t, nestedLease))
 			}
 			return errors.New("outer retry failure")
 		default:
@@ -178,7 +185,7 @@ func TestEvaluationContextDeduplicatesRepeatedPendingCloneCleanupHandoff(t *test
 		}
 		return nil
 	}}
-	pending := pendingCloneCleanupForTest(t, lease)
+	pending := pendingCloneCleanupHandleForTest(t, lease)
 
 	ctx.retainPendingCloneCleanup(pending)
 	ctx.retainPendingCloneCleanup(pending)
@@ -215,7 +222,7 @@ func TestEnvironmentDeduplicatesRepeatedPendingCloneCleanupHandoff(t *testing.T)
 		}
 		return nil
 	}}
-	pending := pendingCloneCleanupForTest(t, lease)
+	pending := pendingCloneCleanupHandleForTest(t, lease)
 
 	env.retainPendingCloneCleanup(pending)
 	env.retainPendingCloneCleanup(pending)
@@ -240,7 +247,7 @@ func TestVariableDeduplicatesRepeatedPendingCloneCleanupHandoff(t *testing.T) {
 		}
 		return nil
 	}}
-	pending := pendingCloneCleanupForTest(t, lease)
+	pending := pendingCloneCleanupHandleForTest(t, lease)
 
 	err := fmt.Errorf("first handoff: %w", pending)
 	cell.retainPendingCloneCleanup(err)
@@ -266,15 +273,10 @@ func TestEvaluationContextClearsCloneCleanupDedupMarkerWithoutToken(t *testing.T
 		}
 		return nil
 	}}
-	err := pendingCloneCleanupForTest(t, lease)
-	var pending *runtime.PendingObjectReferenceCleanup
-	if !errors.As(err, &pending) || pending == nil {
-		t.Fatalf("pending cleanup handle unavailable: %v", err)
-	}
+	pending := pendingCloneCleanupHandleForTest(t, lease)
 
 	// Simulate a retained handle whose dependency token could not be created.
-	ctx.cloneCleanupTokens[pending] = nil
-	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{cleanup: pending})
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -282,7 +284,7 @@ func TestEvaluationContextClearsCloneCleanupDedupMarkerWithoutToken(t *testing.T
 	if releaseCalls != 2 {
 		t.Fatalf("release calls=%d, want 2", releaseCalls)
 	}
-	if _, retained := ctx.cloneCleanupTokens[pending]; retained {
+	if _, retained := ctx.cloneCleanupRetained[pending]; retained {
 		t.Fatal("successful cleanup left a stale nil-token deduplication marker")
 	}
 	if len(ctx.pendingCloneCleanup) != 0 {
@@ -329,23 +331,15 @@ func TestEvaluationContextRetainsVariableCloneCleanupEnqueuedDuringRetry(t *test
 					}
 					return nil
 				}}
-				nestedErr := pendingCloneCleanupForTest(t, nestedLease)
-				var nestedPending *runtime.PendingObjectReferenceCleanup
-				if !errors.As(nestedErr, &nestedPending) || nestedPending == nil {
-					t.Fatalf("nested pending cleanup handle unavailable: %v", nestedErr)
-				}
-				cell.retainPendingCloneCleanup(nestedErr)
+				cell.retainPendingCloneCleanup(pendingCloneCleanupForTest(t, nestedLease))
 			}
 			return errors.New("outer retry failure")
 		default:
 			return nil
 		}
 	}}
-	outerErr := pendingCloneCleanupForTest(t, outerLease)
-	if !errors.As(outerErr, &outerPending) || outerPending == nil {
-		t.Fatalf("outer pending cleanup handle unavailable: %v", outerErr)
-	}
-	cell.retainPendingCloneCleanup(outerErr)
+	outerPending = pendingCloneCleanupHandleForTest(t, outerLease)
+	cell.retainPendingCloneCleanup(outerPending)
 
 	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
 		t.Fatalf("first context Close = %v, want ErrEnvironmentCleanupPending", err)

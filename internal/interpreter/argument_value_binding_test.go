@@ -129,14 +129,19 @@ func TestBindOptionalProcedureArgumentUsesOwnerModuleAndRestoresCaller(t *testin
 
 func TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("callerOnly", runtime.Long(9)); err != nil {
-		t.Fatal(err)
-	}
 	module := &ast.Module{Name: "OptionalDefaultErrorOwner"}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
 	owner := ctx.modules[normalizeIdentifier(module.Name)]
+	// The caller frame must sit below the owning module for the name to be
+	// genuinely caller-only. Anything declared in the root Environment is
+	// visible from every module, so it could never prove the isolation.
+	callerFrame := NewChildEnvironment(owner.variables)
+	ctx.Variables = callerFrame
+	if err := ctx.DeclareVariable("callerOnly", runtime.Long(9)); err != nil {
+		t.Fatal(err)
+	}
 	callerVariables, callerModule, callerOptions := ctx.Variables, ctx.currentModule, ctx.Options
 
 	_, err := bindOptionalProcedureArgumentInModule(ctx, owner, &ast.Parameter{
@@ -162,8 +167,10 @@ func TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray(t *testin
 		{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
+	// VBA requires every positional argument before the first named one, so the
+	// ByRef target is supplied positionally and the ParamArray tail follows it.
 	supplied := []*ast.Argument{
-		{Name: "target", Value: parseExpressionForContext("counter")},
+		{Value: parseExpressionForContext("counter")},
 		{Value: parseExpressionForContext("3")},
 		{Value: parseExpressionForContext("4")},
 	}

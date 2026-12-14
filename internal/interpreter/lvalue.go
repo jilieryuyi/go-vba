@@ -312,7 +312,7 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 			})
 		},
 	})
-	return bindHostMemberLocationRevision(object, name, namedValuesFromVariants(copied), cell), nil
+	return bindHostMemberLocationRevision(object, "(default member)", namedValuesFromVariants(copied), cell), nil
 }
 
 
@@ -546,7 +546,7 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 				return letWriter.LetDefaultWithNamedArguments(args, assigned)
 			})
 		},
-	}
+	})
 	return bindHostMemberLocationRevision(object, "(default member)", copied, cell), nil
 }
 
@@ -638,11 +638,22 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 			}
 			return array.ArrayAt(copied)
 		},
-		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
 			array, err := base.currentValue()
 			if err != nil {
 				return err
 			}
+			// currentValue yields a borrowed graph, but SetArrayAt AddRefs the
+			// element it publishes. Retain the enclosing array so the staged
+			// element reference held by the discarded snapshot is released even
+			// when a later validation step rejects the assignment.
+			array, err = cloneEnvironmentOwnedObjectReferences(base.ownerEnvironment, array)
+			if err != nil {
+				return err
+			}
+			defer func() {
+				resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(array))
+			}()
 			if err := validateArrayAssignment(kind, value); err != nil {
 				return err
 			}
@@ -887,15 +898,24 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 		if accessor == nil {
 			continue
 		}
-		if len(accessor.Parameters) != len(getter.Parameters)+1 {
+		if len(accessor.Parameters) == 0 {
+			return fmt.Errorf("%w: Property %s accessor %s must declare a value parameter", ErrUnsupportedArgument, name, accessor.Name)
+		}
+		// A getter that declares no index parameters exposes one plain value
+		// slot, so there is no shared index signature to compare against. The
+		// setter may still declare its own (trailing Optional) index parameters.
+		if len(getter.Parameters) > 0 && len(accessor.Parameters) != len(getter.Parameters)+1 {
 			return fmt.Errorf("%w: Property %s accessor %s must declare the same index parameters as its Get plus one value parameter", ErrUnsupportedArgument, name, accessor.Name)
 		}
 		valueParameter := accessor.Parameters[len(accessor.Parameters)-1]
 		if valueParameter == nil {
 			return fmt.Errorf("%w: Property %s accessor %s has a nil value parameter", ErrUnsupportedArgument, name, accessor.Name)
 		}
-		if !indexedPropertyTypeEquivalent(getter.ReturnType, valueParameter.Type) {
+		if !samePropertyValueType(getter.ReturnType, valueParameter.Type) {
 			return fmt.Errorf("%w: Property %s value parameter type in %s does not match its Get return type", ErrUnsupportedArgument, name, accessor.Name)
+		}
+		if len(getter.Parameters) == 0 {
+			continue
 		}
 		for i, getParameter := range getter.Parameters {
 			setParameter := accessor.Parameters[i]
@@ -981,11 +1001,39 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 	if setter != nil && indexCount+1 > len(setter.Parameters) {
 		return nil, true, fmt.Errorf("%w: too many indexes for Property Set %s", ErrUnsupportedArgument, name)
 	}
+	// A class indexed property l-value persists across the callee activation
+	// that borrows it, so its object-valued index snapshots need an owner for
+	// the same reason Host indexed members do. Retain them on the resolving
+	// Environment instead of taking an unowned shallow clone.
+	values := make([]runtime.Variant, len(arguments))
+	for i, argument := range arguments {
+		values[i] = argument.Value
+	}
+	owned, err := context.retainLValueVariantSnapshots(values)
+	if err != nil {
+		return nil, true, err
+	}
 	copied := make([]runtime.NamedArgument, len(arguments))
 	identityArguments := make([]semantic.ExternalArgument, len(arguments))
 	for i, argument := range arguments {
-		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone()}
-		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
+		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i], Reference: argument.Reference}
+		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: owned[i]}
+	}
+	// Host named-argument binding rejects a positional argument after a named
+	// one, so the implicit value slot must be addressed by its own parameter
+	// name whenever any index was supplied by name.
+	valueName := ""
+	if len(arguments) > 0 {
+		for _, argument := range arguments {
+			if argument.Name != "" {
+				if accessor := instance.findProcedure(name, ast.PropertyLetProcedure); accessor != nil && len(accessor.Parameters) > 0 {
+					valueName = accessor.Parameters[len(accessor.Parameters)-1].Name
+				} else if accessor := instance.findProcedure(name, ast.PropertySetProcedure); accessor != nil && len(accessor.Parameters) > 0 {
+					valueName = accessor.Parameters[len(accessor.Parameters)-1].Name
+				}
+				break
+			}
+		}
 	}
 	return context.attachProxyRevision(&variable{
 		name: name,
@@ -999,7 +1047,7 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 			for i, argument := range copied {
 				supplied[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone()}
 			}
-			supplied[len(copied)] = HostCallArgument{Value: value.Clone()}
+			supplied[len(copied)] = HostCallArgument{Name: valueName, Value: value.Clone()}
 			_, err := instance.AssignPropertyWithNamedArguments(name, supplied, kind)
 			return err
 		},
@@ -1229,7 +1277,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 				if field != nil && strings.EqualFold(field.Name, name) {
 					declaredType = field.Type
 					declaredArray = field.IsArray
-					declaredFixed = field.IsArray && len(field.Dimensions) > 0
+					declaredFixed = field.IsArray && hasDeclaredArrayBounds(field.Dimensions)
 					break
 				}
 			}
@@ -1237,11 +1285,19 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	}
 	declaredUDTType := c.declaredUDTType(declaredType)
 	declaredUDTIdentity := c.userTypeIdentity(declaredUDTType)
+	arrayElementUDTType, arrayElementUDTIdentity := "", ""
 	fixedFieldLength, fixedField, fixedLengthErr := fixedStringLength(declaredType)
 	if fixedLengthErr != nil {
 		return nil, fmt.Errorf("UDT field %s: %w", name, fixedLengthErr)
 	}
 	allowIdentitylessUDT := false
+	if declaredArray {
+		// An array field's element declaration is carried by the array
+		// element default. Scalar UDT metadata on the cell would make every
+		// whole-array assignment fail as a scalar UDT mismatch.
+		arrayElementUDTType, arrayElementUDTIdentity = declaredUDTType, declaredUDTIdentity
+		declaredUDTType, declaredUDTIdentity = "", ""
+	}
 	if declaredUDTType != "" {
 		fieldValue, fieldErr := current.Field(name)
 		if fieldErr != nil {
@@ -1283,8 +1339,8 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 			}
 			return value.Field(name)
 		},
-		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
-			if kind == ast.SetAssignment {
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
+			if kind == ast.SetAssignment && !c.udtFieldAcceptsObjectAssignment(declaredType, current, name) {
 				return fmt.Errorf("%w: Set cannot assign a UDT value field", ErrInvalidAssignment)
 			}
 			var converted runtime.Variant
@@ -1292,30 +1348,39 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 				if value.Kind() != runtime.ArrayKind {
 					return fmt.Errorf("%w: UDT array field %s requires an array value", ErrInvalidAssignment, name)
 				}
-				if declaredUDTType != "" {
-					if err := validateUDTArrayElementIdentities(c, value, declaredUDTType, declaredUDTIdentity); err != nil {
+				if arrayElementUDTType != "" {
+					if err := validateUDTArrayElementIdentities(c, value, arrayElementUDTType, arrayElementUDTIdentity); err != nil {
 						return fmt.Errorf("assign UDT array field %s: %w", name, err)
 					}
 				}
-                if objectType := c.declaredObjectType(declaredType); objectType != "" {
-                    projected, projectErr := projectObjectArrayElementTypes(value, objectType, c.declaredObjectIdentity(declaredType))
-                    if projectErr != nil {
-                        return fmt.Errorf("assign object array field %s: %w", name, projectErr)
-                    }
-                    converted = projected
-                } else {
-                    converted = value.Clone()
-                }
+				if objectType := c.declaredObjectType(declaredType); objectType != "" {
+					projected, projectErr := projectObjectArrayElementTypes(value, objectType, c.declaredObjectIdentity(declaredType))
+					if projectErr != nil {
+						return fmt.Errorf("assign object array field %s: %w", name, projectErr)
+					}
+					converted = projected
+				} else {
+					converted = value.Clone()
+				}
 			} else {
 				converted, err = c.convertUDTFieldValue(declaredType, value)
 				if err != nil {
 					return fmt.Errorf("assign UDT field %s: %w", name, err)
 				}
 			}
+			// The projected/converted value and the receiver snapshot each own
+			// Automation references of their own. The cell only owns the copy
+			// parent.assignValue retains, so both temporaries must be released.
+			defer func() {
+				resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(converted, "assign UDT field "+name))
+			}()
 			container, err := parent.currentValue()
 			if err != nil {
 				return err
 			}
+			defer func() {
+				resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(container, "assign UDT field "+name))
+			}()
 			if err := container.SetField(name, converted); err != nil {
 				return err
 			}
@@ -1324,6 +1389,24 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	}), nil
 }
 
+
+// udtFieldAcceptsObjectAssignment reports whether Set may target a UDT field.
+// VBA allows `Set` for object-typed fields and rejects it for value-typed
+// fields. Schema-less host UDTs carry no declaration, so the current field
+// payload decides.
+func (c *EvaluationContext) udtFieldAcceptsObjectAssignment(declaredType *ast.TypeReference, current runtime.Variant, name string) bool {
+	if declaredType != nil {
+		if declaredType.IsObject || strings.EqualFold(declaredType.Name, "Object") || strings.EqualFold(declaredType.Name, "Variant") {
+			return true
+		}
+		return c.declaredObjectType(declaredType) != ""
+	}
+	field, err := current.Field(name)
+	if err != nil {
+		return false
+	}
+	return field.Kind() == runtime.ObjectKind || field.Kind() == runtime.NothingKind
+}
 
 // validateUDTValueIdentityGraph checks the declaration identity of a UDT and
 // every statically typed nested UDT field. Variant and Object fields are
@@ -1443,7 +1526,7 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 		} else if len(units) < length {
 			units = append(units, make([]uint16, length-len(units))...)
 		}
-		return runtime.String(utf16.Decode(units)), nil
+		return runtime.String(string(utf16.Decode(units))), nil
 	}
 	return runtime.Convert(value, kind)
 }

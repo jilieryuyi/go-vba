@@ -112,6 +112,24 @@ func (s *Scope) Declare(symbol *Symbol) error {
 	return nil
 }
 
+// DeclareGrouped adds a symbol without rejecting a same-named declaration in
+// this scope. Merged visibility layers such as project-wide module exports use
+// this so duplicate names become precedence/ambiguity decisions at lookup time
+// instead of a scope construction error.
+func (s *Scope) DeclareGrouped(symbol *Symbol) error {
+	if symbol == nil {
+		return ErrNilSymbol
+	}
+	name := strings.TrimSpace(symbol.Name)
+	if name == "" {
+		return ErrEmptySymbolName
+	}
+	key := normalizeName(name)
+	symbol.Name = name
+	s.symbols[key] = append(s.symbols[key], symbol)
+	return nil
+}
+
 // LookupLocal returns the first declaration in this scope only.
 func (s *Scope) LookupLocal(name string) (*Symbol, bool) {
 	entries := s.symbols[normalizeName(name)]

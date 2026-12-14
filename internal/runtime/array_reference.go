@@ -105,12 +105,18 @@ func (m ArrayArgumentMetadata) ValidateValue(value Variant) error {
 		switch actualDefault.Kind() {
 		case UserDefinedKind:
 			identity, err = actualDefault.UserDefinedTypeIdentity()
+			if err != nil {
+				return fmt.Errorf("read VBA array UDT element identity: %w", err)
+			}
 		default:
 			if _, enumIdentity, isEnum := actualDefault.EnumType(); isEnum {
 				identity = enumIdentity
 			}
 		}
-		if err != nil || identity != m.ElementTypeIdentity {
+		// An identity-less element declaration has no declaration to compare
+		// against; Validate applies the same rule, so plain scalar elements may
+		// still be described by explicit Host metadata identity.
+		if identity != "" && identity != m.ElementTypeIdentity {
 			return fmt.Errorf("VBA array element identity %q does not match metadata identity %q", identity, m.ElementTypeIdentity)
 		}
 	}

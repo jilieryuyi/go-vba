@@ -838,9 +838,11 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			var value runtime.Variant
 			var version string
 			var versioned runtime.VersionedArgumentReference
+			var transactionalMetadata runtime.ArrayArgumentMetadata
+			var readErr error
 			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 				if transactionScope != nil {
-					value, transactionalMetadata, readErr := transactionScope.readArray(inputIndex)
+					value, transactionalMetadata, readErr = transactionScope.readArray(inputIndex)
 					if readErr == nil {
 						transactionReadSnapshots = append(transactionReadSnapshots, value, transactionalMetadata.ElementDefault)
 					}
@@ -1025,9 +1027,8 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					stage = &hostProcedureStage{reference: input.Reference, inputIndex: inputIndex, versioned: versioned, version: version}
 				}
 			}
-				if initErr := stage.initializeOwned(c, value); initErr != nil {
-					return runtime.Variant{}, updated, fmt.Errorf("initialize Host ByRef argument %s ownership: %w", parameter.Name, initErr)
-				}
+			if initErr := stage.initializeOwned(c, value); initErr != nil {
+				return runtime.Variant{}, updated, fmt.Errorf("initialize Host ByRef argument %s ownership: %w", parameter.Name, initErr)
 			}
 			stageByKey[key] = stage
 			stages = append(stages, stage)
@@ -1271,12 +1272,16 @@ func equalHostArrayBounds(left, right []runtime.ArrayBound) bool {
 }
 
 func (c *EvaluationContext) newHostProcedureArrayReferenceCell(parameter *ast.Parameter, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (*variable, error) {
-	if value.Kind() != runtime.ArrayKind { return nil, fmt.Errorf("%w: Host array parameter %s requires an array value", ErrUnsupportedArgument, parameter.Name) }
+if value.Kind() != runtime.ArrayKind { return nil, fmt.Errorf("%w: Host array parameter %s requires an array value", ErrUnsupportedArgument, parameter.Name) }
 	cell := &variable{name: parameter.Name, value: value.Clone(), arrayDeclared: true, arrayFixed: metadata.Fixed, arrayElementDefault: metadata.ElementDefault.Clone()}
 	if parameter.Type != nil && !isVariantParameter(parameter) {
 		if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
 			cell.arrayElementObjectType = objectType
 			cell.arrayElementObjectIdentity = c.declaredObjectIdentity(parameter.Type)
+		}
+		if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
+			cell.declaredEnumType = enumType
+			cell.declaredEnumIdentity = enumIdentity
 		}
 		if length, fixed, err := fixedStringLength(parameter.Type); err != nil { return nil, err } else if fixed { cell.arrayElementFixedStringLength = length }
 	}
@@ -1316,6 +1321,12 @@ func equalHostArrayMetadata(left, right runtime.ArrayArgumentMetadata) bool {
 	}
 	// Variant subtype equality is insufficient for scalar defaults: Long(0)
 	// and Long(1), for example, have the same Kind but different contracts.
+	// Object defaults are interface sentinels whose concrete declaration is
+	// carried by ObjectTypeName/ObjectTypeIdentity, so they are not compared
+	// by value (matching ValidateValue).
+	if left.ElementDefault.Kind() == runtime.ObjectKind {
+		return true
+	}
 	equal, err := left.ElementDefault.Equal(right.ElementDefault)
 	return err == nil && equal
 }

@@ -1,7 +1,9 @@
 package interpreter
 
 import (
-	"testing"\n\n\t"github.com/jilieryuyi/go-vba/internal/semantic"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
@@ -94,7 +96,8 @@ func TestExternalPropertyValueParameterRejectsUnavailableDescriptor(t *testing.T
 	if _, err := externalPropertyValueParameter(nil); err == nil {
 		t.Fatal("expected nil setter descriptor to be rejected")
 	}
-	bound := propertySetterForValueParameterTest(typelib.InvokePropertyPut)
+	bound := propertySetterForValueParameterTest(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "value", Optional: true})
 	if _, err := externalPropertyValueParameter(bound); err == nil {
 		t.Fatal("expected setter without a visible value parameter to be rejected")
 	}

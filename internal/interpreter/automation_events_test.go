@@ -345,7 +345,10 @@ func TestAutomationEventByRefAliasesShareOneVBAStorageCell(t *testing.T) {
 		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: firstReference},
 		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: secondReference},
 	}
-	staged := automationEventStagedReferences(handler.Parameters, source)
+	staged, err := automationEventStagedReferences("Source", "Changed", handler.Parameters, source)
+	if err != nil {
+		t.Fatalf("stage event references: %v", err)
+	}
 	supplied := []HostCallArgument{
 		{Value: runtime.Long(10), Reference: staged[0]},
 		{Value: runtime.Long(10), Reference: staged[1]},
@@ -410,12 +413,15 @@ func (r *automationEventRollbackFailureReference) Read() (runtime.Variant, error
 	return r.value.Clone(), nil
 }
 
+// Write fails on the first attempt (the committed write) and again on the
+// second (the rollback), because one physical location is committed and rolled
+// back at most once regardless of how many parameters alias it.
 func (r *automationEventRollbackFailureReference) Write(value runtime.Variant) error {
 	r.writes++
 	switch r.writes {
-	case 2:
+	case 1:
 		return r.writeErr
-	case 3:
+	case 2:
 		return r.rollbackErr
 	default:
 		r.value = value.Clone()
@@ -592,7 +598,7 @@ func TestWithEventsAutomationCallbackPreservesTypedAutomationException(t *testin
 		t.Fatalf("bind source: %v", err)
 	}
 	hostErr := runtime.NewAutomationExceptionHostError(runtime.AutomationExceptionInfo{
-		WCode: 438, InvokeHRESULT: int32(0x80020009),
+		WCode: 438, InvokeHRESULT: int32(-2147352567),
 		Description: "typed Automation callback failure", Source: "WidgetHost",
 		HelpFile: "widget.chm", HelpContext: 42,
 	})
@@ -728,36 +734,19 @@ func TestAutomationEventByRefAliasedRollbackPreservesBothErrors(t *testing.T) {
 	if !errors.Is(err, rollbackErr) {
 		t.Fatalf("write-back error = %v; want aliased rollback error", err)
 	}
-	if reference.writes != 3 {
-		t.Fatalf("aliased reference writes = %d; want first write, failed second write, and rollback", reference.writes)
+	if reference.writes != 2 {
+		t.Fatalf("aliased reference writes = %d; want one merged write and one rollback", reference.writes)
 	}
 	got, readErr := reference.Read()
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
 	number, convErr := got.Int64()
-	if convErr != nil || number != 11 {
-		t.Fatalf("aliased reference after failed rollback = %v, %v; want last committed value 11", got, convErr)
+	if convErr != nil || number != 10 {
+		t.Fatalf("aliased reference after failed rollback = %v, %v; want original 10", got, convErr)
 	}
 }
 
-
-type automationEventCountingReference struct {
-	value runtime.Variant
-	reads int
-	writes int
-}
-
-func (r *automationEventCountingReference) Read() (runtime.Variant, error) {
-	r.reads++
-	return r.value.Clone(), nil
-}
-
-func (r *automationEventCountingReference) Write(value runtime.Variant) error {
-	r.writes++
-	r.value = value.Clone()
-	return nil
-}
 
 func TestAutomationEventByRefAliasedArgumentsShareOneSnapshot(t *testing.T) {
 	reference := &automationEventCountingReference{value: runtime.Long(10)}
@@ -780,8 +769,8 @@ func TestAutomationEventByRefAliasedArgumentsShareOneSnapshot(t *testing.T) {
 	if reference.reads != 1 {
 		t.Fatalf("aliased reference snapshots = %d; want exactly one", reference.reads)
 	}
-	if reference.writes != 2 {
-		t.Fatalf("aliased reference writes = %d; want one ordered write per parameter", reference.writes)
+	if reference.writes != 1 {
+		t.Fatalf("aliased reference writes = %d; want one merged write for the shared location", reference.writes)
 	}
 	number, err := reference.value.Int64()
 	if err != nil || number != 22 {
@@ -789,12 +778,6 @@ func TestAutomationEventByRefAliasedArgumentsShareOneSnapshot(t *testing.T) {
 	}
 }
 
-
-type automationEventSharedStorage struct {
-	value runtime.Variant
-	reads int
-	writes int
-}
 
 type automationEventReferenceWrapper struct {
 	storage  *automationEventSharedStorage
@@ -821,7 +804,7 @@ func (r *automationEventReferenceWrapper) AutomationEventReferenceIdentity() any
 	return r.identity
 }
 
-func TestAutomationEventByRefDistinctWrappersShareIdentitySnapshotAndOrderedWrites(t *testing.T) {
+func TestAutomationEventByRefDistinctWrappersMergeIntoOneIdentityWrite(t *testing.T) {
 	storage := &automationEventSharedStorage{value: runtime.Long(10)}
 	first := &automationEventReferenceWrapper{storage: storage, identity: "storage-1"}
 	second := &automationEventReferenceWrapper{storage: storage, identity: "storage-1"}
@@ -841,8 +824,8 @@ func TestAutomationEventByRefDistinctWrappersShareIdentitySnapshotAndOrderedWrit
 	if storage.reads != 1 {
 		t.Fatalf("shared storage snapshots = %d; want exactly 1", storage.reads)
 	}
-	if storage.writes != 2 {
-		t.Fatalf("shared storage writes = %d; want ordered write per parameter (2)", storage.writes)
+	if storage.writes != 1 {
+		t.Fatalf("shared storage writes = %d; want one merged write for the shared identity", storage.writes)
 	}
 	number, err := storage.value.Int64()
 	if err != nil || number != 22 {
@@ -852,8 +835,8 @@ func TestAutomationEventByRefDistinctWrappersShareIdentitySnapshotAndOrderedWrit
 
 func TestAutomationEventByRefDistinctWrappersRollbackSharedIdentityOnce(t *testing.T) {
 	storage := &automationEventSharedStorage{value: runtime.Long(10)}
-	first := &automationEventReferenceWrapper{storage: storage, identity: "storage-2"}
-	second := &automationEventReferenceWrapper{storage: storage, identity: "storage-2", failNext: true}
+	first := &automationEventReferenceWrapper{storage: storage, identity: "storage-2", failNext: true}
+	second := &automationEventReferenceWrapper{storage: storage, identity: "storage-2"}
 	parameters := []*ast.Parameter{
 		{Name: "first", Passing: ast.ByRef},
 		{Name: "second", Passing: ast.ByRef},
@@ -866,13 +849,13 @@ func TestAutomationEventByRefDistinctWrappersRollbackSharedIdentityOnce(t *testi
 
 	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
 	if err == nil {
-		t.Fatal("expected second wrapper write failure")
+		t.Fatal("expected merged write failure")
 	}
 	if storage.reads != 1 {
 		t.Fatalf("shared storage snapshots = %d; want exactly 1", storage.reads)
 	}
-	if storage.writes != 3 {
-		t.Fatalf("shared storage writes including rollback = %d; want 3", storage.writes)
+	if storage.writes != 2 {
+		t.Fatalf("shared storage writes including rollback = %d; want failed write plus one rollback", storage.writes)
 	}
 	number, convErr := storage.value.Int64()
 	if convErr != nil || number != 10 {
@@ -1153,7 +1136,7 @@ func TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault(t *testin
 	if err != nil {
 		t.Fatalf("dispatch event with Missing optional argument: %v", err)
 	}
-	seen, err := sink.fields.values["seenCaption"].read()
+	seen, err := sink.fields.values["seenCaption"].currentValue()
 	if err != nil {
 		t.Fatalf("read handler default: %v", err)
 	}
@@ -1228,7 +1211,7 @@ func TestWithEventsHandlerMayOmitTrailingOptionalAutomationArguments(t *testing.
 	if err != nil {
 		t.Fatalf("dispatch event to handler omitting trailing Optional parameter: %v", err)
 	}
-	seen, err := sink.fields.values["seen"].read()
+	seen, err := sink.fields.values["seen"].currentValue()
 	if err != nil {
 		t.Fatalf("read handler side effect: %v", err)
 	}
@@ -1246,7 +1229,7 @@ func TestWithEventsHandlerMayOmitTrailingOptionalAutomationArguments(t *testing.
 	if err == nil || !strings.Contains(err.Error(), "undeclared non-Optional Automation argument") {
 		t.Fatalf("dispatch with undeclared required argument error = %v; want explicit argument error", err)
 	}
-	seen, err = sink.fields.values["seen"].read()
+	seen, err = sink.fields.values["seen"].currentValue()
 	if err != nil {
 		t.Fatalf("read handler side effect after rejected dispatch: %v", err)
 	}

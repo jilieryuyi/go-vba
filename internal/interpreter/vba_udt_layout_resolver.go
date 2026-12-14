@@ -208,7 +208,7 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 		}
 		layout.TypeIdentity = module.udtIdentities[key]
 		if layout.TypeIdentity == "" {
-			return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout resolver: declaration identity for %s.%s is unavailable", module.Name, declaration.Name)
+			return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout resolver: declaration identity for %s.%s is unavailable", moduleRuntimeName(module), declaration.Name)
 		}
 		// NewVBAUDTLayout computes the last occupied byte. Preserve trailing
 		// aggregate padding mandated by the profile.

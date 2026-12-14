@@ -37,7 +37,7 @@ func TestHostProcedureVersionedArrayDuplicateByRefAliasesShareOneCommit(t *testi
 		t.Fatalf("register module: %v", err)
 	}
 
-	initialBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	initialBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	value, err := runtime.ArrayWithBounds(initialBounds, runtime.Long(0))
 	if err != nil {
 		t.Fatal(err)

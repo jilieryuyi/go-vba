@@ -55,6 +55,11 @@ func TestByRefNestedUDTScalarFieldRefreshesAfterLaterArgumentMutation(t *testing
 		t.Fatalf("initialize nested UDT: %v", err)
 	}
 
+	// `source` is module-scoped, so the call must be evaluated with the module
+	// as the active scope rather than from the root context.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
 	got, err := ctx.Evaluate(parseExpressionForContext(
 		"AddToNestedByRefField(source.Payload.Value, MutateNestedUDTFieldAndReturn())",
 	))

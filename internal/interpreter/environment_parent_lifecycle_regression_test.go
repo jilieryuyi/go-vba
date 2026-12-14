@@ -201,7 +201,7 @@ func TestEnvironmentChildLValueCleanupKeepsTokenIdentityAcrossRetry(t *testing.T
 	}
 	registry := NewCleanupDependencyRegistry()
 	state := &lvalueCleanupRetryState{failNext: 1, label: "child-lvalue"}
-	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	value := ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state})
 	if err := child.retainLValueSnapshots([]runtime.Variant{value}, registry); err != nil {
 		t.Fatalf("retain child l-value snapshot: %v", err)
 	}
@@ -514,7 +514,7 @@ func TestEnvironmentParentChildRegistryTracksRetryCompletion(t *testing.T) {
 	}
 
 	state := &lvalueCleanupRetryState{failNext: 1, label: "parent-child-registry"}
-	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	value := ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state})
 	if err := failingChild.retainLValueSnapshots([]runtime.Variant{value}, NewCleanupDependencyRegistry()); err != nil {
 		t.Fatalf("retain failing child cleanup: %v", err)
 	}
@@ -582,7 +582,7 @@ func TestEnvironmentNestedCleanupFailureBlocksEveryAncestor(t *testing.T) {
 
 	state := &lvalueCleanupRetryState{failNext: 1, label: "nested-descendant"}
 	registry := NewCleanupDependencyRegistry()
-	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	value := ownedLValueCleanupValue(t, &lvalueCleanupRetryObject{state: state})
 	if err := child.retainLValueSnapshots([]runtime.Variant{value}, registry); err != nil {
 		t.Fatalf("retain descendant cleanup: %v", err)
 	}

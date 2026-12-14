@@ -1116,7 +1116,7 @@ func TestExecuteLSetUDTStatementReinterpretsBytes(t *testing.T) {
 	destinationLayout.TypeIdentity = "Project:Module:Pair"
 	if err := ctx.RegisterVBAUDTLayout(sourceLayout); err != nil { t.Fatal(err) }
 	if err := ctx.RegisterVBAUDTLayout(destinationLayout); err != nil { t.Fatal(err) }
-	source := runtime.UserDefinedValueWithIdentity("Packed", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Bits": runtime.Long(0x00020001)})
+	source := runtime.UserDefinedValueWithIdentity("Packed", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Bits": runtime.Long(int32(0x00020001))})
 	destination := runtime.UserDefinedValueWithIdentity("Pair", destinationLayout.TypeIdentity, map[string]runtime.Variant{
 		"Low": runtime.Integer(0), "High": runtime.Integer(0),
 	})
@@ -1283,7 +1283,7 @@ func TestSelectStatementEvaluatesSelectorOnceAndStopsAtFirstMatchingTest(t *test
 			return runtime.Variant{}, err
 		}
 		testCalls = append(testCalls, value)
-		return runtime.Long(value), nil
+		return runtime.Long(int32(value)), nil
 	}); err != nil {
 		t.Fatal(err)
 	}

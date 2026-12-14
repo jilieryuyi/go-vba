@@ -196,6 +196,12 @@ func TestAsNewClassFieldLazilyCreatesInstance(t *testing.T) {
 				Body:       parseStatementsForContext("Set Child = mChild"),
 			},
 			&ast.ProcedureDeclaration{
+				Kind:       ast.PropertySetProcedure,
+				Name:       "Child",
+				Parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "AutoChild"}}},
+				Body:       parseStatementsForContext("Set mChild = value"),
+			},
+			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "ResetChild",
 				Body: parseStatementsForContext("Set mChild = Nothing"),

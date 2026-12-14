@@ -54,8 +54,8 @@ func TestParseSelectCaseIsComparison(t *testing.T) {
 	if test.Kind != ast.CaseComparison || test.Operator.Lexeme != ">=" || test.Value == nil {
 		t.Fatalf("unexpected comparison test: %#v", test)
 	}
-	if test.GetSpan().Start != len("Select Case score\nCase ") {
-		t.Fatalf("comparison span starts at %d, want Is keyword offset %d", test.GetSpan().Start, len("Select Case score\nCase "))
+	if test.GetSpan().Start.Offset != len("Select Case score\nCase ") {
+		t.Fatalf("comparison span starts at %d, want Is keyword offset %d", test.GetSpan().Start.Offset, len("Select Case score\nCase "))
 	}
 }
 

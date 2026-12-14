@@ -225,7 +225,7 @@ func TestForEachResumeRetriesCurrentItemWithoutRestartingEnumerator(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -273,7 +273,7 @@ func TestForEachResumeNextSkipsFaultAndPreservesEnumeratorPosition(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -330,7 +330,7 @@ func TestNestedForEachResumeComposesEnumerators(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -384,7 +384,7 @@ func TestForEachContainingDoResumeRestoresBothLoopLevels(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -430,7 +430,7 @@ func TestDoContainingForEachResumeRestoresBothLoopLevels(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -479,7 +479,7 @@ func TestNestedForEachResumeHonorsInnerExitFor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -524,7 +524,7 @@ func TestForContainingForEachResumeRestoresBothLoopLevels(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -568,7 +568,7 @@ func TestDoContainingForEachResumeHonorsExitDo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -613,7 +613,7 @@ func TestForEachContainingForResumeRestoresBothLoopLevels(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -628,7 +628,7 @@ func TestForResumeContinuationFaultReentersErrorHandler(t *testing.T) {
 		"hits":    runtime.Long(0),
 		"firstErrNumber": runtime.Long(0),
 		"secondErrNumber": runtime.Long(0),
-		"afterErrNumber": runtime.Long(-1),
+		"afterErrNumber": runtime.Long(int32(-1)),
 		"total":   runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -666,7 +666,7 @@ func TestForResumeContinuationFaultReentersErrorHandler(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -708,7 +708,7 @@ func TestForEachResumeNextContinuesOuterEnumeratorAfterInnerFault(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -725,7 +725,7 @@ func TestDoContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
 		"hits": runtime.Long(0),
 		"total": runtime.Long(0),
 		"lastErrNumber": runtime.Long(0),
-		"afterErrNumber": runtime.Long(-1),
+		"afterErrNumber": runtime.Long(int32(-1)),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
 	}
@@ -753,7 +753,7 @@ func TestDoContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
 	for name, want := range map[string]int64{"round": 2, "count": 6, "hits": 6, "total": 60, "lastErrNumber": runtime.ErrNumberDivisionByZero, "afterErrNumber": 0} {
 		value, err := ctx.Resolve(name)
 		if err != nil { t.Fatal(err) }
-		if got, valueErr := value.Int64(); valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
 	}
 }
 
@@ -768,7 +768,7 @@ func TestForEachContainingDoResumeNextPreservesBothLoopLevels(t *testing.T) {
 		"hits":          runtime.Long(0),
 		"total":         runtime.Long(0),
 		"lastErrNumber": runtime.Long(0),
-		"afterErrNumber": runtime.Long(-1),
+		"afterErrNumber": runtime.Long(int32(-1)),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -813,7 +813,7 @@ func TestForEachContainingDoResumeNextPreservesBothLoopLevels(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -868,11 +868,11 @@ func TestNestedForEachRepeatedResumeFaultHonorsInnerExitFor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("nested repeated Resume with Exit For left a stale continuation")
 	}
 }
@@ -922,11 +922,11 @@ func TestDoContainingForEachRepeatedResumeFaultHonorsExitDo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Do Exit Do after repeated nested Resume left a stale continuation")
 	}
 }
@@ -974,11 +974,11 @@ func TestNestedForEachResumeNextHonorsInnerExitFor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("nested Resume Next with inner Exit For left a stale continuation")
 	}
 }
@@ -1023,11 +1023,11 @@ func TestDoContainingForEachResumeNextHonorsExitDo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Do Resume Next with nested Exit Do left a stale continuation")
 	}
 }
@@ -1083,14 +1083,14 @@ func TestForContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
 	if collection.calls != 2 {
 		t.Fatalf("VBAForEach called %d times, want once per outer iteration (2)", collection.calls)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after mixed-loop Resume Next")
 	}
 }
@@ -1149,14 +1149,14 @@ func TestForEachGoSubResumeRetriesTwiceWithoutRestartingEnumerator(t *testing.T)
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
 	if collection.calls != 1 {
 		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after repeated Resume")
 	}
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {

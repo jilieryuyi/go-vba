@@ -12,8 +12,32 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+// cyclicClassReleaseState models a Host resource whose Close fails. By default
+// it fails its first attempt only, so the original "fail once, then recover on
+// the next pass" scenarios keep working. Tests that need a durable failure set
+// alwaysFail and clear it when they want the retry to succeed.
 type cyclicClassReleaseState struct {
+	closes     atomic.Int32
+	alwaysFail atomic.Bool
+}
+
+// cyclingStaticReleaseObject is a module Static resource that always closes
+// successfully; it only records how many release attempts it saw.
+type cyclingStaticReleaseState struct {
 	closes atomic.Int32
+}
+
+type cyclingStaticReleaseObject struct {
+	state *cyclingStaticReleaseState
+}
+
+func (o *cyclingStaticReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &cyclingStaticReleaseObject{state: o.state}, nil
+}
+
+func (o *cyclingStaticReleaseObject) Close() error {
+	o.state.closes.Add(1)
+	return nil
 }
 
 type cyclicClassReleaseObject struct {
@@ -25,7 +49,8 @@ func (o *cyclicClassReleaseObject) CloneAutomationObjectReference() (runtime.Obj
 }
 
 func (o *cyclicClassReleaseObject) Close() error {
-	if o.state.closes.Add(1) == 1 {
+	attempt := o.state.closes.Add(1)
+	if o.state.alwaysFail.Load() || attempt == 1 {
 		return errors.New("injected cyclic peer cleanup failure")
 	}
 	return nil

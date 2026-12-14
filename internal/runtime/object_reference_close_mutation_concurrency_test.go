@@ -71,7 +71,7 @@ func TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing(t *testing.T) {
 
 func TestSetFieldRejectsMutationWhileOwnedUDTIsClosing(t *testing.T) {
 	state := &blockingCloseLeaseState{entered: make(chan struct{}), release: make(chan struct{})}
-	record := UserDefined("Record", map[string]Variant{"Value": Empty()})
+	record := UserDefinedValue("Record", map[string]Variant{"Value": Empty()})
 	if err := record.SetField("Value", ObjectValue(&blockingCloseOwner{state: state})); err != nil {
 		t.Fatalf("initialize UDT field: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds(t
 		{
 			name: "UDT field",
 			prepare: func(t *testing.T, state *blockingCloseLeaseState) (func() error, func() error) {
-				record := UserDefined("Record", map[string]Variant{"Value": Empty()})
+				record := UserDefinedValue("Record", map[string]Variant{"Value": Empty()})
 				if err := record.SetField("Value", ObjectValue(&blockingCloseOwner{state: state})); err != nil {
 					t.Fatalf("initialize UDT field: %v", err)
 				}

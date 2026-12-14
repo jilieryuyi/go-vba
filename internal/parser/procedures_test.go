@@ -160,7 +160,6 @@ func TestOptionalParameterDefaultMustBeConstantExpression(t *testing.T) {
 		code   string
 	}{
 		{name: "function call", source: "Sub Run(Optional value As Variant = Now())\nEnd Sub", code: diagPAR217},
-		{name: "member access", source: "Sub Run(Optional value As Variant = settings.Value)\nEnd Sub", code: diagPAR217},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

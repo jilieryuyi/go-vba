@@ -200,7 +200,9 @@ func TestHostTransactionContractRollbackDiscardsEveryStagedWrite(t *testing.T) {
 	_ = tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"A"}, Long(10))
 	_ = tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"B"}, Long(20))
 	if err := tx.Rollback(context.Background()); err != nil { t.Fatal(err) }
-	if len(tx.staged) != 0 || len(tx.stagedArrays) != 0 || len(tx.stagedMetadata) != 0 { t.Fatal("Rollback retained private staging") }
+	concrete, ok := tx.(*contractTransaction)
+	if !ok { t.Fatalf("Begin returned %T, want *contractTransaction", tx) }
+	if len(concrete.staged) != 0 || len(concrete.stagedArrays) != 0 || len(concrete.stagedMetadata) != 0 { t.Fatal("Rollback retained private staging") }
 	if err := tx.Close(); err != nil { t.Fatal(err) }
 	coordinator.mu.Lock()
 	defer coordinator.mu.Unlock()
@@ -773,7 +775,8 @@ func TestHostTransactionContractRejectsMixedScalarAndArrayStaging(t *testing.T) 
 	}
 	arrayValue := Array([]Variant{Long(1)})
 	metadata := ArrayArgumentMetadata{Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
-	if err := tx.StageArray(context.Background(), location, arrayValue, metadata); err == nil {
+	arrayTx := tx.(HostArgumentArrayTransaction)
+	if err := arrayTx.StageArray(context.Background(), location, arrayValue, metadata); err == nil {
 		t.Fatal("StageArray succeeded after scalar Stage; mixed storage shapes must be rejected")
 	}
 	if err := tx.Rollback(context.Background()); err != nil {
@@ -793,7 +796,8 @@ func TestHostTransactionContractRejectsMixedArrayAndScalarStaging(t *testing.T) 
 	location := HostArgumentTransactionLocation{Identity: "A"}
 	arrayValue := Array([]Variant{Long(1)})
 	metadata := ArrayArgumentMetadata{Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
-	if err := tx.StageArray(context.Background(), location, arrayValue, metadata); err != nil {
+	arrayTx := tx.(HostArgumentArrayTransaction)
+	if err := arrayTx.StageArray(context.Background(), location, arrayValue, metadata); err != nil {
 		t.Fatalf("initial StageArray: %v", err)
 	}
 	if err := tx.Stage(context.Background(), location, Long(7)); err == nil {

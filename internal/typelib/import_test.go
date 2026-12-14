@@ -429,7 +429,12 @@ func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
 					},
 					{
 						Name: "locale", Type: "Long",
-						ParamFlags: ParamFlagLCID | ParamFlagRetval | ParamFlagHasCustData | 0x8000,
+						ParamFlags: ParamFlagLCID | ParamFlagHasCustData | 0x8000,
+						HasParamFlags: true,
+					},
+					{
+						Name: "result", Type: "Long", ByReference: true,
+						ParamFlags: ParamFlagOut | ParamFlagRetval,
 						HasParamFlags: true,
 					},
 				},
@@ -441,7 +446,7 @@ func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
 	}
 	typ, _ := library.FindType("IParameterFlags")
 	member, ok := typ.FindMember("Configure")
-	if !ok || len(member.Parameters) != 2 {
+	if !ok || len(member.Parameters) != 3 {
 		t.Fatalf("Configure parameters not imported: %#v", member)
 	}
 	value := member.Parameters[0]
@@ -451,15 +456,20 @@ func TestImportLibraryPreservesParamDescFlags(t *testing.T) {
 		t.Fatalf("input/output/default PARAMDESC flags not mapped: %#v", value)
 	}
 	locale := member.Parameters[1]
-	if locale.ParamFlags != ParamFlagLCID|ParamFlagRetval|ParamFlagHasCustData|0x8000 ||
-		!locale.HasParamFlags || !locale.IsLCID || !locale.IsRetval {
-		t.Fatalf("LCID/retval/custom-data PARAMDESC flags not preserved: %#v", locale)
+	if locale.ParamFlags != ParamFlagLCID|ParamFlagHasCustData|0x8000 ||
+		!locale.HasParamFlags || !locale.IsLCID || locale.IsRetval {
+		t.Fatalf("LCID/custom-data PARAMDESC flags not preserved: %#v", locale)
+	}
+	result := member.Parameters[2]
+	if !result.IsRetval || result.Direction != DirectionOut || !result.ByReference {
+		t.Fatalf("retval PARAMDESC flags not preserved: %#v", result)
 	}
 	clone := library.Clone()
 	cloned, _ := clone.Types[0].FindMember("Configure")
 	if cloned.Parameters[0].ParamFlags != value.ParamFlags ||
 		!cloned.Parameters[0].HasParamFlags ||
-		cloned.Parameters[1].ParamFlags != locale.ParamFlags {
+		cloned.Parameters[1].ParamFlags != locale.ParamFlags ||
+		cloned.Parameters[2].ParamFlags != result.ParamFlags {
 		t.Fatalf("clone lost PARAMDESC flags: %#v", cloned.Parameters)
 	}
 }

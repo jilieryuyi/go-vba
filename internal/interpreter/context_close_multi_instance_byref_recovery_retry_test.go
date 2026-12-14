@@ -60,7 +60,7 @@ func TestContextCloseRetriesEveryClassByRefRecoveryAfterFailures(t *testing.T) {
 			id: id,
 			argumentIndex: 0,
 			reference: reference,
-			original: runtime.Long(int64((terminateCalls) * 10)),
+			original: runtime.Long(int32(int64((terminateCalls) * 10))),
 			status: HostByRefCompensationPending,
 		})
 		instance.byRefRecoveryMu.Unlock()
@@ -92,8 +92,11 @@ func TestContextCloseRetriesEveryClassByRefRecoveryAfterFailures(t *testing.T) {
 		t.Fatalf("Class_Terminate calls after Close = %d, want %d", terminateCalls, len(references))
 	}
 	stats := ctx.HostByRefRecoveryStats()
-	if stats.RegisteredInstances != 2 || stats.Queue.Total != 2 || stats.Queue.Failed != 2 {
-		t.Fatalf("recovery stats after Close = %+v, want two retained failed tasks", stats)
+	// Close never retries compensations: it only reports them as pending so an
+	// external retry can make the next Close succeed. The tasks are therefore
+	// still Pending, not Failed.
+	if stats.RegisteredInstances != 2 || stats.Queue.Total != 2 || stats.Queue.Pending != 2 || stats.Queue.Failed != 0 {
+		t.Fatalf("recovery stats after Close = %+v, want two retained pending tasks", stats)
 	}
 	for i, reference := range references {
 		want := int64(101)
@@ -103,6 +106,31 @@ func TestContextCloseRetriesEveryClassByRefRecoveryAfterFailures(t *testing.T) {
 		if got, _ := reference.value.Int64(); got != want {
 			t.Fatalf("Host value %d after failed Close = %d, want unchanged %d", i, got, want)
 		}
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err == nil {
+		t.Fatal("first context-level retry should report both Host write failures")
+	} else {
+		for _, failure := range failures {
+			if !errors.Is(err, failure) {
+				t.Fatalf("first retry error = %v, want it to include %v", err, failure)
+			}
+		}
+	}
+	for i, reference := range references {
+		want := int64(101)
+		if i == 1 {
+			want = 202
+		}
+		if got, _ := reference.value.Int64(); got != want {
+			t.Fatalf("Host value %d after failed retry = %d, want unchanged %d", i, got, want)
+		}
+		if reference.attempts != 1 {
+			t.Fatalf("Host restore attempts for instance %d after failed retry = %d, want 1", i, reference.attempts)
+		}
+	}
+	if stats := ctx.HostByRefRecoveryStats(); stats.Queue.Total != 2 || stats.Queue.Failed != 2 {
+		t.Fatalf("recovery stats after failed retry = %+v, want two retained failed tasks", stats)
 	}
 
 	if err := ctx.RetryHostByRefCompensations(); err != nil {

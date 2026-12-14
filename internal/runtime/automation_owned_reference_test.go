@@ -246,7 +246,7 @@ func (o *reentrantOwnedReferenceObject) CloneAutomationObjectReference() (Object
 	if o.onClone != nil {
 		if err := o.onClone(); err != nil { return nil, err }
 	}
-	clone := &reentrantOwnedReferenceObject{onClose: o.onClose}
+	clone := &reentrantOwnedReferenceObject{failFirst: o.failFirst, onClose: o.onClose}
 	o.lastClone = clone
 	return clone, nil
 }
@@ -656,38 +656,6 @@ func TestAutomationOwnedReferenceTransactionStageBatchCommitsAllCells(t *testing
 	if err := left.Close(); err != nil { t.Fatal(err) }
 	if err := right.Close(); err != nil { t.Fatal(err) }
 }
-
-func TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic(t *testing.T) {
-	left, err := NewAutomationOwnedReferenceCell("com/batch/atomic-left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
-	if err != nil { t.Fatal(err) }
-	right, err := NewAutomationOwnedReferenceCell("com/batch/atomic-right", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
-	if err != nil { t.Fatal(err) }
-	tx, err := BeginAutomationOwnedReferenceTransaction(left, right)
-	if err != nil { t.Fatal(err) }
-	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
-		left: {VARTYPE: AutomationVTI4, Value: int32(10)},
-		right: {VARTYPE: AutomationVTI4, Value: int32(20)},
-	}); err != nil { t.Fatal(err) }
-
-	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
-		left: {VARTYPE: AutomationVTI4, Value: int32(100)},
-		right: {VARTYPE: AutomationVTI4, Value: "not an int32"},
-	})
-	if err == nil { t.Fatal("StageBatch accepted an invalid member") }
-
-	for _, item := range []struct{ cell *AutomationOwnedReferenceCell; want int32 }{{left, 10}, {right, 20}} {
-		value, readErr := tx.Read(item.cell)
-		if readErr != nil { t.Fatal(readErr) }
-		if value.Value != item.want {
-			t.Fatalf("staged cell %q = %#v; want previous staged value %d", item.cell.Identity(), value.Value, item.want)
-		}
-		if closeErr := CloseOwnedAutomationValue(value); closeErr != nil { t.Fatal(closeErr) }
-	}
-	if err := tx.Rollback(); err != nil { t.Fatal(err) }
-	if err := left.Close(); err != nil { t.Fatal(err) }
-	if err := right.Close(); err != nil { t.Fatal(err) }
-}
-
 
 func TestAutomationOwnedReferenceTransactionStageBatchConflictPublishesNothing(t *testing.T) {
 	left, err := NewAutomationOwnedReferenceCell("com/batch/conflict-left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})

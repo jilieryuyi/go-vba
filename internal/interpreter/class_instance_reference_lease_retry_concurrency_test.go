@@ -44,9 +44,13 @@ func TestClassInstanceReferenceLeaseRetryDoesNotDecrementTwice(t *testing.T) {
 		class: &classDefinition{module: &ast.Module{Name: "LeaseCleanupRetryProbe"}},
 		fields: fields,
 	}
-	lease, err := instance.RetainObjectReference()
+	leaseRef, err := instance.RetainObjectReference()
 	if err != nil {
 		t.Fatalf("retain object reference: %v", err)
+	}
+	lease, ok := leaseRef.(*classInstanceReferenceLease)
+	if !ok {
+		t.Fatalf("RetainObjectReference returned %T, want *classInstanceReferenceLease", leaseRef)
 	}
 
 	firstErr := lease.Close()

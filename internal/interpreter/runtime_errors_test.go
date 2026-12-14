@@ -386,16 +386,17 @@ func TestMapExecutionErrorPreservesAutomationExceptionInfo(t *testing.T) {
 			wantNumber: 13, wantHRESULT: int32(-2147352571),
 		},
 		{
-			name: "EXCEPINFO wCode is authoritative",
+			// SCODE takes precedence when present; wCode only governs the
+			// number when the server supplied no exception SCODE.
+			name: "EXCEPINFO wCode is authoritative when SCODE is absent",
 			info: runtime.AutomationExceptionInfo{
 				WCode:         17,
-				SCODE:         int32(-2147352571),
 				InvokeHRESULT: int32(-2147352567),
 				Description:   "Provider-specific failure",
 				Source:        "Example.Provider",
 				ArgumentIndex: 1, HasArgumentIndex: true,
 			},
-			wantNumber: 17, wantHRESULT: int32(-2147352571),
+			wantNumber: 17, wantHRESULT: int32(-2147352567),
 		},
 		{
 			name: "Invoke HRESULT fallback",
@@ -478,7 +479,7 @@ func TestMapExecutionErrorKeepsPrimaryVBAErrorAheadOfCleanupHostError(t *testing
 // ordering; adapters commonly add fmt.Errorf context around joined failures.
 func TestMapExecutionErrorKeepsPrimaryErrorThroughWrappedJoin(t *testing.T) {
 	cleanupErr := runtime.NewHostError(440, "cleanup failed", "Office.Close", "", 0, errors.New("close"))
-	joined := fmt.Errorf("transaction failed: %w", errors.Join(ErrReturnWithoutGoSub, cleanupErr))
+	joined := fmt.Errorf("transaction failed: %w", errors.Join(runtime.ErrReturnWithoutGoSub, cleanupErr))
 
 	mapped := MapExecutionError(joined)
 	if mapped == nil {

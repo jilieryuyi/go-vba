@@ -658,7 +658,7 @@ func TestExternalMixedArgumentsPreserveOptionalDefaultAtDispatchBoundary(t *test
 		t.Fatalf("omitted Optional default slot = %#v", request.Arguments[1])
 	}
 	if request.Arguments[1].Default.Kind() != runtime.LongKind {
-		t.Fatalf("Optional default value kind = %v, want Long", request.Arguments[1].DefaultValue.Kind())
+		t.Fatalf("Optional default value kind = %v, want Long", request.Arguments[1].Default.Kind())
 	}
 }
 
@@ -988,5 +988,16 @@ func TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter(t *t
 	if err != nil { t.Fatal(err) }
 	if value, _ := got.Int64(); value != 42 {
 		t.Fatalf("proxy value = %d, want 42", value)
+	}
+}
+
+func TestBuildExternalDispatchRequestPreservesFunctionReturnType(t *testing.T) {
+	member := typelib.Member{Name: "Convert", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long"}
+	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if request.ReturnType != "Long" {
+		t.Fatalf("dispatch return type = %q, want Long", request.ReturnType)
 	}
 }

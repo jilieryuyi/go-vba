@@ -22,9 +22,11 @@ type contextCloneRollbackLease struct {
 
 func (l *contextCloneRollbackLease) Close() error {
 	l.state.attempts++
-	if l.state.attempts == 2 {
-		// Simulate a callback handing the same retry handle back while Close
-		// is draining its detached clone-cleanup batch.
+	// Attempt 1 is the clone transaction's own rollback release; failing it is
+	// what produces a PendingObjectReferenceCleanup. Attempt 2 is the first
+	// Retry from Context.Close, which simulates a callback handing the same
+	// retry handle back while Close drains its detached batch.
+	if l.state.attempts <= 2 {
 		l.state.ctx.retainPendingCloneCleanup(l.state.pending)
 		return errCloneRollbackReleaseOnce
 	}

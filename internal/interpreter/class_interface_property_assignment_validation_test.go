@@ -88,7 +88,7 @@ Set target.Child = New ValidPropertyChild
 	if err != nil {
 		t.Fatalf("read retained property object: %v", err)
 	}
-	if got := object.VBATypeName(); got != "ValidPropertyChild" {
+	if got := objectTypeName(t, object); got != "ValidPropertyChild" {
 		t.Fatalf("failed Property Set replaced backing object with %q, want ValidPropertyChild", got)
 	}
 }

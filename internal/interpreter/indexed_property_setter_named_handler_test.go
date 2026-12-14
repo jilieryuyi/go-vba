@@ -80,6 +80,6 @@ func TestIndexedPropertyLetByRefErrorUsesCallerNamedHandler(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 731, "named handler setter failure", "property.let.named")
-	assertProcedureFrameRestored(t, ctx)
+	assertErrClearedAfterResume(t, ctx, 731, "named handler setter failure")
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
 }

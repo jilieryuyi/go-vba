@@ -3,6 +3,7 @@ package semantic
 import (
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
@@ -20,6 +21,11 @@ type ProjectScopes struct {
 	// ExternalLibraries retains every loaded Type Library snapshot, including
 	// same-named types hidden by ordinary unqualified name precedence.
 	ExternalLibraries []*typelib.Library
+	// ProjectMembers is the merged visibility layer that exposes the
+	// Public/Global members of every standard module to the whole project.
+	// Module scopes chain through it so an unqualified name may refer to a
+	// declaration owned by a sibling module.
+	ProjectMembers *Scope
 	Modules         map[string]*Scope
 	Procedures      map[*ast.ProcedureDeclaration]*Scope
 	Types           map[*ast.UserTypeDeclaration]*Scope
@@ -142,6 +148,12 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			return nil, fmt.Errorf("module %q: %w", module.Name, err)
 		}
 	}
+	// Every module must be indexed before the merged member layer can be
+	// built, because it republishes members owned by sibling modules.
+	result.ProjectMembers = buildProjectMemberScope(result)
+	for _, moduleScope := range result.Modules {
+		moduleScope.Parent = result.ProjectMembers
+	}
 	result.bindDeclaredTypes()
 	registry, err := buildTypeRegistry(result)
 	if err != nil {
@@ -149,6 +161,40 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 	}
 	result.TypeRegistry = registry
 	return result, nil
+}
+
+// buildProjectMemberScope merges every standard module's exported members into
+// one visibility layer placed between a module's own declarations and the
+// project/type-library scopes. VBA resolves an unqualified name anywhere in a
+// project against the Public/Global members of all modules, so a sibling
+// module's constant or procedure must be reachable without qualification.
+// Duplicate names stay grouped so lookup can report ambiguity instead of
+// silently selecting the first declaration.
+func buildProjectMemberScope(result *ProjectScopes) *Scope {
+	if result == nil {
+		return nil
+	}
+	members := NewScope("project module members", ProjectScope, result.TypeLibraries)
+	keys := make([]string, 0, len(result.Modules))
+	for key := range result.Modules {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		moduleScope := result.Modules[key]
+		if moduleScope == nil || moduleScope.Kind != ModuleScope {
+			continue
+		}
+		for _, symbol := range moduleScope.LocalSymbols() {
+			if symbol == nil || !isExportedStandardModuleMember(symbol) {
+				continue
+			}
+			if err := members.DeclareGrouped(symbol); err != nil {
+				continue
+			}
+		}
+	}
+	return members
 }
 
 // bindDeclaredTypes attaches successfully resolved declaration types to their symbols.

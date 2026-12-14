@@ -76,7 +76,7 @@ func TestResumeNextInsideGoSubContinuesAfterHandledCalleeFailure(t *testing.T) {
 		ctx.errState.description != "secondary failure" {
 		t.Fatalf("Err state = %#v; want callee secondary error 732", ctx.errState)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after GoSub recovery")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -85,5 +85,5 @@ func TestResumeNextInsideGoSubContinuesAfterHandledCalleeFailure(t *testing.T) {
 		ctx.resumeState.loopContinuation != nil {
 		t.Fatalf("stale recovery state after GoSub callee failure: %+v", ctx.resumeState)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

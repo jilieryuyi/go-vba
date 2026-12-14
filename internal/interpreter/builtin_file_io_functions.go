@@ -52,7 +52,7 @@ func (c *EvaluationContext) registerBuiltInFileIOFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			return runtime.Long(length), nil
+			return runtime.Long(int32(length)), nil
 		},
 		"Loc": func(args []runtime.Variant) (runtime.Variant, error) {
 			number, err := builtinFileNumberArgument("Loc", args)

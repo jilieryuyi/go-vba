@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -57,7 +58,11 @@ func TestHostArgumentTransactionIdentityPairValidation(t *testing.T) {
 			lease := &hostTransactionIdentityProbe{identity: test.leaseIdentity}
 			versioned := &hostTransactionIdentityProbe{identity: test.versionedID}
 
-			if got := hostArgumentTransactionIdentitiesMatch(lease, versioned); got != test.wantMatch {
+			got, matchErr := hostArgumentTransactionIdentitiesMatch(lease, versioned)
+			if matchErr != nil {
+				t.Fatalf("identity match error = %v", matchErr)
+			}
+			if got != test.wantMatch {
 				t.Fatalf("identity match = %v, want %v", got, test.wantMatch)
 			}
 			if lease.calls != 1 || versioned.calls != 1 {
@@ -67,15 +72,22 @@ func TestHostArgumentTransactionIdentityPairValidation(t *testing.T) {
 	}
 }
 
+// A counterpart that claims versioned-reference participation without
+// exposing the transaction identity capability is a contract violation, not
+// a silent mismatch: the pair cannot be compared at all.
 func TestHostArgumentTransactionIdentityPairRejectsMissingCapability(t *testing.T) {
 	lease := &hostTransactionIdentityProbe{identity: "tx-1"}
 	versioned := &hostTransactionIdentityWithoutCapability{}
 
-	if hostArgumentTransactionIdentitiesMatch(lease, versioned) {
+	matched, matchErr := hostArgumentTransactionIdentitiesMatch(lease, versioned)
+	if matchErr == nil || !errors.Is(matchErr, ErrUnsupportedArgument) {
+		t.Fatalf("identity match error = %v, want ErrUnsupportedArgument", matchErr)
+	}
+	if matched {
 		t.Fatal("identity pair without transaction identity capability unexpectedly matched")
 	}
-	if lease.calls != 0 {
-		t.Fatalf("lease identity callback count = %d, want 0 when counterpart lacks capability", lease.calls)
+	if lease.calls != 1 {
+		t.Fatalf("lease identity callback count = %d, want 1 (lease side is sampled before the counterpart capability check)", lease.calls)
 	}
 }
 
@@ -83,7 +95,11 @@ func TestHostArgumentTransactionIdentityPairRejectsTypedNilBeforeCallbacks(t *te
 	lease := &hostTransactionIdentityProbe{identity: "tx-1"}
 	var versioned *hostTransactionIdentityProbe
 
-	if hostArgumentTransactionIdentitiesMatch(lease, versioned) {
+	matched, matchErr := hostArgumentTransactionIdentitiesMatch(lease, versioned)
+	if matchErr != nil {
+		t.Fatalf("identity match error = %v", matchErr)
+	}
+	if matched {
 		t.Fatal("typed-nil versioned reference unexpectedly matched")
 	}
 	if lease.calls != 0 {

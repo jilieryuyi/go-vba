@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/runtime"
-	"github.com/jilieryuyi/go-vba/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestHostDefaultMemberPartialByRefGoToHandlerPreservesCompleteErrMetadata(t *testing.T) {

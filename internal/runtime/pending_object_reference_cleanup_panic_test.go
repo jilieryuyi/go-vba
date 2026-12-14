@@ -435,21 +435,21 @@ func TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases(t 
 }
 
 
-type partialAutomationCloneObject struct {
-	clone *partialAutomationCloneResult
+type panicPartialAutomationCloneObject struct {
+	clone *panicPartialAutomationCloneResult
 }
 
-func (o *partialAutomationCloneObject) CloneAutomationObjectReference() (Object, error) {
+func (o *panicPartialAutomationCloneObject) CloneAutomationObjectReference() (Object, error) {
 	return o.clone, errors.New("injected partial Automation clone error")
 }
 
-type partialAutomationCloneResult struct {
+type panicPartialAutomationCloneResult struct {
 	closeCalls  int
 	failFirst   bool
 	panicFirst  bool
 }
 
-func (o *partialAutomationCloneResult) Close() error {
+func (o *panicPartialAutomationCloneResult) Close() error {
 	o.closeCalls++
 	if o.closeCalls == 1 && o.panicFirst {
 		panic("injected partial Automation clone Close panic")
@@ -461,8 +461,8 @@ func (o *partialAutomationCloneResult) Close() error {
 }
 
 func TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose(t *testing.T) {
-	clone := &partialAutomationCloneResult{failFirst: true}
-	value := ObjectValue(&partialAutomationCloneObject{clone: clone})
+	clone := &panicPartialAutomationCloneResult{failFirst: true}
+	value := ObjectValue(&panicPartialAutomationCloneObject{clone: clone})
 
 	_, cloneErr := CloneOwnedObjectReferences(value)
 	if cloneErr == nil {
@@ -490,8 +490,8 @@ func TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose
 }
 
 func TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable(t *testing.T) {
-	clone := &partialAutomationCloneResult{panicFirst: true}
-	value := ObjectValue(&partialAutomationCloneObject{clone: clone})
+	clone := &panicPartialAutomationCloneResult{panicFirst: true}
+	value := ObjectValue(&panicPartialAutomationCloneObject{clone: clone})
 
 	_, cloneErr := CloneOwnedObjectReferences(value)
 	if cloneErr == nil {

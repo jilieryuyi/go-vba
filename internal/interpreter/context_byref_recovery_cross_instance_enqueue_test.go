@@ -27,12 +27,12 @@ func (r *crossInstanceRecoveryReference) Write(value runtime.Variant) error {
 	return nil
 }
 
-func enqueueContextRecovery(instance *classInstance, reference *crossInstanceRecoveryReference, original int64) {
+func enqueueContextRecovery(instance *classInstance, reference runtime.ArgumentReference, original int64) {
 	instance.byRefRecoveryMu.Lock()
 	id := instance.nextHostByRefRecoveryIDLocked()
 	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
 		id: id, argumentIndex: int(id), reference: reference,
-		original: runtime.Long(original), status: HostByRefCompensationPending,
+		original: runtime.Long(int32(original)), status: HostByRefCompensationPending,
 	})
 	instance.byRefRecoveryMu.Unlock()
 }

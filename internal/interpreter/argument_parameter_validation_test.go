@@ -222,7 +222,7 @@ func TestValidateProcedureParametersRejectsDefaultedParamArray(t *testing.T) {
 }
 
 
-func TestValidateProcedureParametersRejectsByValArrayDeclarations(t *testing.T) {
+func TestValidateProcedureParametersAcceptsByValArrayDeclarations(t *testing.T) {
 	longType := &ast.TypeReference{Name: "Long"}
 	tests := []struct {
 		name      string
@@ -239,8 +239,8 @@ func TestValidateProcedureParametersRejectsByValArrayDeclarations(t *testing.T) 
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := validateProcedureParameters([]*ast.Parameter{tc.parameter}, true); !errors.Is(err, ErrUnsupportedArgument) {
-				t.Fatalf("validation error = %v, want ErrUnsupportedArgument", err)
+			if _, _, err := validateProcedureParameters([]*ast.Parameter{tc.parameter}, true); err != nil {
+				t.Fatalf("validation rejected a valid ByVal array parameter: %v", err)
 			}
 		})
 	}
@@ -260,12 +260,12 @@ func TestValidateProcedureParametersKeepsByRefArraysAndParamArrayValid(t *testin
 }
 
 
-func TestRegisterModuleRejectsByValArrayProcedureSignature(t *testing.T) {
+func TestRegisterModuleAcceptsByValArrayProcedureSignature(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		&ast.ProcedureDeclaration{
 			Kind: ast.SubProcedure,
-			Name: "InvalidArrayParameter",
+			Name: "IsolatedArrayParameter",
 			Parameters: []*ast.Parameter{{
 				Name: "values",
 				Type: &ast.TypeReference{Name: "Long"},
@@ -274,12 +274,15 @@ func TestRegisterModuleRejectsByValArrayProcedureSignature(t *testing.T) {
 			}},
 		},
 	}}
-	if err := ctx.RegisterModule(module); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("RegisterModule error = %v, want ErrUnsupportedArgument", err)
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule rejected a valid ByVal array signature: %v", err)
+	}
+	if _, ok := ctx.procedures["isolatedarrayparameter"]; !ok {
+		t.Fatal("accepted ByVal array procedure was not published")
 	}
 }
 
-func TestRegisterModuleByValArrayFailureDoesNotReserveModuleOrProcedure(t *testing.T) {
+func TestRegisterModuleRejectedByValArrayFailureDoesNotReserveModuleOrProcedure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	invalid := &ast.Module{
 		Name: "RegistrationRollback",
@@ -287,12 +290,10 @@ func TestRegisterModuleByValArrayFailureDoesNotReserveModuleOrProcedure(t *testi
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "RetryableProcedure",
-				Parameters: []*ast.Parameter{{
-					Name: "values",
-					Type: &ast.TypeReference{Name: "Long"},
-					Passing: ast.ByVal,
-					IsArray: true,
-				}},
+				Parameters: []*ast.Parameter{
+					{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+					{Name: "VALUE", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				},
 			},
 		},
 	}
@@ -317,7 +318,7 @@ func TestRegisterModuleByValArrayFailureDoesNotReserveModuleOrProcedure(t *testi
 	}
 }
 
-func TestValidateProcedureParametersRejectsEmptyNames(t *testing.T) {
+func TestValidateProcedureParametersRejectsBlankNames(t *testing.T) {
 	for _, name := range []string{"", " ", "\t"} {
 		parameters := []*ast.Parameter{{
 			Name: name, Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal,

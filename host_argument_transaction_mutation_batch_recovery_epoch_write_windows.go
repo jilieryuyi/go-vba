@@ -174,9 +174,9 @@ func readRecoveryEpochFromWindowsDirectory(dir *os.File, name string) (data []by
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("govba: recovery fencing epoch is not regular")
 	}
-	data, err := io.ReadAll(io.LimitReader(file, 9))
-	if err != nil {
-		return nil, err
+	data, readErr := io.ReadAll(io.LimitReader(file, 9))
+	if readErr != nil {
+		return nil, readErr
 	}
 	return data, nil
 }

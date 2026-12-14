@@ -242,8 +242,7 @@ func (c *EvaluationContext) invokeRegisteredExternalMember(
 	if bound == nil {
 		return runtime.Variant{}, false, nil
 	}
-	invoker, ok := object.(runtime.DispatchMemberInvoker)
-	if !ok {
+	if _, ok := object.(runtime.DispatchMemberInvoker); !ok {
 		return runtime.Variant{}, true, fmt.Errorf("%w: registered external member %s.%s requires DispatchMemberInvoker", ErrUnsupportedMember, bound.TypeName, bound.Member.Name)
 	}
 	if err := validateHostCallArgumentShape(call.Arguments); err != nil {
@@ -294,6 +293,15 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 	slots, err := bound.BindArguments(shape)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
+	}
+	// BindArguments leaves an unsupplied Optional slot without a payload so no
+	// adapter can write back through a placeholder. Materialize the Missing
+	// sentinel here so every consumer of the plan sees a concrete Variant,
+	// matching what the dispatch builder publishes for Missing arguments.
+	for i := range slots {
+		if slots[i].Missing && slots[i].Value == nil {
+			slots[i].Value = runtime.Missing()
+		}
 	}
 	trailingOwnedBySlots = true
 	defer func() {
@@ -950,6 +958,12 @@ func (c *EvaluationContext) projectExternalDispatchResult(value runtime.Variant,
 	}
 	returnType := strings.TrimSpace(bound.Member.ReturnType)
 	if returnType == "" {
+		return value, nil
+	}
+	// Object and Variant declare no interface contract at all, so there is
+	// nothing to project regardless of which library owns the member.
+	switch normalizeIdentifier(returnType) {
+	case "object", "variant":
 		return value, nil
 	}
 
@@ -1846,7 +1860,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				bound, err := semantic.BindExternalMember(symbol)
 				if err != nil {
-					return fmt.Errorf("external type library registration: %s.%s: %w", externalType.Name, member.Name, err)
+					return fmt.Errorf("%w: external type library registration: %s.%s: %w", ErrUnsupportedArgument, externalType.Name, member.Name, err)
 				}
 				typeKey := normalizeIdentifier(bound.TypeName)
 				memberKey := normalizeIdentifier(bound.Member.Name)
@@ -2141,7 +2155,7 @@ func externalRuntimeConstantValue(value any) (runtime.Variant, error) {
 	case int16:
 		return runtime.Integer(item), nil
 	case int32:
-		return runtime.Long(item), nil
+		return runtime.Long(int32(item)), nil
 	case int64:
 		if item >= -2147483648 && item <= 2147483647 { return runtime.Long(int32(item)), nil }
 		return runtime.LongLong(item), nil

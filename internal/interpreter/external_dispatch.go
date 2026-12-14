@@ -127,6 +127,13 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			if conversionErr != nil {
 				return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q default: %w", parameter.Name, conversionErr)
 			}
+			// The typelib records defaults in their declared width; adapters
+			// expect the value already narrowed to the parameter's VARTYPE.
+			if expected := externalParameterKind(parameter); expected != runtime.EmptyKind && defaultValue.Kind() != expected {
+				if converted, convertErr := runtime.Convert(defaultValue, expected); convertErr == nil {
+					defaultValue = converted
+				}
+			}
 			argument.Default = defaultValue
 		}
 		if len(slot.Variadic) > 0 {
@@ -226,7 +233,7 @@ func externalDefaultVariant(value any) (runtime.Variant, error) {
 	case int16:
 		return runtime.Integer(item), nil
 	case int32:
-		return runtime.Long(item), nil
+		return runtime.Long(int32(item)), nil
 	case int64:
 		return runtime.LongLong(item), nil
 	case uint8:
@@ -254,13 +261,40 @@ func externalDefaultVariant(value any) (runtime.Variant, error) {
 	}
 }
 
-func TestBuildExternalDispatchRequestPreservesFunctionReturnType(t *testing.T) {
-	member := typelib.Member{Name: "Convert", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long"}
-	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, nil)
-	if err != nil { t.Fatal(err) }
-	if request.ReturnType != "Long" { t.Fatalf("dispatch return type = %q, want Long", request.ReturnType) }
-}
 
+
+// externalParameterKind maps an intrinsic Automation parameter type name to the
+// Variant kind used to carry it. Qualified and user-defined types have no
+// unambiguous intrinsic kind and are reported as EmptyKind (no narrowing).
+func externalParameterKind(parameter typelib.Parameter) runtime.Kind {
+	if parameter.TypeLibrary != nil {
+		return runtime.EmptyKind
+	}
+	switch strings.ToLower(strings.TrimSpace(parameter.Type)) {
+	case "integer":
+		return runtime.IntegerKind
+	case "long":
+		return runtime.LongKind
+	case "longlong":
+		return runtime.LongLongKind
+	case "byte":
+		return runtime.ByteKind
+	case "boolean":
+		return runtime.BooleanKind
+	case "single":
+		return runtime.SingleKind
+	case "double":
+		return runtime.DoubleKind
+	case "currency":
+		return runtime.CurrencyKind
+	case "date":
+		return runtime.DateKind
+	case "string":
+		return runtime.StringKind
+	default:
+		return runtime.EmptyKind
+	}
+}
 
 // externalAutomationVARTYPE maps only intrinsic Automation type names whose
 // VARTYPE is unambiguous without resolving another type-library definition.

@@ -76,7 +76,7 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 	children := []child{
 		{name: "Alpha", state: &teardownParentGateState{failNext: 2}},
 		{name: "Beta", state: &teardownParentGateState{failNext: 1}},
-		{name: "Gamma", state: &teardownParentGateState{failNext: 3}},
+		{name: "Gamma", state: &teardownParentGateState{failNext: 2}},
 	}
 	for i := range children {
 		entry := &children[i]
@@ -89,7 +89,7 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 		ctx.modules[key] = &moduleRuntime{module: &ast.Module{Name: entry.name}, variables: entry.env}
 	}
 
-	assertBlocked := func(pass int, wantAttempts [3]int) {
+	assertBlocked := func(pass int, wantAttempts [3]int, wantBlockers []string) {
 		t.Helper()
 		err := ctx.Close()
 		if !errors.Is(err, ErrEnvironmentCleanupPending) {
@@ -99,6 +99,22 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 		for i, entry := range children {
 			label := "module " + entry.name + " variables"
 			labelIndex := strings.Index(err.Error(), label)
+			blocked := false
+			for _, want := range wantBlockers {
+				if want == entry.name {
+					blocked = true
+					break
+				}
+			}
+			if !blocked {
+				if labelIndex >= 0 {
+					t.Errorf("Close pass %d error %q reports recovered child %q", pass, err, label)
+				}
+				if entry.state.attempts != wantAttempts[i] {
+					t.Errorf("Close pass %d %s attempts = %d, want %d", pass, entry.name, entry.state.attempts, wantAttempts[i])
+				}
+				continue
+			}
 			if labelIndex < 0 {
 				t.Errorf("Close pass %d error %q omits blocker %q", pass, err, label)
 			} else if labelIndex <= lastLabelIndex {
@@ -109,8 +125,8 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 			if entry.state.attempts != wantAttempts[i] {
 				t.Errorf("Close pass %d %s attempts = %d, want %d", pass, entry.name, entry.state.attempts, wantAttempts[i])
 			}
-			if entry.env.closed {
-				t.Errorf("Close pass %d closed blocked child %s", pass, entry.name)
+			if entry.env.closeComplete.Load() {
+				t.Errorf("Close pass %d completed blocked child %s", pass, entry.name)
 			}
 		}
 		if rootState.attempts != 0 || root.closed || ctx.closed || ctx.rootVariables != root {
@@ -119,8 +135,8 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 		}
 	}
 
-	assertBlocked(1, [3]int{1, 1, 1})
-	assertBlocked(2, [3]int{2, 2, 2})
+	assertBlocked(1, [3]int{1, 1, 1}, []string{"Alpha", "Beta", "Gamma"})
+	assertBlocked(2, [3]int{2, 2, 2}, []string{"Alpha", "Gamma"})
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("third Close should finish remaining child retries before shared root: %v", err)
 	}
@@ -158,9 +174,9 @@ func TestEvaluationContextClosePreservesThreeLevelEnvironmentDependencyChain(t *
 	if err := procedureEnv.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
 		t.Fatalf("first procedure Environment Close = %v, want ErrEnvironmentCleanupPending", err)
 	}
-	if root.closed || moduleEnv.closed || procedureEnv.closed || rootState.attempts != 0 {
+	if root.closed || moduleEnv.closed || procedureEnv.closeComplete.Load() || rootState.attempts != 0 {
 		t.Fatalf("ancestor released before leaf cleanup: root=%v module=%v procedure=%v root releases=%d",
-			root.closed, moduleEnv.closed, procedureEnv.closed, rootState.attempts)
+			root.closed, moduleEnv.closed, procedureEnv.closeComplete.Load(), rootState.attempts)
 	}
 
 	if err := root.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {

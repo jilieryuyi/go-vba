@@ -33,6 +33,9 @@ func TestResumeLabelUnwindsNestedForEachAndWithState(t *testing.T) {
 					"Exit Sub\n"+
 					"Failed:\n"+
 					"handlerCount = handlerCount + 1\n"+
+					"capturedNumber = Err.Number\n"+
+					"capturedDescription = Err.Description\n"+
+					"capturedSource = Err.Source\n"+
 					"Resume Finished\n"+
 					"Finished:\n"+
 					"afterResume = afterResume + 1"),
@@ -42,12 +45,15 @@ func TestResumeLabelUnwindsNestedForEachAndWithState(t *testing.T) {
 		t.Fatalf("register module: %v", err)
 	}
 	for name, value := range map[string]runtime.Variant{
-		"items":        runtime.ObjectValue(collection),
-		"target":       runtime.ObjectValue(target),
-		"item":         runtime.Long(0),
-		"handlerCount": runtime.Long(0),
-		"afterLoop":    runtime.Long(0),
-		"afterResume":  runtime.Long(0),
+		"items":               runtime.ObjectValue(collection),
+		"target":              runtime.ObjectValue(target),
+		"item":                runtime.Long(0),
+		"handlerCount":        runtime.Long(0),
+		"afterLoop":           runtime.Long(0),
+		"afterResume":         runtime.Long(0),
+		"capturedNumber":      runtime.Long(0),
+		"capturedDescription": runtime.Empty(),
+		"capturedSource":      runtime.Empty(),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatalf("declare %s: %v", name, err)
@@ -62,6 +68,7 @@ func TestResumeLabelUnwindsNestedForEachAndWithState(t *testing.T) {
 		"handlerCount": 1,
 		"afterLoop":    0,
 		"afterResume":  1,
+		"capturedNumber": 764,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
@@ -69,6 +76,19 @@ func TestResumeLabelUnwindsNestedForEachAndWithState(t *testing.T) {
 		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedDescription": "leave nested scopes",
+		"capturedSource":      "resume.label",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		got, textErr := value.Text()
+		if textErr != nil || got != want {
+			t.Errorf("%s = %q, %v, want %q", name, got, textErr, want)
 		}
 	}
 	if collection.calls != 1 {
@@ -83,9 +103,10 @@ func TestResumeLabelUnwindsNestedForEachAndWithState(t *testing.T) {
 		len(ctx.resumeState.goSubFrames) != 0 {
 		t.Fatalf("Resume label retained abandoned recovery state: %+v", ctx.resumeState)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume label left the error handler active")
 	}
-	assertErrMetadata(t, ctx, 764, "leave nested scopes", "resume.label")
-	assertProcedureFrameRestored(t, ctx)
+	// Resume to a label clears the public Err properties, so the handler must
+	// capture the metadata before transferring control.
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

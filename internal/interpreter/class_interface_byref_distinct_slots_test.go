@@ -73,11 +73,11 @@ func TestDistinctInterfaceByRefSlotsShareObjectIdentityNotStorage(t *testing.T) 
 	if err != nil {
 		t.Fatalf("read right object: %v", err)
 	}
-	if leftObject.VBATypeName() != "ReplacementLeftAliasView" {
-		t.Fatalf("left reference = %q, want replacement", leftObject.VBATypeName())
+	if objectTypeName(t, leftObject) != "ReplacementLeftAliasView" {
+		t.Fatalf("left reference = %q, want replacement", objectTypeName(t, leftObject))
 	}
-	if rightObject.VBATypeName() != "SharedAliasViewObject" {
-		t.Fatalf("right reference = %q, want original shared object", rightObject.VBATypeName())
+	if objectTypeName(t, rightObject) != "SharedAliasViewObject" {
+		t.Fatalf("right reference = %q, want original shared object", objectTypeName(t, rightObject))
 	}
 	if identityOf(t, leftObject) == identityOf(t, rightObject) {
 		t.Fatal("replacing one ByRef slot unexpectedly rebound the independent interface variable")

@@ -17,7 +17,7 @@ func TestPropertyLetOptionalIndexAndByRefValueParameter(t *testing.T) {
 		Name: "OptionalByRefIndexedProperty",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mStored", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Value",
@@ -25,7 +25,7 @@ func TestPropertyLetOptionalIndexAndByRefValueParameter(t *testing.T) {
 					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("5"), Passing: ast.ByVal},
 				},
 				ReturnType: longType,
-				Body: parseStatementsForContext("Value = stored + index"),
+				Body: parseStatementsForContext("Value = mStored + index"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
@@ -34,7 +34,7 @@ func TestPropertyLetOptionalIndexAndByRefValueParameter(t *testing.T) {
 					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("5"), Passing: ast.ByVal},
 					{Name: "newValue", Type: longType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext("newValue = newValue + 1\nstored = newValue + index"),
+				Body: parseStatementsForContext("newValue = newValue + 1\nmStored = newValue + index"),
 			},
 		},
 	}
@@ -61,12 +61,12 @@ func TestPropertyLetOptionalIndexAndByRefValueParameter(t *testing.T) {
 	if got, intErr := source.Int64(); intErr != nil || got != 11 {
 		t.Fatalf("sourceValue = %v, %v; want 11 after ByRef write-back", source, intErr)
 	}
-	stored, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	mStored, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if err != nil {
 		t.Fatalf("read property with omitted Optional index: %v", err)
 	}
-	if got, intErr := stored.Int64(); intErr != nil || got != 21 {
-		t.Fatalf("item.Value = %v, %v; want 21 (stored 16 + default index 5)", stored, intErr)
+	if got, intErr := mStored.Int64(); intErr != nil || got != 21 {
+		t.Fatalf("item.Value = %v, %v; want 21 (mStored 16 + default index 5)", mStored, intErr)
 	}
 }
 
@@ -124,7 +124,7 @@ func TestPropertyLetNamedOmittedOptionalIndexPreservesImplicitByRefValue(t *test
 		Name: "NamedOptionalByRefPropertyLet",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mStored", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
@@ -132,11 +132,11 @@ func TestPropertyLetNamedOmittedOptionalIndexPreservesImplicitByRefValue(t *test
 					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("4"), Passing: ast.ByVal},
 					{Name: "newValue", Type: longType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext("newValue = newValue + index\nstored = newValue"),
+				Body: parseStatementsForContext("newValue = newValue + index\nmStored = newValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Stored",
-				ReturnType: longType, Body: parseStatementsForContext("Stored = stored"),
+				ReturnType: longType, Body: parseStatementsForContext("Stored = mStored"),
 			},
 		},
 	}
@@ -154,10 +154,10 @@ func TestPropertyLetNamedOmittedOptionalIndexPreservesImplicitByRefValue(t *test
 	if got, valueErr := source.Int64(); valueErr != nil || got != 14 {
 		t.Fatalf("sourceValue = %v, %v; want 14 after ByRef write-back", source, valueErr)
 	}
-	stored, err := ctx.Evaluate(parseExpressionForContext("item.Stored"))
+	mStored, err := ctx.Evaluate(parseExpressionForContext("item.Stored"))
 	if err != nil { t.Fatal(err) }
-	if got, valueErr := stored.Int64(); valueErr != nil || got != 14 {
-		t.Fatalf("stored = %v, %v; want 14", stored, valueErr)
+	if got, valueErr := mStored.Int64(); valueErr != nil || got != 14 {
+		t.Fatalf("mStored = %v, %v; want 14", mStored, valueErr)
 	}
 }
 

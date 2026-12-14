@@ -48,9 +48,7 @@ func TestByValVariantUDTClonesValuesButPreservesHostObjectIdentity(t *testing.T)
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("TouchPayload(payload)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("TouchPayload(payload)")); err != nil {
 		t.Fatalf("call ByVal Variant with UDT payload: %v", err)
 	}
 
@@ -106,9 +104,7 @@ func TestByValVariantUDTPreservesAliasedHostObjectFields(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("TouchAliasedPayload(payload)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("TouchAliasedPayload(payload)")); err != nil {
 		t.Fatalf("call ByVal Variant with aliased host object fields: %v", err)
 	}
 
@@ -160,9 +156,7 @@ func TestByValVariantArrayIsolatedFromCaller(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("ChangeArray(values)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("ChangeArray(values)")); err != nil {
 		t.Fatalf("call ByVal Variant array parameter: %v", err)
 	}
 	got, err := ctx.Variables.Get("values")
@@ -206,9 +200,7 @@ func TestByValVariantArrayDeepCopiesNestedUDTAndPreservesHostObjectIdentity(t *t
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("ChangeNestedRecord(values)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("ChangeNestedRecord(values)")); err != nil {
 		t.Fatalf("call ByVal Variant array with nested UDT: %v", err)
 	}
 	got, err := ctx.Variables.Get("values")
@@ -273,9 +265,7 @@ func TestByRefVariantArrayForwardsNestedUDTMutationAcrossProcedureFrames(t *test
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("ForwardNestedRecord(values)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("ForwardNestedRecord(values)")); err != nil {
 		t.Fatalf("forward ByRef Variant array through two procedure frames: %v", err)
 	}
 	got, err := ctx.Variables.Get("values")
@@ -319,9 +309,7 @@ func TestByRefUDTFieldInsideVariantArrayElementWritesBack(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("IncrementField values(0).Count")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("IncrementField values(0).Count")); err != nil {
 		t.Fatalf("pass nested UDT field as ByRef argument: %v", err)
 	}
 	got, err := ctx.Variables.Get("values")

@@ -54,7 +54,8 @@ func TestExtendHostArgumentTransactionRegistryWALBaselineRejectsInvalidTail(t *t
 	}
 	abortedResolution := prepared.Resolution
 	abortedResolution.State = HostArgumentTransactionResolutionAborted
-	abortedResolution.AbortReason = "not allowed from Prepared"
+	abortedResolution.AbortEvidenceAuthority = "host-wal"
+	abortedResolution.AbortEvidenceReference = "baseline-extend-invalid"
 	aborted, err := NewHostArgumentTransactionRegistryRecord(prepared.DomainIdentity, abortedResolution)
 	if err != nil {
 		t.Fatal(err)

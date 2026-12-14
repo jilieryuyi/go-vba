@@ -41,7 +41,7 @@ func TestPropertyLetMultipleByRefIndicesRemainUnchangedWhenValueBindingFails(t *
 		t.Fatal(err)
 	}
 	for name, value := range map[string]int32{"rowValue": 3, "columnValue": 8} {
-		if err := ctx.DeclareVariable(name, runtime.Long(value)); err != nil {
+		if err := ctx.DeclareVariable(name, runtime.Long(int32(value))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -100,7 +100,7 @@ func TestPropertySetMultipleByRefIndicesRemainUnchangedWhenValueBindingFails(t *
 		t.Fatal(err)
 	}
 	for name, value := range map[string]int32{"rowValue": 3, "columnValue": 8} {
-		if err := ctx.DeclareVariable(name, runtime.Long(value)); err != nil {
+		if err := ctx.DeclareVariable(name, runtime.Long(int32(value))); err != nil {
 			t.Fatal(err)
 		}
 	}

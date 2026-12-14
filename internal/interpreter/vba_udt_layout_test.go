@@ -281,7 +281,7 @@ func TestVBAUDTLayoutFixedArrayOfNestedUDTRoundTrip(t *testing.T) {
 	}
 	for i, pair := range [][2]int32{{10, 20}, {30, 40}} {
 		value := runtime.UserDefinedValue("Point", map[string]runtime.Variant{
-			"X": runtime.Long(pair[0]), "Y": runtime.Long(pair[1]),
+			"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
 		})
 		if err := points.SetArrayAt([]int64{int64(i + 1)}, value); err != nil {
 			t.Fatal(err)
@@ -372,7 +372,7 @@ func TestVBAUDTLayoutSnapshotsNestedLayoutMetadata(t *testing.T) {
 	child.Size = 8
 	value := runtime.UserDefinedValue("Parent", map[string]runtime.Variant{
 		"Nested": runtime.UserDefinedValue("Child", map[string]runtime.Variant{
-			"Value": runtime.Long(0x12345678),
+			"Value": runtime.Long(int32(0x12345678)),
 		}),
 	})
 	nested, err := value.Field("Nested")
@@ -556,7 +556,7 @@ func TestVBAUDTLayoutMultidimensionalNestedUDTArrayRoundTrip(t *testing.T) {
 	}
 	for _, item := range items {
 		value := runtime.UserDefinedValue("Point", map[string]runtime.Variant{
-			"X": runtime.Long(item.x), "Y": runtime.Long(item.y),
+			"X": runtime.Long(int32(item.x)), "Y": runtime.Long(int32(item.y)),
 		})
 		if err := cells.SetArrayAt(item.indices, value); err != nil {
 			t.Fatal(err)

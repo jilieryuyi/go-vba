@@ -1929,7 +1929,7 @@ func TestPublicHostAdapterPreservesIndexedAndDefaultSetOutcomes(t *testing.T) {
 
 	indexed, ok := object.(runtime.NamedIndexedMemberSetWriterWithOutcome)
 	if !ok { t.Fatal("public adapter masked indexed outcome capability") }
-	committed, err := indexed.SetMemberWithNamedArgumentsWithOutcome("Item", []runtime.NamedArgument{
+	committed, err = indexed.SetMemberWithNamedArgumentsWithOutcome("Item", []runtime.NamedArgument{
 		{Name: "Index", Value: Long(3).inner},
 	}, String("child").inner)
 	if !committed || !errors.Is(err, writeErr) {

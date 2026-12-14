@@ -51,7 +51,7 @@ func TestSubCallUsesIsolatedFrameAndCanUpdateModuleBinding(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("AddToTotal(4)")}}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("AddToTotal(4)")); err != nil {
 		t.Fatal(err)
 	}
 	total, _ := ctx.Variables.Get("total")
@@ -145,7 +145,7 @@ func TestByRefParameterWritesBackToCaller(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("Increment(value)")}}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("Increment(value)")); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ctx.Variables.Get("value")
@@ -170,7 +170,7 @@ func TestByValParameterDoesNotWriteBackToCaller(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("IncrementCopy(value)")}}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("IncrementCopy(value)")); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("value")
@@ -239,7 +239,7 @@ func TestByRefCanBeForwardedThroughAnotherProcedure(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute([]ast.Statement{&ast.ExpressionStatement{Expression: parseExpressionForContext("ForwardIncrement(value)")}}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("ForwardIncrement(value)")); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := ctx.Variables.Get("value")
@@ -1143,9 +1143,7 @@ func TestByRefFixedLengthStringArrayRequiresMatchingElementWidth(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute([]ast.Statement{
-		&ast.ExpressionStatement{Expression: parseExpressionForContext("WriteFixedArray(codes3)")},
-	}); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("WriteFixedArray(codes3)")); err != nil {
 		t.Fatalf("matching fixed-width array should bind: %v", err)
 	}
 	got, err := ctx.Evaluate(parseExpressionForContext("codes3(1)"))
@@ -1907,7 +1905,8 @@ func TestRecursiveProcedureFramesKeepIndependentErrorHandlers(t *testing.T) {
 				"  Exit Function\n" +
 				"Failed:\n" +
 				"  RecursiveHandler = Err.Number\n" +
-				"  Resume Next"),
+				"  Resume Next\n" +
+				"End If"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
@@ -1923,9 +1922,9 @@ func TestRecursiveProcedureFramesKeepIndependentErrorHandlers(t *testing.T) {
 		t.Fatalf("recursive procedure frames leaked: callDepth=%d executeDepth=%d callStack=%#v",
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
-	if ctx.resumeNext || ctx.errorLabel != "" || ctx.handlerActive {
+	if ctx.resumeState.resumeNext || ctx.resumeState.errorLabel != "" || ctx.resumeState.handlerActive {
 		t.Fatalf("recursive handler mode leaked to project scope: ResumeNext=%t ErrorLabel=%q HandlerActive=%t",
-			ctx.resumeNext, ctx.errorLabel, ctx.handlerActive)
+			ctx.resumeState.resumeNext, ctx.resumeState.errorLabel, ctx.resumeState.handlerActive)
 	}
 }
 
@@ -2181,7 +2180,7 @@ func TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject(t *testing.T) {
 
 func TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	module := &ast.Module{Declarations: []ast.Declaration{
+	module := &ast.Module{Name: "RecursiveStaticStateModule", Declarations: []ast.Declaration{
 		procedure("RecursiveStaticState", ast.FunctionProcedure,
 			[]*ast.Parameter{{Name: "n", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}},
 			&ast.TypeReference{Name: "Long"},

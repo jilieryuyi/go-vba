@@ -5,10 +5,11 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestForCounterAdvanceResumeNextSkipsFailedNextAndContinuesOuterLoop(t *testing.T) {
-	ctx := NewEvaluationContext()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	for name, value := range map[string]runtime.Variant{
 		"bodyCount":  runtime.Long(0),
 		"outerTail":  runtime.Long(0),

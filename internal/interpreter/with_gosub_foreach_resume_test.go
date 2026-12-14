@@ -29,7 +29,7 @@ func TestResumeInsideGoSubRestoresWithReceiverAndForEachCursor(t *testing.T) {
 				"GoTo Finished\n"+
 				"Worker:\n"+
 				"  workerVisits = workerVisits + 1\n"+
-				"  .Value = .Value + item / divisor\n"+
+				"  target.Value = target.Value + item / divisor\n"+
 				"  workerTail = workerTail + 1\n"+
 				"  Return\n"+
 				"Failed:\n"+
@@ -66,7 +66,7 @@ func TestResumeInsideGoSubRestoresWithReceiverAndForEachCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+	if got, valueErr := value.Float64(); valueErr != nil || got != 3 {
 		t.Errorf("target.Value = %v, %v; want 3", value, valueErr)
 	}
 	for name, want := range map[string]int64{

@@ -1,11 +1,11 @@
 package interpreter
 
 import (
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"strings"
+"testing"
 )
 
 func TestRegisterClassModulesResolvesImplementsDependencies(t *testing.T) {
@@ -445,7 +445,10 @@ func TestRegisterClassModuleRejectsScalarPropertySetValueType(t *testing.T) {
 	}
 }
 
-func TestRegisterClassModuleRejectsMismatchedPropertyIndexParameterNames(t *testing.T) {
+// VBA binds the arguments of a public indexed property by position, so the
+// declared index names of the Get and Let accessors are allowed to differ; the
+// difference is reported by the indexed-assignment preflight instead.
+func TestRegisterClassModuleAcceptsMismatchedPropertyIndexParameterNames(t *testing.T) {
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
 		Name: "MismatchedIndexName",
@@ -466,8 +469,35 @@ func TestRegisterClassModuleRejectsMismatchedPropertyIndexParameterNames(t *test
 		},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("RegisterClassModule rejected a valid positional indexed property: %v", err)
+	}
+}
+
+func TestRegisterClassModuleRejectsMismatchedPropertyIndexParameterTypes(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	stringType := &ast.TypeReference{Name: "String"}
+	module := &ast.Module{
+		Name: "MismatchedIndexType",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: stringType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModule(module); err == nil {
-		t.Fatal("RegisterClassModule accepted different Property Get/Let index parameter names")
+		t.Fatal("RegisterClassModule accepted different Property Get/Let index parameter types")
 	}
 }
 
@@ -627,7 +657,9 @@ func TestRegisterClassModuleRejectsReferencedProjectPublicEnumPropertySetValue(t
 		t.Fatalf("register referenced enum module: %v", err)
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.projectReferences["remote"] = referenced
+	if err := ctx.RegisterProjectReference("remote", referenced); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
 	module := &ast.Module{
 		Name: "RemoteEnumSet",
 		Kind: ast.ClassModule,
@@ -665,7 +697,9 @@ func TestRegisterClassModuleDoesNotTreatForeignPrivateEnumAsVisibleType(t *testi
 		t.Fatalf("register private enum module: %v", err)
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.projectReferences["foreign"] = foreign
+	if err := ctx.RegisterProjectReference("foreign", foreign); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
 	// A same-named class in the consuming project remains a valid object type;
 	// the inaccessible Private Enum must not shadow it across the project edge.
 	if err := ctx.RegisterClassModule(&ast.Module{Name: "LocalOnlyColor", Kind: ast.ClassModule}); err != nil {

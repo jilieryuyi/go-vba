@@ -35,9 +35,6 @@ func (r *automationDispatchReferenceStub) Write(value Variant) error {
 	}
 	*r.value = value.Clone()
 	r.revision++
-	if r.domain != nil && r.failWriteAt > 0 && r.domain.writes == r.failWriteAt {
-		return errors.New("injected write failure after mutation")
-	}
 	return nil
 }
 

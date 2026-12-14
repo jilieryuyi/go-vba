@@ -18,6 +18,10 @@ type contextEventAdmissionSource struct {
 	handler          func([]runtime.Variant) error
 	unsubscribeCalls int
 	panicFirstClose  bool
+	// retainHandler models a misbehaving host that keeps invoking a callback
+	// it was asked to detach. Without it, unsubscribe clears s.handler and a
+	// late fire() would be a no-op instead of exercising Context admission.
+	retainHandler bool
 }
 
 func (*contextEventAdmissionSource) VBATypeName() string { return "ContextEventAdmissionSource" }
@@ -33,7 +37,9 @@ func (s *contextEventAdmissionSource) SubscribeEvent(_ string, handler func([]ru
 			s.mu.Unlock()
 			panic("transient unsubscribe failure")
 		}
-		s.handler = nil
+		if !s.retainHandler {
+			s.handler = nil
+		}
 		s.mu.Unlock()
 	}, nil
 }
@@ -50,7 +56,7 @@ func (s *contextEventAdmissionSource) fire(arguments []runtime.Variant) error {
 
 func TestContextSubscribeEventRejectsCallbackAfterClose(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	source := &contextEventAdmissionSource{}
+	source := &contextEventAdmissionSource{retainHandler: true}
 	called := false
 	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
 		called = true
@@ -857,7 +863,7 @@ func TestContextCloseJoinsEveryFailedEventUnsubscribeDiagnostic(t *testing.T) {
 
 func TestContextCloseBlocksLateEventsAfterUnsubscribeFailure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	source := &contextEventAdmissionSource{panicFirstClose: true}
+	source := &contextEventAdmissionSource{panicFirstClose: true, retainHandler: true}
 	var callbackCalls int
 	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
 		callbackCalls++

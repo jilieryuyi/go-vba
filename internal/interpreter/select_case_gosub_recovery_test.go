@@ -12,7 +12,7 @@ func TestNestedGoSubReturnsInOrderInsideSelectCase(t *testing.T) {
 	module := &ast.Module{
 		Name: "SelectNestedGoSub",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "trace", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "caseElse", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "afterSelect", Type: &ast.TypeReference{Name: "Long"}},
@@ -58,7 +58,7 @@ func TestNestedGoSubReturnsInOrderInsideSelectCase(t *testing.T) {
 			t.Errorf("%s = %d (%v), want %d", name, got, err, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if len(ctx.resumeState.goSubFrames) != 0 ||
 		len(ctx.resumeState.continuation) != 0 ||
 		len(ctx.resumeState.retryContinuation) != 0 ||
@@ -72,7 +72,7 @@ func TestResumeNextInsideGoSubCalledFromSelectCasePreservesCaseContinuation(t *t
 	module := &ast.Module{
 		Name: "SelectGoSubResumeNext",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "workerBefore", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "workerAfter", Type: &ast.TypeReference{Name: "Long"}},
 				{Name: "afterGoSub", Type: &ast.TypeReference{Name: "Long"}},
@@ -130,7 +130,7 @@ func TestResumeNextInsideGoSubCalledFromSelectCasePreservesCaseContinuation(t *t
 	if number, numberErr := errorValue.Int64(); numberErr != nil || number == 0 {
 		t.Fatalf("captured Err.Number = %v, %v; want a non-zero VBA error", errorValue, numberErr)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after GoSub recovery")
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 ||
@@ -139,5 +139,5 @@ func TestResumeNextInsideGoSubCalledFromSelectCasePreservesCaseContinuation(t *t
 		ctx.resumeState.loopContinuation != nil {
 		t.Fatalf("recovery state leaked after GoSub in Select Case: %+v", ctx.resumeState)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }

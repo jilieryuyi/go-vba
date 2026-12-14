@@ -231,7 +231,7 @@ func (tx *nestedUDTArrayStageTransaction) StageArray(_ context.Context, _ HostAr
 	return err
 }
 
-func makeNestedOwnedUDT(owner *retryScalarStageNativeOwner) runtime.Variant {
+func makeNestedOwnedUDT(owner runtime.Object) runtime.Variant {
 	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
 	arrayDefault, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
 	if err != nil {

@@ -40,8 +40,6 @@ func TestResumeRetryThatFailsAgainReentersHandlerAndRetriesSameStatement(t *test
 
 	for name, want := range map[string]int64{
 		"handlerCount": 2,
-		"quotient": 5,
-		"result": 5,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
@@ -49,6 +47,19 @@ func TestResumeRetryThatFailsAgainReentersHandlerAndRetriesSameStatement(t *test
 		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	// VBA "/" always yields Double, so quotient/result are DoubleKind.
+	for name, want := range map[string]float64{
+		"quotient": 5,
+		"result":   5,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Float64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %v", name, value, valueErr, want)
 		}
 	}
 	if ctx.resumeState.handlerActive {

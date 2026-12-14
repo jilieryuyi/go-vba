@@ -63,7 +63,7 @@ func TestRecoveryCoordinatorWithLeaseRejectsStaleEpochBeforePublishing(t *testin
 	if _, _, err := request.Reserve(registry); err != nil { t.Fatal(err) }
 	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
-	fenced := registry.(HostArgumentTransactionFencedOperationRegistry)
+	var fenced HostArgumentTransactionFencedOperationRegistry = registry
 	if _, err := fenced.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, 2); err != nil { t.Fatal(err) }
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }

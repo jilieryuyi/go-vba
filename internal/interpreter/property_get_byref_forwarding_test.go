@@ -133,7 +133,7 @@ func TestIndexedPropertyGetNamedOmissionPreservesLaterByRefAlias(t *testing.T) {
 				Name: "Item",
 				Parameters: []*ast.Parameter{
 					{Name: "row", Type: longType, Optional: true, Default: parseExpressionForContext("6"), Passing: ast.ByVal},
-					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("0"), Passing: ast.ByRef},
 				},
 				ReturnType: longType,
 				Body: parseStatementsForContext("index = index + row\nItem = index"),

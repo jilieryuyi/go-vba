@@ -22,7 +22,11 @@ type crossQueueCloneLease struct {
 
 func (l *crossQueueCloneLease) Close() error {
 	l.state.attempts++
-	if l.state.attempts == 2 {
+	// Attempt 1 is the clone transaction's rollback release; failing it is what
+	// registers a PendingObjectReferenceCleanup. Attempt 2 is that pending
+	// cleanup's first Retry, which must also fail so the queue survives one
+	// Close cycle. Attempt 3 drains it.
+	if l.state.attempts < 3 {
 		return errCrossQueueCloneRollback
 	}
 	return nil
@@ -37,26 +41,55 @@ func (o *crossQueueCloneOwner) RetainObjectReference() (runtime.ObjectReferenceL
 }
 
 type crossQueueCloseObject struct {
+	state    *crossQueueCloseState
+	failWith error
+}
+
+// crossQueueCloseState is shared by every reference produced by
+// CloneAutomationObjectReference so the owning Environment's copy observes the
+// same closed/attempts bookkeeping as the value handed to Declare.
+type crossQueueCloseState struct {
 	attempts int
 	closed   bool
-	failWith error
 }
 
 func (o *crossQueueCloseObject) VBATypeName() string { return "CrossQueueCleanupObject" }
 
+// closeAttempts and isClosed tolerate a never-cloned receiver so a missed
+// cleanup reports an assertion message instead of panicking on a nil state.
+func (o *crossQueueCloseObject) closeAttempts() int {
+	if o == nil || o.state == nil {
+		return 0
+	}
+	return o.state.attempts
+}
+
+func (o *crossQueueCloseObject) isClosed() bool {
+	if o == nil || o.state == nil {
+		return false
+	}
+	return o.state.closed
+}
+
 func (o *crossQueueCloseObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &crossQueueCloseObject{failWith: o.failWith}, nil
+	if o.state == nil {
+		o.state = &crossQueueCloseState{}
+	}
+	return &crossQueueCloseObject{state: o.state, failWith: o.failWith}, nil
 }
 
 func (o *crossQueueCloseObject) Close() error {
-	if o.closed {
+	if o.state == nil {
+		o.state = &crossQueueCloseState{}
+	}
+	if o.state.closed {
 		return nil
 	}
-	o.attempts++
-	if o.attempts == 1 && o.failWith != nil {
+	o.state.attempts++
+	if o.state.attempts == 1 && o.failWith != nil {
 		return o.failWith
 	}
-	o.closed = true
+	o.state.closed = true
 	return nil
 }
 
@@ -78,12 +111,12 @@ func TestCloneRollbackFailureBlocksVariantAndProcedureFrameQueues(t *testing.T) 
 	ctx.retainPendingCloneCleanup(pending)
 
 	variantObject := &crossQueueCloseObject{}
-	variantEntry := ctx.trackVariantCleanup(runtime.ObjectValue(variantObject))
+	variantEntry := ctx.trackVariantCleanup(ownedLValueCleanupValue(t, variantObject))
 	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, variantEntry)
 
 	frameObject := &crossQueueCloseObject{}
 	frame := NewEnvironment()
-	if err := frame.Declare("owned", runtime.ObjectValue(frameObject), false); err != nil {
+	if err := frame.Declare("owned", ownedLValueCleanupValue(t, frameObject), false); err != nil {
 		t.Fatalf("declare frame object: %v", err)
 	}
 	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
@@ -94,9 +127,9 @@ func TestCloneRollbackFailureBlocksVariantAndProcedureFrameQueues(t *testing.T) 
 	if !errors.Is(firstErr, errCrossQueueCloneRollback) {
 		t.Fatalf("first Close error = %v, want clone rollback failure", firstErr)
 	}
-	if variantObject.attempts != 0 || frameObject.attempts != 0 {
+	if variantObject.closeAttempts() != 0 || frameObject.closeAttempts() != 0 {
 		t.Fatalf("dependent queues ran before clone rollback recovered: Variant attempts=%d frame attempts=%d",
-			variantObject.attempts, frameObject.attempts)
+			variantObject.closeAttempts(), frameObject.closeAttempts())
 	}
 	if len(ctx.pendingCloneCleanup) != 1 || len(ctx.pendingVariantCleanup) != 1 || len(ctx.pendingFrameCleanup) != 1 {
 		t.Fatalf("blocked queues were not retained: clone=%d variant=%d frame=%d",
@@ -115,11 +148,11 @@ func TestCloneRollbackFailureBlocksVariantAndProcedureFrameQueues(t *testing.T) 
 	if cloneState.attempts != 3 {
 		t.Fatalf("clone rollback attempts = %d, want 3", cloneState.attempts)
 	}
-	if variantObject.attempts != 1 || !variantObject.closed {
-		t.Fatalf("Variant cleanup attempts=%d closed=%v, want 1/true", variantObject.attempts, variantObject.closed)
+	if variantObject.closeAttempts() != 1 || !variantObject.isClosed() {
+		t.Fatalf("Variant cleanup attempts=%d closed=%v, want 1/true", variantObject.closeAttempts(), variantObject.isClosed())
 	}
-	if frameObject.attempts != 1 || !frameObject.closed {
-		t.Fatalf("frame cleanup attempts=%d closed=%v, want 1/true", frameObject.attempts, frameObject.closed)
+	if frameObject.closeAttempts() != 1 || !frameObject.isClosed() {
+		t.Fatalf("frame cleanup attempts=%d closed=%v, want 1/true", frameObject.closeAttempts(), frameObject.isClosed())
 	}
 	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
 		t.Fatalf("final context state: pending tokens=%d closed=%v, want 0/true",
@@ -249,7 +282,10 @@ func TestContextCloseLinksEnumeratorsToLeaseRetainedAfterEnumerator(t *testing.T
 
 func TestContextCleanupDiagnosticsExposeLiveEnumeratorLeaseEdges(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	lease := &dependencyOrderedCleanup{failures: 1}
+	// The enumerator depends on the lease, so the lease is only attempted after
+	// the enumerator succeeds. Injecting a lease failure here would need a third
+	// Close and would not change the edge being asserted.
+	lease := &dependencyOrderedCleanup{}
 	enumerator := &dependencyOrderedCleanup{failures: 1}
 	ctx.retainPendingHostLeaseCleanup(lease.close)
 	ctx.retainPendingEnumeratorCleanup(enumerator.close)

@@ -1,13 +1,14 @@
 package interpreter
 
 import (
-	"errors"
-	"strings"
-	"testing"
+"errors"
+"github.com/jilieryuyi/go-vba/internal/ast"
+"github.com/jilieryuyi/go-vba/internal/project"
+"github.com/jilieryuyi/go-vba/internal/semantic"
+"strings"
+"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestNewEvaluationContextFromProjectPreservesIdentityOrderOptionsAndReferences(t *testing.T) {
@@ -472,7 +473,7 @@ func TestNewEvaluationContextFromProjectAutomaticallyImportsReferencedEnum(t *te
 	if !defaultTagged || !strings.EqualFold(defaultName, "RunMode") || defaultIdentity != wantIdentity {
 		t.Fatalf("imported Enum array default metadata = %q, %q, %v; want identity %q", defaultName, defaultIdentity, defaultTagged, wantIdentity)
 	}
-	arrayElement, err := arrayValue.ArrayAt(0)
+	arrayElement, err := arrayValue.ArrayAt([]int64{0})
 	if err != nil {
 		t.Fatal(err)
 	}

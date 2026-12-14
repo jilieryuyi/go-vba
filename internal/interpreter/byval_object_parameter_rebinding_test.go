@@ -58,7 +58,13 @@ func TestByValObjectParameterRebindingDoesNotReplaceCallerReference(t *testing.T
 	if err != nil {
 		t.Fatalf("read caller object: %v", err)
 	}
-	if name := object.VBATypeName(); name != "ByValOriginalObject" {
+	// A variable declared As IByValObject holds an interface projection. The
+	// projection forwards the concrete instance's VBA type name.
+	typed, ok := object.(runtime.ObjectTypeProvider)
+	if !ok {
+		t.Fatalf("caller object type = %T, want a VBA type provider", object)
+	}
+	if name := typed.VBATypeName(); name != "ByValOriginalObject" {
 		t.Fatalf("caller reference = %q, want original object; ByVal local rebinding leaked to caller", name)
 	}
 }

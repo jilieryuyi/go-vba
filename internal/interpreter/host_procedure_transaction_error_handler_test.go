@@ -659,7 +659,7 @@ func TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation(t *t
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
 		t.Fatalf("Host value = %d, want 11; callee Resume must not replay caller/callee completed ByRef mutation", got)
 	}
-	for name, want := range map[string]int64{"quotient": 5, "afterCall": 1, "callerErrorNumber": 723} {
+	for name, want := range map[string]int64{"afterCall": 1, "callerErrorNumber": 723} {
 		value, resolveErr := evaluation.Resolve(name)
 		if resolveErr != nil {
 			t.Fatalf("resolve %s: %v", name, resolveErr)
@@ -667,6 +667,15 @@ func TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation(t *t
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
+	}
+	// VBA floating-point division always yields a Double, so the resumed
+	// assignment has to be read as a floating value.
+	quotient, quotientErr := evaluation.Resolve("quotient")
+	if quotientErr != nil {
+		t.Fatalf("resolve quotient: %v", quotientErr)
+	}
+	if got, valueErr := quotient.Float64(); valueErr != nil || got != 5 {
+		t.Errorf("quotient = %v, %v; want 5", quotient, valueErr)
 	}
 	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
 		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
@@ -812,7 +821,9 @@ func TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership(t *testi
 			name:            "RootHandlesPropagatedLeafError",
 			wantRootError:   725,
 			wantAfterLeaf:   0,
-			wantAfterMiddle: 0,
+			// Resume Next in RootFailed resumes after the faulting
+			// "MiddleCallsLeaf value" call, so "afterMiddle = 1" still runs.
+			wantAfterMiddle: 1,
 		},
 	}
 

@@ -315,7 +315,7 @@ func TestReferencedClassLookupSynchronizesWithRegistration(t *testing.T) {
 					t.Errorf("referenced instance has unexpected type %T", object)
 					continue
 				}
-				if disposeErr := instance.Dispose(); disposeErr != nil {
+				if disposeErr := instance.dispose(); disposeErr != nil {
 					t.Errorf("dispose referenced instance: %v", disposeErr)
 				}
 			}
@@ -338,7 +338,7 @@ func TestReferencedClassLookupSynchronizesWithRegistration(t *testing.T) {
 	if !ok || finalInstance == nil {
 		t.Fatalf("final referenced instance has unexpected type %T", finalObject)
 	}
-	if err := finalInstance.Dispose(); err != nil {
+	if err := finalInstance.dispose(); err != nil {
 		t.Fatalf("dispose final referenced instance: %v", err)
 	}
 	if err := ctx.Close(); err != nil {

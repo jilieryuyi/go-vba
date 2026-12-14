@@ -80,7 +80,7 @@ func TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime(t *testing
 		ctx.errState.description != "secondary failure from activation" {
 		t.Fatalf("Err state = %#v; want final recursive handler error 753", ctx.errState)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("recursive handler activation leaked after final propagation")
 	}
 	assertProcedureFrameRestored(t, ctx)

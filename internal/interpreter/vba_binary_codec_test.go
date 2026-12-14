@@ -19,7 +19,7 @@ func TestVBAFileScalarCodecRoundTripsFixedWidthTypes(t *testing.T) {
 		{"Byte", runtime.Byte(0xFE)},
 		{"Boolean", runtime.Boolean(true)},
 		{"Integer", runtime.Integer(-1234)},
-		{"Long", runtime.Long(-1234567)},
+		{"Long", runtime.Long(int32(-1234567))},
 		{"LongLong", runtime.LongLong(-1234567890123)},
 		{"Single", runtime.Single(1.25)},
 		{"Double", runtime.Double(-math.Pi)},

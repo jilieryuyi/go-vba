@@ -57,6 +57,20 @@ func (s idempotencyProcessHostStore) withLock(ctx context.Context, fn func(*idem
 	return syncWALSnapshotDirectory(filepath.Dir(s.path))
 }
 
+func (s idempotencyProcessHostStore) ObserveMutation(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	_ HostArgumentTransactionMutation,
+) (HostArgumentTransactionStateCondition, error) {
+	if err := request.Validate(); err != nil { return HostArgumentTransactionStateCondition{}, err }
+	var observed HostArgumentTransactionStateCondition
+	err := s.withLock(ctx, func(record *idempotencyProcessHostRecord) error {
+		observed = record.State
+		return nil
+	})
+	return observed, err
+}
+
 func (s idempotencyProcessHostStore) ApplyMutationAtomically(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
