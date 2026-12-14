@@ -8692,3 +8692,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Retry the identical epoch-guarded receipt and assert the journal remains at exactly version [1], with no duplicate frame.
 - [ ] Execute the focused regression, full `go test ./...`, race, vet, Linux, and Windows native matrix on functioning runners.
 - Evidence: test commits `35ef984f3e0ab808070f74899bb7b86669da1f20` (regression) and `a09ae811a41ec5bbf1d704c02cf862518ef10e94` (imports). This is committed test code, not an execution result; CI runner diagnostics remain unavailable.
+
+## 2026-12-10 — Durable staging recovery publisher adapter
+
+- [x] Add a reusable bridge from `HostArgumentTransactionStagingStore` to the recovery coordinator publisher contract.
+- [x] Reload the payload by the exact validated DomainIdentity, OperationID, and Fingerprint on every recovery invocation; do not capture staged bytes in process-local closure state.
+- [x] Delegate mutation and durable receipt creation to an explicit Host callback, returning its opaque result token unchanged.
+- [x] Cover successful payload loading/delegation, repeated reload behavior, missing-payload propagation, and invalid constructor dependencies.
+- [ ] Execute focused tests, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on Go 1.23 with actionable runner logs.
+- [ ] Implement a production Office/COM adapter that atomically deduplicates the Host mutation and receipt by the operation identity; the generic bridge does not provide exactly-once external effects.
+
