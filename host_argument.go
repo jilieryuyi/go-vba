@@ -515,6 +515,10 @@ type publicHostArgumentTransactionAdapter struct {
 	activeOperations int
 	closeRequested bool
 	closeInProgress bool
+	// hostCloseComplete records that the underlying transaction accepted Close.
+	// Adapter-owned cleanup may still be registered reentrantly by that callback,
+	// in which case a later Close retries cleanup without calling Host Close twice.
+	hostCloseComplete bool
 	closed bool
 }
 
@@ -1050,11 +1054,34 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 		return fmt.Errorf("%w: Host cleanup queue/registry ledger is inconsistent: %w", ErrInvalidHostArgumentTransaction, err)
 	}
 
-	closeErr := callPublicHostTransactionCallback("Close", func() error {
-		return t.transaction.Close()
-	})
+	// Host Close may register new cleanup through reentrant Release callbacks
+	// and can itself succeed while leaving work behind. Remember a successful
+	// Host Close so a later retry never repeats it.
+	t.mu.Lock()
+	hostCloseComplete := t.hostCloseComplete
+	t.mu.Unlock()
+
+	var closeErr error
+	if !hostCloseComplete {
+		closeErr = callPublicHostTransactionCallback("Close", func() error {
+			return t.transaction.Close()
+		})
+	}
 
 	t.mu.Lock()
+	if closeErr == nil && !hostCloseComplete {
+		t.hostCloseComplete = true
+	}
+	pendingCloneCleanup = len(t.pendingCloneCleanup)
+	pendingStageCleanup = len(t.pendingStageCleanup)
+	if closeErr == nil && (pendingCloneCleanup != 0 || pendingStageCleanup != 0) {
+		// Host Close has completed, but its callbacks transferred new cleanup
+		// obligations. Keep the adapter retryable while remembering not to call
+		// the already-successful Host Close a second time.
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return fmt.Errorf("%w: cleanup registered during Host Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup)
+	}
 	t.closeInProgress = false
 	if closeErr == nil {
 		t.closed = true

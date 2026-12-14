@@ -21,7 +21,7 @@
 
 ## Latest CI evidence
 
-- [GitHub Actions runner evidence — run 22704 (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_EVIDENCE_22704.md) | Both Go 1.23 jobs failed without exposed steps or job logs; no source-level test result or validation pass can be claimed.
+- [GitHub Actions runner evidence 鈥?run 22704 (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_EVIDENCE_22704.md) | Both Go 1.23 jobs failed without exposed steps or job logs; no source-level test result or validation pass can be claimed.
 
 # GoVBA
 
@@ -91,7 +91,7 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 ## Current status
 
-- Overall phase: **P10 — Host Adapter transaction safety and VBA error-handling compatibility (in progress)**
+- Overall phase: **P10 鈥?Host Adapter transaction safety and VBA error-handling compatibility (in progress)**
 - Go module and project foundation: **initialized**
 - Lexer: **initial subset implemented; coverage remains incomplete**
 - AST: **foundational node model implemented**
@@ -431,14 +431,14 @@ Every implementation task should have an ID from the development plan. A change 
 
 | Work item | Scope | Plan |
 |---|---|---|
-| [Context.Close concurrent admission stress](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_ADMISSION_STRESS.md) | 32-contender single-owner regression and atomic completion publication checks | — |
-| [Context.Close retention admission fix](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_RETENTION_ADMISSION.md) | Reject late cleanup ownership transfers after a failed Close has sealed the context | — |
-| [Context.Close compensation admission fix](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_COMPENSATION_ADMISSION.md) | Reject Host ByRef compensation retries once teardown has started | — |
-| [Environment parent-child teardown regression](docs/DEVLOG_2026-12-10_ENVIRONMENT_PARENT_CHILD_LIFECYCLE.md) | Prevent parent teardown while child scopes remain live; reject children after parent close | — |
-| [Environment failed-close child admission](docs/DEVLOG_2026-12-10_ENVIRONMENT_PARENT_CHILD_LIFECYCLE.md) | Checked and legacy constructors reject child creation after successful or retryable parent teardown; rejected legacy scopes remain inert | — |
-| [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup | — |
-| [Staging cross-store crash test](host_argument_transaction_staging_cross_store_crash_test.go) | Verifies payload persistence before CommitDecided without unsafe recovery publication | — |
-| [Staging persistence crash matrix](host_argument_transaction_staging_crash_boundaries_test.go) | Subprocess crash tests across temp-write, sync, publish, and directory-sync boundaries | — |
+| [Context.Close concurrent admission stress](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_ADMISSION_STRESS.md) | 32-contender single-owner regression and atomic completion publication checks | 鈥?|
+| [Context.Close retention admission fix](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_RETENTION_ADMISSION.md) | Reject late cleanup ownership transfers after a failed Close has sealed the context | 鈥?|
+| [Context.Close compensation admission fix](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_COMPENSATION_ADMISSION.md) | Reject Host ByRef compensation retries once teardown has started | 鈥?|
+| [Environment parent-child teardown regression](docs/DEVLOG_2026-12-10_ENVIRONMENT_PARENT_CHILD_LIFECYCLE.md) | Prevent parent teardown while child scopes remain live; reject children after parent close | 鈥?|
+| [Environment failed-close child admission](docs/DEVLOG_2026-12-10_ENVIRONMENT_PARENT_CHILD_LIFECYCLE.md) | Checked and legacy constructors reject child creation after successful or retryable parent teardown; rejected legacy scopes remain inert | 鈥?|
+| [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup | 鈥?|
+| [Staging cross-store crash test](host_argument_transaction_staging_cross_store_crash_test.go) | Verifies payload persistence before CommitDecided without unsafe recovery publication | 鈥?|
+| [Staging persistence crash matrix](host_argument_transaction_staging_crash_boundaries_test.go) | Subprocess crash tests across temp-write, sync, publish, and directory-sync boundaries | 鈥?|
 | [Teardown dependency matrix](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_MATRIX.md) | Resource ownership, dependency ordering, retry invariants, and uncovered cleanup gates | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
 | [File-close dependency gate](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_FILE_CLOSE_DEPENDENCY_GATE.md) | Retry-safe file closure and protection of dependent frames and environments | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
 | [Static parent Environment gate](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_STATIC_PARENT_ENVIRONMENT_GATE.md) | Protects parent scopes while failed Static cleanup remains pending | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
@@ -481,11 +481,12 @@ Every implementation task should have an ID from the development plan. A change 
 - [Concurrent atomic Host mutation deduplication](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_CONCURRENCY.md) | 16 concurrent duplicate requests, one Host side effect under the atomic idempotency contract
 - [Atomic Host mutation observation validation](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_OBSERVE_VALIDATION.md) | Reject nil/canceled contexts and invalid requests or payloads before read-side Host observation
 - [Nested typed-object array ReDim/Erase ownership](docs/DEVLOG_2026-12-10_NESTED_TYPED_OBJECT_ARRAY_REDIM_ERASE.md) | Preserve retained class instances, release truncated elements, and Erase nested dynamic array fields
+- [Host Close reentrant cleanup finalization](docs/DEVLOG_2026-12-10_HOST_CLOSE_REENTRANT_FINALIZATION.md) | Preserve cleanup registered by Host Close and by reentrant Release callbacks during later cleanup retries; never repeat a successful Host Close
 - [ByRef nested typed-object array writeback](docs/DEVLOG_2026-12-10_BYREF_NESTED_TYPED_OBJECT_ARRAY.md) | Forwarded ByRef replacement updates the nested UDT array and releases its final object owner
 - [ByVal nested typed-object array isolation](docs/DEVLOG_2026-12-10_BYVAL_NESTED_TYPED_OBJECT_ARRAY.md) | Nested UDT object-array element replacement remains local to the ByVal snapshot
 - [Mixed ByRef/ByVal nested UDT array semantics](docs/DEVLOG_2026-12-10_MIXED_NESTED_UDT_ARRAY_PASSING.md) | Same nested dynamic-array value passed through writable and snapshot parameters
 - [Nested UDT array ByRef writeback](docs/DEVLOG_2026-12-10_NESTED_UDT_ARRAY_BYREF.md) | Nested record array-field mutation forwarded across procedure frames
-- [Nested UDT array ByVal snapshot regression](docs/DEVLOG_2026-12-10_NESTED_UDT_ARRAY_BYVAL.md) | Recursive UDT → UDT → dynamic-array isolation at VBA call boundaries
+- [Nested UDT array ByVal snapshot regression](docs/DEVLOG_2026-12-10_NESTED_UDT_ARRAY_BYVAL.md) | Recursive UDT 鈫?UDT 鈫?dynamic-array isolation at VBA call boundaries
 - [Variable clone-cleanup batch panic handoff](docs/DEVLOG_2026-12-10_VARIABLE_CLONE_BATCH_PANIC.md) | Reentrant dedup, distinct-handle preservation, panic recovery, and FIFO retry
 - [Variable completed clone-cleanup handoff](docs/DEVLOG_2026-12-10_VARIABLE_COMPLETED_CLONE_HANDOFF.md) | Prevent stale completed rollback handles from being re-queued
 - [Context clone rollback panic handoff](docs/DEVLOG_2026-12-10_CONTEXT_CLONE_BATCH_PANIC.md) | Distinct callback-enqueued rollback handle, panic recovery, FIFO restoration, and token identity
@@ -567,7 +568,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Variant UTF-16 empty-payload clone preservation](docs/DEVLOG_2026-12-10_VARIANT_UTF16_EMPTY_CLONE.md) | Preserve allocated-empty versus nil UTF-16 storage through Variant.Clone
 
 
-## 2026-12-11 — Actions runner startup blocker
+## 2026-12-11 鈥?Actions runner startup blocker
 
 Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, runner_name empty, steps=[], no logs, no artifacts; attempts 1 and 2 both show the same pattern. This is a runner/job startup or service-provisioning failure, not evidence of a Go test result. The workflow is active and points to `.github/workflows/ci.yml`. Go tests, race checks, vet, and Windows native tests remain unverified until GitHub assigns a runner and provides step results. See [CI validation isolation addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
 

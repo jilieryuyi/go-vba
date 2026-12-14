@@ -665,3 +665,86 @@ func TestWALRegistryRejectsCompetingProcessBeforeItCanMutateLedger(t *testing.T)
 		t.Fatalf("competing process changed owner ledger state: %+v", got)
 	}
 }
+
+
+func TestWALRegistryFencingEpochSyncFailureRequiresReopenAndReconciles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fencing-sync-uncertain.wal")
+	id := newRegistryTestID(t, "fencing-sync-uncertain")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	if _, created, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	injected := errors.New("injected fencing epoch sync failure")
+	registry.wal.syncFile = func() error { return injected }
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 9); !errors.Is(err, injected) {
+		t.Fatalf("AdvanceFencingEpoch error=%v; want injected sync error", err)
+	}
+	if _, err := registry.Get("workbook", id, registryTestFingerprint); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("Get after uncertain append error=%v; want poisoned WAL", err)
+	}
+	if err := registry.Close(); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatalf("reopen after uncertain epoch append: %v", err) }
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil { t.Fatal(err) }
+	if got.State != HostArgumentTransactionResolutionPrepared || got.RecoveryFencingEpoch != 9 {
+		t.Fatalf("reconciled operation=%+v; want Prepared at durable epoch 9", got)
+	}
+	if _, err := reopened.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 8); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("reopened registry accepted stale epoch: %v", err)
+	}
+	if _, err := reopened.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 9); err != nil {
+		t.Fatalf("same-epoch retry after reopen: %v", err)
+	}
+}
+
+func TestWALRegistryCommitSyncFailureReopensToSingleCommittedResult(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "commit-sync-uncertain.wal")
+	id := newRegistryTestID(t, "commit-sync-uncertain")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	if _, created, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 13); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected commit receipt sync failure")
+	registry.wal.syncFile = func() error { return injected }
+	if _, err := registry.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "stable-result-13", 13); !errors.Is(err, injected) {
+		t.Fatalf("Committed transition error=%v; want injected sync error", err)
+	}
+	if _, err := registry.Get("workbook", id, registryTestFingerprint); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("Get after uncertain commit append error=%v; want poisoned WAL", err)
+	}
+	if err := registry.Close(); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatalf("reopen after uncertain commit append: %v", err) }
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil { t.Fatal(err) }
+	if got.State != HostArgumentTransactionResolutionCommitted ||
+		got.RecoveryFencingEpoch != 13 || got.ResultToken != "stable-result-13" || !got.CommitDecisionRecorded {
+		t.Fatalf("reconciled committed operation=%+v", got)
+	}
+	// An idempotent replay with the same result remains safe. A conflicting
+	// receipt must never replace the result discovered during WAL recovery.
+	replayed, err := reopened.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionCommitted, "stable-result-13", 13)
+	if err != nil || replayed.ResultToken != "stable-result-13" {
+		t.Fatalf("same-result replay=%+v err=%v", replayed, err)
+	}
+	if _, err := reopened.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionCommitted, "conflicting-result", 13); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
+		t.Fatalf("conflicting result replay error=%v; want state conflict", err)
+	}
+}
