@@ -130,9 +130,10 @@ func decodeHostArgumentTransactionMutationReceipt(data []byte, request HostArgum
 func (s *FileHostArgumentTransactionMutationReceiptStore) validateRoot() error {
 	if s == nil || s.root == "" { return fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction) }
 	info, err := os.Stat(s.root)
-	if err != nil { return fmt.Errorf("govba: inspect receipt directory %q: %w", s.root, err) }
-	if !info.IsDir() { return fmt.Errorf("govba: receipt path %q is not a directory", s.root) }
-	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) { return fmt.Errorf("govba: receipt directory %q no longer identifies the directory opened by this store", s.root) }
+	if err != nil { return fmt.Errorf("%w: inspect receipt directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err) }
+	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+		return fmt.Errorf("%w: receipt directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
+	}
 	return nil
 }
 

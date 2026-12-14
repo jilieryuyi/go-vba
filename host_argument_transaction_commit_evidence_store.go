@@ -95,13 +95,10 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgume
 	}
 	info, err := os.Stat(s.root)
 	if err != nil {
-		return "", fmt.Errorf("govba: inspect commit evidence directory %q: %w", s.root, err)
+		return "", fmt.Errorf("%w: inspect commit evidence directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err)
 	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("govba: commit evidence path %q is not a directory", s.root)
-	}
-	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) {
-		return "", fmt.Errorf("govba: commit evidence directory %q no longer identifies the directory opened by this store", s.root)
+	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+		return "", fmt.Errorf("%w: commit evidence directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
 	}
 	if err := request.Validate(); err != nil {
 		return "", err
@@ -242,9 +239,10 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) LoadHostArgumentTransac
 func (s *FileHostArgumentTransactionCommitEvidenceStore) pathRootIdentity() (os.FileInfo, error) {
 	if s == nil || s.root == "" { return nil, fmt.Errorf("%w: evidence store is required", ErrInvalidHostArgumentTransaction) }
 	info, err := os.Stat(s.root)
-	if err != nil { return nil, fmt.Errorf("govba: inspect commit evidence directory %q: %w", s.root, err) }
-	if !info.IsDir() { return nil, fmt.Errorf("govba: commit evidence path %q is not a directory", s.root) }
-	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) { return nil, fmt.Errorf("govba: commit evidence directory %q no longer identifies the directory opened by this store", s.root) }
+	if err != nil { return nil, fmt.Errorf("%w: inspect commit evidence directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err) }
+	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+		return nil, fmt.Errorf("%w: commit evidence directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
+	}
 	return info, nil
 }
 

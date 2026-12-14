@@ -163,6 +163,25 @@ func (w *HostArgumentTransactionRegistryWAL) State() HostArgumentTransactionRegi
 	return state
 }
 
+// VerifyPathIdentity checks whether the configured path still names the file held by this WAL handle. Unlike State, it performs filesystem I/O and never repairs or reopens a replaced path.
+func (w *HostArgumentTransactionRegistryWAL) VerifyPathIdentity() error {
+	if w == nil { return fmt.Errorf("%w: WAL is required", ErrInvalidHostArgumentTransaction) }
+	w.mu.Lock()
+	lock := w.lock
+	w.mu.Unlock()
+	if lock == nil { return fmt.Errorf("%w: WAL handle is not initialized", ErrInvalidHostArgumentTransaction) }
+	lock.Lock()
+	defer lock.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed || w.file == nil { return ErrHostArgumentTransactionWALClosed }
+	handleInfo, err := w.file.Stat()
+	if err != nil { return fmt.Errorf("govba: stat open transaction WAL: %w", err) }
+	// Reuse the platform helper so Linux verifies the entry through the pinned
+	// directory handle instead of the replaceable pathname.
+	return verifyHostArgumentTransactionWALAtDirectory(w.directory, w.path, w.file, handleInfo)
+}
+
 // DurabilityCapabilities reports the WAL's implementation capabilities.
 // A nil or unopened WAL reports no capabilities.
 func (w *HostArgumentTransactionRegistryWAL) DurabilityCapabilities() HostArgumentTransactionRegistryWALDurability {

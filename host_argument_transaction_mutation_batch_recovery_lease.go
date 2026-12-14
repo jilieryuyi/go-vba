@@ -357,13 +357,13 @@ func validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root string, 
 	}
 	info, err := os.Stat(root)
 	if err != nil {
-		return fmt.Errorf("govba: inspect recovery lease directory %q: %w", root, err)
+		return fmt.Errorf("%w: inspect recovery lease directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, root, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("govba: recovery lease path %q is not a directory", root)
+		return fmt.Errorf("%w: recovery lease path %q is not a directory", ErrHostArgumentTransactionStoreRootReplaced, root)
 	}
 	if len(expected) > 0 && expected[0] != nil && !os.SameFile(expected[0], info) {
-		return fmt.Errorf("govba: recovery lease directory %q no longer identifies the directory opened by this store", root)
+		return fmt.Errorf("%w: recovery lease directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, root)
 	}
 	return nil
 }

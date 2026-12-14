@@ -122,13 +122,10 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) path(request Hos
 	if err := request.Validate(); err != nil { return "",err }
 	info, err := os.Stat(s.root)
 	if err != nil {
-		return "", fmt.Errorf("govba: inspect mutation batch manifest directory %q: %w", s.root, err)
+		return "", fmt.Errorf("%w: inspect mutation batch manifest directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err)
 	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("govba: mutation batch manifest path %q is not a directory", s.root)
-	}
-	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) {
-		return "", fmt.Errorf("govba: mutation batch manifest directory %q no longer identifies the directory opened by this store", s.root)
+	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+		return "", fmt.Errorf("%w: mutation batch manifest directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
 	}
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".manifest"),nil
@@ -187,9 +184,10 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRootContext(
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) validateRootIdentity() error {
 	if s == nil || s.root == "" { return fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
 	info, err := os.Stat(s.root)
-	if err != nil { return fmt.Errorf("govba: inspect mutation batch manifest directory %q: %w", s.root, err) }
-	if !info.IsDir() { return fmt.Errorf("govba: mutation batch manifest path %q is not a directory", s.root) }
-	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) { return fmt.Errorf("govba: mutation batch manifest directory %q no longer identifies the directory opened by this store", s.root) }
+	if err != nil { return fmt.Errorf("%w: inspect mutation batch manifest directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err) }
+	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+		return fmt.Errorf("%w: mutation batch manifest directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
+	}
 	return nil
 }
 

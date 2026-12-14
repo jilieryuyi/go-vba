@@ -8005,3 +8005,13 @@ Date: 2026-12-11
 - Added `TestNativeAutomationSTAWorkerPanicCompletesInFlightAndQueuedTasks` with an injected panic before task dispatch; it checks one in-flight and two queued callers.
 - Commits: `de9224633e37241c03a2ac7d33ec4797d0736514`, `caefd30e399311540cfeba3436a8a9db7aa97965`, `be9f503e9850aa3bd4122b4b8f59a2a85301ef63`.
 - Not executed. Continue reviewing panic recovery while locks are held, duplicate completion edges, and COM uninitialization ordering. Then run all Windows native tests, Linux tests/race/vet, and Windows cross-compilation. Keep global test hooks non-parallel until converted to per-instance injection.
+
+---
+
+## WAL path identity and store root diagnostics (2026-12-11)
+
+- Added HostArgumentTransactionRegistryWAL.VerifyPathIdentity; it compares the open handle with the configured entry through the platform helper, so Linux verifies through the pinned directory handle instead of the replaceable pathname.
+- Receipt, mutation-batch manifest, recovery-lease, and commit-evidence stores expose VerifyRootIdentity.
+- Root identity failures wrap ErrHostArgumentTransactionStoreRootUnavailable (missing root) and ErrHostArgumentTransactionStoreRootReplaced (non-directory or identity change).
+- These checks are path-based preflight diagnostics, not a directory-handle sandbox.
+- Validation remains pending; no unit, race, vet, or platform pass is claimed.
