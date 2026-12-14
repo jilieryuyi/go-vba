@@ -1,0 +1,114 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+type explicitIdempotencyFencedMutationAdapterFixture struct {
+	observed HostArgumentTransactionStateCondition
+	observeCalls int
+	applyCalls int
+	gotKey string
+	gotEpoch uint64
+	gotRequest HostArgumentTransactionOperationRequest
+	gotMutation HostArgumentTransactionMutation
+	applyErr error
+}
+
+func (a *explicitIdempotencyFencedMutationAdapterFixture) ObserveMutation(
+	_ context.Context,
+	_ HostArgumentTransactionOperationRequest,
+	_ HostArgumentTransactionMutation,
+) (HostArgumentTransactionStateCondition, error) {
+	a.observeCalls++
+	return a.observed, nil
+}
+
+func (a *explicitIdempotencyFencedMutationAdapterFixture) ApplyMutationWithIdempotencyKeyAndFencingEpoch(
+	_ context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+	key string,
+	epoch uint64,
+) error {
+	a.applyCalls++
+	a.gotKey = key
+	a.gotEpoch = epoch
+	a.gotRequest = request
+	a.gotMutation = mutation
+	return a.applyErr
+}
+
+var _ HostArgumentTransactionAtomicFencedMutationAdapter = (*explicitIdempotencyFencedMutationAdapterFixture)(nil)
+
+func TestAtomicFencedMutationBridgePassesStableIdempotencyKeyAndEpoch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-fenced-adapter-key")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+	mutation := HostArgumentTransactionMutation{Sequence: 9, ExpectedBefore: &before, ExpectedAfter: &after}
+	fixture := &explicitIdempotencyFencedMutationAdapterFixture{observed: before}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
+	if err != nil { t.Fatal(err) }
+
+	observed, err := bridge.ObserveMutation(context.Background(), request, mutation)
+	if err != nil { t.Fatal(err) }
+	if observed != before || fixture.observeCalls != 1 { t.Fatalf("observe result=%+v calls=%d", observed, fixture.observeCalls) }
+
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 17); err != nil {
+		t.Fatal(err)
+	}
+	wantKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil { t.Fatal(err) }
+	if fixture.gotKey != wantKey {
+		t.Fatalf("Host idempotency key=%q, want %q", fixture.gotKey, wantKey)
+	}
+	if fixture.gotEpoch != 17 || fixture.applyCalls != 1 {
+		t.Fatalf("Host apply epoch=%d calls=%d; want epoch 17 and one call", fixture.gotEpoch, fixture.applyCalls)
+	}
+	if fixture.gotRequest.OperationID != request.OperationID ||
+		fixture.gotRequest.Fingerprint != request.Fingerprint ||
+		fixture.gotMutation.Sequence != mutation.Sequence {
+		t.Fatal("bridge changed the operation identity or mutation sequence")
+	}
+}
+
+func TestAtomicFencedMutationBridgeRejectsInvalidKeyInputsBeforeHostApply(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-fenced-adapter-invalid")
+	fixture := &explicitIdempotencyFencedMutationAdapterFixture{}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
+	if err != nil { t.Fatal(err) }
+
+	invalidMutation := HostArgumentTransactionMutation{}
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, invalidMutation, 3); err == nil {
+		t.Fatal("zero-sequence mutation accepted")
+	}
+	validKeyMutation := HostArgumentTransactionMutation{Sequence: 1}
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, validKeyMutation, 0); err == nil {
+		t.Fatal("zero fencing epoch accepted")
+	}
+	if fixture.applyCalls != 0 {
+		t.Fatalf("invalid inputs reached Host apply %d times", fixture.applyCalls)
+	}
+
+	_, err = NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(nil)
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("nil adapter error=%v, want invalid transaction", err)
+	}
+}
+
+func TestAtomicFencedMutationBridgePropagatesHostReceiptError(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-fenced-adapter-host-error")
+	fixture := &explicitIdempotencyFencedMutationAdapterFixture{applyErr: errors.New("host receipt commit failed")}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
+	if err != nil { t.Fatal(err) }
+	mutation := HostArgumentTransactionMutation{Sequence: 2}
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 5)
+	if !errors.Is(err, fixture.applyErr) {
+		t.Fatalf("bridge error=%v, want original Host receipt error", err)
+	}
+	if fixture.applyCalls != 1 { t.Fatalf("Host apply calls=%d, want 1", fixture.applyCalls) }
+}
