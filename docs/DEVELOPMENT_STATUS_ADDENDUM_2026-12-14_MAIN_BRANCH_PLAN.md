@@ -41,3 +41,10 @@ Detailed task checklists and exit criteria are in [`docs/DEVELOPMENT_PLAN.md`](D
 ## Progress accounting
 
 Before this refresh, the explicit checkboxes in `docs/DEVELOPMENT_PLAN.md` counted 2,650 complete out of 4,207 registered tasks (62.99%). This is a registered-task delivery ratio only; it is not a VBA compatibility percentage. The plan refresh adds new open tasks, so the ratio must be recalculated from the updated file before being reported as the current total.
+
+
+## Documentation refresh validation update
+
+- Plan checkboxes after the refresh: 2,650 complete / 4,243 registered tasks = 62.46%. This is the documented task-delivery ratio only, not VBA or Office compatibility.
+- The documentation commit `128710325a792204e6377ff0667ef3fd53dbc8fd` triggered Actions Run #23308 (`49250733103`). Both jobs (`Test (Go 1.23)` and `Windows native Automation (Go 1.23)`) concluded failure but returned `steps: []`, `steps: null` in the job summary, and no log URLs. The run therefore provides no source-level compile/test result.
+- No test pass is claimed. P0 remains the immediate gate.
