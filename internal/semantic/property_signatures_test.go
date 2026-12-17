@@ -398,3 +398,15 @@ func TestSameTypeReferenceComparesQualifiedModulePath(t *testing.T) {
 		t.Fatal("different module-qualified types must not compare equal")
 	}
 }
+
+
+func TestDiagnosePropertySignaturesReportsNonPropertyNameConflict(t *testing.T) {
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Item"}}},
+		&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "String"}},
+	}}
+	diagnostics := DiagnosePropertySignatures(module)
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM033" {
+		t.Fatalf("diagnostics = %#v, want one SEM033 for property/variable name conflict", diagnostics)
+	}
+}
