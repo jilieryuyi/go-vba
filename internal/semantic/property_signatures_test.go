@@ -410,3 +410,25 @@ func TestDiagnosePropertySignaturesReportsNonPropertyNameConflict(t *testing.T) 
 		t.Fatalf("diagnostics = %#v, want one SEM033 for property/variable name conflict", diagnostics)
 	}
 }
+
+
+func TestDiagnosePropertySignaturesReportsEnumMemberNameConflict(t *testing.T) {
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.EnumDeclaration{Name: "Modes", Members: []*ast.EnumMember{{Name: "Item"}}},
+		&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "String"}},
+	}}
+	diagnostics := DiagnosePropertySignatures(module)
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM033" {
+		t.Fatalf("diagnostics = %#v, want one SEM033 for property/enum-member name conflict", diagnostics)
+	}
+}
+
+func TestDiagnosePropertySignaturesDoesNotInventEventNameConflict(t *testing.T) {
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.EventDeclaration{Name: "Item"},
+		&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "String"}},
+	}}
+	if diagnostics := DiagnosePropertySignatures(module); len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %#v, event names are not listed as Property name conflicts by the VBA language specification", diagnostics)
+	}
+}
