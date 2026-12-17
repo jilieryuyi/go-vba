@@ -6652,7 +6652,23 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// resumes after the statement whose body raised the original
 				// error instead of re-entering the handler.
 				var replayedExit *controlFlowSignal
-				if continuationErr != nil && !errors.As(continuationErr, &replayedExit) {
+				var replayedJump *jumpSignal
+				if continuationErr != nil && errors.As(continuationErr, &replayedJump) {
+					// A loop continuation may finish a pending non-local GoTo
+					// after retrying resource cleanup (for example, a For Each
+					// enumerator Close). Resolve that transfer in this procedure
+					// frame instead of misclassifying it as a replay fault.
+					if target, ok := frame.labels[statementLabelKey(replayedJump.label)]; ok {
+						frame.pc = target
+					} else {
+						err = continuationErr
+						resumeFailed = true
+						if suspendIndex >= 0 && suspendIndex < len(frame.statements) {
+							statement = frame.statements[suspendIndex]
+							frame.pc = suspendIndex
+						}
+					}
+				} else if continuationErr != nil && !errors.As(continuationErr, &replayedExit) {
 					// Re-dispatch a fault raised while replaying a saved loop
 					// continuation through this procedure's normal On Error path.
 					// The statement that owns the loop is still the suspend
