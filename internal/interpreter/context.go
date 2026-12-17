@@ -6896,6 +6896,17 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		if c.resumeState.errorLabel != "" && !c.resumeState.handlerActive {
 			target, ok := frame.labels[statementLabelKey(c.resumeState.errorLabel)]
+			var nestedHandlerTail []ast.Statement
+			var nestedHandlerFound bool
+			if !ok {
+				// Procedure labels nested in ordinary lexical blocks share the
+				// procedure namespace. Rebuild the remaining block tail just as
+				// GoTo and Resume Label do; a top-level-only lookup would accept
+				// the handler during static validation but fail at runtime.
+				target, nestedHandlerTail, nestedHandlerFound =
+					nestedBranchTarget(frame.statements, c.resumeState.errorLabel)
+				ok = nestedHandlerFound
+			}
 			if !ok {
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), frame.statements[frame.pc+1:]...)
@@ -6997,6 +7008,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// GoSub return addresses that were live at the fault, otherwise
 				// Resume returns to a subroutine with no caller to unwind to.
 				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(frame.goSubReturnStack)
+			}
+			if nestedHandlerFound {
+				frame.statements = spliceStatementTail(frame.statements, target, nestedHandlerTail)
+				frame.labels = make(map[string]int)
+				if err := frame.indexLabels(); err != nil {
+					return err
+				}
 			}
 			frame.resumeState.index, c.resumeState.handlerActive = frame.pc, true
 			frame.pc = target

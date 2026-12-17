@@ -5265,3 +5265,57 @@ func TestResumeLabelResolvesZeroPaddedNumericLineAlias(t *testing.T) {
 		t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
 	}
 }
+
+// Error handlers may target labels nested in ordinary lexical blocks. Static
+// label validation accepts these procedure-wide targets, so runtime dispatch
+// must enter the containing block tail rather than looking only at top-level
+// labels.
+func TestOnErrorGoToResolvesHandlerInsideNestedIfBlock(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"beforeFault": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"afterHandler": runtime.Long(0),
+		"handlerError": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"beforeFault = 1\n" +
+			"Err.Raise 5\n" +
+			"afterHandler = 1\n" +
+			"GoTo Finished\n" +
+			"If True Then\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"handlerError = Err.Number\n" +
+			"Resume Next\n" +
+			"End If\n" +
+			"Finished:\n" +
+			"afterHandler = afterHandler + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("On Error GoTo nested handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"beforeFault": 1, "handlerRuns": 1, "handlerError": 5, "afterHandler": 1,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("nested handler dispatch left handler active after Resume Next")
+	}
+	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+	}
+}
