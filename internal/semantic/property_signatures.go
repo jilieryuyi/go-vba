@@ -243,21 +243,33 @@ func sameParameterContract(left, right *ast.Parameter) bool {
 }
 
 func sameTypeReference(left, right *ast.TypeReference) bool {
-	typeShape := func(reference *ast.TypeReference) (name string, object bool, fixedLength ast.Expression) {
+	typeShape := func(reference *ast.TypeReference) (name string, object bool, fixedLength ast.Expression, aliases []string, module string) {
 		if reference == nil {
-			return "variant", false, nil
+			return "variant", false, nil, nil, ""
 		}
 		name = normalizeName(reference.Name)
 		if reference.IsVariant || name == "" {
 			name = "variant"
 		}
-		return name, reference.IsObject, reference.FixedLength
+		aliases = make([]string, len(reference.ProjectAliases))
+		for index, alias := range reference.ProjectAliases {
+			aliases[index] = normalizeName(alias)
+		}
+		return name, reference.IsObject, reference.FixedLength, aliases, normalizeName(reference.ModuleName)
 	}
-	leftName, leftObject, leftFixed := typeShape(left)
-	rightName, rightObject, rightFixed := typeShape(right)
-	return leftName == rightName &&
-		leftObject == rightObject &&
-		sameExpressionContract(leftFixed, rightFixed)
+	leftName, leftObject, leftFixed, leftAliases, leftModule := typeShape(left)
+	rightName, rightObject, rightFixed, rightAliases, rightModule := typeShape(right)
+	if leftName != rightName || leftObject != rightObject ||
+		leftModule != rightModule || len(leftAliases) != len(rightAliases) ||
+		!sameExpressionContract(leftFixed, rightFixed) {
+		return false
+	}
+	for index := range leftAliases {
+		if leftAliases[index] != rightAliases[index] {
+			return false
+		}
+	}
+	return true
 }
 
 // sameExpressionContract compares the constant-expression forms used by
