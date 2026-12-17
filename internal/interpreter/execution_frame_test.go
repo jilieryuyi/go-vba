@@ -440,6 +440,54 @@ func TestValidateProcedureLabelTargetsResolvesNumericAliasesAndNestedTargets(t *
 }
 
 
+
+// Numeric line labels are identified by their numeric value, not their
+// source spelling. Definitions such as 10 and 010 therefore collide even
+// when they occur in different lexical statement blocks.
+func TestExecutionFrameRejectsDuplicateNumericLabelAliases(t *testing.T) {
+	tests := []struct {
+		name       string
+		statements []ast.Statement
+	}{
+		{
+			name: "top-level aliases",
+			statements: []ast.Statement{
+				&ast.LabelStatement{Name: "10", NumericLine: true},
+				&ast.LabelStatement{Name: "010", NumericLine: true},
+			},
+		},
+		{
+			name: "nested alias",
+			statements: []ast.Statement{
+				&ast.LabelStatement{Name: "10", NumericLine: true},
+				&ast.IfStatement{Branches: []*ast.IfBranch{{
+					Body: []ast.Statement{&ast.LabelStatement{Name: "010", NumericLine: true}},
+				}}},
+			},
+		},
+		{
+			name: "reverse nested alias",
+			statements: []ast.Statement{
+				&ast.IfStatement{Branches: []*ast.IfBranch{{
+					Body: []ast.Statement{&ast.LabelStatement{Name: "010", NumericLine: true}},
+				}}},
+				&ast.LabelStatement{Name: "10", NumericLine: true},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			frame := newExecutionFrame(test.statements, nil, nil)
+			if err := frame.indexLabels(); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate label") {
+				t.Fatalf("indexLabels() error = %v; want duplicate numeric-label error", err)
+			}
+			if frame.labels != nil {
+				t.Fatalf("failed label indexing retained executable labels: %#v", frame.labels)
+			}
+		})
+	}
+}
+
 func TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm(t *testing.T) {
 	tests := []struct {
 		name      string
