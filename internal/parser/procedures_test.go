@@ -328,3 +328,41 @@ func TestProcedureNumericStatementLabelRange(t *testing.T) {
 	}
 	t.Fatalf("diagnostics = %+v, want %s for out-of-range numeric label", diagnostics, diagPAR252)
 }
+
+
+func TestProcedureGoToAndGoSubLabelsMustBeDefinedInContainingProcedure(t *testing.T) {
+	for _, source := range []string{
+		"Sub Broken()\nGoTo Missing\nEnd Sub",
+		"Sub Broken()\nGoSub Missing\nEnd Sub",
+		"Sub Broken()\nGoTo 100\nEnd Sub",
+	} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(source).Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			_, diagnostics := New(tokens).ParseProcedureDeclaration()
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR253 {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR253)
+			}
+		})
+	}
+}
+
+func TestProcedureGoToCanReferenceNestedAndNumericallyEquivalentLabels(t *testing.T) {
+	for _, source := range []string{
+		"Sub Valid()\nGoTo Handler\nIf True Then\nHandler:\nEnd If\nEnd Sub",
+		"Sub Valid()\nGoTo 010\nIf True Then\n10\nEnd If\nEnd Sub",
+	} {
+		t.Run(source, func(t *testing.T) {
+			_ = parseProcedure(t, source)
+		})
+	}
+}
