@@ -22470,3 +22470,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Code commit: `9b3e9de8666b1b6e1be38b8dc94f56ed25ded9f4`.
 - Validation: the test is present on `main`, but no successful Go test or Actions run is available for this commit. Do not interpret source presence as a passing test.
 - Protocol coverage note: this is an execution-frame regression, not a claim of full MS-VBAL GoSub/Return protocol coverage. A clause-to-implementation-to-test matrix remains necessary before reporting any coverage percentage.
+
+## 2026-12-17 — Cover Resume Next inside a GoSub routine
+
+- Added `TestOnErrorResumeNextPreservesGoSubReturnAddress` to the existing `internal/interpreter/on_error_test.go`.
+- The regression raises an error inside a GoSub routine, handles it with the procedure's `On Error GoTo` handler and `Resume Next`, then verifies execution continues inside the GoSub routine and `Return` restores the caller continuation.
+- The final value (11) distinguishes both continuations: 10 from the resumed GoSub body and 1 from the caller after Return. The test also checks that GoSub frames and Execute depth are cleaned up.
+- Test commit: `2dcc8851e144a11c632dfaa85d044d7591e38e97`.
+- Validation: no local Go test execution or successful Actions run has been observed for this change; the regression is committed but unverified.
+- Protocol scope: this adds one GoSub × Resume Next interaction case. It does not establish complete GoSub/Return or On Error protocol coverage.
