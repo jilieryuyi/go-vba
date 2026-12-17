@@ -312,3 +312,19 @@ func TestProcedureLabelsAreUniqueAcrossNestedBlocks(t *testing.T) {
 		})
 	}
 }
+
+
+func TestProcedureNumericStatementLabelRange(t *testing.T) {
+	source := "Sub Broken()\n2147483648\nEnd Sub"
+	tokens, lexDiags := lexer.New(source).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	_, diagnostics := New(tokens).ParseProcedureDeclaration()
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == diagPAR252 {
+			return
+		}
+	}
+	t.Fatalf("diagnostics = %+v, want %s for out-of-range numeric label", diagnostics, diagPAR252)
+}
