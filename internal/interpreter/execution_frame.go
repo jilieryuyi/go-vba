@@ -86,12 +86,11 @@ func (f *executionFrame) indexLabels() error {
 }
 
 // nestedBranchTarget locates a label inside a lexical statement block owned
-// by a top-level statement. A branch into an If/Select/Block body bypasses the
-// enclosing condition/selector and starts immediately after the label, as
-// required by MS-VBAL statement-block transfer semantics. Loop and With bodies
-// have additional initialization/receiver rules and are deliberately handled
-// by their dedicated execution paths rather than flattened here.
-func nestedBranchTarget(statements []ast.Statement, label string) (int, ast.Statement, bool) {
+// by a top-level statement. It returns the remaining statement stream from
+// immediately after the label through the end of the containing procedure
+// block. If/Select conditions and selectors are bypassed when entering a
+// nested block, as required by MS-VBAL statement-block transfer semantics.
+func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.Statement, bool) {
 	key := statementLabelKey(label)
 	for index, statement := range statements {
 		var bodies [][]ast.Statement
@@ -120,16 +119,15 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, ast.Stat
 		}
 		for _, body := range bodies {
 			if tail, found := statementBlockTailAtLabel(body, key); found {
-				return index, &ast.BlockStatement{Statements: tail}, true
+				return index, append(tail, statements[index+1:]...), true
 			}
 		}
 	}
 	return 0, nil, false
 }
 
-// statementBlockTailAtLabel returns a statement stream that begins immediately
-// after a matching label. Nested If/Select blocks are replaced with a block
-// containing only the target path, so their conditions are not re-evaluated.
+// statementBlockTailAtLabel returns the remaining statements after a nested
+// label, preserving the tails of every enclosing lexical statement block.
 func statementBlockTailAtLabel(statements []ast.Statement, key string) ([]ast.Statement, bool) {
 	for index, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil &&
@@ -162,7 +160,7 @@ func statementBlockTailAtLabel(statements []ast.Statement, key string) ([]ast.St
 		}
 		for _, body := range bodies {
 			if tail, found := statementBlockTailAtLabel(body, key); found {
-				return []ast.Statement{&ast.BlockStatement{Statements: tail}}, true
+				return append(tail, statements[index+1:]...), true
 			}
 		}
 	}
