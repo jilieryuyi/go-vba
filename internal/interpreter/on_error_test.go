@@ -5039,3 +5039,60 @@ func TestGoSubIntoNestedIfInsideForEachPreservesUninitializedBoundary(t *testing
 			len(ctx.resumeState.goSubFrames), ctx.resumeState.handlerActive)
 	}
 }
+
+
+// TestGoSubIntoSelectCaseInsideForEachPreservesUninitializedBoundary verifies
+// that a label nested in Select Case still retains the enclosing For Each
+// boundary when a procedure-level GoSub enters the branch directly.
+func TestGoSubIntoSelectCaseInsideForEachPreservesUninitializedBoundary(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":         runtime.Array([]runtime.Variant{runtime.Long(1)}),
+		"item":          runtime.Empty(),
+		"bodyCount":     runtime.Long(0),
+		"handlerNumber": runtime.Long(0),
+		"afterGoSub":    runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Inside\n" +
+			"afterGoSub = 42\n" +
+			"GoTo Done\n" +
+			"For Each item In items\n" +
+			"  Select Case 1\n" +
+			"  Case 1\n" +
+			"Inside:\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"  End Select\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"  handlerNumber = Err.Number\n" +
+			"  Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub into Select Case inside uninitialized For Each: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"bodyCount":     1,
+		"handlerNumber": 92,
+		"afterGoSub":    42,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.handlerActive {
+		t.Fatalf("recovery state leaked: GoSub frames=%d handlerActive=%t",
+			len(ctx.resumeState.goSubFrames), ctx.resumeState.handlerActive)
+	}
+}
