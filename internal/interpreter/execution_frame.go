@@ -295,6 +295,22 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 			if node != nil {
 				nested = append(nested, node.Statements)
 			}
+		case *ast.DoStatement:
+			if node != nil {
+				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					trimmed := *node
+					trimmed.Body = tail
+					return append([]ast.Statement{&trimmed}, cloneStatementSlice(statements[index+1:])...), true
+				}
+			}
+		case *ast.WhileStatement:
+			if node != nil {
+				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					trimmed := *node
+					trimmed.Body = tail
+					return append([]ast.Statement{&trimmed}, cloneStatementSlice(statements[index+1:])...), true
+				}
+			}
 		case *ast.WithStatement:
 			if node != nil {
 				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
