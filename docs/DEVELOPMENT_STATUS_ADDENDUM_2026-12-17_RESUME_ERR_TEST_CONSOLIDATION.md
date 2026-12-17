@@ -28,3 +28,13 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Validation remains pending until GitHub Actions provides actionable runner step logs; this commit does not claim the test was executed.
 
 - Push-triggered Actions run [#50021954298](https://github.com/jilieryuyi/go-vba/actions/runs/50021954298) for test commit `22c9cdfbc142d510bb97073c119bdcd5fee975d1` completed as failure. Both Go test and Windows native Automation jobs returned empty step lists; no compiler/test output is available, so this is an infrastructure/runner evidence gap rather than a diagnosed source failure.
+
+
+## 2026-12-17 — ParamArray modifier conformance
+
+- VBA parameter-list rules disallow combining `ParamArray` with an explicit `ByVal` or `ByRef` modifier; the parameter is implicitly passed ByVal. Reference: Microsoft VBA `Sub` / `Function` statement parameter rules.
+- Parser modifier collection now remembers whether a passing modifier was explicitly written, independently of the AST's effective passing mode.
+- Added diagnostic `PAR218` for all four modifier orders (`ByVal ParamArray`, `ByRef ParamArray`, `ParamArray ByVal`, `ParamArray ByRef`).
+- Added valid-form coverage confirming an unadorned `ParamArray values() As Variant` remains implicitly ByVal.
+- All parser regressions are grouped in the existing `internal/parser/procedures_test.go`; no test file added.
+- CI execution has not yet been confirmed for these commits.
