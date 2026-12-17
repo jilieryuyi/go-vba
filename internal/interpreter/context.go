@@ -6512,12 +6512,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				ok = nestedTargetFound
 			}
 			if !ok {
-				// A procedure-level GoSub may enter a Do, While, or With body.
-				// Preserve the owning construct around the remaining body so
-				// loop conditions and With receivers retain their normal lifetime.
+				// A procedure-level GoSub may enter any stateful statement body.
+				// Preserve Do/While/With owners; For/For Each bodies are entered
+				// without running their initializers, as a branch into the body
+				// must not manufacture initialized loop state.
 				if statefulTarget, found := findStatefulBranchTarget(frame.statements, goSub.label); found {
 					switch statefulTarget.owner.(type) {
-					case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+					case *ast.ForStatement, *ast.ForEachStatement, *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
 						if tail, found := statefulLoopBodyTailAtLabel(
 							[]ast.Statement{statefulTarget.owner}, statementLabelKey(goSub.label),
 						); found && len(tail) > 0 {
@@ -6541,7 +6542,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					nestedTargetTail, nestedTargetIndex, nestedTargetFound = procedureTail, procedureIndex, true
 				} else if statefulTarget, found := findStatefulBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
 					switch statefulTarget.owner.(type) {
-					case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+					case *ast.ForStatement, *ast.ForEachStatement, *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
 						if tail, found := statefulLoopBodyTailAtLabel(
 							[]ast.Statement{statefulTarget.owner}, statementLabelKey(goSub.label),
 						); found && len(tail) > 0 {
