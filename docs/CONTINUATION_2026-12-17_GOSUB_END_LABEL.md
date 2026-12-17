@@ -37,3 +37,10 @@
 - Added an execution-level regression test proving that an unresolved GoTo inside an unreachable If branch is rejected before an earlier assignment can run. This verifies procedure preflight rather than only the helper in isolation.
 - No runtime implementation change was made: the current frame index and preflight validator already implement these rules.
 - CI runner status is checked separately; test execution must not be assumed from commit success.
+
+## Procedure end-label namespace coverage
+
+- Added tests in the existing `internal/interpreter/gosub_procedure_scope_test.go` verifying that an optional procedure end-label is indexed in the same case-insensitive namespace as labels in that procedure body.
+- Added a cross-procedure isolation case: two separate procedures may use the same end-label name and each GoTo resolves only within its own activation.
+- Added a negative case proving a body label cannot duplicate the optional end-label.
+- No new test file was created. The procedure implementation appends the optional end-label to a private statement slice before frame indexing, so the existing duplicate-label validation is the enforcement point.
