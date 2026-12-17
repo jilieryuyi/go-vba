@@ -1,3 +1,13 @@
+## 2026-12-17 — Numeric statement-label range conformance
+
+- Enforced the MS-VBAL §5.4.1.1 numeric statement-label range (0 through 2,147,483,647 inclusive) in `internal/parser/statements.go`.
+- Added parser diagnostic `PAR286` for labels outside the specified range, including values too large to parse as a 32-bit unsigned integer.
+- Extended the existing `internal/parser/statements_test.go` with accepted boundary cases (0, maximum, and maximum with leading zeroes) and rejected overflow cases. Tests remain grouped in the existing parser statement test file.
+- Reference: https://learn.microsoft.com/gl-es/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/825de02b-0e13-4783-8527-de14fbb7104f
+- Validation: CI has not yet been checked for this change; no local Go test execution was performed.
+
+---
+
 ## 2026-12-17 — Unbounded numeric statement-label normalization
 
 - Fixed `statementLabelKey` in `internal/interpreter/execution_frame.go`: numeric labels are now normalized by removing leading zeroes as decimal strings, rather than parsing through signed 64-bit integers.
