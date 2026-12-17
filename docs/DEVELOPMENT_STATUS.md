@@ -2,6 +2,7 @@
 
 - Added table-driven procedure-level regressions for uninitialized For GoSub fall-through under both `On Error Resume Next` and `On Error GoTo Handler`.
 - The tests assert the boundary's error 92 is handled by the configured procedure handler, Resume Next continues after the synthetic boundary, the GoSub caller continuation is not falsely resumed, and Err.Number remains observable.
+- Added nested For / For Each coverage to verify the innermost uninitialized loop owns the error-92 boundary.
 - Tests remain in the existing `internal/interpreter/gosub_procedure_scope_test.go`.
 - Validation remains blocked by GitHub Actions jobs that fail before publishing step details; no local Go test runner is exposed through the repository connector.
 
