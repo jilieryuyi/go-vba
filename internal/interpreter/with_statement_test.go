@@ -2367,3 +2367,56 @@ func TestReturnWithoutGoSubRaisesError3(t *testing.T) {
 		t.Fatalf("executeDepth = %d after Return error, want 0", ctx.executeDepth)
 	}
 }
+
+func TestGoSubReturnPreservesForEachEnumeratorAndWithReceiver(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	collection := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Long(0),
+		"visits": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each item In items\n" +
+			"  With target\n" +
+			"    visits = visits + 1\n" +
+			"    GoSub Handler\n" +
+			"    .Value = .Value + item\n" +
+			"  End With\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"target.Value = target.Value + 10\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub / Return should preserve For Each and With continuations: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 23 {
+		t.Fatalf("target.Value = %v, %v; want 23", value, valueErr)
+	}
+	visits, err := ctx.Resolve("visits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := visits.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("visits = %v, %v; want 2", visits, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after GoSub / Return", len(ctx.withStack))
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after GoSub / Return, want 0", ctx.executeDepth)
+	}
+}
