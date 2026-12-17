@@ -4050,3 +4050,42 @@ func TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry(t *testing.T) 
 		t.Fatal("Resume Next postcondition path left a stale loop continuation")
 	}
 }
+
+// TestOnErrorResumeNextPreservesGoSubReturnAddress verifies that a fault
+// handled inside a GoSub routine resumes within that routine and that Return
+// still transfers control to the original caller continuation.
+func TestOnErrorResumeNextPreservesGoSubReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Worker\n" +
+			"result = result + 1\n" +
+			"GoTo Done\n" +
+			"Worker:\n" +
+			"missing = 1\n" +
+			"result = result + 10\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub fault recovery: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 11 {
+		t.Fatalf("result = %v, %v; want 11 (10 in GoSub + 1 after Return)", value, valueErr)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("GoSub return frames leaked: %d", len(ctx.resumeState.goSubFrames))
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after Resume Next in GoSub, want 0", ctx.executeDepth)
+	}
+}
