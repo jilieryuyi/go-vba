@@ -22392,3 +22392,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commits: `a6abb1040c988dd680d24ae3120c58e60c169957` (tail extraction), `e476b2c29c12103f6d67ff2022cc0f5df804fb03` (GoTo integration), `7231491a3335419cf4ee92aeeae331efbae224aa` (regression test), `fa5c0c7e6e07527e373bcdd91bceb74f80e06197` (helper contract comments).
 - Validation: GitHub returned no Actions workflow runs for the new commits at inspection time. Tests have not been executed; no pass is claimed.
 - Remaining gap: this targeted fix preserves With receiver scope, but GoTo entry through nested Do / While still needs phase-aware continuation so first-entry transfer does not incorrectly re-evaluate a precondition or skip the loop's postcondition. Continue with that state machine before claiming full stateful-block transfer coverage.
+
+
+## 2026-12-17 — Preserve nested Do / While wrappers during stateful GoTo entry
+
+- Extended `statefulLoopBodyTailAtLabel` to recurse through `DoStatement` and `WhileStatement` while retaining a trimmed copy of the loop node. This avoids flattening a nested loop body when a procedure-level GoTo enters a label beneath a For / For Each body.
+- Added table-driven Do While and While regression cases to the existing `internal/interpreter/with_statement_test.go`. Both cases enter a label inside a nested With, mutate the With receiver, end the nested loop through its ordinary condition, and assert the enclosing uninitialized For reports error 92 with clean receiver and execution stacks.
+- Commits: `88269521ff26f455cb28a5097a85ef885d5896bf` (preserve Do / While nodes), `da411231aa190a7c8022acdb6c9962601ea77d64` (initial regression cases), `80eea4adb6282f82a6082b3f2d94789ea6718bfd` (condition-driven loop exit cases).
+- Validation: no GitHub Actions workflow run has been returned for the commits; tests remain unexecuted and are not claimed as passing.
+- Protocol gap remains: this preserves the loop node and lets its normal entry condition execute. It does not yet implement or claim a distinct first-entry phase that skips a Do / While precondition when the language's label-transfer rules require that behavior. Confirm that rule against MS-VBAL before changing the execution state machine.
