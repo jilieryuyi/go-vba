@@ -2231,8 +2231,8 @@ func TestGoToIntoForBodyPreservesNestedLoopAndWithState(t *testing.T) {
 		loopStart string
 		loopEnd   string
 	}{
-		{name: "Do While", loopStart: "Do While True\n", loopEnd: "Loop\n"},
-		{name: "While", loopStart: "While True\n", loopEnd: "Wend\n"},
+		{name: "Do While", loopStart: "Do While i = 0\n", loopEnd: "Loop\n"},
+		{name: "While", loopStart: "While i = 0\n", loopEnd: "Wend\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -2254,7 +2254,7 @@ func TestGoToIntoForBodyPreservesNestedLoopAndWithState(t *testing.T) {
 				"Inside:\n" +
 				"    .Value = .Value + 1\n" +
 				"  End With\n" +
-				"  Exit Do\n" +
+				"  i = 1\n" +
 				test.loopEnd +
 				"Next i\n"
 			err := ctx.Execute(parseStatementsForContext(source))
