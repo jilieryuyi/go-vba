@@ -1,3 +1,11 @@
+## 2026-12-17 — Error statement protocol alignment
+
+- [x] Audit MS-VBAL §5.4.4.3: the `Error` statement accepts an error number from 0 through 65,535 inclusive and behaves as though `Err.Raise` were called with only the Number argument.
+- [x] Correct interpreter execution to reject negative HRESULTs and values above 65,535 with VBA error 5, accept zero, and route valid numbers through the existing `Err.Raise` implementation so omitted Source/Description/HelpFile/HelpContext metadata and last-raised state are consistent.
+- [x] Add boundary, HRESULT rejection, built-in description, application-defined fallback, and prior Err metadata reuse regressions to the existing `on_error_test.go` module test file; no new test file created.
+- [ ] Execute focused Error statement and interpreter tests, full Go suite, race, vet, formatting, and Windows Automation on functioning runners.
+- Evidence: implementation `6381e569b7e6fc4a38103328ce08a7e3bbd414b9`; tests `6c8a988b93629ea315f031b438706ad5d88fb957`. Normative reference: [MS-VBAL §5.4.4.3 Error Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=97), which explicitly states 0..65,535 and Err.Raise-equivalent semantics. No Go test execution is claimed.
+
 ## 2026-12-17 — VBA Error function protocol coverage
 
 - [x] Audit MS-VBAL 6.1.2.3.1.15: optional argument uses the most recently raised error number (not the mutable current `Err.Number`); zero returns an empty String; ErrorNumber is Let-coerced to Long; values above 65,535 raise Error 6; negative Long values are valid; unknown valid values use the application-defined fallback; Error$ has identical semantics and a String return type.
