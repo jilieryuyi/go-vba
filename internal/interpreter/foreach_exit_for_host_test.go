@@ -724,3 +724,74 @@ func TestHostForEachGoToOutCloseFailureResumePreservesBranch(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestNestedHostForEachGoToOutClosesInnerBeforeOuter(t *testing.T) {
+	order := []string{}
+	inner := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(1), runtime.Long(2)},
+		closeLabel: "inner",
+		closeOrder: &order,
+	}
+	outer := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(10), runtime.Long(20)},
+		closeLabel: "outer",
+		closeOrder: &order,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerItem": runtime.Empty(),
+		"innerItem": runtime.Empty(),
+		"visits": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each outerItem In outerItems\n" +
+			"  For Each innerItem In innerItems\n" +
+			"    visits = visits + 1\n" +
+			"    GoTo Done\n" +
+			"  Next innerItem\n" +
+			"Next outerItem\n" +
+			"Done:\n" +
+			"after = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo out of nested Host For Each: %v", err)
+	}
+	if got, want := len(order), 2; got != want || order[0] != "inner" || order[1] != "outer" {
+		t.Errorf("enumerator Close order = %v, want [inner outer]", order)
+	}
+	if inner.providerCalls != 1 || len(inner.enumerators) != 1 || inner.enumerators[0].nextCalls != 1 || inner.enumerators[0].closeCalls != 1 {
+		t.Errorf("inner acquisition/state = calls:%d enumerators:%+v; want one yielded item and one Close", inner.providerCalls, inner.enumerators)
+	}
+	if outer.providerCalls != 1 || len(outer.enumerators) != 1 || outer.enumerators[0].nextCalls != 1 || outer.enumerators[0].closeCalls != 1 {
+		t.Errorf("outer acquisition/state = calls:%d enumerators:%+v; want one yielded item and one Close", outer.providerCalls, outer.enumerators)
+	}
+	for name, want := range map[string]int64{"visits": 1, "after": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.pendingEnumeratorCleanup) != 0 {
+		t.Errorf("pending enumerator cleanup = %d, want none", len(ctx.pendingEnumeratorCleanup))
+	}
+	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("loop/GoSub continuation leaked: %+v", ctx.resumeState)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if inner.enumerators[0].closeCalls != 1 || outer.enumerators[0].closeCalls != 1 {
+		t.Error("context teardown retried already successful enumerator closes")
+	}
+}
