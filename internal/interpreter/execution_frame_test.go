@@ -466,6 +466,13 @@ func TestExecutionFrameRejectsDuplicateNumericLabelAliases(t *testing.T) {
 			},
 		},
 		{
+			name: "aliases beyond int64",
+			statements: []ast.Statement{
+				&ast.LabelStatement{Name: "9223372036854775808", NumericLine: true},
+				&ast.LabelStatement{Name: "09223372036854775808", NumericLine: true},
+			},
+		},
+		{
 			name: "reverse nested alias",
 			statements: []ast.Statement{
 				&ast.IfStatement{Branches: []*ast.IfBranch{{
