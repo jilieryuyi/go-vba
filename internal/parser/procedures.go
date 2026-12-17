@@ -375,6 +375,21 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 				name = node.Label
 				code, message = diagPAR253, "GoSub label is not defined in the containing procedure"
 			}
+		case *ast.OnBranchStatement:
+			if node == nil {
+				return
+			}
+			for _, target := range node.Labels {
+				key, valid := procedureLabelKey(target)
+				if !valid {
+					continue
+				}
+				if _, exists := labels[key]; !exists {
+					p.errorAt(token.Token{Lexeme: target, Span: node.GetSpan()}, diagPAR253,
+						"On...GoTo/GoSub label is not defined in the containing procedure")
+				}
+			}
+			return
 		case *ast.OnErrorStatement:
 			if node != nil && node.Mode == ast.OnErrorGoToLabel {
 				name = node.Label
