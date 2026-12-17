@@ -22525,3 +22525,11 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Test addition: `03bf8cae1aa9e090b5083e18fa00f53833585be5`; follow-up cleanup: `249677fb831d5dff3d2f62896e028a29ee109bb2`.
 - Validation is pending. No successful Actions run or local Go test result is available.
 - Protocol note: this verifies the no-active-GoSub error path only. GoSub/Return clause coverage still needs a complete clause-to-implementation-to-test matrix.
+
+## 2026-12-17 — Unmatched Return raised from an active error handler
+
+- Added `TestReturnWithoutGoSubInsideHandlerPropagatesToCaller` to the existing `internal/interpreter/on_error_test.go`.
+- A callee installs an error handler, receives a runtime error, and executes `Return` from that handler without an active GoSub. The caller's handler must receive VBA error 3, resume after the failed call, and leave call/execution stacks balanced.
+- This combines the standalone unmatched-Return case with procedure-level error-handler propagation; it does not claim complete Return or error-handler protocol coverage.
+- Test commit: `5c8361ef8f8527697c50886c978313864a05c8cd`.
+- Validation is pending; no Go test pass is claimed.
