@@ -122,9 +122,20 @@ func validateGoSubTargets(statements []ast.Statement) error {
 	var visit func([]ast.Statement) error
 	visit = func(current []ast.Statement) error {
 		for _, statement := range current {
-			if goSub, ok := statement.(*ast.GoSubStatement); ok && goSub != nil {
-				if !statementLabelExists(statements, goSub.Label) {
-					return fmt.Errorf("gosub label not found: %s", goSub.Label)
+			switch node := statement.(type) {
+			case *ast.GoSubStatement:
+				if node != nil {
+					if !statementLabelExists(statements, node.Label) {
+						return fmt.Errorf("gosub label not found: %s", node.Label)
+					}
+				}
+			case *ast.OnBranchStatement:
+				if node != nil && node.GoSub {
+					for _, label := range node.Labels {
+						if !statementLabelExists(statements, label) {
+							return fmt.Errorf("gosub label not found: %s", label)
+						}
+					}
 				}
 			}
 			for _, body := range nestedStatementBodies(statement) {
