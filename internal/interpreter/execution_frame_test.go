@@ -68,7 +68,6 @@ func TestExecutionFrameOwnsProcedureRecoveryStateReference(t *testing.T) {
 	}
 }
 
-
 func TestCloneGoSubReturnFramesIsolatesSnapshots(t *testing.T) {
 	originalStatements := []ast.Statement{&ast.LabelStatement{Name: "Original"}}
 	originalLabels := map[string]int{"original": 0}
@@ -100,7 +99,6 @@ func TestCloneGoSubReturnFramesIsolatesSnapshots(t *testing.T) {
 		t.Fatalf("mutating cloned statement slice changed original label to %q", got)
 	}
 }
-
 
 func TestExecutionFrameRejectsDuplicateLabelsAcrossNestedStatementBlocks(t *testing.T) {
 	label := func(name string) ast.Statement { return &ast.LabelStatement{Name: name} }
@@ -172,7 +170,6 @@ func TestExecutionFrameTreatsNumericLabelsAsEqualAcrossNestedBlocks(t *testing.T
 	}
 }
 
-
 func TestNestedBranchTargetDoesNotFlattenStatefulStatementBlocks(t *testing.T) {
 	label := &ast.LabelStatement{Name: "Inside"}
 	tests := []struct {
@@ -194,7 +191,6 @@ func TestNestedBranchTargetDoesNotFlattenStatefulStatementBlocks(t *testing.T) {
 		})
 	}
 }
-
 
 func TestFindStatefulBranchTargetPreservesLoopAndWithOwners(t *testing.T) {
 	label := &ast.LabelStatement{Name: "Inside"}
@@ -258,7 +254,6 @@ func TestFindStatefulBranchTargetDoesNotClaimOrdinaryConditionalBlocks(t *testin
 	}
 }
 
-
 func TestFindStatefulBranchTargetFindsLoopNestedInConditional(t *testing.T) {
 	label := &ast.LabelStatement{Name: "NestedLoopTarget"}
 	loop := &ast.ForEachStatement{Body: []ast.Statement{label}}
@@ -279,7 +274,6 @@ func TestFindStatefulBranchTargetFindsLoopNestedInConditional(t *testing.T) {
 		t.Fatalf("label location = index %d in %#v", target.labelIndex, target.body)
 	}
 }
-
 
 func TestFindStatefulBranchTargetKeepsOutermostStatefulOwner(t *testing.T) {
 	label := &ast.LabelStatement{Name: "DeepTarget"}
@@ -378,3 +372,67 @@ func TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind(t *testing.T) {
 	}
 }
 
+// TestValidateProcedureLabelTargetsResolvesNumericAliasesAndNestedTargets
+// covers the procedure-wide static target namespace for every label-bearing
+// transfer. Numeric statement labels use their integer value as identity, so
+// a reference spelled "010" must resolve to the definition "10" even when
+// that definition is nested in a stateful statement body.
+func TestValidateProcedureLabelTargetsResolvesNumericAliasesAndNestedTargets(t *testing.T) {
+	nestedDefinition := &ast.ForEachStatement{Body: []ast.Statement{
+		&ast.LabelStatement{Name: "10", NumericLine: true},
+	}}
+	tests := []struct {
+		name       string
+		statements []ast.Statement
+	}{
+		{
+			name: "GoTo",
+			statements: []ast.Statement{
+				&ast.GoToStatement{Label: "010"},
+				nestedDefinition,
+			},
+		},
+		{
+			name: "GoSub",
+			statements: []ast.Statement{
+				&ast.GoSubStatement{Label: "010"},
+				nestedDefinition,
+			},
+		},
+		{
+			name: "computed GoTo",
+			statements: []ast.Statement{
+				&ast.OnBranchStatement{Labels: []string{"010"}, GoSub: false},
+				nestedDefinition,
+			},
+		},
+		{
+			name: "computed GoSub",
+			statements: []ast.Statement{
+				&ast.OnBranchStatement{Labels: []string{"010"}, GoSub: true},
+				nestedDefinition,
+			},
+		},
+		{
+			name: "On Error GoTo",
+			statements: []ast.Statement{
+				&ast.OnErrorStatement{Mode: ast.OnErrorGoToLabel, Label: "010"},
+				nestedDefinition,
+			},
+		},
+		{
+			name: "Resume label",
+			statements: []ast.Statement{
+				&ast.ResumeStatement{Mode: ast.ResumeLabel, Label: "010"},
+				nestedDefinition,
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := validateProcedureLabelTargets(test.statements); err != nil {
+				t.Fatalf("numeric alias must resolve to nested line label: %v", err)
+			}
+		})
+	}
+}
