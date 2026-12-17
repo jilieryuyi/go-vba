@@ -6636,9 +6636,20 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			// state. An invalid label must not destroy a pending nested/loop
 			// continuation; callers may inspect or recover from the VBA error.
 			var resumeLabelTarget int
+			var resumeNestedTargetTail []ast.Statement
+			var resumeNestedTargetFound bool
 			if resume.label != "" {
 				var ok bool
 				resumeLabelTarget, ok = frame.labels[statementLabelKey(resume.label)]
+				if !ok {
+					// Procedure labels may be nested in If/Select or other
+					// lexical statement blocks. Static preflight validates
+					// those targets too, so Resume Label must resolve them
+					// through the same block-tail transfer used by GoTo.
+					resumeLabelTarget, resumeNestedTargetTail, resumeNestedTargetFound =
+						nestedBranchTarget(frame.statements, resume.label)
+					ok = resumeNestedTargetFound
+				}
 				if !ok {
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
@@ -6658,6 +6669,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			resumeFailed := false
 			if resume.label != "" {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
+				if resumeNestedTargetFound {
+					frame.statements = spliceStatementTail(frame.statements, resumeLabelTarget, resumeNestedTargetTail)
+					frame.labels = make(map[string]int)
+					if err := frame.indexLabels(); err != nil {
+						return err
+					}
+				}
 				frame.pc = resumeLabelTarget
 			} else if loopContinuation != nil {
 				c.resumeState.handlerActive = false
