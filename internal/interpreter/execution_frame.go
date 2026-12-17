@@ -136,17 +136,29 @@ func nestedStatementBodies(statement ast.Statement) [][]ast.Statement {
 		}
 		return bodies
 	case *ast.ForStatement:
-		if node != nil { return [][]ast.Statement{node.Body} }
+		if node != nil {
+			return [][]ast.Statement{node.Body}
+		}
 	case *ast.ForEachStatement:
-		if node != nil { return [][]ast.Statement{node.Body} }
+		if node != nil {
+			return [][]ast.Statement{node.Body}
+		}
 	case *ast.DoStatement:
-		if node != nil { return [][]ast.Statement{node.Body} }
+		if node != nil {
+			return [][]ast.Statement{node.Body}
+		}
 	case *ast.WhileStatement:
-		if node != nil { return [][]ast.Statement{node.Body} }
+		if node != nil {
+			return [][]ast.Statement{node.Body}
+		}
 	case *ast.WithStatement:
-		if node != nil { return [][]ast.Statement{node.Body} }
+		if node != nil {
+			return [][]ast.Statement{node.Body}
+		}
 	case *ast.BlockStatement:
-		if node != nil { return [][]ast.Statement{node.Statements} }
+		if node != nil {
+			return [][]ast.Statement{node.Statements}
+		}
 	}
 	return nil
 }
