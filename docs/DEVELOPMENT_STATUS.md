@@ -1,3 +1,11 @@
+## 2026-12-17 — CI runner retry for Resume/Select/Do regression
+
+- Retried failed jobs for Actions Run #23635 (`50076974944`), which tests commit `5b8f867d1d494f6a32995987ba84042e585e3b47`.
+- Both jobs again completed with failure while reporting `steps: null`; the run produced no diagnostic artifacts. This confirms the retry still did not reach checkout, Go setup, formatting, or test execution.
+- No code/test result can be inferred from this runner-level failure. The regression remains unverified until an Actions runner executes the workflow steps.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.4.2 Resume Label through Select Case nested in Do
 
 - Added `TestResumeLabelIntoSelectInsideDoPreservesLoopOwner` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`; no additional test file.
