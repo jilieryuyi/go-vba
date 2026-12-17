@@ -184,23 +184,40 @@ func normalizeName(name string) string {
 }
 
 func canSharePropertyName(existing []*Symbol, candidate *Symbol) bool {
-	if candidate.Kind != ProcedureSymbol {
+	if candidate == nil || len(existing) == 0 {
 		return false
 	}
-	candidateProcedure, ok := candidate.Node.(*ast.ProcedureDeclaration)
-	if !ok || !isPropertyAccessor(candidateProcedure.Kind) {
-		return false
-	}
+	candidateProcedure, candidateIsProcedure := candidate.Node.(*ast.ProcedureDeclaration)
+	candidateIsProperty := candidate.Kind == ProcedureSymbol && candidateIsProcedure &&
+		candidateProcedure != nil && isPropertyAccessor(candidateProcedure.Kind)
+	propertyKinds := make(map[ast.ProcedureKind]bool)
+	nonPropertyCount := 0
 	for _, symbol := range existing {
-		if symbol.Kind != ProcedureSymbol {
+		if symbol == nil {
 			return false
 		}
-		procedure, ok := symbol.Node.(*ast.ProcedureDeclaration)
-		if !ok || !isPropertyAccessor(procedure.Kind) || procedure.Kind == candidateProcedure.Kind {
+		procedure, isProcedure := symbol.Node.(*ast.ProcedureDeclaration)
+		isProperty := symbol.Kind == ProcedureSymbol && isProcedure &&
+			procedure != nil && isPropertyAccessor(procedure.Kind)
+		if !isProperty {
+			nonPropertyCount++
+			continue
+		}
+		if propertyKinds[procedure.Kind] {
 			return false
 		}
+		propertyKinds[procedure.Kind] = true
 	}
-	return true
+	if candidateIsProperty {
+		if propertyKinds[candidateProcedure.Kind] {
+			return false
+		}
+		return nonPropertyCount <= 1
+	}
+	// Permit one non-property declaration to coexist temporarily with
+	// accessors so semantic analysis can report a source diagnostic instead
+	// of aborting project-scope construction with ErrDuplicateSymbol.
+	return nonPropertyCount == 0 && len(propertyKinds) > 0
 }
 
 func isPropertyAccessor(kind ast.ProcedureKind) bool {
