@@ -88,20 +88,22 @@ func (*ForEachStatement) statementNode() {}
 
 type DoStatement struct {
 	NodeBase
-	PreCondition  Expression
-	PostCondition Expression
-	PreUntil      bool
-	PostUntil     bool
-	Until         bool
-	Body          []Statement
+	PreCondition        Expression
+	PostCondition       Expression
+	PreUntil            bool
+	PostUntil           bool
+	Until               bool
+	Body                []Statement
+	SkipInitialCondition bool
 }
 
 func (*DoStatement) statementNode() {}
 
 type WhileStatement struct {
 	NodeBase
-	Condition Expression
-	Body      []Statement
+	Condition            Expression
+	Body                 []Statement
+	SkipInitialCondition bool
 }
 
 func (*WhileStatement) statementNode() {}
