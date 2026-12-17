@@ -71,16 +71,82 @@ func (f *executionFrame) indexLabels() error {
 	if f == nil {
 		return fmt.Errorf("nil VBA execution frame")
 	}
+	// MS-VBAL requires labels to be unique across the procedure's complete
+	// lexical statement-block tree, not merely within the current flat stream.
+	// Keep the executable top-level index separate: nested labels are resolved
+	// with their owning statement block by nestedBranchTarget.
+	seen := make(map[string]string)
+	var validate func([]ast.Statement) error
+	validate = func(statements []ast.Statement) error {
+		for _, statement := range statements {
+			if label, ok := statement.(*ast.LabelStatement); ok && label != nil {
+				key := statementLabelKey(label.Name)
+				if previous, exists := seen[key]; exists {
+					return fmt.Errorf("duplicate label %q (already defined as %q)", label.Name, previous)
+				}
+				seen[key] = label.Name
+			}
+			for _, body := range nestedStatementBodies(statement) {
+				if err := validate(body); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	if err := validate(f.statements); err != nil {
+		return err
+	}
+	f.labels = make(map[string]int)
 	for index, statement := range f.statements {
 		label, ok := statement.(*ast.LabelStatement)
 		if !ok || label == nil {
 			continue
 		}
-		key := statementLabelKey(label.Name)
-		if _, exists := f.labels[key]; exists {
-			return fmt.Errorf("duplicate label %q", label.Name)
+		f.labels[statementLabelKey(label.Name)] = index
+	}
+	return nil
+}
+
+// nestedStatementBodies enumerates every lexical statement block represented
+// by the AST. Keep this traversal centralized so label validation cannot
+// silently omit a newly supported structured statement.
+func nestedStatementBodies(statement ast.Statement) [][]ast.Statement {
+	switch node := statement.(type) {
+	case *ast.IfStatement:
+		if node == nil {
+			return nil
 		}
-		f.labels[key] = index
+		bodies := make([][]ast.Statement, 0, len(node.Branches)+1)
+		for _, branch := range node.Branches {
+			if branch != nil {
+				bodies = append(bodies, branch.Body)
+			}
+		}
+		return append(bodies, node.ElseBody)
+	case *ast.SelectStatement:
+		if node == nil {
+			return nil
+		}
+		bodies := make([][]ast.Statement, 0, len(node.Cases))
+		for _, clause := range node.Cases {
+			if clause != nil {
+				bodies = append(bodies, clause.Body)
+			}
+		}
+		return bodies
+	case *ast.ForStatement:
+		if node != nil { return [][]ast.Statement{node.Body} }
+	case *ast.ForEachStatement:
+		if node != nil { return [][]ast.Statement{node.Body} }
+	case *ast.DoStatement:
+		if node != nil { return [][]ast.Statement{node.Body} }
+	case *ast.WhileStatement:
+		if node != nil { return [][]ast.Statement{node.Body} }
+	case *ast.WithStatement:
+		if node != nil { return [][]ast.Statement{node.Body} }
+	case *ast.BlockStatement:
+		if node != nil { return [][]ast.Statement{node.Statements} }
 	}
 	return nil
 }
