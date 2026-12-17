@@ -3270,20 +3270,25 @@ func TestErrorStatementReusesErrRaiseOptionalMetadata(t *testing.T) {
 }
 
 
-func TestResumeZeroLineLabelContinuesAfterFaultingStatement(t *testing.T) {
+func TestResumeZeroLineLabelRetriesFaultingStatement(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
-		t.Fatal(err)
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
 	}
-	source := "On Error GoTo Handler\nmissing = 1\nresult = 1\nGoTo Done\nHandler:\nResume 0\nDone:\nresult = 42"
+	source := "On Error GoTo Handler\nquotient = 10 / divisor\nGoTo Done\nHandler:\ndivisor = 2\nResume 0\nDone:"
 	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
-		t.Fatalf("execute Resume 0 program: %v", err)
+		t.Fatalf("execute Resume 0 retry program: %v", err)
 	}
-	value, err := ctx.Variables.Get("result")
+	value, err := ctx.Variables.Get("quotient")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := value.Int64(); got != 42 {
-		t.Fatalf("result = %d, want 42 after Resume 0 continues after the fault", got)
+	if got, _ := value.Int64(); got != 5 {
+		t.Fatalf("quotient = %d, want 5 after Resume 0 retries the faulting statement", got)
 	}
 }
