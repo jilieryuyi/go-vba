@@ -1504,3 +1504,56 @@ func TestVBAStrCompTextModeUsesUnicodeSimpleFold(t *testing.T) {
 		t.Fatalf("StrComp(Σ, ς, vbTextCompare)=%d, want 0", value)
 	}
 }
+
+
+// Error follows the VBA Error function contract: no prior error and error
+// number zero produce an empty string, known numbers return their catalog
+// description, and valid but undefined numbers use the application-defined
+// fallback. The no-argument form mirrors the most recent Err.Description.
+func TestVBAErrorFunctionProtocolCases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	textCases := []struct {
+		expression string
+		want       string
+	}{
+		{expression: "Error()", want: ""},
+		{expression: "Error(0)", want: ""},
+		{expression: "Error(11)", want: "Division by zero"},
+		{expression: "Error(65535)", want: "Application-defined or object-defined error"},
+	}
+	for _, test := range textCases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		got, err := value.Text()
+		if err != nil || got != test.want {
+			t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.want, err)
+		}
+	}
+
+	if err := ctx.DeclareVariable("result", runtime.Double(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\\nresult = 1 / 0")); err != nil {
+		t.Fatalf("record runtime error: %v", err)
+	}
+	for _, expression := range []string{"Error()", "Err.Description"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		got, err := value.Text()
+		if err != nil || got != "Division by zero" {
+			t.Errorf("%s = %q, want %q (err %v)", expression, got, "Division by zero", err)
+		}
+	}
+
+	for _, expression := range []string{"Error(65536)", "Error(\\"not a number\\")", "Error(1, 2)"} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected an error", expression)
+		}
+	}
+}
