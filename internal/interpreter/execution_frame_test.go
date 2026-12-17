@@ -540,7 +540,7 @@ func TestExecuteValidatesUnreachableBranchTargetsBeforeRunningProcedure(t *testi
 	if err := ctx.Execute(program); err == nil {
 		t.Fatal("expected missing label in unreachable branch to fail static validation")
 	}
-	value, err := ctx.Resolve("sideEffect")
+	value, err := ctx.Variables.Get("sideEffect")
 	if err != nil {
 		t.Fatal(err)
 	}
