@@ -768,3 +768,39 @@ func TestProcedureEndLabelResolvesNumericLineLabelAliases(t *testing.T) {
 		})
 	}
 }
+
+
+// Numeric line-label aliases share the procedure EndLabel namespace just as
+// they do the ordinary body-label namespace. A body definition spelled 010
+// must collide with an optional EndLabel spelled 10.
+func TestProcedureEndLabelRejectsDuplicateNumericBodyLabelAlias(t *testing.T) {
+	tests := []struct {
+		name      string
+		bodyLabel string
+		endLabel  string
+	}{
+		{name: "body zero-padded", bodyLabel: "010", endLabel: "10"},
+		{name: "end-label zero-padded", bodyLabel: "10", endLabel: "010"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "DuplicateNumericEndLabel",
+				Body: parseStatementsForContext(test.bodyLabel + ":\nDim localValue As Long"),
+				EndLabel: &ast.LabelStatement{Name: test.endLabel, NumericLine: true},
+			}
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "DuplicateNumericEndLabelModule",
+				Declarations: []ast.Declaration{procedure},
+			}); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("DuplicateNumericEndLabel()")); err == nil {
+				t.Fatal("numeric EndLabel alias must collide with a body line label")
+			}
+		})
+	}
+}
