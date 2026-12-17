@@ -28,13 +28,6 @@ func DiagnosePropertySignatures(module *ast.Module, scope ...*ProjectScopes) []s
 	groups := make(map[string]*propertySignatureGroup)
 	var order []string
 	var diagnostics []source.Diagnostic
-	propertyNames := make(map[string]bool)
-	for _, declaration := range module.Declarations {
-		if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil && isPropertyAccessor(procedure.Kind) {
-			propertyNames[normalizeName(procedure.Name)] = true
-		}
-	}
-	reportedNameConflicts := make(map[string]bool)
 	for _, declaration := range module.Declarations {
 		procedure, ok := declaration.(*ast.ProcedureDeclaration)
 		if !ok || procedure == nil || !isPropertyAccessor(procedure.Kind) {
@@ -77,14 +70,13 @@ func DiagnosePropertySignatures(module *ast.Module, scope ...*ProjectScopes) []s
 
 	for _, key := range order {
 		group := groups[key]
-		if !reportedNameConflicts[key] && propertyNameConflictsWithOtherDeclaration(module, key) {
+		if propertyNameConflictsWithOtherDeclaration(module, key) {
 			accessor := group.get
 			if accessor == nil { accessor = group.let }
 			if accessor == nil { accessor = group.set }
 			if accessor != nil {
 				diagnostics = append(diagnostics, propertySignatureDiagnostic(
 					"SEM033", accessor, fmt.Sprintf("Property %s conflicts with another declaration in the same module", group.name)))
-				reportedNameConflicts[key] = true
 			}
 		}
 		for _, setter := range []*ast.ProcedureDeclaration{group.let, group.set} {
