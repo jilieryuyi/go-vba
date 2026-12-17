@@ -6,7 +6,7 @@
 - [x] Add direct Err lifecycle coverage proving that changing/clearing current Err properties does not rewrite the most-recently-raised Error() result; the regression remains in the existing `err_object_test.go` module test file.
 - [ ] Validate focused interpreter tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, formatting, and relevant Windows validation on a functioning Go 1.23 runner.
 - Acceptance: tests must pass on actual runners and report actionable step logs; no task is complete solely because a test was added.
-- Evidence: implementation/test commit `5e8bd894b6a70b66478633af8be46d65494ae508`; expanded boundary tests `c81b078d55b05a0df2e603e5c61b5e2a106d9898`; Err lifecycle regression `0203f5dacb5a8b99d7acc15045c8036f611a80f5`. Push Actions Run #23321 (`49993619640`) failed before exposing any job steps or logs; execution remains unverified.
+- Evidence: implementation/test commit `5e8bd894b6a70b66478633af8be46d65494ae508`; expanded boundary tests `c81b078d55b05a0df2e603e5c61b5e2a106d9898`; Err lifecycle regression `0203f5dacb5a8b99d7acc15045c8036f611a80f5`. Push Actions Run #23323 (`49993724374`) also failed with both jobs returning empty step lists; log downloads returned BlobNotFound (404), so the test result is still unverified despite a failed-job rerun request.
 
 
 ## 2026-12-11 — Cleanup diagnostic test ownership
