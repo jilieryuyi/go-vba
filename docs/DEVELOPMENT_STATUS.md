@@ -22858,3 +22858,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - CI follow-up: the workflow associated with the initial GoSub test commit `f33dce3fe82f997f1a22fa7989b8c6a4f07dbf79` is Run #23593 (`50071732533`). Both Go 1.23 jobs completed with failure, but the API returned `steps: null`; fetching either job log returned `404 BlobNotFound`. This does not establish whether the test ran or why the jobs failed. The follow-up assertion-scope correction commit `9255ec9e6d452c16e8ad38ade6f869180fa0edf1` has not yet yielded a workflow run in the lookup.
 
 - CI follow-up for assertion-scope correction `9255ec9e6d452c16e8ad38ade6f869180fa0edf1`: Run #23595 (`50071997201`) also reports both Go 1.23 jobs as completed/failure with `steps: null`. The job payload contains no log URLs; no passing test evidence is available. The result is recorded as unverified rather than attributed to the test.
+
+
+## 2026-12-17 — Numeric procedure EndLabel alias conformance
+
+- Extended the existing `internal/interpreter/gosub_procedure_scope_test.go`; no new test file.
+- Added table-driven coverage for GoTo, On...GoTo, GoSub, and On...GoSub using numeric target `010` against a procedure EndLabel declared as `10`.
+- Each case asserts immediate procedure completion, skipped body statements, caller continuation, and balanced procedure/execution frames.
+- This verifies numeric line-label value identity at the optional procedure EndLabel boundary, complementing existing top-level/nested duplicate-label and target-alias coverage.
+- Test commit: `eeeef469edf871c761444ef448577eb9d53c1f88`.
+- Validation: pending. GitHub Actions run `50083828564` for the preceding main head failed before job steps were created (`steps: null`); this new test has not been executed and is not claimed passing.
