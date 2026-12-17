@@ -1869,3 +1869,78 @@ func TestOnErrorGoToMinusOneInsideNestedGoSubPreservesReturnFrames(t *testing.T)
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+// A callee's GoSub target can fail under its own handler, return normally
+// after Resume Next, and then fail again after that handler is disabled.
+// The second failure must propagate to the caller's handler without
+// corrupting the already-restored GoSub continuation.
+func TestCalleeDisablesHandlerAfterGoSubRecoveryAndPropagatesNextError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "GoSubCalleeDisablesHandler", Declarations: []ast.Declaration{
+		procedure("Child", ast.SubProcedure, nil, nil,
+			"On Error GoTo ChildFailed\n"+
+				"GoSub Worker\n"+
+				"afterGoSub = afterGoSub + 1\n"+
+				"Err.Raise 753, \"gosub.child.disabled\", \"callee handler disabled\"\n"+
+				"GoTo ChildFinished\n"+
+				"Worker:\n"+
+				"Err.Raise 752, \"gosub.child.worker\", \"first error in GoSub\"\n"+
+				"workerTail = workerTail + 1\n"+
+				"Return\n"+
+				"ChildFailed:\n"+
+				"childHandlerCount = childHandlerCount + 1\n"+
+				"childError = Err.Number\n"+
+				"On Error GoTo 0\n"+
+				"Resume Next\n"+
+				"ChildFinished:\n"+
+				"childCompleted = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name := range map[string]bool{
+		"workerTail": true, "afterGoSub": true, "childHandlerCount": true,
+		"childError": true, "childCompleted": true, "callerHandlerCount": true,
+		"callerError": true, "afterChild": true, "completed": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo CallerFailed\n"+
+			"Child\n"+
+			"afterChild = afterChild + 1\n"+
+			"GoTo Finished\n"+
+			"CallerFailed:\n"+
+			"callerHandlerCount = callerHandlerCount + 1\n"+
+			"callerError = Err.Number\n"+
+			"Resume Next\n"+
+			"Finished:\n"+
+			"completed = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller should handle error after callee disables its handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"workerTail": 1, "afterGoSub": 1, "childHandlerCount": 1,
+		"childError": 752, "childCompleted": 0, "callerHandlerCount": 1,
+		"callerError": 753, "afterChild": 1, "completed": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
