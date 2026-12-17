@@ -72,3 +72,11 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Corrected semantic validation so only Property Let is compared to the Get return type. Property Set now validates its final value parameter as Variant/Object/class/external object type, resolving project class and referenced object types through project scopes.
 - Added consolidated semantic tests for differing Get/Set value types, rejection of a scalar Set value, and acceptance of a project class type. Project analysis now passes scopes into property signature validation.
 - Existing property-signature test file reused; no new test file. CI validation pending.
+
+
+## 2026-12-17 — Compare fully qualified types in property signatures
+
+- Property accessor signature comparison previously used only the terminal type name, which could incorrectly equate identically named types from different project references or modules.
+- Type-reference equality now includes the ordered project-alias path and module qualifier, in addition to the terminal name, object/Variant flags, and fixed-length String metadata.
+- Added consolidated semantic regression cases for qualified index types, Property Let value types, and module-qualified type identity. Existing property-signature test file reused.
+- CI validation pending.
