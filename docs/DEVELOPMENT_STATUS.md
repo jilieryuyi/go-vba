@@ -22461,3 +22461,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - The test calls a procedure-level GoSub label from inside a For → While → With nesting, mutates the target in the GoSub routine, Returns, then verifies execution resumes at the statement following GoSub while the With receiver remains active. It also checks the final member value and that With / Execute frame state is cleaned up.
 - Commit: `1f8ffa415084d633e03b89ba30762772cb76e18b`.
 - Validation remains pending; the previous CI run had failed jobs but inaccessible job logs and no diagnostic artifacts. This new regression has not yet been confirmed by a successful run.
+
+
+## 2026-12-17 — Nested GoSub return-address stack regression
+
+- Added `TestNestedGoSubReturnRestoresEachReturnAddress` to the existing `internal/interpreter/with_statement_test.go`; no new test file was created.
+- The test exercises a procedure-level GoSub that invokes a second GoSub, then verifies the inner Return resumes the outer routine and the outer Return resumes the original caller. The final object value (11) proves both return addresses were consumed in order.
+- Code commit: `9b3e9de8666b1b6e1be38b8dc94f56ed25ded9f4`.
+- Validation: the test is present on `main`, but no successful Go test or Actions run is available for this commit. Do not interpret source presence as a passing test.
+- Protocol coverage note: this is an execution-frame regression, not a claim of full MS-VBAL GoSub/Return protocol coverage. A clause-to-implementation-to-test matrix remains necessary before reporting any coverage percentage.
