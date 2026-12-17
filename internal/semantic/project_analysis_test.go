@@ -429,3 +429,24 @@ func TestAnalyzeProjectSemanticsResolvesNestedReferencedUDTFieldTypes(t *testing
 		t.Fatalf("transitive dependency leaked into consumer unqualified namespace: %v", err)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsReportsPropertyNameConflictWithoutAborting(t *testing.T) {
+	model, err := project.New("PropertyNameConflict")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Item"}}},
+			&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "String"}},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatalf("analysis aborted instead of returning semantic diagnostic: %v", err) }
+	found := false
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM033" { found = true; break }
+	}
+	if !found { t.Fatalf("diagnostics = %#v, want SEM033", analysis.Diagnostics) }
+}
