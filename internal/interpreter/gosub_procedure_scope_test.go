@@ -1254,3 +1254,78 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 		})
 	}
 }
+
+// On...GoTo and On...GoSub Let-coerce their selector to Integer before
+// checking the statement's 0..255 selector range. These cases distinguish
+// conversion errors (including Null/Nothing/Error) from out-of-range error 5.
+func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
+	tests := []struct {
+		name       string
+		value      runtime.Variant
+		wantErr    int64
+		wantSelect int64
+	}{
+		{name: "Empty coerces to zero and falls through", value: runtime.Empty(), wantSelect: 3},
+		{name: "negative selector", value: runtime.Long(-1), wantErr: 5},
+		{name: "selector above 255", value: runtime.Long(256), wantErr: 5},
+		{name: "Integer conversion overflow", value: runtime.Long(32768), wantErr: 6},
+		{name: "Null selector", value: runtime.Null(), wantErr: 94},
+		{name: "Nothing selector", value: runtime.Nothing(), wantErr: 91},
+		{name: "Error selector preserves error number", value: runtime.ErrorValue(700), wantErr: 700},
+	}
+	for _, branch := range []struct {
+		name   string
+		branch string
+	}{
+		{name: "GoTo", branch: "On selector GoTo First, Second"},
+		{name: "GoSub", branch: "On selector GoSub First, Second"},
+	} {
+		t.Run(branch.name, func(t *testing.T) {
+			for _, test := range tests {
+				t.Run(test.name, func(t *testing.T) {
+					ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+					for name, value := range map[string]runtime.Variant{
+						"selector": test.value, "selected": runtime.Long(0),
+						"errNumber": runtime.Long(0),
+					} {
+						if err := ctx.DeclareVariable(name, value); err != nil {
+							t.Fatal(err)
+						}
+					}
+					firstTail := "selected = 1\n"
+					secondTail := "selected = 2\n"
+					if branch.name == "GoSub" {
+						firstTail += "Return\n"
+						secondTail += "Return\n"
+					} else {
+						firstTail += "GoTo Finished\n"
+					}
+					program := parseStatementsForContext(
+						"On Error Resume Next\n" + branch.branch + "\n" +
+							"selected = 3\nGoTo Finished\n" +
+							"First:\n" + firstTail +
+							"Second:\n" + secondTail +
+							"Finished:\nerrNumber = Err.Number",
+					)
+					if err := ctx.Execute(program); err != nil {
+						t.Fatalf("execute %s with %s: %v", branch.name, test.name, err)
+					}
+					for name, want := range map[string]int64{
+						"selected": test.wantSelect, "errNumber": test.wantErr,
+					} {
+						value, err := ctx.Variables.Get(name)
+						if err != nil {
+							t.Fatalf("read %s: %v", name, err)
+						}
+						if got, valueErr := value.Int64(); valueErr != nil || got != want {
+							t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+						}
+					}
+					if ctx.resumeState.handlerActive {
+						t.Fatal("Resume Next handler state should be inactive after recovery")
+					}
+				})
+			}
+		})
+	}
+}
