@@ -249,3 +249,66 @@ func TestParseProjectQualifiedTypeReferenceRejectsMissingSegment(t *testing.T) {
 	}
 }
 
+
+
+func TestProcedureErrorHandlerLabelsMustBeDefinedInContainingProcedure(t *testing.T) {
+	for _, source := range []string{
+		"Sub Broken()\nOn Error GoTo Missing\nEnd Sub",
+		"Sub Broken()\nOn Error GoTo 100\nEnd Sub",
+		"Sub Broken()\nOn Error GoTo Handler\nResume Missing\nHandler:\nEnd Sub",
+	} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(source).Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			_, diagnostics := New(tokens).ParseProcedureDeclaration()
+			if len(diagnostics) == 0 {
+				t.Fatal("expected undefined procedure-scoped error label diagnostic")
+			}
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR251 {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR251)
+			}
+		})
+	}
+}
+
+func TestProcedureErrorHandlerCanReferenceNestedLabel(t *testing.T) {
+	source := "Sub Valid()\nOn Error GoTo Handler\nIf True Then\nHandler:\nEnd If\nEnd Sub"
+	proc := parseProcedure(t, source)
+	if len(proc.Body) < 2 {
+		t.Fatalf("procedure body = %#v", proc.Body)
+	}
+}
+
+func TestProcedureLabelsAreUniqueAcrossNestedBlocks(t *testing.T) {
+	for _, source := range []string{
+		"Sub Broken()\nHandler:\nIf True Then\nhandler:\nEnd If\nEnd Sub",
+		"Sub Broken()\n10\nIf True Then\n010\nEnd If\nEnd Sub",
+	} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(source).Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			_, diagnostics := New(tokens).ParseProcedureDeclaration()
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR250 {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR250)
+			}
+		})
+	}
+}
