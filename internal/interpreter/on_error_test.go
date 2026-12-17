@@ -3711,6 +3711,16 @@ func TestGoToIntoNestedMixedLoopsUsesInnermostLoopBoundary(t *testing.T) {
 				" Next inner\n" +
 				"Next item\n",
 		},
+		{
+			name: "nested Do does not hide outer For",
+			source: "GoTo Inside\n" +
+				"For outer = 1 To 2\n" +
+				" Do\n" +
+				"Inside:\n" +
+				"  visited = visited + 1\n" +
+				" Loop While False\n" +
+				"Next outer\n",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
