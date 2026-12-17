@@ -22382,3 +22382,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commits: `74d78601f761649aead1a9aa8cff7314f602e899` (nested mixed-loop tests), `72245bef381c050deb8d8ce5ffae9a959595aec4` (boundary selection fix), `6d79e31599313b4fa937a0ffb5730c9b49a008e4` (nested Do regression).
 - Validation: no Actions run was returned for the new HEAD at inspection time. The preceding run #23492 failed before runner assignment with `steps: null` and no logs. These new tests and changes are not claimed as executed or passing.
 - Next: continue auditing label entry into nested stateful blocks, especially `With` receiver lifetime and Resume/GoSub interactions; keep protocol claims tied to executable regression cases and authoritative VBA behavior.
+
+
+## 2026-12-17 — Preserve With scope on GoTo into an uninitialized loop
+
+- Fixed a state-loss path when a procedure-level GoTo enters a label nested inside a With statement within a For / For Each body. The old tail extraction flattened the With body and executed leading-dot member access without re-establishing the With receiver.
+- Added `statefulLoopBodyTailAtLabel`, which retains nested With nodes while still bypassing enclosing If/Select branch tests when transferring directly to a label. The GoTo handler now uses this state-preserving tail extractor for the error-92 path.
+- Added `TestGoToIntoForBodyPreservesNestedWithReceiver` to the existing `internal/interpreter/with_statement_test.go`; it jumps into a With nested beneath a false If inside an uninitialized For, verifies the leading-dot assignment executes against the correct object, then verifies error 92 and clean With/execution stacks.
+- Commits: `a6abb1040c988dd680d24ae3120c58e60c169957` (tail extraction), `e476b2c29c12103f6d67ff2022cc0f5df804fb03` (GoTo integration), `7231491a3335419cf4ee92aeeae331efbae224aa` (regression test), `fa5c0c7e6e07527e373bcdd91bceb74f80e06197` (helper contract comments).
+- Validation: GitHub returned no Actions workflow runs for the new commits at inspection time. Tests have not been executed; no pass is claimed.
+- Remaining gap: this targeted fix preserves With receiver scope, but GoTo entry through nested Do / While still needs phase-aware continuation so first-entry transfer does not incorrectly re-evaluate a precondition or skip the loop's postcondition. Continue with that state machine before claiming full stateful-block transfer coverage.
