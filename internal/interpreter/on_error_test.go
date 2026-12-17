@@ -3611,3 +3611,38 @@ func TestComputedOnGoSubFromNestedBlockTargetsProcedureNestedLabel(t *testing.T)
 		}
 	}
 }
+
+// TestGoToIntoForBodyRunsTailThenRaisesErrorNinetyTwo verifies that a
+// procedure-level jump may enter a loop body, but cannot reach its implicit
+// Next without first executing the loop's initialization.
+func TestGoToIntoForBodyRunsTailThenRaisesErrorNinetyTwo(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0), "visited": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"GoTo Inside\n" +
+			"For i = 1 To 2\n" +
+			"Inside:\n" +
+			"visited = visited + 1\n" +
+			"Next i\n",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, ErrForLoopNotInitialized) {
+		t.Fatalf("Execute error = %v, want ErrForLoopNotInitialized", err)
+	}
+	value, readErr := ctx.Variables.Get("visited")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("visited = %v, want 1 statement executed before the implicit Next", value)
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after error 92, want 0", ctx.executeDepth)
+	}
+}

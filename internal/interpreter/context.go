@@ -6506,6 +6506,27 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.pc = target
 				continue
 			}
+			if statefulTarget, found := findStatefulBranchTarget(frame.statements, jump.label); found {
+				// A GoTo from outside a For/For Each body bypasses the loop's
+				// initialization. Execute the remaining lexical body, then raise
+				// error 92 at the implicit Next boundary. Do not flatten the loop
+				// into the caller's statement stream: that would lose its owner.
+				var body []ast.Statement
+				switch owner := statefulTarget.owner.(type) {
+				case *ast.ForStatement:
+					body = owner.Body
+				case *ast.ForEachStatement:
+					body = owner.Body
+				}
+				if body != nil {
+					if tail, ok := statementBlockTailAtLabel(body, statementLabelKey(jump.label)); ok {
+						if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
+							return err
+						}
+						return ErrForLoopNotInitialized
+					}
+				}
+			}
 			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
 				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
 				frame.labels = make(map[string]int)
