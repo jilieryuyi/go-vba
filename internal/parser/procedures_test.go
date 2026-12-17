@@ -366,3 +366,25 @@ func TestProcedureGoToCanReferenceNestedAndNumericallyEquivalentLabels(t *testin
 		})
 	}
 }
+
+
+func TestProcedureComputedOnBranchTargetsMustBeDefined(t *testing.T) {
+	for _, source := range []string{
+		"Sub Broken()\nOn choice GoTo First, Missing\nFirst:\nEnd Sub",
+		"Sub Broken()\nOn choice GoSub Missing\nEnd Sub",
+	} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(source).Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			_, diagnostics := New(tokens).ParseProcedureDeclaration()
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR253 {
+					return
+				}
+			}
+			t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR253)
+		})
+	}
+}
