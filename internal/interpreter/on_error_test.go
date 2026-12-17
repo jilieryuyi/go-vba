@@ -5220,3 +5220,28 @@ func TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary(t *testing.T)
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+func TestGoSubIntoForInsideDoInsideForEachPreservesAllBoundaries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(1)}),
+		"item": runtime.Empty(), "i": runtime.Long(0), "bodyCount": runtime.Long(0),
+		"doTail": runtime.Long(0), "handlerVisits": runtime.Long(0), "afterGoSub": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatalf("declare %s: %v", name, err) }
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\nGoSub Inside\nafterGoSub = 42\nGoTo Done\n"+
+		"For Each item In items\n  Do While False\n    For i = 1 To 1\nInside:\n"+
+		"      bodyCount = bodyCount + 1\n    Next i\n    doTail = doTail + 1\n  Loop\nNext item\n"+
+		"GoTo Done\nHandler:\n  handlerVisits = handlerVisits + 1\n  Resume Next\nDone:",
+	)
+	if err := ctx.Execute(program); err != nil { t.Fatalf("execute nested GoSub: %v", err) }
+	for name, want := range map[string]int64{"bodyCount":1,"doTail":1,"handlerVisits":2,"afterGoSub":42} {
+		value, err := ctx.Resolve(name); if err != nil { t.Fatalf("resolve %s: %v",name,err) }
+		if got, e := value.Int64(); e != nil || got != want { t.Errorf("%s = %v, %v; want %d",name,value,e,want) }
+	}
+	if len(ctx.resumeState.goSubFrames)!=0 || ctx.resumeState.handlerActive { t.Fatalf("recovery state leaked") }
+	if ctx.callDepth!=0 || ctx.executeDepth!=0 || len(ctx.callStack)!=0 { t.Fatalf("interpreter frame leaked") }
+}
