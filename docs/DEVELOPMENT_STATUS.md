@@ -30,7 +30,7 @@
 - Expected result is 14: the procedure-end target contributes 2 on each invocation, then the caller adds 10. It also asserts procedure/execution/call stacks are empty after both invocations.
 - Protocol reference: [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91), Runtime Semantics (execution continues until the procedure exits or Return is encountered).
 - Test commit: `2143a0bb64db1a89f1132a57c0750227cdaed18d`.
-- Validation is pending. Do not treat the test as passing until a runner executes it. The procedure EndLabel target and EndLabel/body-label uniqueness cases are covered in the follow-up entry below. Static validation that every GoSub reference resolves to exactly one definition remains an open coverage item.
+- Validation is pending. Do not treat the test as passing until a runner executes it. The procedure EndLabel target and EndLabel/body-label uniqueness cases are covered in the follow-up entry below. At the time of this entry, static validation of missing GoSub references remained open; it is implemented and covered in the subsequent entry.
 
 ---
 
