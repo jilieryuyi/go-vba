@@ -6,7 +6,8 @@
 - Existing `indexLabels` already rejects duplicate definitions across the procedure tree, so the combined static checks enforce exactly one definition for every label listed in On...GoSub.
 - Protocol reference: [MS-VBAL §5.4.2.16 On...GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6f44253f-d6ae-4de5-af01-0b1d9a67d24d). Its static semantics require exactly one matching statement-label definition for each label in the list.
 - Commits: implementation `16152cb8f8fcb6d6643601809e8f992df259340d`; regression tests `c50d226685b95adfd65070a59ebe6bc4153d509e`.
-- CI status will be recorded after the run associated with the test commit is inspected. No test pass is claimed before an actual runner executes the test steps.
+- Latest Actions run for the On...GoSub regression tests: Run #23559 (`50067435655`) failed before runner execution; both Go 1.23 jobs report `steps: null`. No Go test assertions have run.
+- Validation remains pending; no test pass is claimed.
 
 ---
 
