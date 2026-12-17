@@ -1104,7 +1104,7 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 		return nil
 	}
 	target := p.peek()
-	if target.Kind == token.Minus && p.peekN(1).Kind == token.IntegerLiteral && p.peekN(1).Lexeme == "1" {
+	if target.Kind == token.Minus && p.peekN(1).Kind == token.IntegerLiteral && isOneLineNumber(p.peekN(1).Lexeme) {
 		p.advance()
 		end := p.advance()
 		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end.Span.End}}, Mode: ast.OnErrorReset}
@@ -1658,4 +1658,12 @@ func (p *Parser) parseErrorStatement() ast.Statement {
 func isZeroLineNumber(lexeme string) bool {
 	value, err := strconv.ParseInt(lexeme, 10, 64)
 	return err == nil && value == 0
+}
+
+
+// isOneLineNumber accepts decimal spellings whose numeric value is one;
+// leading zeroes do not change the On Error GoTo -1 reset operand.
+func isOneLineNumber(lexeme string) bool {
+	value, err := strconv.ParseInt(lexeme, 10, 64)
+	return err == nil && value == 1
 }
