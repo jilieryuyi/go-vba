@@ -98,3 +98,12 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Removed unsupported assumptions that an enum type name or event declaration name alone conflicts with a Property name.
 - Added enum-member and non-conflicting event regression cases to the existing property-signature test file.
 - Validation remains pending; GitHub Actions currently returns failed jobs without step logs.
+
+
+## 2026-12-17 — Correct Property parameter-list equivalence and ParamArray support
+
+- Aligned Property accessor signature comparison with MS-VBAL §5.3.1.7: corresponding Optional index parameters may differ in default-value presence and value; their names, types, parameter mechanisms, and parameter-list shape must still match.
+- Implemented the grammar distinction in §5.3.1.5 / §5.3.1.7: a Property Get ParamArray is the final parameter; for Property Let/Set it is the final index-list element immediately before the required value parameter.
+- Removed the blanket parser/semantic rejection of Property ParamArray. A ParamArray in the Let/Set value-parameter position remains invalid.
+- Added tests to the existing parser procedures tests and semantic parameter/property signature tests; no new test files.
+- CI validation pending; do not interpret test additions as executed tests.
