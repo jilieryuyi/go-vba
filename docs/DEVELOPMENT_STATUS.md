@@ -22425,3 +22425,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commits: `69880df41fdbf7fea05b3f22a3267c485eab84e8` (Resume regression), `bea358adc8a1e1a919dabed030bdff59c2724e3e` (Resume Next regression).
 - Validation: tests have not been executed locally and no Actions run has been confirmed. Expected results are assertions in the committed tests, not claimed passing results.
 - Remaining work: equivalent While entry-phase recovery coverage, Do postcondition recovery, and GoSub / Return restoration across nested stateful loops and With.
+
+
+## 2026-12-17 — Exercise Resume recovery after GoTo into While
+
+- Added `TestOnErrorResumePreservesGoToWhileLoopEntryPhase` and `TestOnErrorResumeNextPreservesGoToWhileLoopEntryPhase` to the existing `internal/interpreter/on_error_test.go`.
+- Both tests enter a While body by GoTo while its original precondition is false, then trigger a body fault. They distinguish retrying the failing statement with Resume from skipping it with Resume Next, and verify the later loop-condition check and outer For error-92 recovery.
+- Tests remain grouped in the existing On Error test file; no additional test file was introduced.
+- Commit: `75f3c2e9bba8f4572a17748287b01f0a5ba1de87`.
+- Validation: no local Go test execution or confirmed Actions run is available; test outcomes remain unverified.
+- Next: test Resume semantics when the Do postcondition itself faults after label entry, then audit GoSub / Return preservation of loop-entry phase state.
