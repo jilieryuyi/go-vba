@@ -111,7 +111,7 @@ func (f *executionFrame) indexLabels() error {
 	return nil
 }
 
- 
+
 // validateGoSubTargets enforces the MS-VBAL static requirement that every
 // GoSub statement in a procedure has exactly one matching label definition.
 // indexLabels has already rejected duplicate definitions across the complete
