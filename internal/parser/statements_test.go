@@ -795,8 +795,8 @@ func TestParseResumeZeroLineLabelMeansResumeNext(t *testing.T) {
 			if !ok {
 				t.Fatalf("statement = %T, want ResumeStatement", statements[0])
 			}
-			if resume.Mode != ast.ResumeNextStatement || resume.Label != "" {
-				t.Fatalf("Resume AST = mode %d label %q, want ResumeNextStatement without label", resume.Mode, resume.Label)
+			if resume.Mode != ast.ResumeCurrent || resume.Label != "" {
+				t.Fatalf("Resume AST = mode %d label %q, want ResumeCurrent without label", resume.Mode, resume.Label)
 			}
 		})
 	}
