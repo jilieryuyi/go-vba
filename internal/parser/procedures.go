@@ -87,8 +87,18 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"end": true})
+	// MS-VBAL permits an optional end-label immediately before End Sub,
+	// End Function, or End Property. It is part of the declaration, not
+	// an ordinary executable statement in the procedure body.
+	if len(body) > 0 {
+		if label, ok := body[len(body)-1].(*ast.LabelStatement); ok && label != nil &&
+			label.GetSpan().End.Line == p.peek().Span.Start.Line {
+			proc.EndLabel = label
+			body = body[:len(body)-1]
+		}
+	}
 	proc.Body = body
-	p.validateProcedureErrorLabels(proc.Body)
+	p.validateProcedureErrorLabels(proc.Body, proc.EndLabel)
 	if !p.matchKeyword("end") {
 		p.errorAt(p.peek(), diagPAR203, "expected End followed by procedure kind")
 	} else {
@@ -334,7 +344,7 @@ func isPotentialConstantExpression(expression ast.Expression) bool {
 // validateProcedureErrorLabels applies the procedure-wide static label rules
 // required by MS-VBAL to On Error and Resume label operands. Labels nested in
 // lexically contained statement blocks remain in the containing procedure scope.
-func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
+func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement, endLabel *ast.LabelStatement) {
 	labels := make(map[string]ast.Statement)
 	walkProcedureStatements(statements, func(statement ast.Statement) {
 		label, ok := statement.(*ast.LabelStatement)
@@ -360,6 +370,19 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 		}
 		labels[key] = statement
 	})
+	if endLabel != nil {
+		key, valid := procedureLabelKey(endLabel.Name)
+		if valid {
+			if _, exists := labels[key]; exists {
+				p.errorAt(token.Token{Lexeme: endLabel.Name, Span: endLabel.GetSpan()}, diagPAR250,
+					"procedure end label must be distinct from every label in the procedure body")
+			} else {
+				// The optional end-label is a valid target for GoTo, GoSub,
+				// Resume, and computed On... branch statements.
+				labels[key] = endLabel
+			}
+		}
+	}
 
 	walkProcedureStatements(statements, func(statement ast.Statement) {
 		var name string
