@@ -664,7 +664,7 @@ func TestProcedureEndLabelSharesOnlyItsOwnProcedureLabelNamespace(t *testing.T) 
 
 	first := &ast.ProcedureDeclaration{
 		Kind: ast.SubProcedure, Name: "FirstProcedure",
-		Body: parseStatementsForContext("GoTo SharedEnd\nSharedEnd:\nfirstReached = 1"),
+		Body: parseStatementsForContext("GoTo SharedEnd\nfirstReached = 1"),
 		EndLabel: &ast.LabelStatement{Name: "SharedEnd"},
 	}
 	second := &ast.ProcedureDeclaration{
