@@ -4,7 +4,7 @@
 - [x] Correct interpreter execution to reject negative HRESULTs and values above 65,535 with VBA error 5, accept zero, and route valid numbers through the existing `Err.Raise` implementation so omitted Source/Description/HelpFile/HelpContext metadata and last-raised state are consistent.
 - [x] Add boundary, HRESULT rejection, built-in description, application-defined fallback, and prior Err metadata reuse regressions to the existing `on_error_test.go` module test file; no new test file created.
 - [ ] Execute focused Error statement and interpreter tests, full Go suite, race, vet, formatting, and Windows Automation on functioning runners.
-- Evidence: implementation `6381e569b7e6fc4a38103328ce08a7e3bbd414b9`; tests `6c8a988b93629ea315f031b438706ad5d88fb957`. Normative reference: [MS-VBAL §5.4.4.3 Error Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=97), which explicitly states 0..65,535 and Err.Raise-equivalent semantics. No Go test execution is claimed.
+- Evidence: implementation `6381e569b7e6fc4a38103328ce08a7e3bbd414b9`; tests `6c8a988b93629ea315f031b438706ad5d88fb957`. Normative reference: [MS-VBAL §5.4.4.3 Error Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=97), which explicitly states 0..65,535 and Err.Raise-equivalent semantics. Push Actions Run #23338 (`49994964838`) again returned failed Linux and Windows jobs with `steps: null` and no logs; no Go test execution is claimed.
 
 ## 2026-12-17 — VBA Error function protocol coverage
 
