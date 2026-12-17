@@ -1641,3 +1641,54 @@ func TestCallerErrorHandlerResumeNextPreservesGoSubAfterCalleeReturnError(t *tes
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Disabling the active error mode inside a GoSub target affects the current
+// procedure activation. A later failure must escape instead of being silently
+// skipped, and the abandoned GoSub return address must be discarded.
+func TestOnErrorGoToZeroInsideGoSubDisablesResumeNextAndUnwindsFrame(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"beforeError": true, "afterError": true, "afterGoSub": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n"+
+			"GoSub Worker\n"+
+			"afterGoSub = 1\n"+
+			"GoTo Finished\n"+
+			"Worker:\n"+
+			"beforeError = 1\n"+
+			"On Error GoTo 0\n"+
+			"Err.Raise 744, \"gosub.disable.error\", \"handler disabled in GoSub\"\n"+
+			"afterError = 1\n"+
+			"Return\n"+
+			"Finished:\n"+
+			"afterGoSub = 2",
+	)
+	err := ctx.Execute(program)
+	if err == nil {
+		t.Fatal("error after On Error GoTo 0 inside GoSub was swallowed")
+	}
+	for name, want := range map[string]int64{"beforeError": 1, "afterError": 0, "afterGoSub": 0} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.handlerActive ||
+		ctx.resumeState.resumeNext || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub state leaked after unhandled failure: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
