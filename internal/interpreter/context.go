@@ -6517,16 +6517,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// without running their initializers, as a branch into the body
 				// must not manufacture initialized loop state.
 				if statefulTarget, found := findStatefulBranchTarget(frame.statements, goSub.label); found {
-					switch statefulTarget.owner.(type) {
-					case *ast.ForStatement, *ast.ForEachStatement, *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
-						if tail, found := statefulLoopBodyTailAtLabel(
-							[]ast.Statement{statefulTarget.owner}, statementLabelKey(goSub.label),
-						); found && len(tail) > 0 {
-							nestedTargetIndex = statefulTarget.ownerIndex
-							nestedTargetTail = append(tail, cloneStatementSlice(frame.statements[nestedTargetIndex+1:])...)
-							nestedTargetFound = true
-							ok = true
-						}
+					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label); found {
+						nestedTargetIndex = statefulTarget.ownerIndex
+						nestedTargetTail = append(tail, cloneStatementSlice(frame.statements[nestedTargetIndex+1:])...)
+						nestedTargetFound = true
+						ok = true
 					}
 				}
 			}
@@ -6541,16 +6536,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					target, ok, scope = procedureIndex, true, c.procedureGoSubScope
 					nestedTargetTail, nestedTargetIndex, nestedTargetFound = procedureTail, procedureIndex, true
 				} else if statefulTarget, found := findStatefulBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
-					switch statefulTarget.owner.(type) {
-					case *ast.ForStatement, *ast.ForEachStatement, *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
-						if tail, found := statefulLoopBodyTailAtLabel(
-							[]ast.Statement{statefulTarget.owner}, statementLabelKey(goSub.label),
-						); found && len(tail) > 0 {
-							target, ok, scope = statefulTarget.ownerIndex, true, c.procedureGoSubScope
-							nestedTargetIndex = statefulTarget.ownerIndex
-							nestedTargetTail = append(tail, cloneStatementSlice(c.procedureGoSubScope.statements[nestedTargetIndex+1:])...)
-							nestedTargetFound = true
-						}
+					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label); found {
+						target, ok, scope = statefulTarget.ownerIndex, true, c.procedureGoSubScope
+						nestedTargetIndex = statefulTarget.ownerIndex
+						nestedTargetTail = append(tail, cloneStatementSlice(c.procedureGoSubScope.statements[nestedTargetIndex+1:])...)
+						nestedTargetFound = true
 					}
 				}
 			}
