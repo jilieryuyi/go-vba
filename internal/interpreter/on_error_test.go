@@ -4330,8 +4330,9 @@ func TestReturnWithoutGoSubInsideHandlerPropagatesToCaller(t *testing.T) {
 }
 
 
-// TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn verifies that an ordinary statement label at the end of a procedure body
-// falls through to procedure completion when reached by GoSub. It must not
+// TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn verifies that
+// an ordinary statement label at the end of a procedure body falls through to
+// procedure completion when reached by GoSub. It must not
 // resume the statement following GoSub merely because the target has no Return.
 func TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
