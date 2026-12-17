@@ -6438,6 +6438,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		if errors.As(err, &goSub) {
 			target, ok := frame.labels[statementLabelKey(goSub.label)]
 			scope := frame
+			var nestedTarget ast.Statement
+			var nestedTargetIndex int
+			if !ok {
+				nestedTargetIndex, nestedTarget, ok = nestedBranchTarget(frame.statements, goSub.label)
+			}
 			if !ok && c.procedureGoSubScope != nil && c.procedureGoSubScope != frame {
 				// VBA GoSub labels belong to the procedure's statement stream,
 				// not to the loop or conditional body that issues the call. Run
@@ -6445,6 +6450,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// body's own position so Return lands inside the body.
 				if procedureTarget, found := c.procedureGoSubScope.labels[statementLabelKey(goSub.label)]; found {
 					target, ok, scope = procedureTarget, true, c.procedureGoSubScope
+				} else if procedureIndex, procedureStatement, found := nestedBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
+					target, ok, scope = procedureIndex, true, c.procedureGoSubScope
+					nestedTarget, nestedTargetIndex = procedureStatement, procedureIndex
 				}
 			}
 			if !ok {
@@ -6464,7 +6472,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.labels = cloneStatementLabels(scope.labels)
 				frame.swappedScope = true
 			}
-			frame.pc = target
+			if nestedTarget != nil {
+				frame.statements[nestedTargetIndex] = nestedTarget
+				frame.labels = make(map[string]int)
+				frame.pc = nestedTargetIndex
+			} else {
+				frame.pc = target
+			}
 			continue
 		}
 		var returnFromGoSub *returnSignal
@@ -6483,14 +6497,20 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		var jump *jumpSignal
 		if errors.As(err, &jump) {
 			target, ok := frame.labels[statementLabelKey(jump.label)]
-			if !ok {
-				if c.executeDepth > 1 {
-					return err
-				}
-				return fmt.Errorf("label not found: %s", jump.label)
+			if ok {
+				frame.pc = target
+				continue
 			}
-			frame.pc = target
-			continue
+			if nestedIndex, nestedStatement, found := nestedBranchTarget(frame.statements, jump.label); found {
+				frame.statements[nestedIndex] = nestedStatement
+				frame.labels = make(map[string]int)
+				frame.pc = nestedIndex
+				continue
+			}
+			if c.executeDepth > 1 {
+				return err
+			}
+			return fmt.Errorf("label not found: %s", jump.label)
 		}
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
