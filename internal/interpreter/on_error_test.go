@@ -3197,3 +3197,74 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 	}
 }
 
+
+
+func TestErrorStatementUsesErrRaiseNumberSemantics(t *testing.T) {
+	tests := []struct {
+		name        string
+		source      string
+		wantNumber  int
+		wantDesc    string
+	}{
+		{name: "zero is a valid error number", source: "Error 0", wantNumber: 0, wantDesc: ""},
+		{name: "built-in error", source: "Error 5", wantNumber: 5, wantDesc: "Invalid procedure call or argument"},
+		{name: "first user error", source: "Error 513", wantNumber: 513, wantDesc: "Application-defined or object-defined error"},
+		{name: "maximum error number", source: "Error 65535", wantNumber: 65535, wantDesc: "Application-defined or object-defined error"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(tc.source))
+			var raised *runtime.RuntimeError
+			if !errors.As(err, &raised) {
+				t.Fatalf("execute %q error = %v, want RuntimeError", tc.source, err)
+			}
+			if raised.Number != tc.wantNumber || raised.Description != tc.wantDesc {
+				t.Fatalf("raised error = (%d, %q), want (%d, %q)", raised.Number, raised.Description, tc.wantNumber, tc.wantDesc)
+			}
+			if ctx.errState.number != int32(tc.wantNumber) || ctx.errState.description != tc.wantDesc {
+				t.Fatalf("Err state = (%d, %q), want (%d, %q)", ctx.errState.number, ctx.errState.description, tc.wantNumber, tc.wantDesc)
+			}
+		})
+	}
+}
+
+func TestErrorStatementRejectsNumbersOutsideProtocolRange(t *testing.T) {
+	for _, source := range []string{"Error -1", "Error 65536", "Error vbObjectError + 513"} {
+		t.Run(source, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(source))
+			var raised *runtime.RuntimeError
+			if !errors.As(err, &raised) {
+				t.Fatalf("execute %q error = %v, want RuntimeError", source, err)
+			}
+			if raised.Number != 5 || raised.Description != "Invalid procedure call or argument" {
+				t.Fatalf("invalid Error number produced (%d, %q), want VBA error 5", raised.Number, raised.Description)
+			}
+		})
+	}
+}
+
+func TestErrorStatementReusesErrRaiseOptionalMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.errState.source = "Existing.Component"
+	ctx.errState.description = "existing description"
+	ctx.errState.helpFile = "existing-help.chm"
+	ctx.errState.helpContext = 314
+
+	err := ctx.Execute(parseStatementsForContext("Error 700"))
+	var raised *runtime.RuntimeError
+	if !errors.As(err, &raised) {
+		t.Fatalf("execute Error 700 = %v, want RuntimeError", err)
+	}
+	if raised.Number != 700 || raised.Description != "existing description" ||
+		raised.Source != "Existing.Component" || raised.HelpFile != "existing-help.chm" ||
+		raised.HelpContext != 314 {
+		t.Fatalf("Error statement did not reuse Err.Raise metadata: %#v", raised)
+	}
+	if ctx.errState.number != 700 || ctx.errState.description != "existing description" ||
+		ctx.errState.source != "Existing.Component" || ctx.errState.helpFile != "existing-help.chm" ||
+		ctx.errState.helpContext != 314 {
+		t.Fatalf("Err state after Error statement = %#v", ctx.errState)
+	}
+}
