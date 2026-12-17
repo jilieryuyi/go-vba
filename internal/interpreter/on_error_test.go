@@ -4685,3 +4685,54 @@ func TestResumeCurrentAndNextDoNotRequireLabels(t *testing.T) {
 		}
 	}
 }
+
+
+// TestGoSubReturnAddressSurvivesProcedureCallWithNestedGoSub verifies that a
+// GoSub suspended in the caller remains intact while a called procedure runs
+// its own GoSub/Return sequence.
+func TestGoSubReturnAddressSurvivesProcedureCallWithNestedGoSub(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "GoSubAcrossProcedureCall", Declarations: []ast.Declaration{
+		procedure("WorkerWithNestedGoSub", ast.SubProcedure, nil, nil,
+			"GoSub InnerWorker\n"+
+				"result = result + 1\n"+
+				"Exit Sub\n"+
+				"InnerWorker:\n"+
+				"result = result + 10\n"+
+				"Return"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	program := parseStatementsForContext(
+		"GoSub OuterWorker\n"+
+		"result = result + 100\n"+
+		"GoTo Done\n"+
+		"OuterWorker:\n"+
+		"WorkerWithNestedGoSub()\n"+
+		"result = result + 2\n"+
+		"Return\n"+
+		"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute caller GoSub across procedure-local GoSub: %v", err)
+	}
+	value, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 113 {
+		t.Fatalf("result = %v, %v; want 113 (procedure inner 10 + procedure tail 1 + caller GoSub tail 2 + caller continuation 100)", value, valueErr)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("GoSub return frames leaked: %d", len(ctx.resumeState.goSubFrames))
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
