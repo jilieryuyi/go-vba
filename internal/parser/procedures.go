@@ -341,6 +341,14 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 		if !ok || label == nil {
 			return
 		}
+		if label.NumericLine {
+			number, err := strconv.ParseInt(label.Name, 10, 64)
+			if err != nil || number < 0 || number > 2147483647 {
+				p.errorAt(token.Token{Lexeme: label.Name, Span: label.GetSpan()}, diagPAR252,
+					"numeric statement label must be between 0 and 2147483647")
+				return
+			}
+		}
 		key, valid := procedureLabelKey(label.Name)
 		if !valid {
 			return
