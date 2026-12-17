@@ -231,12 +231,11 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if !descriptionProvided && description == "" {
 			// If no previous Err.Description is available, use the same
 			// intrinsic message as Error(number), or the custom-error fallback.
-			switch {
-			case number == 0:
+			if number == 0 {
 				description = ""
-			case definition, ok := runtime.ErrorDefinitionFor(int(number)); ok:
+			} else if definition, ok := runtime.ErrorDefinitionFor(int(number)); ok {
 				description = definition.Description
-			default:
+			} else {
 				description = "Application-defined or object-defined error"
 			}
 		}
