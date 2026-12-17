@@ -468,7 +468,7 @@ func TestDiagnosePropertySignaturesMatchesParamArrayIndexAcrossAccessors(t *test
 // required value parameter is excluded from that comparison, and optional
 // index defaults may differ between the accessors under MS-VBAL 5.3.1.7.
 func TestDiagnosePropertySignaturesComparesLetAndSetIndexContracts(t *testing.T) {
-	param := func(passing ast.ParameterPassing, defaultValue string) *ast.Parameter {
+	param := func(passing ast.PassingMode, defaultValue string) *ast.Parameter {
 		return &ast.Parameter{
 			Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
 			Passing: passing, Optional: true, Default: propertyLiteral(defaultValue),
