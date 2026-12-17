@@ -1,3 +1,14 @@
+## 2026-12-17 — MS-VBAL procedure EndLabel branch-form coverage
+
+- Extended the existing `internal/interpreter/on_error_test.go` with table-driven `TestProcedureEndLabelCompletesProcedureForEveryBranchForm`.
+- Covers direct `GoTo`, `On...GoTo`, and `GoSub` targeting the containing procedure's optional `EndLabel`; each must complete that procedure immediately, skip its post-transfer body statement, and resume the caller.
+- Asserts procedure call/execution frames are balanced after each transfer. No runtime implementation change was made because this iteration targets a missing conformance regression, not a demonstrated runtime defect.
+- Test commit: `0ca07ac8fa400b4a8fcd843421d14043dfc57b0a` (initial test commit: `ce4ed155373779619c089ae8d15bfa5dfdc7fefb`).
+- Validation pending: no workflow run was returned for the corrected commit and no local Go test execution was performed. Do not claim this test as passing.
+- Protocol references: MS-VBAL §§5.4.2.12–5.4.2.14 (GoTo, On...GoTo, GoSub procedure EndLabel behavior).
+
+---
+
 ## 2026-12-17 — Resume Label into reverse mixed For / For Each nesting
 
 - Added `TestResumeLabelIntoInnerForEachInsideForRaisesError92` to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file.
