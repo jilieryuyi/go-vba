@@ -7,6 +7,7 @@
 - [ ] Complete MS-VBAL Integer Let-coercion for all supported data-value kinds (the current dispatch accepts numeric Variants exposed by `Float64`; Boolean, String, Date, and Decimal coercion need conformance coverage).
 - [ ] Verify computed branches that target nested labels with the same procedure-level transfer semantics as ordinary GoTo/GoSub.
 - [ ] Run focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
+- Push Actions Run #23371 (`49997305576`) for computed On branch execution again reports both Go 1.23 jobs failed with `steps: null` and no job log URLs; no test execution result is available.
 
 Normative basis: MS-VBAL §5.4.2.13 and §5.4.2.16 (computed On...GoTo/GoSub). The specification defines Integer Let-coercion, 1-based destination selection, fall-through for zero/out-of-list indexes, and runtime error 5 for negative or greater-than-255 values.
 
