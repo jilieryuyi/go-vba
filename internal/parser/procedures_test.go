@@ -506,3 +506,30 @@ func TestParamArrayRejectsOptionalModifier(t *testing.T) {
 		}
 	}
 }
+
+
+func TestPropertySetterParamArrayOccupiesFinalIndexSlot(t *testing.T) {
+	valid := parseProcedure(t, "Property Let Item(ParamArray indexes() As Variant, value As Long)\nEnd Property")
+	if len(valid.Parameters) != 2 || !valid.Parameters[0].ParamArray || valid.Parameters[1].ParamArray {
+		t.Fatalf("Property Let parameters = %#v, want ParamArray index followed by value", valid.Parameters)
+	}
+	for _, source := range []string{
+		"Property Let Item(ParamArray value() As Variant)\nEnd Property",
+		"Property Set Item(ParamArray value() As Variant)\nEnd Property",
+	} {
+		tokens, lexDiagnostics := lexer.New(source).Scan()
+		if len(lexDiagnostics) != 0 {
+			t.Fatalf("%q: lexer diagnostics: %+v", source, lexDiagnostics)
+		}
+		_, diagnostics := New(tokens).ParseProcedureDeclaration()
+		found := false
+		for _, diagnostic := range diagnostics {
+			if diagnostic.Code == diagPAR211 {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("%q: diagnostics = %+v, want %s", source, diagnostics, diagPAR211)
+		}
+	}
+}
