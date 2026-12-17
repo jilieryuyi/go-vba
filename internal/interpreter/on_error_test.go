@@ -3510,8 +3510,8 @@ func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
 				"    target = 7\n" +
 				"  End Select\n" +
 				"  tail = 8\n" +
-			"End If\n" +
-			"result = 42",
+				"End If\n" +
+				"result = 42",
 			wantTarget: 7, wantResult: 42, wantTail: 8,
 		},
 		{
