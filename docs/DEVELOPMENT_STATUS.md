@@ -22541,3 +22541,20 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Expected receiver value is 23 (handler adds 10 for each element, then the loop body adds 1 and 2); expected iteration count is 2.
 - Test commit: `d3c6329fab14f2e11f2afccca9715ec91934c657`.
 - Validation is pending. This is a targeted cross-feature regression test, not a claim of full GoSub/Return protocol coverage.
+
+## MS-VBAL coverage checkpoint — §5.4.2.14 GoSub / §5.4.2.15 Return
+
+Reference: Microsoft [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91) and [MS-VBAL PDF §5.4.2.15 Return Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=84).
+
+| Normative behavior | Implementation evidence | Test evidence | Status |
+| --- | --- | --- | --- |
+| GoSub target label is unique within the containing procedure, including nested lexical blocks | `internal/interpreter/execution_frame.go:indexLabels`, `nestedStatementBodies` | `internal/interpreter/execution_frame_test.go`: duplicate labels across nested blocks and numeric-label equivalence | Partial: duplicate definitions are rejected; static validation that every GoSub reference resolves to exactly one definition is not yet established |
+| GoSub transfers to the statement following its target label | `internal/interpreter/context.go:executeWithGoSubFrames`; nested target stream helpers in `execution_frame.go` | `TestComputedOnBranchTransfersIntoNestedStatementBlocks`, `TestComputedOnGoSubFromNestedBlockTargetsProcedureNestedLabel` | Covered for exercised top-level and nested-block cases |
+| Each procedure invocation owns an independent LIFO GoSub resumption list | `executionFrame.goSubReturnStack`; procedure-local execution frames in `context.go` | `TestNestedGoSubReturnRestoresEachReturnAddress`; new `TestGoSubReturnStackIsIsolatedAcrossProcedureInvocations` | Targeted coverage; broader procedure/handler/termination combinations remain |
+| Return with an empty current-procedure list raises error 3 | `context.go` Return dispatch returns `runtime.ErrReturnWithoutGoSub` | `TestReturnWithoutGoSubRaisesError3`; `TestReturnWithoutGoSubInsideHandlerPropagatesToCaller` | Covered for standalone and error-handler propagation cases |
+| GoSub target equals the enclosing procedure's end-label, so the procedure completes immediately | No verified implementation mapping yet | No dedicated regression test identified | Not yet verified |
+
+This is a deliberately narrow clause checkpoint, not a percentage estimate and not a declaration that §5.4.2.14–§5.4.2.15 are fully implemented. Keep follow-up tests in the existing interpreter module test files unless a distinct package boundary requires otherwise.
+
+- Added cross-invocation regression test commit: `6f22483e68241c53e7b5399807e29fd3bf41a5cb`.
+- Validation is pending; CI/log availability has been unreliable and no test pass is claimed.
