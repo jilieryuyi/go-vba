@@ -2420,3 +2420,51 @@ func TestGoSubReturnPreservesForEachEnumeratorAndWithReceiver(t *testing.T) {
 		t.Fatalf("executeDepth = %d after GoSub / Return, want 0", ctx.executeDepth)
 	}
 }
+
+func TestGoSubReturnStackIsIsolatedAcrossProcedureInvocations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"insideCallerSub": runtime.Long(0),
+		"afterCallerReturn": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "UnmatchedReturnCallee", Declarations: []ast.Declaration{
+		procedure("ReturnWithoutLocalGoSub", ast.SubProcedure, nil, nil, "Return"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"GoSub CallerSub\n" +
+			"afterCallerReturn = 1\n" +
+			"GoTo Done\n" +
+			"CallerSub:\n" +
+			"ReturnWithoutLocalGoSub()\n" +
+			"insideCallerSub = 2\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller should resume after callee's unmatched Return: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"insideCallerSub": 2,
+		"afterCallerReturn": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
