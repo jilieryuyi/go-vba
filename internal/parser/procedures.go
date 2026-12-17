@@ -80,13 +80,13 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 	proc := &ast.ProcedureDeclaration{Access: access, IsStatic: isStatic, Kind: kind, Name: name.Lexeme}
 	if p.peek().Kind == token.LeftParen {
 		proc.Parameters = p.parseParameterList()
+	}
 	if isPropertyAccessor(kind) {
 		for _, parameter := range proc.Parameters {
 			if parameter != nil && parameter.ParamArray {
 				p.parameterDiagnostic(parameter, diagPAR220, "ParamArray is not permitted in Property procedures")
 			}
 		}
-	}
 	}
 	if p.matchKeyword("as") {
 		proc.ReturnType = p.parseTypeReference()
