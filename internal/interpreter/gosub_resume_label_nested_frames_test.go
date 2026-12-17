@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -143,5 +144,54 @@ func TestResumeLabelTargetsNestedIfLabel(t *testing.T) {
 	}
 	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("procedure frame leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+	}
+}
+
+
+// Resume <label> entering a For Each body must use the same uninitialized-loop
+// boundary semantics as GoTo instead of flattening the loop body into the
+// procedure stream and silently bypassing error 92.
+func TestResumeLabelIntoForEachBodyRaisesErrorNinetyTwo(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("items", runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)})); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"item": runtime.Long(0), "visited": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "ResumeIntoForEachBody", Declarations: []ast.Declaration{
+		procedure("ResumeIntoForEachBody", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"Err.Raise 791, \"resume.foreach\", \"enter loop body\"\n"+
+				"GoTo Finished\n"+
+				"Failed:\n"+
+				"Resume Inside\n"+
+				"For Each item In items\n"+
+				"Inside:\n"+
+				"visited = visited + 1\n"+
+				"Next item\n"+
+				"Finished:\n"+
+				"completed = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.DeclareVariable("completed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("ResumeIntoForEachBody"))
+	if !errors.Is(err, ErrForLoopNotInitialized) {
+		t.Fatalf("Execute error = %v, want ErrForLoopNotInitialized", err)
+	}
+	value, readErr := ctx.Variables.Get("visited")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("visited = %v, %v; want 1 statement before implicit Next", value, valueErr)
 	}
 }
