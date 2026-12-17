@@ -1580,3 +1580,64 @@ func TestReturnWithoutGoSubResumesNextFromErrorHandler(t *testing.T) {
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
 }
+
+
+// An unhandled Return-without-GoSub error in a callee is handled by the
+// caller's active handler. Resume Next must continue inside the caller's
+// GoSub target, preserving its pending Return address.
+func TestCallerErrorHandlerResumeNextPreservesGoSubAfterCalleeReturnError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"afterCall": true, "afterGoSub": true, "afterReturn": true,
+		"handlerCount": true, "errNumber": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{Name: "CallerHandlesChildReturnError", Declarations: []ast.Declaration{
+		procedure("ChildReturn", ast.SubProcedure, nil, nil, "Return"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n"+
+			"GoSub LocalPart\n"+
+			"afterGoSub = 1\n"+
+			"GoTo Finished\n"+
+			"LocalPart:\n"+
+			"ChildReturn\n"+
+			"afterCall = 1\n"+
+			"Return\n"+
+			"Failed:\n"+
+			"handlerCount = handlerCount + 1\n"+
+			"errNumber = Err.Number\n"+
+			"Resume Next\n"+
+			"Finished:\n"+
+			"afterReturn = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller handler should resume within GoSub target: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"afterCall": 1, "afterGoSub": 1, "afterReturn": 1,
+		"handlerCount": 1, "errNumber": 3,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("caller handler/GoSub continuation leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
