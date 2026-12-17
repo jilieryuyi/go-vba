@@ -4430,3 +4430,39 @@ func TestProcedureEndLabelMustBeDistinctFromBodyLabels(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// TestGoSubTargetMustBeDefinedStatically verifies the MS-VBAL static
+// requirement even when the GoSub cannot be reached at runtime. The nested
+// case also ensures label references are checked across lexical statement
+// blocks rather than only in the top-level statement slice.
+func TestGoSubTargetMustBeDefinedStatically(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+	}{
+		{
+			name:   "unreachable top-level GoSub",
+			source: "GoTo Done\nGoSub Missing\nDone:",
+		},
+		{
+			name: "GoSub in nested If body",
+			source: "If True Then\n" +
+				"  GoSub Missing\n" +
+				"End If\n" +
+				"Done:",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(test.source))
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "gosub label not found: missing") {
+				t.Fatalf("Execute error = %v; want static missing-GoSub-label error", err)
+			}
+			if ctx.executeDepth != 0 {
+				t.Fatalf("executeDepth = %d after static validation failure; want 0", ctx.executeDepth)
+			}
+		})
+	}
+}
