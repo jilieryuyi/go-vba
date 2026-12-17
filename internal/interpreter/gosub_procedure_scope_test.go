@@ -649,3 +649,62 @@ func TestGoToAndOnGoToToProcedureEndLabelCompleteProcedure(t *testing.T) {
 		t.Fatalf("Execute depth = %d, want 0", ctx.executeDepth)
 	}
 }
+
+
+// An optional procedure end-label participates in the same procedure-local
+// label namespace as body labels, but identically named labels in separate
+// procedures remain independent.
+func TestProcedureEndLabelSharesOnlyItsOwnProcedureLabelNamespace(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"firstReached", "secondReached", "callerReached"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	first := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "FirstProcedure",
+		Body: parseStatementsForContext("GoTo SharedEnd\nSharedEnd:\nfirstReached = 1"),
+		EndLabel: &ast.LabelStatement{Name: "SharedEnd"},
+	}
+	second := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "SecondProcedure",
+		Body: parseStatementsForContext("GoTo SharedEnd\nsecondReached = 1"),
+		EndLabel: &ast.LabelStatement{Name: "SharedEnd"},
+	}
+	module := &ast.Module{Name: "EndLabelScope", Declarations: []ast.Declaration{first, second}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"FirstProcedure()\nSecondProcedure()\ncallerReached = 1",
+	)); err != nil {
+		t.Fatalf("same label names in separate procedures must not collide: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"firstReached": 0, "secondReached": 0, "callerReached": 1,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
+
+func TestProcedureEndLabelCannotDuplicateBodyLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "DuplicateEndLabel",
+		Body: parseStatementsForContext("BodyLabel:\nDim localValue As Long"),
+		EndLabel: &ast.LabelStatement{Name: "bodylabel"},
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "DuplicateEndLabelModule", Declarations: []ast.Declaration{procedure}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("DuplicateEndLabel()")); err == nil {
+		t.Fatal("procedure end-label must share the body's case-insensitive label namespace")
+	}
+}
