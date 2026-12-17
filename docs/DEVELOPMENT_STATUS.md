@@ -1,3 +1,17 @@
+## 2026-12-17 — MS-VBAL §5.4.2.12–§5.4.2.13 GoTo static target validation
+
+- Generalized the procedure-level static label pass to `validateProcedureLabelTargets` in `internal/interpreter/execution_frame.go`.
+- It now validates every direct `GoTo`, `GoSub`, `On...GoTo` destination, and `On...GoSub` destination against the containing procedure's complete lexical label namespace.
+- For computed On branches, every label in the destination list is checked, including unselected destinations. Nested and unreachable statements are included.
+- Existing `indexLabels` validation rejects duplicate labels across the procedure tree, so the two passes together enforce exactly one matching definition.
+- Added `TestProcedureBranchTargetsMustBeDefinedStatically` to the existing `internal/interpreter/on_error_test.go`, covering direct GoTo, unselected On...GoTo destinations, nested On...GoTo, and unreachable GoTo.
+- Protocol sources: [MS-VBAL §5.4.2.12 GoTo Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/9ce18dd2-6864-426e-aec3-fd30518024a8) and [MS-VBAL §5.4.2.13 On...GoTo Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=83). Both require exactly one matching label for each destination.
+- Commits: validator `fc9c4663a52978f42e6c446c537e27a77385c964`; procedure-frame integration `11559112729e6c7f9a609e4c1ed6743413977fda`; tests `ba2beba05e6a2a92d8be29213652b297ca59e0b3`.
+- Latest Actions run for these regression tests: Run #23564 (`50067840013`) failed before runner execution; both Go 1.23 jobs report `steps: null`. No Go test assertions have run.
+- Validation remains pending; no test pass is claimed.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.2.16 On...GoSub static label validation
 
 - Extended `validateGoSubTargets` in `internal/interpreter/execution_frame.go` to validate every label in `ast.OnBranchStatement` when `GoSub == true`. The check includes all destinations, not only the destination selected by the runtime index.
