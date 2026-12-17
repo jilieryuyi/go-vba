@@ -1093,9 +1093,8 @@ func (p *Parser) parseResumeStatement() ast.Statement {
 	} else if p.peek().Kind == token.Identifier || p.peek().Kind == token.IntegerLiteral {
 		target := p.advance()
 		if target.Kind == token.IntegerLiteral && isZeroLineNumber(target.Lexeme) {
-			// MS-VBAL §5.4.4.2 defines Resume with line-number label 0
-			// as continuing after the faulting statement, not jumping to a label.
-			mode = ast.ResumeNextStatement
+			// MS-VBAL §5.4.4.2: Resume 0 re-executes the faulting statement.
+			mode = ast.ResumeCurrent
 		} else {
 			mode = ast.ResumeLabel
 			label = target.Lexeme
