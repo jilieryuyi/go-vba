@@ -722,6 +722,54 @@ func TestParseNumericLineLabels(t *testing.T) {
 	}
 }
 
+func TestParseNumericLineLabelRange(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		line string
+		want int32
+	}{
+		{name: "zero", line: "0", want: 0},
+		{name: "maximum", line: "2147483647", want: 2147483647},
+		{name: "maximum with leading zeroes", line: "0002147483647", want: 2147483647},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(tc.line + ": Print 1").Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(diagnostics) != 0 {
+				t.Fatalf("parser diagnostics: %+v", diagnostics)
+			}
+			if len(statements) != 2 {
+				t.Fatalf("got %d statements, want label and statement", len(statements))
+			}
+			if got := statements[1].(ast.ErlLineNode).GetErlLine(); got != tc.want {
+				t.Fatalf("ErlLine = %d, want %d", got, tc.want)
+			}
+		})
+	}
+	for _, line := range []string{"2147483648", "4294967296", "999999999999999999999999999999"} {
+		t.Run("out of range "+line, func(t *testing.T) {
+			tokens, lexDiags := lexer.New(line + ": Print 1").Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			_, diagnostics := New(tokens).ParseStatements()
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR286 {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("parser diagnostics = %+v, want %s", diagnostics, diagPAR286)
+			}
+		})
+	}
+}
+
 func TestParseIdentifierLabelIsNotNumericLine(t *testing.T) {
 	statements := parseStatements(t, "retry:\nPrint \"again\"")
 	if len(statements) != 2 {
