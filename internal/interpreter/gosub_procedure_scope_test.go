@@ -1166,3 +1166,46 @@ func TestProcedureGoSubIntoDoWhileAndWithBodiesPreservesOwner(t *testing.T) {
 		})
 	}
 }
+
+// MS-VBAL §5.4.2.13 requires On...GoTo to Let-coerce its selector to
+// Integer before applying the 0..255 and destination-list rules. CInt uses
+// midpoint-to-even rounding, so both 1.5 and 2.5 select destination 2,
+// whereas 0.5 rounds to zero and 3.5 rounds to four (past this two-item list).
+func TestOnGoToSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		want       int64
+	}{
+		{name: "zero midpoint falls through", expression: "0.5", want: 3},
+		{name: "lower odd midpoint selects second", expression: "1.5", want: 2},
+		{name: "upper even midpoint selects second", expression: "2.5", want: 2},
+		{name: "past list midpoint falls through", expression: "3.5", want: 3},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("selected", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			program := parseStatementsForContext(
+				"On " + test.expression + " GoTo First, Second\n" +
+					"selected = 3\n" +
+					"GoTo Finished\n" +
+					"First:\nselected = 1\nGoTo Finished\n" +
+					"Second:\nselected = 2\n" +
+					"Finished:",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("execute On...GoTo with selector %s: %v", test.expression, err)
+			}
+			value, err := ctx.Variables.Get("selected")
+			if err != nil {
+				t.Fatalf("read selected: %v", err)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != test.want {
+				t.Fatalf("selected = %v, %v; want %d", value, valueErr, test.want)
+			}
+		})
+	}
+}
