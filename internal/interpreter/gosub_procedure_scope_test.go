@@ -1271,7 +1271,7 @@ func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
 		{name: "Integer conversion overflow", value: runtime.Long(32768), wantErr: 6},
 		{name: "Null selector", value: runtime.Null(), wantErr: 94},
 		{name: "Nothing selector", value: runtime.Nothing(), wantErr: 91},
-		{name: "Error selector preserves error number", value: runtime.ErrorValue(700), wantErr: 700},
+		{name: "Error selector raises type mismatch", value: runtime.ErrorValue(700), wantErr: 13},
 	}
 	for _, branch := range []struct {
 		name   string
