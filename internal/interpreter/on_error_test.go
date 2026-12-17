@@ -4412,6 +4412,53 @@ func TestGoSubToProcedureEndLabelCompletesProcedure(t *testing.T) {
 // TestProcedureEndLabelMustBeDistinctFromBodyLabels verifies the static
 // uniqueness rule for an optional procedure EndLabel and every label in its
 // procedure body. The duplicate is rejected before any body statement runs.
+// TestProcedureEndLabelCompletesProcedureForEveryBranchForm protects the
+// shared MS-VBAL rule: GoTo, On...GoTo, and GoSub targeting the enclosing
+// procedure's EndLabel complete the procedure immediately.
+func TestProcedureEndLabelCompletesProcedureForEveryBranchForm(t *testing.T) {
+	tests := []struct {
+		name   string
+		branch string
+	}{
+		{name: "GoTo", branch: "GoTo ProcedureEnd"},
+		{name: "On GoTo", branch: "On 1 GoTo ProcedureEnd"},
+		{name: "GoSub", branch: "GoSub ProcedureEnd"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			worker := procedure("WorkerEndLabel_"+strings.ReplaceAll(test.name, " ", "_"), ast.SubProcedure, nil, nil,
+				test.branch+"\\n"+
+					"result = result + 1")
+			worker.EndLabel = &ast.LabelStatement{Name: "ProcedureEnd"}
+			module := &ast.Module{Name: "EndLabelBranch_" + strings.ReplaceAll(test.name, " ", "_"), Declarations: []ast.Declaration{worker}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+
+			call := worker.Name + "()\\nresult = result + 10"
+			if err := ctx.Execute(parseStatementsForContext(call)); err != nil {
+				t.Fatalf("execute %s to procedure EndLabel: %v", test.name, err)
+			}
+			value, err := ctx.Resolve("result")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != 10 {
+				t.Fatalf("result = %v, %v; want 10 (procedure body must complete at EndLabel)", value, valueErr)
+			}
+			if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+					ctx.callDepth, ctx.executeDepth, ctx.callStack)
+			}
+		})
+	}
+}
+
 func TestProcedureEndLabelMustBeDistinctFromBodyLabels(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	worker := procedure("DuplicateEndLabel", ast.SubProcedure, nil, nil,
