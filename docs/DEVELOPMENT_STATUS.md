@@ -4,7 +4,7 @@
 - Added `TestOnErrorHandlerTargetMustBeDefinedStatically` to the existing `internal/interpreter/on_error_test.go`, covering missing, nested, and unreachable handler declarations.
 - Protocol reference: [MS-VBAL §5.4.4.1 On Error Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a) requires exactly one matching procedure label for an On Error handler label (with line-number zero as the specified exception, parsed here as the disable mode).
 - Commits: implementation `a6b23d8d70923eeb48704a5dc06d6d70010b1a8a`; tests `cbb0b71fa66efae71137020407ef0b78f3721a4e`.
-- At documentation time, no Actions run was returned for the test commit; test execution is unverified. No test pass is claimed.
+- Actions Run #23567 (`50067990441`) for the test commit completed as failure before runner execution; both jobs have `steps: null`. The subsequent documentation-commit run #23568 (`50068049597`) has the same runner-level failure. No Go test assertions have run and no test pass is claimed.
 
 ---
 
