@@ -346,9 +346,7 @@ func TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind(t *testing.T) {
 					&ast.LabelStatement{Name: "Target"},
 				}},
 			},
-			path: []ast.Statement{
-				nil, // filled with the owning For Each below
-			},
+			path: []ast.Statement{nil, nil},
 		},
 		{
 			name: "Select Case Block",
