@@ -944,6 +944,14 @@ func TestProcedureGoSubIntoForBodiesWithoutReturnRaisesError92(t *testing.T) {
 			name: "nested For / For Each",
 			loop: "For i = 1 To 2\nFor Each item In items\nWorker:\nworkerCount = workerCount + 1\nNext item\nNext i",
 		},
+		{
+			name: "nested For Each / For",
+			loop: "For Each item In items\nFor i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nNext i\nNext item",
+		},
+		{
+			name: "nested For Each / For Each",
+			loop: "For Each item In items\nFor Each innerItem In items\nWorker:\nworkerCount = workerCount + 1\nNext innerItem\nNext item",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
