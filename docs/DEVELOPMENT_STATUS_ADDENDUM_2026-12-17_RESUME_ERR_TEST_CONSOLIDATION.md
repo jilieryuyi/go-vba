@@ -89,3 +89,12 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Property signature analysis emits SEM033 for collisions with variables, constants, enums, UDTs, events, external declarations, or ordinary procedures.
 - Added consolidated tests for scope retention, the property diagnostic, and end-to-end project analysis. Existing scope/property/project-analysis test files reused.
 - CI validation pending.
+
+
+## 2026-12-17 — Align Property name conflicts with the language specification
+
+- Cross-checked the Property declaration static semantics in [MS-VBAL] §5.3.1.7 against Microsoft Learn's Property naming guidance.
+- Narrowed SEM033 to the specified conflicts: module variables, constants, enum member names, external procedures, functions/subroutines, and user-defined types.
+- Removed unsupported assumptions that an enum type name or event declaration name alone conflicts with a Property name.
+- Added enum-member and non-conflicting event regression cases to the existing property-signature test file.
+- Validation remains pending; GitHub Actions currently returns failed jobs without step logs.
