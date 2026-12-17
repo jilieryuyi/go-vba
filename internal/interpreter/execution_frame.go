@@ -333,6 +333,45 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 // procedure-level GoTo enters a stateful loop. Unlike the ordinary branch
 // helper, it keeps nested With statements intact so their receiver is
 // evaluated and pushed for the duration of the transferred body.
+
+// procedureGoSubStatefulTargetTail preserves the stateful owner of a
+// procedure-level GoSub target. For/For Each are special: entering their
+// bodies skips initialization, so reaching their implicit Next boundary
+// without executing Return must raise VBA error 92. Return transfers control
+// before the synthetic boundary statement and restores the suspended caller.
+func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string) ([]ast.Statement, bool) {
+	owner := target.owner
+	for index := len(target.path) - 1; index >= 0; index-- {
+		switch target.path[index].(type) {
+		case *ast.ForStatement, *ast.ForEachStatement:
+			owner = target.path[index]
+			index = -1
+		}
+	}
+	if owner == nil {
+		return nil, false
+	}
+	tail, found := statefulLoopBodyTailAtLabel([]ast.Statement{owner}, statementLabelKey(label))
+	if !found {
+		return nil, false
+	}
+	switch owner.(type) {
+	case *ast.ForStatement, *ast.ForEachStatement:
+		// Error 92 is the implicit Next failure when control enters a loop
+		// body without its initializer. Model the boundary as an ordinary
+		// Error statement so the active On Error handler observes it.
+		tail = append(tail, &ast.ErrorStatement{
+			Number: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "92"}},
+		})
+	case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+		// The shared tail helper rebuilds these owners with their normal
+		// condition/receiver lifetime; no synthetic loop-boundary error.
+	default:
+		return nil, false
+	}
+	return tail, true
+}
+
 func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.Statement, bool) {
 	for index, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil &&
