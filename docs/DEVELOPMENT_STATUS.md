@@ -22653,3 +22653,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `875cfa5473d3691d9e4038fc0bb53770c96f15b1`.
 - Validation: no workflow run was returned for this commit when queried. No local Go test execution is available here, so these regressions are committed but unverified; do not report a test pass.
 - Protocol scope: this covers two targeted branch-into-loop interactions. It does not establish complete GoTo/For/For Each clause coverage or a 100% MS-VBAL coverage percentage.
+
+- CI follow-up: Push Actions Run #23577 (`50069761958`) was created for the test commit and completed with failure in both Go 1.23 jobs. The job-step endpoint returned `steps: null`; downloading either job log returned `BlobNotFound`. The available evidence cannot distinguish runner/infra failure from a code/test failure. The tests remain unverified.
