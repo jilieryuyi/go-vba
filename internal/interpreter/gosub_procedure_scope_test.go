@@ -877,7 +877,6 @@ func TestProcedureGoSubIntoForBodiesPreservesUninitializedOwner(t *testing.T) {
 				"i": runtime.Long(0),
 				"items": runtime.Array([]runtime.Variant{runtime.Long(7), runtime.Long(9)}),
 				"item": runtime.Long(0),
-				"innerItem": runtime.Long(0),
 				"workerCount": runtime.Long(0),
 				"afterGoSub": runtime.Long(0),
 				"afterProcedure": runtime.Long(0),
@@ -961,6 +960,7 @@ func TestProcedureGoSubIntoForBodiesWithoutReturnRaisesError92(t *testing.T) {
 				"i": runtime.Long(0),
 				"items": runtime.Array([]runtime.Variant{runtime.Long(1)}),
 				"item": runtime.Long(0),
+				"innerItem": runtime.Long(0),
 				"workerCount": runtime.Long(0),
 			} {
 				if err := ctx.DeclareVariable(name, value); err != nil {
