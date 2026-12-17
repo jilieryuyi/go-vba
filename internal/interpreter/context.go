@@ -5928,8 +5928,13 @@ func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement,
 	if statement == nil {
 		return ErrUnsupportedStatement
 	}
+	// A GoTo that enters a label inside this loop bypasses the condition
+	// preceding the label exactly once. Later iterations use the ordinary
+	// precondition path.
+	skipInitialCondition := statement.SkipInitialCondition
+	statement.SkipInitialCondition = false
 	for {
-		if statement.PreCondition != nil {
+		if statement.PreCondition != nil && !skipInitialCondition {
 			matched, err := c.evaluateLoopCondition(statement.PreCondition)
 			if err != nil {
 				// A precondition fault occurs before this iteration's body.
@@ -5963,6 +5968,7 @@ func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement,
 				return nil
 			}
 		}
+		skipInitialCondition = false
 		// The iteration reports whether another pass is due. A pre-test loop
 		// always is (this loop re-checks the precondition); a post-test loop
 		// decides through the condition it evaluates after the body.
@@ -6068,8 +6074,15 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 	if statement == nil || statement.Condition == nil {
 		return ErrUnsupportedStatement
 	}
+	// A GoTo into the body bypasses the leading While condition once;
+	// subsequent iterations return to the normal pre-test phase.
+	skipInitialCondition := statement.SkipInitialCondition
+	statement.SkipInitialCondition = false
 	for {
-		matched, err := c.evaluateLoopCondition(statement.Condition)
+		if skipInitialCondition {
+			skipInitialCondition = false
+		} else {
+			matched, err := c.evaluateLoopCondition(statement.Condition)
 		if err != nil {
 			// The condition is evaluated before the body. Resume retries only
 			// this condition; Resume Next skips the While statement instead of
@@ -6095,8 +6108,9 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumeCondition(skipFault, cursor) })
 			return err
 		}
-		if !matched {
-			return nil
+			if !matched {
+				return nil
+			}
 		}
 		exited, err := c.executeWhileIterationWithGoSubCursor(statement, cursor)
 		if err != nil {
