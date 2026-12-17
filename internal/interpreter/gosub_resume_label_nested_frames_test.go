@@ -255,3 +255,83 @@ func TestResumeLabelIntoWithBodyRestoresReceiver(t *testing.T) {
 		t.Fatal("handler remained active after Resume into With")
 	}
 }
+
+
+// Resume into Do and While bodies must reconstruct the stateful owner just
+// like GoTo. The first body execution bypasses the initial condition, while
+// the next iteration evaluates it normally and exits without leaking frames.
+func TestResumeLabelIntoDoAndWhileBodiesPreservesLoopOwners(t *testing.T) {
+	tests := []struct {
+		name string
+		loop string
+	}{
+		{
+			name: "Do While",
+			loop: "Do While False\n" +
+				"Inside:\n" +
+				"  visited = visited + 1\n" +
+				"Loop\n",
+		},
+		{
+			name: "While",
+			loop: "While False\n" +
+				"Inside:\n" +
+				"  visited = visited + 1\n" +
+				"Wend\n",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "ResumeIntoStatefulLoop", Declarations: []ast.Declaration{
+				procedure("Run", ast.SubProcedure, nil, nil,
+					"On Error GoTo Failed\n"+
+						"Err.Raise 793, \"resume.loop\", \"enter loop body\"\n"+
+						"GoTo Finished\n"+
+						"Failed:\n"+
+						"Resume Inside\n"+
+						test.loop+
+						"afterLoop = afterLoop + 1\n"+
+						"Finished:\n"+
+						"completed = completed + 1"),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			for name, value := range map[string]runtime.Variant{
+				"visited": runtime.Long(0),
+				"afterLoop": runtime.Long(0),
+				"completed": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatalf("declare %s: %v", name, err)
+				}
+			}
+
+			if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
+				t.Fatalf("Resume into %s body: %v", test.name, err)
+			}
+			for name, want := range map[string]int64{
+				"visited": 1,
+				"afterLoop": 1,
+				"completed": 1,
+			} {
+				value, err := ctx.Resolve(name)
+				if err != nil {
+					t.Fatalf("resolve %s: %v", name, err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil {
+				t.Fatalf("Resume state leaked after entering %s: %+v", test.name, ctx.resumeState)
+			}
+			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("procedure frame leaked after %s: executeDepth=%d callStack=%d",
+					test.name, ctx.executeDepth, len(ctx.callStack))
+			}
+		})
+	}
+}
