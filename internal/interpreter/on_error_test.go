@@ -3487,3 +3487,77 @@ func TestComputedOnBranchBooleanCoercionUsesVBATrueValue(t *testing.T) {
 		t.Fatalf("Execute error = %v, want VBA error 5 after True coerces to -1", err)
 	}
 }
+
+
+func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
+	tests := []struct {
+		name       string
+		branch     string
+		body       string
+		wantTarget int64
+		wantResult int64
+	}{
+		{
+			name:   "GoTo nested If and Select",
+			branch: "On choice GoTo Inside",
+			body: "result = 1\n" +
+				"If False Then\n" +
+				"  Select Case 0\n" +
+				"  Case 1\n" +
+				"    result = 2\n" +
+				"    Inside:\n" +
+				"    target = 7\n" +
+				"  End Select\n" +
+			"End If\n" +
+			"result = 42",
+			wantTarget: 7, wantResult: 42,
+		},
+		{
+			name:   "GoSub nested Select and Return",
+			branch: "On choice GoSub Inside",
+			body: "result = 1\n" +
+				"If False Then\n" +
+				"  Select Case 0\n" +
+				"  Case 1\n" +
+				"    result = 2\n" +
+				"    Inside:\n" +
+				"    target = 9\n" +
+				"    Return\n" +
+				"    target = 99\n" +
+			"  End Select\n" +
+			"End If\n" +
+			"result = 43",
+			wantTarget: 9, wantResult: 43,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, initial := range map[string]runtime.Variant{
+				"choice": runtime.Long(1),
+				"target": runtime.Long(0),
+				"result": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, initial); err != nil {
+					t.Fatal(err)
+				}
+			}
+			program := parseStatementsForContext(test.branch + "\n" + test.body)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("computed branch: %v", err)
+			}
+			for name, want := range map[string]int64{
+				"target": test.wantTarget,
+				"result": test.wantResult,
+			} {
+				value, err := ctx.Variables.Get(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+		})
+	}
+}
