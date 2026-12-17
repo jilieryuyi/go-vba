@@ -335,3 +335,69 @@ func TestResumeLabelIntoDoAndWhileBodiesPreservesLoopOwners(t *testing.T) {
 		})
 	}
 }
+
+
+// A named Resume target nested in both Do and With must rebuild every
+// stateful owner on the path, not just the outermost one.
+func TestResumeLabelIntoNestedDoWithPreservesBothOwners(t *testing.T) {
+	target := &withTestObject{values: map[string]runtime.Variant{
+		"value": runtime.Long(4),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeIntoNestedDoWith", Declarations: []ast.Declaration{
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"Err.Raise 794, \"resume.nested.stateful\", \"enter nested body\"\n"+
+				"GoTo Finished\n"+
+				"Failed:\n"+
+				"Resume Inside\n"+
+				"Do While False\n"+
+				"  With target\n"+
+				"Inside:\n"+
+				"    .value = .value + 1\n"+
+				"  End With\n"+
+				"Loop\n"+
+				"afterLoop = afterLoop + 1\n"+
+				"Finished:\n"+
+				"completed = completed + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(target),
+		"afterLoop": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
+		t.Fatalf("Resume into nested Do/With body: %v", err)
+	}
+	if got, _ := target.values["value"].Int64(); got != 5 {
+		t.Errorf("With target value = %d, want 5", got)
+	}
+	for name, want := range map[string]int64{"afterLoop": 1, "completed": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked after nested Resume: values=%d cells=%d",
+			len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("Resume state leaked after nested transfer: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("procedure frame leaked: executeDepth=%d callStack=%d",
+			ctx.executeDepth, len(ctx.callStack))
+	}
+}
