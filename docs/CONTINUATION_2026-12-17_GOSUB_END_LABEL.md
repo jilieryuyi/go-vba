@@ -21,3 +21,11 @@
 - Asserts that only the current element is visited, the loop tail and later elements are skipped, the external label executes, and the host enumerator is closed exactly once.
 - The existing runtime path already propagates the jump and closes a host enumerator before leaving For Each; this change adds regression coverage without altering runtime behavior.
 - CI run `50073936831` failed before exposing any job steps; execution of Go tests remains unverified.
+
+## GoTo out of Do / While / With coverage
+
+- Added `TestGoToOutOfDoAndWhileLoops` to the existing `internal/interpreter/with_loop_control_test.go`.
+- Covers direct GoTo from Do While, computed On GoTo from While, and GoTo nested in If inside Do Until. Each case verifies that the loop tail is skipped, the external label runs, and execution state is restored.
+- Added `TestGoToOutOfWithRestoresReceiverStacks` in the same existing test file. It verifies that a branch leaving With skips the remaining With body and restores both receiver stacks before subsequent statements.
+- These are regression tests for existing signal-unwinding/deferred cleanup paths; no runtime behavior was changed in this pass.
+- CI execution remains pending/unverified; no claim of passing tests is made.
