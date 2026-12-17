@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -75,7 +76,7 @@ func (f *executionFrame) indexLabels() error {
 		if !ok || label == nil {
 			continue
 		}
-		key := strings.ToLower(label.Name)
+		key := statementLabelKey(label.Name)
 		if _, exists := f.labels[key]; exists {
 			return fmt.Errorf("duplicate label %q", label.Name)
 		}
@@ -107,4 +108,26 @@ func (s *resumeExecutionState) takeRecovery() resumeExecutionState {
 	s.withStack = nil
 	s.withCellStack = nil
 	return recovery
+}
+
+
+// statementLabelKey gives numeric labels value identity (so 10 and 010
+// resolve to the same statement) while VBA identifier labels remain
+// case-insensitive.
+func statementLabelKey(name string) string {
+	if name != "" {
+		numeric := true
+		for _, char := range name {
+			if char < '0' || char > '9' {
+				numeric = false
+				break
+			}
+		}
+		if numeric {
+			if value, err := strconv.ParseInt(name, 10, 64); err == nil {
+				return "#" + strconv.FormatInt(value, 10)
+			}
+		}
+	}
+	return strings.ToLower(name)
 }
