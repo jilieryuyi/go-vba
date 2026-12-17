@@ -341,36 +341,23 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 // without executing Return must raise VBA error 92. Return transfers control
 // before the synthetic boundary statement and restores the suspended caller.
 func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string) ([]ast.Statement, bool) {
-	owner := target.owner
-	for index := len(target.path) - 1; index >= 0; index-- {
-		switch target.path[index].(type) {
-		case *ast.ForStatement, *ast.ForEachStatement:
-			owner = target.path[index]
-			index = -1
-		}
-	}
-	if owner == nil {
+	if target.owner == nil {
 		return nil, false
 	}
-	tail, found := statefulLoopBodyTailAtLabel([]ast.Statement{owner}, statementLabelKey(label))
-	if !found {
-		return nil, false
+	// Keep the outermost stateful owner. The recursive tail builder inserts
+	// an error-92 boundary for every skipped For/For Each initializer, from
+	// the innermost loop outward, while preserving the statements between
+	// those boundaries. Selecting only the innermost For loses outer loop
+	// tails and their own uninitialized-iterator checks.
+	return statefulLoopBodyTailAtLabel([]ast.Statement{target.owner}, statementLabelKey(label))
+}
+
+// uninitializedForBoundary models the implicit Next failure after a GoSub
+// enters a For/For Each body without executing that loop's initializer.
+func uninitializedForBoundary() ast.Statement {
+	return &ast.ErrorStatement{
+		Number: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "92"}},
 	}
-	switch owner.(type) {
-	case *ast.ForStatement, *ast.ForEachStatement:
-		// Error 92 is the implicit Next failure when control enters a loop
-		// body without its initializer. Model the boundary as an ordinary
-		// Error statement so the active On Error handler observes it.
-		tail = append(tail, &ast.ErrorStatement{
-			Number: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "92"}},
-		})
-	case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
-		// The shared tail helper rebuilds these owners with their normal
-		// condition/receiver lifetime; no synthetic loop-boundary error.
-	default:
-		return nil, false
-	}
-	return tail, true
 }
 
 func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.Statement, bool) {
@@ -409,6 +396,7 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 				// initializer. Keep the target tail raw so Return can restore
 				// the suspended caller before the implicit Next boundary.
 				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					tail = append(tail, uninitializedForBoundary())
 					return append(tail, cloneStatementSlice(statements[index+1:])...), true
 				}
 			}
@@ -417,6 +405,7 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 				// As with numeric For, do not acquire an enumerator when a
 				// GoSub target is entered directly inside the loop body.
 				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					tail = append(tail, uninitializedForBoundary())
 					return append(tail, cloneStatementSlice(statements[index+1:])...), true
 				}
 			}
