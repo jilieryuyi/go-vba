@@ -118,6 +118,7 @@ type ProcedureDeclaration struct {
 	Parameters []*Parameter
 	ReturnType *TypeReference
 	Body       []Statement
+	EndLabel   *LabelStatement
 }
 
 func (*ProcedureDeclaration) declarationNode() {}
