@@ -1,8 +1,8 @@
 package parser
 
 import (
-	"strings"
 	"strconv"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -346,8 +346,7 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 		if !valid {
 			return
 		}
-		if previous, exists := labels[key]; exists {
-			_ = previous
+		if _, exists := labels[key]; exists {
 			p.errorAt(token.Token{Lexeme: label.Name, Span: label.GetSpan()}, diagPAR250,
 				"duplicate statement label in procedure")
 			return
