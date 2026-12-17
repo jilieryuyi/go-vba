@@ -22686,3 +22686,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commits: `f2e357ad8e46e93aed7c91fa6a55324433e3dd67` and `786634eb67c495cbafe772c29ab40ff7dd7d1f1c`.
 - Validation: GitHub Actions workflow lookups returned no run for either test commit. No local Go test execution was performed; these tests are committed but unverified.
 - No production change was made in this iteration: this is targeted regression coverage for the nested cleanup and recovery path. Passing tests are still needed before treating this behavior as validated.
+
+## 2026-12-17 — GoSub keeps Host For Each enumerator alive
+
+- Added `TestHostForEachGoSubOutsideLoopReturnsToLiveEnumerator` to the existing `internal/interpreter/foreach_exit_for_host_test.go`.
+- The test exercises GoSub to a procedure-level label from a Host-backed For Each body, Return to the suspended body, and completion of all remaining iterations. Its tracking enumerator rejects any subsequent `Next` after `Close`, so premature disposal before Return is observable.
+- The expected behavior is one enumerator acquisition, three successful loop-body visits and GoSub/Return pairs, one exhaustion probe, and exactly one final Close; no pending cleanup or continuation remains after normal completion.
+- Test commits: `981f926ed2ea5094f43d68a1f44f5a1ca8114452` (initial test) and `f33dce3fe82f997f1a22fa7989b8c6a4f07dbf79` (scope the post-Close guard to the intended tracking enumerator).
+- Validation: no GitHub Actions run was returned for these commits, and no local Go test execution was performed. This is committed regression coverage, not a passing test result.
+- No production change was made. GoSub is a subroutine transfer with a Return continuation, unlike GoTo; this test protects the distinction so the For Each enumerator remains live until the loop actually terminates.
