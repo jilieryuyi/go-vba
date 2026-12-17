@@ -38,11 +38,12 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			if optionalSeen {
 				add(parameter, "SEM018", "ParamArray cannot be combined with Optional parameters")
 			}
-			if i != len(parameters)-1 {
-				add(parameter, "SEM019", "ParamArray must be the final parameter")
+			lastParameterListIndex := len(parameters) - 1
+			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && isPropertyAccessor(procedure.Kind) && procedure.Kind != ast.PropertyGetProcedure {
+				lastParameterListIndex--
 			}
-			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && isPropertyAccessor(procedure.Kind) {
-				add(parameter, "SEM031", "ParamArray is not permitted in Property procedures")
+			if i != lastParameterListIndex {
+				add(parameter, "SEM019", "ParamArray must be the final element of the parameter list")
 			}
 			if parameter.Type == nil || (!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				add(parameter, "SEM020", "ParamArray parameter must have Variant element type")
