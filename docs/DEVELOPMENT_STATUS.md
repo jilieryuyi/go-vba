@@ -3,7 +3,7 @@
 - Fixed `statementLabelKey` in `internal/interpreter/execution_frame.go`: numeric labels are now normalized by removing leading zeroes as decimal strings, rather than parsing through signed 64-bit integers.
 - This preserves numeric identity for arbitrarily long digit-only labels and avoids treating equivalent oversized spellings as distinct labels after `ParseInt` overflow.
 - Extended the existing `TestExecutionFrameRejectsDuplicateNumericLabelAliases` in `internal/interpreter/execution_frame_test.go` with an alias pair beyond the signed 64-bit range.
-- Validation: no local Go test execution was performed. CI status for this new fix is pending; earlier workflow runs failed before runner assignment and must not be interpreted as test results.
+- Validation: workflow run #23664 failed before runner assignment: both jobs reported runner ID 0 and zero steps. No local Go test execution was performed, so the new regression test is not confirmed passing; this is an infrastructure failure, not a Go test failure.
 
 ---
 
