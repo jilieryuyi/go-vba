@@ -1,3 +1,13 @@
+## 2026-12-17 — GoSub return-address isolation across procedure calls
+
+- Added `TestGoSubReturnAddressSurvivesProcedureCallWithNestedGoSub` to the existing `internal/interpreter/on_error_test.go`; no new test file.
+- Exercises a caller-level GoSub whose target invokes a procedure; that procedure executes its own nested GoSub/Return before returning to the caller-level target.
+- Asserts both return continuations are honored in order, the caller continuation runs exactly once, and GoSub/call/execution frames are fully cleaned up.
+- Test commit: `70d4f83076e0a4b8a80a2771e28c2b49c22f3d45`.
+- Validation: not yet executed; do not treat this regression as passing until Go tests run.
+
+---
+
 ## 2026-12-17 — Numeric line-label parser recovery
 
 - Extended the existing `internal/parser/statements_test.go` with `TestParseOutOfRangeNumericLineLabelRecoversAtNextPhysicalLine`.
