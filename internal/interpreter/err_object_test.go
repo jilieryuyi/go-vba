@@ -797,6 +797,27 @@ func TestErrRaiseValidationFailureDoesNotMutateExistingState(t *testing.T) {
 			arguments: []runtime.Variant{runtime.LongLong(2147483648)},
 			wantErr:   runtime.ErrOverflow,
 		},
+		{
+			name:      "missing required number",
+			arguments: nil,
+			wantErr:   ErrUnsupportedArgument,
+		},
+		{
+			name:      "too many arguments",
+			arguments: []runtime.Variant{
+				runtime.Long(704), runtime.Missing(), runtime.Missing(),
+				runtime.Missing(), runtime.Missing(), runtime.Missing(),
+			},
+			wantErr: ErrUnsupportedArgument,
+		},
+		{
+			name:      "invalid help context conversion",
+			arguments: []runtime.Variant{
+				runtime.Long(705), runtime.Missing(), runtime.Missing(),
+				runtime.Missing(), runtime.String("not a number"),
+			},
+			wantErr: runtime.ErrTypeMismatch,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
