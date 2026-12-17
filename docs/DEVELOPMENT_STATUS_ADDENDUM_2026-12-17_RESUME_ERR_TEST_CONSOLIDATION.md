@@ -46,3 +46,12 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Added parser diagnostic `PAR219` when the ParamArray parameter itself carries the Optional modifier, regardless of modifier order.
 - Added regression coverage for both `Optional ParamArray values()` and `ParamArray Optional values()` in the existing `internal/parser/procedures_test.go`.
 - No new test file was created. CI validation is pending.
+
+
+## 2026-12-17 — Property Let/Set ParamArray index arguments
+
+- Microsoft VBA Property Let documentation specifies that ParamArray cannot be the final or only argument in the setter argument list, because the final argument is reserved for the assigned value. Property Set follows the same setter-value convention.
+- Corrected parser and semantic parameter-list validation: for Property Let/Set only, ParamArray may occupy the final index-argument slot immediately before the required value parameter. For Sub/Function/Get and other declarations it must remain the final parameter.
+- Added parser regression coverage for the valid index-ParamArray/value form and rejection when ParamArray is itself the only/final setter argument. Added a host-AST semantic acceptance test.
+- Kept all cases in the existing parser and semantic parameter test files; no new test files.
+- CI validation is pending.
