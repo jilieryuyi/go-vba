@@ -257,3 +257,25 @@ func TestFindStatefulBranchTargetDoesNotClaimOrdinaryConditionalBlocks(t *testin
 		t.Fatal("ordinary If blocks do not own loop/With runtime state")
 	}
 }
+
+
+func TestFindStatefulBranchTargetFindsLoopNestedInConditional(t *testing.T) {
+	label := &ast.LabelStatement{Name: "NestedLoopTarget"}
+	loop := &ast.ForEachStatement{Body: []ast.Statement{label}}
+	conditional := &ast.IfStatement{Branches: []*ast.IfBranch{
+		{Body: []ast.Statement{loop}},
+	}}
+	target, found := findStatefulBranchTarget([]ast.Statement{conditional}, "NestedLoopTarget")
+	if !found {
+		t.Fatal("expected label in a loop nested inside If to resolve")
+	}
+	if target.owner != loop || target.ownerIndex != 0 {
+		t.Fatalf("owner = %T at %d, want nested For Each at top-level index 0", target.owner, target.ownerIndex)
+	}
+	if len(target.path) != 2 || target.path[0] != conditional || target.path[1] != loop {
+		t.Fatalf("lexical path = %#v, want If -> For Each", target.path)
+	}
+	if target.labelIndex != 0 || len(target.body) != 1 || target.body[0] != label {
+		t.Fatalf("label location = index %d in %#v", target.labelIndex, target.body)
+	}
+}
