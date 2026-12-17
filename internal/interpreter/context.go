@@ -6705,6 +6705,25 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 							return ErrForLoopNotInitialized
 						}
 					}
+					// Do/While/With targets also need their owning construct
+					// rebuilt around the remaining body. Flattening a With body
+					// loses its receiver; flattening a Do body loses its
+					// condition/iteration continuation.
+					switch resumeStatefulTarget.owner.(type) {
+					case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+						if tail, ok := statefulLoopBodyTailAtLabel(
+							[]ast.Statement{frame.statements[resumeStatefulTarget.ownerIndex]},
+							statementLabelKey(resume.label),
+						); ok {
+							c.resumeState.handlerActive = false
+							cursor := &goSubFrameCursor{frames: cloneGoSubReturnFrames(savedGoSubFrames)}
+							if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
+								return err
+							}
+							frame.pc = resumeStatefulTarget.ownerIndex + 1
+							continue
+						}
+					}
 				}
 				if resumeNestedTargetFound {
 					frame.statements = spliceStatementTail(frame.statements, resumeLabelTarget, resumeNestedTargetTail)
