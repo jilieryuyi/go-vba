@@ -28,6 +28,9 @@ type exitForTrackingEnumerator struct {
 
 func (e *exitForTrackingEnumerator) Next() (runtime.Variant, bool, error) {
 	e.nextCalls++
+	if e.closed && e.failNextAfterClose {
+		return runtime.Empty(), false, errors.New("Next called after enumerator Close")
+	}
 	if e.index >= len(e.values) {
 		return runtime.Empty(), false, nil
 	}
@@ -153,11 +156,12 @@ type closeTrackingForEachCollection struct {
 	closeErr error
 	closeLabel string
 	closeOrder *[]string
+	failNextAfterClose bool
 }
 
 func (c *closeTrackingForEachCollection) VBAForEach() (runtime.Enumerator, error) {
 	c.providerCalls++
-	c.enumerator = &closeTrackingEnumerator{values: c.values, closeErr: c.closeErr, closeLabel: c.closeLabel, closeOrder: c.closeOrder}
+	c.enumerator = &closeTrackingEnumerator{values: c.values, closeErr: c.closeErr, closeLabel: c.closeLabel, closeOrder: c.closeOrder, failNextAfterClose: c.failNextAfterClose}
 	c.enumerators = append(c.enumerators, c.enumerator)
 	return c.enumerator, nil
 }
@@ -170,6 +174,8 @@ type closeTrackingEnumerator struct {
 	closeErr error
 	closeLabel string
 	closeOrder *[]string
+	failNextAfterClose bool
+	closed bool
 }
 
 func (e *closeTrackingEnumerator) Next() (runtime.Variant, bool, error) {
@@ -184,6 +190,7 @@ func (e *closeTrackingEnumerator) Next() (runtime.Variant, bool, error) {
 
 func (e *closeTrackingEnumerator) Close() error {
 	e.closeCalls++
+	e.closed = true
 	if e.closeOrder != nil {
 		*e.closeOrder = append(*e.closeOrder, e.closeLabel)
 	}
@@ -865,5 +872,68 @@ func TestNestedHostForEachGoToCloseFailureResumeClosesInnerBeforeOuter(t *testin
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
+	}
+}
+
+
+func TestHostForEachGoSubOutsideLoopReturnsToLiveEnumerator(t *testing.T) {
+	collection := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)},
+		failNextAfterClose: true,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"visits": runtime.Long(0),
+		"subCalls": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each item In items\n" +
+			"  GoSub SubRoutine\n" +
+			"  visits = visits + 1\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"SubRoutine:\n" +
+			"  subCalls = subCalls + 1\n" +
+			"  Return\n" +
+			"Done:\n" +
+			"after = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub/Return inside Host For Each: %v", err)
+	}
+	for name, want := range map[string]int64{"visits": 3, "subCalls": 3, "after": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.providerCalls != 1 || len(collection.enumerators) != 1 {
+		t.Fatalf("provider/enumerator count = %d/%d, want 1/1", collection.providerCalls, len(collection.enumerators))
+	}
+	enumerator := collection.enumerators[0]
+	if enumerator.nextCalls != 4 || enumerator.closeCalls != 1 {
+		t.Errorf("enumerator state = %+v, want four Next calls and one Close", enumerator)
+	}
+	if len(ctx.pendingEnumeratorCleanup) != 0 {
+		t.Errorf("pending cleanup = %d, want none after normal loop completion", len(ctx.pendingEnumeratorCleanup))
+	}
+	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("loop/GoSub continuation leaked: %+v", ctx.resumeState)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Errorf("Close calls after context teardown = %d, want 1", enumerator.closeCalls)
 	}
 }
