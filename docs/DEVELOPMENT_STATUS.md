@@ -22507,3 +22507,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - The test asserts the GoSub return-frame stack is empty and Execute depth returns to zero.
 - Commit: `f0d934cbde480953c1805e4d47028ab5662fb46e`.
 - Validation is pending; no successful test run or Actions result is available. This is a targeted interaction regression, not proof of full GoSub or error-handling protocol coverage.
+
+## 2026-12-17 — Cover Resume Next in a nested block within nested GoSub
+
+- Added `TestOnErrorResumeNextRestoresNestedBlockInsideNestedGoSub` to the existing `internal/interpreter/on_error_test.go`.
+- The test faults inside a multiline If block in the Inner GoSub routine. `Resume Next` must skip only the failed statement, continue with the remainder of the If block and Inner routine, then restore the Outer and original caller continuations.
+- Expected result is 16: 2 from the remainder of the If block, 3 from the Inner tail, 10 from Outer, and 1 from the original caller.
+- The test checks that no GoSub frames leak and Execute depth returns to zero.
+- Commit: `227c77387779a74b269b5d2abd889069d2b1f93d`.
+- Validation is pending; no successful test run or Actions result is available. This is a focused interaction test, not a full protocol coverage claim.
