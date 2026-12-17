@@ -22498,3 +22498,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commit: `37410e9203a98dc437185ad2b00a838ef620b937`.
 - Validation is pending; no successful test run or Actions result is available. Do not report this regression as passing until CI or local Go tests confirm it.
 - Protocol scope remains partial: nested GoSub combined with Resume is one interaction slice, not complete MS-VBAL coverage.
+
+## 2026-12-17 — Cover Resume Next in nested GoSub routines
+
+- Added `TestOnErrorResumeNextContinuesNestedGoSubAndRestoresBothReturnAddresses` to the existing `internal/interpreter/on_error_test.go`.
+- The test faults in the Inner GoSub, uses the procedure error handler's `Resume Next` to skip the failed statement, then verifies execution continues in Inner before returning through Outer to the original caller.
+- Expected result is 13: Inner contributes 2 after the skipped fault, Outer contributes 10, and the caller contributes 1.
+- The test asserts the GoSub return-frame stack is empty and Execute depth returns to zero.
+- Commit: `f0d934cbde480953c1805e4d47028ab5662fb46e`.
+- Validation is pending; no successful test run or Actions result is available. This is a targeted interaction regression, not proof of full GoSub or error-handling protocol coverage.
