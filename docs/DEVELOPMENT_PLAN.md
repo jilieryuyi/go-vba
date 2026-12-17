@@ -1,10 +1,12 @@
-## 2026-12-17 — Resume zero line-label semantics
+## 2026-12-17 — Resume zero label and procedure-scoped handler labels
 
-- [x] Audit MS-VBAL §5.4.4.2: a Resume statement naming line-number label 0 resumes at the statement immediately following the faulting statement; it is not a branch to a label named "0".
-- [x] Correct parser lowering so `Resume 0` is represented as Resume Next semantics; recognize decimal zero spellings such as `Resume 00`. Also recognize `On Error GoTo 00` as the zero-line disable form based on numeric value, not exact spelling.
-- [x] Add parser tests for Resume 0/00 and On Error GoTo 0/00, plus an interpreter regression that resumes after the original fault using `Resume 0`. Tests remain in existing module files.
+- [x] Correction to the earlier implementation: MS-VBAL §5.4.4.2 specifies that `Resume 0` re-executes the faulting statement, just like bare `Resume`; it does **not** behave like `Resume Next`. The parser now maps numeric zero spellings (including `00`) to `ResumeCurrent`. The interpreter regression corrects the divisor in the handler and verifies the original division statement is retried.
+- [x] Keep `On Error GoTo 0/00` mapped to the disabled error policy.
+- [x] Add procedure-level static validation: On Error and Resume label operands must resolve to a label in the containing procedure; labels in nested lexical statement blocks are included; duplicate labels are diagnosed across nested blocks with case-insensitive identifier and numeric-value identity.
+- [x] Add tests to existing parser test files for Resume zero, missing error-handler labels, nested label references, and duplicate nested labels.
+- [ ] Runtime control transfer to labels nested inside structured blocks remains a separate implementation gap; parser acceptance alone does not claim runtime support.
 - [ ] Run parser/interpreter focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
-- Evidence: parser implementation `5983bc52008dfe1452971e9f302e744110bdf717`; parser tests `b3bc2cbcfba424e03e74bbf062d9eb369ebb409d`; interpreter regression `08773769e2a31c2a8cb65e2123c4799d9ac008d2`. Normative reference: [MS-VBAL §5.4.4.2 Resume Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b). Push Actions Run #23343 (`49995482968`) again failed both Go 1.23 Linux and Windows Automation jobs before exposing steps (`steps: null`, no log URLs); no test execution is claimed.
+- Evidence: corrected parser `b964c34854b74572fe24fede39896fcc004f123f`; corrected parser tests `da16accc219fd1c9cafcea1aa8844e4d890a90a5`; corrected interpreter regression `7a1945c594c308fc01c8853d36d53392fbe45a2b`; static validation `3d17c888d7226d5bb498bb07e26420c3cb737607`; static validation tests `ca992bea70483ff1393a753e00331d9300642fb3`. Normative reference: [MS-VBAL §5.4.4.2 Resume Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b), [§5.4.4.1 On Error Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a), and [§5.4.1.1 Statement Labels](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/825de02b-0e13-4783-8527-de14fbb7104f). No test execution is claimed.
 
 ## 2026-12-17 — Error statement protocol alignment
 
