@@ -4467,3 +4467,42 @@ func TestGoSubTargetMustBeDefinedStatically(t *testing.T) {
 		})
 	}
 }
+
+
+// TestComputedOnGoSubTargetsMustBeDefinedStatically verifies that every
+// destination in an On...GoSub label list resolves within the containing
+// procedure, including destinations that the current selector cannot choose.
+func TestComputedOnGoSubTargetsMustBeDefinedStatically(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+	}{
+		{
+			name:   "unselected destination",
+			source: "On 1 GoSub Present, Missing\nGoTo Done\nPresent:\nReturn\nDone:",
+		},
+		{
+			name: "nested On GoSub",
+			source: "If True Then\n" +
+				"  On 1 GoSub Missing\n" +
+				"End If\n" +
+				"Done:",
+		},
+		{
+			name: "unreachable On GoSub",
+			source: "GoTo Done\nOn 1 GoSub Missing\nDone:",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(test.source))
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "gosub label not found: missing") {
+				t.Fatalf("Execute error = %v; want static missing computed-GoSub label error", err)
+			}
+			if ctx.executeDepth != 0 {
+				t.Fatalf("executeDepth = %d after static validation failure; want 0", ctx.executeDepth)
+			}
+		})
+	}
+}
