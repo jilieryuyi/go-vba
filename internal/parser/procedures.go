@@ -331,7 +331,6 @@ func isPotentialConstantExpression(expression ast.Expression) bool {
 	}
 }
 
-
 // validateProcedureErrorLabels applies the procedure-wide static label rules
 // required by MS-VBAL to On Error and Resume label operands. Labels nested in
 // lexically contained statement blocks remain in the containing procedure scope.
@@ -381,14 +380,15 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 }
 
 func procedureLabelKey(name string) (string, bool) {
-	if number, err := strconv.ParseInt(name, 10, 32); err == nil {
-		if number < 0 || number > 2147483647 {
+	if name == "" {
+		return "", false
+	}
+	if name[0] >= '0' && name[0] <= '9' {
+		number, err := strconv.ParseInt(name, 10, 64)
+		if err != nil || number < 0 || number > 2147483647 {
 			return "", false
 		}
 		return "#" + strconv.FormatInt(number, 10), true
-	}
-	if name == "" {
-		return "", false
 	}
 	return strings.ToLower(name), true
 }
