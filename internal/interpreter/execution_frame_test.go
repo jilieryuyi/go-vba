@@ -436,3 +436,89 @@ func TestValidateProcedureLabelTargetsResolvesNumericAliasesAndNestedTargets(t *
 		})
 	}
 }
+
+
+func TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm(t *testing.T) {
+	tests := []struct {
+		name      string
+		statement ast.Statement
+	}{
+		{name: "GoTo", statement: &ast.GoToStatement{Label: "Missing"}},
+		{name: "GoSub", statement: &ast.GoSubStatement{Label: "Missing"}},
+		{name: "On GoTo", statement: &ast.OnBranchStatement{Labels: []string{"Missing"}}},
+		{name: "On GoSub", statement: &ast.OnBranchStatement{GoSub: true, Labels: []string{"Missing"}}},
+		{name: "On Error GoTo", statement: &ast.OnErrorStatement{Mode: ast.OnErrorGoToLabel, Label: "Missing"}},
+		{name: "Resume label", statement: &ast.ResumeStatement{Mode: ast.ResumeLabel, Label: "Missing"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// The invalid reference is deliberately unreachable: static procedure
+			// validation must not depend on which branch happens to execute.
+			statements := []ast.Statement{
+				&ast.IfStatement{Branches: []*ast.IfBranch{
+					{Condition: nil, Body: []ast.Statement{test.statement}},
+				}},
+				&ast.LabelStatement{Name: "Existing"},
+			}
+			frame := newExecutionFrame(statements, nil, nil)
+			if err := frame.indexLabels(); err != nil {
+				t.Fatalf("index labels: %v", err)
+			}
+			if err := validateProcedureLabelTargets(frame.statements); err == nil {
+				t.Fatal("expected missing branch target to be rejected before execution")
+			}
+		})
+	}
+}
+
+func TestValidateProcedureLabelTargetsAcceptsTargetsAcrossNestedBlockKinds(t *testing.T) {
+	tests := []struct {
+		name string
+		wrap func(ast.Statement) ast.Statement
+	}{
+		{name: "If", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.IfStatement{Branches: []*ast.IfBranch{{Body: []ast.Statement{s}}}}
+		}},
+		{name: "Select Case", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.SelectStatement{Cases: []*ast.CaseClause{{Body: []ast.Statement{s}}}}
+		}},
+		{name: "For", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.ForStatement{Body: []ast.Statement{s}}
+		}},
+		{name: "For Each", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.ForEachStatement{Body: []ast.Statement{s}}
+		}},
+		{name: "Do", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.DoStatement{Body: []ast.Statement{s}}
+		}},
+		{name: "While", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.WhileStatement{Body: []ast.Statement{s}}
+		}},
+		{name: "With", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.WithStatement{Body: []ast.Statement{s}}
+		}},
+		{name: "Block", wrap: func(s ast.Statement) ast.Statement {
+			return &ast.BlockStatement{Statements: []ast.Statement{s}}
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			statements := []ast.Statement{
+				test.wrap(&ast.LabelStatement{Name: "NestedTarget"}),
+				&ast.GoToStatement{Label: "nestedtarget"},
+				&ast.GoSubStatement{Label: "NestedTarget"},
+				&ast.OnBranchStatement{Labels: []string{"NESTEDTARGET"}},
+				&ast.OnBranchStatement{GoSub: true, Labels: []string{"NestedTarget"}},
+				&ast.OnErrorStatement{Mode: ast.OnErrorGoToLabel, Label: "nestedtarget"},
+				&ast.ResumeStatement{Mode: ast.ResumeLabel, Label: "NESTEDTARGET"},
+			}
+			frame := newExecutionFrame(statements, nil, nil)
+			if err := frame.indexLabels(); err != nil {
+				t.Fatalf("index labels: %v", err)
+			}
+			if err := validateProcedureLabelTargets(frame.statements); err != nil {
+				t.Fatalf("nested target should resolve case-insensitively: %v", err)
+			}
+		})
+	}
+}
