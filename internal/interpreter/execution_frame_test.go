@@ -334,61 +334,45 @@ func TestExecutionFrameClearsStaleLabelIndexWhenReindexingFails(t *testing.T) {
 }
 
 func TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind(t *testing.T) {
+	label := &ast.LabelStatement{Name: "Target"}
+	selectBlock := &ast.SelectStatement{Cases: []*ast.CaseClause{
+		{Body: []ast.Statement{&ast.BlockStatement{Statements: []ast.Statement{label}}}},
+	}}
+	conditional := &ast.IfStatement{ElseBody: []ast.Statement{selectBlock}}
+
 	tests := []struct {
-		name string
-		body []ast.Statement
-		path []ast.Statement
+		name  string
+		owner ast.Statement
 	}{
-		{
-			name: "If Else body",
-			body: []ast.Statement{
-				&ast.IfStatement{ElseBody: []ast.Statement{
-					&ast.LabelStatement{Name: "Target"},
-				}},
-			},
-			path: []ast.Statement{nil, nil},
-		},
-		{
-			name: "Select Case Block",
-			body: []ast.Statement{
-				&ast.SelectStatement{Cases: []*ast.CaseClause{
-					{Body: []ast.Statement{
-						&ast.BlockStatement{Statements: []ast.Statement{
-							&ast.LabelStatement{Name: "Target"},
-							&ast.ExpressionStatement{},
-						}},
-					}},
-				}},
-			},
-			path: []ast.Statement{nil, nil, nil},
-		},
+		{name: "For", owner: &ast.ForStatement{Body: []ast.Statement{conditional}}},
+		{name: "For Each", owner: &ast.ForEachStatement{Body: []ast.Statement{conditional}}},
+		{name: "Do", owner: &ast.DoStatement{Body: []ast.Statement{conditional}}},
+		{name: "While", owner: &ast.WhileStatement{Body: []ast.Statement{conditional}}},
+		{name: "With", owner: &ast.WithStatement{Body: []ast.Statement{conditional}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			owner := &ast.ForEachStatement{Body: test.body}
-			target, found := findStatefulBranchTarget([]ast.Statement{owner}, "target")
+			target, found := findStatefulBranchTarget([]ast.Statement{test.owner}, "target")
 			if !found {
 				t.Fatal("expected nested stateful label to resolve")
 			}
-			if target.owner != owner || target.ownerIndex != 0 {
-				t.Fatalf("owner = %T at %d, want owning For Each at 0", target.owner, target.ownerIndex)
+			if target.owner != test.owner || target.ownerIndex != 0 {
+				t.Fatalf("owner = %T at %d, want %T at 0", target.owner, target.ownerIndex, test.owner)
 			}
-			if len(target.path) != len(test.path) {
-				t.Fatalf("lexical path length = %d, want %d: %#v", len(target.path), len(test.path), target.path)
+			wantPath := []ast.Statement{test.owner, conditional, selectBlock}
+			if len(target.path) != len(wantPath) {
+				t.Fatalf("lexical path length = %d, want %d: %#v", len(target.path), len(wantPath), target.path)
 			}
-			if target.path[0] != owner {
-				t.Fatalf("lexical path starts at %T, want owning For Each", target.path[0])
-			}
-			for index := 1; index < len(target.path); index++ {
-				if target.path[index] == nil {
-					t.Fatalf("lexical path contains nil at %d: %#v", index, target.path)
+			for i := range wantPath {
+				if target.path[i] != wantPath[i] {
+					t.Errorf("lexical path[%d] = %T (%p), want %T (%p)", i, target.path[i], target.path[i], wantPath[i], wantPath[i])
 				}
 			}
 			if target.labelIndex != 0 {
 				t.Fatalf("label index = %d, want 0", target.labelIndex)
 			}
-			if len(target.body) == 0 {
-				t.Fatal("target block body should be retained")
+			if len(target.body) != 1 || target.body[0] != label {
+				t.Fatalf("target body = %#v, want the label statement", target.body)
 			}
 		})
 	}
