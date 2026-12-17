@@ -4385,24 +4385,18 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		if err != nil {
 			return err
 		}
-		if number == 0 {
+		// MS-VBAL §5.4.4.3 requires an Error statement number in
+		// the inclusive range 0..65535 and defines its effect as Err.Raise
+		// with only the Number argument supplied. Reuse Err.Raise so omitted
+		// metadata, project Source defaults, and last-raised state stay aligned.
+		if number < 0 || number > 65535 {
 			return &runtime.RuntimeError{Number: 5, Description: "Invalid procedure call or argument"}
 		}
-		if number < -2147483648 || number > 2147483647 {
-			return &runtime.RuntimeError{Number: 6, Description: "Overflow"}
+		if c.errState == nil {
+			c.errState = &errState{}
 		}
-		description := "Application-defined or object-defined error"
-		if number > 0 {
-			if definition, ok := runtime.ErrorDefinitionFor(int(number)); ok {
-				description = definition.Description
-			}
-		} else if mapped, ok := runtime.VBAErrorNumberFromHRESULT(number); ok {
-			number = int64(mapped)
-			if definition, exists := runtime.ErrorDefinitionFor(int(number)); exists {
-				description = definition.Description
-			}
-		}
-		return &runtime.RuntimeError{Number: int(number), Description: description}
+		_, raiseErr := (&errObject{state: c.errState}).InvokeMember("Raise", []runtime.Variant{runtime.Long(int32(number))})
+		return raiseErr
 	case *ast.OnErrorStatement:
 		// VBA clears the public Err properties whenever an On Error
 		// statement is executed, independently of the new handler mode.
