@@ -578,3 +578,74 @@ func TestOnGoSubToProcedureEndLabelCompletesCurrentProcedure(t *testing.T) {
 		}
 	}
 }
+
+
+// GoTo and computed On...GoTo may target a procedure's optional end-label.
+// Reaching that label completes the current procedure and resumes its caller.
+func TestGoToAndOnGoToToProcedureEndLabelCompleteProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"gotoInside": true, "gotoAfter": true, "gotoCaller": true,
+		"onGotoInside": true, "onGotoAfter": true, "onGotoCaller": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	goToProcedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "CompleteAtGoToEndLabel",
+		Body: parseStatementsForContext(
+			"If True Then\n" +
+				"GoTo ProcedureEnd\n" +
+				"gotoInside = 1\n" +
+				"End If\n" +
+				"gotoAfter = 2",
+		),
+		EndLabel: &ast.LabelStatement{Name: "ProcedureEnd"},
+	}
+	onGoToProcedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "CompleteAtOnGoToEndLabel",
+		Body: parseStatementsForContext(
+			"If True Then\n" +
+				"On 1 GoTo ProcedureEnd\n" +
+				"onGotoInside = 1\n" +
+				"End If\n" +
+				"onGotoAfter = 2",
+		),
+		EndLabel: &ast.LabelStatement{Name: "ProcedureEnd"},
+	}
+	module := &ast.Module{
+		Name: "GoToEndLabel",
+		Declarations: []ast.Declaration{goToProcedure, onGoToProcedure},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"CompleteAtGoToEndLabel()\n" +
+			"gotoCaller = 3\n" +
+			"CompleteAtOnGoToEndLabel()\n" +
+			"onGotoCaller = 4",
+	)); err != nil {
+		t.Fatalf("GoTo to a procedure end-label should complete the procedure: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"gotoInside": 0, "gotoAfter": 0, "gotoCaller": 3,
+		"onGotoInside": 0, "onGotoAfter": 0, "onGotoCaller": 4,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("Execute depth = %d, want 0", ctx.executeDepth)
+	}
+}
