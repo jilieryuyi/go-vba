@@ -3807,3 +3807,52 @@ func TestOnErrorResumePreservesGoToDoLoopEntryPhase(t *testing.T) {
 		t.Fatal("completed Resume path left a stale loop continuation")
 	}
 }
+
+func TestOnErrorResumeNextPreservesGoToDoLoopEntryPhase(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"count": runtime.Long(0),
+		"total": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+		"i": runtime.Long(1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoTo Inside\n" +
+			"For i = 1 To 2\n" +
+			"Do While i = 0\n" +
+			"Inside:\n" +
+			"count = count + 1\n" +
+			"total = total + 10 / divisor\n" +
+			"i = 1\n" +
+			"Loop\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should preserve the transferred Do body phase: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"count": 1, "total": 0, "handlerCalls": 2,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("completed Resume Next path left a stale loop continuation")
+	}
+}
