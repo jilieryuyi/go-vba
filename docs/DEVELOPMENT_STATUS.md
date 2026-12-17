@@ -7,6 +7,7 @@
 - Commits: implementation `90967844c0aa4f52e13ae0188ae0ff0cf999d8f0`, root-frame integration `287da4c318316be10f6861276da77ad4697b770e`, tests `d37a8bee91d6f1460913ad74c87dbfebda8de790`.
 - The prior ordinary-label fallthrough test was renamed to `TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn` in `7a6786b20266a3fef9c1eb18401fd9f4bd5085b6` to distinguish it from the EndLabel case.
 - Protocol reference: [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91) requires exactly one matching statement-label definition in the containing procedure.
+- Latest Actions run for the static-target regression tests: Run #23554 (`50067010578`) failed before runner execution; both Go 1.23 jobs have `steps: null`. No Go test assertions have run.
 - Validation remains pending. The prior GitHub Actions runs failed with empty job steps and no logs before test execution. The local environment also cannot reach GitHub to clone the repository, so no local Go test result is claimed.
 
 ---
