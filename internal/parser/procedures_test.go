@@ -388,3 +388,29 @@ func TestProcedureComputedOnBranchTargetsMustBeDefined(t *testing.T) {
 		})
 	}
 }
+
+
+func TestProcedureEndLabelIsRetainedAndMayBeBranchTarget(t *testing.T) {
+	proc := parseProcedure(t, "Sub Finish()\nGoTo Done\nDone: End Sub")
+	if proc.EndLabel == nil || proc.EndLabel.Name != "Done" {
+		t.Fatalf("end label = %#v, want Done", proc.EndLabel)
+	}
+	if len(proc.Body) != 1 {
+		t.Fatalf("body has %d statements, want only GoTo", len(proc.Body))
+	}
+}
+
+func TestProcedureEndLabelMustBeDistinctFromBodyLabels(t *testing.T) {
+	source := "Sub Broken()\nDone:\nDone: End Sub"
+	tokens, lexDiags := lexer.New(source).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	_, diagnostics := New(tokens).ParseProcedureDeclaration()
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == diagPAR250 {
+			return
+		}
+	}
+	t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR250)
+}
