@@ -2231,8 +2231,9 @@ func TestGoToIntoForBodyPreservesNestedLoopAndWithState(t *testing.T) {
 		loopStart string
 		loopEnd   string
 	}{
-		{name: "Do While", loopStart: "Do While i = 0\n", loopEnd: "Loop\n"},
-		{name: "While", loopStart: "While i = 0\n", loopEnd: "Wend\n"},
+		{name: "Do While precondition", loopStart: "Do While i = 0\n", loopEnd: "Loop\n"},
+		{name: "Do Loop While postcondition", loopStart: "Do\n", loopEnd: "Loop While i = 0\n"},
+		{name: "While precondition", loopStart: "While i = 0\n", loopEnd: "Wend\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
