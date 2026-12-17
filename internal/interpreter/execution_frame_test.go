@@ -100,3 +100,74 @@ func TestCloneGoSubReturnFramesIsolatesSnapshots(t *testing.T) {
 		t.Fatalf("mutating cloned statement slice changed original label to %q", got)
 	}
 }
+
+
+func TestExecutionFrameRejectsDuplicateLabelsAcrossNestedStatementBlocks(t *testing.T) {
+	label := func(name string) ast.Statement { return &ast.LabelStatement{Name: name} }
+	tests := []struct {
+		name string
+		body ast.Statement
+	}{
+		{
+			name: "If branches",
+			body: &ast.IfStatement{Branches: []*ast.IfBranch{
+				{Body: []ast.Statement{label("Shared")}},
+				{Body: []ast.Statement{label("shared")}},
+			}},
+		},
+		{
+			name: "Select Case clauses",
+			body: &ast.SelectStatement{Cases: []*ast.CaseClause{
+				{Body: []ast.Statement{label("Shared")}},
+				{Body: []ast.Statement{label("SHARED")}},
+			}},
+		},
+		{name: "For body", body: &ast.ForStatement{Body: []ast.Statement{label("Shared")}}},
+		{name: "For Each body", body: &ast.ForEachStatement{Body: []ast.Statement{label("Shared")}}},
+		{name: "Do body", body: &ast.DoStatement{Body: []ast.Statement{label("Shared")}}},
+		{name: "While body", body: &ast.WhileStatement{Body: []ast.Statement{label("Shared")}}},
+		{name: "With body", body: &ast.WithStatement{Body: []ast.Statement{label("Shared")}}},
+		{name: "Block body", body: &ast.BlockStatement{Statements: []ast.Statement{label("Shared")}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			frame := newExecutionFrame([]ast.Statement{
+				label("Shared"),
+				test.body,
+			}, nil, nil)
+			if err := frame.indexLabels(); err == nil {
+				t.Fatal("expected duplicate label across lexical statement blocks")
+			}
+		})
+	}
+}
+
+func TestExecutionFrameAcceptsDistinctLabelsAcrossNestedStatementBlocks(t *testing.T) {
+	frame := newExecutionFrame([]ast.Statement{
+		&ast.LabelStatement{Name: "Entry"},
+		&ast.IfStatement{Branches: []*ast.IfBranch{
+			{Body: []ast.Statement{&ast.LabelStatement{Name: "IfTarget"}}},
+		}},
+		&ast.ForEachStatement{Body: []ast.Statement{
+			&ast.LabelStatement{Name: "EachTarget"},
+		}},
+	}, nil, nil)
+	if err := frame.indexLabels(); err != nil {
+		t.Fatalf("distinct nested labels must be accepted: %v", err)
+	}
+	if len(frame.labels) != 1 || frame.labels["entry"] != 0 {
+		t.Fatalf("top-level executable label index = %#v, want only Entry at 0", frame.labels)
+	}
+}
+
+func TestExecutionFrameTreatsNumericLabelsAsEqualAcrossNestedBlocks(t *testing.T) {
+	frame := newExecutionFrame([]ast.Statement{
+		&ast.LabelStatement{Name: "10", NumericLine: true},
+		&ast.DoStatement{Body: []ast.Statement{
+			&ast.LabelStatement{Name: "010", NumericLine: true},
+		}},
+	}, nil, nil)
+	if err := frame.indexLabels(); err == nil {
+		t.Fatal("numeric labels 10 and 010 must collide across nested statement blocks")
+	}
+}
