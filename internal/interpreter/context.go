@@ -6518,7 +6518,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// and are handled when control later reaches their own boundary.
 				owner := statefulTarget.owner
 				for _, ancestor := range statefulTarget.path {
-					if isStatefulStatementBlock(ancestor) {
+					// Error 92 is tied to the For/For Each implicit Next
+					// boundary. Nested Do, While, and With blocks are stateful
+					// too, but they must not hide the nearest enclosing For.
+					switch ancestor.(type) {
+					case *ast.ForStatement, *ast.ForEachStatement:
 						owner = ancestor
 					}
 				}
