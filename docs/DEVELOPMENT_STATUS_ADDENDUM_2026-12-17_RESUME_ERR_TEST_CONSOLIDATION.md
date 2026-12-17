@@ -38,3 +38,11 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Added valid-form coverage confirming an unadorned `ParamArray values() As Variant` remains implicitly ByVal.
 - All parser regressions are grouped in the existing `internal/parser/procedures_test.go`; no test file added.
 - CI execution has not yet been confirmed for these commits.
+
+
+## 2026-12-17 — Reject Optional ParamArray declarations in parser
+
+- Found a parser/semantic validation gap: the parser rejected an Optional parameter before ParamArray, but did not reject Optional on the ParamArray parameter itself. The semantic AST validator already emitted SEM022 for that host-constructed AST case.
+- Added parser diagnostic `PAR219` when the ParamArray parameter itself carries the Optional modifier, regardless of modifier order.
+- Added regression coverage for both `Optional ParamArray values()` and `ParamArray Optional values()` in the existing `internal/parser/procedures_test.go`.
+- No new test file was created. CI validation is pending.
