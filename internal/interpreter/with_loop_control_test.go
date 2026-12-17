@@ -444,7 +444,6 @@ func TestGoToOutOfDoAndWhileLoops(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		loop string
-		jump string
 	}{
 		{
 			name: "Do While direct GoTo",
@@ -453,7 +452,6 @@ func TestGoToOutOfDoAndWhileLoops(t *testing.T) {
 				"GoTo Finished\n" +
 				"bodyTail = bodyTail + 1\n" +
 				"Loop",
-			jump: "direct",
 		},
 		{
 			name: "While computed On GoTo",
@@ -462,7 +460,6 @@ func TestGoToOutOfDoAndWhileLoops(t *testing.T) {
 				"On 1 GoTo Finished\n" +
 				"bodyTail = bodyTail + 1\n" +
 				"Wend",
-			jump: "computed",
 		},
 		{
 			name: "Do Until nested If GoTo",
@@ -473,7 +470,6 @@ func TestGoToOutOfDoAndWhileLoops(t *testing.T) {
 				"End If\n" +
 				"bodyTail = bodyTail + 1\n" +
 				"Loop",
-			jump: "nested",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
