@@ -1,3 +1,14 @@
+## 2026-12-17 — VBA Error function protocol regression coverage
+
+- Added `TestVBAErrorFunctionProtocolCases` to the existing `internal/interpreter/builtin_functions_test.go` module test file (no new test file).
+- Cases cover `Error()` with no active error, `Error(0)`, known error 11, valid undefined error 65535, no-argument parity with `Err.Description` after a runtime error, and invalid/out-of-range arguments.
+- Commit: `5e8bd894b6a70b66478633af8be46d65494ae508`.
+- Microsoft VBA documentation confirms omitted argument returns the latest runtime-error message, zero/no prior error returns an empty string, and valid-but-undefined numbers return the application-defined fallback. See [Error function](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/error-function).
+- Validation: Actions Run #23318 (`49993351860`) failed before runner assignment; both Linux and Windows jobs report `runner_id=0`, empty `steps`, and no logs. No focused test, full suite, race, vet, or native test pass is claimed.
+- Next: obtain actionable runner execution; then continue protocol-driven Err/Error/Resume edge coverage and map each case to the relevant MS-VBAL clause.
+
+---
+
 ## Partial Module Static cleanup retry coverage — 2026-12-11
 
 - Expanded `TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails` with two sibling Module Static Environments: the first closes successfully and the second has an injected transient Release failure.
