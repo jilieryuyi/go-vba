@@ -1,3 +1,14 @@
+## 2026-12-17 — MS-VBAL §5.4.4.2 Resume Label through nested Do/With owners
+
+- Added `TestResumeLabelIntoNestedDoWithPreservesBothOwners` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`; no new test file was created.
+- Covers a named Resume target inside a With body nested in a Do While body. The test verifies both owners are reconstructed: the initial false Do condition is bypassed for the transferred entry, the With receiver resolves leading-dot access, the next Do condition is evaluated normally, and execution continues after the loop.
+- Asserts receiver stacks, handler state, loop continuation, and procedure execution frames are cleaned up.
+- No runtime code change was made; this is targeted regression coverage for the recursive stateful-owner reconstruction path.
+- Test commit: `2454c0166ebf89341ef096858173e3d992e7c245`.
+- Validation: awaiting actual Go test execution; Actions runner failures with missing job steps do not establish test success or failure.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.4.2 Resume Label into Do/While bodies
 
 - Added `TestResumeLabelIntoDoAndWhileBodiesPreservesLoopOwners` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`; no test file was added.
