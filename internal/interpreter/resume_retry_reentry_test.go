@@ -14,6 +14,7 @@ func TestResumeRetryThatFailsAgainReentersHandlerAndRetriesSameStatement(t *test
 		"quotient": runtime.Long(0),
 		"handlerCount": runtime.Long(0),
 		"result": runtime.Long(0),
+		"beforeFaultCount": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -40,6 +41,8 @@ func TestResumeRetryThatFailsAgainReentersHandlerAndRetriesSameStatement(t *test
 
 	for name, want := range map[string]int64{
 		"handlerCount": 2,
+		// Bare Resume retries only the failed statement, not completed predecessors.
+		"beforeFaultCount": 1,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
