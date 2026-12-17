@@ -22933,3 +22933,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Verifies that numeric line-label identity is enforced across the complete procedure-local namespace, including the optional procedure EndLabel, not only between ordinary body labels.
 - Test commit: `e5514d7b63d7be325839464ad5b36fcce1eae950`.
 - Validation: pending; no passing Go test run is claimed.
+
+
+## 2026-12-17 — Procedure GoSub into Do/While/With bodies
+
+- Extended the existing `internal/interpreter/gosub_procedure_scope_test.go`; no new test file was created.
+- Added a table-driven regression for direct `GoSub` and computed `On 1 GoSub` targets nested in `Do While`, `While`, and `With` bodies.
+- The Do/While cases use initially false pre-test conditions and verify that entering at the label executes the transferred tail without evaluating the initial condition first; `Return` must restore the suspended caller. The With cases verify that the receiver is active for leading-dot member access and that both With receiver stacks are unwound afterward.
+- Assertions cover target execution, caller continuation, procedure-frame cleanup, and With receiver cleanup.
+- Test commits: `c573597e1cadff494ea2781bcf98f9eefcc9700a` (initial direct-transfer matrix) and `ded1bd9040752dc66373b7be0987890549328a92` (computed On...GoSub variants).
+- Validation boundary: the predecessor commit's Actions Run #23701 (`50092423581`) reported both Go 1.23 jobs as failed with `steps: null` and no log URLs. This does not establish that tests ran or that the source failed. No local Go test execution was performed. A workflow lookup for the latest test commit returned no run at the time of this update. The regressions are committed but unverified; no test pass is claimed.
+- No production runtime change was made in this iteration. The tests target the existing stateful GoSub continuation implementation and do not establish full MS-VBAL control-transfer conformance.
