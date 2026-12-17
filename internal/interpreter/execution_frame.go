@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 // executionFrame is the owner of one Execute invocation's control-flow state.
