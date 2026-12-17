@@ -6083,31 +6083,35 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 			skipInitialCondition = false
 		} else {
 			matched, err := c.evaluateLoopCondition(statement.Condition)
-		if err != nil {
-			// The condition is evaluated before the body. Resume retries only
-			// this condition; Resume Next skips the While statement instead of
-			// entering the body with a fabricated truth value.
-			var resumeCondition func(skipFault bool, cursor *goSubFrameCursor) error
-			resumeCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
-				if skipFault {
-					return nil
+			if err != nil {
+				// The condition is evaluated before the body. Resume retries only
+				// this condition; Resume Next skips the While statement instead of
+				// entering the body with a fabricated truth value.
+				var resumeCondition func(skipFault bool, cursor *goSubFrameCursor) error
+				resumeCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
+					if skipFault {
+						return nil
+					}
+					retried, retryErr := c.evaluateLoopCondition(statement.Condition)
+					if retryErr != nil {
+						// Keep the condition retryable if the retry itself faults;
+						// the next handler entry must not lose this loop phase.
+						c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+							return resumeCondition(skipFault, cursor)
+						})
+						return retryErr
+					}
+					if !retried {
+						return nil
+					}
+					_, err := c.executeWhileIterationWithGoSubCursor(statement, cursor)
+					return err
 				}
-				retried, retryErr := c.evaluateLoopCondition(statement.Condition)
-				if retryErr != nil {
-					// Keep the condition retryable if the retry itself faults;
-					// the next handler entry must not lose this loop phase.
-					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumeCondition(skipFault, cursor) })
-					return retryErr
-				}
-				if !retried {
-					return nil
-				}
-				_, err := c.executeWhileIterationWithGoSubCursor(statement, cursor)
+				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+					return resumeCondition(skipFault, cursor)
+				})
 				return err
 			}
-			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumeCondition(skipFault, cursor) })
-			return err
-		}
 			if !matched {
 				return nil
 			}
