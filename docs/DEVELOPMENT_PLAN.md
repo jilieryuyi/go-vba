@@ -6,6 +6,7 @@
 - [x] Add tests to existing parser test files for Resume zero, missing error-handler labels, nested label references, and duplicate nested labels.
 - [x] Validate numeric statement-label definitions against the MS-VBAL inclusive range 0..2,147,483,647 and diagnose out-of-range definitions.
 - [x] Normalize numeric label identity in the runtime execution-frame index and all GoTo, GoSub, On Error GoTo, and Resume label lookups; add one consolidated interpreter regression table proving `010` resolves to label `10` for all four transfer paths.
+- [x] Complete procedure-scoped target validation for ordinary `GoTo` and `GoSub` in addition to `On Error GoTo` and `Resume label`; accept targets nested in lexical statement blocks and numeric spellings with equal values; add focused cases to the existing `procedures_test.go`.
 - [ ] Runtime control transfer to labels nested inside structured blocks remains a separate implementation gap; parser acceptance alone does not claim runtime support.
 - [ ] Run parser/interpreter focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
 - Push Actions Run #23360 (`49996388710`) again failed both Go 1.23 jobs with `steps: null` and no job log URLs; test execution remains unverified.
