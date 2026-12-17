@@ -1,3 +1,12 @@
+## 2026-12-17 — Procedure-level GoSub into stateful Do/While bodies
+
+- Updated GoSub target resolution to recognize labels nested in Do, While, and With constructs when the target belongs to the procedure statement stream.
+- The transfer rebuilds the remaining body under its original stateful owner instead of flattening the body; this preserves Do/While condition handling and With receiver lifetime. The normal GoSub return frame remains responsible for restoring the statement after GoSub.
+- Added table-driven Do While and While regressions to the existing `internal/interpreter/gosub_procedure_scope_test.go`; no new test file.
+- Validation is pending execution on a functioning Go 1.23 runner. The current GitHub Actions runner failures occurred before steps were created and are not test results.
+
+---
+
 ## 2026-12-17 — GoTo into an uninitialized For Each remains trappable
 
 - Corrected the GoTo stateful-target path: after executing the target tail up to the implicit Next boundary, VBA error 92 is now assigned to the ordinary execution error flow instead of being returned directly from the execution loop.
