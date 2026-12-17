@@ -382,8 +382,8 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 	if value.Kind() != runtime.LongKind {
 		t.Fatalf("vbObjectError + 513 kind = %v, want Long", value.Kind())
 	}
-	if got, _ := value.Int64(); got != runtime.VBObjectError+17 {
-		t.Fatalf("vbObjectError + 513 = %d, want %d", got, runtime.VBObjectError+17)
+	if got, _ := value.Int64(); got != runtime.VBObjectError+513 {
+		t.Fatalf("vbObjectError + 513 = %d, want %d", got, runtime.VBObjectError+513)
 	}
 
 	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise vbObjectError + 513, \"custom.source\", \"custom description\", \"custom-help.chm\", 23\nGoTo Done\nHandler:\nnumber = Err.Number\nsource = Err.Source\ndescription = Err.Description\nhelpFile = Err.HelpFile\nhelpContext = Err.HelpContext\nResume Next\nDone:")
@@ -391,7 +391,7 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 		t.Fatalf("execute Err.Raise vbObjectError + 513: %v", err)
 	}
 	for name, want := range map[string]string{
-		"number": "-2147221487",
+		"number": "-2147220991",
 		"source": "custom.source",
 		"description": "custom description",
 		"helpFile": "custom-help.chm",
