@@ -4435,18 +4435,22 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		if err != nil {
 			return err
 		}
-		number, err := value.Float64()
+		// The expression is Let-coerced to the declared VBA Integer type
+		// before the On...GoTo/GoSub range checks. CInt supplies the
+		// normative banker rounding, source-subtype conversions, and
+		// Integer overflow (error 6) behavior.
+		converted, err := runtime.CInt(value)
 		if err != nil {
+			return err
+		}
+		integer, err := converted.Int64()
+		if err != nil {
+			return err
+		}
+		if integer < 0 || integer > 255 {
 			return runtime.ErrInvalidProcedureCall
 		}
-		rounded := math.RoundToEven(number)
-		if math.IsNaN(rounded) || math.IsInf(rounded, 0) || rounded < -32768 || rounded > 32767 {
-			return runtime.ErrInvalidProcedureCall
-		}
-		index := int(rounded)
-		if index < 0 || index > 255 {
-			return runtime.ErrInvalidProcedureCall
-		}
+		index := int(integer)
 		if index == 0 || index > len(node.Labels) {
 			return nil
 		}
