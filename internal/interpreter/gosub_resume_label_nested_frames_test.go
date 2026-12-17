@@ -195,3 +195,63 @@ func TestResumeLabelIntoForEachBodyRaisesErrorNinetyTwo(t *testing.T) {
 		t.Fatalf("visited = %v, %v; want 1 statement before implicit Next", value, valueErr)
 	}
 }
+
+
+// Resume into a With body must rebuild the With owner around the tail. A
+// flattened transfer would lose the receiver and make leading-dot members
+// unresolved (or bind them to an unrelated outer With frame).
+func TestResumeLabelIntoWithBodyRestoresReceiver(t *testing.T) {
+	target := &withTestObject{values: map[string]runtime.Variant{
+		"value": runtime.Long(4),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeIntoWithBody", Declarations: []ast.Declaration{
+		procedure("ResumeIntoWithBody", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"Err.Raise 792, \"resume.with\", \"enter With body\"\n"+
+				"GoTo Finished\n"+
+				"Failed:\n"+
+				"Resume Inside\n"+
+				"With target\n"+
+				"Inside:\n"+
+				"  .value = .value + 1\n"+
+				"End With\n"+
+				"afterWith = afterWith + 1\n"+
+				"Finished:\n"+
+				"completed = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(target),
+		"afterWith": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("ResumeIntoWithBody")); err != nil {
+		t.Fatalf("Resume into With body: %v", err)
+	}
+	if got, _ := target.values["value"].Int64(); got != 5 {
+		t.Errorf("With target value = %d, want 5", got)
+	}
+	for name, want := range map[string]int64{"afterWith": 1, "completed": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked after Resume: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("handler remained active after Resume into With")
+	}
+}
