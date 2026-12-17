@@ -300,3 +300,62 @@ func TestGoToIntoUninitializedForEachWithPreservesReceiverAndRaisesError92(t *te
 		t.Fatalf("With receiver leaked after branch: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+// A GoTo that leaves nested initialized For blocks terminates both active
+// iterations. Neither loop may execute its body tail or advance its control
+// variable after the transfer; execution resumes at the procedure label.
+func TestGoToOutOfNestedInitializedForLoopsUnwindsBothLoops(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0),
+		"j": runtime.Long(0),
+		"visits": runtime.Long(0),
+		"innerTail": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For i = 1 To 3\n" +
+			"  For j = 1 To 4\n" +
+			"    visits = visits + 1\n" +
+			"    GoTo Done\n" +
+			"    innerTail = innerTail + 1\n" +
+			"  Next j\n" +
+			"  outerTail = outerTail + 1\n" +
+			"Next i\n" +
+			"Done:\n" +
+			"after = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo out of nested initialized For loops: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"i": 1,
+		"j": 1,
+		"visits": 1,
+		"innerTail": 0,
+		"outerTail": 0,
+		"after": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("GoTo out of nested loops leaked a loop continuation")
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("GoTo out of nested loops leaked GoSub frames: %#v", ctx.resumeState.goSubFrames)
+	}
+}
