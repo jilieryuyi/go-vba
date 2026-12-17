@@ -1,3 +1,15 @@
+## 2026-12-17 — Computed On...GoTo and On...GoSub
+
+- [x] Add a dedicated AST node for computed `On expression GoTo` and `On expression GoSub` statements; these are distinct from `On Error`.
+- [x] Parse comma-separated destination lists and validate every destination against the containing procedure's complete label namespace, including nested statement blocks.
+- [x] Execute 1-based numeric destination selection, fall through for zero and indexes beyond the destination list, and raise VBA error 5 for negative or greater-than-255 indexes.
+- [x] Add syntax, procedure-static-validation, and interpreter regression cases to existing module test files.
+- [ ] Complete MS-VBAL Integer Let-coercion for all supported data-value kinds (the current dispatch accepts numeric Variants exposed by `Float64`; Boolean, String, Date, and Decimal coercion need conformance coverage).
+- [ ] Verify computed branches that target nested labels with the same procedure-level transfer semantics as ordinary GoTo/GoSub.
+- [ ] Run focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
+
+Normative basis: MS-VBAL §5.4.2.13 and §5.4.2.16 (computed On...GoTo/GoSub). The specification defines Integer Let-coercion, 1-based destination selection, fall-through for zero/out-of-list indexes, and runtime error 5 for negative or greater-than-255 values.
+
 ## 2026-12-17 — Resume zero label and procedure-scoped handler labels
 
 - [x] Correction to the earlier implementation: MS-VBAL §5.4.4.2 specifies that `Resume 0` re-executes the faulting statement, just like bare `Resume`; it does **not** behave like `Resume Next`. The parser now maps numeric zero spellings (including `00`) to `ResumeCurrent`. The interpreter regression corrects the divisor in the handler and verifies the original division statement is retried.
