@@ -4,7 +4,7 @@
 - [x] Correct parser lowering so `Resume 0` is represented as Resume Next semantics; recognize decimal zero spellings such as `Resume 00`. Also recognize `On Error GoTo 00` as the zero-line disable form based on numeric value, not exact spelling.
 - [x] Add parser tests for Resume 0/00 and On Error GoTo 0/00, plus an interpreter regression that resumes after the original fault using `Resume 0`. Tests remain in existing module files.
 - [ ] Run parser/interpreter focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
-- Evidence: parser implementation `5983bc52008dfe1452971e9f302e744110bdf717`; parser tests `b3bc2cbcfba424e03e74bbf062d9eb369ebb409d`; interpreter regression `08773769e2a31c2a8cb65e2123c4799d9ac008d2`. Normative reference: [MS-VBAL §5.4.4.2 Resume Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b). Test execution is pending.
+- Evidence: parser implementation `5983bc52008dfe1452971e9f302e744110bdf717`; parser tests `b3bc2cbcfba424e03e74bbf062d9eb369ebb409d`; interpreter regression `08773769e2a31c2a8cb65e2123c4799d9ac008d2`. Normative reference: [MS-VBAL §5.4.4.2 Resume Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b). Push Actions Run #23343 (`49995482968`) again failed both Go 1.23 Linux and Windows Automation jobs before exposing steps (`steps: null`, no log URLs); no test execution is claimed.
 
 ## 2026-12-17 — Error statement protocol alignment
 
