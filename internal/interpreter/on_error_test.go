@@ -5220,3 +5220,48 @@ func TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary(t *testing.T)
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+// Resume <line> uses the same numeric-value identity as GoTo/GoSub labels.
+// A zero-padded reference must resolve to the equivalent numeric line label.
+func TestResumeLabelResolvesZeroPaddedNumericLineAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"selected": runtime.Long(0),
+		"errNumber": runtime.Long(-1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 5\n" +
+			"selected = 99\n" +
+			"GoTo Finished\n" +
+			"Handler:\n" +
+			"Resume 010\n" +
+			"10:\n" +
+			"selected = 1\n" +
+			"Finished:\n" +
+			"errNumber = Err.Number",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume 010 should resolve numeric line label 10: %v", err)
+	}
+	for name, want := range map[string]int64{"selected": 1, "errNumber": 0} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("Resume to numeric line label left the error handler active")
+	}
+	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+	}
+}
