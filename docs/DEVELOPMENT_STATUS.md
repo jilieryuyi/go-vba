@@ -22671,3 +22671,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `a20871f5b78979fbf177bbbe825a83f7e6619e26`; implementation commit: `898f760fd4e38f2b141f16aedca45c0db4c38a55`.
 - Validation: no GitHub Actions run was returned for the implementation commit. No local Go test execution was performed; this change is committed but unverified.
 - Scope: this covers a GoTo escaping a host-backed For Each body. It does not establish full enumerator cleanup behavior for every non-local transfer, GoSub, Resume label, or every host enumeration protocol edge case.
+
+- CI diagnostics for implementation commit `898f760fd4e38f2b141f16aedca45c0db4c38a55`: Actions run #23583 (`50070565773`) completed with failure for both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`. The job summaries exposed `steps: null`; fetching logs for job IDs `154364670814` and `154364671280` returned `404 BlobNotFound`. Consequently the failure cause and test execution outcome cannot be determined from available evidence.
