@@ -708,3 +708,63 @@ func TestProcedureEndLabelCannotDuplicateBodyLabel(t *testing.T) {
 		t.Fatal("procedure end-label must share the body's case-insensitive label namespace")
 	}
 }
+
+
+// Numeric line labels use decimal value identity throughout the procedure
+// namespace, including the optional EndLabel. A transfer written as 010 must
+// therefore reach an EndLabel declared as 10 for every branch form.
+func TestProcedureEndLabelResolvesNumericLineLabelAliases(t *testing.T) {
+	tests := []struct {
+		name   string
+		branch string
+	}{
+		{name: "GoTo", branch: "GoTo 010"},
+		{name: "On GoTo", branch: "On 1 GoTo 010"},
+		{name: "GoSub", branch: "GoSub 010"},
+		{name: "On GoSub", branch: "On 1 GoSub 010"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for _, name := range []string{"inside", "afterProcedure", "afterCaller"} {
+				if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "NumericEndLabel",
+				Body: parseStatementsForContext(test.branch + "\ninside = 1\nafterProcedure = 2"),
+				EndLabel: &ast.LabelStatement{Name: "10", NumericLine: true},
+			}
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "NumericEndLabelModule",
+				Declarations: []ast.Declaration{procedure},
+			}); err != nil {
+				t.Fatalf("register procedure: %v", err)
+			}
+
+			if err := ctx.Execute(parseStatementsForContext("NumericEndLabel()\nafterCaller = 3")); err != nil {
+				t.Fatalf("execute numeric EndLabel transfer: %v", err)
+			}
+			for name, want := range map[string]int64{
+				"inside": 0,
+				"afterProcedure": 0,
+				"afterCaller": 3,
+			} {
+				value, err := ctx.Variables.Get(name)
+				if err != nil {
+					t.Fatalf("read %s: %v", name, err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("procedure frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+			}
+		})
+	}
+}
