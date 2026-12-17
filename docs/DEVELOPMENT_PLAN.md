@@ -4,7 +4,9 @@
 - [x] Parse comma-separated destination lists and validate every destination against the containing procedure's complete label namespace, including nested statement blocks.
 - [x] Execute 1-based numeric destination selection, fall through for zero and indexes beyond the destination list, and raise VBA error 5 for negative or greater-than-255 indexes.
 - [x] Add syntax, procedure-static-validation, and interpreter regression cases to existing module test files.
-- [ ] Complete MS-VBAL Integer Let-coercion for all supported data-value kinds (the current dispatch accepts numeric Variants exposed by `Float64`; Boolean, String, Date, and Decimal coercion need conformance coverage).
+- [x] Reuse `runtime.CInt` for the required Integer Let-coercion, including banker rounding, Boolean, numeric String, Date, Currency, and Decimal source values; distinguish Integer overflow (error 6) from post-coercion index errors (error 5).
+- [x] Preserve an optional procedure end-label in the AST and validate that its value is distinct from every body label; include it in procedure-wide branch-target resolution.
+- [ ] Runtime transfer to a procedure end-label must complete the containing procedure, including when reached through GoTo, GoSub, Resume, or computed On branches.
 - [ ] Verify computed branches that target nested labels with the same procedure-level transfer semantics as ordinary GoTo/GoSub.
 - [ ] Run focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
 - Push Actions Run #23371 (`49997305576`) for computed On branch execution again reports both Go 1.23 jobs failed with `steps: null` and no job log URLs; no test execution result is available.
