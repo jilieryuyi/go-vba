@@ -4829,18 +4829,18 @@ func TestGoToIntoForEachReportsUninitializedLoopThroughOnError(t *testing.T) {
 		}
 	}
 	program := parseStatementsForContext(
-		"On Error GoTo Handler\\n" +
-			"GoTo Inside\\n" +
-			"afterGoTo = 42\\n" +
-			"GoTo Done\\n" +
-			"For Each item In items\\n" +
-			"Inside:\\n" +
-			"  bodyCount = bodyCount + 1\\n" +
-			"Next item\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"  handlerNumber = Err.Number\\n" +
-			"  Resume Next\\n" +
+		"On Error GoTo Handler\n" +
+			"GoTo Inside\n" +
+			"afterGoTo = 42\n" +
+			"GoTo Done\n" +
+			"For Each item In items\n" +
+			"Inside:\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"  handlerNumber = Err.Number\n" +
+			"  Resume Next\n" +
 			"Done:",
 	)
 	if err := ctx.Execute(program); err != nil {
