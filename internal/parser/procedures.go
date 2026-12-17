@@ -142,15 +142,18 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 	for p.peek().Kind != token.EOF {
 		start := p.peek()
 		param := &ast.Parameter{Passing: ast.ByRef}
+		passingModifierSeen := false
 		for {
 			switch strings.ToLower(p.peek().Lexeme) {
 			case "optional":
 				param.Optional = true
 				p.advance()
 			case "byval":
+				passingModifierSeen = true
 				param.Passing = ast.ByVal
 				p.advance()
 			case "byref":
+				passingModifierSeen = true
 				param.Passing = ast.ByRef
 				p.advance()
 			case "paramarray":
@@ -191,6 +194,9 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 			end = param.Type.GetSpan().End
 		}
 		param.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
+		if param.ParamArray && passingModifierSeen {
+			p.parameterDiagnostic(param, diagPAR218, "ParamArray cannot be combined with an explicit ByVal or ByRef modifier")
+		}
 		params = append(params, param)
 		if p.peek().Kind != token.Comma {
 			break
