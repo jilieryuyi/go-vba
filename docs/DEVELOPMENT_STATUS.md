@@ -22944,3 +22944,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commits: `c573597e1cadff494ea2781bcf98f9eefcc9700a` (initial direct-transfer matrix) and `ded1bd9040752dc66373b7be0987890549328a92` (computed On...GoSub variants).
 - Validation boundary: the predecessor commit's Actions Run #23701 (`50092423581`) reported both Go 1.23 jobs as failed with `steps: null` and no log URLs. This does not establish that tests ran or that the source failed. No local Go test execution was performed. A workflow lookup for the latest test commit returned no run at the time of this update. The regressions are committed but unverified; no test pass is claimed.
 - No production runtime change was made in this iteration. The tests target the existing stateful GoSub continuation implementation and do not establish full MS-VBAL control-transfer conformance.
+
+
+## 2026-12-17 — Procedure GoTo into Do/While/With bodies
+
+- Extended the existing `internal/interpreter/nested_loop_control_test.go`; no new test file was created.
+- Added `TestGoToIntoDoWhileAndWithBodiesPreservesOwner`, covering procedure-level GoTo targets inside Do While, While, and With.
+- Updated `internal/interpreter/context.go` so a GoTo into these stateful owners reconstructs the owning statement around the lexical target tail. Do/While retains its skipped-initial-condition phase; With retains receiver evaluation, leading-dot resolution, and receiver cleanup.
+- The existing For/For Each uninitialized-entry path remains separate and continues to target error 92 at the implicit Next boundary.
+- Commits: test `cb10ec8f4f14f59628e8d7c679bced50545617e7`; implementation `7fe9903bf33f6d893c1276f9a19405d6c6b8b8da`.
+- Validation: workflow lookup for the implementation commit returned no run. No local Go execution was performed; tests are committed but unverified. Do not treat this as a passing result.
+- Remaining gaps: computed `On...GoTo` into stateful owners, nested combinations where multiple stateful constructs own the target path, and full protocol-level verification.
