@@ -4409,9 +4409,6 @@ func TestGoSubToProcedureEndLabelCompletesProcedure(t *testing.T) {
 	}
 }
 
-// TestProcedureEndLabelMustBeDistinctFromBodyLabels verifies the static
-// uniqueness rule for an optional procedure EndLabel and every label in its
-// procedure body. The duplicate is rejected before any body statement runs.
 // TestProcedureEndLabelCompletesProcedureForEveryBranchForm protects the
 // shared MS-VBAL rule: GoTo, On...GoTo, and GoSub targeting the enclosing
 // procedure's EndLabel complete the procedure immediately.
@@ -4432,7 +4429,7 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchForm(t *testing.T) {
 				t.Fatal(err)
 			}
 			worker := procedure("WorkerEndLabel_"+strings.ReplaceAll(test.name, " ", "_"), ast.SubProcedure, nil, nil,
-				test.branch+"\\n"+
+				test.branch+"\n"+
 					"result = result + 1")
 			worker.EndLabel = &ast.LabelStatement{Name: "ProcedureEnd"}
 			module := &ast.Module{Name: "EndLabelBranch_" + strings.ReplaceAll(test.name, " ", "_"), Declarations: []ast.Declaration{worker}}
@@ -4440,7 +4437,7 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchForm(t *testing.T) {
 				t.Fatalf("register module: %v", err)
 			}
 
-			call := worker.Name + "()\\nresult = result + 10"
+			call := worker.Name + "()\nresult = result + 10"
 			if err := ctx.Execute(parseStatementsForContext(call)); err != nil {
 				t.Fatalf("execute %s to procedure EndLabel: %v", test.name, err)
 			}
@@ -4459,6 +4456,9 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchForm(t *testing.T) {
 	}
 }
 
+// TestProcedureEndLabelMustBeDistinctFromBodyLabels verifies the static
+// uniqueness rule for an optional procedure EndLabel and every label in its
+// procedure body. The duplicate is rejected before any body statement runs.
 func TestProcedureEndLabelMustBeDistinctFromBodyLabels(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	worker := procedure("DuplicateEndLabel", ast.SubProcedure, nil, nil,
