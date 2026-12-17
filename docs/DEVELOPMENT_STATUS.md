@@ -22868,3 +22868,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - This verifies numeric line-label value identity at the optional procedure EndLabel boundary, complementing existing top-level/nested duplicate-label and target-alias coverage.
 - Test commit: `eeeef469edf871c761444ef448577eb9d53c1f88`.
 - Validation: pending. GitHub Actions run `50083828564` for the preceding main head failed before job steps were created (`steps: null`); this new test has not been executed and is not claimed passing.
+
+
+## 2026-12-17 — Numeric EndLabel duplicate-alias validation
+
+- Extended the existing `internal/interpreter/gosub_procedure_scope_test.go`; no new test file.
+- Added `TestProcedureEndLabelRejectsDuplicateNumericBodyLabelAlias`.
+- Covers both source spellings: body label `010` with EndLabel `10`, and body label `10` with EndLabel `010`.
+- Verifies that numeric line-label identity is enforced across the complete procedure-local namespace, including the optional procedure EndLabel, not only between ordinary body labels.
+- Test commit: `e5514d7b63d7be325839464ad5b36fcce1eae950`.
+- Validation: pending; no passing Go test run is claimed.
