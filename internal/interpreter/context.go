@@ -6533,7 +6533,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					body = loop.Body
 				}
 				if body != nil {
-					if tail, ok := statementBlockTailAtLabel(body, statementLabelKey(jump.label)); ok {
+					if tail, ok := statefulLoopBodyTailAtLabel(body, statementLabelKey(jump.label)); ok {
 						if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
 							return err
 						}
