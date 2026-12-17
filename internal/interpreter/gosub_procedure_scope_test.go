@@ -973,3 +973,74 @@ func TestProcedureGoSubIntoForBodiesWithoutReturnRaisesError92(t *testing.T) {
 		})
 	}
 }
+
+
+// Error 92 synthesized at an uninitialized GoSub loop boundary must travel
+// through the procedure's configured VBA error handler, not escape as an
+// interpreter-only failure. Resume Next continues after the boundary.
+func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
+	tests := []struct {
+		name string
+		handler string
+	}{
+		{
+			name: "Resume Next",
+			handler: "On Error Resume Next",
+		},
+		{
+			name: "GoTo handler and Resume Next",
+			handler: "On Error GoTo Handler",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name := range map[string]bool{
+				"workerCount": true,
+				"afterGoSub": true,
+				"afterProcedure": true,
+				"handlerCount": true,
+				"errNumber": true,
+			} {
+				if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			source := test.handler + "\n" +
+				"GoSub Worker\nafterGoSub = 1\nGoTo Finished\n" +
+				"For i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nNext i\n" +
+				"Finished:\nafterProcedure = 2\nerrNumber = Err.Number\nGoTo ProcedureEnd\n" +
+				"Handler:\nhandlerCount = handlerCount + 1\nResume Next\n" +
+				"ProcedureEnd:"
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RunGoSubBoundaryHandler",
+				Body: parseStatementsForContext(source),
+			}
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "GoSubBoundaryHandlerModule",
+				Declarations: []ast.Declaration{procedure},
+			}); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("RunGoSubBoundaryHandler()")); err != nil {
+				t.Fatalf("procedure error handler: %v", err)
+			}
+			for name, want := range map[string]int64{
+				"workerCount": 1,
+				"afterGoSub": 0,
+				"afterProcedure": 2,
+				"handlerCount": 1,
+				"errNumber": 92,
+			} {
+				value, err := ctx.Variables.Get(name)
+				if err != nil {
+					t.Fatalf("read %s: %v", name, err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+		})
+	}
+}
