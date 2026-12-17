@@ -4548,3 +4548,36 @@ func TestProcedureBranchTargetsMustBeDefinedStatically(t *testing.T) {
 		})
 	}
 }
+
+
+// TestOnErrorHandlerTargetMustBeDefinedStatically verifies the MS-VBAL
+// procedure-level label requirement for On Error GoTo, including unreachable
+// and nested handler declarations.
+func TestOnErrorHandlerTargetMustBeDefinedStatically(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+	}{
+		{name: "missing handler", source: "On Error GoTo Missing\nGoTo Done\nDone:"},
+		{
+			name: "nested handler declaration",
+			source: "If True Then\n" +
+				"  On Error GoTo Missing\n" +
+				"End If\n" +
+				"Done:",
+		},
+		{name: "unreachable handler declaration", source: "GoTo Done\nOn Error GoTo Missing\nDone:"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(test.source))
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "error-handler label not found: missing") {
+				t.Fatalf("Execute error = %v; want static missing handler label error", err)
+			}
+			if ctx.executeDepth != 0 {
+				t.Fatalf("executeDepth = %d after static validation failure; want 0", ctx.executeDepth)
+			}
+		})
+	}
+}
