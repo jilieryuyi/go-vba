@@ -4,7 +4,7 @@
 - Covers direct `GoTo`, `On...GoTo`, and `GoSub` targeting the containing procedure's optional `EndLabel`; each must complete that procedure immediately, skip its post-transfer body statement, and resume the caller.
 - Covers top-level and nested-block `GoTo` / `On...GoTo` transfers, plus direct `GoSub`; asserts procedure call/execution frames are balanced after each transfer. No runtime implementation change was made because this iteration targets conformance regressions, not a demonstrated runtime defect.
 - Test commits: `0ca07ac8fa400b4a8fcd843421d14043dfc57b0a` and `440084e444e209ada6e500e5f4a478d877e718d5` (initial test commit: `ce4ed155373779619c089ae8d15bfa5dfdc7fefb`).
-- Validation: the prior run #23654 failed before runner assignment (both jobs had no steps and runner ID 0); rerunning did not produce a new attempt. A fresh CI run #23655 was queued for the expanded test commit. No local Go test execution was performed; do not claim this test as passing until CI completes.
+- Validation: the prior run #23654 failed before runner assignment (both jobs had no steps and runner ID 0); rerunning did not produce a new attempt. A fresh CI run #23655 also failed before runner assignment (both jobs reported zero steps and runner ID 0); failed jobs were submitted for rerun, but no successful execution is available yet. No local Go test execution was performed; do not claim this test as passing.
 - Protocol references: MS-VBAL §§5.4.2.12–5.4.2.14 (GoTo, On...GoTo, GoSub procedure EndLabel behavior).
 
 ---
