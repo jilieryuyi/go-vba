@@ -22411,3 +22411,7 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commits: `c280edbb950b1e7a0e5d7cfb7e185468ef982408` (AST phase marker), `2c65e475863502f28c548aa7b1fc7153c3c34401` (mark transferred loop nodes), `eba4bbad8537faaf0837f8059059fb8b321215e9` (consume one-shot phase), `7e4d5203b5d807b063c9bb4d322e4b331ed396ba` (false-precondition regression).
 - Validation: no local Go test execution or GitHub Actions run has been confirmed. These tests are not claimed as passing.
 - Follow-up: audit Resume / Resume Next while the first-entry marker is consumed, plus GoSub / Return transfer through the same nested loop shape. Confirm the exact behavior against MS-VBAL and avoid treating this targeted transition as full loop-transfer coverage.
+
+
+- Additional regression coverage: the same table now includes a post-tested `Do ... Loop While` case, ensuring the first-entry bypass does not suppress the trailing condition. Added in `650340b0d6190a0226a37fd323d31d66bf8983b1`.
+- The While executor's phase branch was reformatted without changing its behavior in `e5044bc51a1646e48ffbb83218228cf4c4ce4586`.
