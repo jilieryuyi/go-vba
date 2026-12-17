@@ -167,6 +167,23 @@ func statementBlockTailAtLabel(statements []ast.Statement, key string) ([]ast.St
 	return nil, false
 }
 
+// spliceStatementTail replaces the statement that owns a nested target
+// with the target's remaining lexical statement stream. Executing the flattened
+// stream in the owning frame preserves GoSub Return addresses and resumes the
+// enclosing procedure after the containing statement block completes.
+func spliceStatementTail(statements []ast.Statement, index int, tail []ast.Statement) []ast.Statement {
+	if index < 0 {
+		return cloneStatementSlice(statements)
+	}
+	if index > len(statements) {
+		index = len(statements)
+	}
+	result := make([]ast.Statement, 0, index+len(tail))
+	result = append(result, statements[:index]...)
+	result = append(result, tail...)
+	return result
+}
+
 // takeRecovery transfers the suspended recovery payload out of a procedure
 // activation as one operation. Error policy, handler status, and the fault
 // index remain on the activation; only one-shot continuation data is cleared.
