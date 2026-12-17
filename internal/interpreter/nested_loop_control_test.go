@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -202,5 +203,100 @@ func TestExitForInThreeLevelMixedNestingTargetsNearestFor(t *testing.T) {
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
+	}
+}
+
+
+// A procedure-level GoTo may execute the tail after a label nested in a For
+// body, but it must not synthesize the skipped loop initialization. The
+// implicit Next boundary reports VBA error 92 after the target tail executes.
+func TestGoToIntoUninitializedForExecutesTargetTailThenRaisesError92(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0),
+		"skipped": runtime.Long(0),
+		"visited": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"GoTo Target\n" +
+			"For i = 1 To 2\n" +
+			"  skipped = skipped + 1\n" +
+			"Target:\n" +
+			"  visited = visited + 1\n" +
+			"Next i\n" +
+			"after = 1",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, runtime.ErrForLoopNotInitialized) {
+		t.Fatalf("GoTo into uninitialized For error = %v, want VBA error 92", err)
+	}
+	for name, want := range map[string]int64{
+		"skipped": 0,
+		"visited": 1,
+		"after": 0,
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
+
+// Entering a For Each label inside With must establish the With receiver for
+// the transferred tail, unwind it, and then report error 92 at the loop's
+// implicit Next boundary without acquiring an enumerator.
+func TestGoToIntoUninitializedForEachWithPreservesReceiverAndRaisesError92(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)}),
+		"item": runtime.Empty(),
+		"target": runtime.ObjectValue(object),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"GoTo Target\n" +
+			"For Each item In items\n" +
+			"  With target\n" +
+			"Target:\n" +
+			"    .Value = .Value + 1\n" +
+			"  End With\n" +
+			"Next item\n" +
+			"after = 1",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, runtime.ErrForLoopNotInitialized) {
+		t.Fatalf("GoTo into uninitialized For Each error = %v, want VBA error 92", err)
+	}
+	value, readErr := object.ReadMember("value")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("target.Value = %v, %v; want 1", value, valueErr)
+	}
+	after, resolveErr := ctx.Resolve("after")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("after = %v, %v; want 0", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked after branch: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
