@@ -79,7 +79,7 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 
 	proc := &ast.ProcedureDeclaration{Access: access, IsStatic: isStatic, Kind: kind, Name: name.Lexeme}
 	if p.peek().Kind == token.LeftParen {
-		proc.Parameters = p.parseParameterList()
+		proc.Parameters = p.parseParameterList(kind == ast.PropertyLetProcedure || kind == ast.PropertySetProcedure)
 	}
 	if p.matchKeyword("as") {
 		proc.ReturnType = p.parseTypeReference()
@@ -132,7 +132,7 @@ func procedureEndKeyword(kind ast.ProcedureKind) string {
 	}
 }
 
-func (p *Parser) parseParameterList() []*ast.Parameter {
+func (p *Parser) parseParameterList(propertySetter bool) []*ast.Parameter {
 	p.advance() // (
 	var params []*ast.Parameter
 	if p.peek().Kind == token.RightParen {
@@ -208,11 +208,11 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 		return params
 	}
 	p.advance()
-	p.validateParameterList(params)
+	p.validateParameterList(params, propertySetter)
 	return params
 }
 
-func (p *Parser) validateParameterList(params []*ast.Parameter) {
+func (p *Parser) validateParameterList(params []*ast.Parameter, propertySetter bool) {
 	optionalSeen := false
 	for i, param := range params {
 		if param == nil {
@@ -225,8 +225,14 @@ func (p *Parser) validateParameterList(params []*ast.Parameter) {
 			if optionalSeen {
 				p.parameterDiagnostic(param, diagPAR210, "ParamArray cannot be combined with Optional parameters")
 			}
-			if i != len(params)-1 {
-				p.parameterDiagnostic(param, diagPAR211, "ParamArray must be the final parameter")
+			validPosition := i == len(params)-1
+			if propertySetter {
+				// Property Let/Set reserve the final argument for the assigned value;
+				// ParamArray may occupy only the final index-argument position.
+				validPosition = i == len(params)-2
+			}
+			if !validPosition {
+				p.parameterDiagnostic(param, diagPAR211, "ParamArray must be the final parameter (or final index parameter of Property Let/Set)")
 			}
 			if param.Type != nil && !param.Type.IsVariant && !strings.EqualFold(param.Type.Name, "Variant") {
 				p.parameterDiagnostic(param, diagPAR212, "ParamArray parameter must have Variant element type")
