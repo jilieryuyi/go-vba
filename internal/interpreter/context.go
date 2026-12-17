@@ -5700,6 +5700,29 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			cursor.frames = nil
 			return true, nil
 		}
+		// A GoTo that escapes this For Each body terminates the enumeration.
+		// Release the host enumerator before the procedure-level frame applies
+		// the branch. If release fails, Resume retries only Close and then
+		// re-raises the original branch; Resume Next skips the failed release
+		// and still performs the branch while Context retains cleanup ownership.
+		var branch *jumpSignal
+		if errors.As(bodyErr, &branch) && closeEnumerator != nil && !closed {
+			var resumeBranch func(skipFault bool, cursor *goSubFrameCursor) error
+			resumeBranch = func(skipFault bool, _ *goSubFrameCursor) error {
+				if skipFault {
+					registerEnumeratorCleanup()
+					return bodyErr
+				}
+				if closeErr := retryContextCleanup(closeEnumerator); closeErr != nil {
+					registerEnumeratorCleanup()
+					c.pushLoopContinuation(resumeBranch)
+					return fmt.Errorf("close For Each enumerator before GoTo: %w", closeErr)
+				}
+				closed = true
+				return bodyErr
+			}
+			return false, resumeBranch(false, cursor)
+		}
 		nested := snapshotResumeContinuationError(bodyErr)
 		if nested != nil {
 			retry := append([]ast.Statement(nil), nested.retry...)
