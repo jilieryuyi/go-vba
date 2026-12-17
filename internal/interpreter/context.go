@@ -6555,15 +6555,19 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		var returnFromGoSub *returnSignal
 		if errors.As(err, &returnFromGoSub) {
 			if len(frame.goSubReturnStack) == 0 {
-				return runtime.ErrReturnWithoutGoSub
+				// Return without a matching GoSub is VBA runtime error 3. Keep
+				// it in the ordinary error path so the active On Error handler
+				// (including Resume Next) can observe and handle it.
+				err = runtime.ErrReturnWithoutGoSub
+			} else {
+				returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
+				frame.goSubReturnStack = frame.goSubReturnStack[:len(frame.goSubReturnStack)-1]
+				frame.statements = returnedFrame.statements
+				frame.labels = returnedFrame.labels
+				frame.pc = returnedFrame.pc
+				frame.swappedScope = returnedFrame.swappedScope
+				continue
 			}
-			returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
-			frame.goSubReturnStack = frame.goSubReturnStack[:len(frame.goSubReturnStack)-1]
-			frame.statements = returnedFrame.statements
-			frame.labels = returnedFrame.labels
-			frame.pc = returnedFrame.pc
-			frame.swappedScope = returnedFrame.swappedScope
-			continue
 		}
 		var jump *jumpSignal
 		if errors.As(err, &jump) {

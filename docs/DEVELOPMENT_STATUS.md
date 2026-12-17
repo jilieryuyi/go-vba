@@ -1,3 +1,12 @@
+## 2026-12-17 — Return without GoSub participates in normal error handling
+
+- Corrected the interpreter's Return dispatch: when the current procedure has no suspended GoSub return address, the resulting VBA error 3 now flows through the ordinary runtime-error path instead of returning immediately from the execution loop.
+- This makes On Error Resume Next and On Error GoTo able to handle the run-time error as required; an unhandled Return still surfaces as VBA error 3.
+- Added TestReturnWithoutGoSubIsAResumableVBAError to the existing internal/interpreter/on_error_test.go, covering unhandled mapping, Resume Next, and a label handler that resumes after Return. No new test file.
+- Validation is pending actual Go test execution. Prior Actions failures with missing job steps do not count as passing or failing test evidence.
+
+---
+
 ## 2026-12-17 — GoSub return-address isolation across procedure calls
 
 - Added `TestGoSubReturnAddressSurvivesProcedureCallWithNestedGoSub` to the existing `internal/interpreter/on_error_test.go`; no new test file.

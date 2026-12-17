@@ -4736,3 +4736,77 @@ func TestGoSubReturnAddressSurvivesProcedureCallWithNestedGoSub(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// TestReturnWithoutGoSubIsAResumableVBAError verifies that the dynamic
+// Return-without-GoSub error is routed through the procedure's active error
+// handler rather than escaping the execution loop as an untrappable error.
+func TestReturnWithoutGoSubIsAResumableVBAError(t *testing.T) {
+	t.Run("unhandled error maps to VBA error 3", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		err := ctx.Execute(parseStatementsForContext("Return"))
+		var mapped *runtime.RuntimeError
+		if !errors.As(err, &mapped) {
+			t.Fatalf("Return error = %T (%v), want VBA RuntimeError", err, err)
+		}
+		if mapped.Number != 3 || mapped.Description != "Return without GoSub" {
+			t.Fatalf("Return error = %+v, want VBA error 3", mapped)
+		}
+	})
+
+	t.Run("On Error Resume Next handles error 3", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.DeclareVariable("capturedNumber", runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+		program := parseStatementsForContext(
+			"On Error Resume Next\\n" +
+				"Return\\n" +
+				"capturedNumber = Err.Number",
+		)
+		if err := ctx.Execute(program); err != nil {
+			t.Fatalf("On Error Resume Next should handle Return without GoSub: %v", err)
+		}
+		value, err := ctx.Resolve("capturedNumber")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+			t.Fatalf("Err.Number = %v, %v; want 3", value, valueErr)
+		}
+	})
+
+	t.Run("On Error GoTo handler can Resume Next past Return", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		for _, name := range []string{"handlerNumber", "continued"} {
+			if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		program := parseStatementsForContext(
+			"On Error GoTo Handler\\n" +
+				"Return\\n" +
+				"continued = 42\\n" +
+				"GoTo Done\\n" +
+				"Handler:\\n" +
+				"handlerNumber = Err.Number\\n" +
+				"Resume Next\\n" +
+				"Done:",
+		)
+		if err := ctx.Execute(program); err != nil {
+			t.Fatalf("handler should Resume Next past Return without GoSub: %v", err)
+		}
+		for name, want := range map[string]int64{"handlerNumber": 3, "continued": 42} {
+			value, err := ctx.Resolve(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != want {
+				t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+			}
+		}
+		if ctx.resumeState.handlerActive {
+			t.Fatal("handler state leaked after Resume Next")
+		}
+	})
+}
