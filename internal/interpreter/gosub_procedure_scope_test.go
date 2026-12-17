@@ -1806,3 +1806,66 @@ func TestOnErrorGoToMinusOneInsideGoSubRetainsHandlerAndReturnAddress(t *testing
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+// Clearing the active error with On Error GoTo -1 must not discard either
+// nested GoSub return address. A second fault after the inner Return also
+// verifies that the configured procedure handler remains enabled.
+func TestOnErrorGoToMinusOneInsideNestedGoSubPreservesReturnFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"handlerCount": true, "firstError": true, "lastError": true,
+		"innerTail": true, "outerTail": true, "afterOuter": true,
+		"completed": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n"+
+			"GoSub OuterWorker\n"+
+			"afterOuter = afterOuter + 1\n"+
+			"GoTo Finished\n"+
+			"OuterWorker:\n"+
+			"GoSub InnerWorker\n"+
+			"Err.Raise 749, \"gosub.nested.outer\", \"outer worker error\"\n"+
+			"outerTail = outerTail + 1\n"+
+			"Return\n"+
+			"InnerWorker:\n"+
+			"Err.Raise 748, \"gosub.nested.inner\", \"inner worker error\"\n"+
+			"innerTail = innerTail + 1\n"+
+			"Return\n"+
+			"Failed:\n"+
+			"handlerCount = handlerCount + 1\n"+
+			"If handlerCount = 1 Then firstError = Err.Number\n"+
+			"lastError = Err.Number\n"+
+			"If handlerCount = 1 Then On Error GoTo -1\n"+
+			"Resume Next\n"+
+			"Finished:\n"+
+			"completed = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("On Error GoTo -1 with nested GoSub frames: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 2, "firstError": 748, "lastError": 749,
+		"innerTail": 1, "outerTail": 1, "afterOuter": 1, "completed": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "Failed" ||
+		len(ctx.resumeState.goSubFrames) != 0 || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
