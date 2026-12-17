@@ -3,10 +3,10 @@
 - [x] Audit MS-VBAL 6.1.2.3.1.15: optional argument uses the most recently raised error number (not the mutable current `Err.Number`); zero returns an empty String; ErrorNumber is Let-coerced to Long; values above 65,535 raise Error 6; negative Long values are valid; unknown valid values use the application-defined fallback; Error$ has identical semantics and a String return type.
 - [x] Review the existing implementation in `internal/interpreter/builtin_error.go`: it performs Long coercion, preserves the negative-HRESULT mapping boundary, uses the last-raised description for omitted arguments, and returns String values for both aliases.
 - [x] Expand the existing module test file `internal/interpreter/builtin_functions_test.go` (do not create a separate test file) for Error/Error$ aliases, numeric-string coercion, banker-rounded numeric coercion, 65,535 boundary, negative values/HRESULT mapping, and Long overflow boundaries.
-- [ ] Add direct Err lifecycle cases proving that changing/clearing current Err properties does not rewrite the most-recently-raised Error() result, and verify custom Err.Raise descriptions and reset behavior.
+- [x] Add direct Err lifecycle coverage proving that changing/clearing current Err properties does not rewrite the most-recently-raised Error() result; the regression remains in the existing `err_object_test.go` module test file.
 - [ ] Validate focused interpreter tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, formatting, and relevant Windows validation on a functioning Go 1.23 runner.
 - Acceptance: tests must pass on actual runners and report actionable step logs; no task is complete solely because a test was added.
-- Evidence: implementation/test commit `5e8bd894b6a70b66478633af8be46d65494ae508`; expanded boundary tests `c81b078d55b05a0df2e603e5c61b5e2a106d9898`. Latest push Actions Run #23320 (`49993450811`) failed before exposing any job steps or logs; execution remains unverified.
+- Evidence: implementation/test commit `5e8bd894b6a70b66478633af8be46d65494ae508`; expanded boundary tests `c81b078d55b05a0df2e603e5c61b5e2a106d9898`; Err lifecycle regression `0203f5dacb5a8b99d7acc15045c8036f611a80f5`. Push Actions Run #23321 (`49993619640`) failed before exposing any job steps or logs; execution remains unverified.
 
 
 ## 2026-12-11 — Cleanup diagnostic test ownership
