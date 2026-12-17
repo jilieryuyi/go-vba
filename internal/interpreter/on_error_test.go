@@ -3565,3 +3565,49 @@ func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
 		})
 	}
 }
+
+
+func TestComputedOnGoSubFromNestedBlockTargetsProcedureNestedLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"choice": runtime.Long(1),
+		"target": runtime.Long(0),
+		"tail":   runtime.Long(0),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"If True Then\n" +
+			"  On choice GoSub Inside\n" +
+			"  tail = 3\n" +
+			"End If\n" +
+			"result = 43\n" +
+			"If False Then\n" +
+			"  Select Case 0\n" +
+			"  Case 1\n" +
+			"    Inside:\n" +
+			"    target = 9\n" +
+			"    Return\n" +
+			"  End Select\n" +
+		"End If",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("computed GoSub from nested block: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"target": 9,
+		"tail":   3,
+		"result": 43,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
