@@ -2180,3 +2180,46 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 			state.releaseAttempts, state.releases, state.retains)
 	}
 }
+
+
+func TestGoToIntoForBodyPreservesNestedWithReceiver(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{
+		"value": runtime.Long(10),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("i", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"GoTo Inside\n" +
+			"For i = 1 To 2\n" +
+			"  If False Then\n" +
+			"    With target\n" +
+			"Inside:\n" +
+			"      .Value = .Value + 1\n" +
+			"    End With\n" +
+			"  End If\n" +
+			"Next i\n",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, ErrForLoopNotInitialized) {
+		t.Fatalf("Execute error = %v, want ErrForLoopNotInitialized", err)
+	}
+	value, readErr := object.ReadMember("value")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 11 {
+		t.Fatalf("target.Value = %v, %v; want 11", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after error 92", len(ctx.withStack))
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after error 92, want 0", ctx.executeDepth)
+	}
+}
