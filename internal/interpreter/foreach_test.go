@@ -1611,3 +1611,64 @@ func TestGoToIntoForEachBodyRunsTailThenRaisesErrorNinetyTwo(t *testing.T) {
 		t.Fatalf("visited = %v, want 1 statement executed before the implicit Next", value)
 	}
 }
+
+
+func TestGoToOutOfForEachClosesEnumeratorAndSkipsRemainingElements(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		jump string
+	}{
+		{name: "direct", jump: "GoTo Finished"},
+		{name: "nested If", jump: "If True Then\nGoTo Finished\nEnd If"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			enumerator := &lifecycleForEachEnumerator{
+				values: []runtime.Variant{runtime.Long(11), runtime.Long(22), runtime.Long(33)},
+			}
+			ctx := newLifecycleForEachContext(t, &lifecycleForEachCollection{enumerator: enumerator})
+			for name, value := range map[string]runtime.Variant{
+				"bodyCount": runtime.Long(0),
+				"afterLoop": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			program := parseStatementsForContext(
+				"For Each item In items\n" +
+					"bodyCount = bodyCount + 1\n" +
+					tc.jump + "\n" +
+					"bodyCount = bodyCount + 100\n" +
+					"Next item\n" +
+					"Finished:\n" +
+					"afterLoop = 77",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("GoTo out of For Each: %v", err)
+			}
+
+			for name, want := range map[string]int64{"bodyCount": 1, "afterLoop": 77} {
+				value, err := ctx.Variables.Get(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if enumerator.index != 1 {
+				t.Errorf("enumerator advanced to index %d, want 1", enumerator.index)
+			}
+			if enumerator.closeCalls != 1 {
+				t.Errorf("enumerator Close calls = %d, want 1", enumerator.closeCalls)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("Context.Close: %v", err)
+			}
+			if enumerator.closeCalls != 1 {
+				t.Errorf("Context.Close repeated enumerator release: calls=%d", enumerator.closeCalls)
+			}
+		})
+	}
+}
