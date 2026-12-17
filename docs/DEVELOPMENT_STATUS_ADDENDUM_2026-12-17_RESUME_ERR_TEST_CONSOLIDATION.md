@@ -26,3 +26,5 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - The regression exercises lexer output, `ParseModule`, parsed `ProcedureDeclaration.EndLabel`, module registration, runtime GoTo transfer to the end label, and caller continuation.
 - Kept the test with the procedure module tests; no new test file was created.
 - Validation remains pending until GitHub Actions provides actionable runner step logs; this commit does not claim the test was executed.
+
+- Push-triggered Actions run [#50021954298](https://github.com/jilieryuyi/go-vba/actions/runs/50021954298) for test commit `22c9cdfbc142d510bb97073c119bdcd5fee975d1` completed as failure. Both Go test and Windows native Automation jobs returned empty step lists; no compiler/test output is available, so this is an infrastructure/runner evidence gap rather than a diagnosed source failure.
