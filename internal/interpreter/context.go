@@ -6428,6 +6428,11 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 	if err := frame.indexLabels(); err != nil {
 		return err
 	}
+	if isProcedureLevel {
+		if err := validateGoSubTargets(frame.statements); err != nil {
+			return err
+		}
+	}
 
 	for frame.pc = 0; frame.pc < len(frame.statements); {
 		// Keep the scoped cursor synchronized with this frame before dispatching
