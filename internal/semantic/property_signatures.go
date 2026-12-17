@@ -28,6 +28,13 @@ func DiagnosePropertySignatures(module *ast.Module, scope ...*ProjectScopes) []s
 	groups := make(map[string]*propertySignatureGroup)
 	var order []string
 	var diagnostics []source.Diagnostic
+	propertyNames := make(map[string]bool)
+	for _, declaration := range module.Declarations {
+		if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil && isPropertyAccessor(procedure.Kind) {
+			propertyNames[normalizeName(procedure.Name)] = true
+		}
+	}
+	reportedNameConflicts := make(map[string]bool)
 	for _, declaration := range module.Declarations {
 		procedure, ok := declaration.(*ast.ProcedureDeclaration)
 		if !ok || procedure == nil || !isPropertyAccessor(procedure.Kind) {
@@ -70,6 +77,16 @@ func DiagnosePropertySignatures(module *ast.Module, scope ...*ProjectScopes) []s
 
 	for _, key := range order {
 		group := groups[key]
+		if !reportedNameConflicts[key] && propertyNameConflictsWithOtherDeclaration(module, key) {
+			accessor := group.get
+			if accessor == nil { accessor = group.let }
+			if accessor == nil { accessor = group.set }
+			if accessor != nil {
+				diagnostics = append(diagnostics, propertySignatureDiagnostic(
+					"SEM033", accessor, fmt.Sprintf("Property %s conflicts with another declaration in the same module", group.name)))
+				reportedNameConflicts[key] = true
+			}
+		}
 		for _, setter := range []*ast.ProcedureDeclaration{group.let, group.set} {
 			if setter == nil {
 				continue
@@ -95,6 +112,38 @@ func DiagnosePropertySignatures(module *ast.Module, scope ...*ProjectScopes) []s
 		}
 	}
 	return diagnostics
+}
+
+
+func propertyNameConflictsWithOtherDeclaration(module *ast.Module, propertyName string) bool {
+	if module == nil {
+		return false
+	}
+	for _, declaration := range module.Declarations {
+		switch node := declaration.(type) {
+		case *ast.VariableDeclaration:
+			for _, variable := range node.Variables {
+				if variable != nil && normalizeName(variable.Name) == propertyName {
+					return true
+				}
+			}
+		case *ast.ConstantDeclaration:
+			if normalizeName(node.Name) == propertyName { return true }
+		case *ast.EnumDeclaration:
+			if normalizeName(node.Name) == propertyName { return true }
+		case *ast.UserTypeDeclaration:
+			if normalizeName(node.Name) == propertyName { return true }
+		case *ast.EventDeclaration:
+			if normalizeName(node.Name) == propertyName { return true }
+		case *ast.ExternalDeclaration:
+			if normalizeName(node.Name) == propertyName { return true }
+		case *ast.ProcedureDeclaration:
+			if node != nil && !isPropertyAccessor(node.Kind) && normalizeName(node.Name) == propertyName {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func diagnosePropertySetterValueParameter(name string, setter *ast.ProcedureDeclaration) []source.Diagnostic {
