@@ -9,6 +9,7 @@
 - [ ] Runtime transfer to a procedure end-label must complete the containing procedure, including when reached through GoTo, GoSub, Resume, or computed On branches.
 - [ ] Verify computed branches that target nested labels with the same procedure-level transfer semantics as ordinary GoTo/GoSub.
 - [ ] Run focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
+- Push Actions Run #23377 (`49997893041`) for Integer coercion again returned failed Go 1.23 Linux and Windows jobs with `steps: null` and no job log URLs; source/test execution remains unverified.
 - Push Actions Run #23371 (`49997305576`) for computed On branch execution again reports both Go 1.23 jobs failed with `steps: null` and no job log URLs; no test execution result is available.
 
 Normative basis: MS-VBAL §5.4.2.13 and §5.4.2.16 (computed On...GoTo/GoSub). The specification defines Integer Let-coercion, 1-based destination selection, fall-through for zero/out-of-list indexes, and runtime error 5 for negative or greater-than-255 values.
