@@ -1,3 +1,12 @@
+## 2026-12-17 — Procedure-level GoSub into For / For Each bodies
+
+- Extended procedure-scope GoSub target resolution to labels nested in numeric For and For Each bodies, including targets reached from a nested If block.
+- Entering these targets does not execute the loop initializer or acquire a For Each enumerator. The target tail runs in the procedure statement stream, and Return restores the suspended nested caller continuation before the implicit Next boundary.
+- Added table-driven direct GoSub and computed On...GoSub coverage to the existing `internal/interpreter/gosub_procedure_scope_test.go`; no new test file.
+- Validation: awaiting an executable Go test runner. The latest Actions run (#23686) failed before creating job steps, so it provides no test result.
+
+---
+
 ## 2026-12-17 — Procedure-level GoSub into stateful Do/While bodies
 
 - Updated GoSub target resolution to recognize labels nested in Do, While, and With constructs when the target belongs to the procedure statement stream.
