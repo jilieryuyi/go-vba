@@ -493,3 +493,23 @@ func TestBuildProjectScopesRebuildsIndependentTypeRegistrySnapshot(t *testing.T)
 		t.Fatalf("rebuilt type descriptor = %#v", newDescriptors)
 	}
 }
+
+
+func TestBuildProjectScopesRetainsPropertyNameConflictForDiagnostics(t *testing.T) {
+	model, err := project.New("PropertyNameConflict")
+	if err != nil { t.Fatal(err) }
+	_, err = model.AddModule(&ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Item"}}},
+			&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure},
+		},
+	}, "Module1.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatalf("scope construction should retain conflict for semantic diagnosis: %v", err) }
+	moduleScope, ok := scopes.ModuleScope("Module1")
+	if !ok || len(moduleScope.LookupAll("item")) != 2 {
+		t.Fatalf("property conflict symbols = %#v, want both declarations retained", moduleScope.LookupAll("item"))
+	}
+}
