@@ -22678,3 +22678,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - CI for the earlier implementation commit `898f760fd4e38f2b141f16aedca45c0db4c38a55` failed in both jobs, with `steps: null` and log downloads returning `404 BlobNotFound`; it does not validate or falsify the follow-up correction. A workflow lookup for `544145488d45c53c022a8b8df011c250f7be1727` returned no run.
 
 - CI for follow-up commit `544145488d45c53c022a8b8df011c250f7be1727`: Actions run #23586 (`50070779190`) completed with failure for both Go 1.23 jobs. Both job summaries returned `steps: null`; log retrieval for job IDs `154365408713` and `154365409323` returned `404 BlobNotFound`. The available metadata does not reveal whether tests ran or why the jobs failed.
+
+## 2026-12-17 — Nested Host For Each GoTo cleanup
+
+- Added `TestNestedHostForEachGoToOutClosesInnerBeforeOuter` to the existing `internal/interpreter/foreach_exit_for_host_test.go`. It asserts that a procedure-level GoTo leaving nested host-backed For Each loops closes the inner enumerator before the outer enumerator, executes the target, and leaves no pending cleanup or loop/GoSub continuation.
+- Added `TestNestedHostForEachGoToCloseFailureResumeClosesInnerBeforeOuter` in the same test file. It exercises a transient inner Close failure, Resume retry, preservation of the original GoTo, and outer cleanup ordering.
+- Test commits: `f2e357ad8e46e93aed7c91fa6a55324433e3dd67` and `786634eb67c495cbafe772c29ab40ff7dd7d1f1c`.
+- Validation: GitHub Actions workflow lookups returned no run for either test commit. No local Go test execution was performed; these tests are committed but unverified.
+- No production change was made in this iteration: this is targeted regression coverage for the nested cleanup and recovery path. Passing tests are still needed before treating this behavior as validated.
