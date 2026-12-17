@@ -332,3 +332,67 @@ func TestExecutionFrameClearsStaleLabelIndexWhenReindexingFails(t *testing.T) {
 		t.Fatalf("failed re-index left stale executable labels: %#v", frame.labels)
 	}
 }
+
+func TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind(t *testing.T) {
+	tests := []struct {
+		name string
+		body []ast.Statement
+		path []ast.Statement
+	}{
+		{
+			name: "If Else body",
+			body: []ast.Statement{
+				&ast.IfStatement{ElseBody: []ast.Statement{
+					&ast.LabelStatement{Name: "Target"},
+				}},
+			},
+			path: []ast.Statement{
+				nil, // filled with the owning For Each below
+			},
+		},
+		{
+			name: "Select Case Block",
+			body: []ast.Statement{
+				&ast.SelectStatement{Cases: []*ast.CaseClause{
+					{Body: []ast.Statement{
+						&ast.BlockStatement{Statements: []ast.Statement{
+							&ast.LabelStatement{Name: "Target"},
+							&ast.ExpressionStatement{},
+						}},
+					}},
+				}},
+			},
+			path: []ast.Statement{nil, nil, nil},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			owner := &ast.ForEachStatement{Body: test.body}
+			target, found := findStatefulBranchTarget([]ast.Statement{owner}, "target")
+			if !found {
+				t.Fatal("expected nested stateful label to resolve")
+			}
+			if target.owner != owner || target.ownerIndex != 0 {
+				t.Fatalf("owner = %T at %d, want owning For Each at 0", target.owner, target.ownerIndex)
+			}
+			if len(target.path) != len(test.path) {
+				t.Fatalf("lexical path length = %d, want %d: %#v", len(target.path), len(test.path), target.path)
+			}
+			if target.path[0] != owner {
+				t.Fatalf("lexical path starts at %T, want owning For Each", target.path[0])
+			}
+			for index := 1; index < len(target.path); index++ {
+				if target.path[index] == nil {
+					t.Fatalf("lexical path contains nil at %d: %#v", index, target.path)
+				}
+			}
+			if target.labelIndex != 0 {
+				t.Fatalf("label index = %d, want 0", target.labelIndex)
+			}
+			if len(target.body) == 0 {
+				t.Fatal("target block body should be retained")
+			}
+		})
+	}
+}
+
