@@ -6632,6 +6632,27 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					}
 				}
 			}
+				// Do/While/With are stateful owners too. Rebuild the owner
+				// around the target tail so the skipped pre-test condition and
+				// With receiver lifetime retain their normal execution semantics.
+				if statefulTarget.ownerIndex >= 0 && statefulTarget.ownerIndex < len(frame.statements) {
+					switch statefulTarget.owner.(type) {
+					case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+						if tail, found := statefulLoopBodyTailAtLabel(
+							[]ast.Statement{frame.statements[statefulTarget.ownerIndex]},
+							statementLabelKey(jump.label),
+						); found {
+							tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
+							frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
+							frame.labels = make(map[string]int)
+							if err := frame.indexLabels(); err != nil {
+								return err
+							}
+							frame.pc = statefulTarget.ownerIndex
+							continue
+						}
+					}
+				}
 			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
 				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
 				frame.labels = make(map[string]int)
