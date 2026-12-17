@@ -414,3 +414,19 @@ func TestProcedureEndLabelMustBeDistinctFromBodyLabels(t *testing.T) {
 	}
 	t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR250)
 }
+
+
+func TestProcedureEndLabelResolvesEveryBranchOperand(t *testing.T) {
+	source := "Sub Finish()\\n" +
+		"GoTo Done\\n" +
+		"GoSub Done\\n" +
+		"On choice GoTo Done\\n" +
+		"On choice GoSub Done\\n" +
+		"On Error GoTo Done\\n" +
+		"Resume Done\\n" +
+		"Done: End Sub"
+	procedure := parseProcedure(t, source)
+	if procedure.EndLabel == nil || procedure.EndLabel.Name != "Done" {
+		t.Fatalf("procedure end label = %#v, want Done", procedure.EndLabel)
+	}
+}
