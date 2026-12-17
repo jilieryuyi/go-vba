@@ -7,6 +7,8 @@
 - No runtime code change: this adds a focused regression for the existing nearest-For selection in `findStatefulBranchTarget` path handling.
 - Test commit: `f748ac6a41617004f33f84071e06b43283015ed0`; import/style follow-ups: `7d0c1fac2fa3b3264e7c2e120dd3d59808e35577`, `a84ff31c53c390035abd4041e4bfb7e9979abdc3`.
 - Validation pending: CI has repeatedly failed before producing job steps; no test pass is claimed for this regression.
+- CI follow-up for this regression: Actions Run #23638 (`50077949416`) was created for documentation commit `a4c1831cb87f7f9cd84d4469a296c31516620daf`; both Go 1.23 jobs again completed with failure and reported `steps: null`. No execution log or artifact is available, so the new test remains unverified.
+
 
 ---
 
