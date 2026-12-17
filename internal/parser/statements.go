@@ -1070,7 +1070,7 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 		end := p.advance()
 		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end.Span.End}}, Mode: ast.OnErrorReset}
 	}
-	if target.Kind == token.IntegerLiteral && target.Lexeme == "0" {
+	if target.Kind == token.IntegerLiteral && isZeroLineNumber(target.Lexeme) {
 		p.advance()
 		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorDisable}
 	}
@@ -1092,8 +1092,14 @@ func (p *Parser) parseResumeStatement() ast.Statement {
 		end = p.tokens[p.current-1].Span.End
 	} else if p.peek().Kind == token.Identifier || p.peek().Kind == token.IntegerLiteral {
 		target := p.advance()
-		mode = ast.ResumeLabel
-		label = target.Lexeme
+		if target.Kind == token.IntegerLiteral && isZeroLineNumber(target.Lexeme) {
+			// MS-VBAL §5.4.4.2 defines Resume with line-number label 0
+			// as continuing after the faulting statement, not jumping to a label.
+			mode = ast.ResumeNextStatement
+		} else {
+			mode = ast.ResumeLabel
+			label = target.Lexeme
+		}
 		end = target.Span.End
 	}
 	return &ast.ResumeStatement{
@@ -1605,4 +1611,13 @@ func (p *Parser) parseErrorStatement() ast.Statement {
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: number.GetSpan().End}},
 		Number:   number,
 	}
+}
+
+
+// isZeroLineNumber recognizes any decimal spelling whose numeric value is zero.
+// MS-VBAL assigns special semantics to line-number label 0, not just its
+// canonical source spelling "0".
+func isZeroLineNumber(lexeme string) bool {
+	value, err := strconv.ParseInt(lexeme, 10, 64)
+	return err == nil && value == 0
 }
