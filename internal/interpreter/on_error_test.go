@@ -5319,3 +5319,49 @@ func TestOnErrorGoToResolvesHandlerInsideNestedIfBlock(t *testing.T) {
 		t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
 	}
 }
+
+func TestOnErrorGoToResolvesHandlerInsideWithBody(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	receiver := runtime.NewObject()
+	// Use the existing object fixture to exercise a leading-dot member from
+	// the handler after the With owner has been reconstructed.
+	if err := receiver.Set("Count", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("receiver", runtime.ObjectValue(receiver)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("handlerError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 5\n" +
+			"GoTo Finished\n" +
+			"With receiver\n" +
+			"Handler:\n" +
+			".Count = .Count + 1\n" +
+			"handlerError = Err.Number\n" +
+			"Resume Next\n" +
+			"End With\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("On Error GoTo handler inside With: %v", err)
+	}
+	value, err := receiver.Get("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("With receiver Count = %v, %v; want 1", value, valueErr)
+	}
+	if got, valueErr := ctx.Resolve("handlerError"); valueErr != nil {
+		t.Fatal(valueErr)
+	} else if n, e := got.Int64(); e != nil || n != 5 {
+		t.Fatalf("handlerError = %v, %v; want 5", got, e)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked: stack=%d cellStack=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}

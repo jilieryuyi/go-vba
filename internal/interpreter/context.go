@@ -6898,13 +6898,33 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			target, ok := frame.labels[statementLabelKey(c.resumeState.errorLabel)]
 			var nestedHandlerTail []ast.Statement
 			var nestedHandlerFound bool
+			var statefulHandlerTarget statefulBranchTarget
+			var statefulHandlerFound bool
 			if !ok {
-				// Procedure labels nested in ordinary lexical blocks share the
-				// procedure namespace. Rebuild the remaining block tail just as
-				// GoTo and Resume Label do; a top-level-only lookup would accept
-				// the handler during static validation but fail at runtime.
-				target, nestedHandlerTail, nestedHandlerFound =
-					nestedBranchTarget(frame.statements, c.resumeState.errorLabel)
+				// Stateful owners must be rebuilt around the handler tail.
+				// Flattening a Do/While body skips its iteration semantics;
+				// flattening With loses its active receiver.
+				statefulHandlerTarget, statefulHandlerFound =
+					findStatefulBranchTarget(frame.statements, c.resumeState.errorLabel)
+				if statefulHandlerFound {
+					switch statefulHandlerTarget.owner.(type) {
+					case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+						if tail, found := statefulLoopBodyTailAtLabel(
+							[]ast.Statement{frame.statements[statefulHandlerTarget.ownerIndex]},
+							statementLabelKey(c.resumeState.errorLabel),
+						); found {
+							nestedHandlerTail = append(tail,
+								cloneStatementSlice(frame.statements[statefulHandlerTarget.ownerIndex+1:])...)
+							target = statefulHandlerTarget.ownerIndex
+							nestedHandlerFound = true
+						}
+					}
+				}
+				if !nestedHandlerFound && !statefulHandlerFound {
+					// Ordinary lexical blocks share the procedure label namespace.
+					target, nestedHandlerTail, nestedHandlerFound =
+						nestedBranchTarget(frame.statements, c.resumeState.errorLabel)
+				}
 				ok = nestedHandlerFound
 			}
 			if !ok {
