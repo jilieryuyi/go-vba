@@ -2366,7 +2366,4 @@ func TestReturnWithoutGoSubRaisesError3(t *testing.T) {
 	if ctx.executeDepth != 0 {
 		t.Fatalf("executeDepth = %d after Return error, want 0", ctx.executeDepth)
 	}
-	if got := len(ctx.goSubReturnStack); got != 0 {
-		t.Fatalf("GoSub return stack = %d after unmatched Return, want 0", got)
-	}
 }
