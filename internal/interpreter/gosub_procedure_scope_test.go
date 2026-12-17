@@ -1482,3 +1482,47 @@ func TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation(t *testing.T)
 		t.Fatalf("GoSub/loop continuation leaked: %+v", ctx.resumeState)
 	}
 }
+
+
+// MS-VBAL 5.4.2.15 requires Return with an empty procedure-local GoSub
+// Resumption List to raise error 3; Resume Next then continues after Return.
+func TestReturnWithoutGoSubRaisesError3AndResumesNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ReturnWithoutGoSub",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "errNumber", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "continued", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			procedure("Run", ast.SubProcedure, nil, nil,
+				"On Error Resume Next\n"+
+					"Return\n"+
+					"errNumber = Err.Number\n"+
+					"continued = continued + 1\n"+
+					"On Error GoTo 0"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("execute Run with Resume Next: %v", err)
+	}
+	for name, want := range map[string]int64{"errNumber": 3, "continued": 1} {
+		value, err := ctx.Evaluate(parseExpressionForContext("ReturnWithoutGoSub." + name))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.handlerActive {
+		t.Fatalf("GoSub/error-handler state leaked: %+v", ctx.resumeState)
+	}
+	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {
+		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
+			ctx.callStack, ctx.callDepth, ctx.executeDepth)
+	}
+}
