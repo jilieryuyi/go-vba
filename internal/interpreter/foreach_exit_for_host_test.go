@@ -28,9 +28,6 @@ type exitForTrackingEnumerator struct {
 
 func (e *exitForTrackingEnumerator) Next() (runtime.Variant, bool, error) {
 	e.nextCalls++
-	if e.closed && e.failNextAfterClose {
-		return runtime.Empty(), false, errors.New("Next called after enumerator Close")
-	}
 	if e.index >= len(e.values) {
 		return runtime.Empty(), false, nil
 	}
@@ -180,6 +177,9 @@ type closeTrackingEnumerator struct {
 
 func (e *closeTrackingEnumerator) Next() (runtime.Variant, bool, error) {
 	e.nextCalls++
+	if e.closed && e.failNextAfterClose {
+		return runtime.Empty(), false, errors.New("Next called after enumerator Close")
+	}
 	if e.index >= len(e.values) {
 		return runtime.Empty(), false, nil
 	}
