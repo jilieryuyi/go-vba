@@ -22445,3 +22445,11 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commit: `55074b367c149edd8c24d345f8148a51b22b3da7`.
 - Validation: neither local Go tests nor a successful Actions run have been observed; behavior remains unverified pending execution.
 - Remaining audit: GoSub / Return and computed On GoTo / On GoSub across nested stateful loop and With frames.
+
+
+## Validation update — GitHub Actions run observed for label-recovery tests
+
+- A push-triggered Go workflow run was found for the current development window: run `50060767219` (#23520), conclusion `failure`.
+- Both reported jobs failed: `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`.
+- The job-step endpoint returned empty step lists and the job-log endpoint returned BlobNotFound, so the failure cause cannot be diagnosed from the available GitHub response. Do not interpret this as a confirmed code/test assertion failure or as an infrastructure-only failure.
+- The four While / Do postcondition recovery tests are present in `internal/interpreter/on_error_test.go`; their execution outcome is not established by the inaccessible logs.
