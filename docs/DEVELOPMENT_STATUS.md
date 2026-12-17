@@ -5,7 +5,7 @@
 - Added tests to the existing `internal/interpreter/on_error_test.go`: `TestResumeLabelTargetMustBeDefinedStatically` covers missing, nested, and unreachable named targets; `TestResumeCurrentAndNextDoNotRequireLabels` protects non-label forms.
 - Protocol reference: [MS-VBAL §5.4.4.2 Resume Statement](https://learn.microsoft.com/gl-es/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b). Static semantics require the containing procedure to define the specified label (except numeric line label 0).
 - Commits: implementation `eee337024fa845cea527bf2eeaa97e7f7c6e353a`; tests `c15171e7aade1a66947d8683a2056603188618e7`.
-- Actions lookup for the test commit did not return a run at the time of inspection; test execution is unverified. No test pass is claimed.
+- Actions Run #23571 (`50068373988`) for the test commit and Run #23570 (`50068361038`) for the implementation commit both completed with failure before runner execution; both Go 1.23 jobs in each run report `steps: null`. No Go test assertions have run and no test pass is claimed.
 
 ---
 
