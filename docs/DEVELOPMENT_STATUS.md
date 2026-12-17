@@ -22479,3 +22479,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Test commit: `2dcc8851e144a11c632dfaa85d044d7591e38e97`.
 - Validation: no local Go test execution or successful Actions run has been observed for this change; the regression is committed but unverified.
 - Protocol scope: this adds one GoSub × Resume Next interaction case. It does not establish complete GoSub/Return or On Error protocol coverage.
+
+## 2026-12-17 — Cover Resume retry inside a GoSub routine
+
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideGoSub` to the existing `internal/interpreter/on_error_test.go`; kept the test in the existing error-handling module file.
+- The test triggers division by zero in a GoSub routine, changes the divisor in the error handler, and uses `Resume` (not `Resume Next`) to retry the exact failing statement.
+- Expected result is 6: the retried GoSub expression adds 5, and the caller continuation adds 1 after Return. The test also asserts that GoSub frames and Execute depth are cleaned up.
+- Commit: `3da8e27bd9ac314bccd6330b0cd04509147fcac4`.
+- Validation remains pending: this environment has not run the Go test suite, and no successful GitHub Actions run has been observed. Treat this as committed regression coverage, not a verified pass.
+- Coverage remains partial; this test covers one `Resume` × GoSub retry interaction and does not prove complete MS-VBAL error-handling coverage.
