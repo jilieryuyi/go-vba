@@ -375,20 +375,20 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("vbObjectError + 17"))
+	value, err := ctx.Evaluate(parseExpressionForContext("vbObjectError + 513"))
 	if err != nil {
 		t.Fatalf("evaluate vbObjectError expression: %v", err)
 	}
 	if value.Kind() != runtime.LongKind {
-		t.Fatalf("vbObjectError + 17 kind = %v, want Long", value.Kind())
+		t.Fatalf("vbObjectError + 513 kind = %v, want Long", value.Kind())
 	}
 	if got, _ := value.Int64(); got != runtime.VBObjectError+17 {
-		t.Fatalf("vbObjectError + 17 = %d, want %d", got, runtime.VBObjectError+17)
+		t.Fatalf("vbObjectError + 513 = %d, want %d", got, runtime.VBObjectError+17)
 	}
 
-	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise vbObjectError + 17, \"custom.source\", \"custom description\", \"custom-help.chm\", 23\nGoTo Done\nHandler:\nnumber = Err.Number\nsource = Err.Source\ndescription = Err.Description\nhelpFile = Err.HelpFile\nhelpContext = Err.HelpContext\nResume Next\nDone:")
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise vbObjectError + 513, \"custom.source\", \"custom description\", \"custom-help.chm\", 23\nGoTo Done\nHandler:\nnumber = Err.Number\nsource = Err.Source\ndescription = Err.Description\nhelpFile = Err.HelpFile\nhelpContext = Err.HelpContext\nResume Next\nDone:")
 	if err := ctx.Execute(program); err != nil {
-		t.Fatalf("execute Err.Raise vbObjectError + 17: %v", err)
+		t.Fatalf("execute Err.Raise vbObjectError + 513: %v", err)
 	}
 	for name, want := range map[string]string{
 		"number": "-2147221487",
@@ -624,7 +624,7 @@ func TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription(t *testing.T) {
 			object := &errObject{state: ctx.errState}
 
 			_, firstErr := object.InvokeMember("Raise", []runtime.Variant{
-				runtime.Long(70001), runtime.String("old.source"), runtime.String("stale description"),
+				runtime.Long(runtime.VBObjectError + 513), runtime.String("old.source"), runtime.String("stale description"),
 				runtime.String("old-help.chm"), runtime.Long(91),
 			})
 			var firstRuntimeErr *runtime.RuntimeError
