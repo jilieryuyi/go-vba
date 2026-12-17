@@ -2354,3 +2354,19 @@ func TestNestedGoSubReturnRestoresEachReturnAddress(t *testing.T) {
 		t.Fatalf("executeDepth = %d after nested GoSub / Return, want 0", ctx.executeDepth)
 	}
 }
+
+// TestReturnWithoutGoSubRaisesError3 verifies the VBA Return statement's
+// required failure when no GoSub invocation is active.
+func TestReturnWithoutGoSubRaisesError3(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	err := ctx.Execute(parseStatementsForContext("Return"))
+	if !errors.Is(err, runtime.ErrReturnWithoutGoSub) {
+		t.Fatalf("Return without GoSub error = %v, want ErrReturnWithoutGoSub (error 3)", err)
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after Return error, want 0", ctx.executeDepth)
+	}
+	if got := len(ctx.goSubReturnStack); got != 0 {
+		t.Fatalf("GoSub return stack = %d after unmatched Return, want 0", got)
+	}
+}
