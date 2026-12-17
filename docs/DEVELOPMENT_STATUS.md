@@ -22663,3 +22663,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `89b8733b474e489dd88de7cfc56f021c300e3400`.
 - Validation: the GitHub workflow query returned no workflow run for this commit. No local Go test execution was performed; this regression is committed but unverified.
 - Scope is intentionally narrow: initialized numeric For nesting only. It does not establish GoTo behavior for For Each enumerator cleanup, GoSub, Resume, or all structured blocks.
+
+## 2026-12-17 — For Each GoTo exits release host enumerators
+
+- Regression tests were added to the existing `internal/interpreter/foreach_exit_for_host_test.go`: `TestHostForEachGoToOutClosesEnumeratorBeforeTarget` verifies that a procedure-level GoTo leaving a host-backed For Each closes its enumerator before the target executes; `TestHostForEachGoToOutCloseFailureResumePreservesBranch` verifies that Resume retries only the failed Close and then performs the original branch.
+- Fixed `executeForEachWithGoSubCursor` in `internal/interpreter/context.go`: an escaping `jumpSignal` now closes the active host enumerator immediately. If Close fails, the loop continuation retries only Close and preserves the pending GoTo; Resume Next can skip the release error while the Context retains cleanup ownership.
+- Test commit: `a20871f5b78979fbf177bbbe825a83f7e6619e26`; implementation commit: `898f760fd4e38f2b141f16aedca45c0db4c38a55`.
+- Validation: no GitHub Actions run was returned for the implementation commit. No local Go test execution was performed; this change is committed but unverified.
+- Scope: this covers a GoTo escaping a host-backed For Each body. It does not establish full enumerator cleanup behavior for every non-local transfer, GoSub, Resume label, or every host enumeration protocol edge case.
