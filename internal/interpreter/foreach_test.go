@@ -1619,6 +1619,7 @@ func TestGoToOutOfForEachClosesEnumeratorAndSkipsRemainingElements(t *testing.T)
 		jump string
 	}{
 		{name: "direct", jump: "GoTo Finished"},
+		{name: "computed On GoTo", jump: "On 1 GoTo Finished"},
 		{name: "nested If", jump: "If True Then\nGoTo Finished\nEnd If"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
