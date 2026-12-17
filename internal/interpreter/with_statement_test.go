@@ -2190,7 +2190,7 @@ func TestGoToIntoForBodyPreservesNestedWithReceiver(t *testing.T) {
 	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.DeclareVariable("i", runtime.Long(0)); err != nil {
+	if err := ctx.DeclareVariable("i", runtime.Long(1)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2243,7 +2243,7 @@ func TestGoToIntoForBodyPreservesNestedLoopAndWithState(t *testing.T) {
 			if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
 				t.Fatal(err)
 			}
-			if err := ctx.DeclareVariable("i", runtime.Long(0)); err != nil {
+			if err := ctx.DeclareVariable("i", runtime.Long(1)); err != nil {
 				t.Fatal(err)
 			}
 
