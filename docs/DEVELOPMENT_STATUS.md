@@ -1,3 +1,14 @@
+## 2026-12-17 — MS-VBAL §5.4.4.2 Resume Label through Select Case nested in Do
+
+- Added `TestResumeLabelIntoSelectInsideDoPreservesLoopOwner` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`; no additional test file.
+- Covers a named Resume destination inside a Case block nested within a Do While. It checks label lookup through the Select Case lexical block, reconstruction of the enclosing Do owner, one-time execution of the selected Case body despite the initially false loop condition, normal condition evaluation on the next iteration, and continuation after Loop.
+- Also checks that the error-handler/loop continuation and procedure execution state do not leak.
+- No runtime code change; targeted conformance regression only.
+- Test commit: `5b8f867d1d494f6a32995987ba84042e585e3b47`.
+- Validation remains pending: prior Actions jobs failed before creating any execution steps; this test is not claimed as passing.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.4.2 Resume Label through nested Do/With owners
 
 - Added `TestResumeLabelIntoNestedDoWithPreservesBothOwners` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`; no new test file was created.
