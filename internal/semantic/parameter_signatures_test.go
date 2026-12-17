@@ -83,15 +83,27 @@ func TestDiagnoseParameterSignaturesAcceptsValidForms(t *testing.T) {
 }
 
 
-func TestDiagnoseParameterSignaturesAcceptsPropertySetterParamArrayIndex(t *testing.T) {
-	declaration := &ast.ProcedureDeclaration{
-		Kind: ast.PropertyLetProcedure,
-		Parameters: []*ast.Parameter{
-			{ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-			{Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
-		},
-	}
-	if diagnostics := DiagnoseParameterSignatures(declaration); len(diagnostics) != 0 {
-		t.Fatalf("valid Property Let ParamArray index produced diagnostics: %+v", diagnostics)
+
+
+func TestDiagnoseParameterSignaturesRejectsPropertyParamArray(t *testing.T) {
+	variant := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	for _, kind := range []ast.ProcedureKind{ast.PropertyGetProcedure, ast.PropertyLetProcedure, ast.PropertySetProcedure} {
+		declaration := &ast.ProcedureDeclaration{
+			Kind: kind,
+			Parameters: []*ast.Parameter{
+				{ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: variant},
+				{Type: &ast.TypeReference{Name: "Long"}},
+			},
+		}
+		diagnostics := DiagnoseParameterSignatures(declaration)
+		found := false
+		for _, diagnostic := range diagnostics {
+			if diagnostic.Code == "SEM026" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("property kind %v: missing SEM026 in %+v", kind, diagnostics)
+		}
 	}
 }
