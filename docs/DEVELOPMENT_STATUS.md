@@ -22453,3 +22453,11 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Both reported jobs failed: `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`.
 - The job-step endpoint returned empty step lists and the job-log endpoint returned BlobNotFound, so the failure cause cannot be diagnosed from the available GitHub response. Do not interpret this as a confirmed code/test assertion failure or as an infrastructure-only failure.
 - The four While / Do postcondition recovery tests are present in `internal/interpreter/on_error_test.go`; their execution outcome is not established by the inaccessible logs.
+
+
+## 2026-12-17 — Cover GoSub / Return across nested loop and With state
+
+- Added `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame` to the existing `internal/interpreter/with_statement_test.go`.
+- The test calls a procedure-level GoSub label from inside a For → While → With nesting, mutates the target in the GoSub routine, Returns, then verifies execution resumes at the statement following GoSub while the With receiver remains active. It also checks the final member value and that With / Execute frame state is cleaned up.
+- Commit: `1f8ffa415084d633e03b89ba30762772cb76e18b`.
+- Validation remains pending; the previous CI run had failed jobs but inaccessible job logs and no diagnostic artifacts. This new regression has not yet been confirmed by a successful run.
