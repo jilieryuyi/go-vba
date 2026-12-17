@@ -18,3 +18,11 @@
 ## Next validation gate
 
 Obtain a functioning GitHub Actions runner with actionable step and log output. Run the focused interpreter tests, then the full Go 1.23 Linux quality matrix and Windows native Automation suite. Keep P4 language-semantic coverage work separate from infrastructure validation.
+
+
+## Procedure end-label integration coverage
+
+- Added `TestParsedProcedureEndLabelIsRegisteredAsARuntimeBranchTarget` to the existing `internal/interpreter/procedure_test.go` module test file.
+- The regression exercises lexer output, `ParseModule`, parsed `ProcedureDeclaration.EndLabel`, module registration, runtime GoTo transfer to the end label, and caller continuation.
+- Kept the test with the procedure module tests; no new test file was created.
+- Validation remains pending until GitHub Actions provides actionable runner step logs; this commit does not claim the test was executed.
