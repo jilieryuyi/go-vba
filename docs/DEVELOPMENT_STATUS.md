@@ -1,3 +1,14 @@
+## 2026-12-17 — Resume Label into reverse mixed For / For Each nesting
+
+- Added `TestResumeLabelIntoInnerForEachInsideForRaisesError92` to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file.
+- Exercises an inner For Each nested inside an outer numeric For, with the destination further nested in With and the loops lexically inside a false Do While.
+- Verifies Resume skips both initializers, chooses the inner For Each boundary (not the outer numeric For), executes the With target tail once, and raises VBA error 92 before either enclosing loop tail or procedure continuation.
+- Checks With receiver and procedure frame cleanup. No runtime implementation change was made.
+- Test commit: `fb20ab180cfa313edf1500bb6413c09222a92c63`.
+- Validation pending; CI jobs have not provided usable step logs, and no local Go test execution was performed.
+
+---
+
 ## 2026-12-17 — Resume Label into mixed For Each / For nesting
 
 - Added `TestResumeLabelIntoInnerForInsideForEachRaisesError92` to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file.
