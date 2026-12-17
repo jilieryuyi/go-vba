@@ -4134,3 +4134,50 @@ func TestOnErrorResumeRetriesFaultingStatementInsideGoSub(t *testing.T) {
 		t.Fatalf("executeDepth = %d after Resume in GoSub, want 0", ctx.executeDepth)
 	}
 }
+
+// TestOnErrorResumeRetriesNestedGoSubAndRestoresBothReturnAddresses verifies
+// that Resume inside a nested GoSub preserves both suspended Return frames.
+func TestOnErrorResumeRetriesNestedGoSubAndRestoresBothReturnAddresses(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"result":  runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Outer\n" +
+			"result = result + 1\n" +
+			"GoTo Done\n" +
+			"Outer:\n" +
+			"GoSub Inner\n" +
+			"result = result + 10\n" +
+			"Return\n" +
+			"Inner:\n" +
+			"result = result + 10 / divisor\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume retry inside nested GoSub: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 16 {
+		t.Fatalf("result = %v, %v; want 16 (inner 5 + outer 10 + caller 1)", value, valueErr)
+	}
+	if got := len(ctx.resumeState.goSubFrames); got != 0 {
+		t.Fatalf("GoSub return frames leaked: %d", got)
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after nested GoSub Resume, want 0", ctx.executeDepth)
+	}
+}
