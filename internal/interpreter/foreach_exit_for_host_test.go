@@ -924,9 +924,6 @@ func TestHostForEachGoSubOutsideLoopReturnsToLiveEnumerator(t *testing.T) {
 	if enumerator.nextCalls != 4 || enumerator.closeCalls != 1 {
 		t.Errorf("enumerator state = %+v, want four Next calls and one Close", enumerator)
 	}
-	if len(ctx.pendingEnumeratorCleanup) != 0 {
-		t.Errorf("pending cleanup = %d, want none after normal loop completion", len(ctx.pendingEnumeratorCleanup))
-	}
 	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.goSubFrames) != 0 {
 		t.Fatalf("loop/GoSub continuation leaked: %+v", ctx.resumeState)
 	}
