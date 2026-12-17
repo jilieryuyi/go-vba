@@ -1506,10 +1506,9 @@ func TestVBAStrCompTextModeUsesUnicodeSimpleFold(t *testing.T) {
 }
 
 
-// Error follows the VBA Error function contract: no prior error and error
-// number zero produce an empty string, known numbers return their catalog
-// description, and valid but undefined numbers use the application-defined
-// fallback. The no-argument form mirrors the most recent Err.Description.
+// Error follows MS-VBAL 6.1.2.3.1.15: ErrorNumber is Let-coerced to
+// Long, values above 65535 raise Overflow, negative Long values are valid,
+// and an omitted argument uses the most recently raised error (not Err.Number).
 func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 
@@ -1518,9 +1517,17 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		want       string
 	}{
 		{expression: "Error()", want: ""},
+		{expression: "Error$()", want: ""},
 		{expression: "Error(0)", want: ""},
 		{expression: "Error(11)", want: "Division by zero"},
+		{expression: "Error$(11)", want: "Division by zero"},
+		{expression: "Error(\"11\")", want: "Division by zero"},
+		{expression: "Error(10.5)", want: "This array is fixed or temporarily locked"},
+		{expression: "Error(11.5)", want: "Application-defined or object-defined error"},
 		{expression: "Error(65535)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-1)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-2147221493)", want: "Division by zero"},
+		{expression: "Error(-2147483648)", want: "Application-defined or object-defined error"},
 	}
 	for _, test := range textCases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
@@ -1540,7 +1547,7 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\\nresult = 1 / 0")); err != nil {
 		t.Fatalf("record runtime error: %v", err)
 	}
-	for _, expression := range []string{"Error()", "Err.Description"} {
+	for _, expression := range []string{"Error()", "Error$()", "Err.Description"} {
 		value, err := ctx.Evaluate(parseExpressionForContext(expression))
 		if err != nil {
 			t.Fatalf("%s: %v", expression, err)
@@ -1551,7 +1558,10 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
-	for _, expression := range []string{"Error(65536)", "Error(\\"not a number\\")", "Error(1, 2)"} {
+	for _, expression := range []string{
+		"Error(65536)", "Error(2147483648)", "Error(-2147483649)",
+		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
+	} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
 			t.Errorf("%s: expected an error", expression)
 		}
