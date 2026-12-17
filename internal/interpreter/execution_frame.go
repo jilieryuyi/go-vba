@@ -142,6 +142,11 @@ func validateProcedureLabelTargets(statements []ast.Statement) error {
 						}
 					}
 				}
+			case *ast.OnErrorStatement:
+				if node != nil && node.Mode == ast.OnErrorGoToLabel &&
+					!statementLabelExists(statements, node.Label) {
+					return fmt.Errorf("error-handler label not found: %s", node.Label)
+				}
 			}
 			for _, body := range nestedStatementBodies(statement) {
 				if err := visit(body); err != nil {
