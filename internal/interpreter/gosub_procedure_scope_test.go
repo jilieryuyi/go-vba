@@ -923,3 +923,53 @@ func TestProcedureGoSubIntoForBodiesPreservesUninitializedOwner(t *testing.T) {
 		})
 	}
 }
+
+
+// A procedure-level GoSub that falls through a For/For Each body without
+// Return reaches the implicit Next boundary without initialization (error 92).
+func TestProcedureGoSubIntoForBodiesWithoutReturnRaisesError92(t *testing.T) {
+	tests := []struct {
+		name string
+		loop string
+	}{
+		{
+			name: "For",
+			loop: "For i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nNext i",
+		},
+		{
+			name: "For Each",
+			loop: "For Each item In items\nWorker:\nworkerCount = workerCount + 1\nNext item",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, value := range map[string]runtime.Variant{
+				"i": runtime.Long(0),
+				"items": runtime.Array([]runtime.Variant{runtime.Long(1)}),
+				"item": runtime.Long(0),
+				"workerCount": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RunGoSubWithoutReturn",
+				Body: parseStatementsForContext("GoSub Worker\nGoTo Finished\n" + test.loop + "\nFinished:"),
+			}
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "GoSubWithoutReturnModule",
+				Declarations: []ast.Declaration{procedure},
+			}); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			err := ctx.Execute(parseStatementsForContext("RunGoSubWithoutReturn()"))
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != 92 {
+				t.Fatalf("GoSub falling through %s body error = %v; want VBA error 92", test.name, err)
+			}
+		})
+	}
+}
