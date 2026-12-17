@@ -22655,3 +22655,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Protocol scope: this covers two targeted branch-into-loop interactions. It does not establish complete GoTo/For/For Each clause coverage or a 100% MS-VBAL coverage percentage.
 
 - CI follow-up: Push Actions Run #23577 (`50069761958`) was created for the test commit and completed with failure in both Go 1.23 jobs. The job-step endpoint returned `steps: null`; downloading either job log returned `BlobNotFound`. The available evidence cannot distinguish runner/infra failure from a code/test failure. The tests remain unverified.
+
+## 2026-12-17 — GoTo unwinds nested initialized For loops
+
+- Added `TestGoToOutOfNestedInitializedForLoopsUnwindsBothLoops` to the existing `internal/interpreter/nested_loop_control_test.go`; no test file was added.
+- The regression transfers from the body of an initialized inner For to a procedure-level label after both inner and outer For statements. It asserts that both loop bodies stop immediately, neither loop advances its control variable after the transfer, the procedure target executes, and no loop/GoSub continuation state leaks.
+- Test commit: `89b8733b474e489dd88de7cfc56f021c300e3400`.
+- Validation: the GitHub workflow query returned no workflow run for this commit. No local Go test execution was performed; this regression is committed but unverified.
+- Scope is intentionally narrow: initialized numeric For nesting only. It does not establish GoTo behavior for For Each enumerator cleanup, GoSub, Resume, or all structured blocks.
