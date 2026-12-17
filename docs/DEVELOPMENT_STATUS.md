@@ -1,3 +1,13 @@
+## 2026-12-17 — Numeric statement-label alias uniqueness
+
+- Added `TestExecutionFrameRejectsDuplicateNumericLabelAliases` to the existing `internal/interpreter/execution_frame_test.go`.
+- Verifies that numeric labels `10` and `010` are treated as the same label and rejected as duplicates at the top level and across top-level/nested lexical blocks, regardless of definition order.
+- Also asserts failed indexing clears the executable label map, preventing stale targets from surviving a duplicate-definition error.
+- No runtime change was made: `statementLabelKey` already normalizes numeric labels by integer value; this adds the missing negative conformance regression cases.
+- Validation: CI runner execution remains unavailable in the recent runs; no local Go test execution was performed. Do not treat the new tests as passing until executed.
+
+---
+
 ## 2026-12-17 — MS-VBAL procedure EndLabel branch-form coverage
 
 - Extended the existing `internal/interpreter/on_error_test.go` with table-driven `TestProcedureEndLabelCompletesProcedureForEveryBranchForm`.
