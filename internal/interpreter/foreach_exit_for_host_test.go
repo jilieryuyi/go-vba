@@ -622,3 +622,105 @@ func TestHostForEachExitForCloseFailureResumeNextRetainsCleanup(t *testing.T) {
 		t.Errorf("pending enumerator cleanup leaked after successful retry: %d", len(ctx.pendingEnumeratorCleanup))
 	}
 }
+
+
+func TestHostForEachGoToOutClosesEnumeratorBeforeTarget(t *testing.T) {
+	collection := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(1), runtime.Long(2)},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each item In items\n" +
+			"  GoTo Done\n" +
+			"Next item\n" +
+			"Done:\n" +
+			"after = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo out of Host For Each: %v", err)
+	}
+	if collection.enumerator == nil {
+		t.Fatal("For Each enumerator was not created")
+	}
+	if collection.enumerator.nextCalls != 1 {
+		t.Errorf("Next calls = %d, want 1", collection.enumerator.nextCalls)
+	}
+	if collection.enumerator.closeCalls != 1 {
+		t.Errorf("Close calls = %d, want immediate close before branch target", collection.enumerator.closeCalls)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 1 {
+		t.Errorf("after = %v, %v; want 1", after, valueErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if collection.enumerator.closeCalls != 1 {
+		t.Errorf("Close calls after context teardown = %d, want idempotent close", collection.enumerator.closeCalls)
+	}
+}
+
+func TestHostForEachGoToOutCloseFailureResumePreservesBranch(t *testing.T) {
+	closeFailure := errors.New("branch enumerator close failure")
+	collection := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(1), runtime.Long(2)},
+		closeErr: closeFailure,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"handlerCount": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  GoTo Done\n" +
+			"Next item\n" +
+			"Done:\n" +
+			"after = 1\n" +
+			"GoTo EndProgram\n" +
+			"Handler:\n" +
+			"handlerCount = handlerCount + 1\n" +
+			"Resume\n" +
+			"EndProgram:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry close then preserve GoTo: %v", err)
+	}
+	for name, want := range map[string]int64{"handlerCount": 1, "after": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.providerCalls != 1 || collection.enumerator == nil {
+		t.Fatalf("provider/enumerator = %d/%v, want one acquisition", collection.providerCalls, collection.enumerator)
+	}
+	if collection.enumerator.closeCalls != 2 {
+		t.Errorf("Close calls = %d, want failed close plus Resume retry", collection.enumerator.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
