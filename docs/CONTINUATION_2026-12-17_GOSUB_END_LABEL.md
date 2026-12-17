@@ -81,3 +81,11 @@
 - The callee handles an initial error raised inside a GoSub target, disables its own handler with `On Error GoTo 0`, and resumes after the failing statement. The GoSub target must still execute its tail and Return to the caller continuation.
 - A subsequent callee error must bypass the disabled callee handler and propagate to the caller's independently configured handler. Assertions cover both error numbers, continuation ordering, and complete frame cleanup.
 - No new test file was added. Automated execution remains unverified until the Actions runner executes test steps.
+
+## Numeric statement-label identity and duplicate validation
+
+- Added `TestProcedureLabelsRejectZeroPaddedNumericAliasesBeforeExecution` to the existing `internal/interpreter/on_error_test.go`.
+- Covers duplicate numeric labels whose textual spellings differ only by leading zeroes (`10`/`010`), including a duplicate across a nested If body, and the zero-valued alias (`0`/`000`).
+- Verifies duplicate detection occurs before any statement executes and leaves execution/call frames clean.
+- The current label-key implementation canonicalizes decimal digit strings by numeric value; this test locks that invariant into the interpreter regression suite. No new test file was created.
+- CI must still execute the Go test job before this behavior can be marked verified in an external VBA compatibility matrix.
