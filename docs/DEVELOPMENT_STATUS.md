@@ -22697,3 +22697,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No production change was made. GoSub is a subroutine transfer with a Return continuation, unlike GoTo; this test protects the distinction so the For Each enumerator remains live until the loop actually terminates.
 
 - CI follow-up: the workflow associated with the initial GoSub test commit `f33dce3fe82f997f1a22fa7989b8c6a4f07dbf79` is Run #23593 (`50071732533`). Both Go 1.23 jobs completed with failure, but the API returned `steps: null`; fetching either job log returned `404 BlobNotFound`. This does not establish whether the test ran or why the jobs failed. The follow-up assertion-scope correction commit `9255ec9e6d452c16e8ad38ade6f869180fa0edf1` has not yet yielded a workflow run in the lookup.
+
+- CI follow-up for assertion-scope correction `9255ec9e6d452c16e8ad38ade6f869180fa0edf1`: Run #23595 (`50071997201`) also reports both Go 1.23 jobs as completed/failure with `steps: null`. The job payload contains no log URLs; no passing test evidence is available. The result is recorded as unverified rather than attributed to the test.
