@@ -363,17 +363,30 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 
 	walkProcedureStatements(statements, func(statement ast.Statement) {
 		var name string
+		var code, message string
 		switch node := statement.(type) {
+		case *ast.GoToStatement:
+			if node != nil {
+				name = node.Label
+				code, message = diagPAR253, "GoTo label is not defined in the containing procedure"
+			}
+		case *ast.GoSubStatement:
+			if node != nil {
+				name = node.Label
+				code, message = diagPAR253, "GoSub label is not defined in the containing procedure"
+			}
 		case *ast.OnErrorStatement:
 			if node != nil && node.Mode == ast.OnErrorGoToLabel {
 				name = node.Label
+				code, message = diagPAR251, "error-handler label is not defined in the containing procedure"
 			}
 		case *ast.ResumeStatement:
 			if node != nil && node.Mode == ast.ResumeLabel {
 				name = node.Label
+				code, message = diagPAR251, "Resume label is not defined in the containing procedure"
 			}
 		}
-		if name == "" {
+		if name == "" || code == "" {
 			return
 		}
 		key, valid := procedureLabelKey(name)
@@ -381,8 +394,7 @@ func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
 			return
 		}
 		if _, exists := labels[key]; !exists {
-			p.errorAt(token.Token{Lexeme: name, Span: statement.GetSpan()}, diagPAR251,
-				"error-handling label is not defined in the containing procedure")
+			p.errorAt(token.Token{Lexeme: name, Span: statement.GetSpan()}, code, message)
 		}
 	})
 }
