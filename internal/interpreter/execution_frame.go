@@ -263,6 +263,59 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 
 // statementBlockTailAtLabel returns the remaining statements after a nested
 // label, preserving the tails of every enclosing lexical statement block.
+// statefulLoopBodyTailAtLabel returns the loop-body continuation after a
+// procedure-level GoTo enters a stateful loop. Unlike the ordinary branch
+// helper, it keeps nested With statements intact so their receiver is
+// evaluated and pushed for the duration of the transferred body.
+func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.Statement, bool) {
+	for index, statement := range statements {
+		if label, ok := statement.(*ast.LabelStatement); ok && label != nil &&
+			statementLabelKey(label.Name) == key {
+			return cloneStatementSlice(statements[index+1:]), true
+		}
+
+		var nested [][]ast.Statement
+		switch node := statement.(type) {
+		case *ast.IfStatement:
+			if node != nil {
+				for _, branch := range node.Branches {
+					if branch != nil {
+						nested = append(nested, branch.Body)
+					}
+				}
+				nested = append(nested, node.ElseBody)
+			}
+		case *ast.SelectStatement:
+			if node != nil {
+				for _, clause := range node.Cases {
+					if clause != nil {
+						nested = append(nested, clause.Body)
+					}
+				}
+			}
+		case *ast.BlockStatement:
+			if node != nil {
+				nested = append(nested, node.Statements)
+			}
+		case *ast.WithStatement:
+			if node != nil {
+				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					trimmed := *node
+					trimmed.Body = tail
+					return append([]ast.Statement{&trimmed}, cloneStatementSlice(statements[index+1:])...), true
+				}
+			}
+		}
+
+		for _, body := range nested {
+			if tail, found := statefulLoopBodyTailAtLabel(body, key); found {
+				return append(tail, cloneStatementSlice(statements[index+1:])...), true
+			}
+		}
+	}
+	return nil, false
+}
+
 func statementBlockTailAtLabel(statements []ast.Statement, key string) ([]ast.Statement, bool) {
 	for index, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil &&
