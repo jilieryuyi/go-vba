@@ -308,3 +308,27 @@ func TestFindStatefulBranchTargetIgnoresTopLevelLabels(t *testing.T) {
 		t.Fatal("procedure-level labels are not stateful nested branch targets")
 	}
 }
+
+func TestExecutionFrameClearsStaleLabelIndexWhenReindexingFails(t *testing.T) {
+	frame := newExecutionFrame([]ast.Statement{
+		&ast.LabelStatement{Name: "Entry"},
+	}, nil, nil)
+	if err := frame.indexLabels(); err != nil {
+		t.Fatalf("initial label indexing: %v", err)
+	}
+	if _, ok := frame.labels["entry"]; !ok {
+		t.Fatal("initial label index should contain Entry")
+	}
+
+	frame.statements = append(frame.statements,
+		&ast.IfStatement{Branches: []*ast.IfBranch{
+			{Body: []ast.Statement{&ast.LabelStatement{Name: "ENTRY"}}},
+		}},
+	)
+	if err := frame.indexLabels(); err == nil {
+		t.Fatal("expected duplicate nested label validation to fail")
+	}
+	if frame.labels != nil {
+		t.Fatalf("failed re-index left stale executable labels: %#v", frame.labels)
+	}
+}

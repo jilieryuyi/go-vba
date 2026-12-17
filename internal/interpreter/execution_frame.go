@@ -71,6 +71,9 @@ func (f *executionFrame) indexLabels() error {
 	if f == nil {
 		return fmt.Errorf("nil VBA execution frame")
 	}
+	// Never leave a stale executable label index behind when re-indexing a
+	// mutated statement stream fails validation.
+	f.labels = nil
 	// MS-VBAL requires labels to be unique across the procedure's complete
 	// lexical statement-block tree, not merely within the current flat stream.
 	// Keep the executable top-level index separate: nested labels are resolved
