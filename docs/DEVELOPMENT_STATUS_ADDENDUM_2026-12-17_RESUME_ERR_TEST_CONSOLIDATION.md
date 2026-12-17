@@ -64,3 +64,11 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Added parser diagnostic PAR220 and semantic diagnostic SEM026 for host-constructed ASTs, with consolidated tests covering all three Property accessor kinds.
 - Existing parser and semantic test files were reused; no new test files.
 - CI validation is pending.
+
+
+## 2026-12-17 — Distinguish Property Set value typing from Property Let
+
+- Microsoft Learn's Property-procedure inconsistency diagnostic states that a Property Let value parameter must match the corresponding Property Get return type, while a Property Set value parameter may differ but must be Variant, Object, a class, or a valid object-library type.
+- Corrected semantic validation so only Property Let is compared to the Get return type. Property Set now validates its final value parameter as Variant/Object/class/external object type, resolving project class and referenced object types through project scopes.
+- Added consolidated semantic tests for differing Get/Set value types, rejection of a scalar Set value, and acceptance of a project class type. Project analysis now passes scopes into property signature validation.
+- Existing property-signature test file reused; no new test file. CI validation pending.
