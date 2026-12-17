@@ -1,3 +1,13 @@
+## 2026-12-17 — MS-VBAL §5.4.4.2 Resume Label into Do/While bodies
+
+- Added `TestResumeLabelIntoDoAndWhileBodiesPreservesLoopOwners` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`; no test file was added.
+- The table-driven regression covers named Resume into a `Do While False` body and a `While False` body. It verifies the transferred body runs once despite the initial false condition, the next loop-condition check exits normally, the statement after the loop executes, and handler/loop/procedure state is cleaned up.
+- No runtime change was needed: the previous stateful-owner reconstruction already rebuilds Do/While around the target tail and skips only the initial condition.
+- Test commit: `c9b57ea7a3ea44ea13cd1c4b490c293a95dd10d5`.
+- Validation: awaiting a functioning Go test runner. Existing GitHub Actions runs have failed before job steps were created; this new regression test is not claimed as passing.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.4.2 Resume label static validation
 
 - Extended `validateProcedureLabelTargets` in `internal/interpreter/execution_frame.go` to validate `Resume <statement-label>` references against the containing procedure's complete label namespace.
