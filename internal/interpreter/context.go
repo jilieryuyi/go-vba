@@ -6638,17 +6638,25 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			var resumeLabelTarget int
 			var resumeNestedTargetTail []ast.Statement
 			var resumeNestedTargetFound bool
+			var resumeStatefulTarget statefulBranchTarget
+			var resumeStatefulTargetFound bool
 			if resume.label != "" {
 				var ok bool
 				resumeLabelTarget, ok = frame.labels[statementLabelKey(resume.label)]
 				if !ok {
-					// Procedure labels may be nested in If/Select or other
-					// lexical statement blocks. Static preflight validates
-					// those targets too, so Resume Label must resolve them
-					// through the same block-tail transfer used by GoTo.
-					resumeLabelTarget, resumeNestedTargetTail, resumeNestedTargetFound =
-						nestedBranchTarget(frame.statements, resume.label)
-					ok = resumeNestedTargetFound
+					// Match GoTo's stateful-loop entry semantics before using
+					// the generic lexical-block tail transfer.
+					resumeStatefulTarget, resumeStatefulTargetFound =
+						findStatefulBranchTarget(frame.statements, resume.label)
+					if !resumeStatefulTargetFound {
+						// Procedure labels may be nested in If/Select or other
+						// lexical statement blocks. Static preflight validates
+						// those targets too, so Resume Label resolves them
+						// through the same block-tail transfer used by GoTo.
+						resumeLabelTarget, resumeNestedTargetTail, resumeNestedTargetFound =
+							nestedBranchTarget(frame.statements, resume.label)
+					}
+					ok = resumeStatefulTargetFound || resumeNestedTargetFound
 				}
 				if !ok {
 					return fmt.Errorf("resume label not found: %s", resume.label)
@@ -6669,6 +6677,35 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			resumeFailed := false
 			if resume.label != "" {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
+				if resumeStatefulTargetFound {
+					// Entering a For/For Each body by label bypasses its
+					// initializer. Execute from the target through its
+					// implicit Next boundary, which raises VBA error 92.
+					owner := resumeStatefulTarget.owner
+					for _, ancestor := range resumeStatefulTarget.path {
+						switch ancestor.(type) {
+						case *ast.ForStatement, *ast.ForEachStatement:
+							owner = ancestor
+						}
+					}
+					var loopBody []ast.Statement
+					switch loop := owner.(type) {
+					case *ast.ForStatement:
+						loopBody = loop.Body
+					case *ast.ForEachStatement:
+						loopBody = loop.Body
+					}
+					if loopBody != nil {
+						if tail, ok := statefulLoopBodyTailAtLabel(loopBody, statementLabelKey(resume.label)); ok {
+							c.resumeState.handlerActive = false
+							cursor := &goSubFrameCursor{frames: cloneGoSubReturnFrames(savedGoSubFrames)}
+							if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
+								return err
+							}
+							return ErrForLoopNotInitialized
+						}
+					}
+				}
 				if resumeNestedTargetFound {
 					frame.statements = spliceStatementTail(frame.statements, resumeLabelTarget, resumeNestedTargetTail)
 					frame.labels = make(map[string]int)
