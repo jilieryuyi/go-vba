@@ -166,8 +166,13 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if err != nil {
 			return runtime.Variant{}, err
 		}
-		if number == 0 {
-			return runtime.Variant{}, fmt.Errorf("%w: Err.Raise number cannot be zero", ErrUnsupportedArgument)
+		// MS-VBAL §6.1.3.2.1.2 permits built-in/user error numbers 0..65535
+		// and object errors encoded as vbObjectError + 513..65535. Reject
+		// arbitrary negative HRESULTs and values outside those protocol ranges.
+		objectErrorMin := int64(runtime.VBObjectError) + 513
+		objectErrorMax := int64(runtime.VBObjectError) + 65535
+		if !((number >= 0 && number <= 65535) || (number >= objectErrorMin && number <= objectErrorMax)) {
+			return runtime.Variant{}, fmt.Errorf("%w: Err.Raise number %d is outside the VBA error-number ranges", ErrUnsupportedArgument, number)
 		}
 		// VBA Err.Raise reuses existing Err properties for optional arguments
 		// that are omitted. Empty is a real supplied value; only Missing marks
@@ -226,9 +231,12 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		if !descriptionProvided && description == "" {
 			// If no previous Err.Description is available, use the same
 			// intrinsic message as Error(number), or the custom-error fallback.
-			if definition, ok := runtime.ErrorDefinitionFor(int(number)); ok {
+			switch {
+			case number == 0:
+				description = ""
+			case definition, ok := runtime.ErrorDefinitionFor(int(number)); ok:
 				description = definition.Description
-			} else {
+			default:
 				description = "Application-defined or object-defined error"
 			}
 		}
