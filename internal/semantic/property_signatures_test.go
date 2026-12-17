@@ -99,16 +99,15 @@ func TestDiagnosePropertySignaturesReportsParameterAndValueMismatches(t *testing
 			code: "SEM018",
 		},
 		{
-			name: "value type",
+			name: "missing value",
 			get: &ast.ProcedureDeclaration{
 				Name: "Item", Kind: ast.PropertyGetProcedure,
 				ReturnType: &ast.TypeReference{Name: "String"},
 			},
 			set: &ast.ProcedureDeclaration{
-				Name: "Item", Kind: ast.PropertySetProcedure,
-				Parameters: []*ast.Parameter{propertyParameter("value", "Object")},
+				Name: "Item", Kind: ast.PropertyLetProcedure,
 			},
-			code: "SEM019",
+			code: "SEM017",
 		},
 		{
 			name: "missing value",
@@ -301,5 +300,52 @@ func TestDiagnosePropertySignaturesKeepsFirstAccessorAfterDuplicate(t *testing.T
 	}})
 	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM030" {
 		t.Fatalf("diagnostics = %#v, want only duplicate-accessor SEM030; first accessor must remain authoritative", diagnostics)
+	}
+}
+
+
+func TestDiagnosePropertySignaturesAllowsSetValueTypeToDifferFromGet(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure,
+		ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertySetProcedure,
+		Parameters: []*ast.Parameter{propertyParameter("value", "Object")},
+	}
+	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}}); len(diagnostics) != 0 {
+		t.Fatalf("valid Property Set with distinct object value type produced diagnostics: %#v", diagnostics)
+	}
+}
+
+func TestDiagnosePropertySignaturesRejectsNonObjectSetValueType(t *testing.T) {
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertySetProcedure,
+		Parameters: []*ast.Parameter{propertyParameter("value", "Long")},
+	}
+	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{setter}})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM032" {
+		t.Fatalf("diagnostics = %#v, want one SEM032", diagnostics)
+	}
+}
+
+func TestDiagnosePropertySignaturesAcceptsClassSetValueTypeWithScopes(t *testing.T) {
+	model, err := project.New("PropertySetTypes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.AddModule(&ast.Module{Name: "Widget", Kind: ast.ClassModule}, "Widget.cls"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertySetProcedure,
+		Parameters: []*ast.Parameter{propertyParameter("value", "Widget")},
+	}
+	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{setter}}, scopes); len(diagnostics) != 0 {
+		t.Fatalf("class-valued Property Set produced diagnostics: %#v", diagnostics)
 	}
 }
