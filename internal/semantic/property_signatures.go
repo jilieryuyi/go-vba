@@ -17,9 +17,13 @@ type propertySignatureGroup struct {
 
 // DiagnosePropertySignatures checks the shared index/value parameter contract
 // of Property Get/Let/Set declarations in one module.
-func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
+func DiagnosePropertySignatures(module *ast.Module, scope ...*ProjectScopes) []source.Diagnostic {
 	if module == nil {
 		return nil
+	}
+	var projectScopes *ProjectScopes
+	if len(scope) > 0 {
+		projectScopes = scope[0]
 	}
 	groups := make(map[string]*propertySignatureGroup)
 	var order []string
@@ -76,9 +80,14 @@ func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
 				continue
 			}
 			diagnostics = append(diagnostics, diagnosePropertySetterValueParameter(group.name, setter)...)
+			if setter.Kind == ast.PropertySetProcedure {
+				diagnostics = append(diagnostics, diagnosePropertySetValueType(group.name, setter, projectScopes)...)
+			}
 			if group.get != nil {
 				diagnostics = append(diagnostics, comparePropertyIndexParameters(group.name, group.get, setter)...)
-				diagnostics = append(diagnostics, comparePropertyValueType(group.name, group.get, setter)...)
+				if setter.Kind == ast.PropertyLetProcedure {
+					diagnostics = append(diagnostics, comparePropertyValueType(group.name, group.get, setter)...)
+				}
 			}
 		}
 		if group.let != nil && group.set != nil && len(group.let.Parameters) > 0 && len(group.set.Parameters) > 0 {
@@ -151,6 +160,36 @@ func compareSetterIndexParameters(name string, left, right *ast.ProcedureDeclara
 		}
 	}
 	return diagnostics
+}
+
+
+// diagnosePropertySetValueType enforces the distinct Property Set value
+// contract: the assigned value must be an object reference (or Variant), and
+// unlike Property Let it need not match the Property Get return type.
+func diagnosePropertySetValueType(name string, setter *ast.ProcedureDeclaration, scopes *ProjectScopes) []source.Diagnostic {
+	if setter == nil || len(setter.Parameters) == 0 {
+		return nil
+	}
+	parameter := setter.Parameters[len(setter.Parameters)-1]
+	if parameter == nil || parameter.Type == nil {
+		return []source.Diagnostic{propertySignatureDiagnostic(
+			"SEM032", setter, fmt.Sprintf("Property %s Set value parameter must have an object, class, or Variant type", name))}
+	}
+	if scopes != nil {
+		resolved, err := scopes.ResolveTypeReference("", parameter.Type)
+		if err == nil {
+			switch resolved.Kind {
+			case VariantType, ObjectType, ClassInstanceType, ExternalLibraryType:
+				return nil
+			}
+		}
+	} else if parameter.Type.IsVariant || parameter.Type.IsObject ||
+		strings.EqualFold(parameter.Type.Name, "Variant") ||
+		strings.EqualFold(parameter.Type.Name, "Object") {
+		return nil
+	}
+	return []source.Diagnostic{propertySignatureDiagnostic(
+		"SEM032", setter, fmt.Sprintf("Property %s Set value parameter must have an object, class, or Variant type", name))}
 }
 
 func comparePropertyValueType(name string, getter, setter *ast.ProcedureDeclaration) []source.Diagnostic {
