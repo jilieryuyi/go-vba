@@ -1049,8 +1049,40 @@ func eventExpressionName(expr ast.Expression) (string, bool) {
 func (p *Parser) parseOnErrorStatement() ast.Statement {
 	start := p.advance()
 	if !p.matchKeyword("error") {
-		p.errorAt(p.peek(), diagPAR142, "expected Error after On")
-		return nil
+		// MS-VBAL §5.4.2.13 and §5.4.2.16: computed On...GoTo and
+		// On...GoSub statements select a procedure label by a 1-based index.
+		expression := p.parse(0)
+		if expression == nil {
+			p.errorAt(p.peek(), diagPAR142, "expected expression after On")
+			return nil
+		}
+		goSub := false
+		if p.matchKeyword("goto") {
+			goSub = false
+		} else if p.matchKeyword("gosub") {
+			goSub = true
+		} else {
+			p.errorAt(p.peek(), diagPAR144, "expected GoTo or GoSub after On expression")
+			return nil
+		}
+		labels := make([]string, 0, 2)
+		for {
+			label := p.peek()
+			if label.Kind != token.Identifier && label.Kind != token.IntegerLiteral {
+				p.errorAt(label, diagPAR145, "expected label in On...GoTo/GoSub destination list")
+				return nil
+			}
+			p.advance()
+			labels = append(labels, label.Lexeme)
+			if p.peek().Kind != token.Comma {
+				break
+			}
+			p.advance()
+		}
+		return &ast.OnBranchStatement{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: p.tokens[p.current-1].Span.End}},
+			Expression: expression, Labels: labels, GoSub: goSub,
+		}
 	}
 	if p.matchKeyword("resume") {
 		if !p.matchKeyword("next") {
