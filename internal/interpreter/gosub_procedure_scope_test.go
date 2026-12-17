@@ -1060,19 +1060,39 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 func TestProcedureGoSubIntoDoWhileAndWithBodiesPreservesOwner(t *testing.T) {
 	tests := []struct {
 		name       string
+		branch     string
 		owner      string
 		withTarget bool
 	}{
 		{
-			name:  "Do While",
-			owner: "Do While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nLoop",
+			name:   "Do While/direct",
+			branch: "GoSub Worker",
+			owner:  "Do While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nLoop",
 		},
 		{
-			name:  "While",
-			owner: "While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nWend",
+			name:   "Do While/computed",
+			branch: "On 1 GoSub Worker",
+			owner:  "Do While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nLoop",
 		},
 		{
-			name:       "With",
+			name:   "While/direct",
+			branch: "GoSub Worker",
+			owner:  "While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nWend",
+		},
+		{
+			name:   "While/computed",
+			branch: "On 1 GoSub Worker",
+			owner:  "While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nWend",
+		},
+		{
+			name:       "With/direct",
+			branch:     "GoSub Worker",
+			owner:      "With target\nWorker:\n.Value = .Value + 1\nworkerCount = workerCount + 1\nReturn\nEnd With",
+			withTarget: true,
+		},
+		{
+			name:       "With/computed",
+			branch:     "On 1 GoSub Worker",
 			owner:      "With target\nWorker:\n.Value = .Value + 1\nworkerCount = workerCount + 1\nReturn\nEnd With",
 			withTarget: true,
 		},
@@ -1101,7 +1121,7 @@ func TestProcedureGoSubIntoDoWhileAndWithBodiesPreservesOwner(t *testing.T) {
 				Kind: ast.SubProcedure,
 				Name: "RunGoSubIntoStatefulBody",
 				Body: parseStatementsForContext(
-					"GoSub Worker\nafterGoSub = 1\nGoTo Finished\n" +
+					test.branch + "\nafterGoSub = 1\nGoTo Finished\n" +
 						test.owner + "\nFinished:\nafterProcedure = 2",
 				),
 			}
