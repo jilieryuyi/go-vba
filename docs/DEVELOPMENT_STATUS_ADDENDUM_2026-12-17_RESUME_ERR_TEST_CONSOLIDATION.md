@@ -1,0 +1,20 @@
+# 2026-12-17 — Resume and Err test ownership consolidation
+
+## Changes
+
+- Consolidated the exact-statement repeated `Resume` retry regression into `internal/interpreter/gosub_resume_retry_reentry_test.go`, alongside the GoSub retry/re-entry scenarios.
+- Consolidated the numbered-line `Err.Erl` repeated-`Resume` GoSub regression into the same test file.
+- Removed the standalone `resume_retry_reentry_test.go` and `gosub_repeated_resume_err_erl_reentry_test.go` files after moving their tests.
+- Moved the `Err.Clear` / `Error()` lifecycle regressions into `internal/interpreter/err_object_test.go` and removed `err_clear_recovery_lifecycle_test.go`.
+- Added a predecessor-statement counter to assert that bare `Resume` retries the failed statement without replaying already completed statements.
+
+## Validation status
+
+- GitHub Actions runs were created for the pushed commits.
+- The latest observed run (#49982014037, commit `20504aa5f065fdafd45013b03509b82826153579`) reports both Go test and Windows native Automation jobs as failed, but GitHub returned `steps: null` for both jobs.
+- Fetching the job logs returned a missing-log artifact response. No test command output or runner execution evidence is available.
+- Therefore, this addendum records code/test changes only; it does **not** claim that focused tests, the full Go suite, race, vet, or Windows native tests passed.
+
+## Next validation gate
+
+Obtain a functioning GitHub Actions runner with actionable step and log output. Run the focused interpreter tests, then the full Go 1.23 Linux quality matrix and Windows native Automation suite. Keep P4 language-semantic coverage work separate from infrastructure validation.
