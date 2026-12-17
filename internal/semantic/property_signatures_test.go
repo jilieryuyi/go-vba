@@ -46,6 +46,8 @@ func TestDiagnosePropertySignaturesRejectsIndexMetadataDrift(t *testing.T) {
 		{name: "parameter name", get: propertyParameter("row", "Long"), put: propertyParameter("column", "Long")},
 		{name: "array flag", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true}},
 		{name: "array rank", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}}},
+		{name: "ParamArray metadata", get: &ast.Parameter{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}, put: &ast.Parameter{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true}},
+		{name: "parameter mechanism", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
 		{name: "fixed length type metadata", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "String", FixedLength: propertyLiteral("4")}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "String", FixedLength: propertyLiteral("8")}, Passing: ast.ByRef}},
 	}
 	for _, test := range tests {
@@ -458,5 +460,35 @@ func TestDiagnosePropertySignaturesMatchesParamArrayIndexAcrossAccessors(t *test
 	setter := &ast.ProcedureDeclaration{Name: "Item", Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{paramArray(), propertyParameter("value", "Long")}}
 	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}}); len(diagnostics) != 0 {
 		t.Fatalf("matching ParamArray index signatures produced diagnostics: %#v", diagnostics)
+	}
+}
+
+
+// Property Let and Set accessors share one index-parameter contract. The
+// required value parameter is excluded from that comparison, and optional
+// index defaults may differ between the accessors under MS-VBAL 5.3.1.7.
+func TestDiagnosePropertySignaturesComparesLetAndSetIndexContracts(t *testing.T) {
+	param := func(passing ast.ParameterPassing, defaultValue string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: passing, Optional: true, Default: propertyLiteral(defaultValue),
+		}
+	}
+	let := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{param(ast.ByRef, "1"), propertyParameter("value", "Variant")},
+	}
+	set := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertySetProcedure,
+		Parameters: []*ast.Parameter{param(ast.ByRef, "2"), propertyParameter("value", "Object")},
+	}
+	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{let, set}}); len(diagnostics) != 0 {
+		t.Fatalf("equivalent Let/Set index contracts with different optional defaults produced diagnostics: %#v", diagnostics)
+	}
+
+	set.Parameters[0].Passing = ast.ByVal
+	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{let, set}})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM018" {
+		t.Fatalf("Let/Set parameter-mechanism mismatch diagnostics = %#v, want one SEM018", diagnostics)
 	}
 }
