@@ -22372,3 +22372,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added `nativeSTABeforeTaskRunCall` injection and `TestNativeAutomationSTAWorkerPanicCompletesInFlightAndQueuedTasks` to hold one active task, queue two more, inject a worker panic outside the task callback recovery wrapper, and verify all three callers receive the terminal error.
 - Commits: `de9224633e37241c03a2ac7d33ec4797d0736514`, `caefd30e399311540cfeba3436a8a9db7aa97965`, `be9f503e9850aa3bd4122b4b8f59a2a85301ef63`.
 - Validation: not executed. Windows amd64 native tests remain pending a functioning runner. This change is a code-review fix, not a verified test pass.
+
+
+## 2026-12-17 — Nested GoTo loop-boundary protocol coverage
+
+- Continued stateful-label control-flow work on `main`.
+- Corrected error-92 boundary selection so nested `Do`, `While`, and `With` blocks cannot shadow the nearest enclosing `For` / `For Each` loop. The error is raised at the applicable implicit `Next` boundary.
+- Extended the existing `internal/interpreter/on_error_test.go` module test file with table-driven nested mixed-loop cases: inner `For Each`, inner `For`, and a nested `Do` inside an uninitialized outer `For`. No additional test file was created.
+- Commits: `74d78601f761649aead1a9aa8cff7314f602e899` (nested mixed-loop tests), `72245bef381c050deb8d8ce5ffae9a959595aec4` (boundary selection fix), `6d79e31599313b4fa937a0ffb5730c9b49a008e4` (nested Do regression).
+- Validation: no Actions run was returned for the new HEAD at inspection time. The preceding run #23492 failed before runner assignment with `steps: null` and no logs. These new tests and changes are not claimed as executed or passing.
+- Next: continue auditing label entry into nested stateful blocks, especially `With` receiver lifetime and Resume/GoSub interactions; keep protocol claims tied to executable regression cases and authoritative VBA behavior.
