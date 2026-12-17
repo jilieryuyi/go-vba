@@ -1,3 +1,14 @@
+## 2026-12-17 — Resume Label selects innermost nested For Each
+
+- Added `TestResumeLabelIntoInnermostNestedForEachRaisesError92` to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file.
+- The destination is nested through Do While → outer For Each → inner For Each → Select Case → With. The outer Do is initially false, so Resume enters the lexical target without running either For Each initializer.
+- Verifies the target tail executes once with the With receiver, the nearest (inner) For Each boundary raises VBA error 92, and neither the outer For Each tail nor the Do tail/procedure continuation executes.
+- Also checks With and procedure frame cleanup. No runtime implementation change was made; this adds regression coverage for nearest-owner selection across multiple nested stateful and lexical blocks.
+- Test commit: `ca470facb85acb8944d0775896cd1970f89b3f59`.
+- Validation pending; no local Go test execution is available in this workflow.
+
+---
+
 ## 2026-12-17 — Resume Label into nested For Each / Do / With
 
 - Added `TestResumeLabelIntoForEachNestedInDoWithRaisesError92AfterTargetTail` to the existing `internal/interpreter/nested_loop_control_test.go`; no additional test file.
