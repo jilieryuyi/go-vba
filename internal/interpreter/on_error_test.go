@@ -4330,10 +4330,9 @@ func TestReturnWithoutGoSubInsideHandlerPropagatesToCaller(t *testing.T) {
 }
 
 
-// TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn verifies the
-// MS-VBAL rule that a GoSub target continues executing until the procedure
-// exits or an explicit Return is encountered. Reaching the end of the
-// procedure must not resume the statement following the GoSub.
+// TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn verifies that an ordinary statement label at the end of a procedure body
+// falls through to procedure completion when reached by GoSub. It must not
+// resume the statement following GoSub merely because the target has no Return.
 func TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
@@ -4368,6 +4367,66 @@ func TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn(t *testing.T) {
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
+
+
+// TestGoSubToProcedureEndLabelCompletesProcedure verifies the distinct
+// MS-VBAL rule for a GoSub target equal to the enclosing procedure's EndLabel:
+// the procedure completes immediately instead of resuming after GoSub.
+func TestGoSubToProcedureEndLabelCompletesProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	worker := procedure("WorkerWithEndLabel", ast.SubProcedure, nil, nil,
+		"GoSub ProcedureEnd\n"+
+			"result = result + 1")
+	worker.EndLabel = &ast.LabelStatement{Name: "ProcedureEnd"}
+	module := &ast.Module{Name: "GoSubEndLabel", Declarations: []ast.Declaration{worker}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"WorkerWithEndLabel()\n"+
+			"result = result + 10",
+	)); err != nil {
+		t.Fatalf("execute GoSub targeting procedure EndLabel: %v", err)
+	}
+	value, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 10 {
+		t.Fatalf("result = %v, %v; want 10 (EndLabel completes Worker before the post-GoSub assignment)", value, valueErr)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
+
+// TestProcedureEndLabelMustBeDistinctFromBodyLabels verifies the static
+// uniqueness rule for an optional procedure EndLabel and every label in its
+// procedure body. The duplicate is rejected before any body statement runs.
+func TestProcedureEndLabelMustBeDistinctFromBodyLabels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	worker := procedure("DuplicateEndLabel", ast.SubProcedure, nil, nil,
+		"DuplicateLabel:\n"+
+			"Return")
+	worker.EndLabel = &ast.LabelStatement{Name: "DuplicateLabel"}
+	module := &ast.Module{Name: "DuplicateProcedureEndLabel", Declarations: []ast.Declaration{worker}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	err := ctx.Execute(parseStatementsForContext("DuplicateEndLabel()"))
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate label") {
+		t.Fatalf("duplicate procedure EndLabel error = %v; want duplicate-label validation error", err)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked after invalid EndLabel: callDepth=%d executeDepth=%d callStack=%+v",
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
