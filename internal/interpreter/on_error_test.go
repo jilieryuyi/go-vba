@@ -3335,3 +3335,59 @@ func TestNumericStatementLabelsResolveByValueAtRuntime(t *testing.T) {
 		})
 	}
 }
+
+
+func TestComputedOnGoToAndOnGoSubUseOneBasedDestinationIndex(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "On GoTo",
+			src:  "On 2 GoTo First, Second\nresult = 1\nGoTo Done\nFirst:\nresult = 10\nGoTo Done\nSecond:\nresult = 42\nDone:",
+		},
+		{
+			name: "On GoSub",
+			src:  "On 2 GoSub First, Second\nGoTo Done\nFirst:\nresult = 10\nReturn\nSecond:\nresult = 42\nReturn\nDone:",
+		},
+		{
+			name: "zero falls through",
+			src:  "On 0 GoTo First, Second\nresult = 42\nGoTo Done\nFirst:\nresult = 1\nSecond:\nresult = 2\nDone:",
+		},
+		{
+			name: "index beyond list falls through",
+			src:  "On 3 GoTo First, Second\nresult = 42\nGoTo Done\nFirst:\nresult = 1\nSecond:\nresult = 2\nDone:",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(test.src)); err != nil {
+				t.Fatalf("Execute: %v", err)
+			}
+			value, err := ctx.Variables.Get("result")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 42 {
+				t.Fatalf("result = %v, want 42", value)
+			}
+		})
+	}
+}
+
+func TestComputedOnBranchRejectsNegativeAndOutOfByteRangeIndex(t *testing.T) {
+	for _, source := range []string{
+		"On -1 GoTo Target\nTarget:",
+		"On 256 GoSub Target\nTarget:",
+	} {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		err := ctx.Execute(parseStatementsForContext(source))
+		if !errors.Is(err, runtime.ErrInvalidProcedureCall) {
+			t.Fatalf("Execute(%q) error = %v, want ErrInvalidProcedureCall", source, err)
+		}
+	}
+}
