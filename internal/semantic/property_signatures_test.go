@@ -349,3 +349,52 @@ func TestDiagnosePropertySignaturesAcceptsClassSetValueTypeWithScopes(t *testing
 		t.Fatalf("class-valued Property Set produced diagnostics: %#v", diagnostics)
 	}
 }
+
+
+func TestDiagnosePropertySignaturesDistinguishesQualifiedIndexTypes(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure,
+		Parameters: []*ast.Parameter{{
+			Name: "index", Type: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"LibraryA"}},
+			Passing: ast.ByRef,
+		}},
+		ReturnType: &ast.TypeReference{Name: "String"},
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "index", Type: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"LibraryB"}}, Passing: ast.ByRef},
+			propertyParameter("value", "String"),
+		},
+	}
+	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM018" {
+		t.Fatalf("diagnostics = %#v, want one SEM018 for different qualified index types", diagnostics)
+	}
+}
+
+func TestDiagnosePropertySignaturesDistinguishesQualifiedLetValueTypes(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure,
+		ReturnType: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"LibraryA"}},
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{{
+			Name: "value", Type: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"LibraryB"}},
+			Passing: ast.ByRef,
+		}},
+	}
+	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM019" {
+		t.Fatalf("diagnostics = %#v, want one SEM019 for different qualified value types", diagnostics)
+	}
+}
+
+func TestSameTypeReferenceComparesQualifiedModulePath(t *testing.T) {
+	left := &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"Library"}, ModuleName: "Models"}
+	right := &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"Library"}, ModuleName: "Contracts"}
+	if sameTypeReference(left, right) {
+		t.Fatal("different module-qualified types must not compare equal")
+	}
+}
