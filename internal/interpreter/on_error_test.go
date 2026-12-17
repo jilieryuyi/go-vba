@@ -3292,3 +3292,46 @@ func TestResumeZeroLineLabelRetriesFaultingStatement(t *testing.T) {
 		t.Fatalf("quotient = %d, want 5 after Resume 0 retries the faulting statement", got)
 	}
 }
+
+
+func TestNumericStatementLabelsResolveByValueAtRuntime(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "GoTo",
+			src:  "GoTo 010\nresult = 1\n10:\nresult = 42",
+		},
+		{
+			name: "OnErrorGoTo",
+			src:  "On Error GoTo 010\nmissing = 1\nGoTo Done\n10:\nresult = 42\nResume Next\nDone:",
+		},
+		{
+			name: "Resume",
+			src:  "On Error GoTo Handler\nmissing = 1\nGoTo Done\nHandler:\nResume 010\n10:\nresult = 42\nDone:",
+		},
+		{
+			name: "GoSub",
+			src:  "GoSub 010\nGoTo Done\n10:\nresult = 42\nReturn\nDone:",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(test.src)); err != nil {
+				t.Fatalf("Execute: %v", err)
+			}
+			value, err := ctx.Variables.Get("result")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 42 {
+				t.Fatalf("result = %v, want 42", value)
+			}
+		})
+	}
+}
