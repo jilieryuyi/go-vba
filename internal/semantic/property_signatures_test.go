@@ -432,3 +432,33 @@ func TestDiagnosePropertySignaturesDoesNotInventEventNameConflict(t *testing.T) 
 		t.Fatalf("diagnostics = %#v, event names are not listed as Property name conflicts by the VBA language specification", diagnostics)
 	}
 }
+
+
+func TestDiagnosePropertySignaturesAllowsOptionalIndexDefaultsToDiffer(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure,
+		Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true, Default: propertyLiteral("1")}},
+		ReturnType: &ast.TypeReference{Name: "String"},
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true, Default: propertyLiteral("2")},
+			propertyParameter("value", "String"),
+		},
+	}
+	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}}); len(diagnostics) != 0 {
+		t.Fatalf("different Optional defaults are permitted by MS-VBAL: %#v", diagnostics)
+	}
+}
+
+func TestDiagnosePropertySignaturesMatchesParamArrayIndexAcrossAccessors(t *testing.T) {
+	paramArray := func() *ast.Parameter {
+		return &ast.Parameter{Name: "indexes", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}
+	}
+	getter := &ast.ProcedureDeclaration{Name: "Item", Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{paramArray()}, ReturnType: &ast.TypeReference{Name: "Long"}}
+	setter := &ast.ProcedureDeclaration{Name: "Item", Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{paramArray(), propertyParameter("value", "Long")}}
+	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}}); len(diagnostics) != 0 {
+		t.Fatalf("matching ParamArray index signatures produced diagnostics: %#v", diagnostics)
+	}
+}
