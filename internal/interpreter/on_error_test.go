@@ -5561,3 +5561,52 @@ func TestOnErrorGoToHandlerInsideForNestedInWithPreservesOuterReceiver(t *testin
 		t.Fatal("Resume Next left the nested handler active")
 	}
 }
+
+// Numeric statement labels are identified by their numeric value, not by
+// their source spelling. Leading-zero aliases therefore collide just like
+// case-insensitive identifier-label duplicates, including across nested
+// statement blocks.
+func TestProcedureLabelsRejectZeroPaddedNumericAliasesBeforeExecution(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+	}{
+		{
+			name:   "top-level positive line number",
+			source: "result = 1\n10:\nresult = 2\n010:\nresult = 3",
+		},
+		{
+			name: "nested alias",
+			source: "result = 1\nIf True Then\n"+
+				"  0007:\n  result = 2\nEnd If\n"+
+				"7:\nresult = 3",
+		},
+		{
+			name:   "zero aliases",
+			source: "result = 1\n000:\nresult = 2\n0:\nresult = 3",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.Execute(parseStatementsForContext(tc.source))
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate label") {
+				t.Fatalf("Execute error = %v; want duplicate numeric-label error", err)
+			}
+			value, readErr := ctx.Resolve("result")
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != 0 {
+				t.Fatalf("result = %v (%v); duplicate labels must be rejected before execution", value, valueErr)
+			}
+			if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v",
+					ctx.executeDepth, ctx.callDepth, ctx.callStack)
+			}
+		})
+	}
+}
