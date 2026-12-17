@@ -779,12 +779,12 @@ func TestErrRaiseValidationFailureDoesNotMutateExistingState(t *testing.T) {
 		},
 		{
 			name:      "object error below reserved custom range",
-			arguments: []runtime.Variant{runtime.Long(runtime.VBObjectError + 512)},
+			arguments: []runtime.Variant{runtime.LongLong(runtime.VBObjectError + 512)},
 			wantErr:   ErrUnsupportedArgument,
 		},
 		{
 			name:      "object error above custom range",
-			arguments: []runtime.Variant{runtime.Long(runtime.VBObjectError + 65536)},
+			arguments: []runtime.Variant{runtime.LongLong(runtime.VBObjectError + 65536)},
 			wantErr:   ErrUnsupportedArgument,
 		},
 		{
