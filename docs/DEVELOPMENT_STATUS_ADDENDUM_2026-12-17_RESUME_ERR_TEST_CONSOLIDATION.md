@@ -80,3 +80,12 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Type-reference equality now includes the ordered project-alias path and module qualifier, in addition to the terminal name, object/Variant flags, and fixed-length String metadata.
 - Added consolidated semantic regression cases for qualified index types, Property Let value types, and module-qualified type identity. Existing property-signature test file reused.
 - CI validation pending.
+
+
+## 2026-12-17 — Report Property accessor name conflicts through semantic analysis
+
+- Scope construction previously rejected a property accessor colliding with a variable/procedure/other declaration as ErrDuplicateSymbol, aborting AnalyzeProjectSemantics before diagnostics could be returned.
+- Scope grouping now retains one non-property declaration alongside distinct Property Get/Let/Set accessors; ordinary duplicate declarations and duplicate accessor kinds remain rejected.
+- Property signature analysis emits SEM033 for collisions with variables, constants, enums, UDTs, events, external declarations, or ordinary procedures.
+- Added consolidated tests for scope retention, the property diagnostic, and end-to-end project analysis. Existing scope/property/project-analysis test files reused.
+- CI validation pending.
