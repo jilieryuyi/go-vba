@@ -3677,3 +3677,69 @@ func TestGoToIntoNestedForBodyRaisesErrorAtInnermostLoopBoundary(t *testing.T) {
 		t.Fatalf("visited = %v, want 1 statement before the innermost implicit Next", value)
 	}
 }
+
+
+// TestGoToIntoNestedMixedLoopsUsesInnermostLoopBoundary exercises error 92
+// when a jump enters a stateful loop nested beneath another loop and a
+// conditional block. The innermost loop owns the first implicit Next boundary.
+func TestGoToIntoNestedMixedLoopsUsesInnermostLoopBoundary(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+	}{
+		{
+			name: "inner For Each",
+			source: "GoTo Inside\n" +
+				"For outer = 1 To 2\n" +
+				" For Each item In items\n" +
+				"  If True Then\n" +
+				"Inside:\n" +
+				"   visited = visited + 1\n" +
+				"  End If\n" +
+				" Next item\n" +
+				"Next outer\n",
+		},
+		{
+			name: "inner For",
+			source: "GoTo Inside\n" +
+				"For Each item In items\n" +
+				" For inner = 1 To 2\n" +
+				"  If True Then\n" +
+				"Inside:\n" +
+				"   visited = visited + 1\n" +
+				"  End If\n" +
+				" Next inner\n" +
+				"Next item\n",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("items", runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)})); err != nil {
+				t.Fatal(err)
+			}
+			for name, value := range map[string]runtime.Variant{
+				"outer": runtime.Long(0), "inner": runtime.Long(0),
+				"item": runtime.Long(0), "visited": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := ctx.Execute(parseStatementsForContext(test.source))
+			if !errors.Is(err, ErrForLoopNotInitialized) {
+				t.Fatalf("Execute error = %v, want ErrForLoopNotInitialized", err)
+			}
+			value, readErr := ctx.Variables.Get("visited")
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+				t.Fatalf("visited = %v, %v; want 1 statement before the innermost implicit Next", value, valueErr)
+			}
+			if ctx.executeDepth != 0 {
+				t.Fatalf("executeDepth = %d after error 92, want 0", ctx.executeDepth)
+			}
+		})
+	}
+}
