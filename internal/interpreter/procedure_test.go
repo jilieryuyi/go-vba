@@ -2224,3 +2224,46 @@ func TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals(t *testing.T
 			ctx.callDepth, len(ctx.callStack), ctx.projectExecution.depth())
 	}
 }
+
+
+func TestProcedureEndLabelCompletesProcedureForEveryBranchTransfer(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		choice runtime.Variant
+	}{
+		{name: "GoTo", body: "GoTo Done\\nresult = 1"},
+		{name: "GoSub", body: "GoSub Done\\nresult = 1"},
+		{name: "Resume label", body: "On Error GoTo Handler\\nmissing = 1\\nGoTo Done\\nHandler:\\nResume Done\\nresult = 1"},
+		{name: "computed On GoTo", body: "On choice GoTo Done\\nresult = 1", choice: runtime.Long(1)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			if tc.choice.Type() != runtime.EmptyType {
+				if err := ctx.DeclareVariable("choice", tc.choice); err != nil {
+					t.Fatal(err)
+				}
+			}
+			proc := procedure("Finish", ast.SubProcedure, nil, nil, tc.body)
+			proc.EndLabel = &ast.LabelStatement{Name: "Done"}
+			module := &ast.Module{Name: "ProcedureEndLabel", Declarations: []ast.Declaration{proc}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("Finish\\nresult = 42")); err != nil {
+				t.Fatalf("execute caller after procedure end-label transfer: %v", err)
+			}
+			value, err := ctx.Variables.Get("result")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != 42 {
+				t.Fatalf("caller result = %v, %v; want 42 after procedure completion", value, valueErr)
+			}
+		})
+	}
+}
