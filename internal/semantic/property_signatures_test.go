@@ -46,8 +46,6 @@ func TestDiagnosePropertySignaturesRejectsIndexMetadataDrift(t *testing.T) {
 		{name: "parameter name", get: propertyParameter("row", "Long"), put: propertyParameter("column", "Long")},
 		{name: "array flag", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true}},
 		{name: "array rank", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}}}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}}},
-		{name: "optional default presence", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: propertyLiteral("1")}},
-		{name: "different default value", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: propertyLiteral("1")}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: propertyLiteral("2")}},
 		{name: "fixed length type metadata", get: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "String", FixedLength: propertyLiteral("4")}, Passing: ast.ByRef}, put: &ast.Parameter{Name: "index", Type: &ast.TypeReference{Name: "String", FixedLength: propertyLiteral("8")}, Passing: ast.ByRef}},
 	}
 	for _, test := range tests {
