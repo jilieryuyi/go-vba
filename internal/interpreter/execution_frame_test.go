@@ -171,3 +171,26 @@ func TestExecutionFrameTreatsNumericLabelsAsEqualAcrossNestedBlocks(t *testing.T
 		t.Fatal("numeric labels 10 and 010 must collide across nested statement blocks")
 	}
 }
+
+
+func TestNestedBranchTargetDoesNotFlattenStatefulStatementBlocks(t *testing.T) {
+	label := &ast.LabelStatement{Name: "Inside"}
+	tests := []struct {
+		name string
+		body ast.Statement
+	}{
+		{name: "For", body: &ast.ForStatement{Body: []ast.Statement{label}}},
+		{name: "For Each", body: &ast.ForEachStatement{Body: []ast.Statement{label}}},
+		{name: "Do", body: &ast.DoStatement{Body: []ast.Statement{label}}},
+		{name: "While", body: &ast.WhileStatement{Body: []ast.Statement{label}}},
+		{name: "With", body: &ast.WithStatement{Body: []ast.Statement{label}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			statements := []ast.Statement{test.body, &ast.ExpressionStatement{}}
+			if _, _, found := nestedBranchTarget(statements, "Inside"); found {
+				t.Fatal("stateful statement block must not be flattened into the owning procedure frame")
+			}
+		})
+	}
+}
