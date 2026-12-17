@@ -5156,3 +5156,67 @@ func TestGoSubIntoDoInsideForEachPreservesLoopAndEnumeratorBoundaries(t *testing
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary verifies
+// that entering an inner For inside an outer For Each retains both implicit
+// Next failures and the statements between those loop boundaries.
+func TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":         runtime.Array([]runtime.Variant{runtime.Long(1)}),
+		"item":          runtime.Empty(),
+		"i":             runtime.Long(0),
+		"bodyCount":     runtime.Long(0),
+		"outerTail":     runtime.Long(0),
+		"handlerVisits": runtime.Long(0),
+		"afterGoSub":    runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Inside\n" +
+			"afterGoSub = 42\n" +
+			"GoTo Done\n" +
+			"For Each item In items\n" +
+			"  For i = 1 To 1\n" +
+			"Inside:\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"  Next i\n" +
+			"  outerTail = outerTail + 1\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"  handlerVisits = handlerVisits + 1\n" +
+			"  Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub into nested For inside uninitialized For Each: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"bodyCount":     1,
+		"handlerVisits": 2,
+		"outerTail":     1,
+		"afterGoSub":    42,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.handlerActive {
+		t.Fatalf("recovery state leaked: GoSub frames=%d handlerActive=%t",
+			len(ctx.resumeState.goSubFrames), ctx.resumeState.handlerActive)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
