@@ -9,7 +9,7 @@
 - [x] Include the optional procedure end-label in the procedure execution frame so GoTo, GoSub, Resume label, and computed On...GoTo/GoSub transfers can complete the containing procedure; add interpreter regressions for all five transfer paths.
 - [ ] Verify computed branches that target nested labels with the same procedure-level transfer semantics as ordinary GoTo/GoSub.
 - [ ] Run focused tests, full Go suite, race, vet, gofmt, and Windows Automation on functioning runners.
-- Implementation: `3ac0113c`; interpreter tests: `aa750aeb`; parser end-label operand matrix: `0a9b2322`. Tests are added but remain unexecuted pending a runner that exposes actionable job logs.
+- Implementation: `3ac0113c`; interpreter tests (including corrected multiline fixtures): `f6503f4a`; parser end-label operand matrix (including corrected multiline fixture): `5821c622`. Push Actions Run #23392 (`49999076462`) for the latest parser-test commit again failed both Go 1.23 jobs with `steps: null` and no job log URLs; the tests remain unexecuted and no pass is claimed.
 - Push Actions Run #23380 (`49998300118`) for procedure end-label parsing again failed both Go 1.23 jobs with `steps: null` and no job log URLs; parser/interpreter tests remain unverified.
 - Push Actions Run #23377 (`49997893041`) for Integer coercion again returned failed Go 1.23 Linux and Windows jobs with `steps: null` and no job log URLs; source/test execution remains unverified.
 - Push Actions Run #23371 (`49997305576`) for computed On branch execution again reports both Go 1.23 jobs failed with `steps: null` and no job log URLs; no test execution result is available.
