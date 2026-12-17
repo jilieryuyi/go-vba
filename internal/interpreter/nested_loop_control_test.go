@@ -572,3 +572,76 @@ func TestResumeLabelIntoInnermostNestedForEachRaisesError92(t *testing.T) {
 		t.Fatalf("procedure frame leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
 	}
 }
+
+
+// In mixed For/For Each nesting, Resume must select the innermost For
+// statement as the uninitialized owner, not the outer For Each.
+func TestResumeLabelIntoInnerForInsideForEachRaisesError92(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(30)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeIntoInnerFor", Declarations: []ast.Declaration{
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"Err.Raise 799, \"resume.inner.for\", \"enter inner For body\"\n"+
+				"GoTo Finished\n"+
+				"Failed:\n"+
+				"Resume Target\n"+
+				"Do While False\n"+
+				"  For Each outerItem In outerItems\n"+
+				"    For i = 1 To 2\n"+
+				"      With target\n"+
+				"Target:\n"+
+				"        .value = .value + 1\n"+
+				"      End With\n"+
+				"    Next i\n"+
+				"    outerTail = outerTail + 1\n"+
+				"  Next outerItem\n"+
+				"  doTail = doTail + 1\n"+
+				"Loop\n"+
+				"Finished:\n"+
+				"completed = completed + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"outerItems": runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)}),
+		"outerItem": runtime.Empty(),
+		"i": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"doTail": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	err := ctx.Execute(parseStatementsForContext("Run"))
+	if !errors.Is(err, runtime.ErrForLoopNotInitialized) {
+		t.Fatalf("Resume into inner uninitialized For error = %v, want VBA error 92", err)
+	}
+	value, readErr := object.ReadMember("value")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 31 {
+		t.Fatalf("target.Value = %v, %v; want 31", value, valueErr)
+	}
+	for name, want := range map[string]int64{"outerTail": 0, "doTail": 0, "completed": 0} {
+		got, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if number, valueErr := got.Int64(); valueErr != nil || number != want {
+			t.Errorf("%s = %v, %v; want %d", name, got, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked after Resume: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("procedure frame leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+	}
+}
