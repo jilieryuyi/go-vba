@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -2267,5 +2269,47 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchTransfer(t *testing.T)
 				t.Fatalf("caller result = %v, %v; want 42 after procedure completion", value, valueErr)
 			}
 		})
+	}
+}
+
+
+// TestParsedProcedureEndLabelIsRegisteredAsARuntimeBranchTarget exercises the
+// complete lexer -> parser -> module registration -> interpreter path. The
+// lower-level runtime test above constructs EndLabel directly; this guards
+// against losing the parsed terminator label while registering a procedure.
+func TestParsedProcedureEndLabelIsRegisteredAsARuntimeBranchTarget(t *testing.T) {
+	source := "Sub Finish()\nGoTo Done\nresult = 1\nDone: End Sub"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("ParsedProcedureEndLabel", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if len(module.Declarations) != 1 {
+		t.Fatalf("module has %d declarations, want one procedure", len(module.Declarations))
+	}
+	proc, ok := module.Declarations[0].(*ast.ProcedureDeclaration)
+	if !ok || proc.EndLabel == nil || proc.EndLabel.Name != "Done" {
+		t.Fatalf("parsed procedure = %#v, want EndLabel Done", module.Declarations[0])
+	}
+
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register parsed module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Finish\nresult = 42")); err != nil {
+		t.Fatalf("execute caller after parsed end-label transfer: %v", err)
+	}
+	value, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("caller result = %v, %v; want 42 after procedure completion", value, valueErr)
 	}
 }
