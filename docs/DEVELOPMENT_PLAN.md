@@ -8854,6 +8854,8 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 
 ### P0 — Restore trustworthy validation first
 
+**Latest observed CI blocker (2026-12-17):** Push run `50054489577` for `main` commit `d462fd5e0276bf74a6063f580cfda68d38230715` completed both jobs as failures in approximately two seconds. The Jobs API reports empty `runner_name`, empty `runner_group_name`, no steps, and no runner timestamps for either the Go 1.23 test job or Windows native Automation job. The log download endpoint returns `BlobNotFound`. This is evidence of failure before runner job steps were assigned, not evidence of a Go compilation or test assertion failure. Re-run attempts have the same symptom; source correctness remains unverified until a runner executes the workflow.
+
 - [ ] Inspect the latest push-triggered Actions runs for the current `main` HEAD; record runner assignment, actual step execution, and downloadable logs rather than relying on the overall conclusion alone.
 - [ ] Reproduce the current validation locally where Go 1.23 and the target platform are available; otherwise preserve the CI blocker explicitly and do not claim execution.
 - [ ] Obtain actionable Linux and Windows runner results for formatting, `go test ./...`, `go test -race ./...`, `go vet ./...`, Windows native Automation tests, and supported Windows amd64/arm64 cross-compilation.
