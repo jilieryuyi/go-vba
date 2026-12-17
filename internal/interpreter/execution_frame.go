@@ -261,8 +261,6 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 	return 0, nil, false
 }
 
-// statementBlockTailAtLabel returns the remaining statements after a nested
-// label, preserving the tails of every enclosing lexical statement block.
 // statefulLoopBodyTailAtLabel returns the loop-body continuation after a
 // procedure-level GoTo enters a stateful loop. Unlike the ordinary branch
 // helper, it keeps nested With statements intact so their receiver is
@@ -316,6 +314,8 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 	return nil, false
 }
 
+// statementBlockTailAtLabel returns the remaining statements after a nested
+// label, preserving the tails of every enclosing lexical statement block.
 func statementBlockTailAtLabel(statements []ast.Statement, key string) ([]ast.Statement, bool) {
 	for index, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil &&
