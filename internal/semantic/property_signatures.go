@@ -123,6 +123,9 @@ func propertyNameConflictsWithOtherDeclaration(module *ast.Module, propertyName 
 			if normalizeName(node.Name) == propertyName { return true }
 		case *ast.EnumDeclaration:
 			if normalizeName(node.Name) == propertyName { return true }
+			for _, member := range node.Members {
+				if member != nil && normalizeName(member.Name) == propertyName { return true }
+			}
 		case *ast.UserTypeDeclaration:
 			if normalizeName(node.Name) == propertyName { return true }
 		case *ast.EventDeclaration:
