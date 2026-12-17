@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -498,9 +497,11 @@ func statementLabelKey(name string) string {
 			}
 		}
 		if numeric {
-			if value, err := strconv.ParseInt(name, 10, 64); err == nil {
-				return "#" + strconv.FormatInt(value, 10)
+			value := strings.TrimLeft(name, "0")
+			if value == "" {
+				value = "0"
 			}
+			return "#" + value
 		}
 	}
 	return strings.ToLower(name)
