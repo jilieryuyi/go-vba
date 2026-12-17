@@ -67,6 +67,12 @@ type goSubSignal struct {
 
 type returnSignal struct{}
 
+// procedureEndSignal marks normal completion reached by a GoSub target that
+// runs to the end of the enclosing procedure without executing Return.
+type procedureEndSignal struct{}
+
+func (*procedureEndSignal) Error() string { return "VBA procedure completed at GoSub target" }
+
 // goSubReturnFrame owns a Return continuation in the exact statement stream
 // and label namespace where GoSub was issued. PCs are never interpreted in a
 // different Execute invocation.
@@ -3840,6 +3846,14 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	}()
 
 	if err != nil {
+		var procedureEnd *procedureEndSignal
+		if errors.As(err, &procedureEnd) {
+			// Reaching the procedure end from a borrowed procedure-scope GoSub
+			// target completes only this activation; the caller resumes normally.
+			err = nil
+		}
+	}
+	if err != nil {
 		var signal *controlFlowSignal
 		if errors.As(err, &signal) {
 			propertyProcedure := procedure.Kind == ast.PropertyGetProcedure ||
@@ -6863,6 +6877,12 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			continue
 		}
 		return err
+	}
+	if frame.swappedScope {
+		// A GoSub issued from a nested block may borrow the procedure stream.
+		// If that stream reaches its end without Return, the whole procedure
+		// completes rather than resuming the suspended nested block.
+		return &procedureEndSignal{}
 	}
 	return nil
 }
