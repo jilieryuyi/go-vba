@@ -4581,3 +4581,56 @@ func TestOnErrorHandlerTargetMustBeDefinedStatically(t *testing.T) {
 		})
 	}
 }
+
+
+// TestResumeLabelTargetMustBeDefinedStatically verifies that Resume <label>
+// is resolved in the containing procedure even when the Resume is unreachable
+// or nested in a lexically contained statement block.
+func TestResumeLabelTargetMustBeDefinedStatically(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+	}{
+		{
+			name: "missing label in handler",
+			source: "On Error GoTo Handler\nErr.Raise 5\nGoTo Done\n" +
+				"Handler:\nResume Missing\nDone:",
+		},
+		{
+			name: "nested Resume label",
+			source: "On Error GoTo Handler\nErr.Raise 5\nGoTo Done\n" +
+				"Handler:\nIf True Then\nResume Missing\nEnd If\nDone:",
+		},
+		{
+			name: "unreachable Resume label",
+			source: "GoTo Done\nResume Missing\nDone:",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(test.source))
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "resume label not found: missing") {
+				t.Fatalf("Execute error = %v; want static missing Resume label error", err)
+			}
+			if ctx.executeDepth != 0 {
+				t.Fatalf("executeDepth = %d after static validation failure; want 0", ctx.executeDepth)
+			}
+		})
+	}
+}
+
+// TestResumeCurrentAndNextDoNotRequireLabels protects the two Resume forms
+// whose syntax has no named destination.
+func TestResumeCurrentAndNextDoNotRequireLabels(t *testing.T) {
+	for _, source := range []string{
+		"On Error GoTo Handler\nErr.Raise 5\nGoTo Done\nHandler:\nResume\nDone:",
+		"On Error GoTo Handler\nErr.Raise 5\nGoTo Done\nHandler:\nResume Next\nDone:",
+	} {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		err := ctx.Execute(parseStatementsForContext(source))
+		if err == nil || strings.Contains(strings.ToLower(err.Error()), "resume label not found") {
+			t.Fatalf("Execute(%q) error = %v; want no static Resume-label error", source, err)
+		}
+	}
+}
