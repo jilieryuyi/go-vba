@@ -4760,8 +4760,8 @@ func TestReturnWithoutGoSubIsAResumableVBAError(t *testing.T) {
 			t.Fatal(err)
 		}
 		program := parseStatementsForContext(
-			"On Error Resume Next\\n" +
-				"Return\\n" +
+			"On Error Resume Next\n" +
+				"Return\n" +
 				"capturedNumber = Err.Number",
 		)
 		if err := ctx.Execute(program); err != nil {
@@ -4784,13 +4784,13 @@ func TestReturnWithoutGoSubIsAResumableVBAError(t *testing.T) {
 			}
 		}
 		program := parseStatementsForContext(
-			"On Error GoTo Handler\\n" +
-				"Return\\n" +
-				"continued = 42\\n" +
-				"GoTo Done\\n" +
-				"Handler:\\n" +
-				"handlerNumber = Err.Number\\n" +
-				"Resume Next\\n" +
+			"On Error GoTo Handler\n" +
+				"Return\n" +
+				"continued = 42\n" +
+				"GoTo Done\n" +
+				"Handler:\n" +
+				"handlerNumber = Err.Number\n" +
+				"Resume Next\n" +
 				"Done:",
 		)
 		if err := ctx.Execute(program); err != nil {
