@@ -22643,3 +22643,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Added cross-invocation regression test commit: `6f22483e68241c53e7b5399807e29fd3bf41a5cb`.
 - Validation is pending; CI/log availability has been unreliable and no test pass is claimed.
+
+
+## 2026-12-17 — GoTo into uninitialized For / For Each blocks
+
+- Added two regressions to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file was created.
+- `TestGoToIntoUninitializedForExecutesTargetTailThenRaisesError92` verifies that a procedure-level GoTo into a For body skips the loop header, executes statements after the target label, and then reports `runtime.ErrForLoopNotInitialized` (VBA error 92) at the implicit Next boundary.
+- `TestGoToIntoUninitializedForEachWithPreservesReceiverAndRaisesError92` verifies the same error-92 boundary for For Each when the target label is nested in With. The transferred tail must evaluate and restore the With receiver, and must not acquire an enumerator because the For Each header was bypassed.
+- Test commit: `875cfa5473d3691d9e4038fc0bb53770c96f15b1`.
+- Validation: no workflow run was returned for this commit when queried. No local Go test execution is available here, so these regressions are committed but unverified; do not report a test pass.
+- Protocol scope: this covers two targeted branch-into-loop interactions. It does not establish complete GoTo/For/For Each clause coverage or a 100% MS-VBAL coverage percentage.
