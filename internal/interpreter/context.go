@@ -6512,11 +6512,21 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// error 92 at the implicit Next boundary. Do not flatten the loop
 				// into the caller's statement stream: that would lose its owner.
 				var body []ast.Statement
-				switch owner := statefulTarget.owner.(type) {
+				// A target can be nested inside multiple stateful blocks. The
+				// innermost loop owns the first implicit Next boundary reached
+				// after entering at that label; outer loops remain uninitialized
+				// and are handled when control later reaches their own boundary.
+				owner := statefulTarget.owner
+				for _, ancestor := range statefulTarget.path {
+					if isStatefulStatementBlock(ancestor) {
+						owner = ancestor
+					}
+				}
+				switch loop := owner.(type) {
 				case *ast.ForStatement:
-					body = owner.Body
+					body = loop.Body
 				case *ast.ForEachStatement:
-					body = owner.Body
+					body = loop.Body
 				}
 				if body != nil {
 					if tail, ok := statementBlockTailAtLabel(body, statementLabelKey(jump.label)); ok {

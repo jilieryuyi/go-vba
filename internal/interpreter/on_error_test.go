@@ -3646,3 +3646,34 @@ func TestGoToIntoForBodyRunsTailThenRaisesErrorNinetyTwo(t *testing.T) {
 		t.Fatalf("executeDepth = %d after error 92, want 0", ctx.executeDepth)
 	}
 }
+
+func TestGoToIntoNestedForBodyRaisesErrorAtInnermostLoopBoundary(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outer": runtime.Long(0), "inner": runtime.Long(0), "visited": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"GoTo Inside\n" +
+			"For outer = 1 To 2\n" +
+				" For inner = 1 To 2\n" +
+				"Inside:\n" +
+				" visited = visited + 1\n" +
+				" Next inner\n" +
+			"Next outer\n",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, ErrForLoopNotInitialized) {
+		t.Fatalf("Execute error = %v, want ErrForLoopNotInitialized", err)
+	}
+	value, readErr := ctx.Variables.Get("visited")
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got, _ := value.Int64(); got != 1 {
+		t.Fatalf("visited = %v, want 1 statement before the innermost implicit Next", value)
+	}
+}
