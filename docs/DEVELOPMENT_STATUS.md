@@ -22488,3 +22488,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commit: `3da8e27bd9ac314bccd6330b0cd04509147fcac4`.
 - Validation remains pending: this environment has not run the Go test suite, and no successful GitHub Actions run has been observed. Treat this as committed regression coverage, not a verified pass.
 - Coverage remains partial; this test covers one `Resume` × GoSub retry interaction and does not prove complete MS-VBAL error-handling coverage.
+
+## 2026-12-17 — Cover Resume retry in nested GoSub routines
+
+- Added `TestOnErrorResumeRetriesNestedGoSubAndRestoresBothReturnAddresses` to the existing `internal/interpreter/on_error_test.go`.
+- The test enters an Outer GoSub, enters a nested Inner GoSub, faults on division by zero, fixes the divisor in the procedure error handler, and uses `Resume` to retry the inner statement.
+- Expected result is 16: inner routine contributes 5, outer routine contributes 10 after the inner Return, and the original caller contributes 1 after the outer Return. This checks both suspended return addresses are restored in order.
+- The test also checks that no GoSub frames leak and Execute depth returns to zero.
+- Commit: `37410e9203a98dc437185ad2b00a838ef620b937`.
+- Validation is pending; no successful test run or Actions result is available. Do not report this regression as passing until CI or local Go tests confirm it.
+- Protocol scope remains partial: nested GoSub combined with Resume is one interaction slice, not complete MS-VBAL coverage.
