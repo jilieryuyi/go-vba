@@ -1,3 +1,16 @@
+## 2026-12-17 — MS-VBAL §5.4.2.14 static GoSub target validation
+
+- Added `validateGoSubTargets` and `statementLabelExists` in `internal/interpreter/execution_frame.go`. The procedure-level execution frame validates each direct GoSub target before executing any statement; label lookup traverses all lexical statement blocks.
+- Existing `indexLabels` validation already rejects duplicate label definitions across the complete procedure tree, including the optional EndLabel. Together, the two checks enforce exactly one matching definition for each direct GoSub reference.
+- Validation is intentionally performed only at the procedure/root execution frame. Nested loop/conditional execution frames can legitimately issue GoSub to labels owned by their enclosing procedure and must not validate against their local body alone.
+- Added `TestGoSubTargetMustBeDefinedStatically` to the existing `internal/interpreter/on_error_test.go`, covering an unreachable top-level GoSub and a GoSub inside a nested If body.
+- Commits: implementation `90967844c0aa4f52e13ae0188ae0ff0cf999d8f0`, root-frame integration `287da4c318316be10f6861276da77ad4697b770e`, tests `d37a8bee91d6f1460913ad74c87dbfebda8de790`.
+- The prior ordinary-label fallthrough test was renamed to `TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn` in `7a6786b20266a3fef9c1eb18401fd9f4bd5085b6` to distinguish it from the EndLabel case.
+- Protocol reference: [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91) requires exactly one matching statement-label definition in the containing procedure.
+- Validation remains pending. The prior GitHub Actions runs failed with empty job steps and no logs before test execution. The local environment also cannot reach GitHub to clone the repository, so no local Go test result is claimed.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.2.14 procedure EndLabel targets
 
 - Added `TestGoSubToProcedureEndLabelCompletesProcedure` to the existing `internal/interpreter/on_error_test.go`. It verifies a GoSub whose target is the containing procedure's optional EndLabel completes that procedure immediately; it does not resume the statement after GoSub.
