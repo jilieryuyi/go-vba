@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"math/big"
 	"strings"
 	"testing"
 
@@ -3430,5 +3431,59 @@ func TestComputedOnBranchDistinguishesIntegerOverflowFromInvalidIndex(t *testing
 		if !errors.As(err, &raised) || raised.Number != test.number {
 			t.Fatalf("Execute(%q) error = %v, want VBA error %d", test.source, err, test.number)
 		}
+	}
+}
+
+
+func TestComputedOnBranchCoercesVariantSubtypesToInteger(t *testing.T) {
+	decimal, err := runtime.Decimal(big.NewRat(3, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	date, err := runtime.DateFromOADate(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		value runtime.Variant
+	}{
+		{name: "Decimal banker rounding", value: decimal},
+		{name: "Date serial conversion", value: date},
+		{name: "numeric String conversion", value: runtime.String("2")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("choice", test.value); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			source := "On choice GoTo First, Second\nresult = 1\nGoTo Done\nFirst:\nresult = 10\nGoTo Done\nSecond:\nresult = 42\nDone:"
+			if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+				t.Fatalf("Execute: %v", err)
+			}
+			value, err := ctx.Variables.Get("result")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 42 {
+				t.Fatalf("result = %v, want 42", value)
+			}
+		})
+	}
+}
+
+func TestComputedOnBranchBooleanCoercionUsesVBATrueValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("choice", runtime.Boolean(true)); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("On choice GoTo Target\nTarget:"))
+	var raised *runtime.RuntimeError
+	if !errors.As(err, &raised) || raised.Number != 5 {
+		t.Fatalf("Execute error = %v, want VBA error 5 after True coerces to -1", err)
 	}
 }
