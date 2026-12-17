@@ -189,13 +189,10 @@ func findStatefulBranchTarget(statements []ast.Statement, label string) (statefu
 			}
 			for _, body := range nestedStatementBodies(statement) {
 				nextOwner := owner
-				nextPath := path
-				if owner == nil && isStatefulStatementBlock(statement) {
+				if nextOwner == nil && isStatefulStatementBlock(statement) {
 					nextOwner = statement
 				}
-				if nextOwner != nil {
-					nextPath = append(append([]ast.Statement(nil), path...), statement)
-				}
+				nextPath := append(append([]ast.Statement(nil), path...), statement)
 				if found, ok := walk(body, rootIndex, nextOwner, nextPath); ok {
 					return found, true
 				}
