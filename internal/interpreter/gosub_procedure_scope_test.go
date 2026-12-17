@@ -1051,3 +1051,98 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 		})
 	}
 }
+
+
+// Procedure-level GoSub targets inside Do, While, and With must preserve the
+// stateful owner while allowing Return to restore the suspended caller. Do and
+// While skip their initial condition when entered at a nested label; With must
+// establish and release its receiver around the transferred tail.
+func TestProcedureGoSubIntoDoWhileAndWithBodiesPreservesOwner(t *testing.T) {
+	tests := []struct {
+		name       string
+		owner      string
+		withTarget bool
+	}{
+		{
+			name:  "Do While",
+			owner: "Do While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nLoop",
+		},
+		{
+			name:  "While",
+			owner: "While False\nWorker:\nworkerCount = workerCount + 1\nReturn\nWend",
+		},
+		{
+			name:       "With",
+			owner:      "With target\nWorker:\n.Value = .Value + 1\nworkerCount = workerCount + 1\nReturn\nEnd With",
+			withTarget: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, value := range map[string]runtime.Variant{
+				"workerCount": runtime.Long(0),
+				"afterGoSub": runtime.Long(0),
+				"afterProcedure": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatalf("declare %s: %v", name, err)
+				}
+			}
+			var target *withTestObject
+			if test.withTarget {
+				target = &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+				if err := ctx.DeclareVariable("target", runtime.ObjectValue(target)); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RunGoSubIntoStatefulBody",
+				Body: parseStatementsForContext(
+					"GoSub Worker\nafterGoSub = 1\nGoTo Finished\n" +
+						test.owner + "\nFinished:\nafterProcedure = 2",
+				),
+			}
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "GoSubStatefulBodyModule",
+				Declarations: []ast.Declaration{procedure},
+			}); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("RunGoSubIntoStatefulBody()")); err != nil {
+				t.Fatalf("procedure GoSub into %s body: %v", test.name, err)
+			}
+
+			for name, want := range map[string]int64{
+				"workerCount": 1,
+				"afterGoSub": 1,
+				"afterProcedure": 2,
+			} {
+				value, err := ctx.Resolve(name)
+				if err != nil {
+					t.Fatalf("resolve %s: %v", name, err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if test.withTarget {
+				value, err := target.ReadMember("value")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+					t.Errorf("With target.Value = %v, %v; want 1", value, valueErr)
+				}
+			}
+			if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+				t.Errorf("With receiver leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+			}
+			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Errorf("procedure frame leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+			}
+		})
+	}
+}
