@@ -363,6 +363,23 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 			if node != nil {
 				nested = append(nested, node.Statements)
 			}
+		case *ast.ForStatement:
+			if node != nil {
+				// GoSub enters the lexical body without executing the For
+				// initializer. Keep the target tail raw so Return can restore
+				// the suspended caller before the implicit Next boundary.
+				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					return append(tail, cloneStatementSlice(statements[index+1:])...), true
+				}
+			}
+		case *ast.ForEachStatement:
+			if node != nil {
+				// As with numeric For, do not acquire an enumerator when a
+				// GoSub target is entered directly inside the loop body.
+				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
+					return append(tail, cloneStatementSlice(statements[index+1:])...), true
+				}
+			}
 		case *ast.DoStatement:
 			if node != nil {
 				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
