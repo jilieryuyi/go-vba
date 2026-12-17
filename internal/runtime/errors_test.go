@@ -333,3 +333,24 @@ func TestMapErrorClassifiesReturnWithoutGoSubAsErrorThree(t *testing.T) {
 		t.Fatalf("MapError(ErrReturnWithoutGoSub) = %#v, want VBA error 3", mapped)
 	}
 }
+
+func TestForLoopNotInitializedMapsToVBARuntimeErrorNinetyTwo(t *testing.T) {
+	definition, ok := ErrorDefinitionFor(92)
+	if !ok {
+		t.Fatal("VBA error catalog does not define error 92")
+	}
+	if definition.Name != "ForLoopNotInitialized" || definition.Description != "For loop not initialized" {
+		t.Fatalf("error 92 definition = %+v, want canonical ForLoopNotInitialized definition", definition)
+	}
+
+	mapped := MapError(ErrForLoopNotInitialized)
+	if mapped == nil {
+		t.Fatal("MapError returned nil for ErrForLoopNotInitialized")
+	}
+	if mapped.Number != 92 || mapped.Description != definition.Description {
+		t.Fatalf("MapError(ErrForLoopNotInitialized) = %+v, want VBA error 92", mapped)
+	}
+	if !errors.Is(mapped, ErrForLoopNotInitialized) {
+		t.Fatalf("mapped error lost ErrForLoopNotInitialized cause: %v", mapped)
+	}
+}
