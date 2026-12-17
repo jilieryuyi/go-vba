@@ -85,25 +85,35 @@ func TestDiagnoseParameterSignaturesAcceptsValidForms(t *testing.T) {
 
 
 
-func TestDiagnoseParameterSignaturesRejectsPropertyParamArray(t *testing.T) {
+func TestDiagnoseParameterSignaturesAcceptsPropertyParamArrayIndex(t *testing.T) {
 	variant := &ast.TypeReference{Name: "Variant", IsVariant: true}
-	for _, kind := range []ast.ProcedureKind{ast.PropertyGetProcedure, ast.PropertyLetProcedure, ast.PropertySetProcedure} {
-		declaration := &ast.ProcedureDeclaration{
-			Kind: kind,
-			Parameters: []*ast.Parameter{
-				{ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: variant},
-				{Type: &ast.TypeReference{Name: "Long"}},
-			},
-		}
-		diagnostics := DiagnoseParameterSignatures(declaration)
-		found := false
-		for _, diagnostic := range diagnostics {
-			if diagnostic.Code == "SEM031" {
-				found = true
+	cases := []*ast.ProcedureDeclaration{
+		{Kind: ast.PropertyGetProcedure, Parameters: []*ast.Parameter{{ParamArray: true, IsArray: true, Type: variant}}},
+		{Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{{ParamArray: true, IsArray: true, Type: variant}, {Name: "value", Type: &ast.TypeReference{Name: "Long"}}}},
+		{Kind: ast.PropertySetProcedure, Parameters: []*ast.Parameter{{ParamArray: true, IsArray: true, Type: variant}, {Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+	}
+	for _, declaration := range cases {
+		for _, diagnostic := range DiagnoseParameterSignatures(declaration) {
+			if diagnostic.Code == "SEM019" || diagnostic.Code == "SEM031" {
+				t.Fatalf("property kind %v rejected valid index ParamArray: %+v", declaration.Kind, diagnostic)
 			}
-		}
-		if !found {
-			t.Fatalf("property kind %v: missing SEM031 in %+v", kind, diagnostics)
 		}
 	}
 }
+
+func TestDiagnoseParameterSignaturesRejectsParamArrayInPropertyValuePosition(t *testing.T) {
+	declaration := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{
+			{ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		},
+	}
+	found := false
+	for _, diagnostic := range DiagnoseParameterSignatures(declaration) {
+		if diagnostic.Code == "SEM019" { found = true }
+	}
+	if !found { t.Fatal("expected SEM019 for ParamArray in Property Let value position") }
+}
+
+
