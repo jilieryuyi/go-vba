@@ -4420,6 +4420,8 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchForm(t *testing.T) {
 		{name: "GoTo", branch: "GoTo ProcedureEnd"},
 		{name: "On GoTo", branch: "On 1 GoTo ProcedureEnd"},
 		{name: "GoSub", branch: "GoSub ProcedureEnd"},
+		{name: "nested GoTo", branch: "If True Then\nGoTo ProcedureEnd\nEnd If"},
+		{name: "nested On GoTo", branch: "If True Then\nOn 1 GoTo ProcedureEnd\nEnd If"},
 	}
 
 	for _, test := range tests {
