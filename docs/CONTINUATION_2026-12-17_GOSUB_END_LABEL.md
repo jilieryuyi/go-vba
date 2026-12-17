@@ -46,3 +46,10 @@
 - No new test file was created. The procedure implementation appends the optional end-label to a private statement slice before frame indexing, so the existing duplicate-label validation is the enforcement point.
 
 - Follow-up review corrected the test to read the declared side-effect variable through the interpreter's variable environment, matching the established test API.
+
+## Resume Label nested-target runtime parity
+
+- Found a runtime mismatch: procedure preflight and GoTo accepted labels nested in lexical blocks, but Resume Label only consulted the flat top-level label index. A valid nested Resume target therefore failed at runtime as "resume label not found".
+- Updated Resume Label resolution to fall back to `nestedBranchTarget`, splice the remaining lexical statement stream into the current procedure frame, and rebuild the label index before transferring control.
+- Added `TestResumeLabelTargetsNestedIfLabel` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`, covering handler dispatch, nested target execution, continuation after the containing If block, and frame/handler cleanup.
+- CI still reports runner-level failures with no job steps; runtime tests have not been executed by Actions yet.
