@@ -890,3 +890,38 @@ func TestParseComputedOnGoToAndOnGoSub(t *testing.T) {
 		}
 	}
 }
+
+
+// TestParseOutOfRangeNumericLineLabelRecoversAtNextPhysicalLine verifies
+// that rejecting an invalid numeric line label discards only its physical
+// statement and does not lose the next valid statement or leak the bad line
+// number into subsequent ErlLine metadata.
+func TestParseOutOfRangeNumericLineLabelRecoversAtNextPhysicalLine(t *testing.T) {
+	source := "2147483648: Print 1\nPrint 2"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want only the valid statement after the rejected label", len(statements))
+	}
+	foundRangeDiagnostic := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == diagPAR286 {
+			foundRangeDiagnostic = true
+			break
+		}
+	}
+	if !foundRangeDiagnostic {
+		t.Fatalf("parser diagnostics = %+v, want %s", diagnostics, diagPAR286)
+	}
+	line, ok := statements[0].(ast.ErlLineNode)
+	if !ok {
+		t.Fatalf("recovered statement %T does not expose ErlLine metadata", statements[0])
+	}
+	if got := line.GetErlLine(); got != 0 {
+		t.Fatalf("recovered statement ErlLine = %d, want 0 after rejected label", got)
+	}
+}
