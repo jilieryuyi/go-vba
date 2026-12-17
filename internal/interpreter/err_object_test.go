@@ -1874,3 +1874,44 @@ func TestErrClearInsideGoToHandlerPreservesErrorDescriptionAfterResumeNext(t *te
 		t.Fatalf("last raised description = %q, want Division by zero", ctx.errState.lastRaisedDescription)
 	}
 }
+
+func TestErrorFunctionUsesLastRaisedErrorAcrossErrMutationAndClear(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Double(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nresult = 1 / 0")); err != nil {
+		t.Fatalf("raise runtime error: %v", err)
+	}
+
+	assertLastErrorDescription := func(stage string) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+		if err != nil {
+			t.Fatalf("%s: Error(): %v", stage, err)
+		}
+		got, err := value.Text()
+		if err != nil || got != "Division by zero" {
+			t.Fatalf("%s: Error() = %q, want %q (err %v)", stage, got, "Division by zero", err)
+		}
+	}
+
+	assertLastErrorDescription("after raise")
+	if err := ctx.Execute(parseStatementsForContext("Err.Number = 77\nErr.Description = \"changed\"")); err != nil {
+		t.Fatalf("mutate current Err properties: %v", err)
+	}
+	assertLastErrorDescription("after Err property mutation")
+
+	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	assertLastErrorDescription("after Err.Clear")
+
+	description, err := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := description.Text(); got != "" {
+		t.Fatalf("Err.Description after Clear = %q, want empty", got)
+	}
+}
