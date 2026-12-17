@@ -67,3 +67,10 @@
 - Named Resume now reuses `statefulLoopBodyTailAtLabel` to rebuild the owning Do/While/With statement around the target tail. This preserves nested With receiver evaluation and loop structure, then resumes the procedure stream after the original owner.
 - Added `TestResumeLabelIntoWithBodyRestoresReceiver` to the existing `gosub_resume_label_nested_frames_test.go`, asserting leading-dot member access, execution after With, and receiver-stack cleanup.
 - CI remains runner-level failure with no job steps; tests are not yet confirmed executed.
+
+## Nested GoSub error-handler reset coverage
+
+- Added `TestOnErrorGoToMinusOneInsideNestedGoSubPreservesReturnFrames` to the existing `internal/interpreter/gosub_procedure_scope_test.go`.
+- The first fault occurs in an inner GoSub target; the procedure-level handler executes `On Error GoTo -1` and `Resume Next`, after which the inner Return must restore the outer GoSub continuation.
+- A second fault in the outer target verifies that the configured handler remains enabled after the reset. The test also checks both Return operations, caller continuation, and cleanup of handler/GoSub/execution-frame state.
+- No new test file was created. Validation is pending: the repository Actions runner has recently failed before allocating runners, so test success must not be assumed until a Go test job actually executes.
