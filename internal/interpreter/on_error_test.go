@@ -4923,3 +4923,63 @@ func TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// TestGoSubIntoForEachBodyReportsUninitializedLoopThroughOnError is the
+// For Each counterpart to the numeric For transfer test. A GoSub transfer
+// must not fabricate an enumerator cursor when it enters the body directly.
+func TestGoSubIntoForEachBodyReportsUninitializedLoopThroughOnError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":         runtime.Array([]runtime.Variant{runtime.Long(2), runtime.Long(3)}),
+		"item":          runtime.Empty(),
+		"bodyCount":     runtime.Long(0),
+		"handlerNumber": runtime.Long(0),
+		"afterGoSub":    runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Inside\n" +
+			"afterGoSub = 42\n" +
+			"GoTo Done\n" +
+			"For Each item In items\n" +
+			"Inside:\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"  handlerNumber = Err.Number\n" +
+			"  Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub into uninitialized For Each should be trappable: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"bodyCount":     1,
+		"handlerNumber": 92,
+		"afterGoSub":    42,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("GoSub return frames leaked after Resume Next: %d", len(ctx.resumeState.goSubFrames))
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("error handler state leaked after Resume Next")
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
