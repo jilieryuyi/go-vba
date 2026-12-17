@@ -4181,3 +4181,45 @@ func TestOnErrorResumeRetriesNestedGoSubAndRestoresBothReturnAddresses(t *testin
 		t.Fatalf("executeDepth = %d after nested GoSub Resume, want 0", ctx.executeDepth)
 	}
 }
+
+// TestOnErrorResumeNextContinuesNestedGoSubAndRestoresBothReturnAddresses
+// verifies that Resume Next skips an inner fault while retaining both callers.
+func TestOnErrorResumeNextContinuesNestedGoSubAndRestoresBothReturnAddresses(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Outer\n" +
+			"result = result + 1\n" +
+			"GoTo Done\n" +
+			"Outer:\n" +
+			"GoSub Inner\n" +
+			"result = result + 10\n" +
+			"Return\n" +
+			"Inner:\n" +
+			"missing = 1\n" +
+			"result = result + 2\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next inside nested GoSub: %v", err)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 13 {
+		t.Fatalf("result = %v, %v; want 13 (inner 2 + outer 10 + caller 1)", value, valueErr)
+	}
+	if got := len(ctx.resumeState.goSubFrames); got != 0 {
+		t.Fatalf("GoSub return frames leaked: %d", got)
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after nested GoSub Resume Next, want 0", ctx.executeDepth)
+	}
+}
