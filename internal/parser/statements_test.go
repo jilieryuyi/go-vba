@@ -819,3 +819,26 @@ func TestParseOnErrorGoToZeroLineNumberDisablesHandler(t *testing.T) {
 		})
 	}
 }
+
+
+func TestParseComputedOnGoToAndOnGoSub(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		goSub  bool
+	}{
+		{source: "On choice GoTo First, Second"},
+		{source: "On choice GoSub First, 010", goSub: true},
+	} {
+		statements := parseStatements(t, test.source)
+		if len(statements) != 1 {
+			t.Fatalf("%q: got %d statements, want 1", test.source, len(statements))
+		}
+		branch, ok := statements[0].(*ast.OnBranchStatement)
+		if !ok {
+			t.Fatalf("%q: got %T, want OnBranchStatement", test.source, statements[0])
+		}
+		if branch.GoSub != test.goSub || len(branch.Labels) != 2 {
+			t.Fatalf("%q: branch = %#v", test.source, branch)
+		}
+	}
+}
