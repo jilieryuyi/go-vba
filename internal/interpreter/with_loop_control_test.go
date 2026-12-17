@@ -436,3 +436,122 @@ func TestExitForInsideNestedWithRestoresAllReceivers(t *testing.T) {
 		t.Fatalf("nested With stacks leaked after Exit For: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+// GoTo leaving a loop must unwind the loop body and continue at the
+// procedure-level label without running the loop tail or another iteration.
+func TestGoToOutOfDoAndWhileLoops(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		loop string
+		jump string
+	}{
+		{
+			name: "Do While direct GoTo",
+			loop: "Do While i < 3\n" +
+				"i = i + 1\n" +
+				"GoTo Finished\n" +
+				"bodyTail = bodyTail + 1\n" +
+				"Loop",
+			jump: "direct",
+		},
+		{
+			name: "While computed On GoTo",
+			loop: "While i < 3\n" +
+				"i = i + 1\n" +
+				"On 1 GoTo Finished\n" +
+				"bodyTail = bodyTail + 1\n" +
+				"Wend",
+			jump: "computed",
+		},
+		{
+			name: "Do Until nested If GoTo",
+			loop: "Do Until i >= 3\n" +
+				"i = i + 1\n" +
+				"If True Then\n" +
+				"GoTo Finished\n" +
+				"End If\n" +
+				"bodyTail = bodyTail + 1\n" +
+				"Loop",
+			jump: "nested",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, value := range map[string]runtime.Variant{
+				"i": runtime.Long(0), "bodyTail": runtime.Long(0), "after": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			program := parseStatementsForContext(tc.loop + "\nFinished:\nafter = 91")
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("GoTo out of %s loop: %v", tc.name, err)
+			}
+			for name, want := range map[string]int64{"i": 1, "bodyTail": 0, "after": 91} {
+				value, err := ctx.Resolve(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if len(ctx.resumeState.goSubFrames) != 0 || ctx.executeDepth != 0 {
+				t.Errorf("execution state leaked: GoSub frames=%d executeDepth=%d",
+					len(ctx.resumeState.goSubFrames), ctx.executeDepth)
+			}
+		})
+	}
+}
+
+// A GoTo from inside With to a label outside the block must restore both
+// receiver stacks before the target statement executes.
+func TestGoToOutOfWithRestoresReceiverStacks(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"insideTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"With target\n" +
+			".Value = 7\n" +
+			"GoTo Finished\n" +
+			"insideTail = 1\n" +
+			"End With\n" +
+			"Finished:\n" +
+			"after = 92",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo out of With: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
+		t.Errorf("target.Value = %v, %v; want 7", value, valueErr)
+	}
+	for name, want := range map[string]int64{"insideTail": 0, "after": 92} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d, want 0", ctx.executeDepth)
+	}
+}
