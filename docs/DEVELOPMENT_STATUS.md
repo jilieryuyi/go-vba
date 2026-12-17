@@ -1,11 +1,23 @@
+## 2026-12-17 — MS-VBAL §5.4.2.14 procedure EndLabel targets
+
+- Added `TestGoSubToProcedureEndLabelCompletesProcedure` to the existing `internal/interpreter/on_error_test.go`. It verifies a GoSub whose target is the containing procedure's optional EndLabel completes that procedure immediately; it does not resume the statement after GoSub.
+- Added `TestProcedureEndLabelMustBeDistinctFromBodyLabels` in the same test file. It verifies the procedure EndLabel is rejected when its label duplicates a statement label in the procedure body.
+- Corrected the preceding ordinary-body-label test name/comment: that case exercises fall-through from an ordinary final body label, not the distinct EndLabel rule.
+- No interpreter implementation change was needed: procedure invocation already appends the EndLabel to a private statement stream, and execution-frame label indexing already enforces uniqueness across that complete stream.
+- Protocol sources: [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91) and [MS-VBAL §5.3.1 Procedure Declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/227005ad-78fb-479f-8145-fa3b8b610386).
+- Commit: `527e91e44ca6180a67d423fa9bc2196d1fe464a2`.
+- Validation remains pending: GitHub Actions reports both jobs failed with no runner steps/logs; this is infrastructure evidence, not a test assertion failure.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.2.14 GoSub procedure-end continuation
 
-- Added `TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn` to the existing `internal/interpreter/on_error_test.go` module test file; no new test file.
+- Added `TestGoSubTargetFallsThroughProcedureBodyWithoutImplicitReturn` to the existing `internal/interpreter/on_error_test.go` module test file; no new test file.
 - The test invokes the same procedure twice. Each GoSub target runs through the end of its containing procedure without an explicit Return; statements after the GoSub must not execute, and the caller must resume after the procedure invocation completes.
 - Expected result is 14: the procedure-end target contributes 2 on each invocation, then the caller adds 10. It also asserts procedure/execution/call stacks are empty after both invocations.
 - Protocol reference: [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91), Runtime Semantics (execution continues until the procedure exits or Return is encountered).
 - Test commit: `2143a0bb64db1a89f1132a57c0750227cdaed18d`.
-- Validation is pending. Do not treat the test as passing until a runner executes it. The separate end-label special case and static requirement that every GoSub label resolves to exactly one definition remain open coverage items.
+- Validation is pending. Do not treat the test as passing until a runner executes it. The procedure EndLabel target and EndLabel/body-label uniqueness cases are covered in the follow-up entry below. Static validation that every GoSub reference resolves to exactly one definition remains an open coverage item.
 
 ---
 
