@@ -13,3 +13,11 @@
 - Verifies statements after the branch and after the nested block are skipped, the external caller resumes, and the execution-depth counter is restored.
 - No separate test file or runtime change was needed: procedure invocation already appends the optional end-label to its private statement stream, and the existing jump signal correctly reaches that terminal label.
 - Validation: awaiting CI execution; do not infer test success from the commit.
+
+## GoTo out of For Each coverage
+
+- Added `TestGoToOutOfForEachClosesEnumeratorAndSkipsRemainingElements` to the existing `internal/interpreter/foreach_test.go`.
+- Covers direct `GoTo`, computed `On 1 GoTo`, and a GoTo nested in an If body.
+- Asserts that only the current element is visited, the loop tail and later elements are skipped, the external label executes, and the host enumerator is closed exactly once.
+- The existing runtime path already propagates the jump and closes a host enumerator before leaving For Each; this change adds regression coverage without altering runtime behavior.
+- CI run `50073936831` failed before exposing any job steps; execution of Go tests remains unverified.
