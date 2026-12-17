@@ -1,3 +1,15 @@
+## 2026-12-17 — Resume Label into nested For Each / Do / With
+
+- Added `TestResumeLabelIntoForEachNestedInDoWithRaisesError92AfterTargetTail` to the existing `internal/interpreter/nested_loop_control_test.go`; no additional test file.
+- Covers a Resume Label target nested inside With → For Each → Do While, with the outer Do initially false.
+- Verifies that Resume bypasses For Each initialization and does not acquire its enumerator, executes the target tail exactly once with the With receiver active, and reports VBA error 92 at the For Each implicit Next boundary.
+- Verifies that the outer Do tail and procedure continuation do not execute and that With/procedure execution frames are cleaned up.
+- No runtime code change; this is a focused conformance regression for the existing nearest-For/For Each owner selection.
+- Test commit: `4466554eb4c9e6ae3052b6e262a9733ed81cfb69`.
+- Validation pending; CI runner failures have so far occurred before any job steps were created, so no test pass is claimed.
+
+---
+
 ## 2026-12-17 — Resume Label into nested For / Do / With
 
 - Added `TestResumeLabelIntoForNestedInDoWithRaisesError92AfterTargetTail` to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file.
