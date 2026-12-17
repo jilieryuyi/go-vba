@@ -5510,3 +5510,54 @@ func TestOnErrorGoToHandlerInsideForEachWithPreservesReceiver(t *testing.T) {
 		t.Fatal("Resume Next left the nested For Each handler active")
 	}
 }
+
+func TestOnErrorGoToHandlerInsideForNestedInWithPreservesOuterReceiver(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"count": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"receiver": runtime.ObjectValue(object),
+		"i": runtime.Long(0),
+		"handlerError": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 5\n" +
+			"GoTo Finished\n" +
+			"With receiver\n" +
+			"  For i = 1 To 2\n" +
+			"Handler:\n" +
+			"    .Count = .Count + 1\n" +
+			"    handlerError = Err.Number\n" +
+			"    Resume Next\n" +
+			"  Next i\n" +
+			"End With\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("On Error GoTo handler inside For nested in With: %v", err)
+	}
+	value, err := object.ReadMember("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("With receiver Count = %v, %v; want 1", value, valueErr)
+	}
+	handlerError, err := ctx.Resolve("handlerError")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := handlerError.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("handlerError = %v, %v; want 5", handlerError, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked: stack=%d cellStack=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("Resume Next left the nested handler active")
+	}
+}
