@@ -6438,10 +6438,10 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		if errors.As(err, &goSub) {
 			target, ok := frame.labels[statementLabelKey(goSub.label)]
 			scope := frame
-			var nestedTarget ast.Statement
+			var nestedTargetTail []ast.Statement
 			var nestedTargetIndex int
 			if !ok {
-				nestedTargetIndex, nestedTarget, ok = nestedBranchTarget(frame.statements, goSub.label)
+				nestedTargetIndex, nestedTargetTail, ok = nestedBranchTarget(frame.statements, goSub.label)
 			}
 			if !ok && c.procedureGoSubScope != nil && c.procedureGoSubScope != frame {
 				// VBA GoSub labels belong to the procedure's statement stream,
@@ -6450,9 +6450,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				// body's own position so Return lands inside the body.
 				if procedureTarget, found := c.procedureGoSubScope.labels[statementLabelKey(goSub.label)]; found {
 					target, ok, scope = procedureTarget, true, c.procedureGoSubScope
-				} else if procedureIndex, procedureStatement, found := nestedBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
+				} else if procedureIndex, procedureTail, found := nestedBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
 					target, ok, scope = procedureIndex, true, c.procedureGoSubScope
-					nestedTarget, nestedTargetIndex = procedureStatement, procedureIndex
+					nestedTargetTail, nestedTargetIndex = procedureTail, procedureIndex
 				}
 			}
 			if !ok {
@@ -6472,8 +6472,8 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.labels = cloneStatementLabels(scope.labels)
 				frame.swappedScope = true
 			}
-			if nestedTarget != nil {
-				frame.statements[nestedTargetIndex] = nestedTarget
+			if nestedTargetTail != nil {
+				frame.statements = spliceStatementTail(frame.statements, nestedTargetIndex, nestedTargetTail)
 				frame.labels = make(map[string]int)
 				frame.pc = nestedTargetIndex
 			} else {
@@ -6501,8 +6501,8 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.pc = target
 				continue
 			}
-			if nestedIndex, nestedStatement, found := nestedBranchTarget(frame.statements, jump.label); found {
-				frame.statements[nestedIndex] = nestedStatement
+			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
+				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
 				frame.labels = make(map[string]int)
 				frame.pc = nestedIndex
 				continue
