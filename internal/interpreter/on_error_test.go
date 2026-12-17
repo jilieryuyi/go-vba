@@ -4810,3 +4810,56 @@ func TestReturnWithoutGoSubIsAResumableVBAError(t *testing.T) {
 		}
 	})
 }
+
+
+// A GoTo into a For Each body bypasses enumeration initialization. The
+// implicit Next raises VBA error 92, which must still enter the active
+// procedure-level On Error handler rather than escaping the execution loop.
+func TestGoToIntoForEachReportsUninitializedLoopThroughOnError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(2), runtime.Long(3)}),
+		"item": runtime.Empty(),
+		"bodyCount": runtime.Long(0),
+		"handlerNumber": runtime.Long(0),
+		"afterGoTo": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\\n" +
+			"GoTo Inside\\n" +
+			"afterGoTo = 42\\n" +
+			"GoTo Done\\n" +
+			"For Each item In items\\n" +
+			"Inside:\\n" +
+			"  bodyCount = bodyCount + 1\\n" +
+			"Next item\\n" +
+			"GoTo Done\\n" +
+			"Handler:\\n" +
+			"  handlerNumber = Err.Number\\n" +
+			"  Resume Next\\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo into uninitialized For Each should be trappable: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"bodyCount": 1,
+		"handlerNumber": 92,
+		"afterGoTo": 42,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("error handler state leaked after Resume Next")
+	}
+}

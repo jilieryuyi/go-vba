@@ -6607,7 +6607,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 						if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
 							return err
 						}
-						return ErrForLoopNotInitialized
+						err = ErrForLoopNotInitialized
 					}
 				}
 			}

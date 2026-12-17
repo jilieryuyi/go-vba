@@ -1,3 +1,12 @@
+## 2026-12-17 — GoTo into an uninitialized For Each remains trappable
+
+- Corrected the GoTo stateful-target path: after executing the target tail up to the implicit Next boundary, VBA error 92 is now assigned to the ordinary execution error flow instead of being returned directly from the execution loop.
+- This preserves procedure-level On Error behavior for a legal branch target that bypasses For Each initialization; Resume Next continues after the failing GoTo statement.
+- Added TestGoToIntoForEachReportsUninitializedLoopThroughOnError to the existing internal/interpreter/on_error_test.go. It verifies the body tail executes once, Err.Number is 92, Resume Next reaches the statement after GoTo, and handler state is cleared. No new test file.
+- The separate Resume Label path is intentionally unchanged; it requires its own recovery-state analysis. Validation remains pending actionable GitHub Actions runner logs.
+
+---
+
 ## 2026-12-17 — Return without GoSub participates in normal error handling
 
 - Corrected the interpreter's Return dispatch: when the current procedure has no suspended GoSub return address, the resulting VBA error 3 now flows through the ordinary runtime-error path instead of returning immediately from the execution loop.
