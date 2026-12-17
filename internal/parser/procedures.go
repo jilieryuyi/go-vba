@@ -79,14 +79,7 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 
 	proc := &ast.ProcedureDeclaration{Access: access, IsStatic: isStatic, Kind: kind, Name: name.Lexeme}
 	if p.peek().Kind == token.LeftParen {
-		proc.Parameters = p.parseParameterList()
-	}
-	if isPropertyAccessor(kind) {
-		for _, parameter := range proc.Parameters {
-			if parameter != nil && parameter.ParamArray {
-				p.parameterDiagnostic(parameter, diagPAR220, "ParamArray is not permitted in Property procedures")
-			}
-		}
+		proc.Parameters = p.parseParameterList(isPropertyAccessor(kind))
 	}
 	if p.matchKeyword("as") {
 		proc.ReturnType = p.parseTypeReference()
@@ -139,7 +132,7 @@ func procedureEndKeyword(kind ast.ProcedureKind) string {
 	}
 }
 
-func (p *Parser) parseParameterList() []*ast.Parameter {
+func (p *Parser) parseParameterList(propertyAccessor bool) []*ast.Parameter {
 	p.advance() // (
 	var params []*ast.Parameter
 	if p.peek().Kind == token.RightParen {
@@ -215,11 +208,11 @@ func (p *Parser) parseParameterList() []*ast.Parameter {
 		return params
 	}
 	p.advance()
-	p.validateParameterList(params)
+	p.validateParameterList(params, propertyAccessor)
 	return params
 }
 
-func (p *Parser) validateParameterList(params []*ast.Parameter) {
+func (p *Parser) validateParameterList(params []*ast.Parameter, propertyAccessor bool) {
 	optionalSeen := false
 	for i, param := range params {
 		if param == nil {
@@ -232,8 +225,8 @@ func (p *Parser) validateParameterList(params []*ast.Parameter) {
 			if optionalSeen {
 				p.parameterDiagnostic(param, diagPAR210, "ParamArray cannot be combined with Optional parameters")
 			}
-			if i != len(params)-1 {
-				p.parameterDiagnostic(param, diagPAR211, "ParamArray must be the final parameter")
+			if i != len(params)-1 && !(propertyAccessor && i == len(params)-2) {
+				p.parameterDiagnostic(param, diagPAR211, "ParamArray must be the final parameter-list element")
 			}
 
 			if param.Type != nil && !param.Type.IsVariant && !strings.EqualFold(param.Type.Name, "Variant") {
