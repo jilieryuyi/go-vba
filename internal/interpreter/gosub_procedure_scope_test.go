@@ -1209,3 +1209,48 @@ func TestOnGoToSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 		})
 	}
 }
+
+// On...GoSub applies the same Integer coercion and midpoint-to-even rounding
+// as On...GoTo. Its selected label must also retain the normal GoSub return
+// continuation, while zero and out-of-list selectors fall through.
+func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		want       int64
+	}{
+		{name: "zero midpoint falls through", expression: "0.5", want: 3},
+		{name: "lower odd midpoint selects second", expression: "1.5", want: 2},
+		{name: "upper even midpoint selects second", expression: "2.5", want: 2},
+		{name: "past list midpoint falls through", expression: "3.5", want: 3},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("selected", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			program := parseStatementsForContext(
+				"On " + test.expression + " GoSub First, Second\n" +
+					"selected = 3\n" +
+					"GoTo Finished\n" +
+					"First:\nselected = 1\nReturn\n" +
+					"Second:\nselected = 2\nReturn\n" +
+					"Finished:",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("execute On...GoSub with selector %s: %v", test.expression, err)
+			}
+			value, err := ctx.Variables.Get("selected")
+			if err != nil {
+				t.Fatalf("read selected: %v", err)
+			}
+			if got, valueErr := value.Int64(); valueErr != nil || got != test.want {
+				t.Fatalf("selected = %v, %v; want %d", value, valueErr, test.want)
+			}
+			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+			}
+		})
+	}
+}
