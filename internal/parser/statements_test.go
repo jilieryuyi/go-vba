@@ -784,7 +784,7 @@ func TestParseGoSubAndReturn(t *testing.T) {
 
 
 
-func TestParseResumeZeroLineLabelMeansResumeNext(t *testing.T) {
+func TestParseResumeZeroLineLabelMeansResumeCurrent(t *testing.T) {
 	for _, source := range []string{"Resume 0", "Resume 00"} {
 		t.Run(source, func(t *testing.T) {
 			statements := parseStatements(t, source)
