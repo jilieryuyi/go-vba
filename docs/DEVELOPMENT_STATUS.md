@@ -1,3 +1,12 @@
+## 2026-12-17 — GoSub loop-boundary errors honor VBA error handlers
+
+- Added table-driven procedure-level regressions for uninitialized For GoSub fall-through under both `On Error Resume Next` and `On Error GoTo Handler`.
+- The tests assert the boundary's error 92 is handled by the configured procedure handler, Resume Next continues after the synthetic boundary, the GoSub caller continuation is not falsely resumed, and Err.Number remains observable.
+- Tests remain in the existing `internal/interpreter/gosub_procedure_scope_test.go`.
+- Validation remains blocked by GitHub Actions jobs that fail before publishing step details; no local Go test runner is exposed through the repository connector.
+
+---
+
 ## 2026-12-17 — GoSub fall-through at uninitialized For boundaries
 
 - Corrected procedure-level GoSub target selection to use the innermost enclosing For/For Each in nested stateful paths.
