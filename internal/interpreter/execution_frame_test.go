@@ -279,3 +279,32 @@ func TestFindStatefulBranchTargetFindsLoopNestedInConditional(t *testing.T) {
 		t.Fatalf("label location = index %d in %#v", target.labelIndex, target.body)
 	}
 }
+
+
+func TestFindStatefulBranchTargetKeepsOutermostStatefulOwner(t *testing.T) {
+	label := &ast.LabelStatement{Name: "DeepTarget"}
+	innerLoop := &ast.WhileStatement{Body: []ast.Statement{label}}
+	conditional := &ast.IfStatement{Branches: []*ast.IfBranch{
+		{Body: []ast.Statement{innerLoop}},
+	}}
+	outerLoop := &ast.ForEachStatement{Body: []ast.Statement{conditional}}
+	target, found := findStatefulBranchTarget([]ast.Statement{outerLoop}, "deeptarget")
+	if !found {
+		t.Fatal("expected deeply nested stateful label to resolve")
+	}
+	if target.owner != outerLoop || target.ownerIndex != 0 {
+		t.Fatalf("owner = %T at %d, want outer For Each at 0", target.owner, target.ownerIndex)
+	}
+	if len(target.path) != 3 || target.path[0] != outerLoop || target.path[1] != conditional || target.path[2] != innerLoop {
+		t.Fatalf("lexical path = %#v, want For Each -> If -> While", target.path)
+	}
+	if target.labelIndex != 0 || len(target.body) != 1 || target.body[0] != label {
+		t.Fatalf("label location = index %d in %#v", target.labelIndex, target.body)
+	}
+}
+
+func TestFindStatefulBranchTargetIgnoresTopLevelLabels(t *testing.T) {
+	if _, found := findStatefulBranchTarget([]ast.Statement{&ast.LabelStatement{Name: "ProcedureTarget"}}, "ProcedureTarget"); found {
+		t.Fatal("procedure-level labels are not stateful nested branch targets")
+	}
+}
