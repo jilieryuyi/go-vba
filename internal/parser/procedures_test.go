@@ -430,3 +430,50 @@ func TestProcedureEndLabelResolvesEveryBranchOperand(t *testing.T) {
 		t.Fatalf("procedure end label = %#v, want Done", procedure.EndLabel)
 	}
 }
+
+
+// ParamArray is implicitly passed ByVal in VBA syntax; unlike ordinary
+// parameters, neither explicit ByVal nor ByRef may accompany the modifier.
+func TestParamArrayRejectsExplicitPassingModifiers(t *testing.T) {
+	cases := []struct {
+		name string
+		source string
+	}{
+		{name: "explicit ByVal before ParamArray", source: "Sub Run(ByVal ParamArray values() As Variant)\nEnd Sub"},
+		{name: "explicit ByRef before ParamArray", source: "Sub Run(ByRef ParamArray values() As Variant)\nEnd Sub"},
+		{name: "explicit ByVal after ParamArray", source: "Sub Run(ParamArray ByVal values() As Variant)\nEnd Sub"},
+		{name: "explicit ByRef after ParamArray", source: "Sub Run(ParamArray ByRef values() As Variant)\nEnd Sub"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(tc.source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+			if procedure == nil {
+				t.Fatal("procedure is nil")
+			}
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR218 {
+					if !diagnostic.Span.IsValid() {
+						t.Fatalf("invalid diagnostic span: %+v", diagnostic)
+					}
+					return
+				}
+			}
+			t.Fatalf("diagnostics = %+v, want %s", diagnostics, diagPAR218)
+		})
+	}
+}
+
+func TestParamArrayWithoutExplicitPassingModifierRemainsValid(t *testing.T) {
+	procedure := parseProcedure(t, "Sub Run(ParamArray values() As Variant)\nEnd Sub")
+	if len(procedure.Parameters) != 1 {
+		t.Fatalf("parameters = %#v, want one ParamArray", procedure.Parameters)
+	}
+	parameter := procedure.Parameters[0]
+	if !parameter.ParamArray || parameter.Passing != ast.ByVal {
+		t.Fatalf("ParamArray parameter = %#v, want implicit ByVal", parameter)
+	}
+}
