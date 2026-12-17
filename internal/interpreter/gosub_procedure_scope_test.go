@@ -1349,3 +1349,67 @@ func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
 		})
 	}
 }
+
+
+// Return from a GoSub target nested in a lexical block must unwind the block
+// without executing its remaining statements, then resume the exact caller
+// continuation in the same procedure activation.
+func TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "NestedIfGoSubReturn", Declarations: []ast.Declaration{
+		procedure("RunWorker", ast.SubProcedure, nil, nil,
+			"GoSub Worker\n"+
+				"afterGoSub = afterGoSub + 1\n"+
+				"GoTo Finished\n"+
+				"Worker:\n"+
+				"If True Then\n"+
+				"  beforeReturn = beforeReturn + 1\n"+
+				"  Return: afterReturnTail = afterReturnTail + 1\n"+
+				"End If\n"+
+				"afterIf = afterIf + 1\n"+
+				"Return\n"+
+				"Finished:\n"+
+				"completed = completed + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"afterGoSub": runtime.Long(0),
+		"beforeReturn": runtime.Long(0),
+		"afterReturnTail": runtime.Long(0),
+		"afterIf": runtime.Long(0),
+		"completed": runtime.Long(0),
+		"callerContinued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWorker\ncallerContinued = 1")); err != nil {
+		t.Fatalf("Return from nested If GoSub target: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"afterGoSub": 1,
+		"beforeReturn": 1,
+		"afterReturnTail": 0,
+		"afterIf": 0,
+		"completed": 1,
+		"callerContinued": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {
+		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
+			ctx.callStack, ctx.callDepth, ctx.executeDepth)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("GoSub/loop continuation leaked: %+v", ctx.resumeState)
+	}
+}
