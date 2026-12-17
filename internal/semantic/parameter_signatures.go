@@ -42,7 +42,7 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 				add(parameter, "SEM019", "ParamArray must be the final parameter")
 			}
 			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && isPropertyAccessor(procedure.Kind) {
-				add(parameter, "SEM026", "ParamArray is not permitted in Property procedures")
+				add(parameter, "SEM031", "ParamArray is not permitted in Property procedures")
 			}
 			if parameter.Type == nil || (!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				add(parameter, "SEM020", "ParamArray parameter must have Variant element type")
