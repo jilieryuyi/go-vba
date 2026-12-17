@@ -2320,3 +2320,37 @@ func TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame(t *testing.T) {
 		t.Fatalf("executeDepth = %d after GoSub / Return, want 0", ctx.executeDepth)
 	}
 }
+
+
+func TestNestedGoSubReturnRestoresEachReturnAddress(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"GoSub Outer\n" +
+			"GoTo Done\n" +
+			"Outer:\n" +
+			"GoSub Inner\n" +
+			"target.Value = target.Value + 1\n" +
+			"Return\n" +
+			"Inner:\n" +
+			"target.Value = target.Value + 10\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("nested GoSub / Return: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 11 {
+		t.Fatalf("target.Value = %v, %v; want 11", value, valueErr)
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after nested GoSub / Return, want 0", ctx.executeDepth)
+	}
+}
