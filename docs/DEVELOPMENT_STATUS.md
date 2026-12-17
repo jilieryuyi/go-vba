@@ -1,3 +1,15 @@
+## 2026-12-17 — MS-VBAL §5.4.2.16 On...GoSub static label validation
+
+- Extended `validateGoSubTargets` in `internal/interpreter/execution_frame.go` to validate every label in `ast.OnBranchStatement` when `GoSub == true`. The check includes all destinations, not only the destination selected by the runtime index.
+- Validation also traverses nested lexical statement blocks, so an On...GoSub nested in If/Select/loop/With bodies is checked against the containing procedure label namespace.
+- Added `TestComputedOnGoSubTargetsMustBeDefinedStatically` to the existing `internal/interpreter/on_error_test.go`, covering an unselected missing destination, a nested On...GoSub, and an unreachable On...GoSub.
+- Existing `indexLabels` already rejects duplicate definitions across the procedure tree, so the combined static checks enforce exactly one definition for every label listed in On...GoSub.
+- Protocol reference: [MS-VBAL §5.4.2.16 On...GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6f44253f-d6ae-4de5-af01-0b1d9a67d24d). Its static semantics require exactly one matching statement-label definition for each label in the list.
+- Commits: implementation `16152cb8f8fcb6d6643601809e8f992df259340d`; regression tests `c50d226685b95adfd65070a59ebe6bc4153d509e`.
+- CI status will be recorded after the run associated with the test commit is inspected. No test pass is claimed before an actual runner executes the test steps.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.2.14 static GoSub target validation
 
 - Added `validateGoSubTargets` and `statementLabelExists` in `internal/interpreter/execution_frame.go`. The procedure-level execution frame validates each direct GoSub target before executing any statement; label lookup traverses all lexical statement blocks.
