@@ -11,9 +11,11 @@ import (
 // supplied by hosts as well as ASTs produced by the parser.
 func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnostic {
 	var parameters []*ast.Parameter
+	propertySetter := false
 	switch node := declaration.(type) {
 	case *ast.ProcedureDeclaration:
 		parameters = node.Parameters
+		propertySetter = node.Kind == ast.PropertyLetProcedure || node.Kind == ast.PropertySetProcedure
 	case *ast.EventDeclaration:
 		parameters = node.Parameters
 	case *ast.ExternalDeclaration:
@@ -38,8 +40,12 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			if optionalSeen {
 				add(parameter, "SEM018", "ParamArray cannot be combined with Optional parameters")
 			}
-			if i != len(parameters)-1 {
-				add(parameter, "SEM019", "ParamArray must be the final parameter")
+			validPosition := i == len(parameters)-1
+			if propertySetter {
+				validPosition = i == len(parameters)-2
+			}
+			if !validPosition {
+				add(parameter, "SEM019", "ParamArray must be the final parameter (or final index parameter of Property Let/Set)")
 			}
 			if parameter.Type == nil || (!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				add(parameter, "SEM020", "ParamArray parameter must have Variant element type")
