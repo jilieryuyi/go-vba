@@ -74,3 +74,10 @@
 - The first fault occurs in an inner GoSub target; the procedure-level handler executes `On Error GoTo -1` and `Resume Next`, after which the inner Return must restore the outer GoSub continuation.
 - A second fault in the outer target verifies that the configured handler remains enabled after the reset. The test also checks both Return operations, caller continuation, and cleanup of handler/GoSub/execution-frame state.
 - No new test file was created. Validation is pending: the repository Actions runner has recently failed before allocating runners, so test success must not be assumed until a Go test job actually executes.
+
+## Callee handler disable after GoSub recovery
+
+- Added `TestCalleeDisablesHandlerAfterGoSubRecoveryAndPropagatesNextError` to the existing `internal/interpreter/gosub_procedure_scope_test.go`.
+- The callee handles an initial error raised inside a GoSub target, disables its own handler with `On Error GoTo 0`, and resumes after the failing statement. The GoSub target must still execute its tail and Return to the caller continuation.
+- A subsequent callee error must bypass the disabled callee handler and propagate to the caller's independently configured handler. Assertions cover both error numbers, continuation ordering, and complete frame cleanup.
+- No new test file was added. Automated execution remains unverified until the Actions runner executes test steps.
