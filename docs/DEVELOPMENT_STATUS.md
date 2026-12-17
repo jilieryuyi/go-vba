@@ -22516,3 +22516,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - The test checks that no GoSub frames leak and Execute depth returns to zero.
 - Commit: `227c77387779a74b269b5d2abd889069d2b1f93d`.
 - Validation is pending; no successful test run or Actions result is available. This is a focused interaction test, not a full protocol coverage claim.
+
+## 2026-12-17 — Cover Return without an active GoSub
+
+- Added `TestReturnWithoutGoSubRaisesError3` to the existing `internal/interpreter/with_statement_test.go`.
+- The test executes a standalone `Return` and asserts the interpreter returns `runtime.ErrReturnWithoutGoSub` (VBA error 3), while unwinding Execute depth to zero.
+- The test remains in the existing GoSub/Return and With execution-frame test module; no new test file was created.
+- Test addition: `03bf8cae1aa9e090b5083e18fa00f53833585be5`; follow-up cleanup: `249677fb831d5dff3d2f62896e028a29ee109bb2`.
+- Validation is pending. No successful Actions run or local Go test result is available.
+- Protocol note: this verifies the no-active-GoSub error path only. GoSub/Return clause coverage still needs a complete clause-to-implementation-to-test matrix.
