@@ -60,3 +60,10 @@
 - When the target is inside a For/For Each body, Resume now selects the nearest enclosing For owner, executes the body tail from the label, and reports `ErrForLoopNotInitialized` at the implicit Next boundary. This matches the existing GoTo entry behavior and avoids treating a bypassed loop initializer as initialized state.
 - Added `TestResumeLabelIntoForEachBodyRaisesErrorNinetyTwo` to the existing `gosub_resume_label_nested_frames_test.go`; no new test file was created.
 - CI remains runner-level failure with no job steps, so these tests have not been executed in Actions.
+
+## Resume Label into Do/While/With stateful blocks
+
+- Found that stateful target discovery already identifies Do, While, and With owners, but named Resume only reconstructed For/For Each owners. The fallback lexical splice could discard a With receiver and the owning loop continuation.
+- Named Resume now reuses `statefulLoopBodyTailAtLabel` to rebuild the owning Do/While/With statement around the target tail. This preserves nested With receiver evaluation and loop structure, then resumes the procedure stream after the original owner.
+- Added `TestResumeLabelIntoWithBodyRestoresReceiver` to the existing `gosub_resume_label_nested_frames_test.go`, asserting leading-dot member access, execution after With, and receiver-stack cleanup.
+- CI remains runner-level failure with no job steps; tests are not yet confirmed executed.
