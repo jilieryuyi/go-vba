@@ -6398,14 +6398,14 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		var goSub *goSubSignal
 		if errors.As(err, &goSub) {
-			target, ok := frame.labels[strings.ToLower(goSub.label)]
+			target, ok := frame.labels[statementLabelKey(goSub.label)]
 			scope := frame
 			if !ok && c.procedureGoSubScope != nil && c.procedureGoSubScope != frame {
 				// VBA GoSub labels belong to the procedure's statement stream,
 				// not to the loop or conditional body that issues the call. Run
 				// the subroutine from the procedure stream, but suspend this
 				// body's own position so Return lands inside the body.
-				if procedureTarget, found := c.procedureGoSubScope.labels[strings.ToLower(goSub.label)]; found {
+				if procedureTarget, found := c.procedureGoSubScope.labels[statementLabelKey(goSub.label)]; found {
 					target, ok, scope = procedureTarget, true, c.procedureGoSubScope
 				}
 			}
@@ -6444,7 +6444,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		var jump *jumpSignal
 		if errors.As(err, &jump) {
-			target, ok := frame.labels[strings.ToLower(jump.label)]
+			target, ok := frame.labels[statementLabelKey(jump.label)]
 			if !ok {
 				if c.executeDepth > 1 {
 					return err
@@ -6471,7 +6471,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			var resumeLabelTarget int
 			if resume.label != "" {
 				var ok bool
-				resumeLabelTarget, ok = frame.labels[strings.ToLower(resume.label)]
+				resumeLabelTarget, ok = frame.labels[statementLabelKey(resume.label)]
 				if !ok {
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
@@ -6592,7 +6592,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			continue
 		}
 		if c.resumeState.errorLabel != "" && !c.resumeState.handlerActive {
-			target, ok := frame.labels[strings.ToLower(c.resumeState.errorLabel)]
+			target, ok := frame.labels[statementLabelKey(c.resumeState.errorLabel)]
 			if !ok {
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), frame.statements[frame.pc+1:]...)
