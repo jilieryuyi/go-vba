@@ -3828,7 +3828,15 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			c.resumeState = previousResumeState
 			c.executeDepth = previousDepth
 		}()
-		return c.Execute(procedure.Body)
+		// The optional procedure end-label is a procedure-scope branch target,
+		// not an executable body statement. Append it to a private statement
+		// slice so GoTo, GoSub, Resume, and computed On branches all resolve it
+		// through the same execution-frame label index without mutating the AST.
+		procedureStatements := append([]ast.Statement(nil), procedure.Body...)
+		if procedure.EndLabel != nil {
+			procedureStatements = append(procedureStatements, procedure.EndLabel)
+		}
+		return c.Execute(procedureStatements)
 	}()
 
 	if err != nil {
