@@ -510,7 +510,7 @@ func TestParamArrayRejectsOptionalModifier(t *testing.T) {
 
 
 
-func TestPropertyAccessorsRejectParamArray(t *testing.T) {
+func TestPropertyAccessorsAcceptParamArrayIndexLists(t *testing.T) {
 	for _, source := range []string{
 		"Property Get Item(ParamArray indexes() As Variant) As Long\nEnd Property",
 		"Property Let Item(ParamArray indexes() As Variant, value As Long)\nEnd Property",
@@ -520,18 +520,16 @@ func TestPropertyAccessorsRejectParamArray(t *testing.T) {
 		if len(lexDiagnostics) != 0 {
 			t.Fatalf("%q: lexer diagnostics: %+v", source, lexDiagnostics)
 		}
-		_, diagnostics := New(tokens).ParseProcedureDeclaration()
-		found := false
-		for _, diagnostic := range diagnostics {
-			if diagnostic.Code == diagPAR220 {
-				found = true
-				if !diagnostic.Span.IsValid() {
-					t.Fatalf("%q: invalid diagnostic span: %+v", source, diagnostic)
-				}
-			}
+		procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+		if procedure == nil {
+			t.Fatalf("%q: procedure is nil", source)
 		}
-		if !found {
-			t.Fatalf("%q: diagnostics = %+v, want %s", source, diagnostics, diagPAR220)
+		for _, diagnostic := range diagnostics {
+			if diagnostic.Code == diagPAR211 || diagnostic.Code == diagPAR220 {
+				t.Fatalf("%q: unexpected ParamArray rejection: %+v", source, diagnostic)
+			}
 		}
 	}
 }
+
+
