@@ -1692,3 +1692,59 @@ func TestOnErrorGoToZeroInsideGoSubDisablesResumeNextAndUnwindsFrame(t *testing.
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// GoSub is a control transfer within one procedure, not a new procedure
+// activation. An enabled procedure error handler therefore remains active
+// after Return restores the caller's continuation.
+func TestGoSubReturnPreservesProcedureErrorHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"targetVisits": true, "afterGoSub": true, "handlerVisits": true,
+		"errNumber": true, "afterResume": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n"+
+			"GoSub Worker\n"+
+			"afterGoSub = afterGoSub + 1\n"+
+			"Err.Raise 745, \"gosub.handler.scope\", \"handler must remain enabled\"\n"+
+			"afterResume = afterResume + 1\n"+
+			"GoTo Finished\n"+
+			"Worker:\n"+
+			"targetVisits = targetVisits + 1\n"+
+			"Return\n"+
+			"Failed:\n"+
+			"handlerVisits = handlerVisits + 1\n"+
+			"errNumber = Err.Number\n"+
+			"Resume Next\n"+
+			"Finished:\n"+
+			"afterResume = afterResume + 10",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub return with procedure error handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"targetVisits": 1, "afterGoSub": 1, "handlerVisits": 1,
+		"errNumber": 745, "afterResume": 11,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
