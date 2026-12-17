@@ -219,6 +219,9 @@ func (p *Parser) validateParameterList(params []*ast.Parameter) {
 			continue
 		}
 		if param.ParamArray {
+			if param.Optional {
+				p.parameterDiagnostic(param, diagPAR219, "ParamArray cannot be Optional")
+			}
 			if optionalSeen {
 				p.parameterDiagnostic(param, diagPAR210, "ParamArray cannot be combined with Optional parameters")
 			}
