@@ -477,3 +477,32 @@ func TestParamArrayWithoutExplicitPassingModifierRemainsValid(t *testing.T) {
 		t.Fatalf("ParamArray parameter = %#v, want implicit ByVal", parameter)
 	}
 }
+
+
+func TestParamArrayRejectsOptionalModifier(t *testing.T) {
+	for _, source := range []string{
+		"Sub Run(Optional ParamArray values() As Variant)\nEnd Sub",
+		"Sub Run(ParamArray Optional values() As Variant)\nEnd Sub",
+	} {
+		tokens, lexDiagnostics := lexer.New(source).Scan()
+		if len(lexDiagnostics) != 0 {
+			t.Fatalf("%q: lexer diagnostics: %+v", source, lexDiagnostics)
+		}
+		procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+		if procedure == nil {
+			t.Fatalf("%q: procedure is nil", source)
+		}
+		found := false
+		for _, diagnostic := range diagnostics {
+			if diagnostic.Code == diagPAR219 {
+				found = true
+				if !diagnostic.Span.IsValid() {
+					t.Fatalf("%q: invalid diagnostic span: %+v", source, diagnostic)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("%q: diagnostics = %+v, want %s", source, diagnostics, diagPAR219)
+		}
+	}
+}
