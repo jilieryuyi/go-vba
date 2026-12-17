@@ -869,6 +869,16 @@ func TestProcedureGoSubIntoForBodiesPreservesUninitializedOwner(t *testing.T) {
 			branch: "On 1 GoSub Worker",
 			loop: "For Each item In items\nWorker:\nworkerCount = workerCount + 1\nReturn\nNext item",
 		},
+		{
+			name: "nested For Each / For",
+			branch: "GoSub Worker",
+			loop: "For Each item In items\nFor i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nReturn\nNext i\nNext item",
+		},
+		{
+			name: "nested For Each / For Each",
+			branch: "GoSub Worker",
+			loop: "For Each item In items\nFor Each innerItem In items\nWorker:\nworkerCount = workerCount + 1\nReturn\nNext innerItem\nNext item",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -877,6 +887,7 @@ func TestProcedureGoSubIntoForBodiesPreservesUninitializedOwner(t *testing.T) {
 				"i": runtime.Long(0),
 				"items": runtime.Array([]runtime.Variant{runtime.Long(7), runtime.Long(9)}),
 				"item": runtime.Long(0),
+				"innerItem": runtime.Long(0),
 				"workerCount": runtime.Long(0),
 				"afterGoSub": runtime.Long(0),
 				"afterProcedure": runtime.Long(0),
