@@ -1,3 +1,14 @@
+## 2026-12-17 — MS-VBAL §5.4.2.14 GoSub procedure-end continuation
+
+- Added `TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn` to the existing `internal/interpreter/on_error_test.go` module test file; no new test file.
+- The test invokes the same procedure twice. Each GoSub target runs through the end of its containing procedure without an explicit Return; statements after the GoSub must not execute, and the caller must resume after the procedure invocation completes.
+- Expected result is 14: the procedure-end target contributes 2 on each invocation, then the caller adds 10. It also asserts procedure/execution/call stacks are empty after both invocations.
+- Protocol reference: [MS-VBAL §5.4.2.14 GoSub Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/492e1f84-c47f-40ef-819f-f1d23e475c91), Runtime Semantics (execution continues until the procedure exits or Return is encountered).
+- Test commit: `2143a0bb64db1a89f1132a57c0750227cdaed18d`.
+- Validation is pending. Do not treat the test as passing until a runner executes it. The separate end-label special case and static requirement that every GoSub label resolves to exactly one definition remain open coverage items.
+
+---
+
 ## 2026-12-17 — VBA Error function protocol regression coverage
 
 - Added `TestVBAErrorFunctionProtocolCases` to the existing `internal/interpreter/builtin_functions_test.go` module test file (no new test file).
