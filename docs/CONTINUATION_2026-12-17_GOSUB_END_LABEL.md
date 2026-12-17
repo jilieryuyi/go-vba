@@ -53,3 +53,10 @@
 - Updated Resume Label resolution to fall back to `nestedBranchTarget`, splice the remaining lexical statement stream into the current procedure frame, and rebuild the label index before transferring control.
 - Added `TestResumeLabelTargetsNestedIfLabel` to the existing `internal/interpreter/gosub_resume_label_nested_frames_test.go`, covering handler dispatch, nested target execution, continuation after the containing If block, and frame/handler cleanup.
 - CI still reports runner-level failures with no job steps; runtime tests have not been executed by Actions yet.
+
+## Resume Label into stateful loop bodies
+
+- Extended named Resume target resolution to check `findStatefulBranchTarget` before generic lexical tail splicing.
+- When the target is inside a For/For Each body, Resume now selects the nearest enclosing For owner, executes the body tail from the label, and reports `ErrForLoopNotInitialized` at the implicit Next boundary. This matches the existing GoTo entry behavior and avoids treating a bypassed loop initializer as initialized state.
+- Added `TestResumeLabelIntoForEachBodyRaisesErrorNinetyTwo` to the existing `gosub_resume_label_nested_frames_test.go`; no new test file was created.
+- CI remains runner-level failure with no job steps, so these tests have not been executed in Actions.
