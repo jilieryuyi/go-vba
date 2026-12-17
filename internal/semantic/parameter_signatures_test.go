@@ -81,3 +81,17 @@ func TestDiagnoseParameterSignaturesAcceptsValidForms(t *testing.T) {
 		}
 	}
 }
+
+
+func TestDiagnoseParameterSignaturesAcceptsPropertySetterParamArrayIndex(t *testing.T) {
+	declaration := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{
+			{ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+		},
+	}
+	if diagnostics := DiagnoseParameterSignatures(declaration); len(diagnostics) != 0 {
+		t.Fatalf("valid Property Let ParamArray index produced diagnostics: %+v", diagnostics)
+	}
+}
