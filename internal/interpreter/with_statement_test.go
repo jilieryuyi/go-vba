@@ -2278,3 +2278,45 @@ func TestGoToIntoForBodyPreservesNestedLoopAndWithState(t *testing.T) {
 		})
 	}
 }
+
+func TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("i", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"For i = 1 To 1\n" +
+			"While i = 1\n" +
+			"With target\n" +
+			"GoSub Handler\n" +
+			".Value = .Value + 1\n" +
+			"End With\n" +
+			"Wend\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"target.Value = target.Value + 10\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub / Return should restore the nested loop and With continuation: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 11 {
+		t.Fatalf("target.Value = %v, %v; want 11", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth = %d after GoSub / Return, want 0", ctx.executeDepth)
+	}
+}
