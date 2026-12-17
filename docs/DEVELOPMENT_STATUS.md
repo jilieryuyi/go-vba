@@ -22533,3 +22533,11 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - This combines the standalone unmatched-Return case with procedure-level error-handler propagation; it does not claim complete Return or error-handler protocol coverage.
 - Test commit: `5c8361ef8f8527697c50886c978313864a05c8cd`.
 - Validation is pending; no Go test pass is claimed.
+
+## 2026-12-17 — GoSub/Return preserves For Each and With state together
+
+- Added `TestGoSubReturnPreservesForEachEnumeratorAndWithReceiver` to the existing `internal/interpreter/with_statement_test.go`.
+- The test invokes a procedure-level GoSub from inside a `For Each` body nested in `With`; after Return it verifies the original With receiver remains active, the enumerator advances through both elements, and the receiver/execute stacks are balanced at exit.
+- Expected receiver value is 23 (handler adds 10 for each element, then the loop body adds 1 and 2); expected iteration count is 2.
+- Test commit: `d3c6329fab14f2e11f2afccca9715ec91934c657`.
+- Validation is pending. This is a targeted cross-feature regression test, not a claim of full GoSub/Return protocol coverage.
