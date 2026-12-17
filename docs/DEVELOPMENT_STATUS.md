@@ -22435,3 +22435,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commit: `75f3c2e9bba8f4572a17748287b01f0a5ba1de87`.
 - Validation: no local Go test execution or confirmed Actions run is available; test outcomes remain unverified.
 - Next: test Resume semantics when the Do postcondition itself faults after label entry, then audit GoSub / Return preservation of loop-entry phase state.
+
+
+## 2026-12-17 — Cover Do postcondition recovery after label entry
+
+- Added `TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry`: GoTo enters the body of a post-tested Do loop, its Loop While expression faults, Resume retries that exact postcondition, and the loop proceeds to its next body iteration before terminating normally.
+- Added `TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry`: Resume Next skips the failed postcondition and leaves the Do loop without replaying its body.
+- Both cases remain in the existing `internal/interpreter/on_error_test.go`; no test file proliferation.
+- Commit: `55074b367c149edd8c24d345f8148a51b22b3da7`.
+- Validation: neither local Go tests nor a successful Actions run have been observed; behavior remains unverified pending execution.
+- Remaining audit: GoSub / Return and computed On GoTo / On GoSub across nested stateful loop and With frames.
