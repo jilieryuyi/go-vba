@@ -4328,3 +4328,46 @@ func TestReturnWithoutGoSubInsideHandlerPropagatesToCaller(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn verifies the
+// MS-VBAL rule that a GoSub target continues executing until the procedure
+// exits or an explicit Return is encountered. Reaching the end of the
+// procedure must not resume the statement following the GoSub.
+func TestGoSubTargetRunsToProcedureEndWithoutImplicitReturn(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "GoSubProcedureEnd", Declarations: []ast.Declaration{
+		procedure("Worker", ast.SubProcedure, nil, nil,
+			"GoSub Finish\n"+
+				"result = result + 1\n"+
+				"Exit Sub\n"+
+				"Finish:\n"+
+				"result = result + 2"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	program := parseStatementsForContext(
+		"Worker()\n"+
+			"Worker()\n"+
+			"result = result + 10",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute procedures whose GoSub target reaches procedure end: %v", err)
+	}
+	value, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 14 {
+		t.Fatalf("result = %v, %v; want 14 (two procedure-end exits add 2 each, then caller adds 10)", value, valueErr)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
