@@ -1,3 +1,13 @@
+## 2026-12-17 — VBA Error function protocol coverage
+
+- [ ] Validate the Error function regression cases in `internal/interpreter/builtin_functions_test.go` on a functioning Go 1.23 runner.
+- [ ] Audit the complete MS-VBAL Error function contract: omitted argument, zero, defined and undefined valid numbers, invalid numbers, numeric coercion/overflow boundaries, and parity with `Err.Description`; add missing cases to the existing built-in function test file.
+- [ ] Verify `Error` function and `Err` object interactions against the MS-VBAL error-handling rules and document any host-specific boundary separately.
+- Acceptance: focused interpreter tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, formatting, and relevant Windows validation produce actionable step logs; no task is complete solely because a test was added.
+- Evidence: implementation/test commit `5e8bd894b6a70b66478633af8be46d65494ae508`; Actions Run #23318 (`49993351860`) exposed no runner steps/logs.
+
+---
+
 ## 2026-12-11 — Cleanup diagnostic test ownership
 
 - [x] Close the tracked/shared Static Environment inventory test context and assert successful teardown.
