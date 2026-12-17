@@ -4882,18 +4882,18 @@ func TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError(t *testing.T) {
 		}
 	}
 	program := parseStatementsForContext(
-		"On Error GoTo Handler\\n" +
-			"GoSub Inside\\n" +
-			"afterGoSub = 42\\n" +
-			"GoTo Done\\n" +
-			"For i = 1 To 2\\n" +
-			"Inside:\\n" +
-			"  bodyCount = bodyCount + 1\\n" +
-			"Next i\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"  handlerNumber = Err.Number\\n" +
-			"  Resume Next\\n" +
+		"On Error GoTo Handler\n" +
+			"GoSub Inside\n" +
+			"afterGoSub = 42\n" +
+			"GoTo Done\n" +
+			"For i = 1 To 2\n" +
+			"Inside:\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"  handlerNumber = Err.Number\n" +
+			"  Resume Next\n" +
 			"Done:",
 	)
 	if err := ctx.Execute(program); err != nil {
