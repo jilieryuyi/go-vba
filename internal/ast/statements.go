@@ -145,6 +145,15 @@ type GoSubStatement struct {
 
 func (*GoSubStatement) statementNode() {}
 
+type OnBranchStatement struct {
+	NodeBase
+	Expression Expression
+	Labels     []string
+	GoSub      bool
+}
+
+func (*OnBranchStatement) statementNode() {}
+
 type ReturnStatement struct{ NodeBase }
 
 func (*ReturnStatement) statementNode() {}
