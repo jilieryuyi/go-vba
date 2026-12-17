@@ -4506,3 +4506,45 @@ func TestComputedOnGoSubTargetsMustBeDefinedStatically(t *testing.T) {
 		})
 	}
 }
+
+
+// TestProcedureBranchTargetsMustBeDefinedStatically covers the MS-VBAL
+// exactly-one-label requirement for direct and computed GoTo statements.
+func TestProcedureBranchTargetsMustBeDefinedStatically(t *testing.T) {
+	cases := []struct {
+		name   string
+		source string
+	}{
+		{
+			name:   "direct GoTo",
+			source: "GoTo Missing\nPresent:",
+		},
+		{
+			name:   "unselected On GoTo destination",
+			source: "On 1 GoTo Present, Missing\nGoTo Done\nPresent:\nDone:",
+		},
+		{
+			name: "nested On GoTo",
+			source: "If True Then\n" +
+				"  On 1 GoTo Missing\n" +
+				"End If\n" +
+				"Done:",
+		},
+		{
+			name:   "unreachable direct GoTo",
+			source: "GoTo Done\nGoTo Missing\nDone:",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			err := ctx.Execute(parseStatementsForContext(test.source))
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "goto label not found: missing") {
+				t.Fatalf("Execute error = %v; want static missing GoTo label error", err)
+			}
+			if ctx.executeDepth != 0 {
+				t.Fatalf("executeDepth = %d after static validation failure; want 0", ctx.executeDepth)
+			}
+		})
+	}
+}
