@@ -3960,3 +3960,93 @@ func TestOnErrorResumeNextPreservesGoToWhileLoopEntryPhase(t *testing.T) {
 		t.Fatal("completed Resume Next path left a stale loop continuation")
 	}
 }
+
+func TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "count": runtime.Long(0), "handlerCalls": runtime.Long(0), "i": runtime.Long(1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoTo Inside\n" +
+			"For i = 1 To 2\n" +
+			"Do\n" +
+			"Inside:\n" +
+			"count = count + 1\n" +
+			"If count > 1 Then\n" +
+			"divisor = 20\n" +
+			"End If\n" +
+			"Loop While 10 / divisor > 1\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"If handlerCalls = 1 Then\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Else\n" +
+			"Resume Next\n" +
+			"End If\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the postcondition after GoTo entry: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 2, "handlerCalls": 2} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("successful postcondition Resume left a stale loop continuation")
+	}
+}
+
+func TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "count": runtime.Long(0), "handlerCalls": runtime.Long(0), "i": runtime.Long(1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoTo Inside\n" +
+			"For i = 1 To 2\n" +
+			"Do\n" +
+			"Inside:\n" +
+			"count = count + 1\n" +
+			"Loop While 10 / divisor > 1\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should skip the postcondition after GoTo entry: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 1, "handlerCalls": 2} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("Resume Next postcondition path left a stale loop continuation")
+	}
+}
