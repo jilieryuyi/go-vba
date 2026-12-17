@@ -6429,7 +6429,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		return err
 	}
 	if isProcedureLevel {
-		if err := validateGoSubTargets(frame.statements); err != nil {
+		if err := validateProcedureLabelTargets(frame.statements); err != nil {
 			return err
 		}
 	}
