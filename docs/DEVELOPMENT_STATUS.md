@@ -1,3 +1,14 @@
+## 2026-12-17 — MS-VBAL §5.4.4.2 Resume label static validation
+
+- Extended `validateProcedureLabelTargets` in `internal/interpreter/execution_frame.go` to validate `Resume <statement-label>` references against the containing procedure's complete label namespace.
+- `Resume` and `Resume Next` have no named target and are intentionally excluded. The parser normalizes `Resume 0` to `ResumeCurrent`, matching the specification's re-execute behavior; it is not treated as a named label.
+- Added tests to the existing `internal/interpreter/on_error_test.go`: `TestResumeLabelTargetMustBeDefinedStatically` covers missing, nested, and unreachable named targets; `TestResumeCurrentAndNextDoNotRequireLabels` protects non-label forms.
+- Protocol reference: [MS-VBAL §5.4.4.2 Resume Statement](https://learn.microsoft.com/gl-es/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b). Static semantics require the containing procedure to define the specified label (except numeric line label 0).
+- Commits: implementation `eee337024fa845cea527bf2eeaa97e7f7c6e353a`; tests `c15171e7aade1a66947d8683a2056603188618e7`.
+- Actions lookup for the test commit did not return a run at the time of inspection; test execution is unverified. No test pass is claimed.
+
+---
+
 ## 2026-12-17 — MS-VBAL §5.4.4.1 On Error handler label validation
 
 - Extended `validateProcedureLabelTargets` to validate `On Error GoTo <label>` targets statically. The parser already represents `On Error GoTo 0` as `OnErrorDisable` and `On Error GoTo -1` as `OnErrorReset`, so neither is incorrectly treated as a label reference.
