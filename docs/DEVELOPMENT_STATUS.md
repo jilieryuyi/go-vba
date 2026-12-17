@@ -1,3 +1,13 @@
+## 2026-12-17 — Numeric line-label parser recovery
+
+- Extended the existing `internal/parser/statements_test.go` with `TestParseOutOfRangeNumericLineLabelRecoversAtNextPhysicalLine`.
+- Verifies that an out-of-range MS-VBAL numeric statement label emits `PAR286`, discards the malformed physical statement, preserves the next valid statement, and does not leak the rejected line number into its ErlLine metadata.
+- No additional test file and no runtime/parser implementation change; this closes a parser recovery edge case adjacent to MS-VBAL §5.4.1.1 numeric statement-label range conformance.
+- Test commit: `bcfd688af8b9e6c1b84ff88fce0482c7bd46c66f`.
+- Validation: not yet executed. The recent Actions runner failures occurred before job steps were created; do not treat this regression as passing until Go tests run.
+
+---
+
 ## 2026-12-17 — Numeric statement-label range conformance
 
 - Enforced the MS-VBAL §5.4.1.1 numeric statement-label range (0 through 2,147,483,647 inclusive) in `internal/parser/statements.go`.
