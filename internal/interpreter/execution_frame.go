@@ -111,6 +111,49 @@ func (f *executionFrame) indexLabels() error {
 	return nil
 }
 
+ 
+// validateGoSubTargets enforces the MS-VBAL static requirement that every
+// GoSub statement in a procedure has exactly one matching label definition.
+// indexLabels has already rejected duplicate definitions across the complete
+// lexical statement-block tree, so this pass only needs to reject missing
+// targets. It runs once for the procedure frame, not for nested execution
+// frames whose targets are intentionally resolved in their enclosing scope.
+func validateGoSubTargets(statements []ast.Statement) error {
+	var visit func([]ast.Statement) error
+	visit = func(current []ast.Statement) error {
+		for _, statement := range current {
+			if goSub, ok := statement.(*ast.GoSubStatement); ok && goSub != nil {
+				if !statementLabelExists(statements, goSub.Label) {
+					return fmt.Errorf("gosub label not found: %s", goSub.Label)
+				}
+			}
+			for _, body := range nestedStatementBodies(statement) {
+				if err := visit(body); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	return visit(statements)
+}
+
+func statementLabelExists(statements []ast.Statement, label string) bool {
+	key := statementLabelKey(label)
+	for _, statement := range statements {
+		if definition, ok := statement.(*ast.LabelStatement); ok && definition != nil &&
+			statementLabelKey(definition.Name) == key {
+			return true
+		}
+		for _, body := range nestedStatementBodies(statement) {
+			if statementLabelExists(body, label) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // nestedStatementBodies enumerates every lexical statement block represented
 // by the AST. Keep this traversal centralized so label validation cannot
 // silently omit a newly supported structured statement.
