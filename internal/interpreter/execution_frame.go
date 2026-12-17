@@ -184,7 +184,7 @@ func findStatefulBranchTarget(statements []ast.Statement, label string) (statefu
 	var walk func([]ast.Statement, int, ast.Statement, []ast.Statement) (statefulBranchTarget, bool)
 	walk = func(current []ast.Statement, rootIndex int, owner ast.Statement, path []ast.Statement) (statefulBranchTarget, bool) {
 		for index, statement := range current {
-			if candidate, ok := statement.(*ast.LabelStatement); ok && candidate != nil && statementLabelKey(candidate.Name) == key {
+			if candidate, ok := statement.(*ast.LabelStatement); ok && candidate != nil && owner != nil && statementLabelKey(candidate.Name) == key {
 				return statefulBranchTarget{ownerIndex: rootIndex, owner: owner, path: append([]ast.Statement(nil), path...), body: cloneStatementSlice(current), labelIndex: index}, true
 			}
 			for _, body := range nestedStatementBodies(statement) {
