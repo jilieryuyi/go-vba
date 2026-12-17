@@ -22401,3 +22401,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Commits: `88269521ff26f455cb28a5097a85ef885d5896bf` (preserve Do / While nodes), `da411231aa190a7c8022acdb6c9962601ea77d64` (initial regression cases), `80eea4adb6282f82a6082b3f2d94789ea6718bfd` (condition-driven loop exit cases).
 - Validation: no GitHub Actions workflow run has been returned for the commits; tests remain unexecuted and are not claimed as passing.
 - Protocol gap remains: this preserves the loop node and lets its normal entry condition execute. It does not yet implement or claim a distinct first-entry phase that skips a Do / While precondition when the language's label-transfer rules require that behavior. Confirm that rule against MS-VBAL before changing the execution state machine.
+
+
+## 2026-12-17 — Skip one leading condition when GoTo enters Do / While
+
+- Added the AST transfer marker `SkipInitialCondition` to Do and While statements. It is set only on the trimmed loop node synthesized when a label is found inside that loop body.
+- The Do executor consumes the marker once, bypassing the precondition only for the transferred first body pass; subsequent passes return to normal precondition evaluation. The While executor applies the same one-shot phase transition.
+- Strengthened the existing table-driven regression test in `internal/interpreter/with_statement_test.go`: both nested Do While and While now begin with a false condition (`i = 0` while `i` starts at 1). A successful receiver mutation therefore demonstrates that label entry skips the leading condition once; the loop then exits through its ordinary condition path and the enclosing uninitialized For reports error 92.
+- Commits: `c280edbb950b1e7a0e5d7cfb7e185468ef982408` (AST phase marker), `2c65e475863502f28c548aa7b1fc7153c3c34401` (mark transferred loop nodes), `eba4bbad8537faaf0837f8059059fb8b321215e9` (consume one-shot phase), `7e4d5203b5d807b063c9bb4d322e4b331ed396ba` (false-precondition regression).
+- Validation: no local Go test execution or GitHub Actions run has been confirmed. These tests are not claimed as passing.
+- Follow-up: audit Resume / Resume Next while the first-entry marker is consumed, plus GoSub / Return transfer through the same nested loop shape. Confirm the exact behavior against MS-VBAL and avoid treating this targeted transition as full loop-transfer coverage.
