@@ -6477,6 +6477,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			if nestedTargetFound {
 				frame.statements = spliceStatementTail(frame.statements, nestedTargetIndex, nestedTargetTail)
 				frame.labels = make(map[string]int)
+				if err := frame.indexLabels(); err != nil {
+					return err
+				}
 				frame.pc = nestedTargetIndex
 			} else {
 				frame.pc = target
@@ -6506,6 +6509,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
 				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
 				frame.labels = make(map[string]int)
+				if err := frame.indexLabels(); err != nil {
+					return err
+				}
 				frame.pc = nestedIndex
 				continue
 			}
