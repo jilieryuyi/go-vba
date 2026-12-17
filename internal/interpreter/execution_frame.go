@@ -300,6 +300,7 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
 					trimmed := *node
 					trimmed.Body = tail
+					trimmed.SkipInitialCondition = true
 					return append([]ast.Statement{&trimmed}, cloneStatementSlice(statements[index+1:])...), true
 				}
 			}
@@ -308,6 +309,7 @@ func statefulLoopBodyTailAtLabel(statements []ast.Statement, key string) ([]ast.
 				if tail, found := statefulLoopBodyTailAtLabel(node.Body, key); found {
 					trimmed := *node
 					trimmed.Body = tail
+					trimmed.SkipInitialCondition = true
 					return append([]ast.Statement{&trimmed}, cloneStatementSlice(statements[index+1:])...), true
 				}
 			}
