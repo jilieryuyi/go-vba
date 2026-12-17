@@ -848,3 +848,78 @@ func TestProcedureEndLabelRejectsDuplicateNumericBodyLabelAlias(t *testing.T) {
 		})
 	}
 }
+
+
+// Procedure-level GoSub targets nested in For and For Each bodies are part
+// of the procedure label namespace. Entering the target must not run the
+// loop initializer; Return restores the suspended nested caller continuation.
+func TestProcedureGoSubIntoForBodiesPreservesUninitializedOwner(t *testing.T) {
+	tests := []struct {
+		name string
+		branch string
+		loop string
+	}{
+		{
+			name: "For/direct GoSub",
+			branch: "GoSub Worker",
+			loop: "For i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nReturn\nNext i",
+		},
+		{
+			name: "For Each/computed GoSub",
+			branch: "On 1 GoSub Worker",
+			loop: "For Each item In items\nWorker:\nworkerCount = workerCount + 1\nReturn\nNext item",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, value := range map[string]runtime.Variant{
+				"i": runtime.Long(0),
+				"items": runtime.Array([]runtime.Variant{runtime.Long(7), runtime.Long(9)}),
+				"item": runtime.Long(0),
+				"workerCount": runtime.Long(0),
+				"afterGoSub": runtime.Long(0),
+				"afterProcedure": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			proc := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RunGoSubForBody",
+				Body: parseStatementsForContext(
+					"If True Then\n" + test.branch + "\nafterGoSub = 1\nEnd If\n" +
+						"GoTo Finished\n" + test.loop + "\nFinished:\nafterProcedure = 2",
+				),
+			}
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "GoSubForBody",
+				Declarations: []ast.Declaration{proc},
+			}); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("RunGoSubForBody()")); err != nil {
+				t.Fatalf("procedure GoSub into %s body: %v", test.name, err)
+			}
+			for name, want := range map[string]int64{
+				"workerCount": 1,
+				"afterGoSub": 1,
+				"afterProcedure": 2,
+				"i": 0,
+				"item": 0,
+			} {
+				value, err := ctx.Variables.Get(name)
+				if err != nil {
+					t.Fatalf("read %s: %v", name, err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("procedure frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+			}
+		})
+	}
+}
