@@ -320,7 +320,7 @@ func TestErrStateDoesNotWrapOutOfRangeHostMetadata(t *testing.T) {
 }
 
 
-const vbObjectErrorTestNumber int64 = runtime.VBObjectError + 1
+const vbObjectErrorTestNumber int64 = runtime.VBObjectError + 513
 
 func TestErrRaiseUsesCatalogDescriptionWhenOmitted(t *testing.T) {
 	for _, tc := range []struct {
@@ -425,7 +425,7 @@ func TestErrRaiseVBObjectErrorExpressionEndToEnd(t *testing.T) {
 	if ctx.errState.number != 0 || ctx.errState.source != "" || ctx.errState.description != "" {
 		t.Fatalf("Err public properties were not cleared by Resume Next: %+v", ctx.errState)
 	}
-	if wantNumber := runtime.VBObjectError + 17; int64(ctx.errState.lastRaisedNumber) != wantNumber {
+	if wantNumber := runtime.VBObjectError + 513; int64(ctx.errState.lastRaisedNumber) != wantNumber {
 		t.Fatalf("last raised Err.Number = %d, want %d", ctx.errState.lastRaisedNumber, wantNumber)
 	}
 }
@@ -617,7 +617,7 @@ func TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription(t *testing.T) {
 		want   string
 	}{
 		{name: "known error catalog", number: 6, want: "Overflow"},
-		{name: "custom error fallback", number: runtime.VBObjectError + 91, want: "Application-defined or object-defined error"},
+		{name: "custom error fallback", number: runtime.VBObjectError + 513, want: "Application-defined or object-defined error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -676,7 +676,7 @@ func TestErrRaiseAfterClearOptionalMetadataEndToEnd(t *testing.T) {
 	}
 
 	program := parseStatementsForContext(`On Error Resume Next
-Err.Raise 70001, "old.source", "stale description", "old-help.chm", 91
+Err.Raise vbObjectError + 513, "old.source", "stale description", "old-help.chm", 91
 Err.Clear
 Err.Raise 6
 number = Err.Number
@@ -728,6 +728,39 @@ lastDescription = Error()`)
 }
 
 
+func TestErrRaiseAcceptsProtocolErrorNumberBoundaries(t *testing.T) {
+	tests := []struct {
+		name   string
+		number int64
+		want   int64
+		desc   string
+	}{
+		{name: "zero", number: 0, want: 0, desc: ""},
+		{name: "last reserved system number", number: 512, want: 512, desc: "Application-defined or object-defined error"},
+		{name: "first user-defined number", number: 513, want: 513, desc: "Application-defined or object-defined error"},
+		{name: "last built-in range number", number: 65535, want: 65535, desc: "Application-defined or object-defined error"},
+		{name: "first object error number", number: runtime.VBObjectError + 513, want: runtime.VBObjectError + 513, desc: "Application-defined or object-defined error"},
+		{name: "last object error number", number: runtime.VBObjectError + 65535, want: runtime.VBObjectError + 65535, desc: "Application-defined or object-defined error"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &errState{}
+			object := &errObject{state: state}
+			_, raised := object.InvokeMember("Raise", []runtime.Variant{runtime.LongLong(tc.number)})
+			var runtimeErr *runtime.RuntimeError
+			if !errors.As(raised, &runtimeErr) {
+				t.Fatalf("Err.Raise(%d) = %v, want RuntimeError", tc.number, raised)
+			}
+			if int64(state.number) != tc.want || int64(runtimeErr.Number) != tc.want {
+				t.Fatalf("Err.Number/runtime error = %d/%d, want %d", state.number, runtimeErr.Number, tc.want)
+			}
+			if state.description != tc.desc || runtimeErr.Description != tc.desc {
+				t.Fatalf("Err.Description/runtime description = %q/%q, want %q", state.description, runtimeErr.Description, tc.desc)
+			}
+		})
+	}
+}
+
 func TestErrRaiseValidationFailureDoesNotMutateExistingState(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -735,8 +768,23 @@ func TestErrRaiseValidationFailureDoesNotMutateExistingState(t *testing.T) {
 		wantErr   error
 	}{
 		{
-			name:      "zero number",
-			arguments: []runtime.Variant{runtime.Long(0)},
+			name:      "negative non-object error number",
+			arguments: []runtime.Variant{runtime.Long(-1)},
+			wantErr:   ErrUnsupportedArgument,
+		},
+		{
+			name:      "number above built-in range",
+			arguments: []runtime.Variant{runtime.Long(65536)},
+			wantErr:   ErrUnsupportedArgument,
+		},
+		{
+			name:      "object error below reserved custom range",
+			arguments: []runtime.Variant{runtime.Long(runtime.VBObjectError + 512)},
+			wantErr:   ErrUnsupportedArgument,
+		},
+		{
+			name:      "object error above custom range",
+			arguments: []runtime.Variant{runtime.Long(runtime.VBObjectError + 65536)},
 			wantErr:   ErrUnsupportedArgument,
 		},
 		{
@@ -973,7 +1021,7 @@ func TestErrRaiseAndNumberAssignmentPreserveLastDllError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.RecordLastDllError(-2147024891)
 
-	program := parseStatementsForContext("On Error Resume Next\nErr.Raise 70001\nErr.Number = 9")
+	program := parseStatementsForContext("On Error Resume Next\nErr.Raise 714\nErr.Number = 9")
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("execute handled Err.Raise and Err.Number assignment: %v", err)
 	}
