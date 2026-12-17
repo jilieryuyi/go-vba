@@ -6907,46 +6907,19 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				statefulHandlerTarget, statefulHandlerFound =
 					findStatefulBranchTarget(frame.statements, c.resumeState.errorLabel)
 				if statefulHandlerFound {
-					// A handler label inside For/For Each is entered without
-					// running that loop's initializer. Select the nearest such
-					// owner from the lexical path; the tail builder inserts the
-					// corresponding implicit error-92 boundary (including any
-					// further nested For owners) after the handler body.
-					var uninitializedFor ast.Statement
-					for _, ancestor := range statefulHandlerTarget.path {
-						switch ancestor.(type) {
-						case *ast.ForStatement, *ast.ForEachStatement:
-							uninitializedFor = ancestor
-						}
-					}
-					if uninitializedFor == nil {
-						switch statefulHandlerTarget.owner.(type) {
-						case *ast.ForStatement, *ast.ForEachStatement:
-							uninitializedFor = statefulHandlerTarget.owner
-						}
-					}
-					if uninitializedFor != nil {
-						if tail, found := statefulLoopBodyTailAtLabel(
-							[]ast.Statement{uninitializedFor},
-							statementLabelKey(c.resumeState.errorLabel),
-						); found {
-							nestedHandlerTail = tail
-							target = statefulHandlerTarget.ownerIndex
-							nestedHandlerFound = true
-						}
-					} else {
-						switch statefulHandlerTarget.owner.(type) {
-						case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
-							if tail, found := statefulLoopBodyTailAtLabel(
-								[]ast.Statement{frame.statements[statefulHandlerTarget.ownerIndex]},
-								statementLabelKey(c.resumeState.errorLabel),
-							); found {
-								nestedHandlerTail = append(tail,
-									cloneStatementSlice(frame.statements[statefulHandlerTarget.ownerIndex+1:])...)
-								target = statefulHandlerTarget.ownerIndex
-								nestedHandlerFound = true
-							}
-						}
+					// findStatefulBranchTarget deliberately returns the outermost
+					// stateful owner. Keep that owner intact: selecting an inner
+					// For/For Each here would discard an enclosing With receiver
+					// or Do/While iteration context. The recursive tail builder
+					// inserts error-92 boundaries for every skipped For owner.
+					if tail, found := statefulLoopBodyTailAtLabel(
+						[]ast.Statement{statefulHandlerTarget.owner},
+						statementLabelKey(c.resumeState.errorLabel),
+					); found {
+						nestedHandlerTail = append(tail,
+							cloneStatementSlice(frame.statements[statefulHandlerTarget.ownerIndex+1:])...)
+						target = statefulHandlerTarget.ownerIndex
+						nestedHandlerFound = true
 					}
 				}
 				if !nestedHandlerFound && !statefulHandlerFound {
