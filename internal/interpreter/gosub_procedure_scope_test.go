@@ -525,3 +525,56 @@ func TestGoSubToProcedureEndLabelCompletesCurrentProcedure(t *testing.T) {
 		t.Fatalf("Execute depth = %d, want 0", ctx.executeDepth)
 	}
 }
+
+
+// On...GoSub has the same procedure-end-label completion rule as GoSub.
+// Its internal completion transfer must also bypass the active Resume Next
+// policy while unwinding the nested If execution frame.
+func TestOnGoSubToProcedureEndLabelCompletesCurrentProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"insideAfterGoSub": true,
+		"afterProcedure":   true,
+		"afterCaller":      true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proc := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "CompleteOnGoSubAtEndLabel",
+		Body: parseStatementsForContext(
+			"On Error Resume Next\n" +
+				"If True Then\n" +
+				"On 1 GoSub ProcedureEnd\n" +
+				"insideAfterGoSub = 1\n" +
+				"End If\n" +
+				"afterProcedure = 2",
+		),
+		EndLabel: &ast.LabelStatement{Name: "ProcedureEnd"},
+	}
+	module := &ast.Module{Name: "OnGoSubEndLabel", Declarations: []ast.Declaration{proc}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"CompleteOnGoSubAtEndLabel()\n" +
+			"afterCaller = 3",
+	)); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"insideAfterGoSub": 0,
+		"afterProcedure":   0,
+		"afterCaller":      3,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
