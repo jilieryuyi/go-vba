@@ -410,6 +410,50 @@ func TestGoSubInsideDoWhileUsesBodyLocalReturnAddress(t *testing.T) {
 }
 
 
+// A procedure-level GoSub may enter a stateful Do/While body without
+// flattening away the loop owner. Return restores the statement after GoSub.
+func TestProcedureGoSubIntoDoWhileBodyPreservesOwner(t *testing.T) {
+	tests := []struct {
+		name string
+		loop string
+	}{
+		{name: "Do While", loop: "Do While i < 2\\nWorker:\\n  workerCount = workerCount + 1\\n  Return\\nLoop\\n"},
+		{name: "While", loop: "While i < 2\\nWorker:\\n  workerCount = workerCount + 1\\n  Return\\nWend\\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name := range map[string]bool{"i": true, "workerCount": true, "afterGoSub": true, "afterLoop": true} {
+				if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			program := parseStatementsForContext(
+				"i = 0\\n" +
+					"GoSub Worker\\n" +
+					"afterGoSub = afterGoSub + 1\\n" +
+					"i = 10\\n" +
+					"GoTo Finished\\n" +
+					test.loop +
+					"Finished:\\n" +
+					"afterLoop = 99",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("procedure GoSub into %s body: %v", test.name, err)
+			}
+			for name, want := range map[string]int64{"workerCount": 1, "afterGoSub": 1, "afterLoop": 99} {
+				value, err := ctx.Resolve(name)
+				if err != nil {
+					t.Fatalf("resolve %s: %v", name, err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+		})
+	}
+}
+
 // Two nested GoSub frames must survive a Resume Next round-trip from inside a
 // For Each body. Each Return must restore its own owning statement stream.
 func TestResumeNextInsideNestedGoSubFramesInForEach(t *testing.T) {
