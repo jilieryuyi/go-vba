@@ -2231,11 +2231,13 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchTransfer(t *testing.T)
 		name string
 		body string
 		choice runtime.Variant
+		hasChoice bool
 	}{
 		{name: "GoTo", body: "GoTo Done\\nresult = 1"},
 		{name: "GoSub", body: "GoSub Done\\nresult = 1"},
 		{name: "Resume label", body: "On Error GoTo Handler\\nmissing = 1\\nGoTo Done\\nHandler:\\nResume Done\\nresult = 1"},
-		{name: "computed On GoTo", body: "On choice GoTo Done\\nresult = 1", choice: runtime.Long(1)},
+		{name: "computed On GoTo", body: "On choice GoTo Done\\nresult = 1", choice: runtime.Long(1), hasChoice: true},
+		{name: "computed On GoSub", body: "On choice GoSub Done\\nresult = 1", choice: runtime.Long(1), hasChoice: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2243,7 +2245,7 @@ func TestProcedureEndLabelCompletesProcedureForEveryBranchTransfer(t *testing.T)
 			if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
 				t.Fatal(err)
 			}
-			if tc.choice.Type() != runtime.EmptyType {
+			if tc.hasChoice {
 				if err := ctx.DeclareVariable("choice", tc.choice); err != nil {
 					t.Fatal(err)
 				}
