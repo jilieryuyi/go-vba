@@ -163,6 +163,68 @@ func nestedStatementBodies(statement ast.Statement) [][]ast.Statement {
 	return nil
 }
 
+// statefulBranchTarget describes a label nested in a construct whose runtime
+// state cannot be reconstructed by splicing its body into the procedure stream.
+// ownerIndex identifies the top-level statement to suspend; path records the
+// lexical route from that statement to the block containing the label.
+type statefulBranchTarget struct {
+	ownerIndex int
+	owner      ast.Statement
+	path       []ast.Statement
+	body       []ast.Statement
+	labelIndex int
+}
+
+// findStatefulBranchTarget resolves labels inside loop and With bodies without
+// pretending those bodies are ordinary blocks. The result is metadata only:
+// callers must enter the owner through a construct-aware continuation, not
+// flatten the returned body into an executionFrame.
+func findStatefulBranchTarget(statements []ast.Statement, label string) (statefulBranchTarget, bool) {
+	key := statementLabelKey(label)
+	var walk func([]ast.Statement, int, ast.Statement, []ast.Statement) (statefulBranchTarget, bool)
+	walk = func(current []ast.Statement, rootIndex int, owner ast.Statement, path []ast.Statement) (statefulBranchTarget, bool) {
+		for index, statement := range current {
+			if candidate, ok := statement.(*ast.LabelStatement); ok && candidate != nil && statementLabelKey(candidate.Name) == key {
+				return statefulBranchTarget{ownerIndex: rootIndex, owner: owner, path: append([]ast.Statement(nil), path...), body: cloneStatementSlice(current), labelIndex: index}, true
+			}
+			for _, body := range nestedStatementBodies(statement) {
+				nextOwner := owner
+				nextPath := path
+				if owner == nil && isStatefulStatementBlock(statement) {
+					nextOwner = statement
+				}
+				if nextOwner != nil {
+					nextPath = append(append([]ast.Statement(nil), path...), statement)
+				}
+				if found, ok := walk(body, rootIndex, nextOwner, nextPath); ok {
+					return found, true
+				}
+			}
+		}
+		return statefulBranchTarget{}, false
+	}
+	for index, statement := range statements {
+		if !isStatefulStatementBlock(statement) {
+			continue
+		}
+		for _, body := range nestedStatementBodies(statement) {
+			if found, ok := walk(body, index, statement, []ast.Statement{statement}); ok {
+				return found, true
+			}
+		}
+	}
+	return statefulBranchTarget{}, false
+}
+
+func isStatefulStatementBlock(statement ast.Statement) bool {
+	switch statement.(type) {
+	case *ast.ForStatement, *ast.ForEachStatement, *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+		return true
+	default:
+		return false
+	}
+}
+
 // nestedBranchTarget locates a label inside a lexical statement block owned
 // by a top-level statement. It returns the remaining statement stream from
 // immediately after the label through the end of the containing procedure
