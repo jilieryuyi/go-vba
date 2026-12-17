@@ -6484,6 +6484,12 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			continue
 		}
 
+		var procedureEnd *procedureEndSignal
+		if errors.As(err, &procedureEnd) {
+			// This is an internal procedure-completion transfer, not a trappable
+			// VBA runtime error. Let it unwind every nested statement frame.
+			return err
+		}
 		var exit *controlFlowSignal
 		if errors.As(err, &exit) {
 			// Procedure exits abandon every suspended GoSub return address.
