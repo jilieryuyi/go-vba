@@ -782,3 +782,40 @@ func TestParseGoSubAndReturn(t *testing.T) {
 
 
 
+
+
+func TestParseResumeZeroLineLabelMeansResumeNext(t *testing.T) {
+	for _, source := range []string{"Resume 0", "Resume 00"} {
+		t.Run(source, func(t *testing.T) {
+			statements := parseStatements(t, source)
+			if len(statements) != 1 {
+				t.Fatalf("got %d statements, want 1", len(statements))
+			}
+			resume, ok := statements[0].(*ast.ResumeStatement)
+			if !ok {
+				t.Fatalf("statement = %T, want ResumeStatement", statements[0])
+			}
+			if resume.Mode != ast.ResumeNextStatement || resume.Label != "" {
+				t.Fatalf("Resume AST = mode %d label %q, want ResumeNextStatement without label", resume.Mode, resume.Label)
+			}
+		})
+	}
+}
+
+func TestParseOnErrorGoToZeroLineNumberDisablesHandler(t *testing.T) {
+	for _, source := range []string{"On Error GoTo 0", "On Error GoTo 00"} {
+		t.Run(source, func(t *testing.T) {
+			statements := parseStatements(t, source)
+			if len(statements) != 1 {
+				t.Fatalf("got %d statements, want 1", len(statements))
+			}
+			onError, ok := statements[0].(*ast.OnErrorStatement)
+			if !ok {
+				t.Fatalf("statement = %T, want OnErrorStatement", statements[0])
+			}
+			if onError.Mode != ast.OnErrorDisable {
+				t.Fatalf("On Error AST mode = %d, want OnErrorDisable", onError.Mode)
+			}
+		})
+	}
+}
