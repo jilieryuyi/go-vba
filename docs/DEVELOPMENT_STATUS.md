@@ -22415,3 +22415,13 @@ Gate close errors now propagate from active-lease validation and receipt publica
 
 - Additional regression coverage: the same table now includes a post-tested `Do ... Loop While` case, ensuring the first-entry bypass does not suppress the trailing condition. Added in `650340b0d6190a0226a37fd323d31d66bf8983b1`.
 - The While executor's phase branch was reformatted without changing its behavior in `e5044bc51a1646e48ffbb83218228cf4c4ce4586`.
+
+
+## 2026-12-17 — Exercise Resume / Resume Next after stateful Do label transfer
+
+- Added two focused regressions to the existing `internal/interpreter/on_error_test.go`; no new test file was created.
+- `TestOnErrorResumePreservesGoToDoLoopEntryPhase` jumps into a Do While whose precondition is initially false, faults inside the transferred body, retries the failing statement with Resume, then handles the enclosing uninitialized-For error 92 with Resume Next. It checks that the transferred body is not replayed, the retried statement completes once, and no stale loop continuation remains.
+- `TestOnErrorResumeNextPreservesGoToDoLoopEntryPhase` exercises Resume Next at the body fault and verifies that only the failing statement is skipped while the remainder of the transferred Do body and loop exit continue normally; the subsequent error-92 handler also resumes next.
+- Commits: `69880df41fdbf7fea05b3f22a3267c485eab84e8` (Resume regression), `bea358adc8a1e1a919dabed030bdff59c2724e3e` (Resume Next regression).
+- Validation: tests have not been executed locally and no Actions run has been confirmed. Expected results are assertions in the committed tests, not claimed passing results.
+- Remaining work: equivalent While entry-phase recovery coverage, Do postcondition recovery, and GoSub / Return restoration across nested stateful loops and With.
