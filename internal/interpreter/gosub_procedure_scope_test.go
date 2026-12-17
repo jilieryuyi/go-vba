@@ -982,14 +982,17 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 	tests := []struct {
 		name string
 		handler string
+		wantHandlerCount int64
 	}{
 		{
 			name: "Resume Next",
 			handler: "On Error Resume Next",
+			wantHandlerCount: 0,
 		},
 		{
 			name: "GoTo handler and Resume Next",
 			handler: "On Error GoTo Handler",
+			wantHandlerCount: 1,
 		},
 	}
 	for _, test := range tests {
@@ -1030,7 +1033,7 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 				"workerCount": 1,
 				"afterGoSub": 0,
 				"afterProcedure": 2,
-				"handlerCount": 1,
+				"handlerCount": test.wantHandlerCount,
 				"errNumber": 92,
 			} {
 				value, err := ctx.Variables.Get(name)
