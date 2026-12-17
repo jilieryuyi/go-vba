@@ -1,3 +1,15 @@
+## 2026-12-17 — Resume Label into nested For / Do / With
+
+- Added `TestResumeLabelIntoForNestedInDoWithRaisesError92AfterTargetTail` to the existing `internal/interpreter/nested_loop_control_test.go`; no new test file.
+- Exercises Resume Label from an active procedure error handler into a label inside With → For → Do While (the outer Do is initially false).
+- Verifies the nearest For, rather than the outer Do, is treated as the uninitialized loop owner; the target tail executes once with the With receiver active, then VBA error 92 is raised. The outer Do tail and procedure continuation must not execute.
+- Verifies With receiver stacks and procedure execution frames are unwound after the transfer.
+- No runtime code change: this adds a focused regression for the existing nearest-For selection in `findStatefulBranchTarget` path handling.
+- Test commit: `f748ac6a41617004f33f84071e06b43283015ed0`; import/style follow-ups: `7d0c1fac2fa3b3264e7c2e120dd3d59808e35577`, `a84ff31c53c390035abd4041e4bfb7e9979abdc3`.
+- Validation pending: CI has repeatedly failed before producing job steps; no test pass is claimed for this regression.
+
+---
+
 ## 2026-12-17 — CI runner retry for Resume/Select/Do regression
 
 - Retried failed jobs for Actions Run #23635 (`50076974944`), which tests commit `5b8f867d1d494f6a32995987ba84042e585e3b47`.
