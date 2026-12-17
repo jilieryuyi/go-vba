@@ -3496,6 +3496,7 @@ func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
 		body       string
 		wantTarget int64
 		wantResult int64
+		wantTail   int64
 	}{
 		{
 			name:   "GoTo nested If and Select",
@@ -3508,9 +3509,10 @@ func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
 				"    Inside:\n" +
 				"    target = 7\n" +
 				"  End Select\n" +
+				"  tail = 8\n" +
 			"End If\n" +
 			"result = 42",
-			wantTarget: 7, wantResult: 42,
+			wantTarget: 7, wantResult: 42, wantTail: 8,
 		},
 		{
 			name:   "GoSub nested Select and Return",
@@ -3537,6 +3539,7 @@ func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
 				"choice": runtime.Long(1),
 				"target": runtime.Long(0),
 				"result": runtime.Long(0),
+				"tail":   runtime.Long(0),
 			} {
 				if err := ctx.DeclareVariable(name, initial); err != nil {
 					t.Fatal(err)
@@ -3549,6 +3552,7 @@ func TestComputedOnBranchTransfersIntoNestedStatementBlocks(t *testing.T) {
 			for name, want := range map[string]int64{
 				"target": test.wantTarget,
 				"result": test.wantResult,
+				"tail":   test.wantTail,
 			} {
 				value, err := ctx.Variables.Get(name)
 				if err != nil {
