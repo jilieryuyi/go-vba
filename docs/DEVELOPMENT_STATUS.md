@@ -1,3 +1,12 @@
+## 2026-12-17 — GoSub fall-through at uninitialized For boundaries
+
+- Corrected procedure-level GoSub target selection to use the innermost enclosing For/For Each in nested stateful paths.
+- Added an implicit error-92 boundary after the transferred loop-body tail. A matching Return restores the caller before that boundary; falling through without Return now reaches the ordinary VBA error path.
+- Added table-driven For and For Each fall-through regressions to the existing `gosub_procedure_scope_test.go`.
+- Validation: CI run #23690 failed with empty job steps and GitHub Actions log blobs unavailable (404 BlobNotFound); no Go test result is available.
+
+---
+
 ## 2026-12-17 — Procedure-level GoSub into For / For Each bodies
 
 - Extended procedure-scope GoSub target resolution to labels nested in numeric For and For Each bodies, including targets reached from a nested If block.
