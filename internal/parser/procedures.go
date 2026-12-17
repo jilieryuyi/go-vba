@@ -2,6 +2,7 @@ package parser
 
 import (
 	"strings"
+	"strconv"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -87,6 +88,7 @@ func (p *Parser) parseProcedureDeclaration() *ast.ProcedureDeclaration {
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"end": true})
 	proc.Body = body
+	p.validateProcedureErrorLabels(proc.Body)
 	if !p.matchKeyword("end") {
 		p.errorAt(p.peek(), diagPAR203, "expected End followed by procedure kind")
 	} else {
@@ -326,5 +328,104 @@ func isPotentialConstantExpression(expression ast.Expression) bool {
 		return receiverIsIdentifier
 	default:
 		return false
+	}
+}
+
+
+// validateProcedureErrorLabels applies the procedure-wide static label rules
+// required by MS-VBAL to On Error and Resume label operands. Labels nested in
+// lexically contained statement blocks remain in the containing procedure scope.
+func (p *Parser) validateProcedureErrorLabels(statements []ast.Statement) {
+	labels := make(map[string]ast.Statement)
+	walkProcedureStatements(statements, func(statement ast.Statement) {
+		label, ok := statement.(*ast.LabelStatement)
+		if !ok || label == nil {
+			return
+		}
+		key, valid := procedureLabelKey(label.Name)
+		if !valid {
+			return
+		}
+		if previous, exists := labels[key]; exists {
+			_ = previous
+			p.errorAt(token.Token{Lexeme: label.Name, Span: label.GetSpan()}, diagPAR250,
+				"duplicate statement label in procedure")
+			return
+		}
+		labels[key] = statement
+	})
+
+	walkProcedureStatements(statements, func(statement ast.Statement) {
+		var name string
+		switch node := statement.(type) {
+		case *ast.OnErrorStatement:
+			if node != nil && node.Mode == ast.OnErrorGoToLabel {
+				name = node.Label
+			}
+		case *ast.ResumeStatement:
+			if node != nil && node.Mode == ast.ResumeLabel {
+				name = node.Label
+			}
+		}
+		if name == "" {
+			return
+		}
+		key, valid := procedureLabelKey(name)
+		if !valid {
+			return
+		}
+		if _, exists := labels[key]; !exists {
+			p.errorAt(token.Token{Lexeme: name, Span: statement.GetSpan()}, diagPAR251,
+				"error-handling label is not defined in the containing procedure")
+		}
+	})
+}
+
+func procedureLabelKey(name string) (string, bool) {
+	if number, err := strconv.ParseInt(name, 10, 32); err == nil {
+		if number < 0 || number > 2147483647 {
+			return "", false
+		}
+		return "#" + strconv.FormatInt(number, 10), true
+	}
+	if name == "" {
+		return "", false
+	}
+	return strings.ToLower(name), true
+}
+
+func walkProcedureStatements(statements []ast.Statement, visit func(ast.Statement)) {
+	for _, statement := range statements {
+		if statement == nil {
+			continue
+		}
+		visit(statement)
+		switch node := statement.(type) {
+		case *ast.BlockStatement:
+			walkProcedureStatements(node.Statements, visit)
+		case *ast.IfStatement:
+			for _, branch := range node.Branches {
+				if branch != nil {
+					walkProcedureStatements(branch.Body, visit)
+				}
+			}
+			walkProcedureStatements(node.ElseBody, visit)
+		case *ast.SelectStatement:
+			for _, clause := range node.Cases {
+				if clause != nil {
+					walkProcedureStatements(clause.Body, visit)
+				}
+			}
+		case *ast.ForStatement:
+			walkProcedureStatements(node.Body, visit)
+		case *ast.ForEachStatement:
+			walkProcedureStatements(node.Body, visit)
+		case *ast.DoStatement:
+			walkProcedureStatements(node.Body, visit)
+		case *ast.WhileStatement:
+			walkProcedureStatements(node.Body, visit)
+		case *ast.WithStatement:
+			walkProcedureStatements(node.Body, visit)
+		}
 	}
 }
