@@ -925,3 +925,24 @@ func TestParseOutOfRangeNumericLineLabelRecoversAtNextPhysicalLine(t *testing.T)
 		t.Fatalf("recovered statement ErlLine = %d, want 0 after rejected label", got)
 	}
 }
+
+
+// On Error GoTo -1 is a numeric reset operand; equivalent decimal spellings
+// with leading zeroes must select the same reset mode.
+func TestParseOnErrorGoToMinusOneAcceptsZeroPaddedOperand(t *testing.T) {
+	for _, source := range []string{"On Error GoTo -1", "On Error GoTo -01", "On Error GoTo -0001"} {
+		t.Run(source, func(t *testing.T) {
+			statements := parseStatements(t, source)
+			if len(statements) != 1 {
+				t.Fatalf("got %d statements, want 1", len(statements))
+			}
+			statement, ok := statements[0].(*ast.OnErrorStatement)
+			if !ok {
+				t.Fatalf("statement = %T, want *ast.OnErrorStatement", statements[0])
+			}
+			if statement.Mode != ast.OnErrorReset {
+				t.Fatalf("mode = %v, want OnErrorReset", statement.Mode)
+			}
+		})
+	}
+}
