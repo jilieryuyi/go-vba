@@ -44,3 +44,5 @@
 - Added a cross-procedure isolation case: two separate procedures may use the same end-label name and each GoTo resolves only within its own activation.
 - Added a negative case proving a body label cannot duplicate the optional end-label.
 - No new test file was created. The procedure implementation appends the optional end-label to a private statement slice before frame indexing, so the existing duplicate-label validation is the enforcement point.
+
+- Follow-up review corrected the test to read the declared side-effect variable through the interpreter's variable environment, matching the established test API.
