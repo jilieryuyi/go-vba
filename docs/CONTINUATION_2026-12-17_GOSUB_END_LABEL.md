@@ -29,3 +29,11 @@
 - Added `TestGoToOutOfWithRestoresReceiverStacks` in the same existing test file. It verifies that a branch leaving With skips the remaining With body and restores both receiver stacks before subsequent statements.
 - These are regression tests for existing signal-unwinding/deferred cleanup paths; no runtime behavior was changed in this pass.
 - CI execution remains pending/unverified; no claim of passing tests is made.
+
+## Procedure label static-validation coverage
+
+- Added table-driven coverage in the existing `internal/interpreter/execution_frame_test.go` for missing targets in GoTo, GoSub, On GoTo, On GoSub, On Error GoTo, and Resume Label.
+- Added positive coverage for case-insensitive references to labels nested in each supported lexical statement-block kind.
+- Added an execution-level regression test proving that an unresolved GoTo inside an unreachable If branch is rejected before an earlier assignment can run. This verifies procedure preflight rather than only the helper in isolation.
+- No runtime implementation change was made: the current frame index and preflight validator already implement these rules.
+- CI runner status is checked separately; test execution must not be assumed from commit success.
