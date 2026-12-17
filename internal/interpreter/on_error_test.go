@@ -4983,3 +4983,59 @@ func TestGoSubIntoForEachBodyReportsUninitializedLoopThroughOnError(t *testing.T
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// TestGoSubIntoNestedIfInsideForEachPreservesUninitializedBoundary ensures
+// that resolving a label through an ordinary conditional does not lose the
+// enclosing For Each owner or accidentally initialize its enumerator.
+func TestGoSubIntoNestedIfInsideForEachPreservesUninitializedBoundary(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":         runtime.Array([]runtime.Variant{runtime.Long(1)}),
+		"item":          runtime.Empty(),
+		"bodyCount":     runtime.Long(0),
+		"handlerNumber": runtime.Long(0),
+		"afterGoSub":    runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Inside\n" +
+			"afterGoSub = 42\n" +
+			"GoTo Done\n" +
+			"For Each item In items\n" +
+			"  If True Then\n" +
+			"Inside:\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"  End If\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"  handlerNumber = Err.Number\n" +
+			"  Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub into nested If inside uninitialized For Each: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"bodyCount":     1,
+		"handlerNumber": 92,
+		"afterGoSub":    42,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.handlerActive {
+		t.Fatalf("recovery state leaked: GoSub frames=%d handlerActive=%t",
+			len(ctx.resumeState.goSubFrames), ctx.resumeState.handlerActive)
+	}
+}
