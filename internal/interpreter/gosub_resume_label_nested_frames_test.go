@@ -93,3 +93,55 @@ func TestResumeLabelRestoresNestedGoSubReturnFrames(t *testing.T) {
 		t.Fatalf("stale Resume/GoSub state after named recovery: %+v", ctx.resumeState)
 	}
 }
+
+
+// Resume <label> must resolve a procedure label nested in a lexical If block,
+// just as GoTo does; static preflight already accepts this procedure-wide
+// target and runtime recovery must not reject it as a missing flat label.
+func TestResumeLabelTargetsNestedIfLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeNestedIfLabel", Declarations: []ast.Declaration{
+		procedure("ResumeNestedIfLabel", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"Err.Raise 790, \"resume.nested\", \"trigger recovery\"\n"+
+				"GoTo Finished\n"+
+				"Failed:\n"+
+				"Resume Recovery\n"+
+				"If True Then\n"+
+				"Recovery:\n"+
+				"  recovered = recovered + 1\n"+
+				"End If\n"+
+				"Finished:\n"+
+				"completed = completed + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"recovered": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("ResumeNestedIfLabel")); err != nil {
+		t.Fatalf("Resume to nested If label: %v", err)
+	}
+	for name, want := range map[string]int64{"recovered": 1, "completed": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("handler state leaked after Resume to nested label")
+	}
+	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("procedure frame leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+	}
+}
