@@ -401,3 +401,68 @@ func TestResumeLabelIntoNestedDoWithPreservesBothOwners(t *testing.T) {
 			ctx.executeDepth, len(ctx.callStack))
 	}
 }
+
+
+// Resume into a Case nested inside Do must retain the Do owner while
+// resolving the label through the intervening Select Case block.
+func TestResumeLabelIntoSelectInsideDoPreservesLoopOwner(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeIntoSelectInsideDo", Declarations: []ast.Declaration{
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"Err.Raise 795, \"resume.select.do\", \"enter selected case\"\n"+
+				"GoTo Finished\n"+
+				"Failed:\n"+
+				"Resume InsideCase\n"+
+				"Do While False\n"+
+				"  Select Case 1\n"+
+				"  Case 1\n"+
+				"InsideCase:\n"+
+				"    visited = visited + 1\n"+
+				"  Case Else\n"+
+				"    wrongCase = wrongCase + 1\n"+
+				"  End Select\n"+
+				"Loop\n"+
+				"afterLoop = afterLoop + 1\n"+
+				"Finished:\n"+
+				"completed = completed + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"visited": runtime.Long(0),
+		"wrongCase": runtime.Long(0),
+		"afterLoop": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
+		t.Fatalf("Resume into Select Case nested in Do: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"visited": 1,
+		"wrongCase": 0,
+		"afterLoop": 1,
+		"completed": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("Resume state leaked after Select/Do transfer: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("procedure frame leaked: executeDepth=%d callStack=%d",
+			ctx.executeDepth, len(ctx.callStack))
+	}
+}
