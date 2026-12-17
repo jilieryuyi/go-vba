@@ -417,8 +417,8 @@ func TestProcedureGoSubIntoDoWhileBodyPreservesOwner(t *testing.T) {
 		name string
 		loop string
 	}{
-		{name: "Do While", loop: "Do While i < 2\\nWorker:\\n  workerCount = workerCount + 1\\n  Return\\nLoop\\n"},
-		{name: "While", loop: "While i < 2\\nWorker:\\n  workerCount = workerCount + 1\\n  Return\\nWend\\n"},
+		{name: "Do While", loop: "Do While i < 2\nWorker:\n  workerCount = workerCount + 1\n  Return\nLoop\n"},
+		{name: "While", loop: "While i < 2\nWorker:\n  workerCount = workerCount + 1\n  Return\nWend\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -429,13 +429,13 @@ func TestProcedureGoSubIntoDoWhileBodyPreservesOwner(t *testing.T) {
 				}
 			}
 			program := parseStatementsForContext(
-				"i = 0\\n" +
-					"GoSub Worker\\n" +
-					"afterGoSub = afterGoSub + 1\\n" +
-					"i = 10\\n" +
-					"GoTo Finished\\n" +
+				"i = 0\n" +
+					"GoSub Worker\n" +
+					"afterGoSub = afterGoSub + 1\n" +
+					"i = 10\n" +
+					"GoTo Finished\n" +
 					test.loop +
-					"Finished:\\n" +
+					"Finished:\n" +
 					"afterLoop = 99",
 			)
 			if err := ctx.Execute(program); err != nil {
