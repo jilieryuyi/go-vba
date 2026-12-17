@@ -55,3 +55,12 @@ Obtain a functioning GitHub Actions runner with actionable step and log output. 
 - Added parser regression coverage for the valid index-ParamArray/value form and rejection when ParamArray is itself the only/final setter argument. Added a host-AST semantic acceptance test.
 - Kept all cases in the existing parser and semantic parameter test files; no new test files.
 - CI validation is pending.
+
+
+## 2026-12-17 — Correct Property ParamArray restriction
+
+- Revisited the previous setter ParamArray change against Microsoft VBA documentation. The dedicated VBA diagnostic reference explicitly says Optional and ParamArray parameters are not permitted in Property procedures. This conflicts with some wording in the individual Property Let/Set syntax pages, so the implementation follows the explicit compiler-diagnostic rule and no longer accepts ParamArray in any Property Get/Let/Set declaration.
+- Reverted the prior special-case that allowed ParamArray in the setter index-argument slot.
+- Added parser diagnostic PAR220 and semantic diagnostic SEM026 for host-constructed ASTs, with consolidated tests covering all three Property accessor kinds.
+- Existing parser and semantic test files were reused; no new test files.
+- CI validation is pending.
