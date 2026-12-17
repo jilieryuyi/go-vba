@@ -204,13 +204,8 @@ func findStatefulBranchTarget(statements []ast.Statement, label string) (statefu
 		return statefulBranchTarget{}, false
 	}
 	for index, statement := range statements {
-		if !isStatefulStatementBlock(statement) {
-			continue
-		}
-		for _, body := range nestedStatementBodies(statement) {
-			if found, ok := walk(body, index, statement, []ast.Statement{statement}); ok {
-				return found, true
-			}
+		if found, ok := walk([]ast.Statement{statement}, index, nil, nil); ok {
+			return found, true
 		}
 	}
 	return statefulBranchTarget{}, false
