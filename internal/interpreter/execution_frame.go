@@ -112,28 +112,33 @@ func (f *executionFrame) indexLabels() error {
 }
 
 
-// validateGoSubTargets enforces the MS-VBAL static requirement that every
-// GoSub statement in a procedure has exactly one matching label definition.
-// indexLabels has already rejected duplicate definitions across the complete
-// lexical statement-block tree, so this pass only needs to reject missing
-// targets. It runs once for the procedure frame, not for nested execution
-// frames whose targets are intentionally resolved in their enclosing scope.
-func validateGoSubTargets(statements []ast.Statement) error {
+// validateProcedureLabelTargets enforces the MS-VBAL static requirement
+// that each GoTo, GoSub, On...GoTo, and On...GoSub destination has exactly
+// one matching label in the containing procedure. indexLabels has already
+// rejected duplicate definitions across the complete lexical statement tree,
+// so this pass only needs to reject missing targets.
+func validateProcedureLabelTargets(statements []ast.Statement) error {
 	var visit func([]ast.Statement) error
 	visit = func(current []ast.Statement) error {
 		for _, statement := range current {
 			switch node := statement.(type) {
+			case *ast.GoToStatement:
+				if node != nil && !statementLabelExists(statements, node.Label) {
+					return fmt.Errorf("goto label not found: %s", node.Label)
+				}
 			case *ast.GoSubStatement:
-				if node != nil {
-					if !statementLabelExists(statements, node.Label) {
-						return fmt.Errorf("gosub label not found: %s", node.Label)
-					}
+				if node != nil && !statementLabelExists(statements, node.Label) {
+					return fmt.Errorf("gosub label not found: %s", node.Label)
 				}
 			case *ast.OnBranchStatement:
-				if node != nil && node.GoSub {
+				if node != nil {
+					kind := "goto"
+					if node.GoSub {
+						kind = "gosub"
+					}
 					for _, label := range node.Labels {
 						if !statementLabelExists(statements, label) {
-							return fmt.Errorf("gosub label not found: %s", label)
+							return fmt.Errorf("%s label not found: %s", kind, label)
 						}
 					}
 				}
