@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/rand"
 	"reflect"
 	"sort"
@@ -4429,6 +4430,31 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		return &jumpSignal{label: node.Label}
 	case *ast.GoSubStatement:
 		return &goSubSignal{label: node.Label}
+	case *ast.OnBranchStatement:
+		value, err := c.Evaluate(node.Expression)
+		if err != nil {
+			return err
+		}
+		number, err := value.Float64()
+		if err != nil {
+			return runtime.ErrInvalidProcedureCall
+		}
+		rounded := math.RoundToEven(number)
+		if math.IsNaN(rounded) || math.IsInf(rounded, 0) || rounded < -32768 || rounded > 32767 {
+			return runtime.ErrInvalidProcedureCall
+		}
+		index := int(rounded)
+		if index < 0 || index > 255 {
+			return runtime.ErrInvalidProcedureCall
+		}
+		if index == 0 || index > len(node.Labels) {
+			return nil
+		}
+		label := node.Labels[index-1]
+		if node.GoSub {
+			return &goSubSignal{label: label}
+		}
+		return &jumpSignal{label: label}
 	case *ast.ReturnStatement:
 		return &returnSignal{}
 	case *ast.LabelStatement:
