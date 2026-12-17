@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestExecutionFrameOwnsStatementStreamAndGoSubStack(t *testing.T) {
@@ -520,5 +522,29 @@ func TestValidateProcedureLabelTargetsAcceptsTargetsAcrossNestedBlockKinds(t *te
 				t.Fatalf("nested target should resolve case-insensitively: %v", err)
 			}
 		})
+	}
+}
+
+
+func TestExecuteValidatesUnreachableBranchTargetsBeforeRunningProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sideEffect", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"sideEffect = 1\n" +
+			"If False Then\n" +
+			"GoTo MissingTarget\n" +
+			"End If",
+	)
+	if err := ctx.Execute(program); err == nil {
+		t.Fatal("expected missing label in unreachable branch to fail static validation")
+	}
+	value, err := ctx.Resolve("sideEffect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("sideEffect = %v, %v; want 0 because validation precedes execution", value, valueErr)
 	}
 }
