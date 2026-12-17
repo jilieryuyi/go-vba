@@ -1526,3 +1526,57 @@ func TestReturnWithoutGoSubRaisesError3AndResumesNext(t *testing.T) {
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
 }
+
+
+// Return without a saved GoSub address raises error 3 in the active procedure.
+// A label-based handler followed by Resume Next must continue after Return.
+func TestReturnWithoutGoSubResumesNextFromErrorHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ReturnWithoutGoSubHandler",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "errNumber", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "handlerCount", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "continued", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "completed", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			procedure("Run", ast.SubProcedure, nil, nil,
+				"On Error GoTo Failed\n"+
+					"Return\n"+
+					"continued = continued + 1\n"+
+					"GoTo Finished\n"+
+					"Failed:\n"+
+					"handlerCount = handlerCount + 1\n"+
+					"errNumber = Err.Number\n"+
+					"Resume Next\n"+
+					"Finished:\n"+
+					"completed = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("Run()")); err != nil {
+		t.Fatalf("Run with Return error handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"errNumber": 3, "handlerCount": 1, "continued": 1, "completed": 1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("ReturnWithoutGoSubHandler." + name))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub continuation state leaked: %+v", ctx.resumeState)
+	}
+	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {
+		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
+			ctx.callStack, ctx.callDepth, ctx.executeDepth)
+	}
+}
