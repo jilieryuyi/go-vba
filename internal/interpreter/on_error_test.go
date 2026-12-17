@@ -4269,3 +4269,62 @@ func TestOnErrorResumeNextRestoresNestedBlockInsideNestedGoSub(t *testing.T) {
 		t.Fatalf("executeDepth = %d after nested block Resume Next, want 0", ctx.executeDepth)
 	}
 }
+
+// TestReturnWithoutGoSubInsideHandlerPropagatesToCaller verifies that an
+// unmatched Return in a callee's active error handler raises VBA error 3 and
+// is offered to the caller's handler rather than consuming a caller frame.
+func TestReturnWithoutGoSubInsideHandlerPropagatesToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"callerHandlerCount": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "ReturnFromActiveHandler", Declarations: []ast.Declaration{
+		procedure("CalleeWithReturnInHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo ChildHandler\n"+
+				"Err.Raise 788, \"callee.source\", \"initial failure\"\n"+
+				"Exit Sub\n"+
+				"ChildHandler:\n"+
+				"Return"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo CallerHandler\n"+
+			"CalleeWithReturnInHandler()\n"+
+			"continued = 1\n"+
+			"GoTo Done\n"+
+			"CallerHandler:\n"+
+			"callerHandlerCount = callerHandlerCount + 1\n"+
+			"capturedNumber = Err.Number\n"+
+			"Resume Next\n"+
+			"Done:\n"+
+			"continued = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller handler should receive unmatched Return error: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"callerHandlerCount": 1,
+		"capturedNumber": 3,
+		"continued": 42,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
