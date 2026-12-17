@@ -5362,3 +5362,99 @@ func TestOnErrorGoToResolvesHandlerInsideWithBody(t *testing.T) {
 		t.Fatalf("With receiver leaked: stack=%d cellStack=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+func TestOnErrorGoToResolvesHandlerInsideUninitializedForOwners(t *testing.T) {
+	tests := []struct {
+		name string
+		loop string
+		setup map[string]runtime.Variant
+	}{
+		{
+			name: "For",
+			loop: "For i = 1 To 2\nHandler:\nhandlerRuns = handlerRuns + 1\nhandlerError = Err.Number\nResume Next\nNext i\n",
+			setup: map[string]runtime.Variant{"i": runtime.Long(0)},
+		},
+		{
+			name: "For Each",
+			loop: "For Each item In items\nHandler:\nhandlerRuns = handlerRuns + 1\nhandlerError = Err.Number\nResume Next\nNext item\n",
+			setup: map[string]runtime.Variant{
+				"item": runtime.Empty(),
+				"items": runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)}),
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, value := range map[string]runtime.Variant{
+				"handlerRuns": runtime.Long(0),
+				"handlerError": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for name, value := range tc.setup {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			program := parseStatementsForContext(
+				"On Error GoTo Handler\n" +
+					"Err.Raise 5\n" +
+					"GoTo Finished\n" +
+					tc.loop +
+					"Finished:",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("On Error GoTo nested %s handler: %v", tc.name, err)
+			}
+			for name, want := range map[string]int64{"handlerRuns": 1, "handlerError": 5} {
+				value, err := ctx.Resolve(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if ctx.resumeState.handlerActive {
+				t.Fatal("Resume Next left the nested loop error handler active")
+			}
+			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
+			}
+		})
+	}
+}
+
+func TestOnErrorGoToForHandlerRetainsUninitializedNextBoundary(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 5\n" +
+			"GoTo Finished\n" +
+			"For i = 1 To 2\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"Next i\n" +
+			"Finished:",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, runtime.ErrForLoopNotInitialized) {
+		t.Fatalf("nested For error handler boundary = %v, want VBA error 92", err)
+	}
+	if value, resolveErr := ctx.Resolve("handlerRuns"); resolveErr != nil {
+		t.Fatal(resolveErr)
+	} else if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("handlerRuns = %v, %v; want 1", value, valueErr)
+	}
+}
