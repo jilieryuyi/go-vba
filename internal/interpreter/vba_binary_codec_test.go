@@ -2228,6 +2228,51 @@ func TestVBAFileDynamicArrayDecoderAcceptsMaximumRankAndRejectsZeroRank(t *testi
 }
 
 
+// TestVBAFileDynamicArrayDecoderChecksPayloadTruncationAndConsumedBoundary
+// verifies that fixed-width element payloads are rejected atomically when
+// truncated and that a containing record's following field is not consumed.
+func TestVBAFileDynamicArrayDecoderChecksPayloadTruncationAndConsumedBoundary(t *testing.T) {
+	descriptor := []byte{
+		1, 0, // rank = 1
+		1, 0, 0, 0, // one element
+		0, 0, 0, 0, // lower bound = 0
+	}
+	payload := []byte{0x78, 0x56, 0x34, 0x12}
+	for cut := 0; cut < len(payload); cut++ {
+		data := append(append([]byte(nil), descriptor...), payload[:cut]...)
+		_, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), data)
+		if err == nil || !strings.Contains(err.Error(), "payload is too short for 1 elements") {
+			t.Errorf("payload prefix %d/%d: error = %v, consumed = %d; want short-payload error", cut, len(payload), err, consumed)
+		}
+		if consumed != 0 {
+			t.Errorf("payload prefix %d/%d consumed %d bytes on failure, want 0", cut, len(payload), consumed)
+		}
+	}
+
+	// The four-byte Long payload is followed by a sentinel field belonging to
+	// the enclosing Random record. The consumed-aware decoder must stop first.
+	data := append(append([]byte(nil), descriptor...), payload...)
+	data = append(data, 0xaa, 0xbb, 0xcc)
+	array, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), data)
+	if err != nil {
+		t.Fatalf("decode complete array followed by sibling field: %v", err)
+	}
+	if consumed != len(descriptor)+len(payload) {
+		t.Fatalf("consumed %d bytes, want array extent %d (excluding sibling field)", consumed, len(descriptor)+len(payload))
+	}
+	if !bytes.Equal(data[consumed:], []byte{0xaa, 0xbb, 0xcc}) {
+		t.Fatalf("sibling field after array = %x, want aabbcc", data[consumed:])
+	}
+	value, err := array.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 0x12345678 {
+		t.Fatalf("decoded Long element = 0x%x, err %v; want 0x12345678", got, err)
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
