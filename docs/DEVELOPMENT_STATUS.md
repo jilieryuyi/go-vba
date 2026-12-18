@@ -23138,3 +23138,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Normative reference: Microsoft VBA Put statement Random-mode Len rules.
 - Test commit: `092f00cd232ae6b9ad34ea0ed44df5baf25c4c82`.
 - Validation remains pending: no successful Go 1.23 runner execution is available; no pass is claimed.
+
+
+## 2026-12-18 — Random Loc/Seek record-position semantics
+
+- Added a grouped regression in `internal/interpreter/binary_file_io_test.go` distinguishing Loc (last completed/read record) from Seek (next record to read/write) in Random mode.
+- Covered initial state, explicit positioning at record 2, read completion, and next-record reporting.
+- Normative references: Microsoft VBA Loc and Seek function documentation.
+- Test commit: `b848e6ae3de1371676dae1760e42dcd8aadee736`.
+- Validation pending a functioning runner; no test pass is claimed.
