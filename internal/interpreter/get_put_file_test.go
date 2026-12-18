@@ -1749,3 +1749,52 @@ func TestInputFileQuotedFieldRequiresRecordDelimiter(t *testing.T) {
 		}
 	})
 }
+
+
+
+func TestInputFileSpecialValueMarkers(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		kind runtime.Kind
+	}{
+		{name: "Null", text: "#NULL#", kind: runtime.NullKind},
+		{name: "True", text: "#TRUE#", kind: runtime.BooleanKind},
+		{name: "False", text: "#FALSE#", kind: runtime.BooleanKind},
+		{name: "Error", text: "#ERROR  5#", kind: runtime.ErrorKind},
+		{name: "case insensitive error marker", text: "#error 5#", kind: runtime.ErrorKind},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files["input-special-marker.txt"] = &memoryVBAStream{data: []byte(tt.text)}
+			executeFileSource(t, ctx, "Open \"input-special-marker.txt\" For Input As #1")
+			got, err := ctx.readInputFieldFileNumber(1, runtime.EmptyKind)
+			if err != nil {
+				t.Fatalf("read marker: %v", err)
+			}
+			if got.Kind() != tt.kind {
+				t.Fatalf("marker kind = %s, want %s", got.Kind(), tt.kind)
+			}
+			if tt.text == "#ERROR  5#" || tt.text == "#error 5#" {
+				code, err := got.ErrorCode()
+				if err != nil || code != 5 {
+					t.Fatalf("Error code = %d, %v; want 5", code, err)
+				}
+			}
+		})
+	}
+}
+
+func TestInputFileRejectsMalformedErrorMarker(t *testing.T) {
+	for _, input := range []string{"#ERROR x#", "#ERROR 5", "#ERROR 5##"} {
+		t.Run(input, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files["input-bad-error-marker.txt"] = &memoryVBAStream{data: []byte(input)}
+			executeFileSource(t, ctx, "Open \"input-bad-error-marker.txt\" For Input As #1")
+			if _, err := ctx.readInputFieldFileNumber(1, runtime.EmptyKind); err == nil {
+				t.Fatalf("malformed marker %q should fail", input)
+			}
+		})
+	}
+}
