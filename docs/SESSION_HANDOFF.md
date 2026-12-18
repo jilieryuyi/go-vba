@@ -8084,3 +8084,6 @@ Date: 2026-12-11
 - Assertions cover loop completion, body/tail counts, Err.Number, handler count, and recovery/loop/frame cleanup.
 - Validation remains pending. Earlier Actions runs exposed jobs without steps/logs; do not claim tests passed. Run the focused interpreter package and full suite on a functioning runner.
 - Next: add matching body-retry coverage for Do Until and post-test Do Loop, inspect While Wend, then exercise procedure/GoSub boundaries. Keep On Error protocol tests in `on_error_test.go`.
+
+
+- Consolidation follow-up: `e0a49653c2675ffd7fa0c6746cd9e513918a0876` removes the duplicate import block while retaining the moved test functions in `on_error_test.go`. The test consolidation is now structurally corrected; compilation still requires a functioning CI/local Go run.
