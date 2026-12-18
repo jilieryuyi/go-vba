@@ -2345,3 +2345,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run focused and full Go test suites on a functioning runner.
 - Normative references: Microsoft VBA Loc function https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/loc-function; MS-VBAL v20140424 §6.1.2.5.1.8 Loc (indexed copy of Microsoft specification): https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=199.
 - Note: the previous Loc tests treated Seek cursor as Loc in Random/Binary modes; this follow-up corrects those assertions and the implementation.
+
+
+### Loc follow-up — Binary partial write boundary
+- [x] Verify a failed Binary Put that accepts a byte prefix still reports the last byte actually written through Loc.
+- [x] Verify a subsequent Seek does not overwrite the previous Binary Loc value.
+- [x] Reuse the existing Get/Put integration test file for the partial-write case.
+- [ ] Run focused and full Go tests when CI provides an assigned runner.
