@@ -754,9 +754,6 @@ func TestVBAFileVariantLongLongPayloadPreservesSignedBoundaries(t *testing.T) {
 }
 
 
-// TestVBAFileVariantStringAlwaysCarriesLengthDescriptor verifies that a
-// Variant String keeps its own length prefix in both file modes. Binary's
-// no-length exception is limited to standalone variable-length String values.
 // TestVBAFileVariantStringUsesModeSpecificLengthDescriptor verifies the
 // MS-VBAL Variant String wire table: Random carries a length prefix; Binary
 // does not. Both retain the two-byte VarType descriptor.
@@ -786,6 +783,19 @@ func TestVBAFileVariantStringUsesModeSpecificLengthDescriptor(t *testing.T) {
 			if err != nil || got != "hello" { t.Fatalf("decoded = %q, err = %v", got, err) }
 			if !bytes.Equal(stream[consumed:], []byte{0xfa, 0xce}) {
 				t.Fatalf("trailing bytes = %x, want face", stream[consumed:])
+			}
+		})
+	}
+
+			for end := 0; end < len(test.want); end++ {
+				truncated := test.want[:end]
+				truncatedStream := append([]byte(nil), truncated...)
+				_, partialConsumed, partialErr := decodeVBAFileVariant(destination, truncatedStream, test.random)
+				if partialErr == nil {
+					t.Errorf("accepted truncated %s Variant String prefix %d/%d", test.name, end, len(test.want))
+				} else if partialConsumed != 0 {
+					t.Errorf("truncated %s prefix %d consumed %d bytes", test.name, end, partialConsumed)
+				}
 			}
 		})
 	}
