@@ -6413,3 +6413,55 @@ func TestOnErrorResumeNextSkipsDoUntilPreConditionAndLeavesLoop(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Next after a pre-test Do While condition fault skips the condition
+// and leaves the loop without executing its body.
+func TestOnErrorResumeNextSkipsDoWhilePreConditionAndLeavesLoop(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "counter": runtime.Long(0),
+		"bodyCount": runtime.Long(0), "handlerRuns": runtime.Long(0),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"Do While 10 / divisor > 0\n" +
+			"  counter = counter + 1\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"Loop\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"Resume Next\n" +
+			"Finished:\n" +
+			"result = counter",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should skip the failed Do While precondition: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 0, "bodyCount": 0, "handlerRuns": 1,
+		"divisor": 0, "result": 0,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.retryContinuation) != 0 || len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume Next left recovery/loop state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
