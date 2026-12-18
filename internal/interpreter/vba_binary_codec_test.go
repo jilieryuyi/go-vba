@@ -57,6 +57,44 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	}
 }
 
+func TestVBAFileBooleanDecoderAcceptsOnlyProtocolValues(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+		want bool
+		wantErr bool
+	}{
+		{name: "False", data: []byte{0x00, 0x00}, want: false},
+		{name: "True", data: []byte{0xff, 0xff}, want: true},
+		{name: "noncanonical low byte", data: []byte{0x01, 0x00}, wantErr: true},
+		{name: "noncanonical high byte", data: []byte{0x00, 0xff}, wantErr: true},
+		{name: "partial true", data: []byte{0xff, 0x00}, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, consumed, err := decodeVBAFileValue(runtime.BooleanKind, test.data)
+			if test.wantErr {
+				if err == nil {
+					t.Fatal("expected noncanonical Boolean representation to be rejected")
+				}
+				if consumed != 0 {
+					t.Fatalf("consumed %d bytes on invalid Boolean, want 0", consumed)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != 2 {
+				t.Fatalf("consumed %d bytes, want 2", consumed)
+			}
+			if value, _ := got.Bool(); value != test.want {
+				t.Fatalf("decoded Boolean = %t, want %t", value, test.want)
+			}
+		})
+	}
+}
+
 func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 2}}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
