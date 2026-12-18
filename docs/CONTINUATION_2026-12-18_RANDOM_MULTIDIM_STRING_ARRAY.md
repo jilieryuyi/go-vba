@@ -172,3 +172,11 @@
 - [x] Date checks assert the exact IEEE-754 OLE Automation serial stored on disk and a byte-identical encode/decode/re-encode round trip.
 - [x] Tests remain grouped in `internal/interpreter/vba_binary_codec_test.go`.
 - References: [MS-VBAL Data Values](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2) and [Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca), which define Currency and Date file representations through MS-OAUT.
+
+
+## 2026-12-18 — Reject invalid Date file serials
+
+- [x] Added `TestVBAFileDateDecoderRejectsInvalidOADateSerials` in the existing scalar codec test file.
+- [x] Verifies Date decoding rejects NaN, positive/negative infinity, a serial below the supported OLE Automation date range, and the exclusive upper bound.
+- [x] This complements valid minimum/maximum civil-date and pre-/post-epoch round trips; no new test file was added.
+- Reference: [MS-VBAL Data Values](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2) defines Date as an eight-byte IEEE 754 value representing dates from year 100 through year 9999.
