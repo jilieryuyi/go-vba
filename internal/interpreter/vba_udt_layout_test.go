@@ -4515,3 +4515,21 @@ func TestVBAUDTStreamRejectsMalformedFixedArrayEnumMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsEnumElementMetadataOutsideFixedLongArrays(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		field VBAUDTStreamField
+	}{
+		{name: "dynamic Long array", field: VBAUDTStreamField{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind, ElementEnumName: "State", ElementEnumID: "project:State"}},
+		{name: "scalar Long", field: VBAUDTStreamField{Name: "Value", Kind: runtime.LongKind, ElementEnumName: "State", ElementEnumID: "project:State"}},
+		{name: "Variant", field: VBAUDTStreamField{Name: "Value", Variant: true, ElementEnumName: "State", ElementEnumID: "project:State"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := NewVBAUDTStreamLayout("MisplacedEnumElementMetadata", []VBAUDTStreamField{tc.field}); err == nil {
+				t.Fatal("accepted Enum element metadata outside a fixed Long array")
+			}
+		})
+	}
+}
