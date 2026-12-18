@@ -4506,3 +4506,29 @@ func TestRandomSeekSetsCurrentRecordForImplicitGet(t *testing.T) {
 		t.Fatalf("stream position after Seek+implicit Gets = %d, %v; want 12", position, err)
 	}
 }
+
+
+// TestRandomPutExplicitRecordSetsNextImplicitRecord verifies that an
+// explicit Random Put advances the file pointer to the following fixed record,
+// even when the explicit record number is not the first record in the file.
+func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["explicit-put-then-implicit.dat"] = &memoryVBAStream{}
+	if err := ctx.Variables.Declare("value", runtime.Long(33), false); err != nil {
+		t.Fatal(err)
+	}
+
+	executeFileSource(t, ctx, "Open \"explicit-put-then-implicit.dat\" For Random As #135 Len = 4\nPut #135, 3, value\nvalue = 44\nPut #135,, value")
+	want := []byte{
+		0, 0, 0, 0,
+		0, 0, 0, 0,
+		33, 0, 0, 0,
+		44, 0, 0, 0,
+	}
+	if got := fs.files["explicit-put-then-implicit.dat"].data; !bytes.Equal(got, want) {
+		t.Fatalf("Random records after explicit+implicit Put = %v, want %v", got, want)
+	}
+	if position, err := ctx.openFiles[135].stream.Seek(0, io.SeekCurrent); err != nil || position != 16 {
+		t.Fatalf("stream position after explicit+implicit Put = %d, %v; want 16", position, err)
+	}
+}
