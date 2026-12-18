@@ -638,3 +638,58 @@ func TestRandomVariantDynamicArrayRejectsUnsupportedElementDescriptor(t *testing
 		t.Fatal("expected unsupported Variant element descriptor to be rejected")
 	}
 }
+
+
+func TestRandomDynamicArrayDecoderRejectsMalformedDimensionDescriptors(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "missing rank", data: nil},
+		{name: "zero rank", data: []byte{0, 0}},
+		{name: "rank above protocol maximum", data: []byte{61, 0}},
+		{name: "truncated dimension", data: []byte{1, 0, 1, 0, 0, 0, 0}},
+		{name: "zero element count", data: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "upper bound overflows VBA Long", data: []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, _, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), test.data); err == nil {
+				t.Fatal("expected malformed dynamic-array descriptor to be rejected")
+			}
+		})
+	}
+}
+
+func TestRandomDynamicArrayDecoderAcceptsMaximumProtocolRank(t *testing.T) {
+	// MS-VBAL permits up to 60 dimensions. A one-element extent in every
+	// dimension keeps the payload small while exercising the rank boundary.
+	data := make([]byte, 2+8*60+4)
+	binary.LittleEndian.PutUint16(data[:2], 60)
+	for dimension := 0; dimension < 60; dimension++ {
+		offset := 2 + dimension*8
+		binary.LittleEndian.PutUint32(data[offset:offset+4], 1)
+		binary.LittleEndian.PutUint32(data[offset+4:offset+8], uint32(int32(dimension-30)))
+	}
+	binary.LittleEndian.PutUint32(data[len(data)-4:], 0x12345678)
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(data) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(data))
+	}
+	bounds, err := decoded.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 60 {
+		t.Fatalf("dimension count = %d, want 60", len(bounds))
+	}
+	for dimension, bound := range bounds {
+		want := int64(dimension - 30)
+		if bound.Lower != want || bound.Upper != want {
+			t.Errorf("dimension %d bounds = %d To %d, want %d To %d", dimension+1, bound.Lower, bound.Upper, want, want)
+		}
+	}
+}
