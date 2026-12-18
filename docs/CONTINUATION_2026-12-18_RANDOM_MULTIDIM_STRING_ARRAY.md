@@ -346,3 +346,11 @@
 - [x] Exercises empty and non-empty String elements, non-zero lower bounds, exact decode consumption, trailing-record preservation, and every truncated input prefix.
 - [x] Kept coverage in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was created.
 - [ ] Runtime/CI verification remains pending; no passing test result is claimed.
+
+
+## 2026-12-18 — Variant Random subtype record boundaries
+
+- [x] Added a table-driven Random-mode round-trip test for all 13 supported scalar Variant descriptors.
+- [x] Verifies each descriptor byte value, decoded subtype, exact consumed length, and preservation of the next record marker.
+- [x] Reuses the existing `internal/interpreter/vba_variant_file_codec_test.go`; no additional test file was created.
+- [ ] CI remains unverified because the workflow jobs fail before publishing readable logs or diagnostic artifacts.
