@@ -9014,3 +9014,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Added tests in the existing UDT layout test file for multidimensional bounds, nested scalar/String members, trailing data, following fields, and invalid element declarations/types.
 - [ ] Remaining: dynamic arrays of UDT elements, Binary-mode UDT stream, extended-length String descriptors, and broad Microsoft conformance coverage.
 - [ ] Go formatting/compilation/tests and Windows Office differential tests remain unverified until Actions runners are available.
+
+
+## 2026-12-18 — dynamic arrays of nested UDT values
+
+- [x] Dynamic UDT array fields can declare an ElementNested stream layout.
+- [x] Encoder writes the standard Random dynamic-array rank/count/lower-bound descriptor, followed by each nested UDT in declaration order.
+- [x] Decoder restores multidimensional bounds and advances by each child UDT's exact consumed length.
+- [x] Added round-trip and invalid-input coverage in the existing vba_udt_layout_test.go.
+- [ ] Remaining: Binary-mode UDT stream codec, extended-length String descriptors, full field-type compatibility matrix, and Microsoft differential conformance tests.
+- [ ] CI runner availability and actual Go test execution remain unresolved.
