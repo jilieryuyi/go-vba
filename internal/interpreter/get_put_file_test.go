@@ -3304,3 +3304,38 @@ Open "partial-binary-variant-array.dat" For Binary Access Read As #124`)
 		}
 	}
 }
+
+
+func TestBinaryGetMalformedDynamicVariantArrayPreservesAllDestinationElements(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// The first element is a valid Long Variant. The second element has an
+	// unknown descriptor; all bytes are present, so this exercises decoder
+	// failure after a complete stream read rather than provider EOF.
+	fs.files["malformed-binary-variant-array.dat"] = &memoryVBAStream{data: []byte{
+		3, 0, 0x40, 0xe2, 0x01, 0x00,
+		0xff, 0xff, 0x12, 0x34,
+	}}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(0 To 1)
+values(0) = 111
+values(1) = False
+Open "malformed-binary-variant-array.dat" For Binary Access Read As #124`)
+
+	if err := ctx.Execute(mustParseFileStatement(t, "Get #124,, values")); err == nil {
+		t.Fatal("Binary dynamic Variant array Get error = nil, want unknown descriptor error")
+	}
+
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []runtime.Variant{runtime.Long(111), runtime.Boolean(false)} {
+		got, getErr := values.ArrayAt([]int64{int64(index)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if equal, _ := got.Equal(want); !equal {
+			t.Fatalf("values(%d) after malformed Get = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
+		}
+	}
+}
