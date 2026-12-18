@@ -8,8 +8,8 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/token"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestBuildVBAUDTLayoutUsesExplicitABIProfileRecursively(t *testing.T) {
