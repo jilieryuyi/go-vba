@@ -1694,3 +1694,37 @@ func TestPositionPrintFileNumberAppliesWidthBeforeColumnRangeCheck(t *testing.T)
 	}
 }
 
+func TestSeekCurrentRejectsOneBasedPositionOverflow(t *testing.T) {
+	const maxInt64 = int64(^uint64(0) >> 1)
+	t.Run("byte position", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.OpenFileNumber(60, "seek-byte-overflow.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		stream := fs.files["seek-byte-overflow.bin"]
+		stream.pos = maxInt64
+		if got, err := ctx.SeekFileNumber(60, nil); !errors.Is(err, runtime.ErrOverflow) || got != 0 {
+			t.Fatalf("Seek current = %d, %v; want 0, runtime.ErrOverflow", got, err)
+		}
+		if stream.pos != maxInt64 {
+			t.Fatalf("stream position after overflow = %d, want unchanged %d", stream.pos, maxInt64)
+		}
+	})
+
+	t.Run("Random record position", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.OpenFileNumber(61, "seek-record-overflow.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		stream := fs.files["seek-record-overflow.dat"]
+		ctx.openFiles[61].recordLen = 1
+		stream.pos = maxInt64
+		if got, err := ctx.SeekFileNumber(61, nil); !errors.Is(err, runtime.ErrOverflow) || got != 0 {
+			t.Fatalf("Random Seek current = %d, %v; want 0, runtime.ErrOverflow", got, err)
+		}
+		if stream.pos != maxInt64 {
+			t.Fatalf("Random stream position after overflow = %d, want unchanged %d", stream.pos, maxInt64)
+		}
+	})
+}
+
