@@ -610,3 +610,37 @@ func TestGetPutRejectProviderAbsoluteSeekMismatch(t *testing.T) {
 	})
 }
 
+
+
+func TestRandomGetSuccessfulRecordLeavesStreamAtNextBoundary(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-cursor.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBBCCCC")}
+	if err := ctx.OpenFileNumber(73, path, VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(73, 4); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[73]
+
+	for _, test := range []struct {
+		record int64
+		want   string
+		cursor int64
+	}{
+		{record: 2, want: "BBBB", cursor: 8},
+		{record: 1, want: "AAAA", cursor: 4},
+		{record: 3, want: "CCCC", cursor: 12},
+	} {
+		got, err := ctx.GetFileRecord(73, test.record)
+		if err != nil || string(got) != test.want {
+			t.Fatalf("Get record %d = %q, %v; want %q", test.record, got, err, test.want)
+		}
+		position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+		if seekErr != nil || position != test.cursor {
+			t.Fatalf("stream position after Get record %d = %d, %v; want %d", test.record, position, seekErr, test.cursor)
+		}
+	}
+}
+
