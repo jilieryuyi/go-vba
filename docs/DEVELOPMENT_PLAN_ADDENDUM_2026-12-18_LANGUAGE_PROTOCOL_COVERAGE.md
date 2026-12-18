@@ -2268,3 +2268,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Run focused Get/Put/Seek tests and full Go suite on a functioning runner. Latest Actions runs #24982–#24985 failed before runner assignment on Linux and Windows (`runner_id=0`, no steps); no test pass is claimed.
 - Normative basis: MS-VBAL §5.4.5.3 Seek and file-position semantics. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf.
+
+
+### Follow-up — Seek coercion midpoint and range boundaries
+- [x] Pin the upper midpoint tie: Binary Seek `3.5` Let-coerces to Long `4`.
+- [x] Verify a value coercing to zero (`0.4`) is rejected by the positive-position rule.
+- [x] Verify a value above signed VBA Long maximum (`2147483648`) is rejected.
+- [x] Assert rejected Seek leaves both cursor and file length unchanged.
+- [x] Keep the regressions in the existing Get/Put file-position integration test file.
+- [ ] Execute focused and full Go suites on an available CI runner; latest observed runs #24986–#24987 failed before runner assignment, so no test execution is evidenced.
