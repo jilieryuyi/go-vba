@@ -284,3 +284,18 @@ A task is complete only when implementation, same-module regression tests, norma
 - Push workflow run #24491 (run ID 50271659278) was queued when checked. No test execution or pass is claimed; CI remains non-blocking.
 
 - Follow-up for run #24491: both Go 1.23 Linux and Windows native Automation jobs completed as failed with steps=null and no log URLs. This is a runner/job-startup failure signal, not a source-test result. The new regressions remain execution-unverified; development continues under the non-blocking CI policy.
+
+
+## 2026-12-18 implementation increment — Line Input CR look-ahead provider failures
+
+- [x] Add same-module regressions for negative and oversized provider read counts on the CR look-ahead read (the second read after CR).
+- [x] Add a persistent empty-read regression for the CR look-ahead loop and assert bounded termination with io.ErrNoProgress.
+- [x] Keep all cases in internal/interpreter/builtin_file_io_test.go; no new test file.
+- [ ] Execute focused Line Input tests and the full Go suite on a functioning runner; source is committed but execution remains unverified.
+- LP-05/LP-06: closes malformed-count and no-progress error-path gaps in CR/CRLF handling. Normal CR, LF, CRLF and look-ahead rewind behavior remain covered by existing tests; this does not claim complete Input/Line Input grammar or code-page conformance.
+
+## Validation log — Line Input CR look-ahead
+
+- Test commit: e2f23b329986b630ed68f48c2ecd5ad9a1ffb111.
+- Fixture correction commit: a94b5d4510efb59f2d3cc09e024cb1ed70494b5f.
+- No CI result is claimed yet; test execution remains unverified. CI failures remain non-blocking.
