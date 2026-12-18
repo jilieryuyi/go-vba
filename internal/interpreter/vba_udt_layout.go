@@ -705,11 +705,11 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 		}
 		seen[key] = true
 		if field.Variant {
-			if field.Kind != runtime.EmptyKind || field.DynamicArray || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.ElementNested != nil || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
+			if field.Kind != runtime.EmptyKind || field.DynamicArray || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.FixedStringSize != 0 || field.Encoding != "" || field.ElementNested != nil || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant member has incompatible metadata", name, field.Name)
 			}
 		} else if field.DynamicArray {
-			if field.Kind != runtime.ArrayKind || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementSize != 0 || field.Nested != nil || field.ElementKind == runtime.ArrayKind || field.EnumName != "" || field.EnumID != "" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic array requires ArrayKind and a supported element kind", name, field.Name) }
+			if field.Kind != runtime.ArrayKind || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementSize != 0 || field.FixedStringSize != 0 || field.Encoding != "" || field.Nested != nil || field.ElementKind == runtime.ArrayKind || field.EnumName != "" || field.EnumID != "" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic array requires ArrayKind and a supported element kind", name, field.Name) }
 			if field.ElementKind == runtime.UserDefinedKind {
 				if field.ElementNested == nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: UDT array elements require ElementNested", name, field.Name) }
 				child, err := cloneVBAUDTStreamLayout(field.ElementNested, make(map[*VBAUDTStreamLayout]bool))
@@ -720,7 +720,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				if field.ElementKind != runtime.EmptyKind && field.ElementKind != runtime.StringKind { if _, err := vbaFileValueSize(field.ElementKind); err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) } }
 			}
 		} else if field.FixedArray {
-			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
+			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.FixedStringSize != 0 || field.Encoding != "" || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed array requires ArrayKind, bounds, and a supported non-Variant element kind", name, field.Name)
 			}
 			checkedBounds, boundsErr := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
@@ -747,7 +747,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				field.ElementSize = checked.Fields[0].ElementSize
 			}
 		} else if field.Nested != nil {
-			if field.Kind != runtime.UserDefinedKind || field.ElementNested != nil || field.FixedArray || field.DynamicArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 {
+			if field.Kind != runtime.UserDefinedKind || field.ElementNested != nil || field.FixedArray || field.DynamicArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.FixedStringSize != 0 || field.Encoding != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: nested member requires UserDefinedKind", name, field.Name)
 			}
 			child, err := cloneVBAUDTStreamLayout(field.Nested, make(map[*VBAUDTStreamLayout]bool))
