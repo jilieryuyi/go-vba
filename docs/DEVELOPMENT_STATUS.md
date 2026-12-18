@@ -23129,3 +23129,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added max/min/overflow boundary tests and public API tests confirming out-of-range requests do not move the cursor or mutate file data; tests remain grouped in `internal/interpreter/binary_file_io_test.go`.
 - Plan: `DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`, item “Random Get/Put/Seek record-number Long range” — implementation and tests committed; execution/validation pending a functioning Go 1.23 runner.
 - Commits: `853cc2e908e35ed778a3c57819f6fb5b528e37bc`, `3a429fb00712c4596a1f2fc745bc6aefff45fc9e`.
+
+
+## 2026-12-18 — Random Put record-length mismatch matrix
+
+- Added one table-driven regression for short, exact, and overlong Random Put payloads to `internal/interpreter/binary_file_io_test.go`; no test file added.
+- Short payload preserves the record remainder and advances to the next fixed record boundary; exact payload replaces the full record; overlong payload maps to VBA error 59 and leaves both file bytes and the pre-existing stream cursor unchanged.
+- Normative reference: Microsoft VBA Put statement Random-mode Len rules.
+- Test commit: `092f00cd232ae6b9ad34ea0ed44df5baf25c4c82`.
+- Validation remains pending: no successful Go 1.23 runner execution is available; no pass is claimed.
