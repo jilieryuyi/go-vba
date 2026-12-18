@@ -2063,6 +2063,70 @@ func TestVBAFileRandomStringLengthPrefixBoundary(t *testing.T) {
 }
 
 
+// TestRandomGetDynamicVariantArrayMalformedElementPreservesDestination verifies
+// that Get does not publish a successfully decoded prefix when a later
+// recognized Variant element has an invalid payload. Random Get consumes the
+// complete fixed-length record while leaving the destination array unchanged.
+func TestRandomGetDynamicVariantArrayMalformedElementPreservesDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// Rank 1, two elements, lower bound -1; element 0 is a valid Long(1234),
+	// element 1 has a recognized Boolean descriptor but an invalid payload.
+	wire := []byte{
+		1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff,
+		3, 0, 0xd2, 0x04, 0, 0,
+		0x11, 0, 1, 0,
+	}
+	const recordLength = 20
+	fs.files["random-variant-array-malformed.dat"] = &memoryVBAStream{data: wire}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 0)
+values(-1) = "keep-a"
+values(0) = 77
+Open "random-variant-array-malformed.dat" For Random Access Read As #136 Len = 20`)
+
+	before, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(mustParseFileStatements(t, "Get #136, 1, values")); err == nil {
+		t.Fatal("Get accepted malformed recognized Variant array element payload")
+	}
+
+	after, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, index := range []int64{-1, 0} {
+		want, getErr := before.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		got, getErr := after.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		equal, equalErr := got.Equal(want)
+		if equalErr != nil || !equal {
+			t.Fatalf("values(%d) changed to %v; want %v (equal=%v, err=%v)", index, got, want, equal, equalErr)
+		}
+	}
+	bounds, err := after.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("array bounds after failed Get = %#v, want -1 To 0", bounds)
+	}
+	position, err := ctx.openFiles[136].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != recordLength {
+		t.Fatalf("stream position after malformed Random Get = %d, %v; want %d", position, err, recordLength)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+
 // TestRandomGetPutDynamicVariantArrayRoundTripFromSource verifies that a
 // resizable Variant array writes its rank/bounds descriptor followed by an
 // independent type descriptor and payload for each heterogeneous element.
