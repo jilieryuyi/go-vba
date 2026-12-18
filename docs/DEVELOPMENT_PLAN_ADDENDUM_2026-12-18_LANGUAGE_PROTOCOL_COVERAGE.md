@@ -2221,3 +2221,21 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the matrix in the existing `internal/runtime/coercion_test.go`; no new test file.
 - [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner; Latest Actions runs #24970–#24971: Go 1.23 Linux and Windows native Automation jobs failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`); #24970's Linux job was initially queued. These are infrastructure failures, not Go test results. No test pass is claimed.
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
+
+
+## 2026-12-18 — Binary Get Variant-array failure cursor boundaries
+
+- [x] Extend the existing Binary dynamic Variant-array Get partial-payload regression to assert the file cursor remains at the exact number of bytes actually read (8 bytes: complete first Long element plus second descriptor and one payload byte).
+- [x] Extend the complete-but-invalid Boolean payload regression to assert the cursor advances through all 10 bytes read before semantic payload rejection.
+- [x] Retain assertions that every destination element remains unchanged on both I/O truncation and semantic decode failure.
+- [x] Keep both cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Binary Get tests and full Go suite on a functioning runner; no test pass is claimed.
+- Normative basis: MS-VBAL §5.4.5.12 Get specifies the file-position update and descriptor-driven read; tests distinguish stream-read progress from atomic destination assignment. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+
+## 2026-12-18 — Protocol baseline refresh: MS-VBAL revision 3.0
+
+- [ ] Treat Microsoft's published MS-VBAL revision 3.0 (2026-08-18, Major) as the current normative baseline; prior 2014/2025 addendum citations remain historical evidence, not proof of 3.0 coverage.
+- [ ] Retrieve and diff the full revision 3.0 document against the currently implemented 2.4/1.02-era rules; enumerate changed/new/removed grammar, static semantics, runtime semantics, intrinsic functions, and file/Automation contracts.
+- [ ] Convert every revision 3.0 delta into tracked plan items and focused regressions before claiming protocol coverage; keep same-module tests consolidated.
+- [ ] Do not mark any revision 3.0 clause covered based solely on legacy tests until the normative text has been checked.
+- Authority: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74 (published 2026-08-18, Protocol Revision 3.0, Major).
