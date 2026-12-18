@@ -292,3 +292,74 @@ func TestStringCoercionAcceptsValidSupplementaryUTF16(t *testing.T) {
 		t.Fatal("Boolean conversion of valid UTF-16 True should be true")
 	}
 }
+
+
+func TestLetCoerceNumericUsesMSVBAL30AssignmentMatrix(t *testing.T) {
+	tests := []struct {
+		name string
+		value Variant
+		target Kind
+		want int64
+	}{
+		{"integral to Long", Long(12), LongKind, 12},
+		{"integral to Double", Long(12), DoubleKind, 12},
+		{"floating to integral ties even down", Double(2.5), LongKind, 2},
+		{"floating to integral ties even up", Double(3.5), LongKind, 4},
+		{"fixed to integral ties even", Currency(25000), LongKind, 2},
+		{"floating to Currency ties even", Double(1.23445), CurrencyKind, 12344},
+		{"integral to Currency", Long(12), CurrencyKind, 120000},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := LetCoerceNumeric(tc.value, tc.target)
+			if err != nil {
+				t.Fatalf("LetCoerceNumeric() error = %v", err)
+			}
+			switch tc.target {
+			case DoubleKind:
+				value, err := got.Float64()
+				if err != nil || value != float64(tc.want) {
+					t.Fatalf("result = %v, %v; want %d", value, err, tc.want)
+				}
+			case CurrencyKind:
+				value, err := got.Int64()
+				if err != nil || value != tc.want {
+					t.Fatalf("Currency scaled result = %d, %v; want %d", value, err, tc.want)
+				}
+			default:
+				value, err := got.Int64()
+				if err != nil || value != tc.want {
+					t.Fatalf("integral result = %d, %v; want %d", value, err, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func TestLetCoerceNumericRejectsNonFiniteValuesIncludingSameType(t *testing.T) {
+	for _, value := range []Variant{Double(math.NaN()), Double(math.Inf(1)), Double(math.Inf(-1)), Single(float32(math.NaN()))} {
+		if _, err := LetCoerceNumeric(value, value.Kind()); !errors.Is(err, ErrOverflow) {
+			t.Errorf("LetCoerceNumeric(%v, same kind) error = %v, want Overflow", value.Kind(), err)
+		}
+	}
+}
+
+func TestLetCoerceNumericRejectsNonNumericSourceAndTarget(t *testing.T) {
+	for _, value := range []Variant{String("12"), Boolean(true), Empty(), DateFromOADateMustForTest(t, 1)} {
+		if _, err := LetCoerceNumeric(value, LongKind); !errors.Is(err, ErrTypeMismatch) {
+			t.Errorf("source %v error = %v, want Type mismatch", value.Kind(), err)
+		}
+	}
+	if _, err := LetCoerceNumeric(Long(1), StringKind); !errors.Is(err, ErrTypeMismatch) {
+		t.Errorf("string target error = %v, want Type mismatch", err)
+	}
+}
+
+func DateFromOADateMustForTest(t *testing.T, value float64) Variant {
+	t.Helper()
+	result, err := DateFromOADate(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
