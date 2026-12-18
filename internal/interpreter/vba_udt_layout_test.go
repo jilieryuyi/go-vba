@@ -3578,7 +3578,7 @@ func TestVBAUDTLayoutHostCodecCoversFixedStringsAndStringArrays(t *testing.T) {
 
 func TestVBAUDTLayoutHostCodecRejectsUnmappableFixedString(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Localized", []VBAUDTFieldLayout{
-		{Name: "Title", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+		{Name: "Title", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ANSI"},
 	})
 	if err != nil {
 		t.Fatal(err)
