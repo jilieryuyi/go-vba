@@ -1131,3 +1131,57 @@ func TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement(t *testing.
 		})
 	}
 }
+
+// TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement extends
+// the undefined-descriptor atomicity check to recognized subtype descriptors
+// whose payloads violate the scalar wire contract. A valid first element must
+// not leak into the destination when the second element fails validation.
+func TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload []byte
+	}{
+		{name: "Boolean", payload: []byte{0x11, 0x00, 0x01, 0x00}},
+		{name: "Decimal", payload: []byte{0x14, 0x00, 0x1d, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "Date", payload: []byte{0x07, 0x00, 0, 0, 0, 0, 0, 0, 0xf8, 0x7f}},
+	}
+	for _, test := range tests {
+		for _, random := range []bool{false, true} {
+			t.Run(test.name+map[bool]string{false: "/Binary", true: "/Random"}[random], func(t *testing.T) {
+				destination, err := runtime.ArrayWithBounds(
+					[]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
+				if err != nil {
+					t.Fatal(err)
+				}
+				for index, value := range []runtime.Variant{runtime.String("keep-a"), runtime.Long(77)} {
+					if err := destination.SetArrayAt([]int64{int64(index - 1)}, value); err != nil {
+						t.Fatal(err)
+					}
+				}
+				before, err := destination.Elements()
+				if err != nil {
+					t.Fatal(err)
+				}
+				first, err := encodeVBAFileVariant(runtime.Long(1234), random)
+				if err != nil {
+					t.Fatal(err)
+				}
+				wire := append(append([]byte(nil), first...), test.payload...)
+				if _, err := decodeVBAFileVariantArrayInto(destination, wire, random); err == nil {
+					t.Fatal("array with malformed recognized Variant payload was accepted")
+				}
+				after, err := destination.Elements()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i := range before {
+					equal, equalErr := after[i].Equal(before[i])
+					if equalErr != nil || !equal {
+						t.Fatalf("destination element %d mutated to %v; want %v (equal=%v, err=%v)",
+							i, after[i], before[i], equal, equalErr)
+					}
+				}
+			})
+		}
+	}
+}
