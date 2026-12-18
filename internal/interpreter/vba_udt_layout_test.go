@@ -5013,3 +5013,73 @@ func TestVBAUDTStreamDynamicStringArrayHostCodecErrorsAreAtomic(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicVariableStringArrayHostCodecRoundTrip(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("DynamicANSIStringsRoundTrip", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, Encoding: "ANSI"},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatalf("construct variable-width ANSI String array layout: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range []string{"café", "A"} {
+		if err := values.SetArrayAt([]int64{int64(index - 1)}, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := map[string]runtime.Variant{"Values": values, "Tail": runtime.Long(0x12345678)}
+	codec := testPaddedANSIFileTextCodec{}
+	randomBytes, err := layout.EncodeRandomWithCodec(input, codec)
+	if err != nil {
+		t.Fatalf("encode variable-width ANSI String array: %v", err)
+	}
+	// rank + dimension descriptor, then two variable String descriptors and
+	// payloads ("café" is four bytes in the test ANSI codec), then the Long.
+	wantPrefix := []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 4, 0, 'c', 'a', 'f', 0xe9, 1, 0, 'A'}
+	if len(randomBytes) != len(wantPrefix)+4 || !bytes.Equal(randomBytes[:len(wantPrefix)], wantPrefix) {
+		t.Fatalf("Random bytes = %x, want prefix %x and four-byte Long tail", randomBytes, wantPrefix)
+	}
+	decoded, consumed, err := layout.DecodeRandomWithCodec(randomBytes, codec)
+	if err != nil {
+		t.Fatalf("decode variable-width ANSI String array: %v", err)
+	}
+	if consumed != len(randomBytes) {
+		t.Fatalf("Random consumed %d bytes, want %d", consumed, len(randomBytes))
+	}
+	for index, want := range []string{"café", "A"} {
+		got, getErr := decoded["Values"].ArrayAt([]int64{int64(index - 1)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if text, textErr := got.Text(); textErr != nil || text != want {
+			t.Errorf("Values(%d) = %q, err=%v; want %q", index-1, text, textErr, want)
+		}
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Random Tail = %v, want 0x12345678", decoded["Tail"])
+	}
+
+	binaryBytes, err := layout.EncodeBinaryWithCodec(input, codec)
+	if err != nil {
+		t.Fatalf("encode Binary variable-width ANSI String array: %v", err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary bytes = %x, Random bytes = %x", binaryBytes, randomBytes)
+	}
+	binaryDecoded, binaryConsumed, err := layout.DecodeBinaryWithCodec(binaryBytes, codec)
+	if err != nil {
+		t.Fatalf("decode Binary variable-width ANSI String array: %v", err)
+	}
+	if binaryConsumed != len(binaryBytes) {
+		t.Fatalf("Binary consumed %d bytes, want %d", binaryConsumed, len(binaryBytes))
+	}
+	if equal, _ := binaryDecoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Binary Tail = %v, want 0x12345678", binaryDecoded["Tail"])
+	}
+}
