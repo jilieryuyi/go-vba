@@ -5294,6 +5294,44 @@ func TestRandomSeekSetsCurrentRecordForImplicitGet(t *testing.T) {
 // TestRandomPutExplicitRecordSetsNextImplicitRecord verifies that an
 // explicit Random Put advances the file pointer to the following fixed record,
 // even when the explicit record number is not the first record in the file.
+// TestFileRecordNumberUsesLongLetCoercion pins the MS-VBAL requirement
+// that explicit Get/Put record numbers are Let-coerced to Long before the
+// mode-specific record/byte positioning is applied.
+func TestFileRecordNumberUsesLongLetCoercion(t *testing.T) {
+	t.Run("Random Put rounds midpoint to even Long", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-put-record-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{}
+		if err := ctx.Variables.Declare("value", runtime.Long(42), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Random As #136 Len = 4\nPut #136, 2.5, value")
+		want := []byte{0, 0, 0, 0, 42, 0, 0, 0}
+		if got := fs.files[path].data; !bytes.Equal(got, want) {
+			t.Fatalf("Put #136, 2.5 wrote %v, want record 2 bytes %v", got, want)
+		}
+	})
+
+	t.Run("Random Get rounds midpoint to even Long", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-get-record-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{
+			11, 0, 0, 0,
+			22, 0, 0, 0,
+			33, 0, 0, 0,
+		}}
+		if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Random As #137 Len = 4\nGet #137, 2.5, value")
+		got, err := ctx.Variables.Get("value")
+		if err != nil { t.Fatal(err) }
+		if number, _ := got.Int64(); number != 22 {
+			t.Fatalf("Get #137, 2.5 = %v, want record 2 value 22 (ties-to-even)", got)
+		}
+	})
+}
+
 func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["explicit-put-then-implicit.dat"] = &memoryVBAStream{}
