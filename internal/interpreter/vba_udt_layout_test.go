@@ -3,6 +3,7 @@ package interpreter
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -3482,5 +3483,110 @@ func TestVBAUDTStreamFixedVariantArrayRoundTrip(t *testing.T) {
 		got, err := decoded["Values"].ArrayAt([]int64{int64(index - 1)})
 		if err != nil { t.Fatal(err) }
 		if equal, _ := got.Equal(want); !equal { t.Errorf("Values(%d) = %v, want %v", index-1, got, want) }
+	}
+}
+
+
+type testPaddedANSIFileTextCodec struct{}
+
+func (testPaddedANSIFileTextCodec) Encode(value string) ([]byte, error) {
+	out := make([]byte, 0, len(value))
+	for _, r := range value {
+		switch {
+		case r <= 0x7f:
+			out = append(out, byte(r))
+		case r == 'é':
+			out = append(out, 0xe9)
+		default:
+			return nil, fmt.Errorf("unmapped rune %U", r)
+		}
+	}
+	return out, nil
+}
+
+func (testPaddedANSIFileTextCodec) Decode(data []byte) (string, error) {
+	var out strings.Builder
+	for _, b := range data {
+		switch {
+		case b <= 0x7f:
+			out.WriteByte(b)
+		case b == 0xe9:
+			out.WriteRune('é')
+		default:
+			return "", fmt.Errorf("invalid ANSI byte 0x%02x", b)
+		}
+	}
+	return out.String(), nil
+}
+
+func TestVBAUDTLayoutHostCodecCoversFixedStringsAndStringArrays(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
+	layout, err := NewVBAUDTLayout("Localized", []VBAUDTFieldLayout{
+		{Name: "Title", Kind: runtime.StringKind, Offset: 0, Size: 5, Encoding: "ASCII"},
+		{Name: "Labels", Kind: runtime.ArrayKind, Offset: 5, ElementKind: runtime.StringKind,
+			ElementSize: 4, Encoding: "ASCII", ArrayBounds: bounds},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"café", "A"} {
+		if err := array.SetArrayAt([]int64{int64(i + 1)}, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	codec := testPaddedANSIFileTextCodec{}
+	values := map[string]runtime.Variant{"Title": runtime.String("café"), "Labels": array}
+	encoded, err := layout.EncodeWithCodec(values, codec)
+	if err != nil {
+		t.Fatalf("EncodeWithCodec: %v", err)
+	}
+	if got, want := encoded[:5], []byte{'c', 'a', 'f', 0xe9, ' '}; !bytes.Equal(got, want) {
+		t.Fatalf("fixed String bytes = %x, want %x", got, want)
+	}
+	if got, want := encoded[5:], []byte{'c', 'a', 'f', 0xe9, 'A', ' ', ' ', ' '}; !bytes.Equal(got, want) {
+		t.Fatalf("String array bytes = %x, want %x", got, want)
+	}
+	decoded, err := layout.DecodeWithCodec(encoded, codec)
+	if err != nil {
+		t.Fatalf("DecodeWithCodec: %v", err)
+	}
+	if got, _ := decoded["Title"].Text(); got != "café " {
+		t.Fatalf("decoded Title = %q, want %q", got, "café ")
+	}
+	gotArray := decoded["Labels"]
+	for i, want := range []string{"café", "A   "} {
+		got, getErr := gotArray.ArrayAt([]int64{int64(i + 1)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if text, _ := got.Text(); text != want {
+			t.Errorf("Labels(%d) = %q, want %q", i+1, text, want)
+		}
+	}
+	reencoded, err := layout.EncodeWithCodec(decoded, codec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(reencoded, encoded) {
+		t.Fatalf("codec round trip changed bytes: got %x, want %x", reencoded, encoded)
+	}
+}
+
+func TestVBAUDTLayoutHostCodecRejectsUnmappableFixedString(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Localized", []VBAUDTFieldLayout{
+		{Name: "Title", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.EncodeWithCodec(map[string]runtime.Variant{"Title": runtime.String("漢字")}, testPaddedANSIFileTextCodec{}); err == nil {
+		t.Fatal("expected unmappable fixed String to be rejected")
+	}
+	if _, err := layout.DecodeWithCodec([]byte{'A', 0xff, ' ', ' '}, testPaddedANSIFileTextCodec{}); err == nil {
+		t.Fatal("expected malformed fixed String bytes to be rejected")
 	}
 }
