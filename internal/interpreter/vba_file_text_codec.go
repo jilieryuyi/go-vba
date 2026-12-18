@@ -164,10 +164,6 @@ func (VBAWindows1251FileTextCodec) Encode(value string) ([]byte, error) {
 		switch {
 		case r <= 0x7f:
 			encoded = append(encoded, byte(r))
-		case r >= 0xa0 && r <= 0xff:
-			// In Windows-1251 this range is not an identity mapping.
-			encoded = append(encoded, 0)
-			return nil, fmt.Errorf("character %U is not representable in Windows-1251", r)
 		default:
 			found := false
 			for i, candidate := range windows1251HighRunes {
