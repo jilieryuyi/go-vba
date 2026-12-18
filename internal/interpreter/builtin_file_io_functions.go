@@ -32,6 +32,49 @@ func (c *EvaluationContext) registerBuiltInFileIOFunctions() error {
 			}
 			return runtime.Integer(int16(number)), nil
 		},
+		"FileAttr": func(args []runtime.Variant) (runtime.Variant, error) {
+			if err := requireBuiltinArity("FileAttr", args, 1, 2); err != nil {
+				return runtime.Variant{}, err
+			}
+			number, err := builtinFileNumberArgument("FileAttr", args[:1])
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			returnType := int64(1)
+			if len(args) == 2 {
+				value, convertErr := runtime.Convert(args[1], runtime.IntegerKind)
+				if convertErr != nil {
+					return runtime.Variant{}, fmt.Errorf("FileAttr return type: %w", convertErr)
+				}
+				returnType, convertErr = value.Int64()
+				if convertErr != nil {
+					return runtime.Variant{}, fmt.Errorf("FileAttr return type: %w", convertErr)
+				}
+			}
+			if returnType != 1 {
+				return runtime.Variant{}, fmt.Errorf("FileAttr: return type %d is implementation-defined and unsupported", returnType)
+			}
+			file := c.openFile(number, "FileAttr")
+			if file == nil {
+				return runtime.Variant{}, fmt.Errorf("%w: FileAttr file number %d is not open", ErrBadFileNumber, number)
+			}
+			mode := int32(0)
+			switch file.mode {
+			case VBAFileInput:
+				mode = 1
+			case VBAFileOutput:
+				mode = 2
+			case VBAFileRandom:
+				mode = 4
+			case VBAFileAppend:
+				mode = 8
+			case VBAFileBinary:
+				mode = 32
+			default:
+				return runtime.Variant{}, fmt.Errorf("FileAttr: unsupported file mode %d", file.mode)
+			}
+			return runtime.Long(mode), nil
+		},
 		"EOF": func(args []runtime.Variant) (runtime.Variant, error) {
 			number, err := builtinFileNumberArgument("EOF", args)
 			if err != nil {
