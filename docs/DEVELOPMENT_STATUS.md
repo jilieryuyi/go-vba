@@ -1,3 +1,13 @@
+## 2026-12-18 — Symmetric Do condition plain-Resume coverage
+
+- Extended the existing `internal/interpreter/on_error_test.go` with regressions for plain `Resume` after a pre-test `Do Until` condition fault and a post-test `Do While` condition fault.
+- The pre-test case asserts Resume reevaluates the condition before entering the body. The post-test case asserts Resume retries only the condition after the body has completed, without repeating body side effects.
+- Both cases assert error-handler, loop-continuation, retry-continuation, and procedure execution-frame cleanup. Tests remain consolidated in the existing On Error test file.
+- Test commit: `47f5da73640da2aa3bd8878a391910637de37f0c`.
+- Validation: not executed in this environment. Recent Actions runs have failed before exposing runner steps; these tests are not claimed as passing until a usable Go 1.23 runner executes them.
+
+---
+
 ## 2026-12-17 — GoSub loop-boundary errors honor VBA error handlers
 
 - Added table-driven procedure-level regressions for uninitialized For GoSub fall-through under both `On Error Resume Next` and `On Error GoTo Handler`.
