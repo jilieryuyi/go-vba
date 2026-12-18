@@ -8073,3 +8073,14 @@ Date: 2026-12-11
 - This supplements, but does not replace, the existing For Each control-variable writeback retry tests in `foreach_assignment_resume_test.go`.
 - Validation is pending; prior Actions jobs have reported failure without exposing steps or logs. Do not claim tests passed.
 - Next: cover plain Resume inside Do/While bodies, then inspect procedure and GoSub boundaries. Keep On Error tests in `on_error_test.go`.
+
+
+## 2026-12-18 — Do-loop Resume protocol consolidation and body retry
+
+- Consolidation commits: `0e05a8e2bac7d9ff9128d88ebe75143b94c8007c` and `ac0832aef9cae8a90e4a8e6f0b5495d71a40b1c1`.
+- Moved the existing Do precondition/postcondition `Resume` and `Resume Next` cases from `do_precondition_resume_test.go` into `internal/interpreter/on_error_test.go`, then removed the standalone test file. This keeps the On Error protocol tests together.
+- Regression commit: `b77326e2ec713770931044d6f55ea5c24ee12c38`.
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideDoWhile`: the handler repairs a division-by-zero fault in the active Do While body and bare `Resume` must retry the failing statement without replaying prior body effects or duplicating the tail.
+- Assertions cover loop completion, body/tail counts, Err.Number, handler count, and recovery/loop/frame cleanup.
+- Validation remains pending. Earlier Actions runs exposed jobs without steps/logs; do not claim tests passed. Run the focused interpreter package and full suite on a functioning runner.
+- Next: add matching body-retry coverage for Do Until and post-test Do Loop, inspect While Wend, then exercise procedure/GoSub boundaries. Keep On Error protocol tests in `on_error_test.go`.
