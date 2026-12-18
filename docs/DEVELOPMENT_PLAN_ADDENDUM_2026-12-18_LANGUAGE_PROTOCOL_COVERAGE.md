@@ -1267,3 +1267,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run focused Random file-I/O tests and the full Go 1.23 suite on a functioning runner. Actions run #24746 fails before runner assignment (`runner_id=0`, `steps=[]`); this is infrastructure failure evidence, not a test result.
 - Protocol basis: MS-VBAL defines Get/Put `recnumber` as Variant (Long), and Seek positions are Let-coerced to Long; file-pointer positions are in the inclusive range 1..2,147,483,647. References: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement ; https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement ; https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=102 and #page=200.
 - Implementation commit: `853cc2e908e35ed778a3c57819f6fb5b528e37bc`; test commit: `3a429fb00712c4596a1f2fc745bc6aefff45fc9e`.
+
+
+## 2026-12-18 implementation increment — Random Put record-length mismatch matrix
+
+- [x] Consolidate short, exact, and overlong Random Put payload cases into one table-driven regression in the existing `internal/interpreter/binary_file_io_test.go`.
+- [x] Verify a short payload preserves the existing remainder of its fixed-size record and advances the stream to the next record boundary.
+- [x] Verify an exact-length payload replaces the full record and advances to the next record boundary.
+- [x] Verify an overlong payload returns `ErrBadRecordLength` / VBA error 59 before seeking or mutating the file; the pre-existing stream cursor and all file bytes remain unchanged.
+- [x] Keep the cases in the existing Binary/Random file-I/O module test file; no new test file.
+- [ ] Execute the focused test and full Go 1.23 suite when a runner is available. Latest known Actions runs fail before runner assignment (`runner_id=0`, `steps=[]`); no test pass is claimed.
+- Normative basis: Microsoft VBA Put statement specifies that Random-mode payloads shorter than Len advance on fixed record boundaries, preserve intervening file-buffer contents, and payloads longer than Len cause an error. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement
+- Test commit: `092f00cd232ae6b9ad34ea0ed44df5baf25c4c82`.
