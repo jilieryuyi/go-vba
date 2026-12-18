@@ -3529,3 +3529,55 @@ Open "truncated-random-variant-array-payload.dat" For Random Access Read As #124
 		}
 	}
 }
+
+
+func TestRandomGetInvalidVariantArrayRankPreservesDestinationAndAdvancesRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// Rank zero is not a valid allocated VBA dynamic-array descriptor. Fill
+	// the rest of the fixed record so Get obtains the whole record before
+	// the descriptor decoder rejects it.
+	fs.files["invalid-random-variant-array-rank.dat"] = &memoryVBAStream{data: []byte{
+		0, 0, // invalid rank
+		2, 0, 0, 0, 0, 0, 0, 0, // otherwise plausible dimension metadata
+		3, 0, 0x40, 0xe2, 0x01, 0x00, // Long Variant(123456)
+		11, 0, 0xff, 0xff, // Boolean Variant(True)
+	}}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(0 To 1)
+values(0) = 111
+values(1) = False
+Open "invalid-random-variant-array-rank.dat" For Random Access Read As #124 Len = 20`)
+
+	tokens, lexDiagnostics := lexer.New("Get #124, 1, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random dynamic Variant array Get error = nil, want invalid rank error")
+	}
+
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []runtime.Variant{runtime.Long(111), runtime.Boolean(false)} {
+		got, getErr := values.ArrayAt([]int64{int64(index)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if equal, _ := got.Equal(want); !equal {
+			t.Fatalf("values(%d) after invalid Random array rank = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
+		}
+	}
+	position, seekErr := ctx.openFiles[124].stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 20 {
+		t.Fatalf("Random stream position after descriptor decode failure = %d, want next record boundary 20", position)
+	}
+}
