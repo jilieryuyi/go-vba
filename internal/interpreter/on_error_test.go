@@ -7429,3 +7429,86 @@ func TestErrClearPreservesResumeNextAcrossNestedGoSubs(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Err.Clear must clear the public Err object without consuming the saved
+// GoSub/continuation snapshot needed by Resume <label>.
+func TestErrClearPreservesResumeLabelAcrossNestedGoSubs(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerBefore": runtime.Long(0),
+		"outerAfter": runtime.Long(0),
+		"innerBefore": runtime.Long(0),
+		"innerAfter": runtime.Long(0),
+		"callerAfter": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"recoveryRuns": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub OuterWorker\n" +
+			"callerAfter = callerAfter + 1\n" +
+			"GoTo Done\n" +
+			"OuterWorker:\n" +
+			"outerBefore = outerBefore + 1\n" +
+			"GoSub InnerWorker\n" +
+			"OuterContinue:\n" +
+			"outerAfter = outerAfter + 1\n" +
+			"Return\n" +
+			"InnerWorker:\n" +
+			"innerBefore = innerBefore + 1\n" +
+			"Err.Raise 797, \"Nested.GoSub.ResumeLabel\", \"inner GoSub failure\"\n" +
+			"innerAfter = innerAfter + 1\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"capturedNumber = Err.Number\n" +
+			"Err.Clear\n" +
+			"Resume Recovery\n" +
+			"Recovery:\n" +
+			"recoveryRuns = recoveryRuns + 1\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Err.Clear must preserve nested GoSub Resume label: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"outerBefore": 1,
+		"outerAfter": 1,
+		"innerBefore": 1,
+		"innerAfter": 0,
+		"callerAfter": 1,
+		"handlerRuns": 1,
+		"capturedNumber": 797,
+		"recoveryRuns": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" ||
+		ctx.errState.source != "" {
+		t.Fatalf("Err.Clear/Resume label left public Err fields populated: %+v", ctx.errState)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 ||
+		ctx.resumeState.loopContinuation != nil ||
+		ctx.resumeState.handlerActive {
+		t.Fatalf("nested GoSub Resume label state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
