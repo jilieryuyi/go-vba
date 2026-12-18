@@ -1179,10 +1179,11 @@ type mismatchedSuccessfulSeekVBAStream struct {
 }
 
 func (s mismatchedSuccessfulSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
-	if whence == io.SeekStart {
-		return offset + 1, nil
+	position, err := s.VBAFileStream.Seek(offset, whence)
+	if err == nil && whence == io.SeekStart {
+		return position + 1, nil
 	}
-	return s.VBAFileStream.Seek(offset, whence)
+	return position, err
 }
 
 func TestRandomOperationsRejectMismatchedSuccessfulAbsoluteSeek(t *testing.T) {
