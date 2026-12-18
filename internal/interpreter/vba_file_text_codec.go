@@ -40,3 +40,36 @@ func (VBAASCIIFileTextCodec) Decode(data []byte) (string, error) {
 	}
 	return string(data), nil
 }
+
+
+// SetFileTextCodec selects the host ANSI/code-page mapping used by VBA file
+// statements. Configure it before executing file I/O; nil is rejected so a
+// missing host policy cannot silently fall back to lossy conversion.
+func (c *EvaluationContext) SetFileTextCodec(codec VBAFileTextCodec) error {
+	if c == nil {
+		return fmt.Errorf("VBA file I/O: evaluation context is nil")
+	}
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
+	if codec == nil {
+		return fmt.Errorf("VBA file I/O: text codec is nil")
+	}
+	c.fileTextCodecMu.Lock()
+	c.fileTextCodec = codec
+	c.fileTextCodecMu.Unlock()
+	return nil
+}
+
+func (c *EvaluationContext) currentFileTextCodec() VBAFileTextCodec {
+	if c == nil {
+		return VBAASCIIFileTextCodec{}
+	}
+	c.fileTextCodecMu.RLock()
+	codec := c.fileTextCodec
+	c.fileTextCodecMu.RUnlock()
+	if codec == nil {
+		return VBAASCIIFileTextCodec{}
+	}
+	return codec
+}
