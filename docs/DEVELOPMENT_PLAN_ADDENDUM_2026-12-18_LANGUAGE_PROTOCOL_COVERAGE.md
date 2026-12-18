@@ -483,3 +483,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Reuse `internal/interpreter/get_put_file_test.go`; keep related Get/Put regressions consolidated.
 - [ ] Run focused Binary/Random Get tests and the complete Go suite on a functioning Go 1.23 runner; no test pass is claimed.
 - LP-03/LP-05/LP-06: extends invalid supported-payload atomicity coverage from Binary to Random dynamic Variant arrays. Remaining: malformed Random array descriptors/bounds, all subtype payloads, record-position behavior on failure, and nested UDT/array commit points.
+
+
+## 2026-12-18 implementation increment — Random dynamic Variant array malformed descriptor atomicity
+
+- [x] Add a Random record with a valid dynamic-array rank/bounds header, a valid first Long element, and a complete unsupported second Variant descriptor.
+- [x] Execute statement-level Random `Get` and assert failure preserves every pre-existing destination element.
+- [x] Consolidate the regression in `internal/interpreter/get_put_file_test.go`.
+- [ ] Execute focused tests and the full Go suite on a functioning Go 1.23 runner; the current Actions workflow is failing, and no pass is claimed.
+- LP-03/LP-05/LP-06: adds Random-mode parity for complete malformed element descriptors. Remaining: malformed array rank/bounds/count cases, truncated Random element payloads, file-position semantics after failure, all supported subtype payloads, and nested UDT/array commit-point audit.
