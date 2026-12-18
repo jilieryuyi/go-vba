@@ -1355,3 +1355,50 @@ func TestBinaryPutPartialWriteAtExplicitPositionPreservesPrefixAndCursor(t *test
 		t.Fatalf("cursor after partial positioned Put = %d, %v; want 4", cursor, seekErr)
 	}
 }
+
+
+func TestBinaryAndRandomPutPartialProviderErrorsMapToDiskFull(t *testing.T) {
+	providerErr := errors.New("provider accepted prefix then failed")
+	for _, test := range []struct {
+		name string
+		mode VBAFileMode
+		put func(*EvaluationContext) error
+	}{
+		{
+			name: "Binary",
+			mode: VBAFileBinary,
+			put: func(ctx *EvaluationContext) error {
+				return ctx.PutFileBytes(91, nil, []byte{1, 2, 3})
+			},
+		},
+		{
+			name: "Random",
+			mode: VBAFileRandom,
+			put: func(ctx *EvaluationContext) error {
+				return ctx.PutFileRecord(91, 1, []byte{1, 2, 3})
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := ctx.OpenFileNumber(91, "partial-provider-error-map.dat", test.mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if test.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(91, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[91]
+			file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+			err := test.put(ctx)
+			if !errors.Is(err, providerErr) {
+				t.Fatalf("Put error = %v, want original provider error", err)
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+				t.Fatalf("Put error %v mapped to %#v; want VBA error 61", err, mapped)
+			}
+		})
+	}
+}
