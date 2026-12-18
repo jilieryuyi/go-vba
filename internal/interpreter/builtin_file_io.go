@@ -737,6 +737,11 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	if file == nil {
 		return false, fmt.Errorf("%w: EOF file number %d is not open", ErrBadFileNumber, number)
 	}
+	// MS-VBAL specifies EOF as True for files opened For Output,
+	// independent of the stream's current position.
+	if file.mode == VBAFileOutput {
+		return true, nil
+	}
 	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
 		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
