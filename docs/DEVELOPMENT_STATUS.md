@@ -23013,3 +23013,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `efd816adc874e015d88821c92d342eece9168947`.
 - Validation: no successful CI run or local Go test output is available in this session; do not infer a pass.
 - Scope: these are focused dynamic String array codec cases, not full dynamic-array/Put/Get conformance.
+
+
+## 2026-12-18 — Nested UDT stream declaration revalidation
+
+- Updated `internal/interpreter/vba_udt_layout.go` so embedding a nested UDT stream layout or a nested UDT array-element layout revalidates the child declaration after taking its snapshot. This prevents callers from mutating the exported child field metadata into an invalid declaration and having the parent constructor silently accept it.
+- Added `TestVBAUDTStreamRejectsMutatedNestedDeclaration` to the existing `internal/interpreter/vba_udt_layout_test.go`, covering both direct nested members and dynamic arrays of nested UDT elements. No new test file was created.
+- Commits: implementation `d42004a74892f167e0675d247693f8af41085f18`; regression test `26525f994bdb5a4c976f08aa6f0f2d9d509b1bac`.
+- Validation: the commit has no reported workflow runs or combined status checks yet. Tests have not been executed; no pass is claimed. Run focused UDT stream tests and `go test ./...` on a functioning Go 1.23 runner.
+- Scope: this closes a mutable-metadata validation gap only; it does not establish complete MS-VBAL UDT or language-protocol coverage.
