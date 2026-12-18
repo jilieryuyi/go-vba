@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -1742,6 +1743,8 @@ func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t
 		runtime.Single(1.25),
 		runtime.Currency(987654),
 		runtime.LongLong(1<<40 + 17),
+		runtime.Date(time.Date(2025, 6, 7, 8, 9, 10, 0, time.UTC)),
+		mustVBAFileTestDecimal(t, "123.456"),
 	}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
 	if err != nil {
