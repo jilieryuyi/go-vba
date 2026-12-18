@@ -162,6 +162,12 @@ func randomRecordOffset(record, recordLength int64) (int64, error) {
 	if record < 1 {
 		return 0, fmt.Errorf("record number must be greater than zero")
 	}
+	// Get, Put, and Seek take a Variant (Long) record number. The public
+	// file-pointer position is therefore limited to the positive VBA Long
+	// range even though the backing Go stream uses int64 byte offsets.
+	if record > math.MaxInt32 {
+		return 0, fmt.Errorf("record number %d exceeds the VBA Long maximum %d", record, int64(math.MaxInt32))
+	}
 	if recordLength < 1 {
 		return 0, fmt.Errorf("record length must be positive")
 	}
