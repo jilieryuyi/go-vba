@@ -260,3 +260,51 @@ func TestVBAFileVariantDescriptorBytesMatchMSVBAL(t *testing.T) {
 		}
 	}
 }
+
+
+// TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength exercises
+// consecutive Variant records. Get must consume exactly the current value so
+// the next descriptor is read at the correct file position in both modes.
+func TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength(t *testing.T) {
+	for _, random := range []bool{false, true} {
+		mode := "Binary"
+		destination := runtime.String("   ")
+		if random {
+			mode = "Random"
+			destination = runtime.Empty()
+		}
+		t.Run(mode, func(t *testing.T) {
+			first, err := encodeVBAFileVariant(runtime.String("abc"), random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			second, err := encodeVBAFileVariant(runtime.Long(99), random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stream := append(append([]byte(nil), first...), second...)
+
+			decodedString, consumed, err := decodeVBAFileVariant(destination, stream, random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := decodedString.Text(); got != "abc" {
+				t.Fatalf("first value = %q, want abc", got)
+			}
+			if consumed != len(first) {
+				t.Fatalf("first record consumed %d bytes, want %d", consumed, len(first))
+			}
+
+			decodedLong, nextConsumed, err := decodeVBAFileVariant(runtime.Empty(), stream[consumed:], random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := decodedLong.Int64(); got != 99 {
+				t.Fatalf("second value = %d, want 99", got)
+			}
+			if nextConsumed != len(second) {
+				t.Fatalf("second record consumed %d bytes, want %d", nextConsumed, len(second))
+			}
+		})
+	}
+}
