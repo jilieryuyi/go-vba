@@ -5151,11 +5151,10 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
 		return runtime.Variant{}, ErrBadFileMode
 	}
-	var pendingReadErr error
 	readByte := func() (byte, error) {
-		if pendingReadErr != nil {
-			err := pendingReadErr
-			pendingReadErr = nil
+		if file.inputPendingReadErr != nil {
+			err := file.inputPendingReadErr
+			file.inputPendingReadErr = nil
 			if errors.Is(err, io.EOF) {
 				return 0, io.EOF
 			}
@@ -5167,7 +5166,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			// io.Reader permits returning data and an error together. The
 			// byte belongs to this read; surface its error on the next call
 			// instead of silently discarding a provider failure.
-			pendingReadErr = err
+			file.inputPendingReadErr = err
 			return one[0], nil
 		}
 		if err == nil {
