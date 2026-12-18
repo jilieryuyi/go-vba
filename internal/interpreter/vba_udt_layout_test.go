@@ -1,8 +1,8 @@
 package interpreter
 
 import (
-	"encoding/binary"
 	"bytes"
+	"encoding/binary"
 	"math"
 	"strings"
 	"testing"
