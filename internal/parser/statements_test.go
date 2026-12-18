@@ -297,6 +297,53 @@ func TestParseOpenCloseFileStatements(t *testing.T) {
 	}
 }
 
+// MS-VBAL §5.4.5.1.1 defines file-number as either a marked (#expr)
+// or unmarked expression. Keep both spellings covered in this single
+// parser statement test file.
+func TestParseUnmarkedFileNumbers(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		want   any
+	}{
+		{name: "Open", source: `Open "unmarked.txt" For Input As 1`, want: (*ast.OpenFileStatement)(nil)},
+		{name: "Close", source: `Close 1, 2`, want: (*ast.CloseFileStatement)(nil)},
+		{name: "Get", source: `Get 1, value`, want: (*ast.GetFileStatement)(nil)},
+		{name: "Put", source: `Put 1, value`, want: (*ast.PutFileStatement)(nil)},
+		{name: "Seek", source: `Seek 1, 2`, want: (*ast.SeekFileStatement)(nil)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			statements := parseStatements(t, test.source)
+			if len(statements) != 1 {
+				t.Fatalf("got %d statements, want 1", len(statements))
+			}
+			switch test.want.(type) {
+			case *ast.OpenFileStatement:
+				if _, ok := statements[0].(*ast.OpenFileStatement); !ok {
+					t.Fatalf("statement = %T, want OpenFileStatement", statements[0])
+				}
+			case *ast.CloseFileStatement:
+				if _, ok := statements[0].(*ast.CloseFileStatement); !ok {
+					t.Fatalf("statement = %T, want CloseFileStatement", statements[0])
+				}
+			case *ast.GetFileStatement:
+				if _, ok := statements[0].(*ast.GetFileStatement); !ok {
+					t.Fatalf("statement = %T, want GetFileStatement", statements[0])
+				}
+			case *ast.PutFileStatement:
+				if _, ok := statements[0].(*ast.PutFileStatement); !ok {
+					t.Fatalf("statement = %T, want PutFileStatement", statements[0])
+				}
+			case *ast.SeekFileStatement:
+				if _, ok := statements[0].(*ast.SeekFileStatement); !ok {
+					t.Fatalf("statement = %T, want SeekFileStatement", statements[0])
+				}
+			}
+		})
+	}
+}
+
 func TestParseOpenFileLockModes(t *testing.T) {
 	tests := []struct {
 		source string
@@ -338,14 +385,13 @@ func TestOpenFileParserRejectsIncompleteClauses(t *testing.T) {
 	for _, source := range []string{
 		"Open \"x\" Input As #1",
 		"Open \"x\" For Unknown As #1",
-		"Open \"x\" For Input As 1",
-		"Open \"x\" For Input As #",
 		"Open \"x\" For Random As #1 Len",
 		"Open \"x\" For Random As #1 Len =",
+		"Open \"x\" For Input As",
 		"Open \"x\" For Binary Lock As #1",
 		"Open \"x\" For Binary Lock Execute As #1",
-		"Close 1",
 		"Close #1,",
+		"Close ,",
 	} {
 		t.Run(source, func(t *testing.T) {
 			tokens, lexDiagnostics := lexer.New(source).Scan()
