@@ -1530,3 +1530,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `12cdc6e99ded307b2a7d19176ceb7c4f9dc24258`; progress commit: `d7a3a6d4494fbd6ec750475fc2f77ca2465d97e7`.
 - Push Actions run #24819 (`50292816785`): Go 1.23 test job remained queued at inspection; Windows native Automation job failed with `steps: null` and no log URL. There is no executable test output, so neither pass nor source-level test failure is established.
 - CI remains non-blocking. Focused and full-suite execution remain pending a functioning runner.
+
+
+## 2026-12-18 implementation increment — multidimensional nested UDT array field
+
+- [x] Add Binary/Random Get regression for a parent UDT containing a two-dimensional fixed array of nested UDT elements, in the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Cover non-zero/negative lower bounds `[-1 To 0, 2 To 2]`, valid earlier element, malformed fixed-String byte in the later element, and a valid trailing parent scalar.
+- [x] Assert both nested elements' fields, both array bounds, and the parent trailing field remain unchanged after the failed Get; assert the complete 16-byte payload is consumed.
+- [x] No production code changes and no new test files.
+- [ ] Focused and full Go test execution pending a functioning Actions runner; do not infer test success from queued CI.
+- LP-03/LP-06: adds multidimensional UDT-contained nested-array failure-atomicity coverage for Binary and Random. Higher-dimensional combinations, other malformed field kinds, normative clause traceability, and 100% language-protocol coverage remain open.
