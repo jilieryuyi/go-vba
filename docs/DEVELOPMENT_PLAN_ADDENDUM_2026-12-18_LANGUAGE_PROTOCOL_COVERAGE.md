@@ -375,3 +375,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Verify at the statement/serialization layer that failed Get does not commit partial decoded values to scalar, array, Variant, or UDT destinations; this remains a separate higher-level coverage item.
 - [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
 - LP-03/LP-05/LP-06: expands truncated-input behavior coverage for both file modes.
+
+## Validation log — Binary/Random Get partial EOF
+
+- Test commit: `81e89281b467c712b6eef07da4e4b9167ef2d870`.
+- Push workflow #24514 (run ID `50272895039`) completed with Windows native Automation and Go 1.23 test jobs failed; both report `steps: null` and no log URLs. This provides no compiler or test assertion output. The new regression is execution-unverified; CI remains non-blocking.
