@@ -971,3 +971,25 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the declared destination array intact and verify original bounds, values, UDT identities, and record-boundary advancement on failure.
 - [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
 - LP-03/LP-05/LP-06: adds public-path coverage for descriptor-derived element-count overflow. Binary dynamic UDT semantics and normative clause mapping remain open.
+
+
+## 2026-12-18 implementation increment — public multidimensional dynamic UDT Random round trip
+
+- [x] Exercise a two-dimensional dynamic UDT array through public Random `Put` and `Get` statements.
+- [x] Assert the serialized rank/count/lower-bound descriptor bytes, including non-zero and negative lower bounds.
+- [x] Verify reconstructed bounds, all four element values, and each element's UDT declaration identity.
+- [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05/LP-06: extends public protocol-path coverage from one-dimensional to multidimensional dynamic UDT arrays.
+
+## Binary versus Random dynamic UDT array audit
+
+- [x] Confirm existing public-path coverage for fixed-layout UDT arrays in both Binary and Random modes.
+- [x] Confirm the specialized dynamic UDT rank/bounds descriptor encoder/decoder is documented and exercised as a Random-record representation.
+- [ ] Determine and document normative Binary-mode dynamic UDT array behavior before adding or asserting Binary dynamic-array support; do not assume the Random descriptor is valid in Binary mode.
+- [ ] Map these behaviors to authoritative VBA/VBA file-I/O protocol clauses; implementation tests alone do not establish normative 100% coverage.
+
+## Validation log — multidimensional dynamic UDT descriptor overflow
+
+- Test commit: `dd56393b2b3f742b07f43acfe5b6795807f13102`; Workflow #24662 (run ID `50282050070`) completed with both Go 1.23 jobs failed. GitHub returned no job steps or logs; failure cause is unknown.
+- The follow-up multidimensional round-trip test commits are `af72e08c3b7878a15e2ab399f2979903ddc91a2c` and `0ba43fc31afd39619b5121b225e983907586d4fe`. No push workflow was returned for the latest test commit; validation remains unverified.
+- CI failures remain non-blocking; no passing test run is claimed.
