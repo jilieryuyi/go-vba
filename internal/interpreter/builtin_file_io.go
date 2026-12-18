@@ -532,6 +532,14 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	line := make([]byte, 0, 128)
 	var one [1]byte
 	emptyReads := 0
+	codec := c.currentFileTextCodec()
+	decodeLine := func() (string, error) {
+		decoded, err := codec.Decode(line)
+		if err != nil {
+			return "", fmt.Errorf("Line Input %d: decode text: %w", number, err)
+		}
+		return decoded, nil
+	}
 	for {
 		n, err := file.stream.Read(one[:])
 		if n == 1 {
@@ -539,14 +547,18 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 				if one[0] != '\n' && one[0] != '\r' {
 					line = append(line, one[0])
 				}
-				return string(line), fmt.Errorf("Line Input %d: %w", number, err)
+				decoded, decodeErr := decodeLine()
+				if decodeErr != nil {
+					return "", decodeErr
+				}
+				return decoded, fmt.Errorf("Line Input %d: %w", number, err)
 			}
 			switch one[0] {
 			case '\n':
-				return string(line), nil
+				return decodeLine()
 			case '\r':
 				if errors.Is(err, io.EOF) {
-					return string(line), nil
+					return decodeLine()
 				}
 				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
 				if seekErr != nil {
