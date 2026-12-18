@@ -403,3 +403,12 @@
 - [x] Restored mixed-subtype and all-13-scalar-subtype integration coverage in the existing UDT layout test file.
 - [ ] CI/local execution remains pending; Actions failures have not provided runner-assigned test steps, so no test pass is claimed.
 - Protocol references: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69 and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+
+## 2026-12-18 — Random Put/Get for resizable Variant arrays
+
+- [x] Removed the explicit rejection of dynamic arrays whose declared element type is Variant. MS-VBAL §2.2 defines resizable arrays of Variant, and §5.4.5.11 defines the dynamic-array descriptor and per-Variant type descriptors.
+- [x] Routed Random-mode Put through the existing dynamic-array codec, which writes rank/bounds metadata and independently encodes each Variant element.
+- [x] Added an end-to-end source test in the existing `internal/interpreter/get_put_file_test.go`, covering heterogeneous Long/String/Boolean elements, negative lower bound, exact wire bytes, Erase/Get reconstruction, and record length.
+- [ ] GitHub Actions validation pending; no test pass is claimed until a runner executes the job.
+- Protocol references: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69 and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
