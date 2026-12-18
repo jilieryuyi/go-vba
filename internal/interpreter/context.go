@@ -5247,7 +5247,76 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			return runtime.Empty(), nil
 		}
 	}
-	if first != '#' && (targetKind == runtime.ByteKind || targetKind == runtime.IntegerKind || targetKind == runtime.LongKind || targetKind == runtime.LongLongKind || targetKind == runtime.LongPtrKind || targetKind == runtime.SingleKind || targetKind == runtime.DoubleKind || targetKind == runtime.CurrencyKind || targetKind == runtime.DecimalKind) {
+	if targetKind == runtime.DateKind {
+		if first != '#' {
+			return runtime.Variant{}, fmt.Errorf("Input #: Date field must begin with #: %w", runtime.ErrOverflow)
+		}
+		var dateField strings.Builder
+		dateField.WriteByte(first)
+		closed := false
+		for {
+			ch, err := readByte()
+			if errors.Is(err, io.EOF) {
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated Date field", ErrInputPastEnd)
+			}
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			dateField.WriteByte(ch)
+			if ch == '#' {
+				closed = true
+				break
+			}
+		}
+		if !closed {
+			return runtime.Variant{}, fmt.Errorf("Input #: invalid Date field: %w", runtime.ErrOverflow)
+		}
+		// Consume only the field separator; leave the next field's first
+		// non-whitespace byte untouched for the next Input variable.
+		for {
+			ch, err := readByte()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if ch == ' ' || ch == '\t' {
+				continue
+			}
+			if ch == ',' {
+				file.inputPendingEmpty = true
+			} else if ch == '\r' {
+				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+				if seekErr != nil {
+					return runtime.Variant{}, seekErr
+				}
+				following, followingErr := readByte()
+				if followingErr == nil && following != '\n' {
+					if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+						return runtime.Variant{}, seekErr
+					}
+				}
+				if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+					return runtime.Variant{}, followingErr
+				}
+			} else if ch != '\n' {
+				if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
+					return runtime.Variant{}, seekErr
+				}
+			}
+			break
+		}
+		fields, err := decodeWriteRecord(dateField.String())
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if len(fields) != 1 {
+			return runtime.Variant{}, fmt.Errorf("Input #: malformed Date field %q", dateField.String())
+		}
+		return fields[0], nil
+	}
+	if first != '#' && ((targetKind == runtime.ByteKind || targetKind == runtime.IntegerKind || targetKind == runtime.LongKind || targetKind == runtime.LongLongKind || targetKind == runtime.LongPtrKind || targetKind == runtime.SingleKind || targetKind == runtime.DoubleKind || targetKind == runtime.CurrencyKind || targetKind == runtime.DecimalKind) || (targetKind == runtime.BooleanKind && ((first >= '0' && first <= '9') || first == '+' || first == '-' || first == '.'))) {
 		// Numeric Input # fields consume only the VBA numeric character set.
 		var numeric strings.Builder
 		numeric.WriteByte(first)
