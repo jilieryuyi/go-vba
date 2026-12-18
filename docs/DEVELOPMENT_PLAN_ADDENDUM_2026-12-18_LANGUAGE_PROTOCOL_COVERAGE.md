@@ -1731,3 +1731,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - This increment adds negative-path tests only; it does not alter the String wire representation or claim successful test execution.
 
 - Test-vector precision correction: the maximum ordinary String descriptor is 65526 (0xFFF6); the truncation case now uses bytes F6 FF. Commit: 1d46b39f8da9a58869a594cd82c5d32c46c07e6a.
+
+
+## 2026-12-18 implementation increment — dynamic String array host-codec failures
+
+- [x] Verify an unmappable character in a dynamic ANSI String-array element is rejected during encoding.
+- [x] Corrupt a valid encoded dynamic String-array element with an invalid ANSI byte and verify Random/Binary decoding propagates the codec error.
+- [x] Assert failure atomicity for both modes (zero consumed bytes and nil field map); retain a following Long field to guard against partial-record acceptance.
+- [x] Keep the cases in the consolidated UDT layout test file.
+- [ ] Execute focused UDT tests and full Go suite on an allocated runner.
+- LP-02/LP-04/LP-06: host-codec error propagation now has explicit dynamic String-array coverage. Remaining: valid encoded-length/code-point boundary matrices, code-page-specific round trips across dynamic/fixed declarations, nested composition with malformed later members, and clause-by-clause MS-VBAL mapping. 100% protocol coverage remains unclaimed.
+
+### Validation log — dynamic String host-codec failures
+
+- Test commit: 72ec6c36ce6774b1224a47ec047f6617e71fb34b.
+- This is a test-only increment; no test pass is claimed without runner execution.
