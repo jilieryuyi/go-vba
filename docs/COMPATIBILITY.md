@@ -165,7 +165,7 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 - `Write #fileNumber, expression[, expression ...]`：写出一条 CRLF 记录。字符串双引号转义，Boolean 使用 `#TRUE#` / `#FALSE#`，Null 使用 `#NULL#`，Empty 使用空字段，日期使用 `#...#` 包裹，数值采用当前 CStr 转换。
 - `Input #fileNumber, target[, target ...]`：按当前文件指针逐字段读取，跳过字段前空白，支持跨物理行读取、带逗号的引号字符串、未加引号的字符串和尾部空字段；读取后按目标变量声明类型执行 Let 转换，Variant 目标保留序列化子类型，并拒绝 Object/特定类/UDT 目标。
 
-Input # 已按文件指针逐字段读取，可跨物理行，但完整的目标声明类型驱动解析、EOF 错误边界及类型转换规则仍需补齐；Write # 尚不支持对象、数组、Nothing、Missing 的序列化，数值格式尚未完全保证区域设置无关及精度保持，额外字段错误语义仍需核对。此处仍是结构化读写子集，不能视为完整 Microsoft VBA 文件 I/O 兼容。
+Input # 已按文件指针逐字段读取，并对声明类型执行基础 Let 转换；String 目标保留原始字段文本，Boolean 数字输入触发 Overflow、非 #TRUE# 文本赋 False，Date 目标要求 # 分隔。但当前字段扫描仍以通用分隔符为主，尚未完整实现 MS-VBAL 按目标类型决定字符消费边界、引号字段对非 String/Variant 目标的默认值规则及全部 EOF 边界。Write # 尚不支持对象、数组、Nothing、Missing 的序列化，数值格式尚未完全保证区域设置无关及精度保持，额外字段错误语义仍需核对。此处仍是结构化读写子集，不能视为完整 Microsoft VBA 文件 I/O 兼容。
 
 ### Binary / Random 文件访问原语（2026-12-01）
 
