@@ -2029,3 +2029,68 @@ func TestErrLastDllErrorResetByOnErrorAndResume(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+func TestErrClearResetsPublicPropertiesButPreservesLastRaisedError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"numberAfterClear": runtime.Long(int32(-1)),
+		"descriptionAfterClear": runtime.String("not cleared"),
+		"sourceAfterClear": runtime.String("not cleared"),
+		"helpFileAfterClear": runtime.String("not cleared"),
+		"helpContextAfterClear": runtime.Long(int32(-1)),
+		"lastRaisedDescription": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"Err.Raise 780, \"Err.Clear.Test\", \"failure before clear\", \"clear-help.chm\", 7800\n" +
+			"Err.Clear\n" +
+			"numberAfterClear = Err.Number\n" +
+			"descriptionAfterClear = Err.Description\n" +
+			"sourceAfterClear = Err.Source\n" +
+			"helpFileAfterClear = Err.HelpFile\n" +
+			"helpContextAfterClear = Err.HelpContext\n" +
+			"lastRaisedDescription = Error()",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Err.Clear lifecycle: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"numberAfterClear": 0,
+		"helpContextAfterClear": 0,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name := range map[string]bool{
+		"descriptionAfterClear": true,
+		"sourceAfterClear": true,
+		"helpFileAfterClear": true,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != "" {
+			t.Errorf("%s = %q, %v; want empty string", name, got, valueErr)
+		}
+	}
+	lastRaised, err := ctx.Variables.Get("lastRaisedDescription")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := lastRaised.Text(); valueErr != nil || got != "failure before clear" {
+		t.Fatalf("Error() after Err.Clear = %q, %v; want preserved last raised description", got, valueErr)
+	}
+	if ctx.errState.lastRaisedNumber != 780 || ctx.errState.lastRaisedDescription != "failure before clear" {
+		t.Fatalf("last raised record changed after Err.Clear: %+v", ctx.errState)
+	}
+}
