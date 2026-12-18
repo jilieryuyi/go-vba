@@ -3,8 +3,8 @@ package interpreter
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,6 +146,28 @@ func TestPrintSpcInsertsRequestedSpaces(t *testing.T) {
 	want := strings.Repeat(" ", 5) + "X\r\n"
 	if got := string(fs.files["spc.txt"].data); got != want {
 		t.Fatalf("Spc(5) output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintTabAndSpcStillApplyFollowingCommaSeparator(t *testing.T) {
+	for _, item := range []struct {
+		name string
+		clause string
+	}{
+		{name: "Tab", clause: "Tab(2)"},
+		{name: "Spc", clause: "Spc(1)"},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "print-control-comma-" + strings.ToLower(item.name) + ".txt"
+			fs.files[path] = &memoryVBAStream{}
+			source := fmt.Sprintf("Open %q For Output As #1\nPrint #1, %s, \"X\"\nClose #1", path, item.clause)
+			executeFileSource(t, ctx, source)
+			want := strings.Repeat(" ", 14) + "X\r\n"
+			if got := string(fs.files[path].data); got != want {
+				t.Fatalf("%s followed by comma = %q, want %q", item.name, got, want)
+			}
+		})
 	}
 }
 
