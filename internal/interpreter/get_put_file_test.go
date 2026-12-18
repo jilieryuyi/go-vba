@@ -5312,6 +5312,35 @@ func TestFileRecordNumberUsesLongLetCoercion(t *testing.T) {
 		}
 	})
 
+	t.Run("Binary Put rounds midpoint to even Long byte position", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-put-position-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{}
+		if err := ctx.Variables.Declare("value", runtime.Long(42), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Binary As #138\nPut #138, 2.5, value")
+		want := []byte{0, 42, 0, 0, 0}
+		if got := fs.files[path].data; !bytes.Equal(got, want) {
+			t.Fatalf("Put #138, 2.5 wrote %v, want byte position 2 data %v", got, want)
+		}
+	})
+
+	t.Run("Binary Get rounds midpoint to even Long byte position", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-get-position-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{0, 42, 0, 0, 0}}
+		if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Binary As #139\nGet #139, 2.5, value")
+		got, err := ctx.Variables.Get("value")
+		if err != nil { t.Fatal(err) }
+		if number, _ := got.Int64(); number != 42 {
+			t.Fatalf("Get #139, 2.5 = %v, want Long 42 from byte position 2", got)
+		}
+	})
+
 	t.Run("Random Get rounds midpoint to even Long", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		path := "random-get-record-long-coercion.dat"
