@@ -2416,3 +2416,51 @@ func TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAUDTStreamLayoutSnapshotsNestedDeclarations(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("SnapshotChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.TypeIdentity = "project:SnapshotChild"
+	parent, err := NewVBAUDTStreamLayout("SnapshotParent", []VBAUDTStreamField{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Layout fields are exported for declaration construction. Mutating the
+	// source declaration after embedding must not mutate the parent's snapshot.
+	child.Fields[0].Name = "Changed"
+	child.Fields[0].Kind = runtime.StringKind
+	child.TypeIdentity = "project:ChangedChild"
+
+	value := runtime.UserDefinedValueWithIdentity("SnapshotChild", "project:SnapshotChild",
+		map[string]runtime.Variant{"Value": runtime.Long(123456)})
+	encoded, err := parent.EncodeRandom(map[string]runtime.Variant{"Child": value})
+	if err != nil {
+		t.Fatalf("parent layout changed after source declaration mutation: %v", err)
+	}
+	decoded, consumed, err := parent.DecodeRandom(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	got, err := decoded["Child"].Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, err := got.Int64(); err != nil || number != 123456 {
+		t.Fatalf("decoded nested Value = %d, err=%v; want 123456", number, err)
+	}
+	identity, err := decoded["Child"].UserDefinedTypeIdentity()
+	if err != nil || identity != "project:SnapshotChild" {
+		t.Fatalf("nested declaration identity = %q, err=%v", identity, err)
+	}
+}
