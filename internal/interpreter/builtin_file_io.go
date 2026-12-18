@@ -105,6 +105,19 @@ type vbaOpenFile struct {
 	locked    map[vbaFileRange]struct{}
 }
 
+// vbaStreamSize returns the provider's logical length and rejects negative
+// sizes, which cannot describe a valid file stream.
+func vbaStreamSize(stream VBAFileStream) (int64, error) {
+	size, err := stream.Size()
+	if err != nil {
+		return 0, err
+	}
+	if size < 0 {
+		return 0, fmt.Errorf("invalid file size %d", size)
+	}
+	return size, nil
+}
+
 // FreeFileNumber returns the lowest unused VBA file number. rangeNumber 0
 // searches 1..255; rangeNumber 1 searches 256..511.
 func (c *EvaluationContext) FreeFileNumber(rangeNumber int) (int, error) {
@@ -192,9 +205,23 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 		return fmt.Errorf("Open %q: provider returned a nil stream", path)
 	}
 	if mode == VBAFileAppend {
-		if _, err := stream.Seek(0, io.SeekEnd); err != nil {
+		position, seekErr := stream.Seek(0, io.SeekEnd)
+		if seekErr != nil {
 			_ = stream.Close()
-			return fmt.Errorf("Open %q: seek append position: %w", path, err)
+			return fmt.Errorf("Open %q: seek append position: %w", path, seekErr)
+		}
+		if position < 0 {
+			_ = stream.Close()
+			return fmt.Errorf("Open %q: invalid append position %d", path, position)
+		}
+		size, sizeErr := vbaStreamSize(stream)
+		if sizeErr != nil {
+			_ = stream.Close()
+			return fmt.Errorf("Open %q: get append size: %w", path, sizeErr)
+		}
+		if position != size {
+			_ = stream.Close()
+			return fmt.Errorf("Open %q: append seek position %d does not match file size %d", path, position, size)
 		}
 	}
 	recordLen := int64(0)
@@ -651,7 +678,7 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
 	}
-	size, err := file.stream.Size()
+	size, err := vbaStreamSize(file.stream)
 	if err != nil {
 		return false, fmt.Errorf("EOF %d: get size: %w", number, err)
 	}
@@ -668,7 +695,7 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 	if err != nil {
 		return 0, fmt.Errorf("LOF %d: get size: %w", number, err)
 	}
-	if size < 0 || size > math.MaxInt32 {
+	if size > math.MaxInt32 {
 		return 0, fmt.Errorf("LOF: file length exceeds VBA Long range")
 	}
 	return int32(size), nil
