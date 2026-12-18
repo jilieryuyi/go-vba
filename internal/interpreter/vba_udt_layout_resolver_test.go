@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/token"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -214,6 +216,37 @@ func TestBuildVBAUDTLayoutSupportsFixedStringArrays(t *testing.T) {
 	}
 	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
 		t.Fatalf("register resolved fixed String array layout: %v", err)
+	}
+}
+
+func TestBuildVBAUDTLayoutResolvesParsedFixedStringArrayDeclaration(t *testing.T) {
+	tokens, lexDiagnostics := lexer.New("Type Record\n Labels(-1 To 1, 2 To 3) As String * 4\nEnd Type\n").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("ParsedStrings", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTLayout("ParsedStrings", "Record", VBAUDTLayoutProfile{
+		StructAlignment: 1,
+		FixedStringEncoding: "ASCII",
+		FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := layout.Fields[0]
+	if field.Kind != runtime.ArrayKind || field.ElementKind != runtime.StringKind ||
+		field.ElementSize != 4 || field.Size != 24 ||
+		len(field.ArrayBounds) != 2 ||
+		field.ArrayBounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) ||
+		field.ArrayBounds[1] != (runtime.ArrayBound{Lower: 2, Upper: 3}) {
+		t.Fatalf("parsed fixed String array layout = %#v", field)
 	}
 }
 
