@@ -42,3 +42,14 @@
 - [ ] CI runners remain unavailable; tests have not been reported as executed.
 - Protocol references: MS-VBAL Put <https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca>, VBA Put <https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement>, UDT declarations <https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/a5fe374b-eddf-4808-9e73-477914940dba>.
 - Test commit: `3fe9ce8d6c84498984db93483d92294e0298b54b`.
+
+
+## 2026-12-18 — initial UDT Random stream codec
+
+- [x] Introduced a separate declaration-order stream layout; existing explicit-offset layout/API is untouched.
+- [x] Initial Random subset supports scalar fields, variable-length String, Variant, and nested UDT members, with no inserted padding.
+- [x] Decoder returns exact consumed bytes and preserves nested UDT declaration identity.
+- [x] Added round-trip/wire-format and rejection tests to the existing UDT layout test file.
+- [ ] Not yet implemented: UDT dynamic/fixed arrays in stream mode, Binary-mode codec, extended-length strings, and complete field/type coverage. Do not treat this subset as 100% protocol coverage.
+- [ ] CI runner availability and local formatting/test execution remain to be confirmed.
+- Implementation commits: `4e6fed8f9bd52fe240a763d1b1c32a5d0e774392`, `548192a68ec0fad99bab767b2cf0a864cfeab3ec`.
