@@ -1919,6 +1919,18 @@ func (fsys *appendValidationFileSystem) OpenFile(path string, mode VBAFileMode, 
 	return stream, nil
 }
 
+func (fsys *appendValidationFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fsys.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fsys.lockModes == nil {
+		fsys.lockModes = make(map[string]VBAFileLock)
+	}
+	fsys.lockModes[path] = lock
+	return stream, nil
+}
+
 func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
 	t.Run("mismatched SeekEnd position", func(t *testing.T) {
 		ctx, base := newFileIOContext()
