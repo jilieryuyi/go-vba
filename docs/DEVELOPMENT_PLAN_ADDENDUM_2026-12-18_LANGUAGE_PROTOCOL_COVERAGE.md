@@ -234,3 +234,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add Binary and Random Get regressions to the existing `binary_file_io_test.go`; no new test files.
 - [ ] Execute focused Binary/Random Get tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-03/LP-05: closes the malformed-provider read-count gap across both Get modes; it does not claim full VBA type serialization or all file protocol semantics complete.
+
+## 2026-12-18 implementation increment — absolute seek result validation
+
+- [x] Add a shared absolute-seek guard that checks the provider's returned position against the requested `io.SeekStart` offset.
+- [x] Apply the guard to Binary Get/Put, Random-record Get/Put/record advancement, sequential explicit Seek, and Line Input CR look-ahead rewind.
+- [x] Add regressions for mismatched-successful seeks in Binary Get/Put and Random Get/Put in the existing `binary_file_io_test.go`.
+- [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-05: prevents a provider that returns nil error but reports the wrong absolute position from silently redirecting VBA file operations. Relative/current-position query semantics and the complete Seek/Loc/EOF contract remain under audit.
