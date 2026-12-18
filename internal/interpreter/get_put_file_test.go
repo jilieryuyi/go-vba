@@ -2256,3 +2256,61 @@ Get #26,, values`
 		})
 	}
 }
+
+
+func TestBinaryGetPutMultidimensionalDynamicVariantArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["binary-multidimensional-variant-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 0, 2 To 3)
+values(-1, 2) = 123
+values(-1, 3) = True
+values(0, 2) = "xy"
+values(0, 3) = 456
+Open "binary-multidimensional-variant-array.dat" For Binary Access Write As #27
+Put #27,, values
+Close #27`)
+	executeFileSource(t, ctx, `values(-1, 2) = 0
+values(-1, 3) = False
+values(0, 2) = "zz"
+values(0, 3) = 0
+Open "binary-multidimensional-variant-array.dat" For Binary Access Read As #27
+Get #27,, values
+Close #27`)
+
+	array, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	if len(bounds) != len(wantBounds) {
+		t.Fatalf("Binary Variant array rank = %d, want %d", len(bounds), len(wantBounds))
+	}
+	for i := range bounds {
+		if bounds[i] != wantBounds[i] {
+			t.Fatalf("Binary Variant array bounds = %#v, want %#v", bounds, wantBounds)
+		}
+	}
+	checks := []struct {
+		indices []int64
+		want runtime.Variant
+	}{
+		{[]int64{-1, 2}, runtime.Long(123)},
+		{[]int64{-1, 3}, runtime.Boolean(true)},
+		{[]int64{0, 2}, runtime.String("xy")},
+		{[]int64{0, 3}, runtime.Long(456)},
+	}
+	for _, check := range checks {
+		got, err := array.ArrayAt(check.indices)
+		if err != nil {
+			t.Fatalf("read values%v: %v", check.indices, err)
+		}
+		if equal, _ := got.Equal(check.want); !equal {
+			t.Errorf("values%v = %v (%s), want %v (%s)", check.indices, got, got.Kind(), check.want, check.want.Kind())
+		}
+	}
+}
