@@ -670,6 +670,8 @@ type VBAUDTStreamField struct {
 	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
 	ElementSize int
+	FixedStringSize int // byte width for a fixed-length String member; zero means variable-length String
+	Encoding string // currently "ASCII" for fixed-length String members
 	ElementNested *VBAUDTStreamLayout
 	Nested     *VBAUDTStreamLayout
 	EnumName   string
@@ -752,9 +754,25 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
 			field.Nested = &child
 		} else if field.Kind == runtime.StringKind {
-			if field.DynamicArray || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String has incompatible array metadata", name, field.Name) }
-			if field.EnumName != "" || field.EnumID != "" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String cannot carry Enum metadata", name, field.Name) }
+			if field.DynamicArray || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.ElementNested != nil {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String has incompatible array metadata", name, field.Name)
+			}
+			if field.EnumName != "" || field.EnumID != "" {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String cannot carry Enum metadata", name, field.Name)
+			}
+			if field.FixedStringSize < 0 || field.FixedStringSize > maxVBAUDTFixedStringLength {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed String width must be in the range 0..%d", name, field.Name, maxVBAUDTFixedStringLength)
+			}
+			if field.FixedStringSize == 0 && field.Encoding != "" {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Encoding requires a fixed-length String", name, field.Name)
+			}
+			if field.FixedStringSize > 0 && field.Encoding != "ASCII" {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed-length String requires Encoding \"ASCII\"", name, field.Name)
+			}
 		} else {
+			if field.FixedStringSize != 0 || field.Encoding != "" {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed String metadata requires StringKind", name, field.Name)
+			}
 			if field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: ElementNested requires a fixed UDT array", name, field.Name) }
 			if (field.EnumName == "") != (field.EnumID == "") || (field.EnumName != "" && field.Kind != runtime.LongKind) {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Enum metadata requires Long storage and name plus identity", name, field.Name)
@@ -837,7 +855,13 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 		} else if value.Kind() != field.Kind {
 			err = fmt.Errorf("got %s, want %s", value.Kind(), field.Kind)
 		} else if field.Kind == runtime.StringKind {
-			part, err = encodeVBAFileString(value, true)
+			if field.FixedStringSize > 0 {
+				var textValue string
+				textValue, err = value.Text()
+				if err == nil { part, err = encodeVBAUDTFixedString(textValue, field.FixedStringSize) }
+			} else {
+				part, err = encodeVBAFileString(value, true)
+			}
 		} else {
 			if field.EnumID != "" { err = validateVBAUDTEnumValue(value, field.EnumName, field.EnumID) }
 			if err == nil { part, err = encodeVBAFileValue(value) }
@@ -879,7 +903,14 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 			defaultValue, err = vbaUDTStreamArrayDefault(field.ElementKind)
 			if err == nil { value, consumed, err = decodeVBAFileDynamicArrayWithConsumed(defaultValue, remaining) }
 		} else if field.Kind == runtime.StringKind {
-			if len(remaining) < 2 { err = fmt.Errorf("short String length descriptor") } else {
+			if field.FixedStringSize > 0 {
+				if len(remaining) < field.FixedStringSize {
+					err = fmt.Errorf("short fixed String payload: got %d bytes, need %d", len(remaining), field.FixedStringSize)
+				} else {
+					value, err = decodeVBAUDTFixedString(remaining[:field.FixedStringSize])
+					if err == nil { consumed = field.FixedStringSize }
+				}
+			} else if len(remaining) < 2 { err = fmt.Errorf("short String length descriptor") } else {
 				length := int(binary.LittleEndian.Uint16(remaining[:2]))
 				if length == 0xffff { err = fmt.Errorf("extended-length String is not supported") } else if length > maxVBAFileStringLength { err = fmt.Errorf("String length %d exceeds supported maximum %d", length, maxVBAFileStringLength) } else if len(remaining) < 2+length { err = fmt.Errorf("short String payload: got %d bytes, need %d", len(remaining)-2, length) } else {
 					value = runtime.String(string(remaining[2:2+length]))
