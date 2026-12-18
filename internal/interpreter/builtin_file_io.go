@@ -691,7 +691,7 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 	if file == nil {
 		return 0, fmt.Errorf("%w: LOF file number %d is not open", ErrBadFileNumber, number)
 	}
-	size, err := file.stream.Size()
+	size, err := vbaStreamSize(file.stream)
 	if err != nil {
 		return 0, fmt.Errorf("LOF %d: get size: %w", number, err)
 	}
