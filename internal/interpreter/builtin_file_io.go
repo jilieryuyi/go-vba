@@ -138,6 +138,7 @@ type vbaOpenFile struct {
 	lineColumn int
 	inputPendingEmpty bool
 	inputPendingReadErr error
+	lastGetIncomplete bool
 	stream    VBAFileStream
 	locked    map[vbaFileRange]struct{}
 }
@@ -741,6 +742,11 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	// independent of the stream's current position.
 	if file.mode == VBAFileOutput {
 		return true, nil
+	}
+	// Random and Binary EOF is driven by the most recent Get attempt:
+	// positioning beyond the current length alone does not establish EOF.
+	if file.mode == VBAFileRandom || file.mode == VBAFileBinary {
+		return file.lastGetIncomplete, nil
 	}
 	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
