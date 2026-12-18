@@ -2296,3 +2296,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Add Random and Binary regressions to the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
 - [ ] Run focused file-I/O tests and the full Go suite on a functioning runner.
 - Normative reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/eof-function.
+
+
+## 2026-12-18 — Loc mode-specific units
+- [x] Audit the published VBA Loc contract: Random reports the current record number; sequential modes report the byte position divided by 128; Binary reports the byte position.
+- [x] Correct Input, Output, and Append Loc results to use 128-byte units.
+- [x] Preserve Random record-index and Binary byte-position behavior.
+- [x] Add focused mode regressions (Input, Append, Output, Binary) in the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Update existing sequential Loc expectations in the same module's tests and built-in expression tests.
+- [ ] Verify exact Random Loc behavior after Seek/Get/Put, including partial Get and record-boundary transitions.
+- [ ] Run focused file-I/O tests and full Go suite on a functioning runner.
+- Normative reference: Microsoft VBA Loc function remarks: https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/loc-function.
+- Protocol baseline reminder: published MS-VBAL revision 3.0 (2026-08-18 Major) remains the required complete audit target: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74.
