@@ -929,8 +929,8 @@ func TestRandomDynamicStringArrayMaximumLengthElementKeepsFollowingElementAligne
 	}
 	descriptorSize := 2 + 8
 	firstLengthOffset := descriptorSize
-	if got := binary.LittleEndian.Uint16(encoded[firstLengthOffset : firstLengthOffset+2]); got != 0xfffe {
-		t.Fatalf("first element length = 0x%04x, want 0xfffe", got)
+	if got := binary.LittleEndian.Uint16(encoded[firstLengthOffset : firstLengthOffset+2]); got != uint16(maxVBAFileStringLength) {
+		t.Fatalf("first element length = 0x%04x, want 0x%04x", got, maxVBAFileStringLength)
 	}
 	secondLengthOffset := firstLengthOffset + 2 + maxVBAFileStringLength
 	if got := binary.LittleEndian.Uint16(encoded[secondLengthOffset : secondLengthOffset+2]); got != 4 {
