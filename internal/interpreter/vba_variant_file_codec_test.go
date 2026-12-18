@@ -437,6 +437,10 @@ func TestVBAFileVariantFixedWidthPayloadTruncation(t *testing.T) {
 				_, consumed, err := decodeVBAFileVariant(runtime.Empty(), data, false)
 				if err == nil {
 					t.Errorf("payload length %d accepted (consumed %d), want truncation error", payloadLength, consumed)
+					continue
+				}
+				if consumed != 0 {
+					t.Errorf("truncated payload length %d consumed %d bytes, want 0", payloadLength, consumed)
 				}
 			}
 		})
@@ -448,6 +452,38 @@ func TestVBAFileVariantFixedWidthPayloadTruncation(t *testing.T) {
 // Random String length descriptor at empty, maximum, over-limit, sentinel,
 // and truncated-payload boundaries. The trailing marker must remain outside
 // the consumed record even when the input buffer contains subsequent data.
+// Empty and Null carry only their two-byte subtype descriptor. They must
+// leave the following record untouched in both file modes.
+func TestVBAFileVariantEmptyAndNullConsumeDescriptorOnly(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		desc uint16
+		want runtime.Variant
+	}{
+		{name: "Empty", desc: 0x0000, want: runtime.Empty()},
+		{name: "Null", desc: 0x0001, want: runtime.Null()},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, random := range []bool{false, true} {
+				data := []byte{byte(test.desc), byte(test.desc >> 8), 0xfa, 0xce}
+				got, consumed, err := decodeVBAFileVariant(runtime.Empty(), data, random)
+				if err != nil {
+					t.Fatalf("random=%v: %v", random, err)
+				}
+				if consumed != 2 {
+					t.Fatalf("random=%v consumed %d bytes, want descriptor width 2", random, consumed)
+				}
+				if equal, equalErr := got.Equal(test.want); equalErr != nil || !equal {
+					t.Fatalf("random=%v decoded %v, want %v (equal=%v, err=%v)", random, got, test.want, equal, equalErr)
+				}
+				if !bytes.Equal(data[consumed:], []byte{0xfa, 0xce}) {
+					t.Fatalf("random=%v following record = %x, want face", random, data[consumed:])
+				}
+			}
+		})
+	}
+}
+
 func TestVBAFileVariantRandomStringLengthBoundaries(t *testing.T) {
 	tests := []struct {
 		name      string
