@@ -99,3 +99,10 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Verify unmappable Unicode characters and invalid UTF-8 are rejected by the opt-in Windows-1252 encoder.
 - [ ] Execute the focused codec tests and full Go suite on a functioning runner; these new regressions remain unverified until executable test output is available.
 - Scope: this hardens strict error behavior for the existing adapter; it does not claim host ACP discovery, additional code pages, or overall protocol coverage.
+
+## 2026-12-18 implementation increment — Windows-1251 strict rejection regressions
+
+- [x] Extend the existing `vba_binary_codec_test.go` with atomic decode failure and byte-offset assertions for undefined byte `0x98`.
+- [x] Verify Windows-1251 rejects unmappable Unicode and malformed UTF-8 input.
+- [x] Keep the tests in the existing binary-codec test file.
+- [ ] Execute focused codec tests and the full Go suite on a functioning runner; no passing test result is claimed.
