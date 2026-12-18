@@ -6,6 +6,7 @@ import (
 	"strings"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -155,6 +156,43 @@ func TestPrintSpcSpacesWrapAtWidthBoundary(t *testing.T) {
 	want := strings.Repeat(" ", 5) + "\r\n" + strings.Repeat(" ", 2) + "X\r\n"
 	if got := string(fs.files["spc-width.txt"].data); got != want {
 		t.Fatalf("Spc with Width output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintFileValueFormattingByVariantKind(t *testing.T) {
+	tests := []struct {
+		name string
+		value runtime.Variant
+		want string
+		emit bool
+	}{
+		{name: "empty is omitted", value: runtime.Empty(), want: "", emit: false},
+		{name: "null is literal", value: runtime.Null(), want: "Null", emit: true},
+		{name: "boolean uses VBA spelling", value: runtime.Boolean(true), want: "True", emit: true},
+		{name: "integer has surrounding spaces", value: runtime.Long(42), want: " 42 ", emit: true},
+		{name: "error includes its code", value: runtime.ErrorValue(5), want: "Error 5", emit: true},
+		{name: "date uses runtime string coercion", value: runtime.Date(time.Date(2024, 3, 5, 0, 0, 0, 0, time.UTC)), want: "2024-03-05 00:00:00", emit: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, emit, err := formatPrintFileValue(tt.value)
+			if err != nil {
+				t.Fatalf("formatPrintFileValue() error = %v", err)
+			}
+			if got != tt.want || emit != tt.emit {
+				t.Fatalf("formatPrintFileValue() = (%q, %t), want (%q, %t)", got, emit, tt.want, tt.emit)
+			}
+		})
+	}
+}
+
+func TestPrintFileSourceFormatsNumericBooleanNullAndEmpty(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["print-values.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"print-values.txt\" For Output As #1\nPrint #1, 42; True; Null; Empty\nClose #1")
+	want := " 42 TrueNull\r\n"
+	if got := string(fs.files["print-values.txt"].data); got != want {
+		t.Fatalf("Print # value formatting = %q, want %q", got, want)
 	}
 }
 
