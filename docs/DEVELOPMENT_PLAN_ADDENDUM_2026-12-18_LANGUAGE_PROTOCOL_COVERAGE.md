@@ -1665,3 +1665,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Follow-up test correction: commit `7620cfddaacfdc6a0a39ba3801917befa51c5313` computes the dynamic Variant descriptor offset as `2 + 8 * rank`, so the assertion also handles the two-dimensional descriptor used by the test.
 - Actions run #24844 (`50294250024`) failed before runner allocation: both jobs have `steps: []` and `runner_id: 0`. The corrected test has not yet been executed by CI.
+
+
+## 2026-12-18 implementation increment — malformed Variant descriptors in UDT arrays
+
+- [x] Extend the UDT stream regression suite with a descriptor matrix for fixed and dynamic Variant arrays.
+- [x] Cover unassigned descriptor values (`09`, `0A`, `0F`, `12`, `13`, `15`, `1F`, `21`), nonzero high byte, reversed byte order, and unknown large value.
+- [x] Assert both Random and Binary decoders reject every invalid descriptor and return no partial field map / zero consumed bytes.
+- [x] Keep tests in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Execute focused UDT tests and full Go suite on a functioning runner.
+- LP-03/LP-06: Invalid Variant subtype descriptor handling is covered for both fixed and dynamic UDT Variant arrays. The wider protocol audit still needs every valid subtype's payload-boundary matrix, String-specific length semantics, dynamic array descriptor overflow/bounds cases, and nested-composition interactions. Overall language protocol coverage is not yet 100%.
+
+### Validation log — malformed Variant descriptor matrix
+
+- Test commit: `f6e4f6a86adeb73b69475097f237d0c3f17b7cb0`.
+- Normative descriptor table: [MS-VBAL Put Statement, Variant Kind / Type Descriptor table](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca). Only the listed descriptor values are recognized; the tests exercise unassigned values and malformed high-byte/order forms.
