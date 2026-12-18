@@ -2344,6 +2344,86 @@ Seek #137, 1`)
 }
 
 
+// TestBinaryGetMultidimensionalVariantArrayMalformedElementPreservesDestination
+// verifies that a malformed element in the final row does not publish values
+// decoded from earlier elements of a multidimensional Variant array.
+func TestBinaryGetMultidimensionalVariantArrayMalformedElementPreservesDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	wire := []byte{
+		3, 0, 123, 0, 0, 0, // values(-1, 2): Long(123)
+		0x11, 0, 0xff, 0xff, // values(-1, 3): Boolean(True)
+		3, 0, 0xc8, 0x01, 0, 0, // values(0, 2): Long(456)
+		0x11, 0, 1, 0, // values(0, 3): malformed Boolean
+	}
+	const consumedLength = 20
+	fs.files["binary-multidimensional-variant-array-malformed.dat"] = &memoryVBAStream{data: wire}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 0, 2 To 3)
+values(-1, 2) = "keep-a"
+values(-1, 3) = "keep-b"
+values(0, 2) = "keep-c"
+values(0, 3) = "keep-d"
+Open "binary-multidimensional-variant-array-malformed.dat" For Binary Access Read As #138
+Seek #138, 1`)
+
+	tokens, lexDiagnostics := lexer.New("Get #138,, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Get accepted malformed Variant element in multidimensional array")
+	}
+
+	array, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := []struct {
+		indices []int64
+		want    string
+	}{
+		{[]int64{-1, 2}, "keep-a"},
+		{[]int64{-1, 3}, "keep-b"},
+		{[]int64{0, 2}, "keep-c"},
+		{[]int64{0, 3}, "keep-d"},
+	}
+	for _, check := range checks {
+		got, getErr := array.ArrayAt(check.indices)
+		if getErr != nil {
+			t.Fatalf("read values%v: %v", check.indices, getErr)
+		}
+		text, textErr := got.Text()
+		if textErr != nil || text != check.want {
+			t.Fatalf("values%v = %v, %v; want %q", check.indices, got, textErr, check.want)
+		}
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	if len(bounds) != len(wantBounds) {
+		t.Fatalf("array rank after failed Get = %d, want %d", len(bounds), len(wantBounds))
+	}
+	for i := range bounds {
+		if bounds[i] != wantBounds[i] {
+			t.Fatalf("array bounds after failed Get = %#v, want %#v", bounds, wantBounds)
+		}
+	}
+	position, err := ctx.openFiles[138].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != consumedLength {
+		t.Fatalf("stream position after malformed multidimensional Binary Get = %d, %v; want %d", position, err, consumedLength)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+
 func TestBinaryGetDynamicVariantArrayRejectsUndecodableElementLayouts(t *testing.T) {
 	tests := []struct {
 		name string
