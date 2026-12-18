@@ -166,3 +166,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Verify Random `Put` retains the written prefix and leaves the stream at the actual post-write position; it does not advance to the next record boundary after a failed write.
 - [ ] Execute focused Binary/Random tests and the full Go suite on a functioning runner; no passing execution result is claimed.
 - LP-05 note: stream writes are not transactional. On provider failure after partial progress, already-written bytes and the resulting stream position remain observable. A rollback would require reliable seek/truncate/restore semantics that `VBAFileStream` does not guarantee; do not imply atomicity.
+
+## 2026-12-18 implementation increment — explicit Windows-1250 host code page
+
+- [x] Add `VBAWindows1250FileTextCodec` as an explicit single-byte Windows-1250 adapter; do not infer the host code page from OS or locale.
+- [x] Include the complete high-byte mapping, including the five undefined byte positions (`81`, `83`, `88`, `90`, `98`) and strict rejection with byte offsets.
+- [x] Extend the existing `internal/interpreter/vba_binary_codec_test.go` module test file with a complete 256-byte round-trip matrix, Central European characters, Euro, NBSP, malformed UTF-8, unmappable Unicode, and atomic decode failure.
+- [ ] Execute focused codec tests, the full Go suite, race, vet, formatting, and Windows Automation on a functioning runner; no passing test result is claimed.
+- LP-02 remains in progress: Windows-1250/1251/1252 are opt-in adapters, but host ACP discovery/injection policy, additional code pages (including multibyte CP932), and reference-runtime validation remain open. The single-byte codec interface must not be used to pretend multibyte encodings are supported.
