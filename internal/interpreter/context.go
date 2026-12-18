@@ -5411,7 +5411,12 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 						}
 						following, followingErr := readByte()
 						if followingErr == nil && following != '\n' {
-							_, _ = file.stream.Seek(position, io.SeekStart)
+							if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+								return runtime.Variant{}, seekErr
+							}
+						}
+						if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+							return runtime.Variant{}, followingErr
 						}
 					}
 					break
@@ -5444,7 +5449,9 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					}
 					following, followingErr := readByte()
 					if followingErr == nil && following != '\n' {
-						_, _ = file.stream.Seek(position, io.SeekStart)
+						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+							return runtime.Variant{}, seekErr
+						}
 					}
 					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
 						return runtime.Variant{}, followingErr
