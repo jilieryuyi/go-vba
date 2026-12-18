@@ -3653,6 +3653,20 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
 			return runtime.Variant{}, err
 		}
+		if !isArrayParameter && parameter.Type != nil {
+			_, declaredKind, typed, typeErr := c.variableDefault(parameter.Type)
+			if typeErr != nil {
+				return runtime.Variant{}, fmt.Errorf("parameter %s type: %w", parameter.Name, typeErr)
+			}
+			if typed && isVBANumericKind(declaredKind) {
+				cell, cellErr := frame.findVariable(parameter.Name)
+				if cellErr != nil {
+					return runtime.Variant{}, cellErr
+				}
+				cell.declaredKind = declaredKind
+				cell.hasDeclaredKind = true
+			}
+		}
 		if isArrayParameter {
 			cell, err := frame.findVariable(parameter.Name)
 			if err != nil {
