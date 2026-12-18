@@ -8042,3 +8042,12 @@ Date: 2026-12-11
 - `internal/interpreter/on_error_test.go` now covers a division-by-zero assignment inside a nested If block. The handler repairs the divisor and uses bare `Resume`; the regression checks retry of the exact failing statement, continuation through the remainder of the If body, one handler invocation, Err.Number, and recovery/execution-frame cleanup.
 - Test execution is pending. Check Actions for this commit and require actual test steps/logs; previous runs failed before exposing job steps.
 - Next: add plain Resume regressions for nested With/loop bodies and procedure boundaries, keeping all error-handler tests in `on_error_test.go`. Continue comparing each behavior with MS-VBAL §5.4.4.2; protocol coverage is not yet 100%.
+
+
+## 2026-12-18 — Plain Resume inside With
+
+- Regression commit: `a8679e5222ec77d2c41abbac5fe5c4042b117101`.
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideWith` to the existing `internal/interpreter/on_error_test.go`; no test file was added.
+- Scenario: a member assignment fails inside `With receiver`; the handler repairs the divisor and executes bare `Resume`. Assertions cover retrying the exact member assignment with the With receiver restored, running the remaining body exactly once, Err.Number, handler invocation count, and With/recovery/execution-frame cleanup.
+- Validation remains pending. Earlier Actions jobs exposed no steps and their log blobs are no longer available; do not claim this test passed. Run the focused interpreter package and full suite on a functioning runner.
+- Next: continue with bare Resume in nested For/For Each and Do/While bodies, then procedure/GoSub boundaries. Keep all On Error protocol tests in `on_error_test.go`; distinguish Resume's retry semantics from Resume Next's skip semantics. Protocol coverage is not yet 100%.
