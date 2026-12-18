@@ -13,3 +13,12 @@
 - [ ] Validation remains blocked until GitHub Actions assigns a functioning Go 1.23 runner. The prior workflow attempts failed before any job step ran; no test pass is claimed.
 - [ ] Protocol follow-up: implement or explicitly scope UDT-contained dynamic arrays and a consumed-byte-aware dynamic-array decoder so sequential UDT members can be decoded without confusing payload bytes and Random record padding.
 - Evidence: `8c185e168f08ac2b28e1473fc4e458d568412bdf`.
+
+
+## 2026-12-18 — consumed-byte-aware dynamic-array decoder
+
+- [x] Added an internal decoder variant returning exact consumed bytes; retained the existing API as a wrapper for Random record padding compatibility.
+- [x] Added tests covering fixed-width numeric, length-prefixed String, and Variant element payloads followed by sentinel bytes.
+- [ ] Verify the normative UDT / dynamic-array legality and field grammar before adding a UDT integration path. Do not infer UDT-contained dynamic-array support from runtime data structures.
+- [ ] CI still needs a functioning runner; previous Actions failures had no runner assignment and no executed steps. No tests are reported as passing.
+- Evidence: `4e795dc6c6cf398a243d7f78e7aa783c66199e70`, `b973d52969a0c3dd88005252edec21a399fcb7a0`.
