@@ -65,6 +65,57 @@ func TestVBAFileVariantNumericDescriptorRoundTrip(t *testing.T) {
 	}
 }
 
+
+func TestVBAFileVariantStringArrayUsesModeSpecificLengthDescriptors(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	makeArray := func(values []string) runtime.Variant {
+		t.Helper()
+		array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+		if err != nil { t.Fatal(err) }
+		for i, value := range values {
+			if err := array.SetArrayAt([]int64{int64(i - 1)}, runtime.String(value)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return array
+	}
+	values := []string{"a", "hello"}
+	for _, test := range []struct {
+		name string
+		random bool
+		want []byte
+	}{
+		{name: "Binary", want: []byte{0x08, 0x00, 'a', 0x08, 0x00, 'h', 'e', 'l', 'l', 'o'}},
+		{name: "Random", random: true, want: []byte{0x08, 0x00, 0x01, 0x00, 'a', 0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source := makeArray(values)
+			encoded, err := encodeVBAFileVariantArrayElements(source, test.random)
+			if err != nil { t.Fatal(err) }
+			if !bytes.Equal(encoded, test.want) {
+				t.Fatalf("encoded Variant String array = %x, want %x", encoded, test.want)
+			}
+			destination := makeArray([]string{"x", "xxxxx"})
+			decoded, err := decodeVBAFileVariantArrayInto(destination, encoded, test.random)
+			if err != nil { t.Fatal(err) }
+			for i, want := range values {
+				got, getErr := decoded.ArrayAt([]int64{int64(i - 1)})
+				if getErr != nil { t.Fatal(getErr) }
+				text, textErr := got.Text()
+				if textErr != nil || text != want {
+					t.Errorf("decoded element %d = %q, err %v; want %q", i, text, textErr, want)
+				}
+			}
+			for end := 0; end < len(test.want); end++ {
+				truncated := append([]byte(nil), test.want[:end]...)
+				if _, decodeErr := decodeVBAFileVariantArrayInto(destination, truncated, test.random); decodeErr == nil {
+					t.Errorf("accepted truncated %s Variant String array prefix %d/%d", test.name, end, len(test.want))
+				}
+			}
+		})
+	}
+}
+
 func TestVBAFileVariantStringBinaryDescriptorHasNoLengthPrefix(t *testing.T) {
 	encoded, err := encodeVBAFileVariant(runtime.String("hello"), false)
 	if err != nil {
