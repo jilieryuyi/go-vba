@@ -8921,3 +8921,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Publish no overall VBA/Office compatibility percentage unless it is derived from a defined and reproducible conformance corpus.
 
 **Execution order:** P0 is a gate for trusting all subsequent changes. P1/P2 and P3 proceed as separate integration workstreams; P4 advances in bounded semantic slices; P5 consolidates evidence and release readiness. Each implementation batch should update status and handoff records on `main`.
+
+
+## 2026-12-18 — Variant Put/Get record-boundary regression
+
+- [x] Add a consolidated interpreter codec regression proving sequential Variant String then Variant Long records decode at the exact byte boundary in Binary and Random modes. Reuse `internal/interpreter/vba_variant_file_codec_test.go`; do not create a per-case test file.
+- [ ] Execute focused codec tests, `go test ./...`, race, `go vet ./...`, and gofmt on a functioning Go 1.23 runner; record actual CI evidence.
+- [ ] Continue the MS-VBAL §5.4.5.11–§5.4.5.12 audit across UDT members, fixed/dynamic arrays, Random record padding/length overflow, Binary positioning, and Get/Put coercion/error paths. Add tests to the existing file-I/O module test files.
+- Evidence: regression commit `810693e1b2bb7aca34b59b11cf1cd1f465bbc89f`; status note commit `b9644af0acd507d0d7f661a70a7d25e0b0491984`. No test pass is claimed.
