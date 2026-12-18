@@ -1263,3 +1263,51 @@ func TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers(t *testing
 	wrong,err:=runtime.ArrayWithBounds(bounds,runtime.Long(1));if err!=nil{t.Fatal(err)}
 	if _,err:=layout.EncodeRandom(map[string]runtime.Variant{"Children":wrong});err==nil{t.Fatal("expected non-UDT dynamic array elements to be rejected")}
 }
+
+
+func TestVBAUDTStreamBinaryUsesRandomMemberRepresentation(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("BinaryChild", []VBAUDTStreamField{
+		{Name: "Code", Kind: runtime.LongKind},
+		{Name: "Text", Kind: runtime.StringKind},
+	})
+	if err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	children, err := runtime.ArrayWithBounds(bounds, runtime.UserDefinedValue("BinaryChild", map[string]runtime.Variant{"Code": runtime.Long(0), "Text": runtime.String("")}))
+	if err != nil { t.Fatal(err) }
+	for i, value := range []runtime.Variant{
+		runtime.UserDefinedValue("BinaryChild", map[string]runtime.Variant{"Code": runtime.Long(17), "Text": runtime.String("alpha")}),
+		runtime.UserDefinedValue("BinaryChild", map[string]runtime.Variant{"Code": runtime.Long(29), "Text": runtime.String("beta")}),
+	} { if err := children.SetElement(i, value); err != nil { t.Fatal(err) } }
+	layout, err := NewVBAUDTStreamLayout("BinaryParent", []VBAUDTStreamField{
+		{Name: "Label", Kind: runtime.StringKind},
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil { t.Fatal(err) }
+	values := map[string]runtime.Variant{"Label": runtime.String("record"), "Children": children, "Tail": runtime.Integer(7)}
+	randomBytes, err := layout.EncodeRandom(values)
+	if err != nil { t.Fatal(err) }
+	binaryBytes, err := layout.EncodeBinary(values)
+	if err != nil { t.Fatal(err) }
+	if !bytes.Equal(binaryBytes, randomBytes) { t.Fatalf("Binary UDT bytes = %x, Random UDT bytes = %x; want identical member representation", binaryBytes, randomBytes) }
+	withFollowingData := append(append([]byte(nil), binaryBytes...), 0xfe, 0xed)
+	decoded, consumed, err := layout.DecodeBinary(withFollowingData)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(binaryBytes) { t.Fatalf("Binary decoder consumed %d bytes, want %d", consumed, len(binaryBytes)) }
+	if !bytes.Equal(withFollowingData[consumed:], []byte{0xfe, 0xed}) { t.Fatalf("following Binary data = %x, want sentinel bytes preserved", withFollowingData[consumed:]) }
+	if got, _ := decoded["Label"].Text(); got != "record" { t.Fatalf("Label = %q, want record", got) }
+	gotChild, err := decoded["Children"].Element(1)
+	if err != nil { t.Fatal(err) }
+	gotText, err := gotChild.Field("Text")
+	if err != nil { t.Fatal(err) }
+	if got, _ := gotText.Text(); got != "beta" { t.Fatalf("second nested String member = %q, want beta", got) }
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(7)); !equal { t.Fatalf("Tail = %v, want 7", decoded["Tail"]) }
+}
+
+func TestVBAUDTStreamBinaryRejectsTruncatedMemberDescriptors(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("BinaryStrings", []VBAUDTStreamField{{Name: "Text", Kind: runtime.StringKind}})
+	if err != nil { t.Fatal(err) }
+	for _, data := range [][]byte{nil, []byte{0x02}, []byte{0x03, 0x00, 'a', 'b'}} {
+		if _, _, err := layout.DecodeBinary(data); err == nil { t.Errorf("DecodeBinary(%x) succeeded; want truncated descriptor/payload error", data) }
+	}
+}
