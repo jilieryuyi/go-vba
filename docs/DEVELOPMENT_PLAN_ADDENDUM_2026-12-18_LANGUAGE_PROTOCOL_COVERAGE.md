@@ -303,3 +303,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - Follow-up fixture refinement: persistent CR look-ahead no-progress is now modeled by a dedicated stream that returns the initial CR byte and then repeatedly returns `(0, nil)`; test commit `f3cfb8378f10bffaf83079b400207660a3d445f0`.
 
 - Push workflow run #24498 (run ID 50272001496) completed with both Go 1.23 Linux and Windows native Automation jobs failed; both returned `steps: null` and no log URLs. This is not a source-test result. The regressions remain execution-unverified and CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Line Input CR position-query failure
+
+- [x] Add a same-module regression for `SeekCurrent` failure when Line Input inspects the byte following a carriage return.
+- [x] Assert the provider error remains discoverable with `errors.Is` and receives the operation-specific `locate after carriage return` context.
+- [x] Keep the regression in `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused Line Input tests and the full Go suite on a functioning runner; execution remains unverified.
+- LP-05/LP-06: covers the remaining explicit seek failure immediately before CRLF look-ahead. Rewind failure, negative position, invalid read counts, and persistent no-progress have adjacent coverage. Full file-input protocol conformance remains in progress.
