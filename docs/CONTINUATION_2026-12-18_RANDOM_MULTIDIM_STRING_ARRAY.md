@@ -197,3 +197,5 @@
 - [x] Added the regression cases to the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was added.
 - [ ] Execute focused and full Go tests. GitHub Actions has repeatedly failed before allocating a runner (jobs report no runner name and zero steps), so no test pass is claimed.
 - [ ] ANSI/code-page mappings remain explicitly unsupported beyond ASCII; extended-length Random String sentinel grammar remains unresolved in the available normative source.
+
+- Protocol references: [VBA Type statement](https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/type-statement) and [String data type](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/string-data-type) document `String * length` UDT members and fixed-length assignment padding/truncation.
