@@ -5227,6 +5227,9 @@ func TestRandomGetPutOmittedRecordUsesAndAdvancesCurrentRecord(t *testing.T) {
 	if position, err := ctx.openFiles[132].stream.Seek(0, io.SeekCurrent); err != nil || position != 12 {
 		t.Fatalf("stream position after implicit Gets = %d, %v; want 12", position, err)
 	}
+	if got, err := ctx.Loc(132); err != nil || got != 3 {
+		t.Fatalf("Loc after three Random Gets = %d, %v; want record 3", got, err)
+	}
 }
 
 
@@ -5255,6 +5258,9 @@ func TestRandomGetExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	}
 	if position, err := ctx.openFiles[133].stream.Seek(0, io.SeekCurrent); err != nil || position != 12 {
 		t.Fatalf("stream position after explicit+implicit Gets = %d, %v; want 12", position, err)
+	}
+	if got, err := ctx.Loc(133); err != nil || got != 3 {
+		t.Fatalf("Loc after explicit+implicit Random Gets = %d, %v; want record 3", got, err)
 	}
 }
 
@@ -5287,6 +5293,9 @@ func TestRandomSeekSetsCurrentRecordForImplicitGet(t *testing.T) {
 	}
 	if position, err := ctx.openFiles[134].stream.Seek(0, io.SeekCurrent); err != nil || position != 12 {
 		t.Fatalf("stream position after Seek+implicit Gets = %d, %v; want 12", position, err)
+	}
+	if got, err := ctx.Loc(134); err != nil || got != 3 {
+		t.Fatalf("Loc after Seek+implicit Random Gets = %d, %v; want record 3", got, err)
 	}
 }
 
@@ -5458,6 +5467,9 @@ func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	}
 	if position, err := ctx.openFiles[135].stream.Seek(0, io.SeekCurrent); err != nil || position != 16 {
 		t.Fatalf("stream position after explicit+implicit Put = %d, %v; want 16", position, err)
+	}
+	if got, err := ctx.Loc(135); err != nil || got != 4 {
+		t.Fatalf("Loc after explicit+implicit Random Puts = %d, %v; want record 4", got, err)
 	}
 }
 
