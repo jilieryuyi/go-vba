@@ -203,3 +203,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add regressions to the existing `builtin_file_io_test.go`: unrepresentable target returns overflow without writing or changing line-column/stream position; width-limited large target remains valid.
 - [ ] Execute focused Print/Tab tests and full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: this closes an integer-boundary hole in Print positioning. It does not alter ordinary Tab semantics or claim complete Print grammar coverage.
+
+## 2026-12-18 implementation increment — Seek current-position overflow safety
+
+- [x] Guard the one-based position returned by `SeekFileNumber(number, nil)` against `int64` overflow for byte-oriented modes.
+- [x] Guard Random-mode one-based record reporting after dividing by the configured record length; preserve the existing record calculation and reject only the unrepresentable increment.
+- [x] Add both regressions to the existing `builtin_file_io_test.go`, asserting `runtime.ErrOverflow` and unchanged underlying stream position.
+- [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and test cases remain execution-unverified.
+- LP-05: complements the prior `Tab(n)` guard by covering the other one-based file-position conversion boundary. It does not claim full Seek/Loc/record semantics completion.
