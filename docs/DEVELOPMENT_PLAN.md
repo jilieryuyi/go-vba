@@ -9392,3 +9392,10 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Reuse `internal/interpreter/vba_variant_file_codec_test.go`; no new test file.
 - [ ] Execute the focused Variant file codec tests and full Go suite on a functioning runner; source is committed but execution remains unverified until real runner steps/logs are available.
 - LP-03/LP-06: closes exhaustive descriptor-domain recognition coverage. It does not independently validate every recognized subtype's payload layout or claim complete Variant serialization protocol coverage.
+
+## 2026-12-18 — Variant array malformed-element atomicity
+
+- [x] Add Binary/Random regression for a complete valid first Variant element followed by an undefined second descriptor; assert the existing destination array remains unchanged on decode failure. Test stays in `internal/interpreter/vba_variant_file_codec_test.go`.
+- [ ] Extend atomicity coverage to recognized-but-malformed Boolean/Decimal/Date payloads and nested Variant arrays; verify Get assignment boundaries.
+- [ ] Execute focused codec tests and `go test ./...` on an actionable Go runner; CI failures with no steps/logs do not block implementation and do not count as test results.
+- Evidence: test commit `f3782549ea0189950cf809f6f52556ef4fdfa6eb`; plan detail in `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md` (LP-03/LP-06).
