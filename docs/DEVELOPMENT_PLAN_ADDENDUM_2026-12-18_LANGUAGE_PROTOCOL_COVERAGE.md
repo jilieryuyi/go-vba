@@ -791,3 +791,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the cases in `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Execute focused tests and full Go suite on a functioning runner; no passing result is claimed.
 - LP-02/LP-03/LP-06: covers codepage-aware Variant String framing and zero-length boundary. UTF-16 surrogate semantics are not applicable to this single-byte VBA ANSI codec; fixed-length String array edges remain open.
+
+## Validation log — Variant String codec boundaries
+
+- Test commit: `22ac8b702c474d331b20d0511c6a667ca6724a81`.
+- Push workflow #24606 (run ID `50279016978`) completed with `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. GitHub exposes no job steps or log URLs (`steps: null`, `logs_url: null`); root cause is unknown and no pass is claimed.
+- Plan update commit: `8d5f16642b55f85840089350bc96f9a6b0befaec`.
+- CI remains non-blocking. Next increment: fixed-length String dynamic-array bounds/truncation and record-consumption tests.
