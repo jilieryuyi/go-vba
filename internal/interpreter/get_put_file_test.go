@@ -5504,3 +5504,23 @@ func TestRandomPutOversizedRecordPreservesFilePointerAndContents(t *testing.T) {
 		t.Fatalf("file pointer after rejected oversized Put = %d, want unchanged position 3", position)
 	}
 }
+
+
+func TestBinaryPutPartialWriteUpdatesLocToLastAcceptedByte(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-partial-put-loc.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("......")}
+	if err := ctx.OpenFileNumber(136, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[136]
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: file.stream, limit: 2, err: io.ErrClosedPipe}
+	position := int64(2)
+	err := ctx.PutFileBytes(136, &position, []byte("ABCD"))
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("Binary Put partial write error = %v; want io.ErrClosedPipe", err)
+	}
+	if got, err := ctx.Loc(136); err != nil || got != 3 {
+		t.Fatalf("Loc after partial Binary Put at byte 2 = %d, %v; want last accepted byte 3", got, err)
+	}
+}
