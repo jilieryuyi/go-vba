@@ -6708,3 +6708,59 @@ func TestOnErrorResumeNextSkipsDoUntilPostConditionInsideForEach(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Label must discard a suspended For Each continuation and leave the
+// collection loop entirely, rather than advancing to another element.
+func TestOnErrorResumeLabelExitsForEachAndDiscardsEnumeratorContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	items := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(items),
+		"counter": runtime.Long(0),
+		"finished": runtime.Long(0),
+		"divisor": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"counter = counter + 1\n" +
+			"10 / divisor\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Done\n" +
+			"Done:\n" +
+			"finished = finished + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume label should exit the active For Each: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 1, "finished": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if items.calls != 1 {
+		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
+	}
+	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.retryContinuation) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("Resume label left stale continuation state: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
