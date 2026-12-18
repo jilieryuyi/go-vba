@@ -2283,3 +2283,34 @@ func TestVBAFileErrorScalarPreservesHRESULTBitPatterns(t *testing.T) {
 		}
 	}
 }
+
+
+// TestVBAFileLongLongCodecCoversSigned64BitBoundaries verifies the complete
+// signed-width endpoints and adjacent values of the LongLong wire scalar.
+func TestVBAFileLongLongCodecCoversSigned64BitBoundaries(t *testing.T) {
+	for _, raw := range []int64{math.MinInt64, math.MinInt64 + 1, -1, 0, 1, math.MaxInt64 - 1, math.MaxInt64} {
+		encoded, err := encodeVBAFileValue(runtime.LongLong(raw))
+		if err != nil {
+			t.Fatalf("encode LongLong(%d): %v", raw, err)
+		}
+		want := make([]byte, 8)
+		binary.LittleEndian.PutUint64(want, uint64(raw))
+		if !bytes.Equal(encoded, want) {
+			t.Errorf("LongLong(%d) encoded as %x, want %x", raw, encoded, want)
+			continue
+		}
+		decoded, consumed, err := decodeVBAFileValue(runtime.LongLongKind, encoded)
+		if err != nil {
+			t.Fatalf("decode LongLong(%d): %v", raw, err)
+		}
+		got, valueErr := decoded.Int64()
+		if valueErr != nil || got != raw || consumed != 8 {
+			t.Errorf("LongLong(%d) decoded as %d, consumed %d, err %v", raw, got, consumed, valueErr)
+			continue
+		}
+		reencoded, err := encodeVBAFileValue(decoded)
+		if err != nil || !bytes.Equal(reencoded, encoded) {
+			t.Errorf("LongLong(%d) re-encoded as %x, err %v; want %x", raw, reencoded, err, encoded)
+		}
+	}
+}
