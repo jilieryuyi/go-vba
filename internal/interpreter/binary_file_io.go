@@ -40,6 +40,19 @@ func seekVBAStreamStart(stream VBAFileStream, offset int64) error {
 	return nil
 }
 
+// seekVBAStreamCurrent returns the provider's current absolute position
+// and rejects negative offsets, which cannot represent a valid file position.
+func seekVBAStreamCurrent(stream VBAFileStream) (int64, error) {
+	position, err := stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return 0, err
+	}
+	if position < 0 {
+		return 0, fmt.Errorf("invalid current seek position %d", position)
+	}
+	return position, nil
+}
+
 // readFullVBAStream mirrors io.ReadFull while rejecting malformed provider
 // counts before they can be mistaken for a complete read.
 func readFullVBAStream(stream VBAFileStream, data []byte) (int, error) {
