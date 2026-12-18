@@ -730,6 +730,37 @@ func TestRandomDynamicArrayEncoderRejectsInvalidBoundsAndElementTypes(t *testing
 }
 
 
+func TestRandomDynamicArrayEncoderValidatesDescriptorBeforePayload(t *testing.T) {
+	tests := []struct {
+		name   string
+		bounds []runtime.ArrayBound
+	}{
+		{
+			name:   "lower bound below VBA Long",
+			bounds: []runtime.ArrayBound{{Lower: math.MinInt32 - 1, Upper: math.MinInt32 - 1}},
+		},
+		{
+			name:   "upper bound above VBA Long",
+			bounds: []runtime.ArrayBound{{Lower: math.MaxInt32 + 1, Upper: math.MaxInt32 + 1}},
+		},
+		{
+			name:   "dimension extent exceeds descriptor count",
+			bounds: []runtime.ArrayBound{{Lower: math.MinInt32, Upper: math.MaxInt32}},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			array, err := runtime.ArrayWithBounds(test.bounds, runtime.Long(0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := encodeVBAFileDynamicArray(array, runtime.LongKind); err == nil {
+				t.Fatal("expected invalid dynamic-array descriptor to be rejected")
+			}
+		})
+	}
+}
+
 func TestRandomDynamicArrayDecoderReportsExactConsumedBytes(t *testing.T) {
 	tests := []struct {
 		name string
