@@ -23104,3 +23104,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Checks prefix/tail side-effect counts, loop completion, Err.Number, and recovery/loop/execution-frame cleanup.
 - Validation remains pending: no local Go runner is available; do not treat the unexecuted regression as passing.
 - This complements the bare Resume While-body retry test and the existing While precondition/Resume Next tests; it does not establish complete error-handling or language-protocol conformance.
+
+
+## 2026-12-18 — Variant and UDT destinations remain unchanged after partial Get
+
+- Added a Random Variant String truncation regression and Binary/Random UDT truncation regressions to the existing `internal/interpreter/get_put_file_test.go`.
+- The Variant test truncates the payload after a valid descriptor; the UDT tests truncate after the first field. All assert `io.ErrUnexpectedEOF` and verify the pre-existing destination contents are unchanged.
+- No new test file was created. This extends failed-Get atomicity coverage; it does not claim decoder-level rollback after a complete record or full Put/Get protocol coverage.
+- Validation: tests have not executed. The GitHub push-run query returned no workflow run for this commit; no passing result is claimed.
+- Test commit: `29db45da69049d20ff18c7a6d13dd718c5b40250`.
