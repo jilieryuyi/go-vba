@@ -196,3 +196,69 @@ func (VBAWindows1251FileTextCodec) Decode(data []byte) (string, error) {
 	}
 	return decoded.String(), nil
 }
+
+// VBAWindows1250FileTextCodec is an explicit Windows-1250 (Central European)
+// adapter. It is opt-in and is never inferred from the operating system or
+// locale; hosts must select it only when their ANSI code-page policy is known.
+type VBAWindows1250FileTextCodec struct{}
+
+var windows1250HighRunes = [128]rune{
+	'€', 0, '‚', 0, '„', '…', '†', '‡',
+	0, '‰', 'Š', '‹', 'Ś', 'Ť', 'Ž', 'Ź',
+	0, '‘', '’', '“', '”', '•', '–', '—',
+	0, '™', 'š', '›', 'ś', 'ť', 'ž', 'ź',
+	'\u00a0', 'ˇ', '˘', 'Ł', '¤', 'Ą', '¦', '§',
+	'¨', '©', 'Ş', '«', '¬', '\u00ad', '®', 'Ż',
+	'°', '±', '˛', 'ł', '´', 'µ', '¶', '·',
+	'¸', 'ą', 'ş', '»', 'Ľ', '˝', 'ľ', 'ż',
+	'Ŕ', 'Á', 'Â', 'Ă', 'Ä', 'Ĺ', 'Ć', 'Ç',
+	'Č', 'É', 'Ę', 'Ë', 'Ě', 'Í', 'Î', 'Ď',
+	'Đ', 'Ń', 'Ň', 'Ó', 'Ô', 'Ő', 'Ö', '×',
+	'Ř', 'Ů', 'Ú', 'Ű', 'Ü', 'Ý', 'Ţ', 'ß',
+	'ŕ', 'á', 'â', 'ă', 'ä', 'ĺ', 'ć', 'ç',
+	'č', 'é', 'ę', 'ë', 'ě', 'í', 'î', 'ď',
+	'đ', 'ń', 'ň', 'ó', 'ô', 'ő', 'ö', '÷',
+	'ř', 'ů', 'ú', 'ű', 'ü', 'ý', 'ţ', '˙',
+}
+
+func (VBAWindows1250FileTextCodec) Encode(value string) ([]byte, error) {
+	if !utf8.ValidString(value) {
+		return nil, fmt.Errorf("string is not valid UTF-8")
+	}
+	encoded := make([]byte, 0, len(value))
+	for _, r := range value {
+		if r <= 0x7f {
+			encoded = append(encoded, byte(r))
+			continue
+		}
+		found := false
+		for i, candidate := range windows1250HighRunes {
+			if candidate != 0 && candidate == r {
+				encoded = append(encoded, byte(0x80+i))
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("character %U is not representable in Windows-1250", r)
+		}
+	}
+	return encoded, nil
+}
+
+func (VBAWindows1250FileTextCodec) Decode(data []byte) (string, error) {
+	var decoded strings.Builder
+	for offset, value := range data {
+		if value >= 0x80 {
+			r := windows1250HighRunes[int(value-0x80)]
+			if r == 0 {
+				return "", fmt.Errorf("undefined Windows-1250 byte 0x%02x at offset %d", value, offset)
+			}
+			decoded.WriteRune(r)
+			continue
+		}
+		decoded.WriteRune(rune(value))
+	}
+	return decoded.String(), nil
+}
+
