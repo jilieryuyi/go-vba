@@ -522,3 +522,14 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep codec-level dimension tests in the existing `vba_binary_codec_test.go` module test file.
 - [ ] Execute focused interpreter tests and the full Go suite on a functioning runner; no local test result or CI pass is claimed in this increment.
 - LP-03/LP-05: decoder validation branches for zero counts, upper-bound overflow, truncated dimension metadata, and product overflow now have direct regression cases. Continue with malformed Random record-read boundaries, destination-shape compatibility, and scalar subtype payload matrix.
+
+
+## 2026-12-18 implementation increment — dynamic-array rank and signed lower-bound boundaries
+
+- [x] Reject rank 61 explicitly (the decoder's supported SAFEARRAY rank ceiling is 60).
+- [x] Verify the minimum signed VBA Long lower bound is accepted for a one-element array.
+- [x] Verify the maximum signed VBA Long lower bound is accepted for a one-element array.
+- [x] Verify decoded array element access retains the exact signed lower bound and payload.
+- [x] Keep these codec boundary cases in the existing `vba_binary_codec_test.go` file.
+- [ ] Run focused and full Go tests on a functioning Go 1.23 runner; this increment has not been executed locally and CI has not reported success.
+- LP-03/LP-05: adds the upper rank rejection edge and both legal signed lower-bound endpoints, complementing malformed count, upper-bound, descriptor truncation, and product-overflow cases.
