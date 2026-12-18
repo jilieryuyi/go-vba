@@ -5897,13 +5897,6 @@ func TestOnErrorResumeRetriesFaultingStatementInsideForEach(t *testing.T) {
 
 // Do-loop precondition and postcondition Resume semantics are part of the On Error protocol.
 
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
-
 func TestOnErrorResumeRetriesDoPreConditionBeforeExecutingBody(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
