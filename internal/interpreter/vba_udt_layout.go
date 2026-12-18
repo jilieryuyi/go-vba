@@ -828,6 +828,14 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 			validated.TypeIdentity = child.TypeIdentity
 			fields[i].ElementNested = &validated
 		}
+		// Validate every leaf field independently. Nested declarations are
+		// validated recursively above; validating leaf fields here catches
+		// mutations to the current layout's own exported field metadata.
+		if field.Nested == nil && field.ElementNested == nil {
+			if _, err := NewVBAUDTStreamLayout(layout.Name, []VBAUDTStreamField{field}); err != nil {
+				return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT %s.%s: %w", layout.Name, field.Name, err)
+			}
+		}
 		if len(field.ArrayBounds) != 0 { fields[i].ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...) }
 	}
 	return VBAUDTStreamLayout{Name: layout.Name, TypeIdentity: layout.TypeIdentity, Fields: fields}, nil
