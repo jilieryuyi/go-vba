@@ -3072,3 +3072,95 @@ func TestVBAUDTLayoutFixedArrayAcceptsMaximumRankAndSnapshotsBounds(t *testing.T
 }
 
 
+
+
+func TestVBAUDTStreamNestedVariantArrayComposesDescriptorsWithoutPadding(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("Payload", []VBAUDTStreamField{
+		{Name: "Label", Variant: true},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.TypeIdentity = "project:Payload"
+	parent, err := NewVBAUDTStreamLayout("Envelope", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.ByteKind},
+		{Name: "Payload", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	items, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetElement(0, runtime.Long(9)); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetElement(1, runtime.String("yz")); err != nil {
+		t.Fatal(err)
+	}
+	payload := runtime.UserDefinedValueWithIdentity("Payload", child.TypeIdentity, map[string]runtime.Variant{
+		"Label": runtime.String("x"),
+		"Items": items,
+	})
+	encoded, err := parent.EncodeRandom(map[string]runtime.Variant{
+		"Prefix": runtime.Byte(0xaa),
+		"Payload": payload,
+		"Tail": runtime.Long(0x11223344),
+	})
+	if err != nil {
+		t.Fatalf("EncodeRandom: %v", err)
+	}
+
+	// Prefix; Variant String descriptor + payload; dynamic-array rank/count/
+	// lower-bound descriptor; Variant Long and String elements; Tail. Nested
+	// UDT members are concatenated in declaration order with no alignment.
+	want := []byte{
+		0xaa,
+		0x08, 0x00, 0x01, 0x00, 'x',
+		0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff,
+		0x03, 0x00, 0x09, 0x00, 0x00, 0x00,
+		0x08, 0x00, 0x02, 0x00, 'y', 'z',
+		0x44, 0x33, 0x22, 0x11,
+	}
+	if !bytes.Equal(encoded, want) {
+		t.Fatalf("encoded = %x, want %x", encoded, want)
+	}
+
+	decoded, consumed, err := parent.DecodeRandom(append(append([]byte(nil), encoded...), 0xfa))
+	if err != nil {
+		t.Fatalf("DecodeRandom: %v", err)
+	}
+	if consumed != len(want) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(want))
+	}
+	gotPayload := decoded["Payload"]
+	if identity, err := gotPayload.UserDefinedTypeIdentity(); err != nil || identity != child.TypeIdentity {
+		t.Fatalf("nested identity = %q, %v; want %q", identity, err, child.TypeIdentity)
+	}
+	gotItems, err := gotPayload.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := gotItems.ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, _ := first.Equal(runtime.Long(9)); !equal {
+		t.Fatalf("first Variant array item = %v, want Long(9)", first)
+	}
+	second, err := gotItems.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, _ := second.Equal(runtime.String("yz")); !equal {
+		t.Fatalf("second Variant array item = %v, want String(yz)", second)
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x11223344)); !equal {
+		t.Fatalf("Tail = %v, want 0x11223344", decoded["Tail"])
+	}
+}
