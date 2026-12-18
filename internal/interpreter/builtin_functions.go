@@ -42,6 +42,7 @@ func (c *EvaluationContext) RegisterBuiltinFunction(name string, function Builti
 func (c *EvaluationContext) registerBuiltInFunctions() error {
 	functions := map[string]BuiltinFunction{
 		"Error":  func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinError(args) },
+		"CVErr":  func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinCVErr(args) },
 		"CreateObject": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("CreateObject", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
