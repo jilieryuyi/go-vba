@@ -126,3 +126,11 @@
 - Covers a failing `Do Until` precondition nested in `For Each`: `Resume Next` skips the failed loop, continues at the next enumerated element, and does not reacquire the enumerator.
 - Asserts both elements are visited, the loop body is never entered, the handler runs once per element, and all continuation/execution-frame state is cleared.
 - No new test file or runtime change. GitHub Actions remains job-level failure with no retrievable logs, so CI execution is not confirmed.
+
+## Do Until postcondition Resume inside For Each
+
+- Added `TestOnErrorResumeRetriesDoUntilPostConditionInsideForEach` to the existing `internal/interpreter/on_error_test.go`.
+- Covers a fault in the `Do Until` postcondition nested inside `For Each`. The handler repairs the divisor and uses plain `Resume`.
+- Asserts the postcondition is retried without repeating the completed loop body, the next collection element is still visited, the enumerator factory is called once, and continuation/execution-frame state is cleared.
+- This complements the existing `Resume Next` postcondition case and the precondition retry/skip cases; no new test file or runtime change.
+- CI for the preceding commit was still queued at the last check; this commit's validation is pending.
