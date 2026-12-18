@@ -770,3 +770,42 @@ func TestSetRandomRecordLengthEnforcesProtocolBounds(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomGetDistinguishesRecordAtEOFFromTruncatedRecord(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		data    []byte
+		wantErr error
+		wantN   int
+		wantPos int64
+	}{
+		{name: "empty file", data: nil, wantErr: io.EOF, wantN: 0, wantPos: 0},
+		{name: "record starts exactly at EOF", data: []byte{1, 2, 3, 4}, wantErr: io.EOF, wantN: 0, wantPos: 4},
+		{name: "record has a truncated suffix", data: []byte{1, 2, 3, 4, 5, 6}, wantErr: io.ErrUnexpectedEOF, wantN: 2, wantPos: 6},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-eof-distinction.dat"
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), test.data...)}
+			if err := ctx.OpenFileNumber(79, path, VBAFileRandom, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(79, 4); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := ctx.GetFileRecord(79, 2)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("GetFileRecord error = %v, want %v", err, test.wantErr)
+			}
+			if len(got) != test.wantN {
+				t.Fatalf("partial record length = %d, want %d (bytes %v)", len(got), test.wantN, got)
+			}
+			position, seekErr := fs.files[path].Seek(0, io.SeekCurrent)
+			if seekErr != nil || position != test.wantPos {
+				t.Fatalf("stream position = %d, %v; want %d", position, seekErr, test.wantPos)
+			}
+		})
+	}
+}
