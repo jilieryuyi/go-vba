@@ -23022,3 +23022,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Commits: implementation `d42004a74892f167e0675d247693f8af41085f18`; regression test `26525f994bdb5a4c976f08aa6f0f2d9d509b1bac`.
 - Validation: the commit has no reported workflow runs or combined status checks yet. Tests have not been executed; no pass is claimed. Run focused UDT stream tests and `go test ./...` on a functioning Go 1.23 runner.
 - Scope: this closes a mutable-metadata validation gap only; it does not establish complete MS-VBAL UDT or language-protocol coverage.
+
+
+## 2026-12-18 — validate leaf fields in mutable nested UDT layouts
+
+- [x] Extended nested stream-layout snapshotting to validate each leaf member declaration independently, so malformed metadata on the child layout itself is rejected rather than only validating grandchildren.
+- [x] Kept the regression test in the existing `internal/interpreter/vba_udt_layout_test.go`; it covers direct nested members and nested UDT array elements.
+- [ ] Execute focused tests and the full Go suite. GitHub Actions has not reported a run for the current main head; no test pass is claimed.
+- Evidence commit: `86b85851914b0cb1d2ac93866fef0fee96147ae8`.
