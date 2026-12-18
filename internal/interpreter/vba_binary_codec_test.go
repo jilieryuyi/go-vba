@@ -123,6 +123,28 @@ func TestVBAFileDateCodecPreservesOADateRangeBoundaries(t *testing.T) {
 	}
 }
 
+func TestVBAFileDateDecoderRejectsInvalidOADateSerials(t *testing.T) {
+	tests := []struct {
+		name   string
+		serial float64
+	}{
+		{"NaN", math.NaN()},
+		{"positive infinity", math.Inf(1)},
+		{"negative infinity", math.Inf(-1)},
+		{"below supported range", -657435.0},
+		{"above supported range", 2958467.0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := make([]byte, 8)
+			binary.LittleEndian.PutUint64(data, math.Float64bits(test.serial))
+			if _, _, err := decodeVBAFileValue(runtime.DateKind, data); err == nil {
+				t.Fatalf("accepted invalid OLE Automation Date serial %v", test.serial)
+			}
+		})
+	}
+}
+
 func TestVBAFileFloatingPointCodecPreservesIEEE754SpecialValues(t *testing.T) {
 	tests := []struct {
 		name  string
