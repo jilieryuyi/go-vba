@@ -1451,3 +1451,45 @@ func TestRandomPutAdvanceFailureKeepsWrittenPayloadAndRestoresPostWriteCursor(t 
 		t.Fatalf("cursor after failed boundary advance = %d, %v; want restored post-write cursor 2", cursor, seekErr)
 	}
 }
+
+
+type mismatchOneAbsoluteSeekVBAStream struct {
+	VBAFileStream
+	offset int64
+	mismatched bool
+}
+
+func (s *mismatchOneAbsoluteSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	position, err := s.VBAFileStream.Seek(offset, whence)
+	if err == nil && whence == io.SeekStart && offset == s.offset && !s.mismatched {
+		s.mismatched = true
+		return position + 1, nil
+	}
+	return position, err
+}
+
+func TestRandomPutMismatchedBoundaryAdvanceRestoresPostWriteCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-mismatched-boundary-advance.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+	if err := ctx.OpenFileNumber(93, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(93, 4); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[93]
+	file.stream = &mismatchOneAbsoluteSeekVBAStream{VBAFileStream: file.stream, offset: 4}
+
+	err := ctx.PutFileRecord(93, 1, []byte{0xaa, 0xbb})
+	if err == nil || !strings.Contains(err.Error(), "advance past record 1") ||
+		!strings.Contains(err.Error(), "invalid seek position") {
+		t.Fatalf("PutFileRecord error = %v, want mismatched boundary-advance error", err)
+	}
+	if got, want := fs.files[path].data, []byte{0xaa, 0xbb, 'A', 'A', 'B', 'B', 'B', 'B'}; !bytes.Equal(got, want) {
+		t.Fatalf("file bytes = %v, want committed payload: %v", got, want)
+	}
+	if cursor, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || cursor != 2 {
+		t.Fatalf("cursor after mismatched boundary advance = %d, %v; want restored post-write cursor 2", cursor, seekErr)
+	}
+}
