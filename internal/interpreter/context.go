@@ -5081,22 +5081,14 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 	if err != nil {
 		return err
 	}
-	line, err := c.ReadLineFileNumber(number)
-	if errors.Is(err, io.EOF) {
-		return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
-	}
-	if err != nil {
-		return err
-	}
-	fields, err := decodeWriteRecord(line)
-	if err != nil {
-		return err
-	}
-	if len(fields) < len(statement.Targets) {
-		return fmt.Errorf("Input #: record has %d fields, need %d", len(fields), len(statement.Targets))
-	}
-	for i, target := range statement.Targets {
-		value := fields[i]
+	for _, target := range statement.Targets {
+		value, err := c.readInputFieldFileNumber(number)
+		if errors.Is(err, io.EOF) {
+			return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
+		}
+		if err != nil {
+			return err
+		}
 		expression, err := variantLiteralExpression(value, target.GetSpan())
 		if err != nil {
 			return err
@@ -5110,6 +5102,135 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		}
 	}
 	return nil
+}
+
+// readInputFieldFileNumber reads one Input # field from the current file
+// pointer. Unlike Line Input, Input # is a field-oriented stream operation:
+// fields may span physical lines and each invocation advances only as far as
+// the requested field requires.
+func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Variant, error) {
+	file := c.openFile(number, "Input")
+	if file == nil {
+		return runtime.Variant{}, ErrBadFileNumber
+	}
+	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
+		return runtime.Variant{}, ErrBadFileMode
+	}
+	readByte := func() (byte, error) {
+		var one [1]byte
+		n, err := file.stream.Read(one[:])
+		if n == 1 {
+			return one[0], nil
+		}
+		if err == nil {
+			err = io.EOF
+		}
+		if errors.Is(err, io.EOF) {
+			return 0, io.EOF
+		}
+		return 0, fmt.Errorf("Input %d: %w", number, err)
+	}
+	// Leading whitespace, including line endings, is ignored before a field.
+	var first byte
+	for {
+		ch, err := readByte()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' {
+			continue
+		}
+		first = ch
+		break
+	}
+	var raw strings.Builder
+	if first == ',' {
+		raw.WriteString("")
+	} else if first == '"' {
+		raw.WriteByte(first)
+		for {
+			ch, err := readByte()
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated quoted field", ErrInputPastEnd)
+			}
+			raw.WriteByte(ch)
+			if ch != '"' {
+				continue
+			}
+			// Doubled quotes are retained for decodeWriteRecord to unescape.
+			next, nextErr := readByte()
+			if nextErr == nil && next == '"' {
+				raw.WriteByte(next)
+				continue
+			}
+			if nextErr == nil {
+				if next == ',' {
+					break
+				}
+				if next == '\r' || next == '\n' {
+					if next == '\r' {
+						position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+						if seekErr != nil {
+							return runtime.Variant{}, seekErr
+						}
+						following, followingErr := readByte()
+						if followingErr == nil && following != '\n' {
+							_, _ = file.stream.Seek(position, io.SeekStart)
+						}
+					}
+					break
+				}
+				_, seekErr := file.stream.Seek(-1, io.SeekCurrent)
+				if seekErr != nil {
+					return runtime.Variant{}, seekErr
+				}
+			} else if !errors.Is(nextErr, io.EOF) {
+				return runtime.Variant{}, nextErr
+			}
+			break
+		}
+	} else {
+		raw.WriteByte(first)
+		for {
+			ch, err := readByte()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			switch ch {
+			case ',':
+				goto fieldDone
+			case '\r', '\n':
+				if ch == '\r' {
+					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+					if seekErr != nil {
+						return runtime.Variant{}, seekErr
+					}
+					following, followingErr := readByte()
+					if followingErr == nil && following != '\n' {
+						_, _ = file.stream.Seek(position, io.SeekStart)
+					}
+					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+						return runtime.Variant{}, followingErr
+					}
+				}
+				goto fieldDone
+			default:
+				raw.WriteByte(ch)
+			}
+		}
+	}
+fieldDone:
+	fields, err := decodeWriteRecord(raw.String())
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(fields) != 1 {
+		return runtime.Variant{}, fmt.Errorf("Input #: malformed field %q", raw.String())
+	}
+	return fields[0], nil
 }
 
 func decodeWriteRecord(line string) ([]runtime.Variant, error) {
