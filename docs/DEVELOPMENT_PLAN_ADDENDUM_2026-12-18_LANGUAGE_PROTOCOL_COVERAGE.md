@@ -345,3 +345,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep the test and stream fixture in the existing `internal/interpreter/builtin_file_io_test.go`.
 - [ ] Execute focused tests and the full Go suite; no successful runner execution is currently available.
 - LP-05/LP-06: records partial-write/error precedence at the shared file-write boundary. This does not establish atomic rollback of bytes already accepted by a host stream; the file provider owns that behavior.
+
+## Validation log — partial write error precedence
+
+- Test commit: `ee6d2d83711bcc39b79b3a43180b80689dce0dbe`.
+- Push workflow #24508 (run ID `50272572725`) completed with both Go 1.23 Linux and Windows native Automation jobs failed; both returned `steps: null` and no log URLs. This is consistent with the previously observed runner/job startup failure and supplies no test result. The regression remains execution-unverified; CI remains non-blocking.
