@@ -5160,22 +5160,26 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			}
 			return 0, fmt.Errorf("Input %d: %w", number, err)
 		}
-		var one [1]byte
-		n, err := file.stream.Read(one[:])
-		if n == 1 {
-			// io.Reader permits returning data and an error together. The
-			// byte belongs to this read; surface its error on the next call
-			// instead of silently discarding a provider failure.
-			file.inputPendingReadErr = err
-			return one[0], nil
+		// A Reader may temporarily return (0, nil). Retry a bounded number
+		// of times rather than treating one empty read as EOF or failure.
+		for emptyReads := 0; ; emptyReads++ {
+			var one [1]byte
+			n, err := file.stream.Read(one[:])
+			if n == 1 {
+				// Process data before surfacing an accompanying error.
+				file.inputPendingReadErr = err
+				return one[0], nil
+			}
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					return 0, io.EOF
+				}
+				return 0, fmt.Errorf("Input %d: %w", number, err)
+			}
+			if emptyReads >= 99 {
+				return 0, fmt.Errorf("Input %d: %w", number, io.ErrNoProgress)
+			}
 		}
-		if err == nil {
-			err = io.ErrNoProgress
-		}
-		if errors.Is(err, io.EOF) {
-			return 0, io.EOF
-		}
-		return 0, fmt.Errorf("Input %d: %w", number, err)
 	}
 	// Leading whitespace, including line endings, is ignored before a field.
 	var first byte
