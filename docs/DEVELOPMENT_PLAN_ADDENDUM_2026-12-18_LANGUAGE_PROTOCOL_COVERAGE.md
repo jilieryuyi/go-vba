@@ -1594,3 +1594,20 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep all cases in the existing `internal/interpreter/vba_udt_layout_test.go`; no test file proliferation.
 - [ ] Execute focused UDT tests and the full suite on a functioning Go runner; recent Actions failures have no executed steps.
 - LP-03/LP-06: scalar sequential Enum behavior now has explicit regression coverage. Enum arrays in the sequential stream descriptor remain unsupported/unmodeled and require normative protocol review before implementation; fixed-offset UDT Enum arrays have separate coverage. Overall 100% language-protocol coverage remains open.
+
+
+## 2026-12-18 implementation increment — fixed Enum arrays in sequential UDT streams
+
+- [x] Extend `VBAUDTStreamField` with explicit fixed-array Enum element name and declaration identity metadata.
+- [x] Validate that Enum element metadata is complete and is used only for fixed arrays with Long storage; reject misplaced metadata on dynamic arrays, scalars, and Variant members.
+- [x] Preserve Enum element metadata when constructing the fixed-layout codec used by both stream encoding and decoding.
+- [x] Add multidimensional fixed Enum array round-trip tests for Random and Binary, including lower bounds, decoded element identity, and rejection of foreign Enum declarations after decode.
+- [x] Add malformed/misplaced Enum metadata constructor tests in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Run focused UDT tests and the full Go suite on an available runner; source edits are committed but execution is not yet verified.
+- LP-03/LP-06: fixed Long Enum arrays are now represented in the sequential UDT descriptor and retain declaration identity. Dynamic Enum arrays remain explicitly unsupported pending protocol review and a matching dynamic-array decoder/encoder implementation. Variant arrays of Enum values also require separate protocol review. Overall 100% language-protocol coverage remains open.
+
+### Validation log — fixed Enum arrays in sequential UDT streams
+
+- Implementation commits: `dd8b79e4672223ae86bf5d2892c53c2ee4100c50`, `54fadd7a818b27379fa37b4b046c3f17eea9de20`, `0f9670741742b6039d7c38ffb67d293badc59559`.
+- Test commits: `e12620e25e0ab3534a5644445d322fbfd095d6ef`, `853c3ce0bb619d5af4df633ecc1ea5cd32ddf638`.
+- No local Go execution is available through the repository editing connection. CI status is checked independently and will not gate further implementation.
