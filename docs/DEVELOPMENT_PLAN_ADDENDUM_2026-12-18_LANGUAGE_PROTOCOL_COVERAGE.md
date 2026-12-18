@@ -1243,3 +1243,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep parity coverage in `internal/interpreter/binary_file_io_test.go`; no new test file.
 - [ ] Runtime execution remains unverified; no Actions run is attached to the current main commits.
 - Test commits: `9bf6c7f6dcef89cac6cbb71787c926632ef2a1ed`, `66495e0ca4b9418c7fb9e1fa7c563fc9f6f95575`.
+
+
+## 2026-12-18 implementation increment — Random short Put at file boundaries
+
+- [x] Add a consolidated table test for short payload writes into an existing record, verifying the unwritten remainder and later records remain unchanged.
+- [x] Cover a short payload written at the current EOF, verifying file length grows only by the payload while the stream cursor advances to the next fixed-record boundary.
+- [x] Cover a sparse write beyond EOF, explicitly recording the current memory-provider zero-filled gap as implementation behavior rather than asserting it as a VBA language guarantee.
+- [x] Assert final file bytes and stream cursor for every boundary case.
+- [x] Keep the cases in `internal/interpreter/binary_file_io_test.go`.
+- [ ] Runtime execution remains unverified; no Actions run is attached to this commit.
+- [ ] Protocol mapping follow-up: compare the exact Random padding and record-buffer rules with the Microsoft Get/Put statement documentation before changing serialization or buffer semantics.
+- Test commit: `95b36d21992a2da596e88f63a16869a13269d987`.
+- Reference: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement) and [Get statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement).
