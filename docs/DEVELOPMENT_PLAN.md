@@ -9374,3 +9374,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Reuse `internal/interpreter/binary_file_io_test.go`; no new test file and no runtime behavior change.
 - [ ] Runtime execution remains unverified until a GitHub Actions runner executes the test jobs.
 - Test commit: `52c52a82bf57b807e24586357a1841df1de9576b`.
+
+
+## 2026-12-18 — Random Put explicit-to-implicit record progression
+
+- [x] Add an interpreter-level regression proving `Put #file, 3, value` positions the next omitted-record `Put #file,, value` at record 4, not record 1 or record 3.
+- [x] Assert sparse preceding records remain zero-filled, both payloads land at their exact fixed-record offsets, and the final cursor is at the start of record 5.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute the focused Random Get/Put tests and full Go suite on a functioning runner; current Actions runner-startup failures remain non-blocking.
+- LP-03/LP-05: closes a statement-level explicit-Put → implicit-Put pointer progression case. It does not claim complete Random file protocol coverage; record padding, all coercion/type combinations, and reference-runtime validation remain open.
