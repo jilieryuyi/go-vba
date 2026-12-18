@@ -335,3 +335,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - Push workflow #24504 (run ID `50272374995`) was queued when checked. No test execution or pass is claimed. CI remains non-blocking.
 
 - Follow-up for workflow #24504: both Go 1.23 Linux and Windows native Automation jobs completed as failures with `steps: null` and no log URLs. This indicates job startup/runner failure rather than a reported test assertion. The codec regressions remain execution-unverified; CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — partial write error precedence
+
+- [x] Add a Binary-mode provider regression returning a positive partial byte count together with a provider error.
+- [x] Assert `WriteFileNumber` preserves the provider-reported count and wraps the provider error for `errors.Is`.
+- [x] Assert the provider error takes precedence over synthesizing `io.ErrShortWrite` when the provider already returned an error.
+- [x] Keep the test and stream fixture in the existing `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Execute focused tests and the full Go suite; no successful runner execution is currently available.
+- LP-05/LP-06: records partial-write/error precedence at the shared file-write boundary. This does not establish atomic rollback of bytes already accepted by a host stream; the file provider owns that behavior.
