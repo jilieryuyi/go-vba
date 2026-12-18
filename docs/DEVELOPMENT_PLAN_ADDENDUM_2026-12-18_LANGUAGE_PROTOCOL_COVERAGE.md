@@ -860,3 +860,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the assertion in `internal/interpreter/get_put_file_test.go`; no additional test file is introduced.
 - [ ] Execute focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner. CI failures without assigned runners/step logs remain non-blocking and are not test-pass evidence.
 - LP-03/LP-05/LP-06: closes one record-pointer observation gap for malformed complete Random Variant-array records. It does not establish full Get/Put protocol coverage.
+
+
+## Validation log — Random malformed Variant descriptor record boundary
+
+- Test commit: `28ec673e529e3a0039bf9e07950229fa0996b98a`.
+- Push workflow #24628 (run ID `50280487286`) completed with both Go 1.23 jobs failed. GitHub returned `steps: null` and `logs_url: null` for both jobs; this does not establish a source-level test failure or a passing test result.
+- Plan commits: `99a76168b12b17b8592769d9cbaf387404753bcf` and `309a1877565f394a0c3b6575e4bcd3c984399bc0`.
+- CI remains non-blocking. Next: extend Random Get record-boundary checks to nested UDT/dynamic-array fields and continue the MS-VBAL §5.4.5.11 descriptor matrix audit. Keep all related Get/Put regressions in `internal/interpreter/get_put_file_test.go`.
