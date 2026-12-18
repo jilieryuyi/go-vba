@@ -8092,3 +8092,11 @@ Date: 2026-12-11
 - Follow-up regression commit: `361c65409a79c316fb1b285db1ed71a5752ad128`.
 - Added `TestOnErrorResumeRetriesFaultingStatementInsideDoUntil` to `on_error_test.go` for a body fault in a post-test `Do ... Loop Until`. It checks that the body resumes at the failed statement and the postcondition is evaluated after the retried body completes.
 - The preceding consolidation fix is `e0a49653c2675ffd7fa0c6746cd9e513918a0876`; a duplicate import block introduced during the move was removed. No local compilation is available, so this correction still needs CI confirmation.
+
+
+## 2026-12-18 — Bare Resume inside While/Wend
+
+- Test added to the existing `internal/interpreter/on_error_test.go`; keep all On Error protocol regressions in that module file.
+- Covers a failing expression in an active While body, correction in the handler, bare Resume retry, exactly-once side effects, loop completion, Err.Number, and recovery/frame cleanup.
+- Test has not been executed. Latest inspected Actions run for the preceding head failed before runner assignment; do not claim a pass.
+- Next: obtain actionable Go 1.23 runner execution, then continue the MS-VBAL §5.4.4.2 cross-product for Resume with nested loop and GoSub state.
