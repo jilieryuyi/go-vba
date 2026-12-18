@@ -1746,3 +1746,20 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: 72ec6c36ce6774b1224a47ec047f6617e71fb34b.
 - This is a test-only increment; no test pass is claimed without runner execution.
+
+
+## 2026-12-18 implementation increment — variable-width ANSI String arrays in sequential UDT streams
+
+- [x] Correct the sequential UDT dynamic-array layout validator: variable-width String elements (ElementSize = 0) may explicitly select Encoding ASCII or ANSI; fixed-width String elements still require a positive width and an explicit supported encoding.
+- [x] Preserve the existing default behavior: omitted Encoding continues to select the invariant ASCII codec through streamFieldCodec.
+- [x] Make the existing dynamic String-array host-codec failure-atomicity regression construct a valid layout, so it exercises actual encoding/decoding rather than stopping at layout validation.
+- [x] Add a valid variable-width ANSI String-array round trip with a non-ASCII character, non-zero lower bound, following Long member, exact descriptor/payload bytes, consumed-byte accounting, and Random/Binary parity.
+- [x] Keep all coverage in the existing internal/interpreter/vba_udt_layout_test.go module test file.
+- [ ] Execute focused UDT layout tests and the full Go suite on a functioning runner; no passing test result is claimed until Actions actually runs the test steps.
+- LP-02/LP-03/LP-06: closes a real integration gap where the codec-aware dynamic String-array encoder/decoder existed but the layout validator rejected variable-width ANSI metadata. Host ACP discovery, additional/multibyte code pages, reference-runtime verification, remaining type/shape cross-products, and the normative clause matrix remain open. Overall 100% language-protocol coverage is not claimed.
+
+### Validation log — variable-width ANSI String arrays
+
+- Implementation commit: 9dec4c55491a2b7fab910637d04672fb906cb3a9.
+- Regression commit: 73c2c051d853644e690624d5a51af67cf3d7a78d.
+- Tests are committed on main; execution status is pending. CI startup failures remain non-blocking.
