@@ -243,7 +243,7 @@ func TestRandomDynamicArrayDescriptorRejectsInvalidDimensions(t *testing.T) {
 		{"rank above VBA limit", []byte{61, 0}},
 		{"truncated dimension", []byte{1, 0, 1, 0, 0, 0}},
 		{"zero element count", []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
-		{"upper bound overflow", []byte{1, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+		{"upper bound overflow", []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
