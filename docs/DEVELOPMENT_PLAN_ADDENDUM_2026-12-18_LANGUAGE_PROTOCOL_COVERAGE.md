@@ -1712,3 +1712,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: f8ebe8d2f864f71bc3af31beb4d42072788cbd79.
 - Tests validate decoder behavior at the UDT stream boundary; they do not change descriptor encoding or claim that CI ran successfully.
+
+- Follow-up test correction: a signed Long tail expectation was changed to its explicit negative decimal value to avoid a compile-time overflowing constant conversion. Commit: a2d595f3471bc974fc13641b4add2a53f727ccf3.
