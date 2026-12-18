@@ -1448,13 +1448,16 @@ func TestTypedNumericLetAssignmentCoercesArrayElements(t *testing.T) {
 	)); err != nil {
 		t.Fatalf("assign typed numeric array elements: %v", err)
 	}
-	for index, want := range []int64{2, 4} {
-		value, err := ctx.Evaluate(parseExpressionForContext("counts(" + string(rune('0'+index)) + ")"))
+	for index, item := range []struct {
+		expression string
+		want       int64
+	}{{"counts(0)", 2}, {"counts(1)", 4}} {
+		value, err := ctx.Evaluate(parseExpressionForContext(item.expression))
 		if err != nil {
 			t.Fatalf("read counts(%d): %v", index, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
-			t.Fatalf("counts(%d) = %d, %v; want %d", index, got, valueErr, want)
+		if got, valueErr := value.Int64(); valueErr != nil || got != item.want {
+			t.Fatalf("%s = %d, %v; want %d", item.expression, got, valueErr, item.want)
 		}
 	}
 }
