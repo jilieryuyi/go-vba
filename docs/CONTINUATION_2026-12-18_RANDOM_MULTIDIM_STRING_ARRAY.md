@@ -394,3 +394,11 @@
 - [ ] CI/local execution remains pending; recent Actions runs fail before any runner is assigned, with no executed steps. No passing test result is claimed.
 - Protocol reference: MS-VBAL §5.4.5.11 Variant Data File Type Descriptors and Binary File Data Formats tables; the Variant descriptor domain is limited to the 13 listed scalar kinds and rejects Object/UDT.
 - Reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+## 2026-12-18 — protocol audit correction: fixed Variant arrays are not a declared VBA type
+
+- [x] Re-audited the MS-VBAL §2.2 declared-type table. It permits fixed-size arrays only for the listed element types (Boolean, Byte, Currency, Date, Double, Integer, Long, LongLong, Object, Single, String, String*n, class, and UDT); Variant is not in that list.
+- [x] Removed the prior fixed-Variant-array UDT stream implementation and its tests. The earlier implementation was an overextension and must not be counted as protocol coverage.
+- [x] Fixed-array stream layouts now reject ElementKind=EmptyKind (the internal Variant marker); added a regression test in the existing UDT layout test file.
+- [ ] CI/local execution remains pending; GitHub Actions jobs currently fail before runner assignment, and no test pass is claimed.
+- Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69
