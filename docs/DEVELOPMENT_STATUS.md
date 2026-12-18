@@ -23182,3 +23182,17 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Exhausts all 256 byte values, checks exact round trips for every defined value, rejects every undefined byte, and rejects unmappable Unicode and malformed UTF-8.
 - Commits: `03dba8b4755d222eca981292af3e9fb16c457ba7`, `b148ac03afa56972aff04f904906e38161003605`.
 - Validation: not executed locally; no test pass is claimed. Continue development despite CI runner startup failures.
+
+
+## 2026-12-18 — Host text codec Unicode validation
+
+- `decodeVBAFileStringWithCodec` now rejects codec output that is not valid UTF-8 before constructing a runtime String.
+- Added malformed codec-output regression to the existing binary codec test module; no new test file.
+- Removed a duplicate Windows-1250 byte-domain test after confirming an existing test already exhausts the byte table.
+- Commits: `4230f706e59180024ae507d5ef68dc27882a6a6f`, `21b5645585292c17a23c6faad031848f369a1658`, `cd0cebe6fc1c8b9b4683a3adc3962e1cc7ade9c7`.
+- Validation: execution remains unverified; no test pass claimed.
+
+## Protocol note — Random String 0xFFFF marker
+
+- MS-VBAL §5.4.5.11 specifies `FF FF` as the Random-mode length marker for strings longer than 64 KB, but the published Put table does not state the extended length payload layout.
+- The implementation's 65,526-character limit is within the spec's recommended maximum implementation limit (2^16-10); values requiring `FF FF` remain intentionally unsupported pending authoritative layout evidence.
