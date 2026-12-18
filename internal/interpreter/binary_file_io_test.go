@@ -504,3 +504,34 @@ func TestPutRejectsInvalidProviderWriteCounts(t *testing.T) {
 	})
 }
 
+func TestGetRejectsInvalidProviderReadCounts(t *testing.T) {
+	t.Run("Binary", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(68, "invalid-binary-get-count.bin", VBAFileBinary, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[68]
+		file.stream = invalidCountReadVBAStream{VBAFileStream: file.stream, count: 4}
+		got, err := ctx.GetFileBytes(68, nil, 3)
+		if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "invalid byte count 4") {
+			t.Fatalf("GetFileBytes = %v, %v; want invalid provider count error", got, err)
+		}
+	})
+
+	t.Run("Random", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(69, "invalid-random-get-count.dat", VBAFileRandom, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(69, 4); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[69]
+		file.stream = invalidCountReadVBAStream{VBAFileStream: file.stream, count: -1}
+		got, err := ctx.GetFileRecord(69, 1)
+		if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "invalid byte count -1") {
+			t.Fatalf("GetFileRecord = %v, %v; want invalid provider count error", got, err)
+		}
+	})
+}
+
