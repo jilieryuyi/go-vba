@@ -2415,3 +2415,44 @@ func TestPutGetRandomStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		t.Fatalf("Random ANSI round-trip = %q, want café", got)
 	}
 }
+
+
+func TestPutGetRandomUDTUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.SetFileTextCodec(testPaddedANSIFileTextCodec{}); err != nil {
+		t.Fatalf("SetFileTextCodec: %v", err)
+	}
+	fs.files["ansi-udt.dat"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("LocalizedRecord", []VBAUDTFieldLayout{
+		{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 5, Encoding: "ASCII"},
+		{Name: "Age", Kind: runtime.IntegerKind, Offset: 5},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	record := runtime.UserDefinedValue("LocalizedRecord", map[string]runtime.Variant{
+		"Name": runtime.String("café"), "Age": runtime.Integer(31),
+	})
+	if err := ctx.Variables.Declare("record", record, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"ansi-udt.dat\" For Random As #49 Len = 12\nPut #49, 1, record\nrecord.Name = \"\"\nrecord.Age = 0\nGet #49, 1, record\nClose #49")
+	if got, want := fs.files["ansi-udt.dat"].data[:5], []byte{'c', 'a', 'f', 0xe9, ' '}; !bytes.Equal(got, want) {
+		t.Fatalf("Random UDT fixed String bytes = %x, want %x", got, want)
+	}
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, _ := got.Field("Name")
+	if text, _ := name.Text(); text != "café " {
+		t.Fatalf("Random UDT Name = %q, want %q", text, "café ")
+	}
+	age, _ := got.Field("Age")
+	if value, _ := age.Int64(); value != 31 {
+		t.Fatalf("Random UDT Age = %d, want 31", value)
+	}
+}
