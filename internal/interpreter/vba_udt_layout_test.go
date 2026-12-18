@@ -2303,3 +2303,45 @@ func TestVBAUDTStreamDynamicNestedArrayDescriptorDimensionOrder(t *testing.T) {
 		t.Fatalf("Tail = %d, err=%v; want 77", got, err)
 	}
 }
+
+
+func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("MalformedChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("MalformedParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Each descriptor declares one dimension. The child UDT requires four
+	// bytes, so the final case also distinguishes a valid descriptor from a
+	// truncated member payload.
+	validDescriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "missing rank", data: nil},
+		{name: "zero rank", data: []byte{0, 0}},
+		{name: "rank above protocol maximum", data: []byte{61, 0}},
+		{name: "truncated dimension descriptor", data: []byte{1, 0, 1, 0, 0, 0}},
+		{name: "zero dimension size", data: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "upper bound overflows VBA Long", data: []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+		{name: "missing child payload", data: validDescriptor},
+		{name: "truncated child payload", data: append(append([]byte(nil), validDescriptor...), 0x01, 0x02, 0x03)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, _, err := layout.DecodeRandom(test.data); err == nil {
+				t.Fatal("expected malformed dynamic nested UDT array to be rejected")
+			}
+		})
+	}
+}
