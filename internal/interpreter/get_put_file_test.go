@@ -3390,3 +3390,49 @@ Open "invalid-binary-variant-payload.dat" For Binary Access Read As #124`)
 		}
 	}
 }
+
+
+func TestRandomGetInvalidVariantArrayPayloadPreservesAllDestinationElements(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// Random dynamic arrays start with rank and per-dimension bounds. The
+	// elements then use ordinary Random Variant descriptors and payloads.
+	// The second element is a complete Boolean descriptor with invalid data.
+	fs.files["invalid-random-variant-array-payload.dat"] = &memoryVBAStream{data: []byte{
+		1, 0, // rank
+		2, 0, 0, 0, // dimension element count
+		0, 0, 0, 0, // lower bound
+		3, 0, 0x40, 0xe2, 0x01, 0x00, // Long Variant(123456)
+		11, 0, 0x01, 0x00, // invalid Boolean Variant payload
+	}}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(0 To 1)
+values(0) = 111
+values(1) = False
+Open "invalid-random-variant-array-payload.dat" For Random Access Read As #124 Len = 20`)
+
+	tokens, lexDiagnostics := lexer.New("Get #124, 1, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random dynamic Variant array Get error = nil, want invalid Boolean payload error")
+	}
+
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []runtime.Variant{runtime.Long(111), runtime.Boolean(false)} {
+		got, getErr := values.ArrayAt([]int64{int64(index)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if equal, _ := got.Equal(want); !equal {
+			t.Fatalf("values(%d) after invalid Random Variant payload = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
+		}
+	}
+}
