@@ -1590,3 +1590,61 @@ func TestVBACVErrBuiltinProtocolCases(t *testing.T) {
 		}
 	}
 }
+
+
+// TestVBACVErrAndErrorBuiltins covers the public Error and CVErr intrinsic
+// boundaries without creating a separate test file for this builtin module.
+func TestVBACVErrAndErrorBuiltins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	for _, number := range []int64{0, 1, 32767, 65535} {
+		value, err := ctx.builtinCVErr([]runtime.Variant{runtime.Long(int32(number))})
+		if err != nil {
+			t.Fatalf("CVErr(%d): %v", number, err)
+		}
+		if value.Kind() != runtime.ErrorKind {
+			t.Errorf("CVErr(%d) kind = %s, want Error", number, value.Kind())
+		}
+		code, err := value.ErrorCode()
+		if err != nil || int64(code) != number {
+			t.Errorf("CVErr(%d) code = %d, %v; want %d", number, code, err, number)
+		}
+	}
+
+	for _, argument := range []runtime.Variant{
+		runtime.Long(-1),
+		runtime.Long(65536),
+		runtime.String("not an error number"),
+	} {
+		if _, err := ctx.builtinCVErr([]runtime.Variant{argument}); err == nil {
+			t.Errorf("CVErr(%v) should reject an out-of-range or nonnumeric value", argument)
+		}
+	}
+
+	for _, test := range []struct {
+		number int32
+		want   string
+	}{
+		{number: 0, want: ""},
+		{number: 1004, want: "Application-defined or object-defined error"},
+		{number: 65535, want: "Application-defined or object-defined error"},
+	} {
+		value, err := ctx.builtinError([]runtime.Variant{runtime.Long(test.number)})
+		if err != nil {
+			t.Fatalf("Error(%d): %v", test.number, err)
+		}
+		got, err := value.Text()
+		if err != nil || got != test.want {
+			t.Errorf("Error(%d) = %q, %v; want %q", test.number, got, err, test.want)
+		}
+	}
+
+	if value, err := ctx.builtinError(nil); err != nil {
+		t.Fatalf("Error() without a current error: %v", err)
+	} else if got, textErr := value.Text(); textErr != nil || got != "" {
+		t.Errorf("Error() without a current error = %q, %v; want empty string", got, textErr)
+	}
+	if _, err := ctx.builtinError([]runtime.Variant{runtime.Long(1), runtime.Long(2)}); err == nil {
+		t.Fatal("Error with more than one argument should fail")
+	}
+}
