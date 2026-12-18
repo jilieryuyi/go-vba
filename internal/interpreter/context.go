@@ -5154,6 +5154,15 @@ func decodeWriteRecord(line string) ([]runtime.Variant, error) {
 			case "#FALSE#":
 				field = runtime.Boolean(false)
 			default:
+				if strings.HasPrefix(strings.ToUpper(raw), "#ERROR ") && strings.HasSuffix(raw, "#") {
+					codeText := strings.TrimSpace(raw[len("#ERROR ") : len(raw)-1])
+					code, parseErr := strconv.ParseInt(codeText, 10, 32)
+					if parseErr != nil {
+						return nil, fmt.Errorf("Input #: invalid Error marker %q", raw)
+					}
+					field = runtime.ErrorValue(int32(code))
+					break
+				}
 				if strings.HasPrefix(raw, "#") && strings.HasSuffix(raw, "#") && len(raw) > 2 {
 					date, err := runtime.CDate(runtime.String(raw[1 : len(raw)-1]))
 					if err != nil {
@@ -5219,6 +5228,14 @@ func variantLiteralExpression(value runtime.Variant, span source.Span) (ast.Expr
 	case runtime.SingleKind, runtime.DoubleKind:
 		n, _ := value.Float64()
 		kind, lexeme = token.FloatingLiteral, strconv.FormatFloat(n, 'g', -1, 64)
+	case runtime.ErrorKind:
+		code, err := value.ErrorCode()
+		if err != nil {
+			return nil, err
+		}
+		argument := &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: strconv.FormatInt(int64(code), 10), Span: span}}
+		callee := &ast.IdentifierExpression{Token: token.Token{Kind: token.Identifier, Lexeme: "CVErr", Span: span}}
+		return &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}, Callee: callee, Arguments: []*ast.Argument{{NodeBase: ast.NodeBase{Span: span}, Value: argument}}}, nil
 	default:
 		return nil, fmt.Errorf("Input #: cannot assign Variant subtype %s", value.Kind())
 	}
