@@ -8118,3 +8118,12 @@ Date: 2026-12-11
 - Next highest-value LP-03/LP-05/LP-06 step: add Binary dynamic-array partial-Get atomicity and malformed complete-record Variant/UDT decode-failure atomicity, then audit Get assignment commit boundaries for every supported shape. Keep tests in `get_put_file_test.go`.
 - Continue LP-02 host code-page injection and multibyte-code-page policy separately; do not infer ACP from the process locale.
 - LP-04 remains deferred until normative/reference evidence defines bytes after the Random String `FF FF` sentinel. CI runner failures remain non-blocking.
+
+
+## 2026-12-18 — Continuation handoff: Binary dynamic Variant array partial Get
+
+- Test commit on `main`: `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
+- Added Binary dynamic Variant-array partial-read atomicity regression to the existing `internal/interpreter/get_put_file_test.go`. It truncates the second element after a complete first element and verifies the entire destination remains unchanged.
+- Test not executed locally; check Actions status before reporting validation. CI failures do not block the next implementation increment.
+- Next: add complete-read malformed Variant element descriptor/payload tests that assert destination atomicity, then inspect Binary dynamic homogeneous array paths and UDT nested-array Get staging. Keep all Get/Put cases in `get_put_file_test.go`.
+- Continue tracking exact normative coverage separately; task checkbox completion is not protocol coverage percentage.
