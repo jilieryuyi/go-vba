@@ -361,3 +361,10 @@
 - [x] Retained a non-zero lower bound and exact per-element value equality checks after decoding.
 - [x] Kept the coverage in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file was added.
 - [ ] Runtime/CI verification remains pending; current GitHub Actions failures have no retrievable job logs or diagnostic artifacts.
+
+## 2026-12-18 — UDT scalar Variant subtype integration
+
+- [x] Added a table-driven UDT stream integration test for all 13 MS-VBAL scalar Variant file descriptors.
+- [x] Verifies the exact two-byte descriptor, decoded subtype, exact payload value, record-consumption length, and preservation of following record bytes.
+- [x] Kept the cases in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was added.
+- [ ] CI remains unavailable for diagnosis: recent Linux and Windows jobs terminate within seconds, publish no artifacts, and their job-log blobs return 404. No passing test result is claimed.
