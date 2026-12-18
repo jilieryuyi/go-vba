@@ -1175,8 +1175,8 @@ func TestRandomLocAndSeekUseDocumentedRecordPositions(t *testing.T) {
 }
 
 
-// mismatchedSuccessfulSeekVBAStream reports a successful but incorrect
-// absolute-seek position without moving the underlying stream.
+// mismatchedSuccessfulSeekVBAStream moves the cursor but reports an incorrect
+// successful absolute-seek position.
 type mismatchedSuccessfulSeekVBAStream struct {
 	VBAFileStream
 }
@@ -1240,5 +1240,93 @@ func TestRandomOperationsRejectMismatchedSuccessfulAbsoluteSeek(t *testing.T) {
 				t.Fatalf("file bytes = %q, want unchanged %q", got, want)
 			}
 		})
+	}
+}
+
+
+type failRestoreAbsoluteSeekVBAStream struct {
+	VBAFileStream
+	absoluteCalls int
+}
+
+func (s *failRestoreAbsoluteSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart {
+		s.absoluteCalls++
+		if s.absoluteCalls == 1 {
+			position, err := s.VBAFileStream.Seek(offset, whence)
+			if err != nil {
+				return position, err
+			}
+			return position + 1, nil
+		}
+		return 0, errInjectedSeekFailure
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestAbsoluteSeekReportsRollbackFailure(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "absolute-seek-rollback-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+	if err := ctx.OpenFileNumber(88, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(88, 4); err != nil {
+		t.Fatal(err)
+	}
+	stream := &failRestoreAbsoluteSeekVBAStream{VBAFileStream: ctx.openFiles[88].stream}
+	ctx.openFiles[88].stream = stream
+
+	_, err := ctx.SeekFileRecord(88, 2)
+	if err == nil || !strings.Contains(err.Error(), "failed to restore stream position") {
+		t.Fatalf("SeekFileRecord error = %v; want explicit rollback failure", err)
+	}
+	if !errors.Is(err, errInjectedSeekFailure) {
+		t.Fatalf("SeekFileRecord error = %v; want original provider failure preserved", err)
+	}
+	if stream.absoluteCalls != 2 {
+		t.Fatalf("absolute seek calls = %d; want attempted operation and rollback", stream.absoluteCalls)
+	}
+	position, seekErr := fs.files[path].Seek(0, io.SeekCurrent)
+	if seekErr != nil || position != 4 {
+		t.Fatalf("underlying cursor after failed rollback = %d, %v; want observed displaced position 4", position, seekErr)
+	}
+}
+
+type failCurrentPositionVBAStream struct {
+	VBAFileStream
+	err error
+}
+
+func (s failCurrentPositionVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekCurrent {
+		return 0, s.err
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestAbsoluteSeekDoesNotMoveWhenOriginalPositionCannotBeRead(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "absolute-seek-current-position-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+	if err := ctx.OpenFileNumber(89, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(89, 4); err != nil {
+		t.Fatal(err)
+	}
+	stream := fs.files[path]
+	if _, err := stream.Seek(2, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	ctx.openFiles[89].stream = failCurrentPositionVBAStream{VBAFileStream: ctx.openFiles[89].stream, err: errInjectedSeekFailure}
+
+	_, err := ctx.SeekFileRecord(89, 2)
+	if !errors.Is(err, errInjectedSeekFailure) {
+		t.Fatalf("SeekFileRecord error = %v; want current-position provider error", err)
+	}
+	position, seekErr := stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil || position != 2 {
+		t.Fatalf("underlying cursor = %d, %v; want unchanged position 2", position, seekErr)
 	}
 }
