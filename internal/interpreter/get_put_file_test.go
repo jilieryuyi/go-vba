@@ -664,6 +664,42 @@ func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
 	}
 }
 
+func TestBinaryGetPutVariableLengthStringArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["strings.bin"] = &memoryVBAStream{}
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{-1}, runtime.String("abc")); err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{0}, runtime.String("xy")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("values", values, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"strings.bin\" For Binary Access Read Write As #3\nPut #3,, values\nvalues(-1) = \"   \"\nvalues(0) = \"  \"\nSeek #3, 1\nGet #3,, values\nClose #3")
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements, err := got.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"abc", "xy"} {
+		value, textErr := elements[i].Text()
+		if textErr != nil || value != want {
+			t.Errorf("element %d = %q, err=%v; want %q", i, value, textErr, want)
+		}
+	}
+	if gotBytes := string(fs.files["strings.bin"].data); gotBytes != "abcxy" {
+		t.Fatalf("Binary String array bytes = %q, want %q", gotBytes, "abcxy")
+	}
+}
+
 func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["array.dat"] = &memoryVBAStream{}
