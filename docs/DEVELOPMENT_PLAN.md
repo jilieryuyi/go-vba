@@ -9004,3 +9004,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Snapshot array-bound metadata when constructing the stream layout.
 - [ ] Still outstanding: nested UDT array elements, dynamic UDT arrays, Binary-mode stream codec, extended-length String representations, and broader protocol conformance.
 - [ ] CI runner is still unavailable; formatting, compilation, and tests need execution on a runner.
+
+
+## 2026-12-18 — nested UDT elements in fixed stream arrays
+
+- [x] Added ElementNested metadata for fixed arrays whose element type is a UDT stream layout.
+- [x] Encode validates allocated array shape, exact declared bounds, element UDT type identity, and serializes each element in row-major order.
+- [x] Decode processes each nested element sequentially, preserving variable-length child members and exact total consumed bytes.
+- [x] Added tests in the existing UDT layout test file for multidimensional bounds, nested scalar/String members, trailing data, following fields, and invalid element declarations/types.
+- [ ] Remaining: dynamic arrays of UDT elements, Binary-mode UDT stream, extended-length String descriptors, and broad Microsoft conformance coverage.
+- [ ] Go formatting/compilation/tests and Windows Office differential tests remain unverified until Actions runners are available.
