@@ -4689,3 +4689,76 @@ func TestVBAUDTStreamRejectsEnumElementMetadataOnVariantArrays(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAUDTStreamVariantArrayRejectsInvalidDescriptorMatrixAtomically(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	layouts := []struct {
+		name string
+		layout VBAUDTStreamLayout
+		prefix []byte
+	}{
+		{
+			name: "fixed",
+			layout: mustVBAUDTStreamLayoutForTest(t, "FixedVariantDescriptorMatrix", []VBAUDTStreamField{
+				{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
+				{Name: "Tail", Kind: runtime.LongKind},
+			}),
+		},
+		{
+			name: "dynamic",
+			layout: mustVBAUDTStreamLayoutForTest(t, "DynamicVariantDescriptorMatrix", []VBAUDTStreamField{
+				{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+				{Name: "Tail", Kind: runtime.LongKind},
+			}),
+			prefix: []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0},
+		},
+	}
+	invalidDescriptors := []struct {
+		name string
+		bytes []byte
+	}{
+		{name: "unassigned 09", bytes: []byte{0x09, 0x00}},
+		{name: "unassigned 0a", bytes: []byte{0x0a, 0x00}},
+		{name: "unassigned 0f", bytes: []byte{0x0f, 0x00}},
+		{name: "unassigned 12", bytes: []byte{0x12, 0x00}},
+		{name: "unassigned 13", bytes: []byte{0x13, 0x00}},
+		{name: "unassigned 15", bytes: []byte{0x15, 0x00}},
+		{name: "unassigned 1f", bytes: []byte{0x1f, 0x00}},
+		{name: "unassigned 21", bytes: []byte{0x21, 0x00}},
+		{name: "nonzero high byte", bytes: []byte{0x03, 0x01}},
+		{name: "reversed bytes", bytes: []byte{0x00, 0x03}},
+		{name: "unknown large value", bytes: []byte{0xff, 0x7f}},
+	}
+	for _, layoutCase := range layouts {
+		t.Run(layoutCase.name, func(t *testing.T) {
+			for _, descriptor := range invalidDescriptors {
+				t.Run(descriptor.name, func(t *testing.T) {
+					payload := append(append([]byte(nil), layoutCase.prefix...), descriptor.bytes...)
+					payload = append(payload, 0x78, 0x56, 0x34, 0x12)
+					for _, mode := range []struct {
+						name string
+						decode func([]byte) (map[string]runtime.Variant, int, error)
+					}{
+						{name: "Random", decode: layoutCase.layout.DecodeRandom},
+						{name: "Binary", decode: layoutCase.layout.DecodeBinary},
+					} {
+						t.Run(mode.name, func(t *testing.T) {
+							values, consumed, err := mode.decode(payload)
+							if err == nil { t.Fatal("accepted invalid Variant descriptor") }
+							if consumed != 0 { t.Fatalf("consumed %d bytes on failure, want 0", consumed) }
+							if values != nil { t.Fatalf("returned partial values on failure: %#v", values) }
+						})
+					}
+				})
+			}
+		})
+	}
+}
+
+func mustVBAUDTStreamLayoutForTest(t *testing.T, name string, fields []VBAUDTStreamField) VBAUDTStreamLayout {
+	t.Helper()
+	layout, err := NewVBAUDTStreamLayout(name, fields)
+	if err != nil { t.Fatalf("NewVBAUDTStreamLayout(%s): %v", name, err) }
+	return layout
+}
