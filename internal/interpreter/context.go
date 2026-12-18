@@ -5135,16 +5135,22 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Varian
 	for {
 		ch, err := readByte()
 		if err != nil {
+			if errors.Is(err, io.EOF) && file.inputPendingEmpty {
+				file.inputPendingEmpty = false
+				return runtime.Empty(), nil
+			}
 			return runtime.Variant{}, err
 		}
 		if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' {
 			continue
 		}
 		first = ch
+		file.inputPendingEmpty = false
 		break
 	}
 	var raw strings.Builder
 	if first == ',' {
+		file.inputPendingEmpty = true
 		raw.WriteString("")
 	} else if first == '"' {
 		raw.WriteByte(first)
@@ -5201,6 +5207,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Varian
 			}
 			switch ch {
 			case ',':
+				file.inputPendingEmpty = true
 				goto fieldDone
 			case '\r', '\n':
 				if ch == '\r' {
