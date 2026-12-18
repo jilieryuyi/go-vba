@@ -2492,3 +2492,24 @@ func TestPutGetBinaryStringArrayUsesEvaluationContextANSIFileCodec(t *testing.T)
 		}
 	}
 }
+
+
+func TestPutGetBinaryStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+		t.Fatalf("SetFileTextCodec: %v", err)
+	}
+	fs.files["ansi-binary.bin"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Dim payload As String\nOpen \"ansi-binary.bin\" For Binary Access Read Write As #51\npayload = \"€ café\"\nPut #51,, payload\npayload = \"xxxxxx\"\nSeek #51, 1\nGet #51,, payload\nClose #51")
+	want := []byte{0x80, ' ', 'c', 'a', 'f', 0xe9}
+	if got := fs.files["ansi-binary.bin"].data; !bytes.Equal(got, want) {
+		t.Fatalf("Binary ANSI String bytes = %x, want %x", got, want)
+	}
+	value, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "€ café" {
+		t.Fatalf("Binary ANSI String round-trip = %q, want %q", got, "€ café")
+	}
+}
