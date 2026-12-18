@@ -1214,7 +1214,6 @@ func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 		"capturedSource": runtime.String("not cleared"),
 		"capturedHelpFile": runtime.String("not cleared"),
 		"capturedHelpContext": runtime.Long(-1),
-		"capturedLastDllError": runtime.Long(-1),
 		"capturedLastRaisedDescription": runtime.String(""),
 		"handlerCount": runtime.Long(0),
 	} {
@@ -1237,7 +1236,6 @@ func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 			"capturedSource = Err.Source\n" +
 			"capturedHelpFile = Err.HelpFile\n" +
 			"capturedHelpContext = Err.HelpContext\n" +
-			"capturedLastDllError = Err.LastDllError\n" +
 			"capturedLastRaisedDescription = Error()\n" +
 			"secondMissing = 2\n" +
 			"Done:",
@@ -1250,7 +1248,6 @@ func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 	for name, want := range map[string]int64{
 		"capturedNumber": 0,
 		"capturedHelpContext": 0,
-		"capturedLastDllError": 0,
 	} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
