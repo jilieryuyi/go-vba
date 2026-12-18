@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -1338,5 +1339,39 @@ func TestVBADefaultButton4RuntimeConstantValueAndShadowing(t *testing.T) {
 	}
 	if value, err := got.Int64(); err != nil || value != 42 {
 		t.Fatalf("shadowed vbDefaultButton4 = %v, %v; want 42", got, err)
+	}
+}
+
+
+func TestTypedNumericLetAssignmentUsesMSVBAL30Coercion(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.ExecuteStatement(&ast.LocalDeclarationStatement{
+		Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "rounded", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		expression string
+		want int64
+	}{{"2.5", 2}, {"3.5", 4}} {
+		if err := ctx.ExecuteStatement(assignment("rounded", tc.expression, ast.LetAssignment)); err != nil {
+			t.Fatalf("assign %s: %v", tc.expression, err)
+		}
+		got, err := ctx.Variables.Get("rounded")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if value, _ := got.Int64(); value != tc.want {
+			t.Errorf("rounded after %s = %d, want %d", tc.expression, value, tc.want)
+		}
+	}
+
+	if err := ctx.Variables.DeclareTyped("floating", runtime.Double(0), runtime.DoubleKind, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Assign("floating", runtime.Double(math.Inf(1)), ast.LetAssignment); !errors.Is(err, runtime.ErrOverflow) {
+		t.Fatalf("assign +Inf to typed Double error = %v, want Overflow", err)
 	}
 }
