@@ -57,10 +57,15 @@ func TestVBAFileFloatingPointCodecPreservesIEEE754SpecialValues(t *testing.T) {
 		{"Single positive infinity", runtime.Single(float64(math.Inf(1))), func(v float64) bool { return math.IsInf(v, 1) }},
 		{"Single negative infinity", runtime.Single(float64(math.Inf(-1))), func(v float64) bool { return math.IsInf(v, -1) }},
 		{"Single NaN", runtime.Single(math.NaN()), math.IsNaN},
+		{"Single negative zero", runtime.Single(math.Copysign(0, -1)), func(v float64) bool { return v == 0 && math.Signbit(v) }},
+		{"Single smallest subnormal", runtime.Single(float64(math.SmallestNonzeroFloat32)), func(v float64) bool { return math.Float32bits(float32(v)) == 1 }},
+		{"Single maximum finite", runtime.Single(float64(math.MaxFloat32)), func(v float64) bool { return math.Float32bits(float32(v)) == math.Float32bits(math.MaxFloat32) }},
 		{"Double positive infinity", runtime.Double(math.Inf(1)), func(v float64) bool { return math.IsInf(v, 1) }},
 		{"Double negative infinity", runtime.Double(math.Inf(-1)), func(v float64) bool { return math.IsInf(v, -1) }},
 		{"Double NaN", runtime.Double(math.NaN()), math.IsNaN},
 		{"Double negative zero", runtime.Double(math.Copysign(0, -1)), func(v float64) bool { return v == 0 && math.Signbit(v) }},
+		{"Double smallest subnormal", runtime.Double(math.SmallestNonzeroFloat64), func(v float64) bool { return math.Float64bits(v) == 1 }},
+		{"Double maximum finite", runtime.Double(math.MaxFloat64), func(v float64) bool { return math.Float64bits(v) == math.Float64bits(math.MaxFloat64) }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
