@@ -90,6 +90,12 @@ func TestVBAFileVariantRejectsUnknownAndTruncatedDescriptors(t *testing.T) {
 	if _, _, err := decodeVBAFileVariant(runtime.Empty(), []byte{0xff, 0x7f}, true); err == nil {
 		t.Fatal("expected unknown descriptor error")
 	}
+	for _, descriptor := range []uint16{0x0010, 0x0011, 0x0020} {
+		encoded := []byte{byte(descriptor), byte(descriptor >> 8)}
+		if _, _, err := decodeVBAFileVariant(runtime.Empty(), encoded, true); err == nil {
+			t.Errorf("descriptor 0x%04x is not a supported VBA Variant subtype", descriptor)
+		}
+	}
 	if _, err := encodeVBAFileVariant(runtime.ObjectValue(struct{}{}), true); err == nil {
 		t.Fatal("expected object Variant to be rejected")
 	}
