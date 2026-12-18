@@ -1805,3 +1805,9 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: `65eb5635f2cd7f9dc6238d542b0aba531fec8d23`.
 - Actions status: pending inspection.
+
+
+### CI update — nested Variant-array composition
+
+- Push Actions run #24869 (`50295783153`) for test commit `65eb5635f2cd7f9dc6238d542b0aba531fec8d23`: Go 1.23 and Windows native Automation jobs both report failure; the jobs response again has `steps: null` and no logs.
+- No evidence that test commands ran. Keep this test set committed/unverified; LP-07 remains non-blocking and infrastructure-degraded.
