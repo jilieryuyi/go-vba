@@ -9454,3 +9454,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute the focused UDT tests and full `go test ./...` on a functioning runner. The latest observed Actions jobs continue to fail before runner allocation (runner ID 0, no steps); this is not evidence of a code test failure or pass.
 - Protocol scope: validates record-level publication atomicity for a late scalar truncation after a dynamic String array. It does not replace the broader per-kind malformed-payload matrix or Office runtime interoperability.
 - Test commit: `38a0ef597219ec0d15696a6ccab7ed81c9b95d0f`.
+
+
+## 2026-12-19 — Random Get malformed-record cursor semantics
+
+- [x] Extend the existing malformed dynamic Variant-array Random Get regression rather than creating another test file.
+- [x] After the complete fixed-length record is read but its array descriptor is rejected, assert the stream is at the next record boundary, `Loc` reports one completed record, and `Seek` reports the next implicit record number (2).
+- [x] Preserve the existing assertion that the destination array remains unchanged after decode failure.
+- [ ] Execute the focused Get/Put test and `go test ./...` on a functioning runner. The most recent Actions runs fail before runner allocation; no test pass is inferred.
+- Protocol distinction: a complete record with malformed payload advances the Random file position; a partial physical read is separately covered and does not claim a complete record. Keep those cases distinct.
+- Test commit: `3fd00f26cc47f4323935be0bbb304d9c98bfa341`.
