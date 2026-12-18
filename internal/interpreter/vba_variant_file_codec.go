@@ -36,8 +36,10 @@ var vbaVariantDescriptorKinds = func() map[uint16]runtime.Kind {
 }()
 
 // encodeVBAFileVariant writes the two-byte VarType descriptor required for a
-// variable declared As Variant, followed by the subtype's ordinary file data.
-// Object, UDT, arrays and unsupported scalar payloads remain explicitly rejected.
+// scalar variable declared As Variant, followed by the subtype's ordinary file
+// data. Arrays are serialized by the array path: Put permits a Variant array
+// variable, but not a scalar Variant whose current value is an array. Object,
+// UDT and unsupported scalar payloads remain explicitly rejected.
 func encodeVBAFileVariant(value runtime.Variant, random bool) ([]byte, error) {
 	descriptor, ok := vbaVariantTypeDescriptors[value.Kind()]
 	if !ok {
