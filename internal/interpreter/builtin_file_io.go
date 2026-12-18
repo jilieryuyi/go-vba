@@ -535,7 +535,16 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 					return "", fmt.Errorf("Line Input %d: locate after carriage return: %w", number, seekErr)
 				}
 				var next [1]byte
-				read, readErr := file.stream.Read(next[:])
+				read, readErr := 0, error(nil)
+				for emptyReads := 0; ; emptyReads++ {
+					read, readErr = file.stream.Read(next[:])
+					if read != 0 || readErr != nil {
+						break
+					}
+					if emptyReads >= 99 {
+						return "", fmt.Errorf("Line Input %d: inspect line terminator: %w", number, io.ErrNoProgress)
+					}
+				}
 				if read == 1 && next[0] != '\n' {
 					if _, rewindErr := file.stream.Seek(position, io.SeekStart); rewindErr != nil {
 						return "", fmt.Errorf("Line Input %d: restore position after carriage return: %w", number, rewindErr)
