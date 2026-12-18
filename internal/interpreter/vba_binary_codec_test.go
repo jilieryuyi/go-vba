@@ -1495,7 +1495,10 @@ func TestVBAFileScalarDecoderRejectsEveryTruncatedPrefix(t *testing.T) {
 				}
 			}
 			_, consumed, err := decodeVBAFileValue(test.kind, full)
-			if err == nil && consumed != test.size {
+			if err != nil {
+				t.Fatalf("complete zero-valued %s payload was rejected: %v", test.name, err)
+			}
+			if consumed != test.size {
 				t.Fatalf("complete %d-byte value reported %d consumed bytes", test.size, consumed)
 			}
 		})
