@@ -8034,3 +8034,11 @@ Date: 2026-12-11
 - Keep error-handling tests grouped in `on_error_test.go`.
 - Not executed. Check Actions for the latest main head and obtain actual step logs. Do not infer success from a completed run without test steps/logs.
 - Next: extend plain Resume coverage to nested blocks and procedure boundaries, then verify interaction with GoSub frames, For/For Each and With receiver stacks. Compare edge behavior with MS-VBAL before changing implementation.
+
+
+## 2026-12-18 — Nested plain Resume retry regression
+
+- Test commit: `61903e0115cd850adfadf2a31872bf4262e65d0d`.
+- `internal/interpreter/on_error_test.go` now covers a division-by-zero assignment inside a nested If block. The handler repairs the divisor and uses bare `Resume`; the regression checks retry of the exact failing statement, continuation through the remainder of the If body, one handler invocation, Err.Number, and recovery/execution-frame cleanup.
+- Test execution is pending. Check Actions for this commit and require actual test steps/logs; previous runs failed before exposing job steps.
+- Next: add plain Resume regressions for nested With/loop bodies and procedure boundaries, keeping all error-handler tests in `on_error_test.go`. Continue comparing each behavior with MS-VBAL §5.4.4.2; protocol coverage is not yet 100%.
