@@ -5232,7 +5232,12 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Varian
 fieldDone:
 	fields, err := decodeWriteRecord(raw.String())
 	if err != nil {
-		return runtime.Variant{}, err
+		if strings.HasPrefix(raw.String(), "\"") {
+			return runtime.Variant{}, err
+		}
+		// Input # permits unquoted String fields. Numeric and special-value
+		// spellings are decoded above; remaining text is a String value.
+		return runtime.String(raw.String()), nil
 	}
 	if len(fields) != 1 {
 		return runtime.Variant{}, fmt.Errorf("Input #: malformed field %q", raw.String())
