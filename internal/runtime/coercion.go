@@ -162,12 +162,12 @@ func Convert(value Variant, target Kind) (Variant, error) {
 // category and the finite-value requirement of floating/fixed-point Let coercion.
 func LetCoerceNumeric(value Variant, target Kind) (Variant, error) {
 	switch value.kind {
-	case ByteKind, IntegerKind, LongKind, LongLongKind, SingleKind, DoubleKind, CurrencyKind, DecimalKind:
+	case ByteKind, IntegerKind, LongKind, LongLongKind, LongPtrKind, SingleKind, DoubleKind, CurrencyKind, DecimalKind:
 	default:
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 	}
 	switch target {
-	case ByteKind, IntegerKind, LongKind, LongLongKind, SingleKind, DoubleKind, CurrencyKind, DecimalKind:
+	case ByteKind, IntegerKind, LongKind, LongLongKind, LongPtrKind, SingleKind, DoubleKind, CurrencyKind, DecimalKind:
 	default:
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 	}
