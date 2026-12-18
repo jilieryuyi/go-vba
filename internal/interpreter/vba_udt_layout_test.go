@@ -946,3 +946,71 @@ func TestVBAUDTMultidimensionalFixedEnumArrayRetainsDeclarationAfterDecode(t *te
 		t.Fatalf("decoded multidimensional fixed Enum array rejected its declared Enum: %v", err)
 	}
 }
+
+
+func TestVBAUDTStreamRandomRoundTripUsesDeclarationOrderWithoutPadding(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("Child", []VBAUDTStreamField{
+		{Name: "Code", Kind: runtime.IntegerKind},
+		{Name: "Label", Kind: runtime.StringKind},
+	})
+	if err != nil { t.Fatal(err) }
+	child.TypeIdentity = "project:Child"
+	parent, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.ByteKind},
+		{Name: "Payload", Variant: true},
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil { t.Fatal(err) }
+	parent.TypeIdentity = "project:Parent"
+	childValue := runtime.UserDefinedValueWithIdentity("Child", child.TypeIdentity, map[string]runtime.Variant{
+		"Code": runtime.Integer(7), "Label": runtime.String("ok"),
+	})
+	values := map[string]runtime.Variant{
+		"Prefix": runtime.Byte(0x5a),
+		"Payload": runtime.String("vba"),
+		"Child": childValue,
+		"Tail": runtime.Long(0x12345678),
+	}
+	encoded, err := parent.EncodeRandom(values)
+	if err != nil { t.Fatal(err) }
+	// Byte, Variant descriptor + Random string descriptor/payload, nested
+	// Integer + Random string descriptor/payload, and Long: no alignment gaps.
+	want := []byte{0x5a, 0x08, 0x00, 0x03, 0x00, 'v', 'b', 'a', 0x07, 0x00, 0x02, 0x00, 'o', 'k', 0x78, 0x56, 0x34, 0x12}
+	if !bytes.Equal(encoded, want) { t.Fatalf("encoded = %x, want %x", encoded, want) }
+	withTail := append(append([]byte(nil), encoded...), 0xaa, 0xbb)
+	decoded, consumed, err := parent.DecodeRandom(withTail)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	if decoded["Prefix"].Kind() != runtime.ByteKind { t.Fatalf("Prefix kind = %s", decoded["Prefix"].Kind()) }
+	if equal, _ := decoded["Payload"].Equal(runtime.String("vba")); !equal { t.Fatalf("Payload = %v", decoded["Payload"]) }
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
+	gotChild, err := decoded["Child"].Field("Label")
+	if err != nil { t.Fatal(err) }
+	if equal, _ := gotChild.Equal(runtime.String("ok")); !equal { t.Fatalf("nested Label = %v", gotChild) }
+	if identity, _ := decoded["Child"].UserDefinedTypeIdentity(); identity != child.TypeIdentity {
+		t.Fatalf("nested identity = %q, want %q", identity, child.TypeIdentity)
+	}
+}
+
+func TestVBAUDTStreamRandomRejectsInvalidLayoutsAndValues(t *testing.T) {
+	if _, err := NewVBAUDTStreamLayout("Bad", []VBAUDTStreamField{{Name: "Value", Kind: runtime.LongPtrKind}}); err == nil {
+		t.Fatal("expected unsupported scalar kind to be rejected")
+	}
+	layout, err := NewVBAUDTStreamLayout("Record", []VBAUDTStreamField{{Name: "Value", Kind: runtime.LongKind}})
+	if err != nil { t.Fatal(err) }
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Value": runtime.String("wrong")}); err == nil {
+		t.Fatal("expected mismatched field kind to be rejected")
+	}
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{}); err == nil {
+		t.Fatal("expected missing field to be rejected")
+	}
+	if _, _, err := layout.DecodeRandom([]byte{1, 2}); err == nil {
+		t.Fatal("expected truncated scalar member to be rejected")
+	}
+	variantLayout, err := NewVBAUDTStreamLayout("VariantRecord", []VBAUDTStreamField{{Name: "Value", Variant: true}})
+	if err != nil { t.Fatal(err) }
+	if _, err := variantLayout.EncodeRandom(map[string]runtime.Variant{"Value": runtime.Nothing()}); err == nil {
+		t.Fatal("expected unsupported Variant subtype to be rejected")
+	}
+}
