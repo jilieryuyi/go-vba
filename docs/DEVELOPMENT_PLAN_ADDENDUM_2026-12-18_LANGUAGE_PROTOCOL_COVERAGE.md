@@ -408,3 +408,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Extend failure atomicity coverage to Variant and UDT destinations and dynamic-array descriptor/bounds replacement.
 - [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
 - LP-03/LP-06: expands statement-level destination atomicity from scalar to fixed arrays in Binary and Random modes.
+
+## Validation log — array destination atomicity on partial Get
+
+- Test commit: `18cb01a2b766709722c04ec040b03f3e6723438b`.
+- Push workflow #24522 (run ID `50273248664`) completed with both Go 1.23 test and Windows native Automation jobs failed; both expose `steps: null` and no log URL. No build or test output is available, so the new regression remains execution-unverified. CI remains non-blocking.
