@@ -1208,15 +1208,23 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 
 func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(int32(-1))); err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.DeclareVariable("handlerCount", runtime.Long(0)); err != nil {
-		t.Fatal(err)
+	for name, value := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(-1),
+		"capturedDescription": runtime.String("not cleared"),
+		"capturedSource": runtime.String("not cleared"),
+		"capturedHelpFile": runtime.String("not cleared"),
+		"capturedHelpContext": runtime.Long(-1),
+		"capturedLastDllError": runtime.Long(-1),
+		"capturedLastRaisedDescription": runtime.String(""),
+		"handlerCount": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
 	}
 	statements := parseStatementsForContext(
 		"On Error GoTo Handler\n" +
-			"missing = 1\n" +
+			"Err.Raise 777, \"GoToMinusOne.Test\", \"initial failure\", \"protocol-help.chm\", 7770\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
 			"handlerCount = handlerCount + 1\n" +
@@ -1225,24 +1233,46 @@ func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 			"ResetAndRaise:\n" +
 			"On Error GoTo -1\n" +
 			"capturedNumber = Err.Number\n" +
+			"capturedDescription = Err.Description\n" +
+			"capturedSource = Err.Source\n" +
+			"capturedHelpFile = Err.HelpFile\n" +
+			"capturedHelpContext = Err.HelpContext\n" +
+			"capturedLastDllError = Err.LastDllError\n" +
+			"capturedLastRaisedDescription = Error()\n" +
 			"secondMissing = 2\n" +
 			"Done:",
 	)
-	// GoTo -1 clears the active error condition but retains the configured
-	// handler, so the second error is dispatched to the same handler.
+	// GoTo -1 clears every public Err property but retains both the configured
+	// handler and Error()'s historical description of the most recent Raise.
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("Execute On Error GoTo -1: %v", err)
 	}
-	value, err := ctx.Variables.Get("capturedNumber")
-	if err != nil {
-		t.Fatal(err)
+	for name, want := range map[string]int64{
+		"capturedNumber": 0,
+		"capturedHelpContext": 0,
+		"capturedLastDllError": 0,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
 	}
-	number, err := value.Int64()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if number != 0 {
-		t.Fatalf("Err.Number after On Error GoTo -1 = %d, want 0", number)
+	for name, want := range map[string]string{
+		"capturedDescription": "",
+		"capturedSource": "",
+		"capturedHelpFile": "",
+		"capturedLastRaisedDescription": "initial failure",
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
 	}
 	handlerCount, err := ctx.Resolve("handlerCount")
 	if err != nil {
