@@ -224,7 +224,7 @@ func TestVBAFileVariantRejectsByteAndUnsupportedValueKinds(t *testing.T) {
 }
 
 
-func TestVBAFileVariantDescriptorValuesMatchVARTYPEConstants(t *testing.T) {
+func TestVBAFileVariantDescriptorBytesMatchMSVBAL(t *testing.T) {
 	tests := []struct {
 		kind runtime.Kind
 		want uint16
