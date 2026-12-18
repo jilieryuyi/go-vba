@@ -2395,3 +2395,55 @@ func TestRandomSeekPastEOFDoesNotExtendReadOnlyFile(t *testing.T) {
 		t.Fatalf("EOF at read-only position beyond file = %v, %v; want true", got, err)
 	}
 }
+
+
+func TestSeekPastEOFExtendsWritableByteModeFiles(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   VBAFileMode
+		access VBAFileAccess
+		data   []byte
+	}{
+		{name: "Binary", mode: VBAFileBinary, access: VBAFileReadWrite, data: []byte("abc")},
+		{name: "Output", mode: VBAFileOutput, access: VBAFileWrite},
+	}
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := fmt.Sprintf("seek-byte-mode-%d.dat", i)
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), tt.data...)}
+			if err := ctx.OpenFileNumber(96+i, path, tt.mode, tt.access); err != nil {
+				t.Fatal(err)
+			}
+			position := int64(8)
+			if got, err := ctx.SeekFileNumber(96+i, &position); err != nil || got != 8 {
+				t.Fatalf("SeekFileNumber(8) = %d, %v; want 8", got, err)
+			}
+			if got, err := ctx.LOF(96 + i); err != nil || got != 8 {
+				t.Fatalf("LOF after Seek = %d, %v; want 8", got, err)
+			}
+			if got, err := ctx.EOF(96 + i); err != nil || got {
+				t.Fatalf("EOF at newly extended byte position = %v, %v; want false", got, err)
+			}
+		})
+	}
+}
+
+func TestSeekPastEOFDoesNotExtendReadOnlyByteModeFile(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "seek-input-readonly.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("abc")}
+	if err := ctx.OpenFileNumber(98, path, VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	position := int64(8)
+	if got, err := ctx.SeekFileNumber(98, &position); err != nil || got != 8 {
+		t.Fatalf("SeekFileNumber(8) = %d, %v; want 8", got, err)
+	}
+	if got, err := ctx.LOF(98); err != nil || got != 3 {
+		t.Fatalf("LOF after read-only Seek = %d, %v; want unchanged 3", got, err)
+	}
+	if got, err := ctx.EOF(98); err != nil || !got {
+		t.Fatalf("EOF beyond read-only file = %v, %v; want true", got, err)
+	}
+}
