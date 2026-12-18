@@ -1127,6 +1127,32 @@ func TestVBAUDTStreamRandomRoundTripFixedArrayMembers(t *testing.T) {
 	if equal, _ := decoded["Tail"].Equal(runtime.Integer(9)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
 }
 
+func TestVBAUDTStreamFixedArrayBoundsMustFitVBALong(t *testing.T) {
+	tests := []struct {
+		name   string
+		bounds []runtime.ArrayBound
+	}{
+		{
+			name:   "lower bound below VBA Long",
+			bounds: []runtime.ArrayBound{{Lower: math.MinInt32 - 1, Upper: math.MinInt32 - 1}},
+		},
+		{
+			name:   "upper bound above VBA Long",
+			bounds: []runtime.ArrayBound{{Lower: math.MaxInt32 + 1, Upper: math.MaxInt32 + 1}},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := NewVBAUDTStreamLayout("OutOfRangeBounds", []VBAUDTStreamField{
+				{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: test.bounds, ElementKind: runtime.LongKind},
+			})
+			if err == nil {
+				t.Fatal("expected fixed-array bounds outside the VBA Long range to be rejected")
+			}
+		})
+	}
+}
+
 func TestVBAUDTStreamRandomRejectsInvalidFixedArrayMembers(t *testing.T) {
 	if _, err := NewVBAUDTStreamLayout("MissingBounds", []VBAUDTStreamField{
 		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ElementKind: runtime.LongKind},
