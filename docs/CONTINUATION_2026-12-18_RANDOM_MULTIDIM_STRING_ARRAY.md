@@ -104,3 +104,10 @@
 - [x] Added Binary-vs-Random wire-equivalence and truncated-member descriptor tests to the existing vba_udt_layout_test.go.
 - [ ] Remaining protocol gaps include extended-length String support, full ANSI/code-page behavior, and broader Put/Get type and error-precedence conformance.
 - Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+
+## 2026-12-18 — UDT fixed-array bound range validation
+
+- [x] UDT stream fixed-array declarations now reject lower or upper bounds outside the signed VBA Long range, including scalar and nested-UDT fixed arrays through the shared validator.
+- [x] Added lower/upper boundary regressions to the existing `vba_udt_layout_test.go`; no new test file was introduced.
+- [ ] Execute focused and full Go tests on a functioning runner. The repository's recent Actions history had runner-allocation failures, so no test pass is claimed.
