@@ -4789,9 +4789,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			// value was populated incrementally from the descriptor-driven
 			// Binary stream above; no second decoding pass is needed.
 		} else if file.mode == VBAFileRandom && dynamicArray && udtArrayLayout != nil {
-			value, err = decodeVBAFileDynamicUDTArray(*udtArrayLayout, cell.arrayElementDefault, data)
+			value, err = decodeVBAFileDynamicUDTArrayWithCodec(*udtArrayLayout, cell.arrayElementDefault, data, c.currentFileTextCodec())
 		} else if file.mode == VBAFileRandom && dynamicArray {
-			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
+			value, err = decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(cell.arrayElementDefault, data, 0, c.currentFileTextCodec())
 		} else if randomFixedVariantArray {
 			value, err = decodeVBAFileVariantArrayIntoWithCodec(current, data, true, c.currentFileTextCodec())
 		} else if udtArrayLayout != nil {
@@ -4921,7 +4921,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 					if !exists {
 						err = fmt.Errorf("Put: dynamic UDT array element %s has no explicitly registered byte layout for its declaration identity", typeName)
 					} else {
-						data, err = encodeVBAFileDynamicUDTArray(layout, value)
+						data, err = encodeVBAFileDynamicUDTArrayWithCodec(layout, value, c.currentFileTextCodec())
 					}
 				} else {
 					// The dynamic-array codec emits a per-element Variant
