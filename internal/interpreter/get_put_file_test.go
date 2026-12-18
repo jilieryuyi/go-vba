@@ -1798,3 +1798,54 @@ func TestInputFileRejectsMalformedErrorMarker(t *testing.T) {
 		})
 	}
 }
+
+
+
+func TestWriteInputFieldRoundTripSpecialAndNumericValues(t *testing.T) {
+	values := []struct {
+		name string
+		in   runtime.Variant
+		want runtime.Kind
+	}{
+		{name: "Null", in: runtime.Null(), want: runtime.NullKind},
+		{name: "True", in: runtime.Boolean(true), want: runtime.BooleanKind},
+		{name: "False", in: runtime.Boolean(false), want: runtime.BooleanKind},
+		{name: "Error", in: runtime.ErrorValue(11), want: runtime.ErrorKind},
+		{name: "integer", in: runtime.Long(2147483647), want: runtime.LongKind},
+		{name: "fractional number", in: runtime.Double(123.125), want: runtime.DoubleKind},
+		{name: "exponent number", in: runtime.Double(1.25e+20), want: runtime.DoubleKind},
+	}
+	for _, tt := range values {
+		t.Run(tt.name, func(t *testing.T) {
+			encoded, err := encodeWriteField(tt.in)
+			if err != nil {
+				t.Fatalf("encode Write # field: %v", err)
+			}
+			decoded, err := decodeWriteRecord(encoded)
+			if err != nil {
+				t.Fatalf("decode Input # field %q: %v", encoded, err)
+			}
+			if len(decoded) != 1 || decoded[0].Kind() != tt.want {
+				t.Fatalf("decoded %q = %#v, want one %s value", encoded, decoded, tt.want)
+			}
+			switch tt.want {
+			case runtime.ErrorKind:
+				got, err := decoded[0].ErrorCode()
+				if err != nil || got != 11 {
+					t.Fatalf("Error code = %d, %v; want 11", got, err)
+				}
+			case runtime.DoubleKind:
+				got, err := decoded[0].Float64()
+				want, _ := tt.in.Float64()
+				if err != nil || got != want {
+					t.Fatalf("numeric value = %v, %v; want %v", got, err, want)
+				}
+			case runtime.LongKind:
+				got, err := decoded[0].Int64()
+				if err != nil || got != 2147483647 {
+					t.Fatalf("integer = %d, %v; want 2147483647", got, err)
+				}
+			}
+		})
+	}
+}
