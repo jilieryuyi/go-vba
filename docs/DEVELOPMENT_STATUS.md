@@ -23047,3 +23047,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `181ce97bcc0a3b608f399ec44da5f6cf0a020ca6`.
 - Validation: no local Go test execution is available in this session. Await a functioning Go 1.23 Actions runner; no passing test is claimed.
 
+
+
+## 2026-12-18 — Malformed nested UDT dynamic-array descriptors
+
+- Extended the existing `internal/interpreter/vba_udt_layout_test.go` test module; no new test file was created.
+- Added table-driven rejection cases for zero rank, rank above the VBA dimension limit, truncated dimension descriptors, zero-sized dimensions, upper-bound overflow beyond VBA Long, and element counts above the supported limit.
+- Each malformed descriptor must return an error without reporting consumed bytes.
+- Test commit: `34a3d0235f534d5fcecce8a30522411963267ced`.
+- Validation: not executed locally in this session. No passing test or CI result is claimed; run the focused UDT stream tests and the full Go 1.23 suite.
+- Scope: closes targeted malformed-input test gaps for nested dynamic UDT arrays; this is not a protocol coverage percentage claim.
