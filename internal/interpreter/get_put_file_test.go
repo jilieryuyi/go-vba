@@ -2088,7 +2088,15 @@ Open "random-variant-array-malformed.dat" For Random Access Read As #136 Len = 2
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(mustParseFileStatements(t, "Get #136, 1, values")); err == nil {
+	tokens, lexDiagnostics := lexer.New("Get #136, 1, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
 		t.Fatal("Get accepted malformed recognized Variant array element payload")
 	}
 
