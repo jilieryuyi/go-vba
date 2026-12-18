@@ -266,3 +266,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add a regression for a provider that reports the correct end offset without moving its cursor; verify the invalid stream is closed.
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: enforces the `io.Seeker` postcondition for Append providers, rather than trusting a successful but non-moving `SeekEnd` implementation. Remaining work includes broader state/error transition conformance.
+
+
+## 2026-12-18 implementation increment — Append seek failure cleanup
+
+- [x] Add same-module regressions for Append SeekEnd failure and current-position verification failure.
+- [x] Assert the original provider error remains discoverable through wrapping, the invalid stream is closed, and the file number is not registered.
+- [x] Keep coverage in the existing internal/interpreter/builtin_file_io_test.go; no new test file.
+- [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; test source is committed but execution remains unverified.
+- LP-05: closes the explicit error-path coverage gap for both positioning calls used by Append Open. Successful positioning, negative/mismatched positions, size consistency, and cursor postconditions are covered by adjacent regressions; broader Open/Close/error-precedence conformance remains in progress.
