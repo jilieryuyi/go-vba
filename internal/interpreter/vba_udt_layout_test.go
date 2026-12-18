@@ -2959,3 +2959,40 @@ func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T)
 		})
 	}
 }
+
+
+func TestVBAUDTLayoutFixedArrayEnforcesVBADimensionAndLongBounds(t *testing.T) {
+	validEndpoint := []runtime.ArrayBound{{Lower: math.MinInt32, Upper: math.MinInt32}}
+	validUpperEndpoint := []runtime.ArrayBound{{Lower: math.MaxInt32, Upper: math.MaxInt32}}
+	tests := []struct {
+		name   string
+		bounds []runtime.ArrayBound
+		wantOK bool
+	}{
+		{name: "zero dimensions", bounds: nil},
+		{name: "more than 60 dimensions", bounds: func() []runtime.ArrayBound {
+			bounds := make([]runtime.ArrayBound, 61)
+			for i := range bounds {
+				bounds[i] = runtime.ArrayBound{Lower: 0, Upper: 0}
+			}
+			return bounds
+		}()},
+		{name: "lower bound below VBA Long", bounds: []runtime.ArrayBound{{Lower: math.MinInt32 - 1, Upper: math.MinInt32 - 1}}},
+		{name: "upper bound above VBA Long", bounds: []runtime.ArrayBound{{Lower: math.MaxInt32 + 1, Upper: math.MaxInt32 + 1}}},
+		{name: "minimum VBA Long endpoint", bounds: validEndpoint, wantOK: true},
+		{name: "maximum VBA Long endpoint", bounds: validUpperEndpoint, wantOK: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewVBAUDTLayout("ArrayBounds", []VBAUDTFieldLayout{
+				{Name: "Items", Kind: runtime.ArrayKind, ElementKind: runtime.LongKind, ArrayBounds: tt.bounds},
+			})
+			if tt.wantOK && err != nil {
+				t.Fatalf("valid VBA array declaration rejected: %v", err)
+			}
+			if !tt.wantOK && err == nil {
+				t.Fatal("accepted array declaration outside VBA dimension/Long bounds")
+			}
+		})
+	}
+}
