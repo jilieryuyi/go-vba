@@ -9364,3 +9364,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Reuse `internal/interpreter/vba_variant_file_codec_test.go`; no additional test file or runtime change.
 - [ ] Runtime test execution remains unverified pending a functioning Actions runner.
 - Test commit: `542e8cfe5fee8992d87a6470c130f0db7a3f4014`.
+
+
+## 2026-12-18 implementation increment — Successful Random Get cursor boundary
+
+- [x] Add a successful Random Get cursor test for out-of-order explicit record reads (2, 1, 3).
+- [x] Verify each read returns exactly the selected fixed-length record.
+- [x] Verify the stream cursor after each successful read is the byte offset immediately following that record, i.e. the next record boundary.
+- [x] Reuse `internal/interpreter/binary_file_io_test.go`; no new test file and no runtime behavior change.
+- [ ] Runtime execution remains unverified until a GitHub Actions runner executes the test jobs.
+- Test commit: `52c52a82bf57b807e24586357a1841df1de9576b`.
