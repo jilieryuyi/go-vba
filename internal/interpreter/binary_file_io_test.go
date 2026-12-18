@@ -681,12 +681,10 @@ func TestRandomPutAfterSeekBeyondEOFExtendsWithZeroFilledGap(t *testing.T) {
 	if err := ctx.SetRandomRecordLength(75, 4); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ctx.SeekFileRecord(75, 4); err != nil {
+	if err := ctx.Variables.Declare("value", runtime.Long(44), false); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.PutFileRecord(75, 4, []byte{44, 0, 0, 0}); err != nil {
-		t.Fatalf("PutFileRecord at record 4 after seeking beyond EOF: %v", err)
-	}
+	executeFileSource(t, ctx, "Seek #75, 4\\nPut #75,, value")
 	want := []byte{
 		11, 0, 0, 0,
 		0, 0, 0, 0,
