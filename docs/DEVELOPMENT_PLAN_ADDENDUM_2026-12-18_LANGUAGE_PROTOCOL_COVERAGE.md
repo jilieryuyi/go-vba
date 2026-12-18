@@ -1,0 +1,44 @@
+# Language protocol coverage plan update — 2026-12-18
+
+## Baseline and accounting
+
+- Repository: `jilieryuyi/go-vba`; development branch: `main`.
+- Baseline HEAD reviewed: `6a397ee2bd924854c99a4a4d6670517cfcf16f79` (`docs: record Random fixed Variant array support`).
+- The existing `docs/DEVELOPMENT_PLAN.md` contains 4,356 registered checkbox tasks: 2,722 complete (62.49%). This is a task-delivery ratio only. It is **not** VBA language-protocol coverage or Office compatibility.
+- The protocol-coverage target remains 100%. No overall protocol percentage is claimed until every applicable normative clause is mapped to an implementation, tests, and validation evidence.
+- Test ownership rule: extend the existing module test file; do not create another file when the same module already has a test file.
+
+## Completed in this update
+
+- [x] Reviewed the latest `main` commits through `6a397ee2`.
+- [x] Confirmed the recent Binary/Random array work includes dynamic Variant arrays and fixed Variant arrays, with their tests consolidated in `internal/interpreter/vba_binary_codec_test.go`.
+- [x] Audited the MS-VBAL §5.4.5.11 Put table for Random variable-length Strings: ordinary lengths use a two-byte descriptor; values over 64 KB use the reserved `FF FF` marker. The normative text reviewed does not define a subsequent extended-length payload grammar. Keep the sentinel distinct from an ordinary 65,535-byte length; do not invent an extension format.
+- [x] Confirmed the specification describes external file character encoding as host-defined, while Put's String representation is ANSI form. Therefore a universal hard-coded Windows code page would be an unsupported compatibility assumption.
+- [x] Inspected Actions push run #24337 (`50261922723`): both Go 1.23 Linux test and Windows native Automation jobs concluded failure with `steps: null` and no job logs. This is runner/CI evidence only; it is neither a source-level test failure nor a passing test result.
+
+## Active development plan
+
+| ID | Work item | Priority | Status | Completion evidence |
+|---|---|---:|---|---|
+| LP-01 | Build a clause-by-clause MS-VBAL coverage matrix, separating implemented, partially implemented, unsupported, and unverified clauses. | P0 | In progress | Matrix must cite normative clause, implementation entry point, tests, and validation state. |
+| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | Planned | Encode/decode tests for configured mappings, unmappable characters, invalid byte sequences, and consistent behavior across Binary/Random/UDT paths. |
+| LP-03 | Complete Put/Get type and shape coverage: fixed/dynamic arrays, Variant descriptors, UDT declaration-order members, and all legal combinations. | P0 | In progress | Wire-format tests and negative cases remain grouped in existing binary-codec and UDT-layout test files. |
+| LP-04 | Resolve Random String `FF FF` extended-length semantics only if normative or reference-runtime evidence defines the bytes following the sentinel. | P1 | Audited; implementation deferred | Current decoder rejects the sentinel instead of misreading it as an ordinary length. Revisit when evidence exists. |
+| LP-05 | Audit and implement record-length bounds, padding, file-pointer movement, Get/Put coercion, and error-code precedence (including error 59 and file-number errors). | P0 | In progress | Table-driven boundary and precedence tests in the existing file-I/O module test file. |
+| LP-06 | Expand protocol tests across UDT field types, nested UDTs, array element kinds, String encoding, malformed descriptors, truncation, and exact consumed-byte accounting. | P0 | In progress | No new test files for already-tested modules. |
+| LP-07 | Obtain actionable Linux and Windows runner execution for focused tests, `go test ./...`, race, vet, formatting, and native Automation. | P1 | CI infrastructure degraded; non-blocking | A job counts as validation only when executable steps and outcomes are available. Continue development despite runner-allocation failures. |
+
+## Execution order and exit criteria
+
+1. Finish the host-configurable ANSI/code-page design and wire it through every file-string serialization path (LP-02). Reject unrepresentable input deterministically; preserve existing ASCII behavior.
+2. In parallel, continue the Put/Get protocol matrix and implement the next complete type/shape combination (LP-03, LP-06), keeping tests in the existing module files.
+3. Close record-length and error-precedence gaps (LP-05), including boundary behavior and state/file-pointer preservation after failure.
+4. Keep LP-04 explicitly deferred until the `FF FF` continuation grammar is supported by authoritative evidence.
+5. Recalculate task-delivery accounting after plan edits, but report protocol coverage separately and only from the clause matrix.
+
+A task is complete only when implementation, same-module regression tests, normative mapping, and available execution evidence are recorded. Adding a test without executing it is recorded as implemented/unverified, never as test-passing.
+
+## Validation log
+
+- 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed.
+- CI failures do not block implementation or plan progression. Re-run validation when a functioning runner is available and record each stage independently.
