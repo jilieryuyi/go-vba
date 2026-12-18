@@ -681,20 +681,20 @@ func validateVBAUDTEnumValue(value runtime.Variant, name, identity string) error
 // members are emitted back-to-back and therefore never acquire host-struct
 // alignment or implicit padding.
 type VBAUDTStreamField struct {
-	Name       string
-	Kind       runtime.Kind
-	Variant    bool
-	DynamicArray bool
-	FixedArray bool
-	ArrayBounds []runtime.ArrayBound
-	ElementKind runtime.Kind
-	ElementSize int
+	Name            string
+	Kind            runtime.Kind
+	Variant         bool
+	DynamicArray    bool
+	FixedArray      bool
+	ArrayBounds     []runtime.ArrayBound
+	ElementKind     runtime.Kind
+	ElementSize     int
 	FixedStringSize int // byte width for a fixed-length String member; zero means variable-length String
-	Encoding string // currently "ASCII" for fixed-length String members
-	ElementNested *VBAUDTStreamLayout
-	Nested     *VBAUDTStreamLayout
-	EnumName   string
-	EnumID     string
+	Encoding        string // currently "ASCII" for fixed-length String members
+	ElementNested   *VBAUDTStreamLayout
+	Nested          *VBAUDTStreamLayout
+	EnumName        string
+	EnumID          string
 }
 
 // VBAUDTStreamLayout is a declaration-ordered UDT codec. It is intentionally
