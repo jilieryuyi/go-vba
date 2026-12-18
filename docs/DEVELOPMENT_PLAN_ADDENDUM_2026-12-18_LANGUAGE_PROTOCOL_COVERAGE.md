@@ -390,3 +390,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Extend the same atomicity matrix to arrays, Variant, and UDT destinations; those cases remain open.
 - [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
 - LP-03/LP-06: statement-level regression for scalar destination commit behavior on truncated Binary/Random reads.
+
+## Validation log — failed Get destination atomicity
+
+- Test commit: `52b42f85d5b1c44e444c53bb0b1db7c974a1508c`.
+- Push workflow #24518 (run ID `50273092207`) was observed with the Go 1.23 test job still queued and the Windows native Automation job failed with `steps: null` and no log URL. There is no test execution result yet; the new regression remains execution-unverified. CI remains non-blocking.
