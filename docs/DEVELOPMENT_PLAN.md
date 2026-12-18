@@ -9243,3 +9243,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Runtime validation pending an assigned Go 1.23 runner; no test pass is claimed.
 - Evidence: test commit `94e47730867a4c16fcc5f18ccff60f2a9c844da8`; plan/addendum commit `80101dd72646a5c82d2e320000834b5a7da31877`.
 - Protocol basis: MS-VBAL §5.4.5.11 UDT declaration-order member serialization; see the linked normative references in `DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`.
+
+
+## 2026-12-18 implementation increment — malformed dynamic nested-UDT descriptor parity
+
+- [x] Extend the existing malformed descriptor matrix to exercise both Random and Binary decoders.
+- [x] Cover rank, dimension metadata, VBA Long bounds, allocation-limit, and truncated nested payload failures.
+- [x] Keep tests consolidated in `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Runtime verification pending: current Actions jobs fail before runner allocation; do not interpret this as a test pass or as a source regression.
+- Evidence: test commit `40a27cd662e35c69f3e48492238696b2a84410da`; addendum commit `1a67e302a3edc1bbfa6bc10e8cc1b74d74b2393c`.
