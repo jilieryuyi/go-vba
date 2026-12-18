@@ -2918,3 +2918,44 @@ func TestVBAUDTStreamFixedNestedArrayRejectsEveryTruncatedPrefix(t *testing.T) {
 	}
 }
 
+
+
+func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("MalformedDescriptorChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("MalformedDescriptorParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := layout.Fields[0]
+
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "zero rank", data: []byte{0, 0}},
+		{name: "rank above VBA limit", data: []byte{61, 0}},
+		{name: "truncated dimension descriptor", data: []byte{1, 0}},
+		{name: "zero element count", data: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "upper bound overflows Long", data: []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+		{name: "element count exceeds supported limit", data: []byte{1, 0, 0, 0, 0, 1, 0, 0, 0, 0}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			value, consumed, err := decodeVBAUDTStreamDynamicNestedArray(tt.data, field)
+			if err == nil {
+				t.Fatalf("accepted malformed descriptor: value=%v consumed=%d", value, consumed)
+			}
+			if consumed != 0 {
+				t.Fatalf("consumed = %d on error, want 0", consumed)
+			}
+		})
+	}
+}
