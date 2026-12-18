@@ -9507,3 +9507,15 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Normative basis: MS-VBAL §6.1.2.5.1.3 states that for Binary/Random, EOF remains False until the last executed Get is unable to read an entire record; a zero-byte request completes without attempting to consume a record. Reference: https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf (EOF function, p. 197).
 - Implementation commit: `e064c6079aeafed7cbe50b7a4ecb24966eed435d`.
 - Test commit: `4d6b060d2d26de7bc9124a41d6101e42a7e8eb90`.
+
+
+## 2026-12-19 — FileAttr standard file-mode query
+
+- [x] Register the VBA `FileAttr` built-in with its optional `ReturnType` argument (default 1).
+- [x] Implement the MS-VBAL-defined mode values for `ReturnType = 1`: Input=1, Output=2, Random=4, Append=8, Binary=32.
+- [x] Let-coerce the optional return type to Integer; reject unsupported return types rather than inventing implementation-defined values.
+- [x] Add tests for every file mode, omitted/explicit ReturnType, Integer coercion, invalid arity/file numbers, closed handles, and unsupported ReturnType in the existing `builtin_file_io_functions_test.go`.
+- [ ] Run focused file-I/O built-in tests and `go test ./...` on a functioning runner; Actions runner allocation failures remain an infrastructure blocker, not a test result.
+- Normative basis: MS-VBAL §6.1.2.5.1.4, FileAttr (pp. 197–198): https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf
+- Implementation commit: `0f56ff82bacc045b8c34024c76250031067a12eb`.
+- Test commit: `a702bb20ed7b50c06b007c6a452ef96bfb90989e`.
