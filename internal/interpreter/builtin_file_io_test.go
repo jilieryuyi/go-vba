@@ -1122,14 +1122,19 @@ func TestInputFieldPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) 
 
 type inputReadErrorWithDataStream struct {
 	VBAFileStream
-	reads int
-	err   error
+	reads      int
+	failOnRead int
+	err        error
 }
 
 func (s *inputReadErrorWithDataStream) Read(data []byte) (int, error) {
 	n, err := s.VBAFileStream.Read(data)
 	s.reads++
-	if s.reads == 3 && n > 0 {
+	failOnRead := s.failOnRead
+	if failOnRead == 0 {
+		failOnRead = 3
+	}
+	if s.reads == failOnRead && n > 0 {
 		return n, s.err
 	}
 	return n, err
@@ -1148,5 +1153,48 @@ func TestInputFieldPreservesReadErrorReturnedWithByte(t *testing.T) {
 	}
 	if _, err := ctx.readInputFieldFileNumber(38, runtime.StringKind); !errors.Is(err, errInjectedSeekFailure) {
 		t.Fatalf("readInputFieldFileNumber error = %v, want provider read error", err)
+	}
+}
+
+
+func TestInputFieldRetainsReadErrorAfterFieldDelimiter(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-delimiter-error.txt"] = &memoryVBAStream{data: []byte("a,b")}
+	if err := ctx.OpenFileNumber(39, "input-delimiter-error.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[39]
+	file.stream = &inputReadErrorWithDataStream{
+		VBAFileStream: file.stream,
+		failOnRead:    2,
+		err:           errInjectedSeekFailure,
+	}
+	value, err := ctx.readInputFieldFileNumber(39, runtime.StringKind)
+	if err != nil || value.StringValue() != "a" {
+		t.Fatalf("first field = %v, %v; want a, nil", value, err)
+	}
+	if _, err := ctx.readInputFieldFileNumber(39, runtime.StringKind); !errors.Is(err, errInjectedSeekFailure) {
+		t.Fatalf("second field error = %v, want pending provider read error", err)
+	}
+}
+
+type inputNoProgressStream struct {
+	VBAFileStream
+}
+
+func (s *inputNoProgressStream) Read([]byte) (int, error) {
+	return 0, nil
+}
+
+func TestInputFieldRejectsReaderWithoutProgress(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-no-progress.txt"] = &memoryVBAStream{data: []byte("x")}
+	if err := ctx.OpenFileNumber(40, "input-no-progress.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[40]
+	file.stream = &inputNoProgressStream{VBAFileStream: file.stream}
+	if _, err := ctx.readInputFieldFileNumber(40, runtime.StringKind); !errors.Is(err, io.ErrNoProgress) {
+		t.Fatalf("readInputFieldFileNumber error = %v, want io.ErrNoProgress", err)
 	}
 }
