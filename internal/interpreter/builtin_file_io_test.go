@@ -2048,8 +2048,14 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	if err != nil || position != 8 {
 		t.Fatalf("stream position after Seek record 3 = %d, %v; want 8", position, err)
 	}
+	if got, err := ctx.EOF(86); err != nil || got {
+		t.Fatalf("EOF after Seek beyond byte length = %v, %v; want false until an incomplete Get", got, err)
+	}
+	if _, err := ctx.GetFileRecord(86, 3); !errors.Is(err, io.EOF) {
+		t.Fatalf("Get record beyond EOF error = %v; want io.EOF", err)
+	}
 	if got, err := ctx.EOF(86); err != nil || !got {
-		t.Fatalf("EOF beyond byte length = %v, %v; want true", got, err)
+		t.Fatalf("EOF after incomplete Random Get = %v, %v; want true", got, err)
 	}
 	if got, err := ctx.Loc(86); err != nil || got != 2 {
 		t.Fatalf("Loc beyond EOF = %d, %v; want 2 complete records", got, err)
@@ -2060,6 +2066,35 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	position, err = fs.files[path].Seek(0, io.SeekCurrent)
 	if err != nil || position != 8 {
 		t.Fatalf("EOF/Loc/Seek queries changed stream position to %d, %v; want 8", position, err)
+	}
+}
+
+func TestBinaryEOFTracksIncompleteGetRatherThanSeekPosition(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-eof-get-state.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("ABC")}
+	if err := ctx.OpenFileNumber(88, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	position := int64(5)
+	if _, err := ctx.SeekFileNumber(88, &position); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.EOF(88); err != nil || got {
+		t.Fatalf("EOF after Binary Seek beyond EOF = %v, %v; want false", got, err)
+	}
+	if _, err := ctx.GetFileBytes(88, nil, 1); !errors.Is(err, io.EOF) {
+		t.Fatalf("Binary Get beyond EOF error = %v; want io.EOF", err)
+	}
+	if got, err := ctx.EOF(88); err != nil || !got {
+		t.Fatalf("EOF after incomplete Binary Get = %v, %v; want true", got, err)
+	}
+	position = 1
+	if _, err := ctx.GetFileBytes(88, &position, 1); err != nil {
+		t.Fatalf("complete Binary Get error = %v", err)
+	}
+	if got, err := ctx.EOF(88); err != nil || got {
+		t.Fatalf("EOF after subsequent complete Binary Get = %v, %v; want false", got, err)
 	}
 }
 
@@ -2090,7 +2125,7 @@ func TestEOFForOutputModeIsAlwaysTrue(t *testing.T) {
 
 func TestEOFRejectsNegativeProviderSize(t *testing.T) {
 	ctx, _ := newFileIOContext()
-	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileBinary, VBAFileReadWrite); err != nil {
+	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[78]
