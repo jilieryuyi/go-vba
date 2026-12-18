@@ -1025,3 +1025,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Protocol basis: UDT member dynamic arrays carry a descriptor of `2 + 8 * NumberOfDimensions` bytes in both Random and Binary modes; Binary inherits Random UDT member rules. See MS-VBAL Put/Get and the VBA language specification.
 - References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca ; https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement ; https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement
 - Test commit: `40a27cd662e35c69f3e48492238696b2a84410da`.
+
+
+## 2026-12-18 implementation increment — Binary dynamic Variant arrays inside UDT members
+
+- [x] Extend the existing dynamic Variant-array UDT test to decode the Binary stream, not merely compare Binary/Random encoded bytes.
+- [x] Verify all 13 supported scalar Variant subtypes, subtype identity and values, original array bounds, following UDT member, exact consumed byte count, and trailing sentinel preservation.
+- [x] Run malformed Variant element descriptor cases through both Binary and Random UDT decoders (truncated descriptor, unknown descriptor, reserved unsupported descriptor).
+- [x] Keep all related cases consolidated in `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Runtime validation remains pending; GitHub Actions currently fails before runner allocation. No passing test result is claimed.
+- Normative basis: MS-VBAL §5.4.5.11 says UDT members are serialized in declaration order in both Binary and Random modes; the Office VBA Get remarks state Binary mode inherits Random rules, with exceptions for arrays and variable-length strings that are *not* UDT elements. Dynamic arrays within UDT members therefore retain their descriptor; Variant elements retain their two-byte subtype descriptor. References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement
+- Test commit: `ae7482ff189b8c1480a77fc5955b1677745cee23`.
