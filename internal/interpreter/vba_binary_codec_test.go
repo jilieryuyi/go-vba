@@ -516,3 +516,68 @@ func TestRandomDynamicArrayEncoderRejectsInvalidBoundsAndElementTypes(t *testing
 		})
 	}
 }
+
+
+func TestRandomDynamicArrayDecoderReportsExactConsumedBytes(t *testing.T) {
+	tests := []struct {
+		name string
+		defaultValue runtime.Variant
+		kind runtime.Kind
+		values []runtime.Variant
+	}{
+		{
+			name: "fixed width Long elements",
+			defaultValue: runtime.Long(0), kind: runtime.LongKind,
+			values: []runtime.Variant{runtime.Long(10), runtime.Long(20), runtime.Long(30)},
+		},
+		{
+			name: "variable width String elements",
+			defaultValue: runtime.String(""), kind: runtime.StringKind,
+			values: []runtime.Variant{runtime.String(""), runtime.String("alpha"), runtime.String("z")},
+		},
+		{
+			name: "variable width Variant elements",
+			defaultValue: runtime.Empty(), kind: runtime.EmptyKind,
+			values: []runtime.Variant{runtime.Long(7), runtime.String("vba"), runtime.Boolean(true)},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 0}}, test.defaultValue)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, value := range test.values {
+				if err := array.SetElement(i, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			encoded, err := encodeVBAFileDynamicArray(array, test.kind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			trailingField := []byte{0xDE, 0xAD, 0xBE, 0xEF}
+			combined := append(append([]byte(nil), encoded...), trailingField...)
+			decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(test.defaultValue, combined)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed = %d, want encoded payload length %d", consumed, len(encoded))
+			}
+			if !bytes.Equal(combined[consumed:], trailingField) {
+				t.Fatalf("remaining bytes = %x, want following field %x", combined[consumed:], trailingField)
+			}
+			got, err := decoded.Elements()
+			if err != nil || len(got) != len(test.values) {
+				t.Fatalf("decoded elements = %d, err = %v; want %d", len(got), err, len(test.values))
+			}
+			for i := range got {
+				equal, equalErr := got[i].Equal(test.values[i])
+				if equalErr != nil || !equal {
+					t.Errorf("element %d mismatch: equal=%v err=%v", i, equal, equalErr)
+				}
+			}
+		})
+	}
+}
