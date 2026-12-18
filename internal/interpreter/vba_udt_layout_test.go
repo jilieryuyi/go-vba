@@ -3687,6 +3687,9 @@ func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
 	if binaryConsumed != len(binaryEncoded) || binaryDecoded["Variable"].Kind() != runtime.StringKind {
 		t.Fatalf("Binary UDT consumed %d/%d bytes or lost String member", binaryConsumed, len(binaryEncoded))
 	}
+	if !bytes.Equal(binaryEncoded, encoded) {
+		t.Fatalf("Binary member bytes = %x, Random member bytes = %x; want identical UDT member grammar", binaryEncoded, encoded)
+	}
 }
 
 func TestVBAUDTStreamLayoutPropagatesHostCodecIntoNestedUDT(t *testing.T) {
