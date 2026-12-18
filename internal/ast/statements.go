@@ -295,6 +295,13 @@ type CloseFileStatement struct {
 
 func (*CloseFileStatement) statementNode() {}
 
+// ResetFileStatement closes every currently open VBA file number.
+type ResetFileStatement struct {
+	NodeBase
+}
+
+func (*ResetFileStatement) statementNode() {}
+
 type RenameFileStatement struct {
 	NodeBase
 	OldPath Expression
