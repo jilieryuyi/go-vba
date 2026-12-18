@@ -33,6 +33,23 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 	if op > CompareGreaterEqual || mode > CompareText {
 		return Variant{}, ErrTypeMismatch
 	}
+	// MS-VBAL 3.0 §5.6.9.5 compares two standard Error values by
+	// their numeric error codes. A single Error operand (or an
+	// implementation-defined error code) is not a comparable scalar.
+	if left.kind == ErrorKind || right.kind == ErrorKind {
+		if left.kind != ErrorKind || right.kind != ErrorKind {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+		}
+		leftCode, leftErr := left.ErrorCode()
+		rightCode, rightErr := right.ErrorCode()
+		if leftErr != nil || rightErr != nil || leftCode < 0 || leftCode > 65535 || rightCode < 0 || rightCode > 65535 {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+		}
+		return comparisonResult(intCompare(int64(leftCode), int64(rightCode)), op), nil
+	}
+	if left.kind == NullKind || right.kind == NullKind {
+		return Null(), nil
+	}
 	if v, ok, err := propagateBinary(left, right); ok {
 		return v, err
 	}
@@ -83,6 +100,35 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 		result = ordering >= 0
 	}
 	return Boolean(result), nil
+}
+
+func intCompare(left, right int64) int {
+	if left < right {
+		return -1
+	}
+	if left > right {
+		return 1
+	}
+	return 0
+}
+
+func comparisonResult(ordering int, op ComparisonOperator) Variant {
+	var result bool
+	switch op {
+	case CompareEqual:
+		result = ordering == 0
+	case CompareNotEqual:
+		result = ordering != 0
+	case CompareLess:
+		result = ordering < 0
+	case CompareLessEqual:
+		result = ordering <= 0
+	case CompareGreater:
+		result = ordering > 0
+	case CompareGreaterEqual:
+		result = ordering >= 0
+	}
+	return Boolean(result)
 }
 
 func compareUTF16ForCompare(left, right []uint16) int {
