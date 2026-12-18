@@ -1042,7 +1042,7 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	variantBounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
 	variantArray, err := runtime.ArrayWithBounds(variantBounds, runtime.Empty())
 	if err != nil { t.Fatal(err) }
-	if err := variantArray.SetElement(0, runtime.String("first")); err != nil { t.Fatal(err) }
+	if err := variantArray.SetElement(0, runtime.String("fi\x00rst")); err != nil { t.Fatal(err) }
 	if err := variantArray.SetElement(1, runtime.Long(99)); err != nil { t.Fatal(err) }
 	layout, err := NewVBAUDTStreamLayout("ArrayRecord", []VBAUDTStreamField{
 		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind},
@@ -1071,7 +1071,7 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	}
 	first, err := decoded["Items"].Element(0)
 	if err != nil { t.Fatal(err) }
-	if equal, _ := first.Equal(runtime.String("first")); !equal { t.Fatalf("Items[0] = %v", first) }
+	if equal, _ := first.Equal(runtime.String("fi\x00rst")); !equal { t.Fatalf("Items[0] = %v", first) }
 	second, err := decoded["Items"].Element(1)
 	if err != nil { t.Fatal(err) }
 	if n, _ := second.Int64(); n != 99 { t.Fatalf("Items[1] = %d, want 99", n) }
