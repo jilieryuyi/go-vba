@@ -436,6 +436,28 @@ func TestVBAFileDecimalDecoderRejectsInvalidMetadata(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("all scale byte values", func(t *testing.T) {
+		for scale := 0; scale <= 0xff; scale++ {
+			data := append([]byte(nil), valid...)
+			data[2] = byte(scale)
+			_, err := decodeVBAFileDecimal(data)
+			if (scale <= 28) != (err == nil) {
+				t.Fatalf("scale byte %d: err=%v; valid iff scale <= 28", scale, err)
+			}
+		}
+	})
+	t.Run("all sign byte values", func(t *testing.T) {
+		for sign := 0; sign <= 0xff; sign++ {
+			data := append([]byte(nil), valid...)
+			data[3] = byte(sign)
+			_, err := decodeVBAFileDecimal(data)
+			validSign := sign == 0 || sign == 0x80
+			if validSign != (err == nil) {
+				t.Fatalf("sign byte 0x%02x: err=%v; only 0x00 and 0x80 are valid", sign, err)
+			}
+		}
+	})
 }
 
 func mustVBAFileTestDecimal(t *testing.T, value string) runtime.Variant {
