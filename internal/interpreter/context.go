@@ -5115,7 +5115,7 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 					value = runtime.Boolean(false)
 				}
 			case runtime.DateKind:
-				if value.Kind() != runtime.DateKind && value.Kind() != runtime.NullKind && value.Kind() != runtime.ErrorKind {
+				if value.Kind() != runtime.DateKind && value.Kind() != runtime.NullKind && value.Kind() != runtime.ErrorKind && value.Kind() != runtime.EmptyKind {
 					return fmt.Errorf("Input #: Date variable %q requires a #delimited date field: %w", cell.name, runtime.ErrOverflow)
 				}
 			}
@@ -5182,6 +5182,92 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		first = ch
 		file.inputPendingEmpty = false
 		break
+	}
+	targetKind := runtime.EmptyKind
+	if len(targetKinds) > 0 {
+		targetKind = targetKinds[0]
+	}
+	if first == '"' && targetKind != runtime.StringKind {
+		// A quoted field assigned to a non-String/non-Variant target leaves
+		// that destination at its declared default value per MS-VBAL.
+		for {
+			ch, err := readByte()
+			if err != nil {
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated quoted field", ErrInputPastEnd)
+			}
+			if ch == '"' {
+				break
+			}
+		}
+		for {
+			ch, err := readByte()
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					return runtime.Empty(), nil
+				}
+				return runtime.Variant{}, err
+			}
+			if ch == ' ' || ch == '\t' {
+				continue
+			}
+			if ch == ',' {
+				file.inputPendingEmpty = true
+			} else if ch != '\r' && ch != '\n' {
+				_, seekErr := file.stream.Seek(-1, io.SeekCurrent)
+				if seekErr != nil {
+					return runtime.Variant{}, seekErr
+				}
+			}
+			break
+		}
+		return runtime.Empty(), nil
+	}
+	if first != '#' && (targetKind == runtime.ByteKind || targetKind == runtime.IntegerKind || targetKind == runtime.LongKind || targetKind == runtime.LongLongKind || targetKind == runtime.LongPtrKind || targetKind == runtime.SingleKind || targetKind == runtime.DoubleKind || targetKind == runtime.CurrencyKind || targetKind == runtime.DecimalKind) {
+		// Numeric Input # fields consume only the VBA numeric character set.
+		var numeric strings.Builder
+		numeric.WriteByte(first)
+		for {
+			ch, err := readByte()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if (ch >= '0' && ch <= '9') || ch == '.' || ch == 'e' || ch == 'E' || ch == '+' || ch == '-' {
+				numeric.WriteByte(ch)
+				continue
+			}
+			if ch == ',' {
+				file.inputPendingEmpty = true
+				break
+			}
+			if ch == '\r' || ch == '\n' {
+				if ch == '\r' {
+					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+					if seekErr != nil {
+						return runtime.Variant{}, seekErr
+					}
+					following, followingErr := readByte()
+					if followingErr == nil && following != '\n' {
+						_, _ = file.stream.Seek(position, io.SeekStart)
+					}
+					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+						return runtime.Variant{}, followingErr
+					}
+				}
+				break
+			}
+			if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
+				return runtime.Variant{}, seekErr
+			}
+			break
+		}
+		parsed, parseErr := decodeWriteRecord(numeric.String())
+		if parseErr == nil && len(parsed) == 1 {
+			return parsed[0], nil
+		}
+		return runtime.String(numeric.String()), nil
 	}
 	var raw strings.Builder
 	if first == ',' {
