@@ -2314,3 +2314,43 @@ Close #27`)
 		}
 	}
 }
+
+
+func TestBinaryGetPutFixedVariantArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["binary-fixed-variant-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values(0 To 1) As Variant
+values(0) = 789
+values(1) = "ok"
+Open "binary-fixed-variant-array.dat" For Binary Access Write As #28
+Put #28,, values
+Close #28`)
+	want := []byte{3, 0, 0x15, 0x03, 0x00, 0x00, 8, 0, 'o', 'k'}
+	if got := fs.files["binary-fixed-variant-array.dat"].data; string(got) != string(want) {
+		t.Fatalf("fixed Variant array bytes = %x, want %x", got, want)
+	}
+	executeFileSource(t, ctx, `values(0) = 0
+values(1) = "zz"
+Open "binary-fixed-variant-array.dat" For Binary Access Read As #28
+Get #28,, values
+Close #28`)
+	array, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct {
+		index int64
+		want runtime.Variant
+	}{
+		{0, runtime.Long(789)},
+		{1, runtime.String("ok")},
+	} {
+		got, err := array.ArrayAt([]int64{check.index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if equal, _ := got.Equal(check.want); !equal {
+			t.Errorf("values(%d) = %v (%s), want %v (%s)", check.index, got, got.Kind(), check.want, check.want.Kind())
+		}
+	}
+}
