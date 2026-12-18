@@ -9187,3 +9187,10 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] For each malformed descriptor, assert the fixed-length Random record is consumed to its record boundary.
 - [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
 - LP-03/LP-05/LP-06: extends public Random descriptor failure coverage. Other dimension/product overflow cases, Binary dynamic UDT array semantics, and normative specification confirmation remain open.
+
+
+## Validation note — descriptor overflow fixture correction
+
+- Test commit: `06f00c3552c32a34f796b3f3cfed885f30e4e1e1`; follow-up fixture correction: `387287a00decc4b2bb826906193af6ae7394e6ab`.
+- Corrected the upper-bound overflow fixture to use a dimension count of 2 with lower bound `INT32_MAX`; count 1 would end exactly at `INT32_MAX` and would not exercise overflow.
+- Workflow #24656 (run ID `50281808581`) for the initial matrix commit failed in both Go 1.23 jobs; GitHub exposed no steps/logs. The fixture correction commit has no associated workflow run in the returned push runs, so validation remains unverified.
