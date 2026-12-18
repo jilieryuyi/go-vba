@@ -8108,3 +8108,13 @@ Date: 2026-12-11
 - The test complements the bare Resume While-body retry regression: Resume Next must skip only the failed statement, continue the remaining body and subsequent iterations, and leave no recovery/loop frames behind.
 - Not executed; latest Actions runs fail before useful test steps, so no passing result is claimed.
 - Next: obtain a functioning Go 1.23 runner, then continue the MS-VBAL error-handler/loop interaction matrix.
+
+
+## 2026-12-18 — Language protocol continuation handoff: Variant/UDT partial Get
+
+- Current `main` test commit: `29db45da69049d20ff18c7a6d13dd718c5b40250`.
+- Extended the existing `internal/interpreter/get_put_file_test.go` with Random Variant String partial-payload atomicity and Binary/Random UDT partial-record atomicity regressions.
+- Tests are added but unexecuted. The immediate push-run lookup returned no workflow run. Do not claim compilation or test success.
+- Next highest-value LP-03/LP-05/LP-06 step: add Binary dynamic-array partial-Get atomicity and malformed complete-record Variant/UDT decode-failure atomicity, then audit Get assignment commit boundaries for every supported shape. Keep tests in `get_put_file_test.go`.
+- Continue LP-02 host code-page injection and multibyte-code-page policy separately; do not infer ACP from the process locale.
+- LP-04 remains deferred until normative/reference evidence defines bytes after the Random String `FF FF` sentinel. CI runner failures remain non-blocking.
