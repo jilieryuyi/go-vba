@@ -1304,7 +1304,7 @@ func TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers(t *testing
 		{name:"rank above VBA limit",data:[]byte{61,0}},
 		{name:"zero element count",data:[]byte{1,0,0,0,0,0,0,0,0,0}},
 		{name:"upper bound overflow",data:[]byte{1,0,2,0,0,0,0xff,0xff,0xff,0x7f}},
-		{name:"multidimensional element count overflow",data:[]byte{2,0,0,16,0,0,0,0,0,0,0,16,0,0,0,0,0,0}},
+		{name:"multidimensional element count overflow",data:[]byte{2,0,1,16,0,0,0,0,0,0,0,16,0,0,0,0,0,0}},
 		{name:"element payload shorter than descriptor count",data:[]byte{1,0,2,0,0,0,0,0,0,0,0x01}},
 	}
 	for _,test:=range malformedDescriptors{t.Run(test.name,func(t *testing.T){
