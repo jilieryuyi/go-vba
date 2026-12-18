@@ -2219,5 +2219,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Add a table-driven cross-product regression for all eight MS-VBAL numeric source value types (Byte, Integer, Long, LongLong, Single, Double, Currency, Decimal) against all eight numeric destination declared types.
 - [x] Verify each of the 64 source/destination pairs succeeds for an in-range value and returns the exact destination subtype; retain separate boundary, overflow, non-finite, and rounding regressions for semantics.
 - [x] Keep the matrix in the existing `internal/runtime/coercion_test.go`; no new test file.
-- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner; Actions run #24964 failed before runner assignment, so no test pass is claimed.
+- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner; Latest Actions run #24970: Linux Go 1.23 remains queued; Windows native Automation failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`). Continue development without treating either state as a Go test result; no test pass is claimed.
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
