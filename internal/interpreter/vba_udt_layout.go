@@ -1008,7 +1008,18 @@ func (layout VBAUDTStreamLayout) EncodeRandomWithCodec(values map[string]runtime
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
 			} else {
-				part, err = encodeVBAFileDynamicArrayWithCodec(value, field.ElementKind, field.ElementSize, streamFieldCodec(field.Encoding, codec))
+				if field.ElementEnumID != "" {
+					var elements []runtime.Variant
+					elements, err = value.Elements()
+					for i, element := range elements {
+						if err != nil { break }
+						if err = validateVBAUDTEnumValue(element, field.ElementEnumName, field.ElementEnumID); err != nil {
+							err = fmt.Errorf("array element %d: %w", i, err)
+							break
+						}
+					}
+				}
+				if err == nil { part, err = encodeVBAFileDynamicArrayWithCodec(value, field.ElementKind, field.ElementSize, streamFieldCodec(field.Encoding, codec)) }
 			}
 		} else if value.Kind() != field.Kind {
 			err = fmt.Errorf("got %s, want %s", value.Kind(), field.Kind)
@@ -1065,6 +1076,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		} else if field.DynamicArray {
 			var defaultValue runtime.Variant
 			defaultValue, err = vbaUDTStreamArrayDefault(field.ElementKind)
+			if err == nil && field.ElementEnumID != "" { defaultValue, err = defaultValue.WithEnumType(field.ElementEnumName, field.ElementEnumID) }
 			if err == nil { value, consumed, err = decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(defaultValue, remaining, field.ElementSize, streamFieldCodec(field.Encoding, codec)) }
 		} else if field.Kind == runtime.StringKind {
 			if field.FixedStringSize > 0 {
