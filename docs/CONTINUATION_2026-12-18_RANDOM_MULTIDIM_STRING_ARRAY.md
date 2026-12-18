@@ -187,3 +187,13 @@
 - [x] Corrected the invalid-serial test to use `-657436.0`, strictly below the supported OLE Automation lower bound `-657435.0`.
 - [x] The lower bound itself is valid (year 0100-01-01); the prior test accidentally classified the inclusive minimum as invalid. This correction prevents a false failure and preserves the actual inclusive/exclusive range contract.
 - [x] Kept the correction in the existing `vba_binary_codec_test.go`.
+
+
+## 2026-12-18 — fixed-length String members in declaration-order UDT streams
+
+- [x] Added `FixedStringSize` and explicit `Encoding: "ASCII"` metadata for fixed-length String members in `VBAUDTStreamField`.
+- [x] Random and Binary UDT stream codecs now write/read the declared byte width directly, space-pad shorter values, preserve the next member boundary, and reject overlong, non-ASCII, truncated, or unsupported declarations.
+- [x] Variable-length String members retain their existing length-prefixed representation when `FixedStringSize` is zero; fixed-length behavior is opt-in and does not change existing callers.
+- [x] Added the regression cases to the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was added.
+- [ ] Execute focused and full Go tests. GitHub Actions has repeatedly failed before allocating a runner (jobs report no runner name and zero steps), so no test pass is claimed.
+- [ ] ANSI/code-page mappings remain explicitly unsupported beyond ASCII; extended-length Random String sentinel grammar remains unresolved in the available normative source.
