@@ -1784,3 +1784,9 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: 57f462c232a81580572ec8075b3e6f8ce8e3f0e7.
 - Test execution remains unverified pending Actions; do not mark as passing.
+
+
+### CI update — production ANSI codec regression
+
+- Push Actions run #24866 (`50295598360`) for test commit `57f462c232a81580572ec8075b3e6f8ce8e3f0e7`: both Go 1.23 and Windows native Automation jobs completed with failure; the jobs endpoint again returned `steps: null` and no logs.
+- Treat this as runner/workflow infrastructure failure with no test execution evidence. Source tests remain committed but unverified; work continues per LP-07 policy.
