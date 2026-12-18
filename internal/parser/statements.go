@@ -123,6 +123,9 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "close") {
 		return p.parseCloseFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "reset") {
+		return p.parseResetFileStatement()
+	}
 	if strings.EqualFold(t.Lexeme, "print") && p.peekN(1).Kind == token.Hash {
 		return p.parsePrintFileStatement()
 	}
@@ -318,6 +321,18 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		LockSpecified: lockSpecified,
 		FileNumber:    number,
 		RecordLength:  recordLength,
+	}
+}
+
+func (p *Parser) parseResetFileStatement() ast.Statement {
+	start := p.advance()
+	if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon &&
+		p.peek().Kind != token.EOF && p.peek().Kind != token.Comment {
+		p.errorAt(p.peek(), diagPAR102, "Reset does not accept operands")
+		return nil
+	}
+	return &ast.ResetFileStatement{
+		NodeBase: ast.NodeBase{Span: start.Span},
 	}
 }
 
