@@ -2248,3 +2248,38 @@ func TestVBAFileBooleanScalarPayloadAcceptsOnlyCanonicalOLEValues(t *testing.T) 
 		}
 	}
 }
+
+
+// TestVBAFileErrorScalarPreservesHRESULTBitPatterns verifies that Binary
+// scalar Error values are the raw four-byte HRESULT payload, including signed
+// boundary values; the codec must not reinterpret the high bit as a magnitude.
+func TestVBAFileErrorScalarPreservesHRESULTBitPatterns(t *testing.T) {
+	for _, code := range []int32{math.MinInt32, -1, 0, 1, math.MaxInt32, -2146828283} {
+		value := runtime.ErrorValue(code)
+		encoded, err := encodeVBAFileValue(value)
+		if err != nil {
+			t.Fatalf("encode Error(%d): %v", code, err)
+		}
+		want := make([]byte, 4)
+		binary.LittleEndian.PutUint32(want, uint32(code))
+		if !bytes.Equal(encoded, want) {
+			t.Errorf("Error(%d) encoded as %x, want little-endian HRESULT %x", code, encoded, want)
+			continue
+		}
+		decoded, consumed, err := decodeVBAFileValue(runtime.ErrorKind, encoded)
+		if err != nil {
+			t.Fatalf("decode Error(%d): %v", code, err)
+		}
+		if consumed != 4 {
+			t.Errorf("Error(%d) consumed %d bytes, want 4", code, consumed)
+		}
+		got, err := decoded.ErrorCode()
+		if err != nil || got != code {
+			t.Errorf("decoded Error code = %d, err %v; want %d", got, err, code)
+		}
+		reencoded, err := encodeVBAFileValue(decoded)
+		if err != nil || !bytes.Equal(reencoded, encoded) {
+			t.Errorf("Error(%d) re-encoded as %x, err %v; want %x", code, reencoded, err, encoded)
+		}
+	}
+}
