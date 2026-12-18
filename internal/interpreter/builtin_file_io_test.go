@@ -1511,7 +1511,7 @@ func TestVBAPrintWidthWrapsSpacingAndTab(t *testing.T) {
 	if err := ctx.WriteLineFileNumber(42, "q", false); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(fs.files["wrapped-layout.txt"].data), "    \r\n  q"; got != want {
+	if got, want := string(fs.files["wrapped-layout.txt"].data), "   q"; got != want {
 		t.Fatalf("wrapped spacing/Tab output = %q, want %q", got, want)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
@@ -2567,4 +2567,51 @@ func TestSeekPastEOFRejectsProviderThatDoesNotActuallyExtend(t *testing.T) {
 	if got, err := ctx.LOF(122); err != nil || got != 3 {
 		t.Fatalf("LOF after no-op resize = %d, %v; want unchanged 3", got, err)
 	}
+}
+
+
+func TestVBAPrintSpcModuloAndTabAtCurrentColumn(t *testing.T) {
+	t.Run("Spc applies modulo before line wrapping", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.OpenFileNumber(121, "spc-modulo.txt", VBAFileOutput, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetFileWidthNumber(121, 4); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.WritePrintSpacesFileNumber(121, 5); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := string(fs.files["spc-modulo.txt"].data), " "; got != want {
+			t.Fatalf("Spc(5) with Width 4 = %q, want %q", got, want)
+		}
+		if got := ctx.openFiles[121].lineColumn; got != 1 {
+			t.Fatalf("line column after Spc(5) = %d, want 1", got)
+		}
+		if err := ctx.CloseAllFiles(); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("Tab at current column starts a new line", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.OpenFileNumber(122, "tab-current-column.txt", VBAFileOutput, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.WriteLineFileNumber(122, "abc", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.PositionPrintFileNumber(122, 4); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := string(fs.files["tab-current-column.txt"].data), "abc\r\n   "; got != want {
+			t.Fatalf("Tab(4) at current column = %q, want %q", got, want)
+		}
+		if got := ctx.openFiles[122].lineColumn; got != 3 {
+			t.Fatalf("line column after Tab(4) = %d, want 3", got)
+		}
+		if err := ctx.CloseAllFiles(); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
