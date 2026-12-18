@@ -2541,6 +2541,87 @@ func TestVBAFileDynamicArrayFixedStringWidthValidation(t *testing.T) {
 }
 
 
+func TestVBAFileDynamicArrayMultidimensionalFixedStringBoundaries(t *testing.T) {
+	const width = 2
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 4}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []struct {
+		index []int64
+		text  string
+	}{
+		{[]int64{-1, 3}, "A"},
+		{[]int64{-1, 4}, "BC"},
+		{[]int64{0, 3}, "XYZ"},
+		{[]int64{0, 4}, ""},
+	}
+	for _, item := range values {
+		if err := array.SetArrayAt(item.index, runtime.String(item.text)); err != nil {
+			t.Fatalf("set element at %v: %v", item.index, err)
+		}
+	}
+	codec := testSingleByteTextCodec{}
+	encoded, err := encodeVBAFileDynamicArrayWithCodec(array, runtime.StringKind, width, codec)
+	if err != nil {
+		t.Fatalf("encode two-dimensional fixed String array: %v", err)
+	}
+	descriptor := []byte{
+		2, 0,
+		2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff,
+		2, 0, 0, 0, 3, 0, 0, 0,
+	}
+	if !bytes.Equal(encoded[:len(descriptor)], descriptor) {
+		t.Fatalf("descriptor = %x, want %x", encoded[:len(descriptor)], descriptor)
+	}
+	wantPayload := []byte{'A', ' ', 'B', 'C', 'X', 'Y', ' ', ' '}
+	if !bytes.Equal(encoded[len(descriptor):], wantPayload) {
+		t.Fatalf("payload = %x, want %x", encoded[len(descriptor):], wantPayload)
+	}
+	for cut := len(descriptor); cut < len(encoded); cut++ {
+		_, consumed, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(runtime.String(""), encoded[:cut], width, codec)
+		if err == nil {
+			t.Errorf("two-dimensional fixed String prefix %d/%d accepted, consumed %d", cut, len(encoded), consumed)
+		}
+		if consumed != 0 {
+			t.Errorf("two-dimensional fixed String prefix %d/%d consumed %d on failure, want 0", cut, len(encoded), consumed)
+		}
+	}
+	data := append(append([]byte(nil), encoded...), 0xca, 0xfe)
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(runtime.String(""), data, width, codec)
+	if err != nil {
+		t.Fatalf("decode two-dimensional fixed String array: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+	}
+	if !bytes.Equal(data[consumed:], []byte{0xca, 0xfe}) {
+		t.Fatalf("sibling bytes = %x, want cafe", data[consumed:])
+	}
+	wantValues := []string{"A ", "BC", "XY", "  "}
+	for i, item := range values {
+		got, err := decoded.ArrayAt(item.index)
+		if err != nil {
+			t.Fatalf("read element %v: %v", item.index, err)
+		}
+		if value, _ := got.Text(); value != wantValues[i] {
+			t.Errorf("element %v = %q, want %q", item.index, value, wantValues[i])
+		}
+	}
+}
+
+func TestVBAFileFixedStringDecoderRejectsMalformedHostCodepageData(t *testing.T) {
+	_, err := decodeVBAUDTFixedStringWithCodec([]byte{0xff}, testSingleByteTextCodec{})
+	if err == nil {
+		t.Fatal("expected malformed host-codepage byte to be rejected")
+	}
+	if _, err := decodeVBAUDTFixedStringWithCodec([]byte{'A'}, nil); err == nil {
+		t.Fatal("expected nil host-codepage codec to be rejected")
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
