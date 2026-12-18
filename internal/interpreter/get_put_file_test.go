@@ -4278,6 +4278,152 @@ func TestDynamicUDTArrayDescriptorValidationAndMultidimensionalBounds(t *testing
 // TestBinaryAndRandomGetMalformedFixedUDTArrayElementPreservesDestination
 // verifies that a malformed later UDT-array element cannot commit earlier
 // decoded elements or partially update the failing element.
+// TestBinaryAndRandomGetMalformedNestedUDTArrayFieldPreservesDestination
+// verifies failure atomicity for a fixed array of nested UDTs stored inside a
+// parent UDT field.
+func TestBinaryAndRandomGetMalformedNestedUDTArrayFieldPreservesDestination(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{
+		{name: "Binary", mode: VBAFileBinary},
+		{name: "Random", mode: VBAFileRandom},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			childLayout, err := NewVBAUDTLayout("NestedArrayElement", []VBAUDTFieldLayout{
+				{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ASCII"},
+				{Name: "Code", Kind: runtime.LongKind, Offset: 2},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			parentLayout, err := NewVBAUDTLayout("NestedArrayContainer", []VBAUDTFieldLayout{
+				{
+					Name: "Items", Kind: runtime.ArrayKind, Offset: 0,
+					ArrayBounds: []runtime.ArrayBound{{Lower: -1, Upper: 0}},
+					ElementKind: runtime.UserDefinedKind, ArrayElementNested: &childLayout,
+				},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 12},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil {
+				t.Fatal(err)
+			}
+
+			defaultItem := runtime.UserDefinedValue("NestedArrayElement", map[string]runtime.Variant{
+				"Label": runtime.String("zz"), "Code": runtime.Long(0),
+			})
+			items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultItem)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, want := range map[int64]struct {
+				label string
+				code  int32
+			}{-1: {label: "aa", code: 101}, 0: {label: "bb", code: 202}} {
+				item := runtime.UserDefinedValue("NestedArrayElement", map[string]runtime.Variant{
+					"Label": runtime.String(want.label), "Code": runtime.Long(want.code),
+				})
+				if err := items.SetArrayAt([]int64{index}, item); err != nil {
+					t.Fatal(err)
+				}
+			}
+			original := runtime.UserDefinedValue("NestedArrayContainer", map[string]runtime.Variant{
+				"Items": items, "Tail": runtime.Long(909),
+			})
+			if err := ctx.Variables.Declare("record", original, false); err != nil {
+				t.Fatal(err)
+			}
+
+			// First nested element is valid; the second has a malformed fixed
+			// String byte. The final parent Long is valid and must not be committed.
+			data := []byte{'o', 'k', 1, 0, 0, 0, 0xff, 'x', 2, 0, 0, 0, 3, 0, 0, 0}
+			path := "malformed-nested-udt-array-field.bin"
+			statement := "Get #142,, record"
+			if tt.mode == VBAFileRandom {
+				path = "malformed-nested-udt-array-field.dat"
+				statement = "Get #142, 1, record"
+			}
+			fs.files[path] = &memoryVBAStream{data: data}
+			if err := ctx.OpenFileNumber(142, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(142, len(data)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tokens, lexDiagnostics := lexer.New(statement).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("Get parent UDT with malformed nested-array element error = nil")
+			}
+
+			got, err := ctx.Variables.Get("record")
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotItems, err := got.Field("Items")
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := gotItems.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+				t.Fatalf("nested Items bounds after failed Get = %#v, want [-1 To 0]", bounds)
+			}
+			for index, want := range map[int64]struct {
+				label string
+				code  int64
+			}{-1: {label: "aa", code: 101}, 0: {label: "bb", code: 202}} {
+				item, getErr := gotItems.ArrayAt([]int64{index})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				label, getErr := item.Field("Label")
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				if value, _ := label.Text(); value != want.label {
+					t.Fatalf("Items(%d).Label after failed Get = %q, want unchanged %q", index, value, want.label)
+				}
+				code, getErr := item.Field("Code")
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				if value, _ := code.Int64(); value != want.code {
+					t.Fatalf("Items(%d).Code after failed Get = %d, want unchanged %d", index, value, want.code)
+				}
+			}
+			tail, err := got.Field("Tail")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value, _ := tail.Int64(); value != 909 {
+				t.Fatalf("parent Tail after failed Get = %d, want unchanged 909", value)
+			}
+			position, err := ctx.openFiles[142].stream.Seek(0, io.SeekCurrent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if position != int64(len(data)) {
+				t.Fatalf("%s stream position after failed nested-array Get = %d, want %d", tt.name, position, len(data))
+			}
+		})
+	}
+}
+
 func TestBinaryAndRandomGetMalformedFixedUDTArrayElementPreservesDestination(t *testing.T) {
 	for _, tt := range []struct {
 		name string
