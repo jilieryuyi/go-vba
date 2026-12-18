@@ -1738,6 +1738,10 @@ func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t
 		runtime.Boolean(true),
 		runtime.ErrorValue(-2146828283),
 		runtime.Double(2.5),
+		runtime.Integer(-1234),
+		runtime.Single(1.25),
+		runtime.Currency(987654),
+		runtime.LongLong(1<<40 + 17),
 	}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
 	if err != nil {
