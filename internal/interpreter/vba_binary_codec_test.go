@@ -1754,7 +1754,7 @@ func TestVBAFileStringCodecRejectsInvalidCodecBehavior(t *testing.T) {
 			}
 		})
 	}
-	if _, err := decodeVBAFileStringWithCodec(runtime.String(""), []byte{'?'}, false, testSingleByteTextCodec{}); err == nil {
+	if _, err := decodeVBAFileStringWithCodec(runtime.String("?"), []byte{'?'}, false, testSingleByteTextCodec{}); err == nil {
 		t.Fatal("expected malformed encoded bytes to be rejected")
 	}
 }
