@@ -1661,3 +1661,7 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
   - [MS-VBAL Entities and Declared Types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69): Enum declarations are treated as Long.
   - [MS-VBAL Enum Declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/da1d4885-946f-4937-9487-488143b97f08): Enum members have declared type Long.
   - [MS-VBAL Random Put/Get Variant descriptor table](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=113): Long descriptor is `03 00`; no Enum descriptor exists.
+
+
+- Follow-up test correction: commit `7620cfddaacfdc6a0a39ba3801917befa51c5313` computes the dynamic Variant descriptor offset as `2 + 8 * rank`, so the assertion also handles the two-dimensional descriptor used by the test.
+- Actions run #24844 (`50294250024`) failed before runner allocation: both jobs have `steps: []` and `runner_id: 0`. The corrected test has not yet been executed by CI.
