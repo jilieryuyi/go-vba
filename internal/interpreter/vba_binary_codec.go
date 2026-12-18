@@ -304,6 +304,16 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 // (rank, then element count and lower bound for each dimension) followed by
 // the homogeneous scalar element data.
 func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) ([]byte, error) {
+	return encodeVBAFileDynamicArrayWithFixedStringSize(value, elementKind, 0)
+}
+
+// encodeVBAFileDynamicArrayWithFixedStringSize writes a dynamic-array
+// descriptor followed by homogeneous elements. A non-zero fixedStringSize
+// selects String*n elements, which have no per-element length descriptor.
+func encodeVBAFileDynamicArrayWithFixedStringSize(value runtime.Variant, elementKind runtime.Kind, fixedStringSize int) ([]byte, error) {
+	if fixedStringSize < 0 || fixedStringSize > maxVBAUDTFixedStringLength || (fixedStringSize > 0 && elementKind != runtime.StringKind) {
+		return nil, fmt.Errorf("VBA file I/O: invalid fixed String array element width %d for %s", fixedStringSize, elementKind)
+	}
 	bounds, err := value.ArrayBounds()
 	if err != nil {
 		return nil, err
@@ -352,6 +362,12 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 		switch {
 		case variantElements:
 			part, err = encodeVBAFileVariant(element, true)
+		case elementKind == runtime.StringKind && fixedStringSize > 0:
+			var textValue string
+			textValue, err = element.Text()
+			if err == nil {
+				part, err = encodeVBAUDTFixedString(textValue, fixedStringSize)
+			}
 		case elementKind == runtime.StringKind:
 			part, err = encodeVBAFileString(element, true)
 		default:
@@ -385,7 +401,14 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 }
 
 func decodeVBAFileDynamicArrayWithConsumed(elementDefault runtime.Variant, data []byte) (runtime.Variant, int, error) {
+	return decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(elementDefault, data, 0)
+}
+
+func decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(elementDefault runtime.Variant, data []byte, fixedStringSize int) (runtime.Variant, int, error) {
 	elementKind := elementDefault.Kind()
+	if fixedStringSize < 0 || fixedStringSize > maxVBAUDTFixedStringLength || (fixedStringSize > 0 && elementKind != runtime.StringKind) {
+		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: invalid fixed String array element width %d for %s", fixedStringSize, elementKind)
+	}
 	if len(data) < 2 {
 		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: short dynamic array descriptor")
 	}
@@ -412,7 +435,9 @@ func decodeVBAFileDynamicArrayWithConsumed(elementDefault runtime.Variant, data 
 		bounds[i] = runtime.ArrayBound{Lower: lower, Upper: upper}
 	}
 	minimumElementSize := 2 // Variant descriptors and Random strings.
-	if elementKind != runtime.StringKind && elementKind != runtime.EmptyKind {
+	if fixedStringSize > 0 {
+		minimumElementSize = fixedStringSize
+	} else if elementKind != runtime.StringKind && elementKind != runtime.EmptyKind {
 		size, sizeErr := vbaFileValueSize(elementKind)
 		if sizeErr != nil {
 			return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
@@ -451,6 +476,15 @@ func decodeVBAFileDynamicArrayWithConsumed(elementDefault runtime.Variant, data 
 		switch {
 		case variantElements:
 			value, consumed, decodeErr = decodeVBAFileVariant(runtime.Empty(), data[offset:], true)
+		case elementKind == runtime.StringKind && fixedStringSize > 0:
+			if len(data)-offset < fixedStringSize {
+				decodeErr = fmt.Errorf("short fixed String array element: got %d bytes, need %d", len(data)-offset, fixedStringSize)
+			} else {
+				value, decodeErr = decodeVBAUDTFixedString(data[offset : offset+fixedStringSize])
+				if decodeErr == nil {
+					consumed = fixedStringSize
+				}
+			}
 		case elementKind == runtime.StringKind:
 			value, decodeErr = decodeVBAFileString(elementDefault, data[offset:], true)
 			if decodeErr == nil {
