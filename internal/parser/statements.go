@@ -289,7 +289,7 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 	}
 	number := p.parse(0)
 	if number == nil {
-		p.errorAt(p.peek(), diagPAR102, "expected file number after #")
+		p.errorAt(p.peek(), diagPAR102, "expected file number after As")
 		return nil
 	}
 	var recordLength ast.Expression
@@ -338,10 +338,6 @@ func (p *Parser) parseCloseFileStatement() ast.Statement {
 		number := p.parse(0)
 		if number == nil {
 			p.errorAt(p.peek(), diagPAR102, "expected file number after Close")
-			return nil
-		}
-		if number == nil {
-			p.errorAt(p.peek(), diagPAR102, "expected file number after #")
 			return nil
 		}
 		statement.FileNumbers = append(statement.FileNumbers, number)
