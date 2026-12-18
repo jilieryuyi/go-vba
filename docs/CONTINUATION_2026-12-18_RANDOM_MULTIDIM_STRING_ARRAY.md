@@ -287,3 +287,11 @@
 - [x] Confirms every descriptor in the normative supported table decodes with a valid zero payload, and every other descriptor is rejected.
 - [x] Kept the test in the existing `internal/interpreter/vba_variant_file_codec_test.go`; no new test file was added.
 - [ ] Runtime/CI verification remains pending; no passing test result is claimed.
+
+
+## 2026-12-18 — Variant Boolean and fixed-width payload rejection
+
+- [x] Added exhaustive coverage of all 65,536 Boolean payload words through the Variant decoder; only canonical OLE Automation False (0x0000) and True (0xffff) are accepted.
+- [x] Added every truncated prefix for each supported fixed-width Variant scalar payload, including Decimal's 16-byte body.
+- [x] Kept both protocol tests in the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- [ ] CI verification is pending; do not treat commit creation as a passing test run.
