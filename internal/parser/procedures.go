@@ -188,10 +188,8 @@ func (p *Parser) parseParameterList(propertyAccessor bool) []*ast.Parameter {
 			}
 		}
 		end := name.Span.End
-		if param.Default != nil {
-			end = param.Default.GetSpan().End
-		} else if param.Type != nil {
-			end = param.Type.GetSpan().End
+		if p.current > 0 {
+			end = p.tokens[p.current-1].Span.End
 		}
 		param.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
 		if param.ParamArray && passingModifierSeen {
