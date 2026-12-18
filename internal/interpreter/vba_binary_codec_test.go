@@ -2,8 +2,8 @@ package interpreter
 
 import (
 	"bytes"
-	"fmt"
 	"encoding/binary"
+	"fmt"
 	"math"
 	"math/big"
 	"testing"
@@ -1330,7 +1330,7 @@ func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := array.SetElement(0, runtime.Long(0x12345678)); err != nil {
+			if err := array.SetElement(test.bound.Lower, runtime.Long(0x12345678)); err != nil {
 				t.Fatal(err)
 			}
 
