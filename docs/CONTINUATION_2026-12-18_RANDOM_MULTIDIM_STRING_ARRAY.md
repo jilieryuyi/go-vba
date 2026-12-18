@@ -237,3 +237,9 @@
 - [x] Added integration-level malformed-payload cases to the existing UDT layout test file: truncated Variant descriptor, unknown descriptor, and reserved/unsupported descriptor inside a dynamic Variant array member.
 - [x] Each case confirms decoding rejects the element metadata rather than consuming bytes belonging to the following UDT member.
 - [ ] Runtime/CI execution remains pending; this is coverage added, not a passing test claim.
+
+## 2026-12-18 — broaden Variant dynamic-array subtype round trips
+
+- [x] Expanded the existing UDT Variant dynamic-array integration case with Integer, Single, Currency, and LongLong values in addition to Empty, Null, Long, String, Boolean, Error, and Double.
+- [x] Kept the cases in `internal/interpreter/vba_udt_layout_test.go`; no additional test file was created.
+- [ ] Execution remains pending until a runner is available.
