@@ -5082,12 +5082,24 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		return err
 	}
 	for _, target := range statement.Targets {
+		cell, err := c.resolveLValue(target)
+		if err != nil {
+			return err
+		}
 		value, err := c.readInputFieldFileNumber(number)
 		if errors.Is(err, io.EOF) {
 			return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
 		}
 		if err != nil {
 			return err
+		}
+		// Input # performs Let coercion into the declared type of each
+		// destination. Variant destinations retain the serialized subtype.
+		if cell.hasDeclaredKind {
+			value, err = runtime.Convert(value, cell.declaredKind)
+			if err != nil {
+				return fmt.Errorf("Input #: cannot coerce field into %s variable %q: %w", cell.declaredKind, cell.name, err)
+			}
 		}
 		expression, err := variantLiteralExpression(value, target.GetSpan())
 		if err != nil {
