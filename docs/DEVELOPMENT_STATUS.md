@@ -1,3 +1,13 @@
+## 2026-12-18 — Explicit Windows-1251 host ANSI codec
+
+- Added opt-in `VBAWindows1251FileTextCodec` beside ASCII and Windows-1252 adapters. The implementation does not infer a code page from the OS or locale.
+- Added a complete byte-table round-trip regression (including rejection of undefined byte `0x98`) and representative Cyrillic/Euro/punctuation cases in the existing `internal/interpreter/vba_binary_codec_test.go`.
+- Updated the language-protocol addendum. LP-02 remains in progress: more code pages, host ACP policy, reference-runtime validation, and executed test evidence are outstanding.
+- Validation: Actions runs #24400–#24402 ended with both jobs failed and `steps: null`/no logs. No Go test execution or passing result is claimed.
+- Commits: `4462de5e`, `b0d8155b`, `9afff0f3`, `5ed0ad6f`, `4db209aa`.
+
+---
+
 ## 2026-12-18 — Do While postcondition Resume Next symmetry
 
 - Added `TestOnErrorResumeNextSkipsDoWhilePostConditionAndLeavesLoop` to the existing `internal/interpreter/on_error_test.go` module test file.
