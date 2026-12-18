@@ -2077,3 +2077,58 @@ func TestVBAWindows1250FileTextCodecRoundTripsCompleteByteTable(t *testing.T) {
 	}
 }
 
+
+
+func TestVBAFileDynamicArrayDecoderRejectsMalformedDimensionHeaders(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+		want string
+	}{
+		{
+			name: "zero element count",
+			data: []byte{
+				1, 0, // rank = 1
+				0, 0, 0, 0, // invalid zero count
+				0, 0, 0, 0, // lower bound = 0
+			},
+			want: "invalid dynamic array dimension 1 size 0",
+		},
+		{
+			name: "upper bound exceeds VBA Long",
+			data: []byte{
+				1, 0, // rank = 1
+				2, 0, 0, 0, // count = 2
+				0xff, 0xff, 0xff, 0x7f, // lower bound = MaxInt32
+			},
+			want: "upper bound overflows VBA Long",
+		},
+		{
+			name: "truncated rank two descriptor",
+			data: []byte{
+				2, 0, // rank = 2 requires 18 descriptor bytes
+				1, 0, 0, 0, 0, 0, 0, 0, // only first dimension present
+			},
+			want: "short dynamic array descriptor",
+		},
+		{
+			name: "dimension product overflows uint64",
+			data: []byte{
+				3, 0, // rank = 3
+				0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0x80, // count MaxUint32, lower MinInt32
+				0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0x80,
+				0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0x80,
+			},
+			want: "dynamic array element count overflows at dimension 3",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, _, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), test.data)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("decode error = %v, want error containing %q", err, test.want)
+			}
+		})
+	}
+}
