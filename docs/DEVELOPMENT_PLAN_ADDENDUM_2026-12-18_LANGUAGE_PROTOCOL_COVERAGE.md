@@ -878,3 +878,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in `internal/interpreter/get_put_file_test.go`; do not add another test file.
 - [ ] Execute focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; no passing result is claimed until execution is observed.
 - LP-03/LP-05/LP-06: adds nested-UDT malformed text/atomicity/record-pointer evidence. This is one targeted matrix case, not complete UDT or VBA protocol coverage.
+
+
+## 2026-12-18 implementation increment — Random dynamic UDT array decode failure
+
+- [x] Add an integration regression for a Random dynamic UDT array whose first element contains an invalid fixed-String byte.
+- [x] Assert descriptor-derived bounds, all existing element fields, and UDT declaration identity remain unchanged after decode failure.
+- [x] Assert the complete descriptor-plus-payload record is consumed and the stream reaches the next record boundary.
+- [x] Keep the case in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Run focused test, full Go suite, race, vet, and gofmt on a functioning Go 1.23 runner; do not claim a pass without execution evidence.
+- LP-03/LP-05/LP-06: adds one dynamic UDT-array malformed-element atomicity and pointer case. Descriptor rank/bounds matrix and nested dynamic UDT array combinations remain open.
