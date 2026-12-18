@@ -382,6 +382,8 @@ type EvaluationContext struct {
 	objectReferenceResolver  ObjectReferenceResolver
 	dictionaryKeyComparer    runtime.DictionaryKeyComparer
 	fileSystem               FileSystem
+	fileTextCodecMu          sync.RWMutex
+	fileTextCodec            VBAFileTextCodec
 	openFiles                map[int]*vbaOpenFile
 	dirCursor                *directoryCursor
 	builtinFunctions         map[string]BuiltinFunction
@@ -524,6 +526,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		userTypeIdentities:  make(map[string]string),
 		udtLayouts:          make(map[string]VBAUDTLayout),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
+		fileTextCodec:       VBAASCIIFileTextCodec{},
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
 		formatLocale:        InvariantFormatLocale{},
