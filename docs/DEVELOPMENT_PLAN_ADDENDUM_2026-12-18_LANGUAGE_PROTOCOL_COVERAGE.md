@@ -2149,3 +2149,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests on an actual runner; no pass is claimed.
 - Implementation commit: b078880d0468e6c1cb2a4f97f34a5432842a0305.
 - Test commit: 556d2385b92d86820362c778df29b622b7b8c249.
+
+
+## 2026-12-18 — Numeric Let coercion through array and class ByRef l-values
+
+- [x] Add typed dynamic-array element coverage in the existing context_test.go: Long array elements receive 2.5 and 3.5 and assert ties-to-even results 2 and 4.
+- [x] Preserve a numeric parameter's declared Kind on class Host/Property ByRef argument cells, so writes performed through the parameter cell use the shared Let-coercion path.
+- [x] Add a Property Let ByRef regression in the existing property_let_byref_test.go that assigns 2.5 to a Long parameter and verifies the stored result is 2.
+- [ ] Audit Property Let ByVal value-parameter initialization separately: its activation currently validates/converts typed argument values before the local cell is declared, so do not assume it uses Let-coercion.
+- [ ] Audit Host-backed properties for declared setter parameter metadata; runtime getter values are not a safe substitute for declaration metadata.
+- [ ] Run focused and full Go tests on an actual runner. No test pass is claimed from this editing session.
