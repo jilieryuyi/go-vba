@@ -4275,6 +4275,133 @@ func TestDynamicUDTArrayDescriptorValidationAndMultidimensionalBounds(t *testing
 }
 
 
+// TestBinaryAndRandomGetMalformedFixedUDTArrayElementPreservesDestination
+// verifies that a malformed later UDT-array element cannot commit earlier
+// decoded elements or partially update the failing element.
+func TestBinaryAndRandomGetMalformedFixedUDTArrayElementPreservesDestination(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{
+		{name: "Binary", mode: VBAFileBinary},
+		{name: "Random", mode: VBAFileRandom},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			layout, err := NewVBAUDTLayout("MalformedFixedArrayPoint", []VBAUDTFieldLayout{
+				{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ASCII"},
+				{Name: "Code", Kind: runtime.LongKind, Offset: 2},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+				t.Fatal(err)
+			}
+			defaultPoint := runtime.UserDefinedValue("MalformedFixedArrayPoint", map[string]runtime.Variant{
+				"Label": runtime.String("zz"), "Code": runtime.Long(0),
+			})
+			points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultPoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, item := range map[int64]struct {
+				label string
+				code  int32
+			}{-1: {label: "aa", code: 101}, 0: {label: "bb", code: 202}} {
+				value := runtime.UserDefinedValue("MalformedFixedArrayPoint", map[string]runtime.Variant{
+					"Label": runtime.String(item.label), "Code": runtime.Long(item.code),
+				})
+				if err := points.SetArrayAt([]int64{index}, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ctx.Variables.Declare("points", points, false); err != nil {
+				t.Fatal(err)
+			}
+			cell, err := ctx.findVisibleVariable("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cell.arrayDeclared = true
+			cell.arrayFixed = true
+			cell.arrayElementDefault = defaultPoint
+
+			// The first six-byte UDT element is valid. The second has an
+			// invalid ASCII byte in Label, followed by a valid Long field.
+			data := []byte{'o', 'k', 1, 0, 0, 0, 0xff, 'x', 2, 0, 0, 0}
+			path := "malformed-fixed-udt-array.bin"
+			statement := "Get #141,, points"
+			if tt.mode == VBAFileRandom {
+				path = "malformed-fixed-udt-array.dat"
+				statement = "Get #141, 1, points"
+			}
+			fs.files[path] = &memoryVBAStream{data: data}
+			if err := ctx.OpenFileNumber(141, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(141, len(data)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tokens, lexDiagnostics := lexer.New(statement).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("Get fixed UDT array error = nil, want malformed fixed-String byte error")
+			}
+
+			got, err := ctx.Variables.Get("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := got.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+				t.Fatalf("bounds after failed Get = %#v, want [-1 To 0]", bounds)
+			}
+			for index, want := range map[int64]struct {
+				label string
+				code  int64
+			}{-1: {label: "aa", code: 101}, 0: {label: "bb", code: 202}} {
+				item, getErr := got.ArrayAt([]int64{index})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				label, getErr := item.Field("Label")
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				if value, _ := label.Text(); value != want.label {
+					t.Fatalf("points(%d).Label after failed Get = %q, want unchanged %q", index, value, want.label)
+				}
+				code, getErr := item.Field("Code")
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				if value, _ := code.Int64(); value != want.code {
+					t.Fatalf("points(%d).Code after failed Get = %d, want unchanged %d", index, value, want.code)
+				}
+			}
+			position, err := ctx.openFiles[141].stream.Seek(0, io.SeekCurrent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if position != int64(len(data)) {
+				t.Fatalf("%s stream position after failed fixed UDT array Get = %d, want %d", tt.name, position, len(data))
+			}
+		})
+	}
+}
+
 func TestBinaryAndRandomGetPartialReadPreservesFixedUDTArrayDestination(t *testing.T) {
 	for _, tt := range []struct {
 		name string
