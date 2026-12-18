@@ -680,7 +680,17 @@ func TestBinaryGetPutVariableLengthStringArrayFromSource(t *testing.T) {
 	if err := ctx.Variables.Declare("values", values, false); err != nil {
 		t.Fatal(err)
 	}
-	executeFileSource(t, ctx, "Open \"strings.bin\" For Binary Access Read Write As #3\nPut #3,, values\nvalues(-1) = \"   \"\nvalues(0) = \"  \"\nSeek #3, 1\nGet #3,, values\nClose #3")
+	if err := ctx.Variables.Declare("tail", runtime.Long(123456), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"strings.bin\" For Binary Access Read Write As #3\nPut #3,, values\nPut #3,, tail\nvalues(-1) = \"   \"\nvalues(0) = \"  \"\ntail = 0\nSeek #3, 1\nGet #3,, values\nGet #3,, tail\nClose #3")
+	gotTail, err := ctx.Variables.Get("tail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := gotTail.Int64(); value != 123456 {
+		t.Fatalf("following Long = %d, want 123456; array Get did not preserve the next-value boundary", value)
+	}
 	got, err := ctx.Variables.Get("values")
 	if err != nil {
 		t.Fatal(err)
@@ -695,8 +705,8 @@ func TestBinaryGetPutVariableLengthStringArrayFromSource(t *testing.T) {
 			t.Errorf("element %d = %q, err=%v; want %q", i, value, textErr, want)
 		}
 	}
-	if gotBytes := string(fs.files["strings.bin"].data); gotBytes != "abcxy" {
-		t.Fatalf("Binary String array bytes = %q, want %q", gotBytes, "abcxy")
+	if gotBytes := fs.files["strings.bin"].data; len(gotBytes) != 9 || string(gotBytes[:5]) != "abcxy" || binary.LittleEndian.Uint32(gotBytes[5:]) != 123456 {
+		t.Fatalf("Binary String array plus following Long bytes = %x, want 616263787940e20100", gotBytes)
 	}
 }
 
