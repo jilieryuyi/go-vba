@@ -1103,3 +1103,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Runtime test execution remains unverified because Actions jobs fail before runner allocation.
 - Normative basis: MS-VBAL §5.4.5.11 Variant String file representation and the Binary/Random exceptions. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
 - Test commits: `a5e8ca8274f27975b2a740cd8a734dedea1d06fa`, `671a2dc5318b6997086b5fdc8d9477a7fa80eeaf`.
+
+
+## 2026-12-18 implementation increment — Variant String array mode framing
+
+- [x] Add a two-element Variant-array fixture with non-zero lower bound and unequal String lengths.
+- [x] Assert exact Binary element records: each element has its own two-byte VarType descriptor and no String length prefix.
+- [x] Assert exact Random element records: each element has its own two-byte VarType descriptor and 16-bit String length prefix.
+- [x] Decode both modes and verify row-major element values and preserved destination bounds via non-zero lower bound lookups.
+- [x] Exercise every strict prefix of each encoded array and require decode failure.
+- [x] Consolidate coverage in `internal/interpreter/vba_variant_file_codec_test.go`; no new test file and no runtime behavior change.
+- [ ] Runtime test execution remains unverified; previous Actions jobs failed before runner allocation.
+- Normative basis: MS-VBAL §5.4.5.11 Variant String payload framing differs between Random and Binary; array elements use per-element Variant descriptors. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+- Test commit: `c2de146e88e5ca01d8d2daa485b124a6dc0fddb0`.
