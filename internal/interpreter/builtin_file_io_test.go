@@ -1504,3 +1504,31 @@ func TestVBAPrintWidthWrapsSpacingAndTab(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+// TestVBAWidthExactBoundaryDoesNotEmitDuplicateRecordTerminator verifies
+// that automatic Width # wrapping satisfies Print's implicit line ending.
+func TestVBAWidthExactBoundaryDoesNotEmitDuplicateRecordTerminator(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.OpenFileNumber(43, "exact-width.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetFileWidthNumber(43, 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WriteLineFileNumber(43, "abcde", true); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(fs.files["exact-width.txt"].data), "abcde\r\n"; got != want {
+		t.Fatalf("exact-width terminated output = %q, want %q", got, want)
+	}
+	if err := ctx.WriteLineFileNumber(43, "f", true); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(fs.files["exact-width.txt"].data), "abcde\r\nf\r\n"; got != want {
+		t.Fatalf("following record output = %q, want %q", got, want)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
