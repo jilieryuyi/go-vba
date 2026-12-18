@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"bytes"
-	"fmt"
 	"encoding/binary"
 	"math"
 	"math/big"
@@ -101,44 +100,6 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	}
 }
 
-func TestVBAFileBooleanCodecAcceptsOnlyCanonicalValues(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		data []byte
-		want bool
-	}{
-		{"false", []byte{0x00, 0x00}, false},
-		{"true", []byte{0xff, 0xff}, true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			value, consumed, err := decodeVBAFileValue(runtime.BooleanKind, append(test.data, 0xaa))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if consumed != 2 {
-				t.Fatalf("consumed %d bytes, want 2", consumed)
-			}
-			got, err := value.Bool()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != test.want {
-				t.Fatalf("decoded Boolean = %t, want %t", got, test.want)
-			}
-		})
-	}
-
-	for _, encoded := range []uint16{0x0001, 0x0002, 0x7fff, 0x8000, 0xfffe} {
-		t.Run(fmt.Sprintf("reject_%04x", encoded), func(t *testing.T) {
-			data := make([]byte, 2)
-			binary.LittleEndian.PutUint16(data, encoded)
-			if _, _, err := decodeVBAFileValue(runtime.BooleanKind, data); err == nil {
-				t.Fatalf("accepted noncanonical Boolean encoding 0x%04x", encoded)
-			}
-		})
-	}
-}
-
 func TestVBAFileRandomStringLengthDescriptorBoundary(t *testing.T) {
 	maximum := string(bytes.Repeat([]byte("r"), maxVBAFileStringLength))
 	encoded, err := encodeVBAFileString(runtime.String(maximum), true)
@@ -226,6 +187,22 @@ func TestVBAFileBooleanDecoderAcceptsOnlyProtocolValues(t *testing.T) {
 			}
 		})
 	}
+
+	// Exhaustively verify the complete 16-bit input domain: only the two
+	// protocol-defined bit patterns represent Boolean values.
+	for encoded := 0; encoded <= 0xffff; encoded++ {
+		data := []byte{byte(encoded), byte(encoded >> 8)}
+		_, consumed, err := decodeVBAFileValue(runtime.BooleanKind, data)
+		valid := encoded == 0x0000 || encoded == 0xffff
+		if valid {
+			if err != nil || consumed != 2 {
+				t.Fatalf("canonical Boolean 0x%04x: consumed=%d err=%v", encoded, consumed, err)
+			}
+		} else if err == nil || consumed != 0 {
+			t.Fatalf("noncanonical Boolean 0x%04x accepted: consumed=%d err=%v", encoded, consumed, err)
+		}
+	}
+
 }
 
 func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
