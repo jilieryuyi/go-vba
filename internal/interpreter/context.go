@@ -5086,6 +5086,9 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		if err != nil {
 			return err
 		}
+		if cell.declaredObjectType != "" || cell.declaredUDTType != "" || cell.declaredKind == runtime.ObjectKind || cell.declaredKind == runtime.UserDefinedKind {
+			return fmt.Errorf("Input #: target %q cannot have Object or a specific class/UDT type", cell.name)
+		}
 		value, err := c.readInputFieldFileNumber(number)
 		if errors.Is(err, io.EOF) {
 			return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
