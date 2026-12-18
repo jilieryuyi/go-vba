@@ -165,7 +165,7 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
 	}
 	data := make([]byte, int(file.recordLen))
-	if n, err := io.ReadFull(file.stream, data); err != nil {
+	if n, err := readFullVBAStream(file.stream, data); err != nil {
 		// Match Binary Get's partial-read contract while retaining the
 		// record-specific error context. No complete record is returned.
 		return data[:n], fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
