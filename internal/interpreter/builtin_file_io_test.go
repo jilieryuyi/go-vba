@@ -2837,3 +2837,33 @@ func TestFormatPrintFileValueMSVBAL30TypeMatrix(t *testing.T) {
 		})
 	}
 }
+
+
+func TestFileLenReturnsPreOpenSizeForTruncatedOpenFile(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	const original = "existing file contents"
+	fs.files["input.txt"] = &memoryVBAStream{data: []byte(original)}
+	fs.entries["input.txt"] = VBAFileInfo{Size: int64(len(original))}
+
+	executeFileSource(t, ctx, `Open "input.txt" For Output As #41`)
+	if got := len(fs.files["input.txt"].data); got != 0 {
+		t.Fatalf("Output open left %d bytes, want truncation to zero", got)
+	}
+
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, `FileLen("input.txt")`))
+	if err != nil {
+		t.Fatalf("FileLen on open file: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != int64(len(original)) {
+		t.Fatalf("FileLen on open file = %d, %v; want pre-open size %d", got, err, len(original))
+	}
+
+	length, err := ctx.LOF(41)
+	if err != nil || length != 0 {
+		t.Fatalf("LOF on truncated open file = %d, %v; want current size 0", length, err)
+	}
+	if err := ctx.CloseFileNumber(41); err != nil {
+		t.Fatalf("close file: %v", err)
+	}
+}
