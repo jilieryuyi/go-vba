@@ -8087,3 +8087,8 @@ Date: 2026-12-11
 
 
 - Consolidation follow-up: `e0a49653c2675ffd7fa0c6746cd9e513918a0876` removes the duplicate import block while retaining the moved test functions in `on_error_test.go`. The test consolidation is now structurally corrected; compilation still requires a functioning CI/local Go run.
+
+
+- Follow-up regression commit: `361c65409a79c316fb1b285db1ed71a5752ad128`.
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideDoUntil` to `on_error_test.go` for a body fault in a post-test `Do ... Loop Until`. It checks that the body resumes at the failed statement and the postcondition is evaluated after the retried body completes.
+- The preceding consolidation fix is `e0a49653c2675ffd7fa0c6746cd9e513918a0876`; a duplicate import block introduced during the move was removed. No local compilation is available, so this correction still needs CI confirmation.
