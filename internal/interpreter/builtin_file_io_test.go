@@ -1361,3 +1361,70 @@ func TestReadLinePreservesReadErrorReturnedWithData(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAWidthControlsSequentialPrintWrapping verifies Width # wrapping,
+// persistent column tracking across Print fragments, and Width # 0 reset.
+func TestVBAWidthControlsSequentialPrintWrapping(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.OpenFileNumber(31, "width.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetFileWidthNumber(31, 5); err != nil { t.Fatal(err) }
+	if err := ctx.WriteLineFileNumber(31, "abc", false); err != nil { t.Fatal(err) }
+	if got := ctx.openFiles[31].lineColumn; got != 3 { t.Fatalf("column = %d, want 3", got) }
+	if err := ctx.WriteLineFileNumber(31, "def", false); err != nil { t.Fatal(err) }
+	if got, want := string(fs.files["width.txt"].data), "abcde\r\nf"; got != want { t.Fatalf("wrapped output = %q, want %q", got, want) }
+	if got := ctx.openFiles[31].lineColumn; got != 1 { t.Fatalf("column after wrap = %d, want 1", got) }
+	if err := ctx.SetFileWidthNumber(31, 0); err != nil { t.Fatal(err) }
+	if got := ctx.openFiles[31].lineColumn; got != 0 { t.Fatalf("column after Width 0 = %d, want 0", got) }
+	if err := ctx.WriteLineFileNumber(31, "ghijkl", false); err != nil { t.Fatal(err) }
+	if got, want := string(fs.files["width.txt"].data), "abcde\r\nfghijkl"; got != want { t.Fatalf("output after disabling width = %q, want %q", got, want) }
+	if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+}
+
+// TestVBAWidthValidationAndModeSemantics covers the Width # domain and its
+// specified no-op behavior for Binary and Random files.
+func TestVBAWidthValidationAndModeSemantics(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.SetFileWidthNumber(1, 80); !errors.Is(err, ErrBadFileNumber) { t.Fatalf("Width unopened file = %v", err) }
+	if err := ctx.OpenFileNumber(1, "output.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	for _, width := range []int{-1, 256} {
+		if err := ctx.SetFileWidthNumber(1, width); !errors.Is(err, runtime.ErrInvalidProcedureCall) { t.Errorf("Width %d = %v", width, err) }
+	}
+	if err := ctx.SetFileWidthNumber(1, 255); err != nil { t.Fatalf("Width 255: %v", err) }
+	if err := ctx.CloseFileNumber(1); err != nil { t.Fatal(err) }
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		if err := ctx.OpenFileNumber(2, "records.dat", mode, VBAFileReadWrite); err != nil { t.Fatal(err) }
+		if err := ctx.SetFileWidthNumber(2, 40); err != nil { t.Errorf("Width mode %d: %v", mode, err) }
+		if got := ctx.openFiles[2].lineWidth; got != 0 { t.Errorf("mode %d stored Width %d, want no-op", mode, got) }
+		if err := ctx.CloseFileNumber(2); err != nil { t.Fatal(err) }
+	}
+}
+
+// TestVBASequentialPrintTabSpcAndPrintZones exercises the shared output
+// column state used by Tab, Spc, and comma-separated Print zones.
+func TestVBASequentialPrintTabSpcAndPrintZones(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.OpenFileNumber(41, "layout.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	if err := ctx.PositionPrintFileNumber(41, 5); err != nil { t.Fatal(err) }
+	if err := ctx.WriteLineFileNumber(41, "x", false); err != nil { t.Fatal(err) }
+	if err := ctx.PositionPrintFileNumber(41, 3); err != nil { t.Fatal(err) }
+	if err := ctx.WriteLineFileNumber(41, "y", false); err != nil { t.Fatal(err) }
+	if err := ctx.WritePrintSpacesFileNumber(41, 2); err != nil { t.Fatal(err) }
+	if err := ctx.WriteLineFileNumber(41, "z", false); err != nil { t.Fatal(err) }
+	if err := ctx.AdvancePrintZoneFileNumber(41); err != nil { t.Fatal(err) }
+	if got, want := string(fs.files["layout.txt"].data), "    x\r\n  y  z        "; got != want { t.Fatalf("Tab/Spc/zone output = %q, want %q", got, want) }
+	if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+}
+
+// TestVBAPrintWidthWrapsSpacingAndTab verifies that positioning and explicit
+// spaces use the same Width # wrapping rules as ordinary Print text.
+func TestVBAPrintWidthWrapsSpacingAndTab(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.OpenFileNumber(42, "wrapped-layout.txt", VBAFileOutput, VBAFileWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetFileWidthNumber(42, 4); err != nil { t.Fatal(err) }
+	if err := ctx.WritePrintSpacesFileNumber(42, 5); err != nil { t.Fatal(err) }
+	if err := ctx.PositionPrintFileNumber(42, 3); err != nil { t.Fatal(err) }
+	if err := ctx.WriteLineFileNumber(42, "q", false); err != nil { t.Fatal(err) }
+	if got, want := string(fs.files["wrapped-layout.txt"].data), "    \r\n  q"; got != want { t.Fatalf("wrapped spacing/Tab output = %q, want %q", got, want) }
+	if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+}
