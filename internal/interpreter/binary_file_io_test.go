@@ -1402,3 +1402,52 @@ func TestBinaryAndRandomPutPartialProviderErrorsMapToDiskFull(t *testing.T) {
 		})
 	}
 }
+
+
+type failOneAbsoluteSeekVBAStream struct {
+	VBAFileStream
+	offset int64
+	failed bool
+	err error
+}
+
+func (s *failOneAbsoluteSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && offset == s.offset && !s.failed {
+		s.failed = true
+		return 0, s.err
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestRandomPutAdvanceFailureKeepsWrittenPayloadAndRestoresPostWriteCursor(t *testing.T) {
+	providerErr := errors.New("record-boundary advance failed")
+	ctx, fs := newFileIOContext()
+	path := "random-put-advance-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+	if err := ctx.OpenFileNumber(92, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(92, 4); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[92]
+	file.stream = &failOneAbsoluteSeekVBAStream{
+		VBAFileStream: file.stream,
+		offset: 4,
+		err: providerErr,
+	}
+
+	err := ctx.PutFileRecord(92, 1, []byte{0xaa, 0xbb})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileRecord error = %v, want record-boundary seek error", err)
+	}
+	if !strings.Contains(err.Error(), "Put: advance past record 1") {
+		t.Fatalf("PutFileRecord error = %v, want advance context", err)
+	}
+	if got, want := fs.files[path].data, []byte{0xaa, 0xbb, 'A', 'A', 'B', 'B', 'B', 'B'}; !bytes.Equal(got, want) {
+		t.Fatalf("file bytes = %v, want committed payload without rollback: %v", got, want)
+	}
+	if cursor, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || cursor != 2 {
+		t.Fatalf("cursor after failed boundary advance = %d, %v; want restored post-write cursor 2", cursor, seekErr)
+	}
+}
