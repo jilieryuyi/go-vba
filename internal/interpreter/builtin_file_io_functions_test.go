@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -138,5 +139,62 @@ func TestFreeFileArgumentCoercionAndValidation(t *testing.T) {
 	}
 	if got, err := evalFileIOBuiltin(t, ctx, "FreeFile(0.6)").Int64(); err != nil || got != 256 {
 		t.Errorf("FreeFile(0.6) = %d, %v; want VBA Integer coercion to range 1", got, err)
+	}
+}
+
+
+func TestFileAttrReturnsVBAFileModeValues(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	for _, test := range []struct {
+		name   string
+		number int
+		mode   VBAFileMode
+		access VBAFileAccess
+		want   int64
+	}{
+		{name: "Input", number: 101, mode: VBAFileInput, access: VBAFileRead, want: 1},
+		{name: "Output", number: 102, mode: VBAFileOutput, access: VBAFileWrite, want: 2},
+		{name: "Random", number: 103, mode: VBAFileRandom, access: VBAFileReadWrite, want: 4},
+		{name: "Append", number: 104, mode: VBAFileAppend, access: VBAFileWrite, want: 8},
+		{name: "Binary", number: 105, mode: VBAFileBinary, access: VBAFileReadWrite, want: 32},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := ctx.OpenFileNumber(test.number, test.name+".dat", test.mode, test.access); err != nil {
+				t.Fatal(err)
+			}
+			for _, source := range []string{
+				fmt.Sprintf("FileAttr(%d)", test.number),
+				fmt.Sprintf("FileAttr(%d, 1)", test.number),
+			} {
+				got, err := evalFileIOBuiltin(t, ctx, source).Int64()
+				if err != nil || got != test.want {
+					t.Fatalf("%s = %d, %v; want %d", source, got, err, test.want)
+				}
+			}
+		})
+	}
+}
+
+func TestFileAttrValidatesArgumentsAndUnsupportedReturnTypes(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(106, "fileattr-input.dat", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range []string{
+		"FileAttr()",
+		"FileAttr(106, 1, 2)",
+		"FileAttr(0)",
+		"FileAttr(106, 2)",
+		"FileAttr(106, Null)",
+	} {
+		if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, source)); err == nil {
+			t.Errorf("%s should fail", source)
+		}
+	}
+	if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "FileAttr(107)")); err == nil {
+		t.Fatal("FileAttr on a closed file number should fail")
+	}
+	if got, err := evalFileIOBuiltin(t, ctx, "FileAttr(106, 1.4)").Int64(); err != nil || got != 1 {
+		t.Fatalf("FileAttr(106, 1.4) = %d, %v; want Integer coercion to 1", got, err)
 	}
 }
