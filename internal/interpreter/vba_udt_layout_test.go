@@ -2849,3 +2849,72 @@ func TestVBAUDTStreamDynamicNestedArrayRejectsEveryTruncatedPrefix(t *testing.T)
 	}
 }
 
+func TestVBAUDTStreamFixedNestedArrayRejectsEveryTruncatedPrefix(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("FixedTruncationChild", []VBAUDTStreamField{
+		{Name: "Code", Kind: runtime.LongKind},
+		{Name: "Label", Kind: runtime.StringKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}}
+	children, err := runtime.ArrayWithBounds(bounds, runtime.UserDefinedValue("FixedTruncationChild", map[string]runtime.Variant{
+		"Code": runtime.Long(0), "Label": runtime.String(""),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []runtime.Variant{
+		runtime.UserDefinedValue("FixedTruncationChild", map[string]runtime.Variant{
+			"Code": runtime.Long(0x1020304), "Label": runtime.String("first"),
+		}),
+		runtime.UserDefinedValue("FixedTruncationChild", map[string]runtime.Variant{
+			"Code": runtime.Long(-7), "Label": runtime.String("second payload"),
+		}),
+	} {
+		if err := children.SetArrayAt([]int64{int64(i + 2)}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	layout, err := NewVBAUDTStreamLayout("FixedTruncationParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Children": children,
+		"Tail":     runtime.Integer(0x1234),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A fixed UDT array has no descriptor: every byte belongs to a nested
+	// member or the following field. Reject every incomplete prefix.
+	for end := 0; end < len(encoded); end++ {
+		if _, _, err := layout.DecodeRandom(encoded[:end]); err == nil {
+			t.Errorf("DecodeRandom accepted truncated fixed-array prefix of %d/%d bytes", end, len(encoded))
+		}
+	}
+	withTrailing := append(append([]byte(nil), encoded...), 0xfa, 0xce)
+	decoded, consumed, err := layout.DecodeRandom(withTrailing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	if !bytes.Equal(withTrailing[consumed:], []byte{0xfa, 0xce}) {
+		t.Fatalf("following record bytes = %x, want face", withTrailing[consumed:])
+	}
+	gotBounds, err := decoded["Children"].ArrayBounds()
+	if err != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("decoded fixed-array bounds = %#v, err=%v; want %#v", gotBounds, err, bounds)
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(0x1234)); !equal {
+		t.Fatalf("Tail = %v, want 0x1234", decoded["Tail"])
+	}
+}
+
