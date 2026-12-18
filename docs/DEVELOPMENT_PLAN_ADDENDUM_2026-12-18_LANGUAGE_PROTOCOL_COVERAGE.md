@@ -69,6 +69,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep both additions in the existing `get_put_file_test.go` module test file.
 - [ ] Execute the interpreter test suite on a functioning Go runner; push run #24398 (`50265529293`) is queued for Go tests, while Windows native Automation completed as failed with no steps/logs. No test pass is claimed.
 
+## 2026-12-18 implementation increment — Windows-1251 host code page
+
+- [x] Add an explicit opt-in `VBAWindows1251FileTextCodec`; it is never selected from locale or OS defaults.
+- [x] Cover all 256 byte values, including rejection of undefined byte `0x98`, and representative Cyrillic, punctuation, Euro, and non-breaking-space mappings.
+- [x] Keep codec tests in the existing `vba_binary_codec_test.go` module test file.
+- [ ] Execute the full interpreter test suite and validate the mapping against a reference code-page implementation/runtime.
+
 ## Validation log
 
 - 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
