@@ -2334,6 +2334,7 @@ func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T)
 		{name: "truncated dimension descriptor", data: []byte{1, 0, 1, 0, 0, 0}},
 		{name: "zero dimension size", data: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
 		{name: "upper bound overflows VBA Long", data: []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+		{name: "dimension product exceeds allocation limit", data: []byte{2, 0, 0x01, 0x10, 0, 0, 0, 0, 0, 0, 0x00, 0x10, 0, 0, 0, 0, 0, 0}},
 		{name: "missing child payload", data: validDescriptor},
 		{name: "truncated child payload", data: append(append([]byte(nil), validDescriptor...), 0x01, 0x02, 0x03)},
 	}
