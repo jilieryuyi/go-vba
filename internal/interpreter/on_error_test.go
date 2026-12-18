@@ -7182,7 +7182,7 @@ func TestErrClearPreservesActiveResumeNextContinuation(t *testing.T) {
 		"On Error GoTo Handler\n" +
 			"before = before + 1\n" +
 			"If True Then\n" +
-			"missingInsideBlock = 1\n" +
+			"Err.Raise 789, \"Nested.Block\", \"nested failure\"\n" +
 			"after = after + 1\n" +
 			"End If\n" +
 			"GoTo Done\n" +
@@ -7197,7 +7197,7 @@ func TestErrClearPreservesActiveResumeNextContinuation(t *testing.T) {
 		t.Fatalf("Err.Clear must not destroy the pending Resume Next continuation: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"before": 1, "after": 1, "finished": 1, "capturedNumber": 0,
+		"before": 1, "after": 1, "finished": 1, "capturedNumber": 789,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
