@@ -2521,3 +2521,40 @@ func TestVBAUDTStreamRejectsEnumMetadataOnNestedMembers(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsMutatedIntermediateNestedFieldMetadata(t *testing.T) {
+	leaf, err := NewVBAUDTStreamLayout("IntermediateLeaf", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*VBAUDTStreamField)
+	}{
+		{name: "nested field kind", mutate: func(field *VBAUDTStreamField) {
+			field.Kind = runtime.LongKind
+		}},
+		{name: "nested field enum metadata", mutate: func(field *VBAUDTStreamField) {
+			field.EnumName = "State"
+			field.EnumID = "project:State"
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			middle, err := NewVBAUDTStreamLayout("IntermediateMiddle", []VBAUDTStreamField{
+				{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &leaf},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(&middle.Fields[0])
+			if _, err := NewVBAUDTStreamLayout("IntermediateRoot", []VBAUDTStreamField{
+				{Name: "Middle", Kind: runtime.UserDefinedKind, Nested: &middle},
+			}); err == nil {
+				t.Fatal("accepted mutated metadata on an intermediate nested UDT field")
+			}
+		})
+	}
+}
