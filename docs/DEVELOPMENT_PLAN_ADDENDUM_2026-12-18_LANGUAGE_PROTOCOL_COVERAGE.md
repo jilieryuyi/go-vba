@@ -739,3 +739,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the test in `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Run focused dynamic-array tests and the full Go suite on a functioning runner; no passing result is claimed.
 - LP-03/LP-06: extends dynamic-array truncation coverage from fixed-width Long to length-prefixed String. Variant-element payload boundaries remain open.
+
+## Validation log — dynamic array String element boundaries
+
+- Test commit: `d128cc63386125135aff0738780b392d2f51bbc6`.
+- Push workflow #24597 (run ID `50278544467`) completed with `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. Both job records expose no step details or log URLs (`steps: null`, `logs_url: null`); no test-pass or source-failure diagnosis is claimed.
+- Plan update commit: `76c3558f01aa6f590b4b59284342d885cbbc3d26`.
+- CI remains non-blocking; next increment targets Variant-element truncation and consumption boundaries.
