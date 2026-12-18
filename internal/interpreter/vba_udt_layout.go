@@ -760,7 +760,7 @@ type VBAUDTStreamField struct {
 	ElementKind     runtime.Kind
 	ElementSize     int
 	FixedStringSize int // byte width for a fixed-length String member; zero means variable-length String
-	Encoding        string // currently "ASCII" for fixed-length String members
+	Encoding        string // "ASCII" for invariant text or "ANSI" for the host codec
 	ElementNested   *VBAUDTStreamLayout
 	Nested          *VBAUDTStreamLayout
 	EnumName        string
@@ -800,7 +800,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 		} else if field.DynamicArray {
 			if field.Kind != runtime.ArrayKind || field.FixedArray || len(field.ArrayBounds) != 0 || field.FixedStringSize != 0 || field.Nested != nil || field.ElementKind == runtime.ArrayKind || field.EnumName != "" || field.EnumID != "" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic array requires ArrayKind and a supported element kind", name, field.Name) }
 			if field.ElementKind == runtime.StringKind {
-				if field.ElementSize < 0 || field.ElementSize > maxVBAUDTFixedStringLength || (field.ElementSize == 0 && field.Encoding != "") || (field.ElementSize > 0 && field.Encoding != "ASCII") {
+				if field.ElementSize < 0 || field.ElementSize > maxVBAUDTFixedStringLength || (field.ElementSize == 0 && field.Encoding != "") || (field.ElementSize > 0 && field.Encoding != "ASCII" && field.Encoding != "ANSI") {
 					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed String array elements require a width in 1..%d and Encoding \"ASCII\"", name, field.Name, maxVBAUDTFixedStringLength)
 				}
 			} else if field.ElementSize != 0 || field.Encoding != "" {
@@ -945,6 +945,10 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 // EncodeRandom serializes the UDT members in declaration order. Variable
 // Strings and Variant members use their Random Put descriptors.
 func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant) ([]byte, error) {
+	return layout.EncodeRandomWithCodec(values, VBAASCIIFileTextCodec{})
+}
+
+func (layout VBAUDTStreamLayout) EncodeRandomWithCodec(values map[string]runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
 	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
 	if err != nil { return nil, err }
 	validated.TypeIdentity = layout.TypeIdentity
@@ -967,26 +971,26 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 			if value.Kind() != runtime.UserDefinedKind { return nil, fmt.Errorf("VBA UDT stream %s.%s: got %s, want UserDefined", layout.Name, field.Name, value.Kind()) }
 			if err = validateVBAUDTValueIdentity(value, VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}); err == nil {
 				childValues, fieldErr := value.Fields()
-				if fieldErr != nil { err = fieldErr } else { part, err = field.Nested.EncodeRandom(childValues) }
+				if fieldErr != nil { err = fieldErr } else { part, err = field.Nested.EncodeRandomWithCodec(childValues, codec) }
 			}
 		} else if field.FixedArray && field.ElementNested != nil {
-			part, err = encodeVBAUDTStreamNestedArray(value, field)
+			part, err = encodeVBAUDTStreamNestedArrayWithCodec(value, field, codec)
 		} else if field.FixedArray {
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
 			} else if field.ElementKind == runtime.EmptyKind {
 				part, err = encodeVBAUDTStreamFixedVariantArray(value, field)
 			} else {
-				fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: func() string { if field.ElementKind == runtime.StringKind { return "ASCII" }; return "" }()}})
-				if layoutErr != nil { err = layoutErr } else { part, err = encodeVBAUDTFixedArray(value, fixed.Fields[0]) }
+				fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}})
+				if layoutErr != nil { err = layoutErr } else { part, err = encodeVBAUDTFixedArrayWithCodec(value, fixed.Fields[0], streamFieldCodec(field.Encoding, codec)) }
 			}
 		} else if field.DynamicArray && field.ElementNested != nil {
-			part, err = encodeVBAUDTStreamDynamicNestedArray(value, field)
+			part, err = encodeVBAUDTStreamDynamicNestedArrayWithCodec(value, field, codec)
 		} else if field.DynamicArray {
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
 			} else {
-				part, err = encodeVBAFileDynamicArrayWithFixedStringSize(value, field.ElementKind, field.ElementSize)
+				part, err = encodeVBAFileDynamicArrayWithCodec(value, field.ElementKind, field.ElementSize, streamFieldCodec(field.Encoding, codec))
 			}
 		} else if value.Kind() != field.Kind {
 			err = fmt.Errorf("got %s, want %s", value.Kind(), field.Kind)
@@ -994,9 +998,9 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 			if field.FixedStringSize > 0 {
 				var textValue string
 				textValue, err = value.Text()
-				if err == nil { part, err = encodeVBAUDTStreamFixedString(textValue, field.FixedStringSize) }
+				if err == nil { part, err = encodeVBAUDTFixedStringWithCodec(textValue, field.FixedStringSize, streamFieldCodec(field.Encoding, codec)) }
 			} else {
-				part, err = encodeVBAFileString(value, true)
+				part, err = encodeVBAFileStringWithCodec(value, true, codec)
 			}
 		} else {
 			if field.EnumID != "" { err = validateVBAUDTEnumValue(value, field.EnumName, field.EnumID) }
@@ -1011,6 +1015,10 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 // DecodeRandom decodes one sequential UDT value and returns the exact number
 // of bytes consumed, allowing the caller to retain following record data.
 func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.Variant, int, error) {
+	return layout.DecodeRandomWithCodec(data, VBAASCIIFileTextCodec{})
+}
+
+func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
 	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
 	if err != nil { return nil, 0, err }
 	validated.TypeIdentity = layout.TypeIdentity
@@ -1022,37 +1030,37 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 		var value runtime.Variant
 		var consumed int
 		if field.Variant {
-			value, consumed, err = decodeVBAFileVariant(runtime.Empty(), remaining, true)
+			value, consumed, err = decodeVBAFileVariantWithCodec(runtime.Empty(), remaining, true, codec)
 		} else if field.Nested != nil {
 			var child map[string]runtime.Variant
-			child, consumed, err = field.Nested.DecodeRandom(remaining)
+			child, consumed, err = field.Nested.DecodeRandomWithCodec(remaining, codec)
 			if err == nil { value = newVBAUDTLayoutValue(VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}, child) }
 		} else if field.FixedArray && field.ElementNested != nil {
-			value, consumed, err = decodeVBAUDTStreamNestedArray(remaining, field)
+			value, consumed, err = decodeVBAUDTStreamNestedArrayWithCodec(remaining, field, codec)
 		} else if field.FixedArray && field.ElementKind == runtime.EmptyKind {
 			value, consumed, err = decodeVBAUDTStreamFixedVariantArray(remaining, field)
 		} else if field.FixedArray {
-			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: func() string { if field.ElementKind == runtime.StringKind { return "ASCII" }; return "" }()}})
-			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArray(remaining[:fixed.Fields[0].Size], fixed.Fields[0]); consumed = fixed.Fields[0].Size }
+			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}})
+			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArrayWithCodec(remaining[:fixed.Fields[0].Size], fixed.Fields[0], streamFieldCodec(field.Encoding, codec)); consumed = fixed.Fields[0].Size }
 		} else if field.DynamicArray && field.ElementNested != nil {
-			value, consumed, err = decodeVBAUDTStreamDynamicNestedArray(remaining, field)
+			value, consumed, err = decodeVBAUDTStreamDynamicNestedArrayWithCodec(remaining, field, codec)
 		} else if field.DynamicArray {
 			var defaultValue runtime.Variant
 			defaultValue, err = vbaUDTStreamArrayDefault(field.ElementKind)
-			if err == nil { value, consumed, err = decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(defaultValue, remaining, field.ElementSize) }
+			if err == nil { value, consumed, err = decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(defaultValue, remaining, field.ElementSize, streamFieldCodec(field.Encoding, codec)) }
 		} else if field.Kind == runtime.StringKind {
 			if field.FixedStringSize > 0 {
 				if len(remaining) < field.FixedStringSize {
 					err = fmt.Errorf("short fixed String payload: got %d bytes, need %d", len(remaining), field.FixedStringSize)
 				} else {
-					value, err = decodeVBAUDTFixedString(remaining[:field.FixedStringSize])
+					value, err = decodeVBAUDTFixedStringWithCodec(remaining[:field.FixedStringSize], streamFieldCodec(field.Encoding, codec))
 					if err == nil { consumed = field.FixedStringSize }
 				}
 			} else if len(remaining) < 2 { err = fmt.Errorf("short String length descriptor") } else {
 				length := int(binary.LittleEndian.Uint16(remaining[:2]))
 				if length == 0xffff { err = fmt.Errorf("extended-length String is not supported") } else if length > maxVBAFileStringLength { err = fmt.Errorf("String length %d exceeds supported maximum %d", length, maxVBAFileStringLength) } else if len(remaining) < 2+length { err = fmt.Errorf("short String payload: got %d bytes, need %d", len(remaining)-2, length) } else {
 					value = runtime.String(string(remaining[2:2+length]))
-					if textErr := validateVBAFileANSI(func() string { s, _ := value.Text(); return s }()); textErr != nil { err = textErr } else { consumed = 2+length }
+					if textErr := func() error { text, _ := value.Text(); _, encodeErr := codec.Encode(text); return encodeErr }(); textErr != nil { err = textErr } else { consumed = 2+length }
 				}
 			}
 		} else {
@@ -1067,6 +1075,13 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 	return values, offset, nil
 }
 
+
+func streamFieldCodec(encoding string, codec VBAFileTextCodec) VBAFileTextCodec {
+	if encoding == "ANSI" {
+		return codec
+	}
+	return VBAASCIIFileTextCodec{}
+}
 
 func vbaUDTStreamArrayDefault(kind runtime.Kind) (runtime.Variant, error) {
 	switch kind {
