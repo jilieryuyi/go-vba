@@ -287,6 +287,10 @@ func decodeVBAFileUDTArrayIntoWithCodec(layout VBAUDTLayout, destination runtime
 // encodeVBAFileDynamicUDTArray writes the same rank/bounds descriptor used by
 // homogeneous dynamic arrays, followed by fixed-layout UDT element bytes.
 func encodeVBAFileDynamicUDTArray(layout VBAUDTLayout, array runtime.Variant) ([]byte, error) {
+	return encodeVBAFileDynamicUDTArrayWithCodec(layout, array, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAFileDynamicUDTArrayWithCodec(layout VBAUDTLayout, array runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
 	bounds, err := array.ArrayBounds()
 	if err != nil {
 		return nil, err
@@ -321,7 +325,7 @@ func encodeVBAFileDynamicUDTArray(layout VBAUDTLayout, array runtime.Variant) ([
 		binary.LittleEndian.PutUint32(descriptor[offset+4:offset+8], uint32(int32(bound.Lower)))
 	}
 
-	payload, err := encodeVBAFileUDTArray(layout, array)
+	payload, err := encodeVBAFileUDTArrayWithCodec(layout, array, codec)
 	if err != nil {
 		return nil, err
 	}
@@ -333,6 +337,10 @@ func encodeVBAFileDynamicUDTArray(layout VBAUDTLayout, array runtime.Variant) ([
 // UDT identity. The descriptor is interpreter metadata for this supported
 // Random-mode representation, not a claim of byte-for-byte Office ABI parity.
 func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Variant, data []byte) (runtime.Variant, error) {
+	return decodeVBAFileDynamicUDTArrayWithCodec(layout, elementDefault, data, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAFileDynamicUDTArrayWithCodec(layout VBAUDTLayout, elementDefault runtime.Variant, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
 	if len(data) < 2 {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array: short descriptor")
 	}
@@ -396,7 +404,7 @@ func decodeVBAFileDynamicUDTArray(layout VBAUDTLayout, elementDefault runtime.Va
 	}
 	for i, current := range elements {
 		start := i * layout.Size
-		value, decodeErr := decodeVBAUDTInto(layout, current, payload[start:start+layout.Size])
+		value, decodeErr := decodeVBAUDTIntoWithCodec(layout, current, payload[start:start+layout.Size], codec)
 		if decodeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA UDT dynamic array %s element %d: %w", layout.Name, i, decodeErr)
 		}
