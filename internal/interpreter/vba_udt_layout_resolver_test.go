@@ -217,6 +217,45 @@ func TestBuildVBAUDTLayoutSupportsFixedStringArrays(t *testing.T) {
 	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
 		t.Fatalf("register resolved fixed String array layout: %v", err)
 	}
+
+	array, err := runtime.ArrayWithBounds(field.ArrayBounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []string{"A", "BC", "D", "EF", "GHI", "J"}
+	flat := 0
+	for first := int64(-1); first <= 1; first++ {
+		for second := int64(2); second <= 3; second++ {
+			if err := array.SetArrayAt([]int64{first, second}, runtime.String(values[flat])); err != nil {
+				t.Fatal(err)
+			}
+			flat++
+		}
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Labels": array})
+	if err != nil {
+		t.Fatalf("encode resolved fixed String array: %v", err)
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatalf("decode resolved fixed String array: %v", err)
+	}
+	gotArray := decoded["Labels"]
+	flat = 0
+	for first := int64(-1); first <= 1; first++ {
+		for second := int64(2); second <= 3; second++ {
+			got, getErr := gotArray.ArrayAt([]int64{first, second})
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			text, textErr := got.Text()
+			want := values[flat] + strings.Repeat(" ", 4-len(values[flat]))
+			if textErr != nil || text != want {
+				t.Errorf("decoded Labels(%d, %d) = %q, %v; want %q", first, second, text, textErr, want)
+			}
+			flat++
+		}
+	}
 }
 
 func TestBuildVBAUDTLayoutResolvesParsedFixedStringArrayDeclaration(t *testing.T) {
