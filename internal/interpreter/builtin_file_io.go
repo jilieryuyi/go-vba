@@ -94,6 +94,8 @@ type vbaOpenFile struct {
 	access    VBAFileAccess
 	lock      VBAFileLock
 	recordLen int64
+	lineWidth int
+	lineColumn int
 	stream    VBAFileStream
 	locked    map[vbaFileRange]struct{}
 }
@@ -354,16 +356,79 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 	return n, nil
 }
 
-// WriteLineFileNumber writes UTF-8 text and optionally appends the VBA text
-// record terminator (CRLF). It is a low-level primitive for Print #; expression
-// formatting and Print # separator semantics belong to the language layer.
-func (c *EvaluationContext) WriteLineFileNumber(number int, text string, terminate bool) error {
-	data := []byte(text)
-	if terminate {
-		data = append(data, '\r', '\n')
+// SetFileWidthNumber applies the Width # line-width setting to an open file.
+// Binary and Random files accept the statement but ignore its setting.
+func (c *EvaluationContext) SetFileWidthNumber(number, width int) error {
+	file := c.openFile(number, "Width")
+	if file == nil {
+		return fmt.Errorf("%w: Width file number %d is not open", ErrBadFileNumber, number)
 	}
-	_, err := c.WriteFileNumber(number, data)
-	return err
+	if width < 0 || width > 255 {
+		return runtime.ErrInvalidProcedureCall
+	}
+	switch file.mode {
+	case VBAFileAppend:
+		if file.access == VBAFileRead {
+			return ErrBadFileMode
+		}
+	case VBAFileInput:
+		if file.access != VBAFileRead {
+			return ErrBadFileMode
+		}
+	case VBAFileOutput:
+		if file.access != VBAFileWrite {
+			return ErrBadFileMode
+		}
+	case VBAFileBinary, VBAFileRandom:
+		// Width # is defined as a no-op for these modes, but its arguments
+		// and file-number association are still validated.
+	default:
+		return ErrBadFileMode
+	}
+	if file.mode != VBAFileBinary && file.mode != VBAFileRandom {
+		file.lineWidth = width
+		if width == 0 {
+			file.lineColumn = 0
+		}
+	}
+	return nil
+}
+
+// WriteLineFileNumber writes UTF-8 text and optionally appends the VBA text
+// record terminator (CRLF). A nonzero Width # setting wraps output before the
+// next character once the configured line length has been reached.
+func (c *EvaluationContext) WriteLineFileNumber(number int, text string, terminate bool) error {
+	file := c.openFile(number, "Print")
+	if file == nil {
+		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
+	}
+	var data []byte
+	column := file.lineColumn
+	for _, character := range text {
+		if character == '\\n' || character == '\\r' {
+			data = append(data, string(character)...)
+			column = 0
+			continue
+		}
+		if file.lineWidth > 0 && file.mode != VBAFileBinary && file.mode != VBAFileRandom && column >= file.lineWidth {
+			data = append(data, '\\r', '\\n')
+			column = 0
+		}
+		data = append(data, string(character)...)
+		column++
+	}
+	if terminate {
+		data = append(data, '\\r', '\\n')
+		column = 0
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	if _, err := c.WriteFileNumber(number, data); err != nil {
+		return err
+	}
+	file.lineColumn = column
+	return nil
 }
 
 // ReadFileNumber reads raw bytes, the primitive used by Input # and Get.
