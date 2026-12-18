@@ -291,23 +291,23 @@ func TestBuildVBAUDTLayoutResolvesParsedFixedStringArrayDeclaration(t *testing.T
 
 func TestBuildVBAUDTLayoutRejectsInvalidFixedStringArrayDeclarations(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		field *ast.VariableDeclarator
+		name    string
+		field   *ast.VariableDeclarator
 		profile VBAUDTLayoutProfile
 	}{
 		{
-			name: "missing dimensions",
-			field: &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")}, IsArray: true},
+			name:    "missing dimensions",
+			field:   &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")}, IsArray: true},
 			profile: VBAUDTLayoutProfile{StructAlignment: 1, FixedStringEncoding: "ASCII", FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
 		},
 		{
-			name: "nonliteral upper bound",
-			field: &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "COUNT"}}}},
+			name:    "nonliteral upper bound",
+			field:   &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "COUNT"}}}},
 			profile: VBAUDTLayoutProfile{StructAlignment: 1, FixedStringEncoding: "ASCII", FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
 		},
 		{
-			name: "length exceeds VBA limit",
-			field: &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("65527")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: resolverInteger("1")}}},
+			name:    "length exceeds VBA limit",
+			field:   &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("65527")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: resolverInteger("1")}}},
 			profile: VBAUDTLayoutProfile{StructAlignment: 1, FixedStringEncoding: "ASCII", FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
 		},
 	} {
