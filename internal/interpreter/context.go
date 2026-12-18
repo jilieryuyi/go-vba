@@ -5295,6 +5295,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			}
 			if nextErr == nil {
 				if next == ',' {
+					file.inputPendingEmpty = true
 					break
 				}
 				if next == '\r' || next == '\n' {
