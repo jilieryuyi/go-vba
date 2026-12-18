@@ -493,3 +493,18 @@ func TestMapExecutionErrorKeepsPrimaryErrorThroughWrappedJoin(t *testing.T) {
 		t.Fatal("wrapped join lost secondary cleanup HostError")
 	}
 }
+
+
+func TestMapExecutionErrorClassifiesBadRecordLength(t *testing.T) {
+	err := fmt.Errorf("Put record: %w", ErrBadRecordLength)
+	mapped := MapExecutionError(err)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 59 || mapped.Description != "Bad record length" {
+		t.Fatalf("mapped error = (%d, %q), want (59, Bad record length)", mapped.Number, mapped.Description)
+	}
+	if !errors.Is(mapped, ErrBadRecordLength) {
+		t.Fatalf("mapped error lost ErrBadRecordLength cause: %v", mapped)
+	}
+}

@@ -747,6 +747,8 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	}
 	if err := ctx.Execute(statements); err == nil {
 		t.Fatal("expected oversized Random record to fail")
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 59 || mapped.Description != "Bad record length" {
+		t.Fatalf("oversized Random Put error = %#v, want VBA error 59 (Bad record length)", mapped)
 	}
 	_ = ctx.CloseFileNumber(5)
 }

@@ -13,6 +13,7 @@ var (
 	ErrFileAlreadyOpen = errors.New("VBA file already open")
 	ErrInputPastEnd = errors.New("VBA input past end of file")
 	ErrBadFileMode = errors.New("VBA bad file mode")
+	ErrBadRecordLength = errors.New("VBA bad record length")
 	ErrDiskFull = errors.New("VBA disk full")
 	ErrDifferentDrive = errors.New("VBA cannot rename across different drives")
 	ErrPathFileAccess = errors.New("VBA path/file access error")
@@ -133,6 +134,8 @@ func interpreterErrorNumber(err error) (int, bool) {
 		return 62, true // Input past end of file.
 	case errors.Is(err, ErrBadFileMode):
 		return 54, true // Bad file mode.
+	case errors.Is(err, ErrBadRecordLength):
+		return 59, true // Bad record length.
 	case errors.Is(err, ErrDifferentDrive):
 		return 74, true // Can't rename with different drive.
 	case errors.Is(err, ErrPathFileAccess):

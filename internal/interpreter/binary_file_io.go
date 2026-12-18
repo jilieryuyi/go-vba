@@ -153,7 +153,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 		return fmt.Errorf("Put: %w", err)
 	}
 	if int64(len(data)) > file.recordLen {
-		return fmt.Errorf("Put: record has %d bytes; configured length is %d", len(data), file.recordLen)
+		return fmt.Errorf("Put: %w: record has %d bytes; configured length is %d", ErrBadRecordLength, len(data), file.recordLen)
 	}
 	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
 		return fmt.Errorf("Put: seek record %d: %w", record, err)
