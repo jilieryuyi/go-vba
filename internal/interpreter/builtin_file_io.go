@@ -134,6 +134,8 @@ type vbaOpenFile struct {
 	access              VBAFileAccess
 	lock                VBAFileLock
 	recordLen           int64
+	fileLenAtOpen       int64
+	fileLenAtOpenValid  bool
 	lineWidth           int
 	lineColumn          int
 	inputPendingEmpty   bool
@@ -224,6 +226,11 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 	if lock < VBAFileShared || lock > VBAFileLockReadWrite {
 		return fmt.Errorf("%w: Open lock mode %d", ErrBadFileMode, lock)
 	}
+	// FileLen reports the length captured immediately before this file
+	// number was opened, even when Output subsequently truncates the stream.
+	preOpenInfo, preOpenStatErr := fs.Stat(path)
+	fileLenAtOpenValid := preOpenStatErr == nil && !vbaFileInfoIsDir(preOpenInfo)
+
 	var stream VBAFileStream
 	if lockingProvider, ok := fs.(FileSystemIOLocking); ok {
 		stream, err = lockingProvider.OpenFileWithLock(path, mode, access, lock)
@@ -276,7 +283,10 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 	if mode == VBAFileRandom {
 		recordLen = 128 // VBA's default Random-mode record length.
 	}
-	c.openFiles[number] = &vbaOpenFile{path: path, mode: mode, access: access, lock: lock, recordLen: recordLen, stream: stream}
+	c.openFiles[number] = &vbaOpenFile{
+		path: path, mode: mode, access: access, lock: lock, recordLen: recordLen,
+		fileLenAtOpen: preOpenInfo.Size, fileLenAtOpenValid: fileLenAtOpenValid, stream: stream,
+	}
 	return nil
 }
 
