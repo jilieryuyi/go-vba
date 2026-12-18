@@ -597,3 +597,40 @@ End Sub`); err != nil {
 	if len(store.closeErrors) != 0 { t.Fatalf("unconsumed Close failures: %d", len(store.closeErrors)) }
 	if len(store.closePanics) != 0 { t.Fatalf("unconsumed Close panics: %d", len(store.closePanics)) }
 }
+
+
+func TestExternalSessionHostByValParameterCellUsesLetCoercion(t *testing.T) {
+	session := govba.NewSession()
+	source := `Public observed As Long
+
+Public Sub AssignHostByVal(ByVal value As Long)
+    value = 2.5
+    observed = value
+End Sub
+
+Public Function ReadObserved() As Long
+    ReadObserved = observed
+End Function`
+	if err := session.RegisterModule("HostByValCoercion", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if _, _, err := session.InvokePublicProcedureWithHostArguments(
+		"HostByValCoercion",
+		"AssignHostByVal",
+		[]govba.HostProcedureArgument{{Value: govba.Long(1)}},
+	); err != nil {
+		t.Fatalf("invoke public Host ByVal procedure: %v", err)
+	}
+	value, _, err := session.InvokePublicProcedureWithHostArguments(
+		"HostByValCoercion", "ReadObserved", nil,
+	)
+	if err != nil {
+		t.Fatalf("read observed value: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("Host ByVal parameter assignment result = %d, err = %v; want 2", got, valueErr)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
