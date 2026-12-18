@@ -492,3 +492,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Consolidate the regression in `internal/interpreter/get_put_file_test.go`.
 - [ ] Execute focused tests and the full Go suite on a functioning Go 1.23 runner; the current Actions workflow is failing, and no pass is claimed.
 - LP-03/LP-05/LP-06: adds Random-mode parity for complete malformed element descriptors. Remaining: malformed array rank/bounds/count cases, truncated Random element payloads, file-position semantics after failure, all supported subtype payloads, and nested UDT/array commit-point audit.
+
+
+## 2026-12-18 implementation increment — Random dynamic Variant array truncated payload atomicity
+
+- [x] Add a Random record with valid array metadata and a complete first Long Variant, followed by a complete Boolean descriptor and a one-byte truncated Boolean payload.
+- [x] Exercise statement-level Random `Get`, require `io.ErrUnexpectedEOF`, and verify all destination array elements retain their pre-Get values.
+- [x] Keep the regression in the existing consolidated `internal/interpreter/get_put_file_test.go`.
+- [ ] Run focused tests and full Go suite on a functioning Go 1.23 runner; latest Actions attempts are failing, so no pass is claimed.
+- LP-03/LP-05/LP-06: Random Variant dynamic-array failure matrix now covers unsupported descriptors, semantically invalid Boolean payloads, and truncated Boolean payloads. Remaining: invalid rank/bounds/count headers, additional subtype payload boundaries, and failure-position semantics.
