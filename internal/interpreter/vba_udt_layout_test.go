@@ -2230,6 +2230,47 @@ func TestVBAUDTStreamDynamicNestedArrayDescriptorDimensionOrder(t *testing.T) {
 		t.Fatalf("encoded = %x, want %x", encoded, want)
 	}
 
+	// UDT members use the same declaration-order representation in Binary
+	// mode as in Random mode. Keep both public entry points pinned to the
+	// exact descriptor, row-major payload, and following-member boundary.
+	binaryEncoded, err := layout.EncodeBinary(map[string]runtime.Variant{
+		"Children": array,
+		"Tail":     runtime.Integer(77),
+	})
+	if err != nil {
+		t.Fatalf("EncodeBinary: %v", err)
+	}
+	if !bytes.Equal(binaryEncoded, want) {
+		t.Fatalf("Binary encoded = %x, want %x", binaryEncoded, want)
+	}
+	binaryDecoded, binaryConsumed, err := layout.DecodeBinary(append(append([]byte(nil), binaryEncoded...), 0xfa, 0xfb))
+	if err != nil {
+		t.Fatalf("DecodeBinary: %v", err)
+	}
+	if binaryConsumed != len(binaryEncoded) {
+		t.Fatalf("Binary consumed = %d, want %d", binaryConsumed, len(binaryEncoded))
+	}
+	if got, err := binaryDecoded["Tail"].Int64(); err != nil || got != 77 {
+		t.Fatalf("Binary Tail = %d, err=%v; want 77", got, err)
+	}
+	binaryChildren, err := binaryDecoded["Children"].Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(binaryChildren) != 6 {
+		t.Fatalf("Binary Children length = %d, want 6", len(binaryChildren))
+	}
+	for i, wantValue := range []int64{11, 22, 33, 44, 55, 66} {
+		value, fieldErr := binaryChildren[i].Field("Value")
+		if fieldErr != nil {
+			t.Fatalf("Binary Children[%d].Value: %v", i, fieldErr)
+		}
+		got, fieldErr := value.Int64()
+		if fieldErr != nil || got != wantValue {
+			t.Errorf("Binary Children[%d].Value = %d, err=%v; want %d", i, got, fieldErr, wantValue)
+		}
+	}
+
 	decoded, consumed, err := layout.DecodeRandom(append(append([]byte(nil), encoded...), 0xfa, 0xfb))
 	if err != nil {
 		t.Fatalf("DecodeRandom: %v", err)
