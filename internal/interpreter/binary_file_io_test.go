@@ -1012,3 +1012,70 @@ func TestRandomPutShortPayloadPreservesRecordRemainderAcrossFileBoundaries(t *te
 		})
 	}
 }
+
+
+func TestRandomPutRecordLengthMismatchMatrix(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		payload    []byte
+		want       []byte
+		wantErr    bool
+		wantCursor int64
+	}{
+		{
+			name:       "short payload preserves the existing remainder",
+			payload:    []byte("xy"),
+			want:       []byte("abcdxygh"),
+			wantCursor: 8,
+		},
+		{
+			name:       "exact payload fills the configured record",
+			payload:    []byte("WXYZ"),
+			want:       []byte("abcdWXYZ"),
+			wantCursor: 8,
+		},
+		{
+			name:       "overlong payload is rejected without seeking or mutation",
+			payload:    []byte("12345"),
+			want:       []byte("abcdefgh"),
+			wantErr:    true,
+			wantCursor: 2,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-record-length-mismatch.dat"
+			fs.files[path] = &memoryVBAStream{data: []byte("abcdefgh")}
+			if err := ctx.OpenFileNumber(84, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(84, 4); err != nil {
+				t.Fatal(err)
+			}
+			if test.wantErr {
+				if _, err := fs.files[path].Seek(2, io.SeekStart); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			err := ctx.PutFileRecord(84, 2, test.payload)
+			if test.wantErr {
+				if !errors.Is(err, ErrBadRecordLength) {
+					t.Fatalf("PutFileRecord error = %v, want ErrBadRecordLength", err)
+				}
+				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 59 {
+					t.Fatalf("PutFileRecord mapped error = %#v, want VBA 59", mapped)
+				}
+			} else if err != nil {
+				t.Fatalf("PutFileRecord: %v", err)
+			}
+			if got := fs.files[path].data; !bytes.Equal(got, test.want) {
+				t.Fatalf("file bytes = %q, want %q", got, test.want)
+			}
+			position, seekErr := fs.files[path].Seek(0, io.SeekCurrent)
+			if seekErr != nil || position != test.wantCursor {
+				t.Fatalf("stream position = %d, %v; want %d", position, seekErr, test.wantCursor)
+			}
+		})
+	}
+}
