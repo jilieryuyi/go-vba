@@ -2845,3 +2845,50 @@ func TestPutGetWindows1250StringsUseEvaluationContextCodec(t *testing.T) {
 	})
 }
 
+
+
+type prefixThenErrorVBAStream struct {
+	VBAFileStream
+	limit int
+	err   error
+}
+
+func (s prefixThenErrorVBAStream) Write(data []byte) (int, error) {
+	if len(data) > s.limit {
+		data = data[:s.limit]
+	}
+	n, writeErr := s.VBAFileStream.Write(data)
+	if writeErr != nil {
+		return n, writeErr
+	}
+	return n, s.err
+}
+
+func TestRandomPutPartialWriteDoesNotAdvanceToNextRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-partial-put.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("........")}
+	if err := ctx.OpenFileNumber(117, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(117, 4); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[117]
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: file.stream, limit: 2, err: io.ErrClosedPipe}
+
+	err := ctx.PutFileRecord(117, 1, []byte("ABCD"))
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("PutFileRecord error = %v, want wrapped provider error", err)
+	}
+	if got, want := string(fs.files[path].data), "AB......"; got != want {
+		t.Fatalf("file bytes after partial Put = %q, want %q", got, want)
+	}
+	position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 2 {
+		t.Fatalf("stream position after failed partial Put = %d, want 2 (actual accepted bytes, not next-record boundary)", position)
+	}
+}
