@@ -1512,3 +1512,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `5b73f050c3019d0996ba8a1d6b7239e544ea16c8`; progress commit: `7f49a769dd2b39c9d86ff033ac84eac89ce3c6ec`.
 - Push Actions run #24816 (`50292663470`): Go 1.23 test job remained queued at inspection; Windows native Automation job failed with `steps: null` and no log URL. No executable test output is available. Do not interpret the job state as a test assertion failure or a pass.
 - CI remains non-blocking; execute focused and full tests when a runner is available.
+
+
+## 2026-12-18 implementation increment — nested UDT array field failure atomicity
+
+- [x] Add a table-driven Binary/Random Get regression in the existing `internal/interpreter/get_put_file_test.go` file for a parent UDT containing a fixed array of nested UDT elements.
+- [x] Use non-zero-based bounds `[-1 To 0]`, a valid first nested element, and an invalid ASCII byte in the later nested element; retain a valid trailing parent Long field.
+- [x] Assert both nested array elements and all their fields remain unchanged, the nested array bounds remain unchanged, and the parent trailing field remains unchanged after failure.
+- [x] Assert the enclosing stream advances through the complete 16-byte UDT payload in both modes.
+- [x] Keep coverage in the existing consolidated Get/Put test file; no production code changed.
+- [ ] Execute focused and full Go tests; waiting for a functioning Actions test runner.
+- LP-03/LP-06: extends failure-atomicity coverage to UDT-contained fixed arrays of nested UDT values for Binary and Random. Multidimensional nested UDT arrays, broader field-kind malformed payload matrix, normative clause traceability, and complete protocol coverage remain open.
