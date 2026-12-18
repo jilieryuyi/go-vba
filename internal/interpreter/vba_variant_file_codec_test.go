@@ -646,3 +646,36 @@ func TestVBAFileVariantRandomDescriptorRoundTripAndRecordConsumption(t *testing.
 		})
 	}
 }
+
+
+func TestVBAFileDecimalAcceptsMaximumScaleAndCanonicalNegativeSign(t *testing.T) {
+	data := make([]byte, 16)
+	data[2] = 28
+	data[3] = 0x80
+	binary.LittleEndian.PutUint64(data[8:16], 1)
+
+	value, err := decodeVBAFileDecimal(data)
+	if err != nil {
+		t.Fatalf("decode Decimal at maximum scale with negative sign: %v", err)
+	}
+	got, err := value.DecimalValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := new(big.Rat).SetFrac(big.NewInt(-1), new(big.Int).Exp(big.NewInt(10), big.NewInt(28), nil))
+	if got.Cmp(want) != 0 {
+		t.Fatalf("decoded Decimal = %s, want %s", got.RatString(), want.RatString())
+	}
+}
+
+func TestVBAFileDecimalRejectsEveryNonzeroReservedFieldByte(t *testing.T) {
+	for index := 0; index < 2; index++ {
+		for raw := 1; raw <= 0xff; raw++ {
+			data := make([]byte, 16)
+			data[index] = byte(raw)
+			if _, err := decodeVBAFileDecimal(data); err == nil {
+				t.Errorf("reserved byte %d value 0x%02x accepted", index, raw)
+			}
+		}
+	}
+}
