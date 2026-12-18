@@ -4828,3 +4828,91 @@ func TestVBAUDTStreamVariantArraysRejectMalformedRecognizedPayloadsAtomically(t 
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicScalarArrayDescriptorBoundaryMatrix(t *testing.T) {
+	layout := mustVBAUDTStreamLayoutForTest(t, "DynamicLongDescriptorBoundary", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	makeDescriptor := func(bounds ...runtime.ArrayBound) []byte {
+		data := make([]byte, 2+8*len(bounds))
+		binary.LittleEndian.PutUint16(data[:2], uint16(len(bounds)))
+		for i, bound := range bounds {
+			offset := 2 + i*8
+			count := uint32(bound.Upper-bound.Lower) + 1
+			binary.LittleEndian.PutUint32(data[offset:offset+4], count)
+			binary.LittleEndian.PutUint32(data[offset+4:offset+8], uint32(int32(bound.Lower)))
+		}
+		return data
+	}
+	invalid := []struct {
+		name string
+		data []byte
+	}{
+		{name: "missing rank", data: nil},
+		{name: "zero rank", data: []byte{0, 0}},
+		{name: "rank above 60", data: []byte{61, 0}},
+		{name: "truncated dimension header", data: []byte{1, 0, 1, 0, 0, 0}},
+		{name: "zero dimension size", data: makeDescriptor(runtime.ArrayBound{Lower: 0, Upper: -1})},
+		{name: "upper bound overflows VBA Long", data: makeDescriptor(runtime.ArrayBound{Lower: math.MaxInt32, Upper: math.MaxInt32 + 1})},
+		{name: "maximum legal dimension size exceeds available payload", data: func() []byte {
+			data := make([]byte, 10)
+			binary.LittleEndian.PutUint16(data[:2], 1)
+			binary.LittleEndian.PutUint32(data[2:6], math.MaxUint32)
+			binary.LittleEndian.PutUint32(data[6:10], uint32(math.MinInt32))
+			return data
+		}()},
+		{name: "dimension product overflows uint64", data: func() []byte {
+			data := make([]byte, 2+8*3)
+			binary.LittleEndian.PutUint16(data[:2], 3)
+			for i := 0; i < 3; i++ {
+				offset := 2 + i*8
+				binary.LittleEndian.PutUint32(data[offset:offset+4], math.MaxUint32)
+				binary.LittleEndian.PutUint32(data[offset+4:offset+8], uint32(math.MinInt32))
+			}
+			return data
+		}()},
+	}
+	modes := []struct {
+		name string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: layout.DecodeRandom},
+		{name: "Binary", decode: layout.DecodeBinary},
+	}
+	for _, test := range invalid {
+		t.Run(test.name, func(t *testing.T) {
+			for _, mode := range modes {
+				t.Run(mode.name, func(t *testing.T) {
+					values, consumed, err := mode.decode(test.data)
+					if err == nil { t.Fatal("accepted malformed dynamic-array descriptor") }
+					if consumed != 0 { t.Fatalf("consumed %d bytes on failure, want 0", consumed) }
+					if values != nil { t.Fatalf("returned partial field map on failure: %#v", values) }
+				})
+			}
+		})
+	}
+
+	for _, lower := range []int64{math.MinInt32, math.MaxInt32} {
+		t.Run(fmt.Sprintf("valid endpoint lower=%d", lower), func(t *testing.T) {
+			bounds := []runtime.ArrayBound{{Lower: lower, Upper: lower}}
+			wire := makeDescriptor(bounds...)
+			wire = append(wire, 0x78, 0x56, 0x34, 0x12, 0xef, 0xcd, 0xab, 0x90)
+			for _, mode := range modes {
+				t.Run(mode.name, func(t *testing.T) {
+					values, consumed, err := mode.decode(wire)
+					if err != nil { t.Fatalf("decode valid endpoint: %v", err) }
+					if consumed != len(wire) { t.Fatalf("consumed %d bytes, want %d", consumed, len(wire)) }
+					gotBounds, boundsErr := values["Values"].ArrayBounds()
+					if boundsErr != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+						t.Fatalf("decoded bounds = %#v, err=%v; want %#v", gotBounds, boundsErr, bounds)
+					}
+					if got, valueErr := values["Tail"].Int64(); valueErr != nil || got != int64(int32(0x90abcdef)) {
+						t.Fatalf("Tail = %d, err=%v; want signed 0x90abcdef", got, valueErr)
+					}
+				})
+			}
+		})
+	}
+}
