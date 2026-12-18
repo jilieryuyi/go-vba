@@ -204,6 +204,10 @@ func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, rand
 // row-major element order. Bounds are retained by the destination on decode;
 // they do not add bytes to this deliberately limited payload representation.
 func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
+	return encodeVBAFileArrayWithCodec(value, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAFileArrayWithCodec(value runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
 	bounds, err := value.ArrayBounds()
 	if err != nil {
 		return nil, err
@@ -229,7 +233,7 @@ func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
 		if firstKind == runtime.StringKind {
 			// Binary-mode top-level array elements are not UDT members, so
 			// variable-length Strings are written without Random length prefixes.
-			part, encodeErr = encodeVBAFileString(element, false)
+			part, encodeErr = encodeVBAFileStringWithCodec(element, false, codec)
 		} else {
 			part, encodeErr = encodeVBAFileValue(element)
 		}
@@ -244,6 +248,10 @@ func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
 // decodeVBAFileArray preserves all destination bounds and its element subtype,
 // replacing row-major elements from a consecutive scalar byte sequence.
 func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	return decodeVBAFileArrayWithCodec(destination, data, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAFileArrayWithCodec(destination runtime.Variant, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
 	bounds, err := destination.ArrayBounds()
 	if err != nil {
 		return runtime.Variant{}, err
@@ -270,10 +278,10 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 		if element.Kind() == runtime.StringKind {
 			// The destination String's current length determines how many
 			// Binary-mode bytes belong to this array element.
-			value, decodeErr = decodeVBAFileString(element, data[offset:], false)
+			value, decodeErr = decodeVBAFileStringWithCodec(element, data[offset:], false, codec)
 			if decodeErr == nil {
 				current, _ := element.Text()
-				consumed = len(current)
+				consumed = len(utf16.Encode([]rune(current)))
 			}
 		} else {
 			value, consumed, decodeErr = decodeVBAFileValue(element.Kind(), data[offset:])
@@ -298,12 +306,16 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 // array has no dimension descriptor; each element retains its own descriptor.
 // Random-mode String payloads carry a two-byte length prefix, Binary strings do not.
 func encodeVBAFileVariantArrayElements(value runtime.Variant, random bool) ([]byte, error) {
+	return encodeVBAFileVariantArrayElementsWithCodec(value, random, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAFileVariantArrayElementsWithCodec(value runtime.Variant, random bool, codec VBAFileTextCodec) ([]byte, error) {
 	elements, err := value.Elements()
 	if err != nil { return nil, err }
 	if len(elements) == 0 { return nil, fmt.Errorf("VBA file I/O: empty arrays cannot be serialized") }
 	data := make([]byte, 0)
 	for index, element := range elements {
-		part, encodeErr := encodeVBAFileVariant(element, random)
+		part, encodeErr := encodeVBAFileVariantWithCodec(element, random, codec)
 		if encodeErr != nil { return nil, fmt.Errorf("VBA file I/O: Variant array element %d: %w", index, encodeErr) }
 		data = append(data, part...)
 	}
@@ -313,6 +325,10 @@ func encodeVBAFileVariantArrayElements(value runtime.Variant, random bool) ([]by
 // decodeVBAFileVariantArrayInto decodes sequential Variant descriptors and
 // payloads while preserving the destination array's bounds.
 func decodeVBAFileVariantArrayInto(destination runtime.Variant, data []byte, random bool) (runtime.Variant, error) {
+	return decodeVBAFileVariantArrayIntoWithCodec(destination, data, random, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAFileVariantArrayIntoWithCodec(destination runtime.Variant, data []byte, random bool, codec VBAFileTextCodec) (runtime.Variant, error) {
 	elements, err := destination.Elements()
 	if err != nil { return runtime.Variant{}, err }
 	if len(elements) == 0 { return runtime.Variant{}, fmt.Errorf("VBA file I/O: empty arrays cannot be deserialized") }
@@ -320,7 +336,7 @@ func decodeVBAFileVariantArrayInto(destination runtime.Variant, data []byte, ran
 	offset := 0
 	for index, element := range elements {
 		if offset >= len(data) { return runtime.Variant{}, fmt.Errorf("VBA file I/O: missing Variant array element %d", index) }
-		value, consumed, decodeErr := decodeVBAFileVariant(element, data[offset:], random)
+		value, consumed, decodeErr := decodeVBAFileVariantWithCodec(element, data[offset:], random, codec)
 		if decodeErr != nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: Variant array element %d: %w", index, decodeErr) }
 		if consumed <= 0 || consumed > len(data)-offset { return runtime.Variant{}, fmt.Errorf("VBA file I/O: invalid Variant array element %d width %d", index, consumed) }
 		if setErr := updated.SetElement(index, value); setErr != nil { return runtime.Variant{}, setErr }
@@ -342,6 +358,10 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 // descriptor followed by homogeneous elements. A non-zero fixedStringSize
 // selects String*n elements, which have no per-element length descriptor.
 func encodeVBAFileDynamicArrayWithFixedStringSize(value runtime.Variant, elementKind runtime.Kind, fixedStringSize int) ([]byte, error) {
+	return encodeVBAFileDynamicArrayWithCodec(value, elementKind, fixedStringSize, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAFileDynamicArrayWithCodec(value runtime.Variant, elementKind runtime.Kind, fixedStringSize int, codec VBAFileTextCodec) ([]byte, error) {
 	if fixedStringSize < 0 || fixedStringSize > maxVBAUDTFixedStringLength || (fixedStringSize > 0 && elementKind != runtime.StringKind) {
 		return nil, fmt.Errorf("VBA file I/O: invalid fixed String array element width %d for %s", fixedStringSize, elementKind)
 	}
@@ -392,15 +412,15 @@ func encodeVBAFileDynamicArrayWithFixedStringSize(value runtime.Variant, element
 		var part []byte
 		switch {
 		case variantElements:
-			part, err = encodeVBAFileVariant(element, true)
+			part, err = encodeVBAFileVariantWithCodec(element, true, codec)
 		case elementKind == runtime.StringKind && fixedStringSize > 0:
 			var textValue string
 			textValue, err = element.Text()
 			if err == nil {
-				part, err = encodeVBAUDTFixedString(textValue, fixedStringSize)
+				part, err = encodeVBAUDTFixedStringWithCodec(textValue, fixedStringSize, codec)
 			}
 		case elementKind == runtime.StringKind:
-			part, err = encodeVBAFileString(element, true)
+			part, err = encodeVBAFileStringWithCodec(element, true, codec)
 		default:
 			part, err = encodeVBAFileValue(element)
 		}
@@ -436,6 +456,10 @@ func decodeVBAFileDynamicArrayWithConsumed(elementDefault runtime.Variant, data 
 }
 
 func decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(elementDefault runtime.Variant, data []byte, fixedStringSize int) (runtime.Variant, int, error) {
+	return decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(elementDefault, data, fixedStringSize, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(elementDefault runtime.Variant, data []byte, fixedStringSize int, codec VBAFileTextCodec) (runtime.Variant, int, error) {
 	elementKind := elementDefault.Kind()
 	if fixedStringSize < 0 || fixedStringSize > maxVBAUDTFixedStringLength || (fixedStringSize > 0 && elementKind != runtime.StringKind) {
 		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: invalid fixed String array element width %d for %s", fixedStringSize, elementKind)
@@ -506,24 +530,24 @@ func decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(elementDefault runt
 		var decodeErr error
 		switch {
 		case variantElements:
-			value, consumed, decodeErr = decodeVBAFileVariant(runtime.Empty(), data[offset:], true)
+			value, consumed, decodeErr = decodeVBAFileVariantWithCodec(runtime.Empty(), data[offset:], true, codec)
 		case elementKind == runtime.StringKind && fixedStringSize > 0:
 			if len(data)-offset < fixedStringSize {
 				decodeErr = fmt.Errorf("short fixed String array element: got %d bytes, need %d", len(data)-offset, fixedStringSize)
 			} else {
-				value, decodeErr = decodeVBAUDTFixedString(data[offset : offset+fixedStringSize])
+				value, decodeErr = decodeVBAUDTFixedStringWithCodec(data[offset:offset+fixedStringSize], codec)
 				if decodeErr == nil {
 					consumed = fixedStringSize
 				}
 			}
 		case elementKind == runtime.StringKind:
-			value, decodeErr = decodeVBAFileString(elementDefault, data[offset:], true)
+			value, decodeErr = decodeVBAFileStringWithCodec(elementDefault, data[offset:], true, codec)
 			if decodeErr == nil {
 				text, textErr := value.Text()
 				if textErr != nil {
 					return runtime.Variant{}, 0, textErr
 				}
-				consumed = 2 + len(text)
+				consumed = 2 + len(utf16.Encode([]rune(text)))
 			}
 		default:
 			value, consumed, decodeErr = decodeVBAFileValue(elementKind, data[offset:])
