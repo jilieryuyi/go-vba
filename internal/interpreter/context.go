@@ -5189,38 +5189,63 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 	}
 	if first == '"' && targetKind != runtime.StringKind {
 		// A quoted field assigned to a non-String/non-Variant target leaves
-		// that destination at its declared default value per MS-VBAL.
+		// that destination at its declared default value. Consume doubled
+		// quotes as part of the field rather than mistaking one for its end.
 		for {
 			ch, err := readByte()
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("%w: unterminated quoted field", ErrInputPastEnd)
 			}
-			if ch == '"' {
-				break
-			}
-		}
-		for {
-			ch, err := readByte()
-			if err != nil {
-				if errors.Is(err, io.EOF) {
-					return runtime.Empty(), nil
-				}
-				return runtime.Variant{}, err
-			}
-			if ch == ' ' || ch == '\t' {
+			if ch != '"' {
 				continue
 			}
-			if ch == ',' {
+			next, nextErr := readByte()
+			if nextErr == nil && next == '"' {
+				continue
+			}
+			if nextErr != nil && !errors.Is(nextErr, io.EOF) {
+				return runtime.Variant{}, nextErr
+			}
+			if errors.Is(nextErr, io.EOF) {
+				return runtime.Empty(), nil
+			}
+			for next == ' ' || next == '\t' {
+				next, nextErr = readByte()
+				if nextErr != nil {
+					if errors.Is(nextErr, io.EOF) {
+						return runtime.Empty(), nil
+					}
+					return runtime.Variant{}, nextErr
+				}
+			}
+			if next == ',' {
 				file.inputPendingEmpty = true
-			} else if ch != '\r' && ch != '\n' {
-				_, seekErr := file.stream.Seek(-1, io.SeekCurrent)
+				return runtime.Empty(), nil
+			}
+			if next == '\r' {
+				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
 				if seekErr != nil {
 					return runtime.Variant{}, seekErr
 				}
+				following, followingErr := readByte()
+				if followingErr == nil && following != '\n' {
+					if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+						return runtime.Variant{}, seekErr
+					}
+				}
+				if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+					return runtime.Variant{}, followingErr
+				}
+				return runtime.Empty(), nil
 			}
-			break
+			if next == '\n' {
+				return runtime.Empty(), nil
+			}
+			if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
+				return runtime.Variant{}, seekErr
+			}
+			return runtime.Empty(), nil
 		}
-		return runtime.Empty(), nil
 	}
 	if first != '#' && (targetKind == runtime.ByteKind || targetKind == runtime.IntegerKind || targetKind == runtime.LongKind || targetKind == runtime.LongLongKind || targetKind == runtime.LongPtrKind || targetKind == runtime.SingleKind || targetKind == runtime.DoubleKind || targetKind == runtime.CurrencyKind || targetKind == runtime.DecimalKind) {
 		// Numeric Input # fields consume only the VBA numeric character set.
