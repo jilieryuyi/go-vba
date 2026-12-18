@@ -2232,7 +2232,7 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 
 - [x] Also assert Binary Get stops immediately after the unknown second Variant descriptor (8 bytes consumed), without attempting to read a payload whose width cannot be determined.
-- [ ] Execute focused Binary Get tests and full Go suite on a functioning runner; no test pass is claimed.
+- [ ] Execute focused Binary Get tests and full Go suite on a functioning runner; Actions #24976–#24977 failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`). Latest run #24978 has Linux Go 1.23 queued while Windows native Automation again failed before runner assignment. No test pass is claimed; CI remains non-blocking.
 - Normative basis: MS-VBAL §5.4.5.12 Get specifies the file-position update and descriptor-driven read; tests distinguish stream-read progress from atomic destination assignment. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
 
 ## 2026-12-18 — Protocol baseline refresh: MS-VBAL revision 3.0
