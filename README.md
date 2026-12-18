@@ -1,3 +1,4 @@
+- [2026-12-18 language protocol coverage plan update](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md)
 - [Development continuation and validation boundary (2026-12-11 17:20 +08:00)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTINUATION_1720.md)
 - [Successful native Automation event subscription lifecycle regression (2026-12-11)](docs/DEVELOPMENT_STATUS.md)
 - [Receipt publication gate-close ambiguity retry (2026-12-11)](docs/DEVELOPMENT_STATUS.md)
