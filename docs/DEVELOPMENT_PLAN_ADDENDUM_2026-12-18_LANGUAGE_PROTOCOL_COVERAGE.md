@@ -1505,3 +1505,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] No new test file and no production behavior changed in this test-only increment.
 - [ ] Execute the focused regression and full Go suite; pending an Actions runner that actually starts test steps.
 - LP-03/LP-06: extends fixed UDT-array failure-atomicity coverage across Binary and Random. Nested-array combinations, malformed scalar matrix per UDT field kind, MS-VBAL clause mapping, and 100% protocol coverage remain open.
+
+
+## Validation log — malformed fixed UDT-array element atomicity
+
+- Test commit: `5b73f050c3019d0996ba8a1d6b7239e544ea16c8`; progress commit: `7f49a769dd2b39c9d86ff033ac84eac89ce3c6ec`.
+- Push Actions run #24816 (`50292663470`): Go 1.23 test job remained queued at inspection; Windows native Automation job failed with `steps: null` and no log URL. No executable test output is available. Do not interpret the job state as a test assertion failure or a pass.
+- CI remains non-blocking; execute focused and full tests when a runner is available.
