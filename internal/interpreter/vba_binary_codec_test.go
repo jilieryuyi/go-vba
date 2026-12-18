@@ -120,7 +120,6 @@ func TestRandomDynamicVariantArrayRejectsObjectElement(t *testing.T) {
 	}
 }
 
-
 func TestDynamicArrayDecoderRejectsHugeDescriptorBeforeAllocation(t *testing.T) {
 	// A syntactically valid 1-D descriptor can claim billions of elements.
 	// The decoder must compare the payload size before allocating the array.
