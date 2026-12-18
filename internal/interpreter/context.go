@@ -4824,7 +4824,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
-			if file.mode == VBAFileRandom && dynamicArray {
+			if file.mode == VBAFileBinary && dynamicArray && dynamicElementKind == runtime.EmptyKind {
+				data, err = encodeVBAFileVariantArrayElements(value)
+			} else if file.mode == VBAFileRandom && dynamicArray {
 				if arrayElementDefault.Kind() == runtime.UserDefinedKind {
 					if identityErr := c.validateVBAUDTArrayDeclarationIdentity(value, arrayElementDefault, "Put"); identityErr != nil {
 						err = identityErr
