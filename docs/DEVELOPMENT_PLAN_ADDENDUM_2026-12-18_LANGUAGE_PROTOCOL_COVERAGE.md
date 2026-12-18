@@ -1928,3 +1928,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused Binary/Random file-I/O tests and the full Go suite; execution remains unverified until a runner publishes actual step output.
 - LP-05/LP-06: explicit provider error and mismatched-success responses now both have regression coverage for Random absolute-seek operations. Remaining provider edge cases and the clause-by-clause MS-VBAL audit remain open.
 - Commit: 9facfba0e83dac45f4f83e3c14e44c2c35ccd487.
+
+
+## 2026-12-18 follow-up — rollback after a provider moves then misreports Seek
+
+- [x] Harden seekVBAStreamStart: capture the original cursor, verify absolute-seek success, and restore plus independently verify the original cursor when the provider returns an error or a mismatched position.
+- [x] Strengthen TestRandomOperationsRejectMismatchedSuccessfulAbsoluteSeek so its provider double actually moves the underlying stream before reporting the wrong successful position. Random Seek/Get/Put must reject the response without leaving the cursor displaced or mutating bytes.
+- [x] Keep regression coverage in internal/interpreter/binary_file_io_test.go.
+- [ ] Focused and full Go test execution remains unverified; CI failures without step logs do not block subsequent work.
+- LP-05/LP-06: this closes the cursor-rollback hole for failed/mismatched absolute positioning across callers of the shared helper. Still audit rollback when the provider also fails restoration, current-position query failures, partial writes, and normative clause mapping.
+- Commits: 9e432b290caf3488b2ca470f7e2c3478518f6f6f (implementation); ed1a54a2c0076dea8ee58e6562d7db4e40ebfac3 (regression test).
