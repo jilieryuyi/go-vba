@@ -1407,3 +1407,116 @@ func TestVBAUDTStreamRandomRejectsStringBeyondImplementationLimit(t *testing.T) 
 		t.Fatalf("DecodeRandom error = %v, want String implementation-limit error", err)
 	}
 }
+
+
+func TestVBAUDTStreamRandomFixedStringMemberUsesDeclaredWidth(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("FixedTextRecord", []VBAUDTStreamField{
+		{Name: "Label", Kind: runtime.StringKind, FixedStringSize: 5, Encoding: "ASCII"},
+		{Name: "Count", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]runtime.Variant{
+		"Label": runtime.String("Hi"),
+		"Count": runtime.Long(42),
+	}
+	encoded, err := layout.EncodeRandom(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{'H', 'i', ' ', ' ', ' '}
+	want = append(want, 42, 0, 0, 0)
+	if !bytes.Equal(encoded, want) {
+		t.Fatalf("Random UDT bytes = %x, want fixed String bytes followed directly by Long: %x", encoded, want)
+	}
+	decoded, consumed, err := layout.DecodeRandom(append(append([]byte(nil), encoded...), 0x7f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(want) {
+		t.Fatalf("Random UDT consumed %d bytes, want %d (following sentinel must remain)", consumed, len(want))
+	}
+	label, err := decoded["Label"].Text()
+	if err != nil || label != "Hi   " {
+		t.Fatalf("decoded fixed String = %q, err=%v; want padded value %q", label, err, "Hi   ")
+	}
+	count, err := decoded["Count"].Int64()
+	if err != nil || count != 42 {
+		t.Fatalf("decoded following Long = %d, err=%v; want 42", count, err)
+	}
+}
+
+func TestVBAUDTStreamBinaryFixedStringMemberMatchesRandomWireFormat(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("BinaryFixedTextRecord", []VBAUDTStreamField{
+		{Name: "Label", Kind: runtime.StringKind, FixedStringSize: 3, Encoding: "ASCII"},
+		{Name: "Flag", Kind: runtime.BooleanKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]runtime.Variant{
+		"Label": runtime.String("VBA"),
+		"Flag": runtime.Boolean(true),
+	}
+	randomBytes, err := layout.EncodeRandom(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binaryBytes, err := layout.EncodeBinary(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary UDT bytes = %x, Random UDT bytes = %x; fixed String member must use the same declared-width representation", binaryBytes, randomBytes)
+	}
+	decoded, consumed, err := layout.DecodeBinary(append(append([]byte(nil), binaryBytes...), 0xaa))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(binaryBytes) {
+		t.Fatalf("Binary UDT consumed %d bytes, want %d", consumed, len(binaryBytes))
+	}
+	if got, _ := decoded["Label"].Text(); got != "VBA" {
+		t.Fatalf("decoded fixed String = %q, want VBA", got)
+	}
+}
+
+func TestVBAUDTStreamFixedStringMemberRejectsInvalidMetadataAndValues(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		field VBAUDTStreamField
+	}{
+		{name: "missing explicit encoding", field: VBAUDTStreamField{Name: "Text", Kind: runtime.StringKind, FixedStringSize: 4}},
+		{name: "encoding without fixed width", field: VBAUDTStreamField{Name: "Text", Kind: runtime.StringKind, Encoding: "ASCII"}},
+		{name: "unsupported encoding", field: VBAUDTStreamField{Name: "Text", Kind: runtime.StringKind, FixedStringSize: 4, Encoding: "UTF-8"}},
+		{name: "negative width", field: VBAUDTStreamField{Name: "Text", Kind: runtime.StringKind, FixedStringSize: -1, Encoding: "ASCII"}},
+		{name: "width exceeds VBA limit", field: VBAUDTStreamField{Name: "Text", Kind: runtime.StringKind, FixedStringSize: maxVBAUDTFixedStringLength + 1, Encoding: "ASCII"}},
+		{name: "metadata on non-string", field: VBAUDTStreamField{Name: "Value", Kind: runtime.LongKind, FixedStringSize: 4, Encoding: "ASCII"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := NewVBAUDTStreamLayout("InvalidFixedString", []VBAUDTStreamField{test.field}); err == nil {
+				t.Fatal("expected invalid fixed String metadata to be rejected")
+			}
+		})
+	}
+
+	layout, err := NewVBAUDTStreamLayout("FixedTextValue", []VBAUDTStreamField{
+		{Name: "Text", Kind: runtime.StringKind, FixedStringSize: 3, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Text": runtime.String("long")}); err == nil {
+		t.Fatal("expected overlong fixed String value to be rejected rather than truncated")
+	}
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Text": runtime.String("é")}); err == nil {
+		t.Fatal("expected non-ASCII fixed String value to be rejected without a code-page mapping")
+	}
+	if _, _, err := layout.DecodeRandom([]byte{'A', 0x80, 'B'}); err == nil {
+		t.Fatal("expected non-ASCII fixed String payload to be rejected")
+	}
+	if _, _, err := layout.DecodeRandom([]byte{'A', 'B'}); err == nil {
+		t.Fatal("expected truncated fixed String payload to be rejected")
+	}
+}
