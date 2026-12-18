@@ -9519,3 +9519,15 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Normative basis: MS-VBAL §6.1.2.5.1.4, FileAttr (pp. 197–198): https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf
 - Implementation commit: `0f56ff82bacc045b8c34024c76250031067a12eb`.
 - Test commit: `a702bb20ed7b50c06b007c6a452ef96bfb90989e`.
+
+
+## 2026-12-19 — FileLen pre-open size semantics
+
+- [x] Capture the filesystem size before opening a VBA file number, without changing the provider-owned open/truncate behavior.
+- [x] Make `FileLen(path)` return that captured size when the same file is already open, including after `Open ... For Output` truncates the stream.
+- [x] Keep `LOF(fileNumber)` as the current open-stream size; regression verifies FileLen reports the original bytes while LOF reports zero after Output truncation.
+- [x] Add the regression to the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Run focused filesystem/file-I/O tests and `go test ./...` on a functioning runner. Current Actions runner allocation failures remain infrastructure-only; do not treat them as test results.
+- Normative basis: Microsoft VBA FileLen documentation explicitly says that for an open file it returns the size immediately before the file was opened; LOF is the current size of an open file. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/lof-function
+- Implementation commits: `9d7c5b5c716416f99fe0361aa1f53ff1fc41edff`, `0bc2ce67cdba71ebdae54a4364711b2c542d0329`.
+- Test commit: `085980b12a834dc7acc1d6c1dcb39eeb7bbfbb75`.
