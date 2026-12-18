@@ -413,3 +413,14 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `18cb01a2b766709722c04ec040b03f3e6723438b`.
 - Push workflow #24522 (run ID `50273248664`) completed with both Go 1.23 test and Windows native Automation jobs failed; both expose `steps: null` and no log URL. No build or test output is available, so the new regression remains execution-unverified. CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Random dynamic-array destination on truncated record
+
+- [x] Add a regression using an existing dynamic Integer array with bounds `5 To 5` and value `777`.
+- [x] Supply a Random record containing a valid replacement array descriptor and element bytes, but make the stream return a prefix and EOF before the complete record is available.
+- [x] Assert `Get` returns `io.ErrUnexpectedEOF` and preserves the original dynamic-array bounds and value.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`.
+- [ ] Add equivalent Variant/UDT malformed-payload cases and Binary dynamic-array failure coverage.
+- [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
+- LP-03/LP-06: verifies Random Get does not replace a dynamic-array destination when the containing record cannot be read completely. This does not claim decoder-level rollback after a complete record has been read.
