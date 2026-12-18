@@ -2061,3 +2061,66 @@ func TestVBAFileRandomStringLengthPrefixBoundary(t *testing.T) {
 		t.Fatalf("decoded maximum Random string length = %d, want %d", len(got), len(maximum))
 	}
 }
+
+
+// TestRandomGetPutDynamicVariantArrayRoundTripFromSource verifies that a
+// resizable Variant array writes its rank/bounds descriptor followed by an
+// independent type descriptor and payload for each heterogeneous element.
+func TestRandomGetPutDynamicVariantArrayRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["dynamic-variant-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 1)
+values(-1) = 7
+values(0) = "vba"
+values(1) = True`)
+	executeFileSource(t, ctx, `Open "dynamic-variant-array.dat" For Random As #23 Len = 27
+Put #23, 1, values
+Erase values
+Get #23, 1, values
+Close #23`)
+
+	data := fs.files["dynamic-variant-array.dat"].data
+	if len(data) != 27 {
+		t.Fatalf("Random Variant array record length = %d, want 27", len(data))
+	}
+	wantPrefix := []byte{
+		1, 0, // rank
+		3, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, // count 3, lower bound -1
+		3, 0, 7, 0, 0, 0, // Variant Long(7)
+		8, 0, 3, 0, 'v', 'b', 'a', // Variant String("vba")
+		0x11, 0, 0xff, 0xff, // Variant Boolean(True)
+	}
+	if !bytes.Equal(data, wantPrefix) {
+		t.Fatalf("Random Variant array bytes = %x, want %x", data, wantPrefix)
+	}
+
+	array, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) {
+		t.Fatalf("Variant array bounds = %#v, want -1 To 1", bounds)
+	}
+	checks := []struct {
+		index int64
+		want  runtime.Variant
+	}{
+		{index: -1, want: runtime.Long(7)},
+		{index: 0, want: runtime.String("vba")},
+		{index: 1, want: runtime.Boolean(true)},
+	}
+	for _, check := range checks {
+		got, err := array.ArrayAt([]int64{check.index})
+		if err != nil {
+			t.Fatalf("read values(%d): %v", check.index, err)
+		}
+		if equal, _ := got.Equal(check.want); !equal {
+			t.Errorf("values(%d) = %v (%s), want %v (%s)", check.index, got, got.Kind(), check.want, check.want.Kind())
+		}
+	}
+}
