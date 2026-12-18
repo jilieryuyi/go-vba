@@ -1848,3 +1848,30 @@ func TestVBAUDTStreamVariantDynamicArrayRejectsMalformedElementDescriptors(t *te
 		})
 	}
 }
+
+
+// A nested stream declaration is mutable through its exported fields. The
+// parent constructor must revalidate a child snapshot instead of trusting that
+// the child was valid when it was originally constructed.
+func TestVBAUDTStreamRejectsMutatedNestedDeclaration(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("MutableChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.Fields[0].Kind = runtime.ArrayKind // ArrayKind requires array metadata.
+
+	if _, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+	}); err == nil {
+		t.Fatal("expected mutated nested UDT declaration to be rejected")
+	}
+
+	if _, err := NewVBAUDTStreamLayout("ArrayParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	}); err == nil {
+		t.Fatal("expected mutated nested UDT array element declaration to be rejected")
+	}
+}
