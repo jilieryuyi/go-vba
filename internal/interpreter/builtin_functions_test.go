@@ -1525,9 +1525,6 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		{expression: "Error(10.5)", want: "This array is fixed or temporarily locked"},
 		{expression: "Error(11.5)", want: "Application-defined or object-defined error"},
 		{expression: "Error(65535)", want: "Application-defined or object-defined error"},
-		{expression: "Error(-1)", want: "Application-defined or object-defined error"},
-		{expression: "Error(-2147221493)", want: "Division by zero"},
-		{expression: "Error(-2147483648)", want: "Application-defined or object-defined error"},
 	}
 	for _, test := range textCases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
@@ -1559,6 +1556,7 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 	}
 
 	for _, expression := range []string{
+		"Error(-1)", "Error(-2147221493)", "Error(-2147483648)",
 		"Error(65536)", "Error(2147483648)", "Error(-2147483649)",
 		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
 	} {
@@ -1648,24 +1646,10 @@ func TestVBACVErrAndErrorBuiltins(t *testing.T) {
 		t.Fatal("Error with more than one argument should fail")
 	}
 
-	// Error accepts recognized Automation HRESULTs and translates them to
-	// their corresponding VBA runtime error descriptions.
-	for _, test := range []struct {
-		hresult int32
-		want    string
-	}{
-		{hresult: -2147352571, want: "Type mismatch"}, // DISP_E_TYPEMISMATCH
-		{hresult: -2147352566, want: "Overflow"},       // DISP_E_OVERFLOW
-		{hresult: -2147352567, want: "Automation error"}, // DISP_E_EXCEPTION
-	} {
-		value, err := ctx.builtinError([]runtime.Variant{runtime.Long(test.hresult)})
-		if err != nil {
-			t.Errorf("Error(HRESULT %d): %v", test.hresult, err)
-			continue
-		}
-		got, textErr := value.Text()
-		if textErr != nil || got != test.want {
-			t.Errorf("Error(HRESULT %d) = %q, %v; want %q", test.hresult, got, textErr, test.want)
+	// HRESULT translation belongs to the host error boundary, not Error(number).
+	for _, hresult := range []int32{-2147352571, -2147352566, -2147352567} {
+		if _, err := ctx.builtinError([]runtime.Variant{runtime.Long(hresult)}); err == nil {
+			t.Errorf("Error(%d) should reject a negative HRESULT as an invalid error number", hresult)
 		}
 	}
 
