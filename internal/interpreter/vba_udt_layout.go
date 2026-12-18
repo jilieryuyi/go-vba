@@ -828,7 +828,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			}
 			field.ArrayBounds = checkedBounds
 			if field.ElementKind == runtime.UserDefinedKind {
-				if field.ElementSize != 0 || field.ElementNested == nil {
+				if field.ElementSize != 0 || field.Encoding != "" || field.ElementNested == nil {
 					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: UDT array elements require ElementNested and no ElementSize", name, field.Name)
 				}
 				child, err := cloneVBAUDTStreamLayout(field.ElementNested, make(map[*VBAUDTStreamLayout]bool))
@@ -837,7 +837,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				field.ArrayBounds, err = validateVBAUDTStreamArrayBounds(field.ArrayBounds)
 				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
 			} else if field.ElementKind == runtime.EmptyKind {
-				if field.ElementNested != nil || field.ElementSize != 0 {
+				if field.ElementNested != nil || field.ElementSize != 0 || field.Encoding != "" {
 					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant array elements cannot specify nested layout or element width", name, field.Name)
 				}
 			} else {
