@@ -5363,7 +5363,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
 				return runtime.Variant{}, seekErr
 			}
-			return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q in numeric field", ch)
+			break
 		}
 		parsed, parseErr := decodeWriteRecord(numeric.String())
 		if parseErr != nil {
