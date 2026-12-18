@@ -8060,3 +8060,6 @@ Date: 2026-12-11
 - The failing division occurs in the active For body. The handler repairs the divisor and uses bare `Resume`; assertions require the exact statement to retry, the current iteration to continue once, the loop to advance normally, and recovery/loop/execution state to be cleared.
 - Validation is pending. The previous Actions run reported failed jobs without steps or logs; no test pass is claimed.
 - Next: cover plain Resume inside For Each and Do/While bodies, then inspect cross-procedure and GoSub boundaries against MS-VBAL §5.4.4.2.
+
+
+- Fixture follow-up: `b3e4ce5fbb13fc71185c6103337d56646e3fe756` explicitly declares the For counter under `Option Explicit`; use this commit as the complete test state.
