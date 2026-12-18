@@ -365,3 +365,13 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `ea93d3d6829319aaeab0cba6dfec388397b85051`.
 - Push workflow #24511 (run ID `50272741527`) completed with Go 1.23 Linux and Windows native Automation jobs failed; both exposed `steps: null` and no log URLs. No test result can be inferred. The regression remains execution-unverified; CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Binary/Random Get partial EOF
+
+- [x] Add a shared partial-read provider fixture that returns a valid byte prefix together with EOF.
+- [x] Cover both Binary `GetFileBytes` and Random `GetFileRecord` through the existing `get_put_file_test.go` module test file.
+- [x] Assert incomplete reads surface `io.ErrUnexpectedEOF`, expose only bytes actually consumed, and leave the stream at the actual consumed position.
+- [ ] Verify at the statement/serialization layer that failed Get does not commit partial decoded values to scalar, array, Variant, or UDT destinations; this remains a separate higher-level coverage item.
+- [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
+- LP-03/LP-05/LP-06: expands truncated-input behavior coverage for both file modes.
