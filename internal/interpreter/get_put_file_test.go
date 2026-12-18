@@ -3589,3 +3589,93 @@ Open "invalid-random-variant-array-rank.dat" For Random Access Read As #124 Len 
 		t.Fatalf("Random stream position after descriptor decode failure = %d, want next record boundary 20", position)
 	}
 }
+
+
+func TestRandomGetNestedUDTDecodeFailurePreservesDestinationAndAdvancesRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	childLayout, err := NewVBAUDTLayout("NestedText", []VBAUDTFieldLayout{
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ANSI"},
+		{Name: "Code", Kind: runtime.IntegerKind, Offset: 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentLayout, err := NewVBAUDTLayout("NestedRecord", []VBAUDTFieldLayout{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &childLayout},
+		{Name: "Tail", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil {
+		t.Fatal(err)
+	}
+	originalChild := runtime.UserDefinedValue("NestedText", map[string]runtime.Variant{
+		"Label": runtime.String("ok"), "Code": runtime.Integer(7),
+	})
+	original := runtime.UserDefinedValue("NestedRecord", map[string]runtime.Variant{
+		"Child": originalChild, "Tail": runtime.Long(99),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// The complete 8-byte Random record contains an invalid ANSI byte inside
+	// a nested fixed String. The trailing fields prove record consumption is
+	// independent of nested field decode success.
+	fs.files["random-nested-udt-invalid-text.dat"] = &memoryVBAStream{data: []byte{
+		0xff, 'x', 7, 0, // NestedText.Label (invalid ASCII/ANSI byte) and Code
+		0x2a, 0, 0, 0, // NestedRecord.Tail
+	}}
+	executeFileSource(t, ctx, `Open "random-nested-udt-invalid-text.dat" For Random Access Read As #125 Len = 8`)
+
+	tokens, lexDiagnostics := lexer.New("Get #125, 1, record").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random nested UDT Get error = nil, want invalid fixed-String byte error")
+	}
+
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotChild, err := got.Field("Child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotLabel, err := gotChild.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if label, _ := gotLabel.Text(); label != "ok" {
+		t.Fatalf("nested Label after failed Get = %q, want unchanged %q", label, "ok")
+	}
+	gotCode, err := gotChild.Field("Code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := gotCode.Int64(); code != 7 {
+		t.Fatalf("nested Code after failed Get = %d, want unchanged 7", code)
+	}
+	gotTail, err := got.Field("Tail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tail, _ := gotTail.Int64(); tail != 99 {
+		t.Fatalf("Tail after failed Get = %d, want unchanged 99", tail)
+	}
+
+	position, err := ctx.openFiles[125].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 8 {
+		t.Fatalf("Random stream position after nested UDT decode failure = %d, want next record boundary 8", position)
+	}
+}
