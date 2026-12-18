@@ -352,6 +352,9 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 		return 0, fmt.Errorf("%w: Write file number %d is not writable", ErrBadFileMode, number)
 	}
 	n, err := file.stream.Write(data)
+	if n < 0 || n > len(data) {
+		return 0, fmt.Errorf("Write %d: invalid byte count %d for %d-byte buffer", number, n, len(data))
+	}
 	if err != nil {
 		return n, fmt.Errorf("Write %d: wrote %d of %d bytes: %w", number, n, len(data), err)
 	}
@@ -535,6 +538,9 @@ func (c *EvaluationContext) ReadFileNumber(number int, data []byte) (int, error)
 		return 0, fmt.Errorf("%w: Read file number %d is not readable", ErrBadFileMode, number)
 	}
 	n, err := file.stream.Read(data)
+	if n < 0 || n > len(data) {
+		return 0, fmt.Errorf("Read %d: invalid byte count %d for %d-byte buffer", number, n, len(data))
+	}
 	if err != nil && !errors.Is(err, io.EOF) {
 		return n, fmt.Errorf("Read %d: %w", number, err)
 	}
