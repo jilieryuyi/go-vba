@@ -852,3 +852,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push workflow #24616 (run ID `50279489671`) completed with `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. Both jobs expose no step records or log URLs (`steps: null`, `logs_url: null`); cause is unknown and no passing result is claimed.
 - Plan update commit: `c17f4632a9a6feb807a9a803efe5d3d86a4a06a0`.
 - CI remains non-blocking. Repeated no-log failures across consecutive commits are tracked as a runner/diagnostic investigation item, not assumed to be a source-code regression.
+
+
+## 2026-12-18 implementation increment — Random malformed Variant descriptor record boundary
+
+- [x] Extend the existing malformed Random Variant-array Get atomicity regression to assert that the stream position advances to the next fixed-record boundary after a complete record is read and its Variant descriptor is rejected.
+- [x] Keep the assertion in `internal/interpreter/get_put_file_test.go`; no additional test file is introduced.
+- [ ] Execute focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner. CI failures without assigned runners/step logs remain non-blocking and are not test-pass evidence.
+- LP-03/LP-05/LP-06: closes one record-pointer observation gap for malformed complete Random Variant-array records. It does not establish full Get/Put protocol coverage.
