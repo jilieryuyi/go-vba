@@ -91,3 +91,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Verify exact round-trip for every defined byte and explicit rejection of the five undefined C1 byte positions (`81`, `8D`, `8F`, `90`, `9D`).
 - [ ] Execute focused codec tests and the full Go suite on a functioning runner; this test has not been executed in this session.
 - Scope: validates the adapter's mapping table only. Host ACP detection/injection, other code pages, reference-runtime checks, and overall LP-02/LP-03 work remain open.
+
+## 2026-12-18 implementation increment — Windows-1252 strict rejection regressions
+
+- [x] Extend the existing `vba_binary_codec_test.go` with offset-specific checks for all five undefined C1 bytes.
+- [x] Verify decoding fails atomically (no partial text is returned) when an undefined byte follows valid input.
+- [x] Verify unmappable Unicode characters and invalid UTF-8 are rejected by the opt-in Windows-1252 encoder.
+- [ ] Execute the focused codec tests and full Go suite on a functioning runner; these new regressions remain unverified until executable test output is available.
+- Scope: this hardens strict error behavior for the existing adapter; it does not claim host ACP discovery, additional code pages, or overall protocol coverage.
