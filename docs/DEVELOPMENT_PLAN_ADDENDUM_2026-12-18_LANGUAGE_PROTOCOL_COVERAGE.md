@@ -2251,3 +2251,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Run focused Get/Put tests and full Go suite on a functioning CI runner; current observed Actions runs #24978–#24979 failed at workflow level. No test pass is claimed.
 - Normative source: MS-VBAL §5.4.5.11 Put and §5.4.5.12 Get. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+
+
+### Follow-up — Binary byte-position coercion matrix
+- [x] Extend the same Get/Put integration test to cover explicit Binary byte positions as well as Random record numbers.
+- [x] Verify both Binary Get and Put use the same Long Let-coercion path for fractional positions (`2.5` → `2`).
+- [x] Keep all cases in `internal/interpreter/get_put_file_test.go`.
+- [ ] Focused and full test execution remains pending a functioning Actions runner; run #24981 also failed before runner assignment (both jobs `runner_id=0`, no steps).
