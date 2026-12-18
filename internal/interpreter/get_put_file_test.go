@@ -27,6 +27,17 @@ func executeFileSource(t *testing.T, ctx *EvaluationContext, source string) {
 	}
 }
 
+func TestResetClosesAllOpenFilesFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["first.bin"] = &memoryVBAStream{}
+	fs.files["second.bin"] = &memoryVBAStream{}
+
+	executeFileSource(t, ctx, "Open \"first.bin\" For Binary As #1\nOpen \"second.bin\" For Binary As #2\nReset")
+	if len(ctx.openFiles) != 0 {
+		t.Fatalf("Reset left %d open file associations, want none", len(ctx.openFiles))
+	}
+}
+
 func TestBinaryGetPutScalarRoundTripFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["scalar.bin"] = &memoryVBAStream{}
