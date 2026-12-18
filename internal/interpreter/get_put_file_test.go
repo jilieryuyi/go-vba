@@ -2354,3 +2354,44 @@ Close #28`)
 		}
 	}
 }
+
+
+func TestRandomGetPutFixedVariantArrayRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["random-fixed-variant-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values(0 To 1) As Variant
+values(0) = 789
+values(1) = "ok"
+Open "random-fixed-variant-array.dat" For Random As #29 Len = 16
+Put #29, 1, values
+Close #29`)
+	want := []byte{3, 0, 0x15, 0x03, 0x00, 0x00, 8, 0, 2, 0, 'o', 'k'}
+	gotRecord := fs.files["random-fixed-variant-array.dat"].data
+	if len(gotRecord) != 16 || string(gotRecord[:len(want)]) != string(want) {
+		t.Fatalf("Random fixed Variant array record = %x, want prefix %x and 4 bytes padding", gotRecord, want)
+	}
+	executeFileSource(t, ctx, `values(0) = 0
+values(1) = "zz"
+Open "random-fixed-variant-array.dat" For Random As #29 Len = 16
+Get #29, 1, values
+Close #29`)
+	array, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct {
+		index int64
+		want runtime.Variant
+	}{
+		{0, runtime.Long(789)},
+		{1, runtime.String("ok")},
+	} {
+		got, err := array.ArrayAt([]int64{check.index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if equal, _ := got.Equal(check.want); !equal {
+			t.Errorf("values(%d) = %v (%s), want %v (%s)", check.index, got, got.Kind(), check.want, check.want.Kind())
+		}
+	}
+}
