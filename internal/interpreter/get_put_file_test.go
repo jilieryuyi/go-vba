@@ -2424,7 +2424,7 @@ func TestPutGetRandomUDTUsesEvaluationContextANSIFileCodec(t *testing.T) {
 	}
 	fs.files["ansi-udt.dat"] = &memoryVBAStream{}
 	layout, err := NewVBAUDTLayout("LocalizedRecord", []VBAUDTFieldLayout{
-		{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 5, Encoding: "ASCII"},
+		{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 5, Encoding: "ANSI"},
 		{Name: "Age", Kind: runtime.IntegerKind, Offset: 5},
 	})
 	if err != nil {
