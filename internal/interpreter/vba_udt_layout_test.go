@@ -2493,3 +2493,31 @@ func TestVBAUDTStreamRejectsDynamicUDTArrayElementWidthMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsEnumMetadataOnNestedMembers(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("EnumChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		enumName string
+		enumID   string
+	}{
+		{name: "enum name only", enumName: "State"},
+		{name: "enum identity only", enumID: "project:State"},
+		{name: "complete enum metadata", enumName: "State", enumID: "project:State"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := NewVBAUDTStreamLayout("EnumParent", []VBAUDTStreamField{
+				{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child,
+					EnumName: tc.enumName, EnumID: tc.enumID},
+			}); err == nil {
+				t.Fatal("accepted Enum metadata on nested UDT member")
+			}
+		})
+	}
+}
