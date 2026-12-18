@@ -1932,7 +1932,7 @@ func TestInputFileRejectsMalformedFloatingPointLexemes(t *testing.T) {
 
 
 func TestInputFileRejectsMalformedNumericFieldsForNumericTargets(t *testing.T) {
-	for _, input := range []string{"1e", "1e+", "1.2.3", "--1", "+-2", "1e309"} {
+	for _, input := range []string{"1e", "1e+", "1.2.3", "--1", "+-2", "1e309", "1abc", "1 2"} {
 		t.Run(input, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			fs.files["invalid-number.txt"] = &memoryVBAStream{data: []byte(input)}
@@ -1941,5 +1941,20 @@ func TestInputFileRejectsMalformedNumericFieldsForNumericTargets(t *testing.T) {
 				t.Fatalf("reading malformed numeric field %q into Double should fail", input)
 			}
 		})
+	}
+}
+
+
+func TestInputFileNumericFieldAllowsTrailingWhitespace(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["number-space.txt"] = &memoryVBAStream{data: []byte("1.25  ,")}
+	executeFileSource(t, ctx, "Open \"number-space.txt\" For Input As #1")
+	value, err := ctx.readInputFieldFileNumber(1, runtime.DoubleKind)
+	if err != nil {
+		t.Fatalf("read numeric field with trailing whitespace: %v", err)
+	}
+	got, err := value.Float64()
+	if err != nil || got != 1.25 {
+		t.Fatalf("read value = %v, %v; want 1.25", got, err)
 	}
 }
