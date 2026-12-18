@@ -993,7 +993,7 @@ func TestBinaryGetPutDeclaredVariantStringWithPreSizedDestinationFromSource(t *t
 	fs.files["variant-string.bin"] = &memoryVBAStream{}
 	executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"hello\"")
 	executeFileSource(t, ctx, "Open \"variant-string.bin\" For Binary Access Read Write As #11\nPut #11,, value\nvalue = \"xxxxx\"\nSeek #11, 1\nGet #11,, value\nClose #11")
-	want := []byte{0x08, 0x00, 'h', 'e', 'l', 'l', 'o'}
+	want := []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}
 	if got := fs.files["variant-string.bin"].data; string(got) != string(want) {
 		t.Fatalf("Binary Variant String bytes = %v, want %v", got, want)
 	}
@@ -2542,7 +2542,7 @@ func TestPutGetVariantStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		}
 		fs.files["ansi-variant-binary.bin"] = &memoryVBAStream{}
 		executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"€ café\"\nOpen \"ansi-variant-binary.bin\" For Binary Access Read Write As #53\nPut #53,, value\nvalue = \"xxxxxx\"\nSeek #53, 1\nGet #53,, value\nClose #53")
-		want := []byte{0x08, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
+		want := []byte{0x08, 0x00, 0x06, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
 		if got := fs.files["ansi-variant-binary.bin"].data; !bytes.Equal(got, want) {
 			t.Fatalf("Binary Variant ANSI bytes = %x, want %x", got, want)
 		}
