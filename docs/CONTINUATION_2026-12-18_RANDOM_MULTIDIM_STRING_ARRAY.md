@@ -368,3 +368,10 @@
 - [x] Verifies the exact two-byte descriptor, decoded subtype, exact payload value, record-consumption length, and preservation of following record bytes.
 - [x] Kept the cases in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was added.
 - [ ] CI remains unavailable for diagnosis: recent Linux and Windows jobs terminate within seconds, publish no artifacts, and their job-log blobs return 404. No passing test result is claimed.
+
+## 2026-12-18 — Variant truncation and empty-value record boundaries
+
+- [x] Strengthened every fixed-width Variant truncation case to assert that malformed input consumes zero bytes.
+- [x] Added Binary and Random checks proving Empty and Null consume exactly the two-byte descriptor and preserve the next record marker.
+- [x] Kept all cases in the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- [x] CI diagnosis: the latest GitHub Actions jobs report `runner_id: 0`, an empty runner name, and `steps: []`; both Linux and Windows jobs fail before a runner is assigned. This is a runner/Actions scheduling failure, not evidence of a Go test failure. Local test execution is still needed before claiming the changes pass.
