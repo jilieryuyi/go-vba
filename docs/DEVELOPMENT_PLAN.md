@@ -9252,3 +9252,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Keep tests consolidated in `internal/interpreter/vba_udt_layout_test.go`.
 - [ ] Runtime verification pending: current Actions jobs fail before runner allocation; do not interpret this as a test pass or as a source regression.
 - Evidence: test commit `40a27cd662e35c69f3e48492238696b2a84410da`; addendum commit `1a67e302a3edc1bbfa6bc10e8cc1b74d74b2393c`.
+
+
+## 2026-12-18 implementation increment — Binary dynamic Variant arrays inside UDT members
+
+- [x] Decode the dynamic Variant-array UDT member through Binary mode as well as Random mode.
+- [x] Verify all supported scalar Variant subtypes and values, bounds, following member, exact consumed extent, and trailing sentinel.
+- [x] Exercise malformed Variant element descriptors through both mode decoders.
+- [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Runtime validation pending a functioning Go 1.23 runner; no pass is claimed.
+- Evidence: test commit `ae7482ff189b8c1480a77fc5955b1677745cee23`; addendum commit `e880ef793c42d25ee571f8582c2ba1bedc23e5f2`.
