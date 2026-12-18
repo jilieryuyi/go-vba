@@ -2018,3 +2018,62 @@ func TestVBAWindows1251FileTextCodecRejectsMalformedAndUnmappableInput(t *testin
 		t.Errorf("Encode(invalid UTF-8) = %x, want a UTF-8 validation error", encoded)
 	}
 }
+
+// TestVBAWindows1250FileTextCodecRoundTripsCompleteByteTable verifies every
+// defined Windows-1250 byte and rejects the five undefined C1 positions.
+func TestVBAWindows1250FileTextCodecRoundTripsCompleteByteTable(t *testing.T) {
+	codec := VBAWindows1250FileTextCodec{}
+	undefined := map[byte]bool{0x81: true, 0x83: true, 0x88: true, 0x90: true, 0x98: true}
+	for value := 0; value <= 0xff; value++ {
+		encoded := []byte{byte(value)}
+		decoded, err := codec.Decode(encoded)
+		if undefined[byte(value)] {
+			if err == nil {
+				t.Errorf("Windows-1250 undefined byte 0x%02x was accepted", value)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("decode byte 0x%02x: %v", value, err)
+		}
+		reencoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("encode decoded byte 0x%02x (%q): %v", value, decoded, err)
+		}
+		if !bytes.Equal(reencoded, encoded) {
+			t.Errorf("byte 0x%02x round-tripped as %x", value, reencoded)
+		}
+	}
+
+	for _, test := range []struct {
+		text string
+		want []byte
+	}{
+		{"€", []byte{0x80}},
+		{"ĄŻ", []byte{0xa5, 0xaf}},
+		{"Příliš žluťoučký", []byte{0x50, 0xf8, 0xed, 0x6c, 0x69, 0xb9, 0x20, 0x9e, 0x6c, 0x75, 0xbb, 0x6f, 0x75, 0xe8, 0x6b, 0xfd}},
+		{" ", []byte{0xa0}},
+	} {
+		encoded, err := codec.Encode(test.text)
+		if err != nil {
+			t.Fatalf("encode %q: %v", test.text, err)
+		}
+		if !bytes.Equal(encoded, test.want) {
+			t.Errorf("encode %q = %x, want %x", test.text, encoded, test.want)
+		}
+		decoded, err := codec.Decode(test.want)
+		if err != nil || decoded != test.text {
+			t.Errorf("decode %x = %q, %v; want %q", test.want, decoded, err, test.text)
+		}
+	}
+	if _, err := codec.Encode("😀"); err == nil {
+		t.Fatal("Windows-1250 accepted an unmappable supplementary character")
+	}
+	if decoded, err := codec.Decode([]byte{'A', 0x81}); err == nil || decoded != "" || !strings.Contains(err.Error(), "offset 1") {
+		t.Fatalf("undefined byte after prefix decoded as %q, error = %v; want atomic offset-1 failure", decoded, err)
+	}
+	if _, err := codec.Encode(string([]byte{0xff})); err == nil {
+		t.Fatal("Windows-1250 accepted malformed UTF-8")
+	}
+}
+
