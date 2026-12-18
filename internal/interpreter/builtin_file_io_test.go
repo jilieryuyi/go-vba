@@ -1095,13 +1095,14 @@ Lock #56, 8 To 12`)
 }
 
 
+
 func TestInputFieldPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) {
 	tests := []struct {
 		name string
 		data string
 	}{
-		{name: "unquoted field", data: "first\\rsecond\\n"},
-		{name: "quoted field", data: "\\"first\\"\\rsecond\\n"},
+		{name: "unquoted field", data: "first\rsecond\n"},
+		{name: "quoted field", data: "\"first\"\rsecond\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
