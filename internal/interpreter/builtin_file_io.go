@@ -522,6 +522,7 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	}
 	line := make([]byte, 0, 128)
 	var one [1]byte
+	emptyReads := 0
 	for {
 		n, err := file.stream.Read(one[:])
 		if n == 1 {
@@ -548,12 +549,20 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 				line = append(line, one[0])
 			}
 		}
-		if errors.Is(err, io.EOF) || (n == 0 && err == nil) {
+		if errors.Is(err, io.EOF) {
 			if len(line) == 0 {
 				return "", io.EOF
 			}
 			return string(line), nil
 		}
+		if n == 0 && err == nil {
+			emptyReads++
+			if emptyReads < 100 {
+				continue
+			}
+			return "", fmt.Errorf("Line Input %d: %w", number, io.ErrNoProgress)
+		}
+		emptyReads = 0
 		if err != nil {
 			return "", fmt.Errorf("Line Input %d: %w", number, err)
 		}
