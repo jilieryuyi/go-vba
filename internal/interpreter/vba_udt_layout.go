@@ -770,17 +770,19 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 				childValues, fieldErr := value.Fields()
 				if fieldErr != nil { err = fieldErr } else { part, err = field.Nested.EncodeRandom(childValues) }
 			}
+		} else if field.DynamicArray {
+			if value.Kind() != runtime.ArrayKind {
+				err = fmt.Errorf("got %s, want Array", value.Kind())
+			} else {
+				part, err = encodeVBAFileDynamicArray(value, field.ElementKind)
+			}
 		} else if value.Kind() != field.Kind {
 			err = fmt.Errorf("got %s, want %s", value.Kind(), field.Kind)
 		} else if field.Kind == runtime.StringKind {
 			part, err = encodeVBAFileString(value, true)
 		} else {
-			if field.DynamicArray {
-				if value.Kind() != runtime.ArrayKind { err = fmt.Errorf("got %s, want Array", value.Kind()) } else { part, err = encodeVBAFileDynamicArray(value, field.ElementKind) }
-			} else {
-				if field.EnumID != "" { err = validateVBAUDTEnumValue(value, field.EnumName, field.EnumID) }
-				if err == nil { part, err = encodeVBAFileValue(value) }
-			}
+			if field.EnumID != "" { err = validateVBAUDTEnumValue(value, field.EnumName, field.EnumID) }
+			if err == nil { part, err = encodeVBAFileValue(value) }
 		}
 		if err != nil { return nil, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err) }
 		encoded = append(encoded, part...)
