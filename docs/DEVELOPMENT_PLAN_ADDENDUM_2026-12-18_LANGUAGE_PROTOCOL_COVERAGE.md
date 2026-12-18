@@ -2304,7 +2304,8 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Preserve Random record-index and Binary byte-position behavior.
 - [x] Add focused mode regressions (Input, Append, Output, Binary) in the existing `internal/interpreter/builtin_file_io_test.go`.
 - [x] Update existing sequential Loc expectations in the same module's tests and built-in expression tests.
-- [ ] Verify exact Random Loc behavior after Seek/Get/Put, including partial Get and record-boundary transitions.
+- [x] Add partial Random Get coverage: an incomplete second record leaves Loc at the last complete record (1), while EOF becomes True.
+- [ ] Cross-check partial Random Get Loc semantics against MS-VBAL 3.0 and a reference VBA runtime; the public VBA Loc page describes the last record read/written but does not spell out incomplete-record behavior.
 - [ ] Run focused file-I/O tests and full Go suite on a functioning runner.
 - Normative reference: Microsoft VBA Loc function remarks: https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/loc-function.
 - Protocol baseline reminder: published MS-VBAL revision 3.0 (2026-08-18 Major) remains the required complete audit target: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74.
@@ -2317,3 +2318,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Assert Loc after explicit-then-implicit Random Puts reports the last written record.
 - [x] Keep all statement-level cases in the existing `internal/interpreter/get_put_file_test.go`.
 - [ ] Confirm Loc behavior after a partially consumed Random Get against MS-VBAL 3.0 and a reference VBA runtime; do not infer it solely from the current cursor.
+
+
+### Protocol source access — MS-VBAL revision 3.0
+- [x] Reconfirm Microsoft's current Published Version: revision 3.0, Major, dated 2026-08-18.
+- [x] Re-open the official Learn publication page and verify that the 3.0 PDF, DOCX, and consolidated ZIP download entries are published.
+- [ ] Retrieve and parse the actual 3.0 document; current web access to the Azure-hosted downloads returns an inaccessible/internal-error response, so no complete 3.0 clause audit is claimed.
+- Source page: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74.
