@@ -87,7 +87,7 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElementWidthBoundaries(t *testi
 		{name: "RSet empty source pads", statement: "RSet values(1) = source", source: "", want: "     ", index: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			values := executeFixedStringArrayModule(t, "FixedStringArrayWidth"+normalizeIdentifier(tc.name),
+			values := executeFixedStringArrayModule(t, "FixedStringArrayWidthBoundary",
 				"Private values(0 To 1) As String * 5", tc.statement, tc.source)
 			got, err := values.ArrayAt([]int64{tc.index})
 			if err != nil {
