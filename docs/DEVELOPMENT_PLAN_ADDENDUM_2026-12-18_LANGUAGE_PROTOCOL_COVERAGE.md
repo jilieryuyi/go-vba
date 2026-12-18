@@ -2190,3 +2190,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run the focused public adapter test and full Go suite on a functioning runner; the test is committed but execution is not yet verified.
 - [ ] Continue the normative MS-VBAL §5.5.1.2.1 source/destination matrix audit, including Decimal precision/range and Single overflow/underflow edges. This test covers one public invocation path, not the full conversion matrix.
 - Test commit: `86c0f707370895bfc4d8c3b3e3daf3399f854714`.
+
+
+
+## 2026-12-18 — MS-VBAL numeric Let-coercion pre-rounding range enforcement
+
+- [x] Re-audit §5.5.1.2.1: every source must be finite where specified and within the destination's magnitude/range **before** rounding; checking only the rounded result can incorrectly accept out-of-range inputs.
+- [x] Add exact-rational destination range checks for Byte, Integer, Long, LongLong/LongPtr, Single, Double, Currency, and Decimal before invoking the existing ties-to-even conversion.
+- [x] Cover fractional values just beyond integral bounds, Currency and Decimal maxima, and the first representable Float64 value above MaxSingle that would otherwise round back to MaxSingle.
+- [x] Verify exact integral endpoints remain accepted and finite Single underflow rounds to zero as the protocol permits.
+- [x] Keep all numeric conversion tests in the existing `internal/runtime/coercion_test.go`; no new test file.
+- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner. Latest push Actions run #24960 failed in under ten seconds; runner/job-step diagnostics still need inspection. No test pass is claimed.
+- Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
