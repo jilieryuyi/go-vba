@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"bytes"
+	"math"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
