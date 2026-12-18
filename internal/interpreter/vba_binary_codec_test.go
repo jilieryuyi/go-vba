@@ -1159,7 +1159,7 @@ func TestVBAFileDecimalWireDescriptorUsesCanonicalScaleAndSign(t *testing.T) {
 
 
 func TestVBAFileCurrencyCodecCoversSigned64BitBoundaries(t *testing.T) {
-	for _, raw := range []int64{math.MinInt64, math.MinInt64 + 1, -1, 0, 1, math.MaxInt64 - 1, math.MaxInt64} {
+	for _, raw := range []int64{-1 << 63, (-1 << 63) + 1, -1, 0, 1, (1 << 63) - 2, (1 << 63) - 1} {
 		encoded, err := encodeVBAFileValue(runtime.Currency(raw))
 		if err != nil {
 			t.Fatalf("encode Currency(%d): %v", raw, err)
