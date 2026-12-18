@@ -3365,3 +3365,51 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 		t.Fatalf("following Binary record bytes = %x, want face", withTrailing[consumed:])
 	}
 }
+
+// TestVBAUDTStreamFixedVariantArrayRoundTrip covers fixed-size Variant arrays,
+// whose elements are independently tagged and may therefore be heterogeneous.
+func TestVBAUDTStreamFixedVariantArrayRoundTrip(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	for index, value := range []runtime.Variant{
+		runtime.Empty(),
+		runtime.Long(0x12345678),
+		runtime.String("mixed"),
+		runtime.Boolean(true),
+	} {
+		if err := values.SetArrayAt([]int64{int64(index - 1)}, value); err != nil { t.Fatal(err) }
+	}
+	layout, err := NewVBAUDTStreamLayout("FixedVariantArrayRecord", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.ByteKind},
+		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil { t.Fatalf("NewVBAUDTStreamLayout: %v", err) }
+	input := map[string]runtime.Variant{"Prefix": runtime.Byte(0xa5), "Values": values, "Tail": runtime.Long(0x10203040)}
+	randomBytes, err := layout.EncodeRandom(input)
+	if err != nil { t.Fatalf("EncodeRandom: %v", err) }
+	binaryBytes, err := layout.EncodeBinary(input)
+	if err != nil { t.Fatalf("EncodeBinary: %v", err) }
+	if !bytes.Equal(binaryBytes, randomBytes) { t.Fatalf("Binary bytes %x differ from Random bytes %x", binaryBytes, randomBytes) }
+	for end := 0; end < len(randomBytes); end++ {
+		if _, _, err := layout.DecodeRandom(randomBytes[:end]); err == nil {
+			t.Errorf("DecodeRandom accepted truncated prefix %d/%d", end, len(randomBytes))
+		}
+	}
+	withTrailing := append(append([]byte(nil), randomBytes...), 0xfa, 0xce)
+	decoded, consumed, err := layout.DecodeRandom(withTrailing)
+	if err != nil { t.Fatalf("DecodeRandom: %v", err) }
+	if consumed != len(randomBytes) { t.Fatalf("consumed %d, want %d", consumed, len(randomBytes)) }
+	if !bytes.Equal(withTrailing[consumed:], []byte{0xfa, 0xce}) { t.Fatalf("trailing bytes = %x", withTrailing[consumed:]) }
+	if equal, _ := decoded["Prefix"].Equal(runtime.Byte(0xa5)); !equal { t.Fatalf("Prefix = %v", decoded["Prefix"]) }
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x10203040)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
+	gotBounds, err := decoded["Values"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] { t.Fatalf("bounds = %#v, want %#v", gotBounds, bounds) }
+	for index, want := range []runtime.Variant{runtime.Empty(), runtime.Long(0x12345678), runtime.String("mixed"), runtime.Boolean(true)} {
+		got, err := decoded["Values"].ArrayAt([]int64{int64(index - 1)})
+		if err != nil { t.Fatal(err) }
+		if equal, _ := got.Equal(want); !equal { t.Errorf("Values(%d) = %v, want %v", index-1, got, want) }
+	}
+}
