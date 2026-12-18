@@ -9318,3 +9318,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Keep the public test in `internal/interpreter/get_put_file_test.go`; no additional test file.
 - [ ] Runtime execution remains pending a functioning CI runner.
 - Follow-up commit: `bb13111a3c9b031fd06c956743be5021a5c407b8`.
+
+
+## 2026-12-18 implementation increment — Variant String truncation matrix
+
+- [x] Extend the existing `TestVBAFileVariantStringUsesModeSpecificLengthDescriptor` to exhaust every strict prefix of the exact Binary and Random wire records.
+- [x] Verify all truncated prefixes fail without reporting partial byte consumption.
+- [x] Retain exact mode-specific wire bytes, successful round-trip, exact consumed length, and trailing sentinel checks.
+- [x] Keep tests consolidated in `internal/interpreter/vba_variant_file_codec_test.go`; no new test file.
+- [ ] Runtime test execution remains unverified because Actions jobs fail before runner allocation.
+- Normative basis: MS-VBAL §5.4.5.11 Variant String file representation and the Binary/Random exceptions. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+- Test commits: `a5e8ca8274f27975b2a740cd8a734dedea1d06fa`, `671a2dc5318b6997086b5fdc8d9477a7fa80eeaf`.
