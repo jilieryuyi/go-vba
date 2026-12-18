@@ -1,0 +1,7 @@
+# Random multidimensional dynamic String arrays — 2026-12-18
+
+- Added a regression to the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file was introduced.
+- The case covers a 2-D dynamic String array with negative and non-zero lower bounds, empty and non-empty values, explicit per-dimension descriptor fields, row-major element order, and trailing Random-record padding.
+- The change is test-only. It does not broaden the codec's claimed support beyond the currently implemented ASCII String subset.
+- Validation is not claimed: the latest push workflow for the preceding HEAD (`9e838e7de2ede63f6193ba0a20ea3a0969c3d5f4`) failed before any job step ran. Both Linux and Windows jobs reported an empty runner name and no steps. The new commit must be validated on a functioning Go 1.23 runner.
+- Next protocol audit: verify the dynamic-array descriptor against MS-VBAL §5.4.5.11–§5.4.5.12 and Office reference behavior; then continue UDT array payloads, record-length overflow/padding, and Get/Put coercion/error precedence. Do not infer conformance from round-trip tests alone.
