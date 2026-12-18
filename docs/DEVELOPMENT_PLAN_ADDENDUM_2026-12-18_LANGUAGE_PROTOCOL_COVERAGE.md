@@ -671,3 +671,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Reuse the existing multidimensional Variant-array test in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
 - [ ] Focused and full Go test execution remains unverified pending a usable runner.
 - LP-03/LP-06: multidimensional Variant arrays now have both exact descriptor/order assertions and exhaustive stream-prefix rejection assertions.
+
+
+## 2026-12-18 implementation increment — multidimensional array cardinality limits
+
+- [x] Extend the existing shared array-bounds validation test with a two-dimensional case exactly at the supported 2^24-element ceiling (4096 × 4096).
+- [x] Add a neighboring over-limit multidimensional product (4097 × 4096) and a case where the first dimension alone exceeds the limit before later dimensions are processed.
+- [x] Keep cases in `internal/interpreter/vba_udt_layout_test.go`; no test-file proliferation.
+- [ ] Execute focused and full Go tests on a functioning runner; not verified in this environment.
+- LP-03/LP-06: multidimensional cardinality boundary coverage added; wire descriptor malformed-input matrix and specification rationale remain under review.
