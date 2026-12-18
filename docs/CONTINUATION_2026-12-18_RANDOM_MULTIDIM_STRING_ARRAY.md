@@ -271,3 +271,11 @@
 - [x] Independently mutate both bytes of the 16-bit reserved field and verify each non-zero reserved byte is rejected.
 - [x] Kept all cases in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file was added.
 - [ ] Runtime verification remains pending. Earlier Actions jobs failed without useful step logs; no test pass is claimed.
+
+
+## 2026-12-18 — exhaustive Decimal scale and sign metadata domains
+
+- [x] Extended the existing Decimal malformed-metadata test to exercise all 256 possible Scale byte values; only 0 through 28 are accepted.
+- [x] Exercised all 256 possible Sign byte values; only 0x00 and 0x80 are accepted.
+- [x] Kept exhaustive metadata-domain checks in the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Runtime/CI verification remains pending; no passing test result is claimed.
