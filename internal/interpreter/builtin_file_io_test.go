@@ -1118,3 +1118,40 @@ func TestInputFieldPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) 
 		})
 	}
 }
+
+
+type inputReadErrorWithDataStream struct {
+	VBAFileStream
+	reads int
+	err   error
+}
+
+func (s *inputReadErrorWithDataStream) Read(data []byte) (int, error) {
+	n, err := s.VBAFileStream.Read(data)
+	s.reads++
+	if s.reads == 3 && n > 0 {
+		return n, s.err
+	}
+	return n, err
+}
+
+func TestInputFieldPreservesReadErrorReturnedWithByte(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(38, "input-read-error.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[38]
+	if _, err := file.stream.Write([]byte("abc")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.stream.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	file.stream = &inputReadErrorWithDataStream{
+		VBAFileStream: file.stream,
+		err:           errInjectedSeekFailure,
+	}
+	if _, err := ctx.readInputFieldFileNumber(38, runtime.StringKind); !errors.Is(err, errInjectedSeekFailure) {
+		t.Fatalf("readInputFieldFileNumber error = %v, want provider read error", err)
+	}
+}
