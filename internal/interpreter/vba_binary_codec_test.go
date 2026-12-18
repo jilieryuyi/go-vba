@@ -48,6 +48,81 @@ func TestVBAFileScalarCodecRoundTripsFixedWidthTypes(t *testing.T) {
 	}
 }
 
+func TestVBAFileCurrencyCodecPreservesInt64Boundaries(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value int64
+	}{
+		{"minimum", math.MinInt64},
+		{"minimum plus one", math.MinInt64 + 1},
+		{"minus one", -1},
+		{"zero", 0},
+		{"maximum minus one", math.MaxInt64 - 1},
+		{"maximum", math.MaxInt64},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileValue(runtime.Currency(test.value))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := binary.LittleEndian.Uint64(encoded); got != uint64(test.value) {
+				t.Fatalf("encoded Currency bits = 0x%016x, want 0x%016x", got, uint64(test.value))
+			}
+			decoded, consumed, err := decodeVBAFileValue(runtime.CurrencyKind, encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != 8 {
+				t.Fatalf("consumed %d bytes, want 8", consumed)
+			}
+			got, err := decoded.Int64()
+			if err != nil || got != test.value {
+				t.Fatalf("decoded Currency = %d, err = %v; want %d", got, err, test.value)
+			}
+		})
+	}
+}
+
+func TestVBAFileDateCodecPreservesOADateRangeBoundaries(t *testing.T) {
+	dates := []struct {
+		name string
+		date time.Time
+	}{
+		{"minimum supported date", time.Date(100, time.January, 1, 0, 0, 0, 0, time.UTC)},
+		{"pre-epoch fractional date", time.Date(1899, time.December, 29, 12, 34, 56, 789000000, time.UTC)},
+		{"OLE epoch", time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)},
+		{"post-epoch fractional date", time.Date(1899, time.December, 30, 12, 34, 56, 789000000, time.UTC)},
+		{"maximum supported date", time.Date(9999, time.December, 31, 23, 59, 59, 999000000, time.UTC)},
+	}
+	for _, test := range dates {
+		t.Run(test.name, func(t *testing.T) {
+			value := runtime.Date(test.date)
+			serial, err := runtime.DateToOADate(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			encoded, err := encodeVBAFileValue(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := math.Float64frombits(binary.LittleEndian.Uint64(encoded)); got != serial {
+				t.Fatalf("encoded OLE Automation serial = %.12g, want %.12g", got, serial)
+			}
+			decoded, consumed, err := decodeVBAFileValue(runtime.DateKind, encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != 8 {
+				t.Fatalf("consumed %d bytes, want 8", consumed)
+			}
+			reencoded, err := encodeVBAFileValue(decoded)
+			if err != nil || !bytes.Equal(reencoded, encoded) {
+				t.Fatalf("Date round trip = %x, err = %v; want %x", reencoded, err, encoded)
+			}
+		})
+	}
+}
+
 func TestVBAFileFloatingPointCodecPreservesIEEE754SpecialValues(t *testing.T) {
 	tests := []struct {
 		name  string
