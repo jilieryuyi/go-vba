@@ -298,7 +298,7 @@ func TestVBAUDTLayoutFixedStringArrayRoundTrip(t *testing.T) {
 
 func TestVBAUDTLayoutFixedStringArrayRequiresElementWidthAndEncoding(t *testing.T) {
 	for _, tc := range []struct {
-		name string
+		name  string
 		field VBAUDTFieldLayout
 	}{
 		{"missing width", VBAUDTFieldLayout{Kind: runtime.ArrayKind, ElementKind: runtime.StringKind, Encoding: "ASCII", ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}},
@@ -843,11 +843,15 @@ func TestVBAUDTLayoutRejectsForeignNestedDeclarationIdentity(t *testing.T) {
 	decoded, err := parent.Decode(encoded)
 	if err != nil { t.Fatal(err) }
 	gotHome, err := decoded["Home"].UserDefinedTypeIdentity()
-	if err != nil || gotHome != child.TypeIdentity { t.Fatalf("decoded nested identity = %q, err=%v", gotHome, err) }
+	if err != nil || gotHome != child.TypeIdentity {
+		t.Fatalf("decoded nested identity = %q, err=%v", gotHome, err)
+	}
 	gotHomes, err := decoded["Homes"].ArrayAt([]int64{0})
 	if err != nil { t.Fatal(err) }
 	gotArrayIdentity, err := gotHomes.UserDefinedTypeIdentity()
-	if err != nil || gotArrayIdentity != child.TypeIdentity { t.Fatalf("decoded nested array identity = %q, err=%v", gotArrayIdentity, err) }
+	if err != nil || gotArrayIdentity != child.TypeIdentity {
+		t.Fatalf("decoded nested array identity = %q, err=%v", gotArrayIdentity, err)
+	}
 }
 
 
