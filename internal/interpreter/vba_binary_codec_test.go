@@ -57,6 +57,29 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	}
 }
 
+func TestVBAFileStringBinaryModeIsNotLimitedByRandomDescriptorWidth(t *testing.T) {
+	text := string(bytes.Repeat([]byte("x"), maxVBAFileStringLength+1))
+	encoded, err := encodeVBAFileString(runtime.String(text), false)
+	if err != nil {
+		t.Fatalf("Binary string encoding rejected %d bytes: %v", len(text), err)
+	}
+	if !bytes.Equal(encoded, []byte(text)) {
+		t.Fatalf("Binary encoding changed string bytes: got %d bytes, want %d", len(encoded), len(text))
+	}
+	decoded, err := decodeVBAFileString(runtime.String(text), encoded, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decoded.Text()
+	if err != nil || got != text {
+		t.Fatalf("Binary string round trip mismatch: got %d bytes, err %v; want %d", len(got), err, len(text))
+	}
+
+	if _, err := encodeVBAFileString(runtime.String(text), true); err == nil {
+		t.Fatal("expected Random string larger than the supported 16-bit descriptor range to be rejected")
+	}
+}
+
 func TestVBAFileBooleanDecoderAcceptsOnlyProtocolValues(t *testing.T) {
 	tests := []struct {
 		name    string
