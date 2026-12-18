@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -51,10 +52,15 @@ func TestParseStaticDeclaration(t *testing.T) {
 }
 
 func TestParseArrayBounds(t *testing.T) {
-	decl := parseDeclaration(t, "Dim matrix(0 To 3, 1 To 5) As Double").(*ast.VariableDeclaration)
+	src := "Dim matrix(0 To 3, 1 To 5) As Double"
+	decl := parseDeclaration(t, src).(*ast.VariableDeclaration)
 	dims := decl.Variables[0].Dimensions
 	if len(dims) != 2 || dims[0].Lower == nil || dims[1].Lower == nil {
 		t.Fatalf("unexpected dimensions: %#v", dims)
+	}
+	wantEnd := strings.Index(src, "matrix(0 To 3, 1 To 5) As Double") + len("matrix(0 To 3, 1 To 5) As Double")
+	if got := decl.Variables[0].GetSpan().End.Offset; got != wantEnd {
+		t.Errorf("array declarator span ends at byte %d, want %d (after its As Double type)", got, wantEnd)
 	}
 }
 
