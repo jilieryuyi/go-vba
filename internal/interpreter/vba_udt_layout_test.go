@@ -3611,6 +3611,7 @@ func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
 		{Name: "Fixed", Kind: runtime.StringKind, FixedStringSize: 5, Encoding: "ANSI"},
 		{Name: "Variable", Kind: runtime.StringKind},
 		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 4, Encoding: "ANSI"},
+		{Name: "FixedItems", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}, ElementKind: runtime.StringKind, ElementSize: 4, Encoding: "ANSI"},
 	})
 	if err != nil {
 		t.Fatalf("NewVBAUDTStreamLayout: %v", err)
@@ -3625,10 +3626,17 @@ func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
 	if err := items.SetArrayAt([]int64{0}, runtime.String("€")); err != nil {
 		t.Fatal(err)
 	}
+	fixedItems, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = fixedItems.SetArrayAt([]int64{1}, runtime.String("café"))
+	_ = fixedItems.SetArrayAt([]int64{2}, runtime.String("€"))
 	values := map[string]runtime.Variant{
 		"Fixed": runtime.String("€"),
 		"Variable": runtime.String("café"),
 		"Items": items,
+		"FixedItems": fixedItems,
 	}
 	encoded, err := layout.EncodeRandomWithCodec(values, codec)
 	if err != nil {
@@ -3655,6 +3663,16 @@ func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
 		}
 		if got, _ := value.Text(); got != item.want {
 			t.Errorf("Items(%d) = %q, want %q", item.index, got, item.want)
+		}
+	}
+	gotFixedItems := decoded["FixedItems"]
+	for _, item := range []struct{ index int64; want string }{{1, "café"}, {2, "€  "}} {
+		value, getErr := gotFixedItems.ArrayAt([]int64{item.index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if got, _ := value.Text(); got != item.want {
+			t.Errorf("FixedItems(%d) = %q, want %q", item.index, got, item.want)
 		}
 	}
 
