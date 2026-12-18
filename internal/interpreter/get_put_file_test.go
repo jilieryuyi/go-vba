@@ -318,8 +318,8 @@ func TestInputFileBooleanAndDateDeclaredTypeRules(t *testing.T) {
 func TestInputFileDateFieldBoundaries(t *testing.T) {
 	t.Run("Date field preserves following field", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
-		fs.files["input-date-following.txt"] = &memoryVBAStream{data: []byte("#2024-03-05#,17\\r\\n")}
-		executeFileSource(t, ctx, "Open \\"input-date-following.txt\\" For Input As #1")
+		fs.files["input-date-following.txt"] = &memoryVBAStream{data: []byte("#2024-03-05#,17\r\n")}
+		executeFileSource(t, ctx, "Open \"input-date-following.txt\" For Input As #1")
 
 		day, err := ctx.readInputFieldFileNumber(1, runtime.DateKind)
 		if err != nil {
@@ -344,7 +344,7 @@ func TestInputFileDateFieldBoundaries(t *testing.T) {
 	t.Run("unterminated Date field reports past end", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		fs.files["input-date-eof.txt"] = &memoryVBAStream{data: []byte("#2024-03-05")}
-		executeFileSource(t, ctx, "Open \\"input-date-eof.txt\\" For Input As #1")
+		executeFileSource(t, ctx, "Open \"input-date-eof.txt\" For Input As #1")
 
 		_, err := ctx.readInputFieldFileNumber(1, runtime.DateKind)
 		if !errors.Is(err, ErrInputPastEnd) {
