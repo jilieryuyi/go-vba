@@ -40,5 +40,5 @@ A task is complete only when implementation, same-module regression tests, norma
 
 ## Validation log
 
-- 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed.
+- 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
 - CI failures do not block implementation or plan progression. Re-run validation when a functioning runner is available and record each stage independently.
