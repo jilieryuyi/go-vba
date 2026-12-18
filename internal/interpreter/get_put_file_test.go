@@ -318,6 +318,25 @@ func TestInputFileUsesDeclaredTypeFieldBoundaries(t *testing.T) {
 			t.Fatalf("suffix = %q, want tail", got)
 		}
 	})
+	t.Run("quoted field with doubled quotes is fully consumed", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-quoted-escaped.txt"] = &memoryVBAStream{data: []byte("\"ignore \"\"quoted\"\" text\",7\\r\\n")}
+		executeFileSource(t, ctx, "Dim first As Integer\\nDim second As Integer\\nOpen \\"input-quoted-escaped.txt\\" For Input As #1\\nInput #1, first, second\\nClose #1")
+		first, err := ctx.Variables.Get("first")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := first.Int64(); got != 0 {
+			t.Fatalf("quoted field default = %d, want 0", got)
+		}
+		second, err := ctx.Variables.Get("second")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := second.Int64(); got != 7 {
+			t.Fatalf("second field after escaped quote = %d, want 7", got)
+		}
+	})
 	t.Run("quoted field assigns declared default", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		fs.files["input-quoted-default.txt"] = &memoryVBAStream{data: []byte("\"ignored\",7\r\n")}
