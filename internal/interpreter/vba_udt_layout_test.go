@@ -1606,3 +1606,37 @@ func TestVBAUDTStreamDynamicFixedStringArrayValidatesMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicFixedStringArrayRejectsTruncatedAndNonASCIIPayload(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("DynamicFixedTextErrors", []VBAUDTStreamField{
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 3, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One dimension, two elements, lower bound zero, followed by one complete
+	// element and an incomplete second element.
+	descriptor := []byte{1, 0, 2, 0, 0, 0, 0, 0, 0, 0}
+	truncated := append(append([]byte(nil), descriptor...), []byte("A  B")...)
+	if _, _, err := layout.DecodeRandom(truncated); err == nil || !strings.Contains(err.Error(), "short fixed String array element") {
+		t.Fatalf("truncated fixed String array error = %v, want element-width error", err)
+	}
+
+	nonASCII := append(append([]byte(nil), descriptor...), []byte("A  ")...)
+	nonASCII = append(nonASCII, 0x80, ' ', ' ')
+	if _, _, err := layout.DecodeRandom(nonASCII); err == nil || !strings.Contains(err.Error(), "non-ASCII byte") {
+		t.Fatalf("non-ASCII fixed String array error = %v, want encoding error", err)
+	}
+
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, runtime.String("é")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Items": array}); err == nil || !strings.Contains(err.Error(), "non-ASCII") {
+		t.Fatalf("encoding non-ASCII fixed String element error = %v, want encoding error", err)
+	}
+}
