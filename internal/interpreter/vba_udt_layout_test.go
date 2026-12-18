@@ -2532,8 +2532,15 @@ func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T)
 				{name: "Binary", decode: layout.DecodeBinary},
 			} {
 				t.Run(mode.name, func(t *testing.T) {
-					if _, _, err := mode.decode(test.data); err == nil {
+					values, consumed, err := mode.decode(test.data)
+					if err == nil {
 						t.Fatal("expected malformed dynamic nested UDT array to be rejected")
+					}
+					if consumed != 0 {
+						t.Fatalf("consumed %d bytes on malformed descriptor, want 0", consumed)
+					}
+					if values != nil {
+						t.Fatalf("returned partial fields on malformed descriptor: %#v", values)
 					}
 				})
 			}
