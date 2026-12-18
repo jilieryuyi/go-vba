@@ -602,3 +602,14 @@ A task is complete only when implementation, same-module regression tests, norma
 ### Normative review note — LongLong file representation
 
 The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Variant descriptor (`20 00`), while the published Binary File Data Formats value-width table enumerates Integer, Long, Single, Double, Currency, Date, String, Fixed-length String, Error, Boolean, and Decimal without a separate LongLong row. MS-VBAL §2.1 defines LongLong itself as a signed 64-bit two's-complement value and limits its declared-type availability to 64-bit VBA environments. The new test therefore records the repository's eight-byte LongLong codec behavior and bit-preservation boundary; it does NOT by itself establish that every host's Binary/Random LongLong persistence semantics are fully specified. Keep this discrepancy explicit in LP-01 until the specification's Put/Get semantics and target compatibility are resolved.
+
+
+## 2026-12-18 implementation increment — Variant LongLong descriptor/payload integration
+
+- [x] Exercise the declared-Variant `LongLong` path end-to-end, including the exact `20 00` descriptor and eight-byte little-endian payload.
+- [x] Cover signed 64-bit minimum/maximum, adjacent endpoints, -1, 0, and 1.
+- [x] Verify subtype, signed value, and exact complete-record consumption after decoding.
+- [x] Keep this integration regression in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
+- [ ] Execute focused and full Go tests on a functioning Go 1.23 runner; execution remains unverified.
+- Normative basis: MS-VBAL §5.4.5.11 explicitly lists LongLong Variant descriptor bytes `20 00`; the published Binary File Data Formats width table does not separately enumerate LongLong. This test verifies the repository's current eight-byte payload mapping, while compatibility with target VBA hosts remains tracked as an open specification/implementation question rather than silently treated as settled.
+- LP-01/LP-03/LP-06: closes the missing end-to-end Variant LongLong boundary regression; scalar LongLong coverage remains separately maintained in `vba_binary_codec_test.go`.
