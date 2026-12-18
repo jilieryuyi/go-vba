@@ -298,6 +298,47 @@ func TestInputFileBooleanAndDateDeclaredTypeRules(t *testing.T) {
 	})
 }
 
+func TestInputFileUsesDeclaredTypeFieldBoundaries(t *testing.T) {
+	t.Run("numeric scanner stops before nonnumeric character", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-number-boundary.txt"] = &memoryVBAStream{data: []byte("123tail,456\r\n")}
+		executeFileSource(t, ctx, "Dim amount As Long\nDim suffix As String\nOpen \"input-number-boundary.txt\" For Input As #1\nInput #1, amount, suffix\nClose #1")
+		amount, err := ctx.Variables.Get("amount")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := amount.Int64(); got != 123 {
+			t.Fatalf("amount = %d, want 123", got)
+		}
+		suffix, err := ctx.Variables.Get("suffix")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := suffix.Text(); got != "tail" {
+			t.Fatalf("suffix = %q, want tail", got)
+		}
+	})
+	t.Run("quoted field assigns declared default", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-quoted-default.txt"] = &memoryVBAStream{data: []byte("\"ignored\",7\r\n")}
+		executeFileSource(t, ctx, "Dim first As Integer\nDim second As Integer\nOpen \"input-quoted-default.txt\" For Input As #1\nInput #1, first, second\nClose #1")
+		first, err := ctx.Variables.Get("first")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := first.Int64(); got != 0 {
+			t.Fatalf("quoted field default = %d, want 0", got)
+		}
+		second, err := ctx.Variables.Get("second")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := second.Int64(); got != 7 {
+			t.Fatalf("second field = %d, want 7", got)
+		}
+	})
+}
+
 func TestInputFileReadsFieldsAcrossPhysicalRecords(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["input-fields.txt"] = &memoryVBAStream{data: []byte("\"alpha,beta\", 42,\r\n#TRUE#,,\"tail\"\r\n")}
