@@ -112,3 +112,10 @@
 - Covers a runtime fault in the pre-test `Do While` condition; `Resume Next` skips the failed condition, bypasses the loop body, and continues after the loop.
 - Asserts that the body is never entered, the handler runs once, and recovery/loop/execution-frame state is fully cleared.
 - No new test file was created. The CI workflow defines Linux and Windows test jobs, but recent run metadata exposes no step details or log URLs; validation remains unconfirmed until a successful run or retrievable diagnostics are available.
+
+## Do Until Resume retry inside For Each
+
+- Added `TestOnErrorResumeRetriesDoUntilPreConditionInsideForEach` to the existing `internal/interpreter/on_error_test.go`.
+- Completes the precondition retry symmetry for `Do Until` nested in a `For Each`, complementing the existing `Do While` retry case.
+- The test repairs the divisor in the handler, executes `Resume`, verifies the original enumerator is acquired only once, and checks that loop/retry/continuation and procedure-frame state is released.
+- No additional test file was created. The latest GitHub Actions runs still fail at job level without retrievable job logs; this change is awaiting executable CI confirmation.
