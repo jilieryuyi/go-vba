@@ -4629,6 +4629,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		}
 	}
 	var data []byte
+	var value runtime.Variant
 	if file.mode == VBAFileRandom {
 		record := int64(0)
 		if statement.RecordNumber != nil {
@@ -4665,6 +4666,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			if len(header) != 2 {
 				return fmt.Errorf("Get: short Variant array element %d descriptor", index)
 			}
+			// The explicit position applies only to the first element; later
+			// reads continue from the stream's current sequential position.
+			position = nil
 			descriptor := binary.LittleEndian.Uint16(header)
 			kind, exists := vbaVariantDescriptorKinds[descriptor]
 			if !exists {
@@ -4769,7 +4773,6 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if file.mode == VBAFileRandom && size > 0 && len(data) >= size {
 		data = data[:size]
 	}
-	var value runtime.Variant
 	if variantTarget {
 		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
 	} else if udtLayout != nil {
