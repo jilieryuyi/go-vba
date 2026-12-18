@@ -120,8 +120,8 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - 已提供宿主注入式文件流能力，不直接访问操作系统路径。
 - 已注册 `FreeFile`、`EOF`、`LOF`、`Loc`、`Seek` 查询函数；其行为依赖宿主 FileSystemIO Provider。
 - `Loc` 当前返回零基字节偏移，不等同于完整 VBA Random/Sequential 记录位置语义。
-- `Seek(fileNumber)` 当前仅提供函数形式的当前位置查询；设置位置的 `Seek #` 语句尚未解析执行。
-- `Open`、`Close`、`Print #`、`Write #`、`Input #`、`Line Input #` 已接入初始语法执行子集；`Get #`、`Put #`、`Seek #` 尚未接入语言执行链。底层 Binary/Random 字节 API 不等于 VBA 语句兼容。
+- `Seek(fileNumber)` 函数提供当前位置查询；`Seek #fileNumber, position` 语句提供文件位置设置，具体位置语义取决于文件模式。
+- `Open`、`Close`、`Reset`、`Print #`、`Write #`、`Input #`、`Line Input #`、`Get`、`Put`、`Seek`、`Lock`、`Unlock` 已接入 AST、Parser 与解释器执行链。文件号按语法规则支持带 `#` 与不带 `#` 的形式；Print/Write/Input/Line Input 仍要求标记形式。
 
 
 ## 8. 文件号标记词法增量
@@ -135,14 +135,15 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 
 当前 AST、Parser 和 Executor 已接入以下语法子集：
 
-- `Open path For Input|Output|Append|Binary|Random As #fileNumber`
-- 可选 `Access Read`、`Access Write`、`Access Read Write`
-- `Close` 关闭当前 EvaluationContext 中全部已打开文件
-- `Close #n[, #m ...]` 关闭指定文件号
+- `Open path [For mode] [Access access] [Shared|Lock Read|Lock Write|Lock Read Write] As [#] fileNumber [Len = recLength]`
+- `Close` 关闭当前 EvaluationContext 中全部已打开文件；`Close [#] n[, [#] m ...]` 关闭指定文件号。
+- `Reset` 关闭当前 EvaluationContext 中全部已打开文件。
+- `Get`、`Put`、`Seek`、`Lock`、`Unlock` 支持规范定义的文件号和可选记录/位置子句。
+- `Print #`、`Write #`、`Input #`、`Line Input #` 使用标记文件号语法。
 
-执行器通过宿主提供的 FileSystemIO capability 打开流，不直接访问操作系统路径。路径表达式通过当前 String 转换子集处理；文件号表达式通过 Long 转换并限制在当前实现的 1..511 范围。
+执行器通过宿主提供的 FileSystemIO capability 打开流，不直接访问操作系统路径。路径表达式通过当前 String 转换子集处理；文件号表达式通过 Long 转换并限制在当前实现的 1..511 范围。Reset 复用 CloseAllFiles，关闭失败时保留失败的文件关联以供重试。
 
-尚未实现 Open 的 Lock/Len 子句、Random 文件记录长度语义、锁定共享语义，以及 Print # 的完整打印区语义、Get、Put 语句。Write # / Input # 目前仅覆盖单行结构化字段往返子集。Output/Append 截断、创建和实际访问控制依赖 Provider 实现，不能据此推断所有文件系统行为与 Microsoft VBA 一致。
+仍需继续验证 Open 模式与 Access 的全部静态约束、文件号范围边界、Print # 的完整打印区语义，以及 Write # / Input # 的完整跨行、区域设置和类型序列化行为。Output/Append 截断、创建和实际访问控制依赖 Provider 实现，不能据此推断所有文件系统行为与 Microsoft VBA 一致。
 
 
 ## 10. Print # 与 Line Input # 初始子集
@@ -163,9 +164,9 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 
 ### Binary / Random 文件访问原语（2026-12-01）
 
-当前 EvaluationContext 已提供 Binary 模式的原始字节读写 API，以及 Random 模式的固定长度记录读写/定位 API。Binary 显式位置使用 1-based 字节偏移；Random 记录号使用 1-based 编号，记录长度由显式 API 配置。读写操作检查模式与访问权限，Random Put 要求数据缓冲区长度严格等于记录长度。
+当前 EvaluationContext 已提供 Binary 模式的原始字节读写 API，以及 Random 模式的固定长度记录读写/定位 API。Binary 显式位置使用 1-based 字节偏移；Random 记录号使用 1-based 编号。Open 的 Len 子句已接入：Random 模式配置固定记录长度，顺序模式向支持缓冲区能力的 Provider 传递长度。Get/Put/Seek 语句已接入执行链，并通过显式类型布局与 codec 处理当前支持的值子集。
 
-该实现只建立底层字节访问边界，不代表 VBA `Get #` / `Put #` / `Seek #` 语句已经接入。尚未实现 `Open ... Len =` 语法接线、VBA 类型布局编码、UDT 对齐/填充、Variant/String 特殊序列化、Random 模式 Loc/EOF 完整语义及 Office 参考环境差分测试。不得直接使用 Go struct 内存布局作为 VBA 文件格式。
+仍未完整实现 VBA 全部类型的文件布局编码、UDT 平台对齐/填充、Variant/String 特殊序列化、Random 模式 Loc/EOF 全部语义及 Office 参考环境差分测试。不得直接使用 Go struct 内存布局作为 VBA 文件格式。
 
 
 
