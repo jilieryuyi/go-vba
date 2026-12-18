@@ -23174,3 +23174,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Push Actions run #24762 (`50288747394`) reported both Go 1.23 jobs failed before steps were created (`steps: null`, no log URLs).
 - No source test execution or pass is inferred. The regression remains execution-unverified; continue development under the non-blocking CI policy.
+
+
+## 2026-12-18 — Exhaustive Windows-1250 codec byte domain
+
+- Added `TestVBAWindows1250FileTextCodecExhaustsByteDomain` to the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file.
+- Exhausts all 256 byte values, checks exact round trips for every defined value, rejects every undefined byte, and rejects unmappable Unicode and malformed UTF-8.
+- Commits: `03dba8b4755d222eca981292af3e9fb16c457ba7`, `b148ac03afa56972aff04f904906e38161003605`.
+- Validation: not executed locally; no test pass is claimed. Continue development despite CI runner startup failures.
