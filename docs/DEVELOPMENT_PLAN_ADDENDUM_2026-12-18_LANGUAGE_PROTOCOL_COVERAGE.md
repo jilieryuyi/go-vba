@@ -1363,3 +1363,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused Variant codec tests and full Go suite on a functioning Go runner; source is committed but execution remains unverified.
 - LP-03/LP-06: closes the Binary successful-round-trip matrix for all scalar descriptors already supported by the codec. It does not claim full array/UDT/type-coercion or normative protocol coverage.
 - Test commit: `9f17414eea44c60ef101626f62ca334f80645a05`.
+
+## 2026-12-18 implementation increment — Random scalar Variant descriptor round-trip matrix
+
+- [x] Add a consolidated Random-mode scalar Variant round-trip matrix to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- [x] Cover all 13 currently supported scalar subtypes and assert each exact 16-bit descriptor.
+- [x] Verify decoded subtype/value, exact consumed bytes (including Random String's 16-bit byte-length prefix), and preservation of following-record sentinel bytes.
+- [x] Keep the tests beside Binary Variant descriptor cases; no new test file.
+- [ ] Execute focused codec tests and full Go 1.23 suite on a functioning runner; source committed, execution not verified.
+- LP-03/LP-06: closes successful scalar descriptor round-trip coverage in both Binary and Random modes. Does not establish all array/UDT combinations, malformed payload coverage, or 100% protocol conformance.
+- Test commit: `f5bf4f1a9fff5d22712e07640aa4609f2d8872d6`.
