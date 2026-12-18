@@ -721,6 +721,11 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed array requires ArrayKind, bounds, and a supported non-Variant element kind", name, field.Name)
 			}
+			checkedBounds, boundsErr := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
+			if boundsErr != nil {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, boundsErr)
+			}
+			field.ArrayBounds = checkedBounds
 			if field.ElementKind == runtime.UserDefinedKind {
 				if field.ElementSize != 0 || field.ElementNested == nil {
 					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: UDT array elements require ElementNested and no ElementSize", name, field.Name)
@@ -933,6 +938,9 @@ func validateVBAUDTStreamArrayBounds(bounds []runtime.ArrayBound) ([]runtime.Arr
 	copyBounds := append([]runtime.ArrayBound(nil), bounds...)
 	count := 1
 	for i, bound := range copyBounds {
+		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 || bound.Upper < math.MinInt32 || bound.Upper > math.MaxInt32 {
+			return nil, fmt.Errorf("array bounds at dimension %d do not fit VBA Long", i+1)
+		}
 		if bound.Upper < bound.Lower { return nil, fmt.Errorf("invalid array bounds at dimension %d", i+1) }
 		span := uint64(bound.Upper)-uint64(bound.Lower)
 		if span >= uint64(1<<24)/uint64(count) { return nil, fmt.Errorf("array element count exceeds supported limit") }
