@@ -382,3 +382,62 @@ func TestVBAFileVariantDecoderRecognizesOnlyDeclaredDescriptors(t *testing.T) {
 		}
 	}
 }
+
+
+// TestVBAFileVariantBooleanPayloadAcceptsOnlyCanonicalOLEValues exhausts
+// the complete 16-bit Boolean payload domain. OLE Automation Boolean uses
+// 0x0000 for False and 0xffff for True; other bit patterns are malformed.
+func TestVBAFileVariantBooleanPayloadAcceptsOnlyCanonicalOLEValues(t *testing.T) {
+	for raw := uint32(0); raw <= 0xffff; raw++ {
+		data := []byte{0x11, 0x00, byte(raw), byte(raw >> 8)}
+		value, consumed, err := decodeVBAFileVariant(runtime.Empty(), data, false)
+		wantValid := raw == 0 || raw == 0xffff
+		if wantValid {
+			if err != nil {
+				t.Errorf("Boolean payload 0x%04x rejected: %v", raw, err)
+				continue
+			}
+			got, valueErr := value.Bool()
+			if valueErr != nil || got != (raw == 0xffff) || consumed != len(data) {
+				t.Errorf("Boolean payload 0x%04x decoded as %v, consumed %d, err %v", raw, got, consumed, valueErr)
+			}
+			continue
+		}
+		if err == nil {
+			t.Errorf("noncanonical Boolean payload 0x%04x accepted as %v", raw, value)
+		}
+	}
+}
+
+// TestVBAFileVariantFixedWidthPayloadTruncation checks every short prefix for
+// each fixed-width scalar subtype, including the 16-byte Decimal representation.
+func TestVBAFileVariantFixedWidthPayloadTruncation(t *testing.T) {
+	tests := []struct {
+		name string
+		desc uint16
+		size int
+	}{
+		{"Integer", 0x0002, 2},
+		{"Long", 0x0003, 4},
+		{"Single", 0x0004, 4},
+		{"Double", 0x0005, 8},
+		{"Currency", 0x0006, 8},
+		{"Date", 0x0007, 8},
+		{"Error", 0x0010, 4},
+		{"Boolean", 0x0011, 2},
+		{"Decimal", 0x0014, 16},
+		{"LongLong", 0x0020, 8},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for payloadLength := 0; payloadLength < test.size; payloadLength++ {
+				data := make([]byte, 2+payloadLength)
+				binary.LittleEndian.PutUint16(data[:2], test.desc)
+				_, consumed, err := decodeVBAFileVariant(runtime.Empty(), data, false)
+				if err == nil {
+					t.Errorf("payload length %d accepted (consumed %d), want truncation error", payloadLength, consumed)
+				}
+			}
+		})
+	}
+}
