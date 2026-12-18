@@ -1385,3 +1385,18 @@ func TestVBAUDTStreamBinaryRejectsTruncatedMemberDescriptors(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAUDTStreamRandomRejectsStringBeyondImplementationLimit(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("OversizedString", []VBAUDTStreamField{
+		{Name: "Text", Kind: runtime.StringKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 0xFFF7 is one above the supported 65,526-byte String limit.
+	data := []byte{0xf7, 0xff}
+	if _, _, err := layout.DecodeRandom(data); err == nil || !strings.Contains(err.Error(), "exceeds supported maximum") {
+		t.Fatalf("DecodeRandom error = %v, want String implementation-limit error", err)
+	}
+}
