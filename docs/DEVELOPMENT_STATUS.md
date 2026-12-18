@@ -23168,3 +23168,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestVBAFileVariantDescriptorRecognizesOnlyDefined16BitValues` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
 - Exhaustively checks all 65,536 descriptor values, distinguishing defined MS-VBAL descriptor IDs from unknown/reserved values and malformed high-byte combinations.
 - No new test file was created. Test execution remains unverified pending a functioning Actions runner; no pass is claimed.
+
+
+## Validation — exhaustive Variant descriptor domain
+
+- Push Actions run #24762 (`50288747394`) reported both Go 1.23 jobs failed before steps were created (`steps: null`, no log URLs).
+- No source test execution or pass is inferred. The regression remains execution-unverified; continue development under the non-blocking CI policy.
