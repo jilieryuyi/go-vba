@@ -446,6 +446,53 @@ func (c *EvaluationContext) AdvancePrintZoneFileNumber(number int) error {
 	return c.WriteLineFileNumber(number, strings.Repeat(" ", spaces), false)
 }
 
+// WritePrintSpacesFileNumber emits spacing requested by Spc(n). Width #
+// wrapping is deliberately delegated to WriteLineFileNumber so spaces obey
+// the same sequential-output line boundary as ordinary Print # characters.
+func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) error {
+	if count < 0 {
+		return runtime.ErrInvalidProcedureCall
+	}
+	if count > int64(int(^uint(0)>>1)) {
+		return runtime.ErrOverflow
+	}
+	return c.WriteLineFileNumber(number, strings.Repeat(" ", int(count)), false)
+}
+
+// PositionPrintFileNumber implements Tab(n). Columns are one-based; a target
+// behind the current insertion point starts a new output line. Width #
+// constrains the target column using VBA's modulo rule.
+func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) error {
+	file := c.openFile(number, "Print")
+	if file == nil {
+		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
+	}
+	if column < 1 {
+		column = 1
+	}
+	if file.lineWidth > 0 {
+		width := int64(file.lineWidth)
+		column %= width
+		if column == 0 {
+			column = width
+		}
+	}
+	target := int(column - 1)
+	if target < file.lineColumn {
+		if err := c.WriteLineFileNumber(number, "", true); err != nil {
+			return err
+		}
+		file = c.openFile(number, "Print")
+		if file == nil {
+			return ErrBadFileNumber
+		}
+	}
+	if target > file.lineColumn {
+		return c.WritePrintSpacesFileNumber(number, int64(target-file.lineColumn))
+	}
+	return nil
+}
+
 // ReadFileNumber reads raw bytes, the primitive used by Input # and Get.
 func (c *EvaluationContext) ReadFileNumber(number int, data []byte) (int, error) {
 	file := c.openFile(number, "Read")
