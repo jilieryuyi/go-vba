@@ -1556,3 +1556,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] No new test file and no production code changes.
 - [ ] Execute focused and full Go tests; CI execution results are pending.
 - LP-03/LP-06: expands primitive UDT member malformed-payload coverage. Remaining scalar kinds (including numeric edge validation), enums, variable Strings, arrays, nested combinations, full file-pointer semantics, MS-VBAL traceability, and 100% protocol coverage remain open.
+
+
+## Validation log — malformed primitive UDT member matrix
+
+- Test commit: `763d5543419cb12ed08084ae7cf1cb9d96f6309f`; plan commit: `07392aad590c922ecc7d359caea5086256b7ac4f`.
+- Push Actions run #24825 (`50293173853`): Go workflow was queued at inspection. No test execution output is available yet; the test is committed but not verified as passing.
+- Continue development regardless of CI state; rerun the focused UDT layout test and full Go suite when an executable runner is available.
