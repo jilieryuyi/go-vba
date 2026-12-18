@@ -1849,3 +1849,40 @@ func TestWriteInputFieldRoundTripSpecialAndNumericValues(t *testing.T) {
 		})
 	}
 }
+
+
+
+func TestWriteInputDateFieldRoundTrip(t *testing.T) {
+	values := []struct {
+		name string
+		time time.Time
+	}{
+		{name: "date only", time: time.Date(2024, 3, 5, 0, 0, 0, 0, time.UTC)},
+		{name: "time only", time: time.Date(1899, 12, 30, 9, 8, 7, 0, time.UTC)},
+		{name: "date and time", time: time.Date(2024, 3, 5, 9, 8, 7, 0, time.UTC)},
+		{name: "OLE zero date", time: time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, tt := range values {
+		t.Run(tt.name, func(t *testing.T) {
+			original := runtime.Date(tt.time)
+			encoded, err := encodeWriteField(original)
+			if err != nil {
+				t.Fatalf("encode Date: %v", err)
+			}
+			decoded, err := decodeWriteRecord(encoded)
+			if err != nil {
+				t.Fatalf("decode Date field %q: %v", encoded, err)
+			}
+			if len(decoded) != 1 || decoded[0].Kind() != runtime.DateKind {
+				t.Fatalf("decoded %q = %#v, want one Date value", encoded, decoded)
+			}
+			got, err := decoded[0].Time()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Equal(tt.time) {
+				t.Fatalf("round-trip Date = %s, want %s", got.Format(time.RFC3339), tt.time.Format(time.RFC3339))
+			}
+		})
+	}
+}
