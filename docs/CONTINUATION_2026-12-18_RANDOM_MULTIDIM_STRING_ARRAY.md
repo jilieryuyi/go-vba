@@ -429,3 +429,8 @@
 - [x] Each element's Variant descriptor selects its payload decoder. Binary String elements use the corresponding destination String length because the stream carries no String length prefix.
 - [x] Added end-to-end heterogeneous Long/String/Boolean Put/Get coverage with a negative lower bound in the existing `internal/interpreter/get_put_file_test.go`.
 - [ ] GitHub Actions validation pending. Binary String reads into Empty/non-String destination slots are rejected because no length can be inferred from the Binary stream.
+
+### Binary dynamic Variant array Get validation
+
+- [x] Added negative cases for unknown element descriptors, Binary String elements without a pre-sized destination, and truncated numeric payloads.
+- [ ] Confirm these cases on a functioning CI runner; the previous workflow run failed without downloadable job logs.
