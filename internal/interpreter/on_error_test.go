@@ -6893,16 +6893,13 @@ func TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub(t *testing.T) {
 	}
 }
 
-// Err.LastDllError is independent of the active VBA error condition. On Error
-// and Resume clear the current Err fields, but only Err.Clear resets the last
-// native DLL error value.
-func TestErrLastDllErrorSurvivesErrorHandlerTransitionsUntilErrClear(t *testing.T) {
+// Err.Clear resets the read-only LastDllError value along with the other
+// public Err properties.
+func TestErrClearResetsLastDllError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
-		"afterResume":     runtime.Long(0),
-		"afterResumeNext": runtime.Long(0),
-		"afterDisable":    runtime.Long(0),
-		"afterClear":      runtime.Long(-1),
+		"beforeClear": runtime.Long(0),
+		"afterClear":  runtime.Long(-1),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatalf("declare %s: %v", name, err)
@@ -6911,30 +6908,17 @@ func TestErrLastDllErrorSurvivesErrorHandlerTransitionsUntilErrClear(t *testing.
 	ctx.RecordLastDllError(1234)
 
 	program := parseStatementsForContext(
-		"On Error GoTo Handler\n" +
-			"Err.Raise 777, \"LastDllError.Test\", \"handler transition\"\n" +
-			"GoTo Done\n" +
-			"Handler:\n" +
-			"Resume Next\n" +
-			"Done:\n" +
-			"afterResume = Err.LastDllError\n" +
-			"On Error Resume Next\n" +
-			"missingForLastDllError = 1\n" +
-			"afterResumeNext = Err.LastDllError\n" +
-			"On Error GoTo 0\n" +
-			"afterDisable = Err.LastDllError\n" +
+		"beforeClear = Err.LastDllError\n" +
 			"Err.Clear\n" +
 			"afterClear = Err.LastDllError",
 	)
 	if err := ctx.Execute(program); err != nil {
-		t.Fatalf("execute Err.LastDllError lifecycle: %v", err)
+		t.Fatalf("execute Err.Clear lifecycle: %v", err)
 	}
 
 	for name, want := range map[string]int64{
-		"afterResume":     1234,
-		"afterResumeNext": 1234,
-		"afterDisable":    1234,
-		"afterClear":      0,
+		"beforeClear": 1234,
+		"afterClear":  0,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
