@@ -2893,7 +2893,6 @@ func TestRandomPutPartialWriteDoesNotAdvanceToNextRecord(t *testing.T) {
 	}
 }
 
-
 type prefixThenErrorReadVBAStream struct {
 	VBAFileStream
 	limit int
