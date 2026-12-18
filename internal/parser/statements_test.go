@@ -274,6 +274,35 @@ func TestParseResumeModes(t *testing.T) {
 	}
 }
 
+func TestParseResetFileStatement(t *testing.T) {
+	statements := parseStatements(t, "Reset")
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want 1", len(statements))
+	}
+	statement, ok := statements[0].(*ast.ResetFileStatement)
+	if !ok {
+		t.Fatalf("statement = %T, want ResetFileStatement", statements[0])
+	}
+	if !statement.GetSpan().IsValid() {
+		t.Fatalf("Reset statement has invalid span: %#v", statement.GetSpan())
+	}
+}
+
+func TestResetFileStatementRejectsOperands(t *testing.T) {
+	for _, source := range []string{"Reset 1", "Reset #1", "Reset, 2"} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("accepted invalid Reset: statements=%#v diagnostics=%+v", statements, diagnostics)
+			}
+		})
+	}
+}
+
 func TestParseOpenCloseFileStatements(t *testing.T) {
 	statements := parseStatements(t, "Open \"input.txt\" For Input As #1\nOpen path For Binary Access Read Write As #FreeFile(0)\nClose #1, #2\nClose")
 	if len(statements) != 4 {
