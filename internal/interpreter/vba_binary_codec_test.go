@@ -1409,3 +1409,54 @@ func TestVBAFileStringCodecPreservesEmbeddedNULWithoutTerminator(t *testing.T) {
 		})
 	}
 }
+
+func TestBinaryFileStringArrayPreservesEmbeddedNULAndZeroLengthElements(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	source, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"A\\x00B", "", "Z"} {
+		if err := source.SetElement(i, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileArray(source)
+	if err != nil {
+		t.Fatalf("encode Binary String array: %v", err)
+	}
+	if want := []byte{'A', 0, 'B', 'Z'}; !bytes.Equal(encoded, want) {
+		t.Fatalf("encoded bytes = % x, want % x", encoded, want)
+	}
+
+	destination, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"   ", "", " "} {
+		if err := destination.SetElement(i, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decoded, err := decodeVBAFileArray(destination, encoded)
+	if err != nil {
+		t.Fatalf("decode Binary String array: %v", err)
+	}
+	values, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"A\\x00B", "", "Z"} {
+		got, textErr := values[i].Text()
+		if textErr != nil || got != want {
+			t.Errorf("element %d = %q, err = %v; want %q", i, got, textErr, want)
+		}
+	}
+	gotBounds, err := decoded.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+	}
+}
