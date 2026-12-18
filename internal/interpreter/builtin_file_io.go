@@ -100,6 +100,7 @@ type vbaOpenFile struct {
 	lineWidth int
 	lineColumn int
 	inputPendingEmpty bool
+	inputPendingReadErr error
 	stream    VBAFileStream
 	locked    map[vbaFileRange]struct{}
 }
