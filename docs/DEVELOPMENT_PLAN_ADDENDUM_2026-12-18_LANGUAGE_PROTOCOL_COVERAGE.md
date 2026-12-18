@@ -652,3 +652,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in `internal/interpreter/vba_udt_layout_test.go` beside dynamic Variant array descriptor and round-trip tests.
 - [ ] Execute focused UDT tests and the full Go suite on a functioning Go 1.23 runner; execution remains unverified.
 - LP-03/LP-05/LP-06: closes the exhaustive dynamic Variant-array stream truncation gap for the supported scalar subtype matrix; multidimensional dynamic Variant arrays and host compatibility remain subject to separate protocol/spec review.
+
+
+## 2026-12-18 implementation increment — multidimensional dynamic Variant arrays
+
+- [x] Add a 2-D dynamic Variant array case with asymmetric dimension sizes and non-zero/negative lower bounds.
+- [x] Pin the rank and per-dimension (count, lower-bound) descriptor bytes, then verify row-major element order across mixed Variant subtypes.
+- [x] Verify Random/Binary stream parity, decoded bounds, following-member boundary, and trailing sentinel preservation.
+- [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
+- [ ] Execute focused and full Go tests on a functioning Go runner; not yet verified.
+- LP-03/LP-06: multidimensional dynamic Variant-array ordering now has an explicit wire-level regression; full host/spec compatibility review remains open.
