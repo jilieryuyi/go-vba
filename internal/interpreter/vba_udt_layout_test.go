@@ -4651,7 +4651,7 @@ func TestVBAUDTStreamVariantArraysEncodeEnumValuesAsLongSubtypes(t *testing.T) {
 					encoded, encodeErr := mode.encode(input)
 					if encodeErr != nil { t.Fatalf("encode: %v", encodeErr) }
 					descriptorOffset := 0
-					if tc.field.DynamicArray { descriptorOffset = 10 }
+					if tc.field.DynamicArray { descriptorOffset = 2 + 8*len(tc.bounds) }
 					if len(encoded) < descriptorOffset+2 || binary.LittleEndian.Uint16(encoded[descriptorOffset:descriptorOffset+2]) != 0x0003 {
 						t.Fatalf("first Variant subtype descriptor = %x, want Long descriptor 0300 (payload %x)", encoded[descriptorOffset:descriptorOffset+2], encoded)
 					}
