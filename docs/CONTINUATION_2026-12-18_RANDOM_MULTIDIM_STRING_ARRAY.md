@@ -94,3 +94,13 @@
 - [x] Added TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers and TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers in vba_udt_layout_test.go.
 - [ ] Not yet implemented: Binary mode, extended-length strings, and complete protocol conformance.
 - Commit: b4fe25b06c4f93fc898d84802568024215a271f9.
+
+
+## 2026-12-18 — Binary-mode UDT member grammar
+
+- [x] Added EncodeBinary / DecodeBinary to the declaration-order UDT stream codec.
+- [x] MS-VBAL §5.4.5.11 defines Binary mode as inheriting Random member rules for UDTs; its exceptions for unprefixed variable Strings and descriptor-free arrays apply to top-level values, not members of a UDT.
+- [x] Binary UDT member bytes therefore retain variable-String length prefixes, dynamic-array descriptors, and declaration-order contiguous member encoding; decoder reports exact consumed bytes and leaves following Binary data untouched.
+- [x] Added Binary-vs-Random wire-equivalence and truncated-member descriptor tests to the existing vba_udt_layout_test.go.
+- [ ] Remaining protocol gaps include extended-length String support, full ANSI/code-page behavior, and broader Put/Get type and error-precedence conformance.
+- Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
