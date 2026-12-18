@@ -5715,3 +5715,72 @@ func TestOnErrorResumeRetriesFaultingStatementInsideNestedIf(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Plain Resume must re-enter a With body with the original receiver restored.
+// The failing member assignment is retried after the handler repairs its input;
+// the remainder of the body must then run exactly once.
+func TestOnErrorResumeRetriesFaultingStatementInsideWith(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{
+		"count": runtime.Long(0),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"receiver":    runtime.ObjectValue(object),
+		"divisor":     runtime.Long(0),
+		"afterBlock":  runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"handlerError": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"With receiver\n" +
+			"  .Count = 10 / divisor\n" +
+			"  afterBlock = afterBlock + 1\n" +
+			"End With\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"handlerError = Err.Number\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the failed With member assignment: %v", err)
+	}
+	count, err := object.ReadMember("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := count.Int64(); valueErr != nil || got != 5 {
+		t.Errorf("receiver.Count = %v (%v); want 5", count, valueErr)
+	}
+	for name, want := range map[string]int64{
+		"divisor": 2, "afterBlock": 1, "handlerRuns": 1, "handlerError": 11,
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With receiver leaked: stack=%d cellStack=%d",
+			len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.retryContinuation) != 0 ||
+		len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume left recovery state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
