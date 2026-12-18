@@ -2899,3 +2899,79 @@ func TestRandomVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
 	}
 }
+
+// TestBinaryVariantArrayAllScalarSubtypesRoundTrip exercises the complete
+// scalar Variant descriptor set in Binary mode. The String destination is
+// pre-sized because Binary Variant String payloads carry no length prefix.
+func TestBinaryVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
+	values := []runtime.Variant{
+		runtime.Empty(),
+		runtime.Null(),
+		runtime.Integer(-123),
+		runtime.Long(456789),
+		runtime.Single(1.25),
+		runtime.Double(-2.5),
+		runtime.Currency(-123456),
+		runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)),
+		runtime.String("mixed"),
+		runtime.ErrorValue(13),
+		runtime.Boolean(true),
+		mustVBAFileTestDecimal(t, "123.45"),
+		runtime.LongLong(1<<40 + 7),
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -6, Upper: 6}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range values {
+		if err := array.SetArrayAt([]int64{int64(i - 6)}, value); err != nil {
+			t.Fatalf("set element %d: %v", i, err)
+		}
+	}
+
+	encoded, err := encodeVBAFileVariantArrayElements(array, false)
+	if err != nil {
+		t.Fatalf("encode Binary Variant array: %v", err)
+	}
+	var wantWire []byte
+	for i, value := range values {
+		part, encodeErr := encodeVBAFileVariant(value, false)
+		if encodeErr != nil {
+			t.Fatalf("encode element %d: %v", i, encodeErr)
+		}
+		wantWire = append(wantWire, part...)
+	}
+	if !bytes.Equal(encoded, wantWire) {
+		t.Fatalf("Binary Variant array wire = %x, want concatenated per-element records %x", encoded, wantWire)
+	}
+	for cut := 0; cut < len(encoded); cut++ {
+		if _, decodeErr := decodeVBAFileVariantArrayInto(array, encoded[:cut], false); decodeErr == nil {
+			t.Errorf("truncated Binary Variant array prefix %d/%d was accepted", cut, len(encoded))
+		}
+	}
+	decoded, err := decodeVBAFileVariantArrayInto(array, encoded, false)
+	if err != nil {
+		t.Fatalf("decode Binary Variant array: %v", err)
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(values) {
+		t.Fatalf("decoded element count = %d, want %d", len(got), len(values))
+	}
+	for i, want := range values {
+		if got[i].Kind() != want.Kind() {
+			t.Errorf("element %d kind = %s, want %s", i, got[i].Kind(), want.Kind())
+			continue
+		}
+		equal, equalErr := got[i].Equal(want)
+		if equalErr != nil || !equal {
+			t.Errorf("element %d decoded as %v, want %v (equal=%v, err=%v)", i, got[i], want, equal, equalErr)
+		}
+	}
+	bounds, err := decoded.ArrayBounds()
+	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -6, Upper: 6}) {
+		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
+	}
+}
