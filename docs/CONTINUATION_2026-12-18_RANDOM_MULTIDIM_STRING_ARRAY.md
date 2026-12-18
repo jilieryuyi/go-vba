@@ -279,3 +279,11 @@
 - [x] Exercised all 256 possible Sign byte values; only 0x00 and 0x80 are accepted.
 - [x] Kept exhaustive metadata-domain checks in the existing `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Runtime/CI verification remains pending; no passing test result is claimed.
+
+
+## 2026-12-18 — exhaustive Variant descriptor decoder domain
+
+- [x] Added an integration-level exhaustive test that sends all 65,536 possible 16-bit descriptors through `decodeVBAFileVariant`.
+- [x] Confirms every descriptor in the normative supported table decodes with a valid zero payload, and every other descriptor is rejected.
+- [x] Kept the test in the existing `internal/interpreter/vba_variant_file_codec_test.go`; no new test file was added.
+- [ ] Runtime/CI verification remains pending; no passing test result is claimed.
