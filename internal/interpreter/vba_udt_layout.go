@@ -1036,6 +1036,11 @@ func encodeVBAUDTStreamNestedArray(value runtime.Variant, field VBAUDTStreamFiel
 func decodeVBAUDTStreamNestedArray(data []byte, field VBAUDTStreamField) (runtime.Variant,int,error) {
 	bounds,err:=validateVBAUDTStreamArrayBounds(field.ArrayBounds); if err!=nil{return runtime.Variant{},0,err}
 	count:=1; for _,b:=range bounds { count*=int(b.Upper-b.Lower+1) }
+	// Every encoded UDT element consumes at least one byte. Reject impossible
+	// payloads before allocating a slice sized from untrusted array bounds.
+	if count > len(data) {
+		return runtime.Variant{}, 0, fmt.Errorf("nested fixed UDT array payload too short for %d elements", count)
+	}
 	values:=make([]runtime.Variant,0,count); offset:=0
 	for i:=0;i<count;i++ {
 		if offset>len(data){return runtime.Variant{},0,fmt.Errorf("invalid nested array offset")}
