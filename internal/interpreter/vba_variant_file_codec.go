@@ -56,7 +56,7 @@ func encodeVBAFileVariantWithCodec(value runtime.Variant, random bool, codec VBA
 	case runtime.EmptyKind, runtime.NullKind:
 		payload = nil
 	case runtime.StringKind:
-		payload, err = encodeVBAFileStringWithCodec(value, random, codec)
+		payload, err = encodeVBAFileStringWithCodec(value, true, codec)
 	default:
 		payload, err = encodeVBAFileValue(value)
 	}
@@ -69,9 +69,9 @@ func encodeVBAFileVariantWithCodec(value runtime.Variant, random bool, codec VBA
 	return data, nil
 }
 
-// decodeVBAFileVariant reads a declared-Variant value. Binary strings need a
-// pre-sized String destination because Binary format carries no string length;
-// Random strings carry their own 16-bit length descriptor.
+// decodeVBAFileVariant reads a declared-Variant value. A Variant String always
+// carries its 16-bit length descriptor in both Random and Binary modes; the
+// Binary no-length exception applies to a standalone variable-length String.
 func decodeVBAFileVariant(destination runtime.Variant, data []byte, random bool) (runtime.Variant, int, error) {
 	return decodeVBAFileVariantWithCodec(destination, data, random, VBAASCIIFileTextCodec{})
 }
@@ -92,19 +92,13 @@ func decodeVBAFileVariantWithCodec(destination runtime.Variant, data []byte, ran
 	case runtime.NullKind:
 		return runtime.Null(), 2, nil
 	case runtime.StringKind:
-		stringDestination := destination
-		if random {
-			stringDestination = runtime.String("")
-		}
-		value, err := decodeVBAFileStringWithCodec(stringDestination, payload, random, codec)
+		value, err := decodeVBAFileStringWithCodec(runtime.String(""), payload, true, codec)
 		if err != nil {
 			return runtime.Variant{}, 0, err
 		}
 		text, _ := value.Text()
 		consumed := 2 + len(utf16.Encode([]rune(text)))
-		if random {
-			consumed += 2
-		}
+		consumed += 2
 		return value, consumed, nil
 	default:
 		value, consumed, err := decodeVBAFileValue(kind, payload)
