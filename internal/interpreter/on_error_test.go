@@ -7284,3 +7284,71 @@ func TestErrClearPreservesResumeRetryContinuation(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Label from a nested GoSub must abandon only the inner GoSub frame
+// when the target is still inside the outer GoSub, preserving its Return
+// address so execution can finish the outer routine and return to its caller.
+func TestOnErrorResumeLabelUnwindsInnerGoSubAndRestoresOuterReturn(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerBefore": runtime.Long(0),
+		"innerAfter": runtime.Long(0),
+		"outerAfter": runtime.Long(0),
+		"callerAfter": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub OuterWorker\n" +
+			"callerAfter = callerAfter + 1\n" +
+			"GoTo Done\n" +
+			"OuterWorker:\n" +
+			"outerBefore = outerBefore + 1\n" +
+			"GoSub InnerWorker\n" +
+			"OuterContinue:\n" +
+			"outerAfter = outerAfter + 1\n" +
+			"Return\n" +
+			"InnerWorker:\n" +
+			"missingInInnerWorker = 1\n" +
+			"innerAfter = innerAfter + 1\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"Resume OuterContinue\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume label should unwind inner GoSub and return through outer GoSub: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"outerBefore": 1,
+		"innerAfter": 0,
+		"outerAfter": 1,
+		"callerAfter": 1,
+		"handlerRuns": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("Resume label left stale continuation state: %+v", ctx.resumeState)
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("handler should be inactive after Resume label")
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
