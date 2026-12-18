@@ -155,7 +155,7 @@ func TestVBAUDTLayoutFixedStringEnforcesVBADeclarationLimit(t *testing.T) {
 	}
 }
 
-func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndOverflow(t *testing.T) {
+func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndTruncatesOverflow(t *testing.T) {
 	if _, err := NewVBAUDTLayout("Bad", []VBAUDTFieldLayout{
 		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 4},
 	}); err == nil {
@@ -167,10 +167,15 @@ func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndOverflow(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"long", "中"} {
-		if _, err := layout.Encode(map[string]runtime.Variant{"Text": runtime.String(value)}); err == nil {
-			t.Errorf("expected %q to be rejected", value)
-		}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Text": runtime.String("long")})
+	if err != nil {
+		t.Fatalf("overlong fixed String should be truncated: %v", err)
+	}
+	if got, want := string(encoded), "lon"; got != want {
+		t.Fatalf("fixed String bytes = %q, want truncated value %q", got, want)
+	}
+	if _, err := layout.Encode(map[string]runtime.Variant{"Text": runtime.String("中")}); err == nil {
+		t.Fatal("expected non-ASCII input to be rejected without an ANSI code-page mapping")
 	}
 }
 
@@ -267,11 +272,14 @@ func TestVBAUDTLayoutFixedStringArrayRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := array.SetArrayAt([]int64{0}, runtime.String("LONG")); err != nil {
+		t.Fatal(err)
+	}
 	encoded, err := layout.Encode(map[string]runtime.Variant{"Items": array})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(encoded), "A  BC XYZ"; got != want {
+	if got, want := string(encoded), "A  LON XYZ"; got != want {
 		t.Fatalf("encoded fixed String array = %q, want %q", got, want)
 	}
 	decoded, err := layout.Decode(encoded)
@@ -279,7 +287,7 @@ func TestVBAUDTLayoutFixedStringArrayRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	gotArray := decoded["Items"]
-	for index, want := range []string{"A  ", "BC ", "XYZ"} {
+	for index, want := range []string{"A  ", "LON", "XYZ"} {
 		got, getErr := gotArray.ArrayAt([]int64{int64(index - 1)})
 		if getErr != nil {
 			t.Fatal(getErr)
