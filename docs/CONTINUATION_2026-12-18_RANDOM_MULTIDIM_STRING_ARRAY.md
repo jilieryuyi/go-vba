@@ -53,3 +53,13 @@
 - [ ] Not yet implemented: UDT dynamic/fixed arrays in stream mode, Binary-mode codec, extended-length strings, and complete field/type coverage. Do not treat this subset as 100% protocol coverage.
 - [ ] CI runner availability and local formatting/test execution remain to be confirmed.
 - Implementation commits: `4e6fed8f9bd52fe240a763d1b1c32a5d0e774392`, `548192a68ec0fad99bab767b2cf0a864cfeab3ec`.
+
+
+## 2026-12-18 — UDT dynamic-array stream support
+
+- [x] UDT Random stream fields can now declare dynamic arrays with scalar, String, or Variant elements.
+- [x] Dynamic array descriptor/payload handling delegates to the shared consumed-byte-aware codec.
+- [x] Tests cover multidimensional non-zero/negative bounds, scalar/String/Variant elements, trailing member bytes, and malformed input.
+- [ ] Not yet covered: fixed arrays in stream mode, nested UDT array elements, fixed-length String arrays, Binary UDT mode, and extended-length String descriptors.
+- [ ] Runner availability still prevents CI execution; no pass is claimed.
+- Commits: `00bf9b1d674aa488b6a99992974fbef264d5865e`, `02c422fa7ea78bb1ec50ba2c918eaeebe1da3763`, `38b49f9683f4c2097585bfe91d48c329ba85597c`, `87ed8d9d1c6d176c7144cd720fa5ba7bc6e8a8bb`.
