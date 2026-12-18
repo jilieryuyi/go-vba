@@ -1287,6 +1287,12 @@ func TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers(t *testing
 	})
 	if err!=nil{t.Fatal(err)}
 	if _,_,err:=layout.DecodeRandom([]byte{1,0,1});err==nil{t.Fatal("expected truncated dynamic UDT array descriptor to be rejected")}
+	// A valid Long lower bound plus a maximal dimension count must be
+	// rejected by the implementation's element-count guard before allocation.
+	oversized := []byte{1, 0, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x80}
+	if _, _, err := layout.DecodeRandom(oversized); err == nil {
+		t.Fatal("expected oversized dynamic UDT array dimension to be rejected before allocation")
+	}
 	bounds:=[]runtime.ArrayBound{{Lower:0,Upper:0}}
 	wrong,err:=runtime.ArrayWithBounds(bounds,runtime.Long(1));if err!=nil{t.Fatal(err)}
 	if _,err:=layout.EncodeRandom(map[string]runtime.Variant{"Children":wrong});err==nil{t.Fatal("expected non-UDT dynamic array elements to be rejected")}
