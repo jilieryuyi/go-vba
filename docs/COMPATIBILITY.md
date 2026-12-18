@@ -139,6 +139,7 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 - `Close` 关闭当前 EvaluationContext 中全部已打开文件；`Close [#] n[, [#] m ...]` 关闭指定文件号。
 - `Reset` 关闭当前 EvaluationContext 中全部已打开文件。
 - `Width #fileNumber, lineWidth` 验证文件号、Integer 转换及 0..255 范围；顺序文件按指定字符宽度换行，Binary/Random 模式无效果。
+- `Print #` 逗号分隔符按 14 字符打印区推进；达到 Width # 行宽时立即写入行终止符，即使后续输出项以分号连接。
 - `Get`、`Put`、`Seek`、`Lock`、`Unlock` 支持规范定义的文件号和可选记录/位置子句。
 - `Print #`、`Write #`、`Input #`、`Line Input #` 使用标记文件号语法。
 
