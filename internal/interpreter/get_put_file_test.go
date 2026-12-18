@@ -2456,3 +2456,39 @@ func TestPutGetRandomUDTUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		t.Fatalf("Random UDT Age = %d, want 31", value)
 	}
 }
+
+
+func TestPutGetBinaryStringArrayUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.SetFileTextCodec(testPaddedANSIFileTextCodec{}); err != nil {
+		t.Fatalf("SetFileTextCodec: %v", err)
+	}
+	fs.files["ansi-array.bin"] = &memoryVBAStream{}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = values.SetArrayAt([]int64{-1}, runtime.String("café"))
+	_ = values.SetArrayAt([]int64{0}, runtime.String("A"))
+	if err := ctx.Variables.Declare("values", values, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"ansi-array.bin\" For Binary Access Read Write As #50\nPut #50,, values\nvalues(-1) = \"????\"\nvalues(0) = \"A\"\nSeek #50, 1\nGet #50,, values\nClose #50")
+	if got, want := fs.files["ansi-array.bin"].data, []byte{'c', 'a', 'f', 0xe9, 'A'}; !bytes.Equal(got, want) {
+		t.Fatalf("Binary ANSI String array bytes = %x, want %x", got, want)
+	}
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "A"}} {
+		value, getErr := got.ArrayAt([]int64{item.index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if text, _ := value.Text(); text != item.want {
+			t.Errorf("values(%d) = %q, want %q", item.index, text, item.want)
+		}
+	}
+}
