@@ -1523,3 +1523,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep coverage in the existing consolidated Get/Put test file; no production code changed.
 - [ ] Execute focused and full Go tests; waiting for a functioning Actions test runner.
 - LP-03/LP-06: extends failure-atomicity coverage to UDT-contained fixed arrays of nested UDT values for Binary and Random. Multidimensional nested UDT arrays, broader field-kind malformed payload matrix, normative clause traceability, and complete protocol coverage remain open.
+
+
+## Validation log — nested UDT array field failure atomicity
+
+- Test commit: `12cdc6e99ded307b2a7d19176ceb7c4f9dc24258`; progress commit: `d7a3a6d4494fbd6ec750475fc2f77ca2465d97e7`.
+- Push Actions run #24819 (`50292816785`): Go 1.23 test job remained queued at inspection; Windows native Automation job failed with `steps: null` and no log URL. There is no executable test output, so neither pass nor source-level test failure is established.
+- CI remains non-blocking. Focused and full-suite execution remain pending a functioning runner.
