@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"math/big"
 	"testing"
 
@@ -61,6 +62,39 @@ func TestSetFileWidthNumberRejectsOutOfRangeWidth(t *testing.T) {
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPrintFileCommaAdvancesFourteenCharacterZone(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["zones.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"zones.txt\" For Output As #1\nPrint #1, \"A\", \"B\"\nClose #1")
+	got := string(fs.files["zones.txt"].data)
+	want := "A" + strings.Repeat(" ", 13) + "B\r\n"
+	if got != want {
+		t.Fatalf("Print # comma output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintFileCommaAdvancesEvenAtZoneBoundary(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["zone-boundary.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"zone-boundary.txt\" For Output As #1\nPrint #1, \"12345678901234\", \"X\"\nClose #1")
+	got := string(fs.files["zone-boundary.txt"].data)
+	want := "12345678901234" + strings.Repeat(" ", 14) + "X\r\n"
+	if got != want {
+		t.Fatalf("Print # at zone boundary = %q, want %q", got, want)
+	}
+}
+
+func TestWidthPrintSemicolonStillWrapsAtExactWidth(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["width-semicolon.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"width-semicolon.txt\" For Output As #1\nWidth #1, 4\nPrint #1, \"abcd\"; \"e\"\nClose #1")
+	got := string(fs.files["width-semicolon.txt"].data)
+	want := "abcd\r\ne\r\n"
+	if got != want {
+		t.Fatalf("Width # exact-boundary output = %q, want %q", got, want)
 	}
 }
 
