@@ -966,7 +966,7 @@ func (layout VBAUDTStreamLayout) EncodeRandomWithCodec(values map[string]runtime
 		if !ok { return nil, fmt.Errorf("VBA UDT stream %s: missing field %q", layout.Name, field.Name) }
 		var part []byte
 		if field.Variant {
-			part, err = encodeVBAFileVariant(value, true)
+			part, err = encodeVBAFileVariantWithCodec(value, true, codec)
 		} else if field.Nested != nil {
 			if value.Kind() != runtime.UserDefinedKind { return nil, fmt.Errorf("VBA UDT stream %s.%s: got %s, want UserDefined", layout.Name, field.Name, value.Kind()) }
 			if err = validateVBAUDTValueIdentity(value, VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}); err == nil {
@@ -979,7 +979,7 @@ func (layout VBAUDTStreamLayout) EncodeRandomWithCodec(values map[string]runtime
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
 			} else if field.ElementKind == runtime.EmptyKind {
-				part, err = encodeVBAUDTStreamFixedVariantArray(value, field)
+				part, err = encodeVBAUDTStreamFixedVariantArrayWithCodec(value, field, codec)
 			} else {
 				fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}})
 				if layoutErr != nil { err = layoutErr } else { part, err = encodeVBAUDTFixedArrayWithCodec(value, fixed.Fields[0], streamFieldCodec(field.Encoding, codec)) }
@@ -1038,7 +1038,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		} else if field.FixedArray && field.ElementNested != nil {
 			value, consumed, err = decodeVBAUDTStreamNestedArrayWithCodec(remaining, field, codec)
 		} else if field.FixedArray && field.ElementKind == runtime.EmptyKind {
-			value, consumed, err = decodeVBAUDTStreamFixedVariantArray(remaining, field)
+			value, consumed, err = decodeVBAUDTStreamFixedVariantArrayWithCodec(remaining, field, codec)
 		} else if field.FixedArray {
 			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}})
 			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArrayWithCodec(remaining[:fixed.Fields[0].Size], fixed.Fields[0], streamFieldCodec(field.Encoding, codec)); consumed = fixed.Fields[0].Size }
@@ -1137,6 +1137,10 @@ func validateVBAUDTStreamArrayBounds(bounds []runtime.ArrayBound) ([]runtime.Arr
 // encodeVBAUDTStreamFixedVariantArray serializes a fixed-bound Variant array.
 // Each element carries its own Random Put type descriptor.
 func encodeVBAUDTStreamFixedVariantArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
+	return encodeVBAUDTStreamFixedVariantArrayWithCodec(value, field, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAUDTStreamFixedVariantArrayWithCodec(value runtime.Variant, field VBAUDTStreamField, codec VBAFileTextCodec) ([]byte, error) {
 	if !value.IsArrayAllocated() { return nil, fmt.Errorf("fixed Variant array requires an allocated Array value") }
 	bounds, err := value.ArrayBounds()
 	if err != nil { return nil, err }
@@ -1150,7 +1154,7 @@ func encodeVBAUDTStreamFixedVariantArray(value runtime.Variant, field VBAUDTStre
 	for flat := 0; flat < count; flat++ {
 		element, elementErr := value.ArrayAt(fixedArrayIndices(flat, bounds))
 		if elementErr != nil { return nil, elementErr }
-		part, encodeErr := encodeVBAFileVariant(element, true)
+		part, encodeErr := encodeVBAFileVariantWithCodec(element, true, codec)
 		if encodeErr != nil { return nil, fmt.Errorf("array element %d: %w", flat, encodeErr) }
 		out = append(out, part...)
 	}
@@ -1160,6 +1164,10 @@ func encodeVBAUDTStreamFixedVariantArray(value runtime.Variant, field VBAUDTStre
 // decodeVBAUDTStreamFixedVariantArray consumes exactly the declared number of
 // Variant elements; each element's descriptor determines its payload width.
 func decodeVBAUDTStreamFixedVariantArray(data []byte, field VBAUDTStreamField) (runtime.Variant, int, error) {
+	return decodeVBAUDTStreamFixedVariantArrayWithCodec(data, field, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTStreamFixedVariantArrayWithCodec(data []byte, field VBAUDTStreamField, codec VBAFileTextCodec) (runtime.Variant, int, error) {
 	bounds, err := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
 	if err != nil { return runtime.Variant{}, 0, err }
 	count := 1
@@ -1168,7 +1176,7 @@ func decodeVBAUDTStreamFixedVariantArray(data []byte, field VBAUDTStreamField) (
 	values := make([]runtime.Variant, 0, count)
 	offset := 0
 	for i := 0; i < count; i++ {
-		value, consumed, decodeErr := decodeVBAFileVariant(runtime.Empty(), data[offset:], true)
+		value, consumed, decodeErr := decodeVBAFileVariantWithCodec(runtime.Empty(), data[offset:], true, codec)
 		if decodeErr != nil { return runtime.Variant{}, 0, fmt.Errorf("array element %d: %w", i, decodeErr) }
 		if consumed < 2 || consumed > len(data)-offset { return runtime.Variant{}, 0, fmt.Errorf("array element %d has invalid consumed length %d", i, consumed) }
 		values = append(values, value)
@@ -1312,12 +1320,20 @@ func decodeVBAUDTStreamDynamicNestedArrayWithCodec(data []byte, field VBAUDTStre
 // variable Strings and dynamic arrays retain their Random descriptors. The
 // Binary-mode exceptions apply to top-level Strings and arrays, not UDT members.
 func (layout VBAUDTStreamLayout) EncodeBinary(values map[string]runtime.Variant) ([]byte, error) {
-	return layout.EncodeRandom(values)
+	return layout.EncodeBinaryWithCodec(values, VBAASCIIFileTextCodec{})
+}
+
+func (layout VBAUDTStreamLayout) EncodeBinaryWithCodec(values map[string]runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
+	return layout.EncodeRandomWithCodec(values, codec)
 }
 
 // DecodeBinary decodes one Binary-mode UDT value and reports its exact length.
 // The UDT member grammar is identical to Random mode; callers manage the
 // enclosing file's byte position and do not apply Random record padding here.
 func (layout VBAUDTStreamLayout) DecodeBinary(data []byte) (map[string]runtime.Variant, int, error) {
-	return layout.DecodeRandom(data)
+	return layout.DecodeBinaryWithCodec(data, VBAASCIIFileTextCodec{})
+}
+
+func (layout VBAUDTStreamLayout) DecodeBinaryWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
+	return layout.DecodeRandomWithCodec(data, codec)
 }
