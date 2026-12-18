@@ -1002,3 +1002,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Verify nested child values, parent scalar values, and parent UDT identity for every element.
 - [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
 - LP-03/LP-05/LP-06: extends dynamic UDT record coverage to nested UDT fields. Nested dynamic-array fields and authoritative clause mapping remain open.
+
+
+## 2026-12-18 implementation increment — Binary dynamic nested-UDT array member parity
+
+- [x] Extend the existing dynamic nested-UDT array stream-layout test to exercise both Binary and Random encoding/decoding.
+- [x] Assert identical UDT member bytes, including the rank/bounds descriptor and nested UDT payloads.
+- [x] Verify multidimensional bounds, nested element values, following-member values, exact consumed-byte count, and preservation of trailing Binary bytes.
+- [x] Reject every truncated Binary prefix; retain the test in `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Execute focused tests, `go test ./...`, race, vet, and gofmt on an assigned Go 1.23 runner. No passing result is claimed until execution is observed.
+- Protocol basis: MS-VBAL §5.4.5.11 specifies that UDT members are written in declaration order for Binary and Random, and the member values use the corresponding Binary File Data Formats / Variant Data File Type Descriptors. The Office VBA Put remarks explicitly state that Binary mode inherits the Random rules except for file positioning/padding and top-level array/string differences; UDT-contained dynamic arrays retain their descriptor.
+- References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement
+- Test commit: `94e47730867a4c16fcc5f18ccff60f2a9c844da8`.
