@@ -1290,3 +1290,38 @@ func TestReadLineRejectsPersistentNoProgress(t *testing.T) {
 		t.Fatalf("empty read count = %d, want 100", stream.reads)
 	}
 }
+
+
+type inputEmptyReadAtStream struct {
+	VBAFileStream
+	reads      int
+	emptyAt    int
+	emptyCount int
+}
+
+func (s *inputEmptyReadAtStream) Read(data []byte) (int, error) {
+	s.reads++
+	if s.reads == s.emptyAt && s.emptyCount > 0 {
+		s.emptyCount--
+		return 0, nil
+	}
+	return s.VBAFileStream.Read(data)
+}
+
+func TestReadLineRetriesTransientEmptyCRLookahead(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["line-input-cr-lookahead-empty.txt"] = &memoryVBAStream{data: []byte("first\r\nsecond")}
+	if err := ctx.OpenFileNumber(45, "line-input-cr-lookahead-empty.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[45]
+	file.stream = &inputEmptyReadAtStream{
+		VBAFileStream: file.stream,
+		emptyAt:       7,
+		emptyCount:    1,
+	}
+	line, err := ctx.ReadLineFileNumber(45)
+	if err != nil || line != "first" {
+		t.Fatalf("Line Input = %q, %v; want first, nil", line, err)
+	}
+}
