@@ -9074,3 +9074,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Run focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; no passing result is claimed before execution.
 - [ ] Continue with malformed complete-element Variant descriptors/payloads, homogeneous dynamic array shapes, and nested UDT/array commit-boundary audit.
 - Evidence: test commit `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
+
+## 2026-12-18 — top-level Binary Variant array subtype matrix
+
+- [x] Add a consolidated codec-level test covering all 13 scalar Variant file descriptors in one Binary-mode array.
+- [x] Assert exact wire concatenation, decoded value equality, subtype identity, negative lower-bound retention, and every truncated-prefix rejection.
+- [x] Keep Binary and Random Variant array codec cases together in `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Execute focused codec tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; do not mark verification complete based on Actions scheduling failures.
+- [ ] Remaining protocol work: audit all MS-VBAL §5.4.5.11 descriptor cases against authoritative byte fixtures, including invalid/reserved descriptors, destination-shape constraints, and exact Get record boundaries.
+- Evidence commit: `b689d43297c0ce4659fb19d990e28bb920bbcaa2`; no test pass is claimed.
