@@ -7578,3 +7578,69 @@ func TestOnErrorResumeRetriesFaultingStatementInsideWhile(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// TestOnErrorResumeNextSkipsFaultingStatementInsideWhile verifies that
+// Resume Next skips only the failed body statement and retains the active
+// While/Wend continuation for the following statements and iterations.
+func TestOnErrorResumeNextSkipsFaultingStatementInsideWhile(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"prefixCount": runtime.Long(0),
+		"faultResult": runtime.Long(0),
+		"tailTotal": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"While counter < 3\n" +
+			"  counter = counter + 1\n" +
+			"  prefixCount = prefixCount + 1\n" +
+			"  faultResult = faultResult + 10 / divisor\n" +
+			"  tailTotal = tailTotal + counter\n" +
+			"Wend\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"capturedNumber = Err.Number\n" +
+			"divisor = 2\n" +
+			"Resume Next\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should skip only the failed While body statement: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"divisor": 2,
+		"counter": 3,
+		"prefixCount": 3,
+		"faultResult": 0,
+		"tailTotal": 6,
+		"handlerRuns": 1,
+		"capturedNumber": 11,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.retryContinuation) != 0 || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("Resume Next left recovery/loop state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
