@@ -9161,3 +9161,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Push workflow #24646 (run ID `50281342763`) completed with both Go 1.23 jobs failed. GitHub returned `steps: null` and `logs_url: null` for both; cause unavailable, no test pass claimed.
 - Plan commits: `57759aa4d3ae0a8b833ed959698d4d2f16836491` and `ff82b47873f87b4e7b2c5f80d23ab5d9bb455d07`.
 - CI remains non-blocking. Next: verify Binary and Random dynamic UDT-array error behavior through public Get statements, including malformed descriptors and complete-payload field decode errors.
+
+
+## 2026-12-18 implementation increment — public Random Get malformed dynamic UDT descriptor
+
+- [x] Exercise a zero-rank dynamic UDT-array descriptor through the public Random `Get` statement, not only the decoder helper.
+- [x] Assert malformed input leaves existing array bounds, element values, and UDT declaration identities unchanged.
+- [x] Assert the complete fixed-length Random record is consumed and the stream reaches the next record boundary despite decode failure.
+- [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05/LP-06: closes one public Random malformed-descriptor case. Binary dynamic UDT-array support/semantics and the remaining malformed descriptor matrix through public Get remain open.
