@@ -162,11 +162,14 @@ func encodeVBAFileString(value runtime.Variant, random bool) ([]byte, error) {
 	if err := validateVBAFileANSI(text); err != nil {
 		return nil, err
 	}
-	if len(text) > maxVBAFileStringLength {
-		return nil, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", len(text), maxVBAFileStringLength)
-	}
+	// Binary-mode strings have no 16-bit length descriptor; their byte
+	// count comes from the destination value on Get. The descriptor limit
+	// therefore applies only to Random-mode strings.
 	if !random {
 		return []byte(text), nil
+	}
+	if len(text) > maxVBAFileStringLength {
+		return nil, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", len(text), maxVBAFileStringLength)
 	}
 	data := make([]byte, 2+len(text))
 	binary.LittleEndian.PutUint16(data[:2], uint16(len(text)))
