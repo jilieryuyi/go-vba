@@ -5405,10 +5405,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					}
 					break
 				}
-				_, seekErr := file.stream.Seek(-1, io.SeekCurrent)
-				if seekErr != nil {
-					return runtime.Variant{}, seekErr
-				}
+				return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q after quoted field", next)
 			} else if !errors.Is(nextErr, io.EOF) {
 				return runtime.Variant{}, nextErr
 			}
