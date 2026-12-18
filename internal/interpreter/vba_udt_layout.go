@@ -19,7 +19,7 @@ type VBAUDTFieldLayout struct {
 	Kind                    runtime.Kind
 	Offset                  int
 	Size                    int
-	Encoding                string // currently "ASCII" for fixed-width String fields and String*n array elements
+	Encoding                string // "ASCII" for invariant text or "ANSI" for the EvaluationContext host codec
 	Nested                  *VBAUDTLayout
 	ArrayElementNested      *VBAUDTLayout
 	ArrayBounds             []runtime.ArrayBound
@@ -45,7 +45,7 @@ const maxVBAUDTFixedStringLength = 65526
 
 // NewVBAUDTLayout validates an explicit UDT layout. Gaps are zero-filled;
 // overlaps, duplicate names, and variable-width/host-dependent fields are rejected.
-// StringKind is accepted only with a positive Size and Encoding == "ASCII".
+// StringKind is accepted only with a positive Size and Encoding "ASCII" or "ANSI".
 func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -103,7 +103,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			}
 			elementWidth := 0
 			if field.ElementKind == runtime.StringKind {
-				if field.ArrayElementNested != nil || field.ElementSize < 1 || field.ElementSize > maxVBAUDTFixedStringLength || field.Encoding != "ASCII" {
+				if field.ArrayElementNested != nil || field.ElementSize < 1 || field.ElementSize > maxVBAUDTFixedStringLength || field.Encoding != "ASCII" && field.Encoding != "ANSI" {
 					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String array elements require ElementSize 1..%d and Encoding \"ASCII\"", name, field.Name, maxVBAUDTFixedStringLength)
 				}
 				elementWidth = field.ElementSize
@@ -173,7 +173,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			if field.Size > maxVBAUDTFixedStringLength {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String width %d exceeds the VBA limit of %d", name, field.Name, field.Size, maxVBAUDTFixedStringLength)
 			}
-			if field.Encoding != "ASCII" {
+			if field.Encoding != "ASCII" && field.Encoding != "ANSI" {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires explicit Encoding \"ASCII\"", name, field.Name)
 			}
 			width = field.Size
@@ -361,6 +361,13 @@ func (layout VBAUDTLayout) EncodeWithCodec(values map[string]runtime.Variant, co
 		}
 		var encoded []byte
 		var err error
+		fieldCodec := VBAFileTextCodec(VBAASCIIFileTextCodec{})
+		if field.Encoding == "ANSI" {
+			if codec == nil {
+				return nil, fmt.Errorf("VBA UDT %s.%s: host ANSI codec is nil", layout.Name, field.Name)
+			}
+			fieldCodec = codec
+		}
 		if field.Nested != nil {
 			if err := validateVBAUDTValueIdentity(value, *field.Nested); err != nil {
 				return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
@@ -375,13 +382,13 @@ func (layout VBAUDTLayout) EncodeWithCodec(values map[string]runtime.Variant, co
 			}
 			encoded, err = field.Nested.EncodeWithCodec(childValues, codec)
 		} else if field.Kind == runtime.ArrayKind {
-			encoded, err = encodeVBAUDTFixedArrayWithCodec(value, field, codec)
+			encoded, err = encodeVBAUDTFixedArrayWithCodec(value, field, fieldCodec)
 		} else if field.Kind == runtime.StringKind {
 			textValue, textErr := value.Text()
 			if textErr != nil {
 				return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, textErr)
 			}
-			encoded, err = encodeVBAUDTFixedStringWithCodec(textValue, field.Size, codec)
+			encoded, err = encodeVBAUDTFixedStringWithCodec(textValue, field.Size, fieldCodec)
 		} else {
 			encoded, err = encodeVBAFileValue(value)
 		}
@@ -422,6 +429,13 @@ func (layout VBAUDTLayout) DecodeWithCodec(data []byte, codec VBAFileTextCodec) 
 		var value runtime.Variant
 		var consumed int
 		var err error
+		fieldCodec := VBAFileTextCodec(VBAASCIIFileTextCodec{})
+		if field.Encoding == "ANSI" {
+			if codec == nil {
+				return nil, fmt.Errorf("VBA UDT %s.%s: host ANSI codec is nil", layout.Name, field.Name)
+			}
+			fieldCodec = codec
+		}
 		if field.Nested != nil {
 			var child map[string]runtime.Variant
 			child, err = field.Nested.DecodeWithCodec(data[field.Offset:end], codec)
@@ -430,12 +444,12 @@ func (layout VBAUDTLayout) DecodeWithCodec(data []byte, codec VBAFileTextCodec) 
 				consumed = field.Size
 			}
 		} else if field.Kind == runtime.ArrayKind {
-			value, err = decodeVBAUDTFixedArrayWithCodec(data[field.Offset:end], field, codec)
+			value, err = decodeVBAUDTFixedArrayWithCodec(data[field.Offset:end], field, fieldCodec)
 			consumed = field.Size
 		} else if field.Kind == runtime.StringKind {
 			// A fixed-length VBA String retains its full declared width.
 			// Padding bytes are part of the value (Len(field) reports the fixed length).
-			value, err = decodeVBAUDTFixedStringWithCodec(data[field.Offset:end], codec)
+			value, err = decodeVBAUDTFixedStringWithCodec(data[field.Offset:end], fieldCodec)
 			consumed = field.Size
 		} else {
 			value, consumed, err = decodeVBAFileValue(field.Kind, data[field.Offset:end])
