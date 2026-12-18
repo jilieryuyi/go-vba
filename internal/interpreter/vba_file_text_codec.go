@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -72,4 +73,59 @@ func (c *EvaluationContext) currentFileTextCodec() VBAFileTextCodec {
 		return VBAASCIIFileTextCodec{}
 	}
 	return codec
+}
+
+
+// VBAWindows1252FileTextCodec is an explicit Windows-1252 adapter for hosts
+// whose active ANSI code page is 1252. It is never selected automatically:
+// callers must choose it only when the host's code-page policy is known.
+type VBAWindows1252FileTextCodec struct{}
+
+var windows1252HighRunes = [32]rune{
+	'€', 0, '‚', 'ƒ', '„', '…', '†', '‡',
+	'ˆ', '‰', 'Š', '‹', 'Œ', 0, 'Ž', 0,
+	0, '‘', '’', '“', '”', '•', '–', '—',
+	'˜', '™', 'š', '›', 'œ', 0, 'ž', 'Ÿ',
+}
+
+func (VBAWindows1252FileTextCodec) Encode(value string) ([]byte, error) {
+	if !utf8.ValidString(value) {
+		return nil, fmt.Errorf("string is not valid UTF-8")
+	}
+	encoded := make([]byte, 0, len(value))
+	for _, r := range value {
+		switch {
+		case r <= 0x7f, r >= 0xa0 && r <= 0xff:
+			encoded = append(encoded, byte(r))
+		default:
+			found := false
+			for i, candidate := range windows1252HighRunes {
+				if candidate != 0 && candidate == r {
+					encoded = append(encoded, byte(0x80+i))
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("character %U is not representable in Windows-1252", r)
+			}
+		}
+	}
+	return encoded, nil
+}
+
+func (VBAWindows1252FileTextCodec) Decode(data []byte) (string, error) {
+	var decoded strings.Builder
+	for offset, value := range data {
+		if value >= 0x80 && value <= 0x9f {
+			r := windows1252HighRunes[int(value-0x80)]
+			if r == 0 {
+				return "", fmt.Errorf("undefined Windows-1252 byte 0x%02x at offset %d", value, offset)
+			}
+			decoded.WriteRune(r)
+			continue
+		}
+		decoded.WriteRune(rune(value))
+	}
+	return decoded.String(), nil
 }
