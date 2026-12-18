@@ -533,7 +533,7 @@ func TestVBAFileVariantDecoderNeverConsumesMalformedRecords(t *testing.T) {
 		{"truncated Long", runtime.Empty(), []byte{0x03, 0x00, 0x01, 0x02}, false},
 		{"noncanonical Boolean", runtime.Empty(), []byte{0x11, 0x00, 0x01, 0x00}, false},
 		{"invalid Date", runtime.Empty(), []byte{0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x7f}, false},
-		{"invalid Decimal", runtime.Empty(), []byte{0x14, 0x00, 0x00, 0x00, 0x1d, 0x00, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false},
+		{"invalid Decimal", runtime.Empty(), []byte{0x14, 0x00, 0x00, 0x00, 0x1d, 0x00, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0}, false},
 		{"Random String missing length", runtime.Empty(), []byte{0x08, 0x00, 0x01}, true},
 		{"Random String truncated payload", runtime.Empty(), []byte{0x08, 0x00, 0x03, 0x00, 'a', 'b'}, true},
 		{"Random String extended sentinel", runtime.Empty(), []byte{0x08, 0x00, 0xff, 0xff}, true},
