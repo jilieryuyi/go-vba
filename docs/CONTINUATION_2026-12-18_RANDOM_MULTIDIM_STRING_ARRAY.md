@@ -448,3 +448,11 @@
 - [x] Random String elements retain the two-byte byte-length prefix; Binary String elements remain unprefixed.
 - [x] Added a fixed Variant array Random Put/Get round-trip test with mixed Long and String elements.
 - [ ] Validate against a functioning CI runner; previous Actions failures have not exposed downloadable job logs.
+
+## 2026-12-18 — exhaustive scalar subtype coverage for top-level Random Variant arrays
+
+- [x] Added a consolidated round-trip regression for all 13 supported scalar Variant subtypes in one fixed-size top-level Variant array, including Empty, Null, Integer, Long, Single, Double, Currency, Date, String, Error, Boolean, Decimal, and LongLong.
+- [x] The test uses negative lower bounds, checks decoded element subtype and preserved bounds, and appends a following-record marker to guard record-boundary preservation.
+- [x] Reused `internal/interpreter/vba_binary_codec_test.go`; no new test file was created.
+- [ ] Local and CI execution remain unverified; this commit is test coverage only and must not be reported as passing.
+- Implementation/test commit: `917d3d606494292a55b81d41bcf397ff32f49a47`.
