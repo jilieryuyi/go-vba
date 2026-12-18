@@ -2513,3 +2513,45 @@ func TestPutGetBinaryStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		t.Fatalf("Binary ANSI String round-trip = %q, want %q", got, "€ café")
 	}
 }
+
+
+func TestPutGetVariantStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	t.Run("Random descriptor carries byte length", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+			t.Fatal(err)
+		}
+		fs.files["ansi-variant-random.dat"] = &memoryVBAStream{}
+		executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"€ café\"\nOpen \"ansi-variant-random.dat\" For Random As #52 Len = 12\nPut #52, 1, value\nvalue = Empty\nGet #52, 1, value\nClose #52")
+		want := []byte{0x08, 0x00, 0x06, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
+		if got := fs.files["ansi-variant-random.dat"].data[:len(want)]; !bytes.Equal(got, want) {
+			t.Fatalf("Random Variant ANSI bytes = %x, want %x", got, want)
+		}
+		value, err := ctx.Variables.Get("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != "€ café" {
+			t.Fatalf("Random Variant ANSI round-trip = %q", got)
+		}
+	})
+	t.Run("Binary uses pre-sized destination", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+			t.Fatal(err)
+		}
+		fs.files["ansi-variant-binary.bin"] = &memoryVBAStream{}
+		executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"€ café\"\nOpen \"ansi-variant-binary.bin\" For Binary Access Read Write As #53\nPut #53,, value\nvalue = \"xxxxxx\"\nSeek #53, 1\nGet #53,, value\nClose #53")
+		want := []byte{0x08, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
+		if got := fs.files["ansi-variant-binary.bin"].data; !bytes.Equal(got, want) {
+			t.Fatalf("Binary Variant ANSI bytes = %x, want %x", got, want)
+		}
+		value, err := ctx.Variables.Get("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != "€ café" {
+			t.Fatalf("Binary Variant ANSI round-trip = %q", got)
+		}
+	})
+}
