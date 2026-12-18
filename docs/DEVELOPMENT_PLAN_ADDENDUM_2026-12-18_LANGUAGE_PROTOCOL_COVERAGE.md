@@ -429,3 +429,17 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `6828a642a9df253ddd768077e47c0f106e23a11e` (follow-up test fixture/helper correction: `bb25ea4e8942f479c20217979b10a3a4b487c057`, comment clarification: `07740f50ea8375fb6a585653cf64d52f11c2e990`).
 - Push workflow #24525 (run ID `50273452059`) completed with both Go 1.23 test and Windows native Automation jobs failed; both expose `steps: null` and no log URL. No compiler/test output is available; execution remains unverified. CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Variant and UDT destination atomicity on partial Get
+
+- [x] Add a Random-mode Variant String regression with a valid descriptor and a truncated payload; assert `io.ErrUnexpectedEOF` and preserve the pre-existing Variant value.
+- [x] Add Binary and Random UDT regressions that truncate the record after the first field and assert every destination field remains unchanged.
+- [x] Keep all cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute the focused Get tests and full Go suite on a functioning Go 1.23 runner; no test pass is claimed.
+- LP-03/LP-05/LP-06: extends failed-Get destination atomicity from scalar/fixed arrays/dynamic Random arrays to Variant and UDT destinations. Decoder errors after a complete record, Binary dynamic-array replacement, and additional malformed Variant/UDT descriptors remain open.
+
+## Validation log — Variant and UDT partial Get destination atomicity
+
+- Test commit: `29db45da69049d20ff18c7a6d13dd718c5b40250`.
+- No push workflow run was returned when queried immediately after the commit. The new regressions are unexecuted and must not be described as passing; CI remains non-blocking.
