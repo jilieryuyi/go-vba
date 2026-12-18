@@ -348,8 +348,8 @@ func TestVBAFileInputLineEOFSeekAndRead(t *testing.T) {
 	if got, err := ctx.ReadLineFileNumber(7); err != nil || got != "first" {
 		t.Fatalf("first line = %q, %v", got, err)
 	}
-	if got, err := ctx.Loc(7); err != nil || got != 7 {
-		t.Fatalf("Loc after CRLF = %d, %v", got, err)
+	if got, err := ctx.Loc(7); err != nil || got != 0 {
+		t.Fatalf("Loc after CRLF = %d, %v; want sequential byte position / 128", got, err)
 	}
 	if got, err := ctx.ReadLineFileNumber(7); err != nil || got != "second" {
 		t.Fatalf("second line = %q, %v", got, err)
@@ -2007,6 +2007,66 @@ func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
 		}
 		if base.files["append-negative-size.txt"].closed != true {
 			t.Fatal("stream should be closed after invalid append size")
+		}
+	})
+}
+
+func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
+	newContextWithData := func(path string, data []byte) (*EvaluationContext, *memoryVBAFileSystem) {
+		ctx, fs := newFileIOContext()
+		fs.files[path] = &memoryVBAStream{data: append([]byte(nil), data...)}
+		return ctx, fs
+	}
+
+	t.Run("Input divides byte position by 128", func(t *testing.T) {
+		ctx, _ := newContextWithData("loc-input.dat", bytes.Repeat([]byte{'I'}, 300))
+		if err := ctx.OpenFileNumber(89, "loc-input.dat", VBAFileInput, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		position := int64(129)
+		if _, err := ctx.SeekFileNumber(89, &position); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.Loc(89); err != nil || got != 1 {
+			t.Fatalf("Loc(Input at byte 129) = %d, %v; want 1", got, err)
+		}
+	})
+
+	t.Run("Append divides byte position by 128", func(t *testing.T) {
+		ctx, _ := newContextWithData("loc-append.dat", bytes.Repeat([]byte{'A'}, 300))
+		if err := ctx.OpenFileNumber(90, "loc-append.dat", VBAFileAppend, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.Loc(90); err != nil || got != 2 {
+			t.Fatalf("Loc(Append at byte 300) = %d, %v; want 2", got, err)
+		}
+	})
+
+	t.Run("Output divides byte position by 128", func(t *testing.T) {
+		ctx, _ := newContextWithData("loc-output.dat", nil)
+		if err := ctx.OpenFileNumber(91, "loc-output.dat", VBAFileOutput, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		position := int64(129)
+		if _, err := ctx.SeekFileNumber(91, &position); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.Loc(91); err != nil || got != 1 {
+			t.Fatalf("Loc(Output at byte 129) = %d, %v; want 1", got, err)
+		}
+	})
+
+	t.Run("Binary reports byte position", func(t *testing.T) {
+		ctx, _ := newContextWithData("loc-binary.dat", bytes.Repeat([]byte{'B'}, 300))
+		if err := ctx.OpenFileNumber(92, "loc-binary.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		position := int64(129)
+		if _, err := ctx.SeekFileNumber(92, &position); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.Loc(92); err != nil || got != 128 {
+			t.Fatalf("Loc(Binary at byte 129) = %d, %v; want 128", got, err)
 		}
 	})
 }
