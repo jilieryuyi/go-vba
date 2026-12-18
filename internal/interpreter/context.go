@@ -4621,10 +4621,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		} else if current.Kind() == runtime.StringKind {
 			if file.mode != VBAFileRandom {
 				text, _ := current.Text()
-				if err := validateVBAFileANSI(text); err != nil {
-					return err
-				}
-				size = len(text)
+				size = len(utf16.Encode([]rune(text)))
 			}
 		} else {
 			size, err = vbaFileValueSize(current.Kind())
