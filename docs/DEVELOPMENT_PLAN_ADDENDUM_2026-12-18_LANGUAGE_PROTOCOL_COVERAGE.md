@@ -474,3 +474,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep the case in `internal/interpreter/get_put_file_test.go`; no additional test file.
 - [ ] Run focused Get tests and the full Go suite on a functioning Go 1.23 runner; no pass is claimed before execution.
 - LP-03/LP-05/LP-06: adds semantic-payload validation coverage after a successfully decoded array element. Remaining audit: all supported Variant subtype payloads, Random-mode parity, and nested array/UDT destination commit points.
+
+
+## 2026-12-18 implementation increment — Random dynamic Variant array invalid payload atomicity
+
+- [x] Add a Random-mode dynamic Variant-array record containing a valid Long element followed by a complete Boolean Variant descriptor with invalid payload `0x0001`.
+- [x] Exercise the statement-level `Get #, record, array` path and assert that failure leaves every destination element unchanged.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; keep related Get/Put regressions consolidated.
+- [ ] Run focused Binary/Random Get tests and the complete Go suite on a functioning Go 1.23 runner; no test pass is claimed.
+- LP-03/LP-05/LP-06: extends invalid supported-payload atomicity coverage from Binary to Random dynamic Variant arrays. Remaining: malformed Random array descriptors/bounds, all subtype payloads, record-position behavior on failure, and nested UDT/array commit points.
