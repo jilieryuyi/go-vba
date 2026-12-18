@@ -2258,3 +2258,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Verify both Binary Get and Put use the same Long Let-coercion path for fractional positions (`2.5` → `2`).
 - [x] Keep all cases in `internal/interpreter/get_put_file_test.go`.
 - [ ] Focused and full test execution remains pending a functioning Actions runner. Runs #24982 and #24983 have now both failed before runner assignment on both Linux and Windows (`runner_id=0`, empty runner name, no steps); no test step executed and no Go test result is available.
+
+
+## 2026-12-18 — Seek explicit-position Let-coercion
+
+- [x] Add Random Seek regression proving a fractional explicit record number is Let-coerced to Long before record positioning (`2.5` selects record 2).
+- [x] Add Binary Seek regression proving a fractional explicit byte position is Let-coerced to Long before byte positioning (`2.5` selects byte 2).
+- [x] Verify resulting positions through a subsequent implicit Get, not only by inspecting an internal cursor.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Run focused Get/Put/Seek tests and full Go suite on a functioning runner. Latest Actions runs #24982–#24985 failed before runner assignment on Linux and Windows (`runner_id=0`, no steps); no test pass is claimed.
+- Normative basis: MS-VBAL §5.4.5.3 Seek and file-position semantics. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf.
