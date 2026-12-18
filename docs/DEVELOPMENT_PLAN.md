@@ -9342,3 +9342,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Runtime test execution remains unverified; previous Actions jobs failed before runner allocation.
 - Normative basis: MS-VBAL §5.4.5.11 Variant String payload framing differs between Random and Binary; array elements use per-element Variant descriptors. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
 - Test commit: `c2de146e88e5ca01d8d2daa485b124a6dc0fddb0`.
+
+
+## 2026-12-18 implementation increment — Multidimensional Variant String arrays
+
+- [x] Add 2-D Variant String array fixtures with mixed lower/upper bounds and four unequal String lengths.
+- [x] Verify Binary and Random round trips at every coordinate, exercising row-major traversal and destination-bound preservation.
+- [x] Truncate the final element in each mode after an earlier prefix has decoded; require the decoder to return an error.
+- [x] Verify the caller's destination array remains unchanged after a late-element failure (no partial result is published).
+- [x] Keep tests in `internal/interpreter/vba_variant_file_codec_test.go`; no new test file and no runtime code change.
+- [ ] Runtime execution remains unverified; recent Actions jobs have failed before runner allocation.
+- Test commit: `d1caa09f903316d24d17a4dc1ee0128b3caded77`.
