@@ -5237,7 +5237,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 	if file == nil {
 		return runtime.Variant{}, ErrBadFileNumber
 	}
-	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
+	if file.mode != VBAFileInput || file.access != VBAFileRead {
 		return runtime.Variant{}, ErrBadFileMode
 	}
 	readByte := func() (byte, error) {
