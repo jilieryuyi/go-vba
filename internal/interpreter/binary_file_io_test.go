@@ -644,3 +644,28 @@ func TestRandomGetSuccessfulRecordLeavesStreamAtNextBoundary(t *testing.T) {
 	}
 }
 
+
+
+func TestRandomGetPartialRecordReadLeavesCursorAtActualEOF(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-partial-cursor.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABB")}
+	if err := ctx.OpenFileNumber(74, path, VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(74, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	partial, err := ctx.GetFileRecord(74, 2)
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("GetFileRecord error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if !bytes.Equal(partial, []byte("BB")) {
+		t.Fatalf("partial record = %q, want %q", partial, "BB")
+	}
+	position, seekErr := fs.files[path].Seek(0, io.SeekCurrent)
+	if seekErr != nil || position != 6 {
+		t.Fatalf("stream position after partial Get record 2 = %d, %v; want actual EOF 6", position, seekErr)
+	}
+}
