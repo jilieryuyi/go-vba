@@ -714,6 +714,12 @@ func TestRandomGetPartialRecordReadLeavesCursorAtActualEOF(t *testing.T) {
 	if seekErr != nil || position != 6 {
 		t.Fatalf("stream position after partial Get record 2 = %d, %v; want actual EOF 6", position, seekErr)
 	}
+	if got, err := ctx.Loc(74); err != nil || got != 1 {
+		t.Fatalf("Loc after partial second-record Get = %d, %v; want last complete record 1", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(74, nil); err != nil || got != 2 {
+		t.Fatalf("Seek after partial second-record Get = %d, %v; want current record 2", got, err)
+	}
 }
 
 
