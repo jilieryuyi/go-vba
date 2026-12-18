@@ -304,3 +304,12 @@
 - [x] Added Binary-mode String tests proving the pre-sized destination determines payload length and all shorter payloads are rejected.
 - [x] Kept coverage in the existing Variant codec test file.
 - [ ] Runtime/CI verification remains pending.
+
+
+## 2026-12-18 — Currency and IEEE-754 scalar boundaries
+
+- [x] Added Currency round-trip checks at signed 64-bit minimum/maximum and adjacent values, plus -1/0/1.
+- [x] Added Double and Single decode coverage for positive/negative zero, positive/negative infinity, and quiet NaN encodings.
+- [x] Verified signed-zero bits and infinity sign are retained; NaNs remain NaN after decoding.
+- [x] Kept tests in the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Runtime/CI verification remains pending.
