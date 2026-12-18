@@ -1296,6 +1296,18 @@ func TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers(t *testing
 	})
 	if err!=nil{t.Fatal(err)}
 	if _,_,err:=layout.DecodeRandom([]byte{1,0,1});err==nil{t.Fatal("expected truncated dynamic UDT array descriptor to be rejected")}
+
+	// Reject malformed dimension metadata before allocating or decoding
+	// any array elements.
+	malformedDescriptors := []struct { name string; data []byte }{
+		{name:"zero rank",data:[]byte{0,0}},
+		{name:"rank above VBA limit",data:[]byte{61,0}},
+		{name:"zero element count",data:[]byte{1,0,0,0,0,0,0,0,0,0}},
+		{name:"upper bound overflow",data:[]byte{1,0,2,0,0,0,0xff,0xff,0xff,0x7f}},
+	}
+	for _,test:=range malformedDescriptors{t.Run(test.name,func(t *testing.T){
+		if _,_,err:=layout.DecodeRandom(test.data);err==nil{t.Fatal("expected malformed dynamic UDT array descriptor to be rejected")}
+	})}
 	// A valid Long lower bound plus a maximal dimension count must be
 	// rejected by the implementation's element-count guard before allocation.
 	oversized := []byte{1, 0, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x80}
