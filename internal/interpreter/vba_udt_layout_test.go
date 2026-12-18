@@ -1227,6 +1227,25 @@ func TestVBAUDTStreamRandomRoundTripFixedNestedUDTArrayMembers(t *testing.T) {
 }
 
 func TestVBAUDTStreamRandomRejectsInvalidFixedNestedUDTArrayMembers(t *testing.T) {
+	// Large declared bounds with a tiny payload must fail before allocating
+	// storage proportional to the attacker-controlled element count.
+	childForBounds, err := NewVBAUDTStreamLayout("LargeChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	largeLayout, err := NewVBAUDTStreamLayout("LargeParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true,
+			ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: (1 << 20) - 1}},
+			ElementKind: runtime.UserDefinedKind, ElementNested: &childForBounds},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := largeLayout.DecodeRandom([]byte{0}); err == nil {
+		t.Fatal("expected oversized fixed nested UDT array with truncated payload to be rejected")
+	}
 	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
 	if _, err := NewVBAUDTStreamLayout("MissingElementLayout", []VBAUDTStreamField{
 		{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind},
