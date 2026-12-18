@@ -3321,7 +3321,15 @@ values(0) = 111
 values(1) = False
 Open "malformed-binary-variant-array.dat" For Binary Access Read As #124`)
 
-	if err := ctx.Execute(mustParseFileStatement(t, "Get #124,, values")); err == nil {
+	tokens, lexDiagnostics := lexer.New("Get #124,, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
 		t.Fatal("Binary dynamic Variant array Get error = nil, want unknown descriptor error")
 	}
 
