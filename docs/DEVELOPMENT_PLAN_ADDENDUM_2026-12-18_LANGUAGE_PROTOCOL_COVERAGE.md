@@ -1157,3 +1157,4 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression alongside the existing Random Get cursor and short-read tests; no new test file.
 - [ ] Execute the focused test and full Go suite on a functioning runner. No test pass is claimed until executable output is available.
 - Protocol scope: this verifies provider-consumed stream position for a failed Random Get. It does not claim that an incomplete record is successfully decoded or assigned.
+- Test commit: `efcc5603052f41e85b03e9a7039f2920ef8e6f5e`.
