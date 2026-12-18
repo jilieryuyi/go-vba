@@ -4424,6 +4424,97 @@ func TestBinaryAndRandomGetMalformedNestedUDTArrayFieldPreservesDestination(t *t
 	}
 }
 
+// TestBinaryAndRandomGetMalformedMultidimensionalNestedUDTArrayFieldPreservesDestination
+// covers a malformed nested UDT element in a two-dimensional fixed array field.
+func TestBinaryAndRandomGetMalformedMultidimensionalNestedUDTArrayFieldPreservesDestination(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{{"Binary", VBAFileBinary}, {"Random", VBAFileRandom}} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			child, err := NewVBAUDTLayout("NestedGridElement", []VBAUDTFieldLayout{
+				{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ASCII"},
+				{Name: "Code", Kind: runtime.LongKind, Offset: 2},
+			})
+			if err != nil { t.Fatal(err) }
+			bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 2}}
+			parent, err := NewVBAUDTLayout("NestedGridContainer", []VBAUDTFieldLayout{
+				{Name: "Items", Kind: runtime.ArrayKind, Offset: 0, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind, ArrayElementNested: &child},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 12},
+			})
+			if err != nil { t.Fatal(err) }
+			if err := ctx.RegisterVBAUDTLayout(parent); err != nil { t.Fatal(err) }
+			defaultItem := runtime.UserDefinedValue("NestedGridElement", map[string]runtime.Variant{
+				"Label": runtime.String("zz"), "Code": runtime.Long(0),
+			})
+			items, err := runtime.ArrayWithBounds(bounds, defaultItem)
+			if err != nil { t.Fatal(err) }
+			originalItems := []struct { row int64; label string; code int32 }{
+				{row: -1, label: "aa", code: 101}, {row: 0, label: "bb", code: 202},
+			}
+			for _, entry := range originalItems {
+				value := runtime.UserDefinedValue("NestedGridElement", map[string]runtime.Variant{
+					"Label": runtime.String(entry.label), "Code": runtime.Long(entry.code),
+				})
+				if err := items.SetArrayAt([]int64{entry.row, 2}, value); err != nil { t.Fatal(err) }
+			}
+			original := runtime.UserDefinedValue("NestedGridContainer", map[string]runtime.Variant{
+				"Items": items, "Tail": runtime.Long(909),
+			})
+			if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+
+			// The later row contains an invalid fixed-String byte. The parent
+			// trailing Long is valid but must not be committed after decode fails.
+			data := []byte{'o', 'k', 1, 0, 0, 0, 0xff, 'x', 2, 0, 0, 0, 3, 0, 0, 0}
+			path, statement := "malformed-nested-grid-field.bin", "Get #143,, record"
+			if tt.mode == VBAFileRandom {
+				path, statement = "malformed-nested-grid-field.dat", "Get #143, 1, record"
+			}
+			fs.files[path] = &memoryVBAStream{data: data}
+			if err := ctx.OpenFileNumber(143, path, tt.mode, VBAFileRead); err != nil { t.Fatal(err) }
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(143, len(data)); err != nil { t.Fatal(err) }
+			}
+			tokens, lexDiagnostics := lexer.New(statement).Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil { t.Fatal("Get with malformed multidimensional nested UDT array element error = nil") }
+
+			got, err := ctx.Variables.Get("record")
+			if err != nil { t.Fatal(err) }
+			gotItems, err := got.Field("Items")
+			if err != nil { t.Fatal(err) }
+			gotBounds, err := gotItems.ArrayBounds()
+			if err != nil { t.Fatal(err) }
+			if len(gotBounds) != 2 || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+				t.Fatalf("Items bounds after failed Get = %#v, want %#v", gotBounds, bounds)
+			}
+			for _, want := range originalItems {
+				item, getErr := gotItems.ArrayAt([]int64{want.row, 2})
+				if getErr != nil { t.Fatal(getErr) }
+				label, getErr := item.Field("Label")
+				if getErr != nil { t.Fatal(getErr) }
+				if value, _ := label.Text(); value != want.label {
+					t.Fatalf("Items(%d, 2).Label after failed Get = %q, want %q", want.row, value, want.label)
+				}
+				code, getErr := item.Field("Code")
+				if getErr != nil { t.Fatal(getErr) }
+				if value, _ := code.Int64(); value != int64(want.code) {
+					t.Fatalf("Items(%d, 2).Code after failed Get = %d, want %d", want.row, value, want.code)
+				}
+			}
+			tail, err := got.Field("Tail")
+			if err != nil { t.Fatal(err) }
+			if value, _ := tail.Int64(); value != 909 { t.Fatalf("Tail after failed Get = %d, want 909", value) }
+			position, err := ctx.openFiles[143].stream.Seek(0, io.SeekCurrent)
+			if err != nil { t.Fatal(err) }
+			if position != int64(len(data)) { t.Fatalf("%s stream position = %d, want %d", tt.name, position, len(data)) }
+		})
+	}
+}
+
 func TestBinaryAndRandomGetMalformedFixedUDTArrayElementPreservesDestination(t *testing.T) {
 	for _, tt := range []struct {
 		name string
