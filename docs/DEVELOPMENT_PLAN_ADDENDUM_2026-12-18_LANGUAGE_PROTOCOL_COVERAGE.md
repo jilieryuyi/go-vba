@@ -1696,3 +1696,19 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: `c7d8d4e288e5a518858898b39ad17187b1e34bdd`.
 - Coverage matrix is based on the subtype payload grammar already centralized in `vba_variant_file_codec.go` and the scalar decoders; no new wire representation or permissive fallback was introduced.
+
+
+## 2026-12-18 implementation increment — dynamic scalar-array descriptor boundaries
+
+- [x] Add malformed descriptor matrix for ordinary Long dynamic arrays embedded in UDT sequential streams.
+- [x] Cover absent/zero/excessive rank, truncated dimension metadata, zero element count, upper-bound overflow, maximum 32-bit dimension cardinality, and multi-dimension uint64 element-count overflow.
+- [x] Exercise Random and Binary decoders; require zero consumed bytes and no partial field map on every failure.
+- [x] Verify both signed VBA Long bound endpoints (MinInt32 and MaxInt32) decode and preserve adjacent-field boundaries.
+- [x] Keep coverage in the existing UDT layout test file.
+- [ ] Execute focused UDT tests and full Go suite on an allocated runner.
+- LP-04/LP-06: dynamic scalar-array descriptor checks now have explicit overflow and endpoint cases in addition to nested UDT-array coverage. Remaining work includes broader cross-product testing for all element kinds, string codec edge cases, array composition, and the clause-by-clause MS-VBAL audit. 100% language protocol coverage remains unclaimed.
+
+### Validation log — dynamic scalar-array descriptors
+
+- Test commit: f8ebe8d2f864f71bc3af31beb4d42072788cbd79.
+- Tests validate decoder behavior at the UDT stream boundary; they do not change descriptor encoding or claim that CI ran successfully.
