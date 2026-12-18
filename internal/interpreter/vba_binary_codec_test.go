@@ -2311,6 +2311,47 @@ func TestVBAFileDynamicArrayStringDecoderRejectsTruncationAndPreservesSiblingByt
 }
 
 
+// TestVBAFileDynamicArrayVariantDecoderRejectsTruncationAndPreservesSiblingBytes
+// exercises Variant type descriptors plus their subtype-specific payloads.
+func TestVBAFileDynamicArrayVariantDecoderRejectsTruncationAndPreservesSiblingBytes(t *testing.T) {
+	descriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	variantPayload, err := encodeVBAFileVariant(runtime.Long(0x12345678), true)
+	if err != nil {
+		t.Fatalf("encode Variant Long fixture: %v", err)
+	}
+	for cut := 0; cut < len(variantPayload); cut++ {
+		data := append(append([]byte(nil), descriptor...), variantPayload[:cut]...)
+		_, consumed, decodeErr := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), data)
+		if decodeErr == nil {
+			t.Errorf("Variant record prefix %d/%d accepted, consumed %d bytes", cut, len(variantPayload), consumed)
+		}
+		if consumed != 0 {
+			t.Errorf("Variant record prefix %d/%d consumed %d bytes on failure, want 0", cut, len(variantPayload), consumed)
+		}
+	}
+
+	data := append(append([]byte(nil), descriptor...), variantPayload...)
+	data = append(data, 0xde, 0xad)
+	array, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), data)
+	if err != nil {
+		t.Fatalf("decode complete Variant array followed by sibling field: %v", err)
+	}
+	if want := len(descriptor) + len(variantPayload); consumed != want {
+		t.Fatalf("consumed %d bytes, want Variant array extent %d", consumed, want)
+	}
+	if !bytes.Equal(data[consumed:], []byte{0xde, 0xad}) {
+		t.Fatalf("sibling field = %x, want dead", data[consumed:])
+	}
+	value, err := array.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 0x12345678 || value.Kind() != runtime.LongKind {
+		t.Fatalf("decoded Variant element = kind %s value %x err %v; want Long 0x12345678", value.Kind(), got, err)
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
