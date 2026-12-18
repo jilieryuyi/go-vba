@@ -588,7 +588,7 @@ func TestRandomDynamicStringArrayRoundTripPreservesBoundsAndEmptyElements(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	values := []string{"", "alpha", "", "omega"}
+	values := []string{"", "A\\x00B", "", "omega"}
 	for i, value := range values {
 		if err := array.SetElement(i, runtime.String(value)); err != nil {
 			t.Fatal(err)
