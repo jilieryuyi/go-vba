@@ -1081,3 +1081,53 @@ func TestVBAFileVariantRandomDescriptorRoundTripCoversEveryScalarSubtype(t *test
 		})
 	}
 }
+
+// TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement verifies
+// that a syntactically complete first element is not published when a later
+// Variant descriptor is invalid. Both file modes must preserve the complete
+// destination array on failure.
+func TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement(t *testing.T) {
+	for _, random := range []bool{false, true} {
+		t.Run(map[bool]string{false: "Binary", true: "Random"}[random], func(t *testing.T) {
+			destination, err := runtime.ArrayWithBounds(
+				[]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, value := range []runtime.Variant{runtime.String("keep-a"), runtime.Long(77)} {
+				if err := destination.SetArrayAt([]int64{int64(index - 1)}, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, err := destination.Elements()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			first, err := encodeVBAFileVariant(runtime.Long(1234), random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// 0x7fff is not a declared MS-VBAL Variant type descriptor.
+			wire := append(append([]byte(nil), first...), 0xff, 0x7f)
+			if _, err := decodeVBAFileVariantArrayInto(destination, wire, random); err == nil {
+				t.Fatal("array with malformed second Variant element was accepted")
+			}
+
+			after, err := destination.Elements()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(after) != len(before) {
+				t.Fatalf("destination length changed from %d to %d", len(before), len(after))
+			}
+			for i := range before {
+				equal, equalErr := after[i].Equal(before[i])
+				if equalErr != nil || !equal {
+					t.Fatalf("destination element %d mutated to %v; want %v (equal=%v, err=%v)",
+						i, after[i], before[i], equal, equalErr)
+				}
+			}
+		})
+	}
+}
