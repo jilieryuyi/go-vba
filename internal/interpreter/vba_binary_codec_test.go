@@ -119,3 +119,30 @@ func TestRandomDynamicVariantArrayRejectsObjectElement(t *testing.T) {
 		t.Fatal("expected object Variant element to be rejected")
 	}
 }
+
+
+func TestDynamicArrayDecoderRejectsHugeDescriptorBeforeAllocation(t *testing.T) {
+	// A syntactically valid 1-D descriptor can claim billions of elements.
+	// The decoder must compare the payload size before allocating the array.
+	data := make([]byte, 10)
+	binary.LittleEndian.PutUint16(data[:2], 1)
+	binary.LittleEndian.PutUint32(data[2:6], math.MaxUint32)
+	binary.LittleEndian.PutUint32(data[6:10], uint32(math.MinInt32))
+
+	if _, err := decodeVBAFileDynamicArray(runtime.Long(0), data); err == nil {
+		t.Fatal("expected undersized payload to reject huge dynamic array descriptor")
+	}
+}
+
+func TestFixedArrayDecoderRejectsTruncatedPayload(t *testing.T) {
+	destination, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		runtime.Long(0),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeVBAFileArray(destination, []byte{1, 2, 3, 4}); err == nil {
+		t.Fatal("expected truncated second array element to be rejected")
+	}
+}
