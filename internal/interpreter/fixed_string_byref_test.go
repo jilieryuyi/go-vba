@@ -483,3 +483,46 @@ func TestStandardProcedureForwardedParenthesizedByRefFixedStringDoesNotWriteBack
 		t.Fatalf("caller value = %q, %v; want unchanged fixed-width value %q after parenthesized forwarding", actual, err, "keep ")
 	}
 }
+
+
+// Variant stores the String value, not the caller's fixed-width storage
+// metadata. Width is enforced again only when the value is assigned back to a
+// fixed-length String destination.
+func TestFixedStringVariantRoundTripReappliesDestinationWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringVariantRoundTrip",
+		"Private value As String * 5\nPrivate snapshot As Variant",
+		"value = \"abc\"\nsnapshot = value\nsnapshot = \"xy\"\nvalue = snapshot")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "xy   " {
+		t.Fatalf("fixed String value = %q, %v; want Variant round-trip to reapply width as %q", actual, err, "xy   ")
+	}
+	variant, err := module.variables.Get("snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	variantText, err := variant.Text()
+	if err != nil || variantText != "xy" {
+		t.Fatalf("Variant snapshot = %q, %v; want unpadded value %q", variantText, err, "xy")
+	}
+}
+
+// A ByVal Variant parameter receives the value of a fixed-length String, not
+// an alias to the caller's fixed-width storage.
+func TestStandardProcedureByValVariantFromFixedStringDoesNotWriteBack(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByValVariant",
+		"Private value As String * 5\n"+
+			"Private Sub Mutate(ByVal target As Variant)\ntarget = \"changed\"\nEnd Sub",
+		"value = \"keep\": Mutate value")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "keep " {
+		t.Fatalf("caller fixed String = %q, %v; want unchanged value %q after ByVal Variant mutation", actual, err, "keep ")
+	}
+}
