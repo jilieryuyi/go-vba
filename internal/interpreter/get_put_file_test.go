@@ -3661,6 +3661,14 @@ Open "malformed-binary-variant-array.dat" For Binary Access Read As #124`)
 		}
 	}
 }
+	position, seekErr := ctx.openFiles[124].stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 8 {
+		t.Fatalf("Binary stream position after unknown second descriptor = %d, want 8 bytes consumed", position)
+	}
+}
 
 
 func TestBinaryGetInvalidVariantPayloadPreservesAllDestinationElements(t *testing.T) {
