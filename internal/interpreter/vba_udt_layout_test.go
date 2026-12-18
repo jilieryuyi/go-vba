@@ -979,7 +979,7 @@ func TestVBAUDTStreamRandomRoundTripUsesDeclarationOrderWithoutPadding(t *testin
 	})
 	values := map[string]runtime.Variant{
 		"Prefix": runtime.Byte(0x5a),
-		"Payload": runtime.String("vba"),
+		"Payload": runtime.String("v\x00ba"),
 		"Child": childValue,
 		"Tail": runtime.Long(0x12345678),
 	}
@@ -987,14 +987,14 @@ func TestVBAUDTStreamRandomRoundTripUsesDeclarationOrderWithoutPadding(t *testin
 	if err != nil { t.Fatal(err) }
 	// Byte, Variant descriptor + Random string descriptor/payload, nested
 	// Integer + Random string descriptor/payload, and Long: no alignment gaps.
-	want := []byte{0x5a, 0x08, 0x00, 0x03, 0x00, 'v', 'b', 'a', 0x07, 0x00, 0x02, 0x00, 'o', 'k', 0x78, 0x56, 0x34, 0x12}
+	want := []byte{0x5a, 0x08, 0x00, 0x04, 0x00, 'v', 0x00, 'b', 'a', 0x07, 0x00, 0x02, 0x00, 'o', 'k', 0x78, 0x56, 0x34, 0x12}
 	if !bytes.Equal(encoded, want) { t.Fatalf("encoded = %x, want %x", encoded, want) }
 	withTail := append(append([]byte(nil), encoded...), 0xaa, 0xbb)
 	decoded, consumed, err := parent.DecodeRandom(withTail)
 	if err != nil { t.Fatal(err) }
 	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
 	if decoded["Prefix"].Kind() != runtime.ByteKind { t.Fatalf("Prefix kind = %s", decoded["Prefix"].Kind()) }
-	if equal, _ := decoded["Payload"].Equal(runtime.String("vba")); !equal { t.Fatalf("Payload = %v", decoded["Payload"]) }
+	if equal, _ := decoded["Payload"].Equal(runtime.String("v\x00ba")); !equal { t.Fatalf("Payload = %v", decoded["Payload"]) }
 	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
 	gotChild, err := decoded["Child"].Field("Label")
 	if err != nil { t.Fatal(err) }
