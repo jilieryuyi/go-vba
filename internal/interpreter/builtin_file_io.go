@@ -77,6 +77,30 @@ type VBAFileStreamResizer interface {
 	Truncate(size int64) error
 }
 
+// extendVBAFileForSeek applies MS-VBAL §5.4.5.3 file-size semantics.
+// targetSize is expressed in bytes, including for Random mode after the
+// caller converts the target record number to its byte extent.
+func extendVBAFileForSeek(file *vbaOpenFile, targetSize int64) error {
+	if file == nil || file.access == VBAFileRead {
+		return nil
+	}
+	size, err := vbaStreamSize(file.stream)
+	if err != nil {
+		return fmt.Errorf("get file size: %w", err)
+	}
+	if targetSize <= size {
+		return nil
+	}
+	resizer, ok := file.stream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("writable file stream cannot extend from %d to %d bytes", size, targetSize)
+	}
+	if err := resizer.Truncate(targetSize); err != nil {
+		return fmt.Errorf("extend file from %d to %d bytes: %w", size, targetSize, err)
+	}
+	return nil
+}
+
 // FileSystemIO is an optional capability layered on top of FileSystem.
 // Existing metadata-only providers remain source-compatible. OpenFile errors
 // must preserve their VBA classification through wrapping: return fs.ErrNotExist
@@ -765,6 +789,9 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 	if position != nil {
 		if *position < 1 {
 			return 0, fmt.Errorf("Seek: position must be greater than zero")
+		}
+		if err := extendVBAFileForSeek(file, *position); err != nil {
+			return 0, fmt.Errorf("Seek %d: %w", number, err)
 		}
 		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
 			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
