@@ -894,3 +894,72 @@ func TestCallerGoToHandlerClearsErrAfterNestedCalleeFailure(t *testing.T) {
 	}
 	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
+
+
+// Each recursive activation clears its handled Err state, but the parent
+// activation must retain its own handler and handle its later independent
+// error after the child returns.
+func TestRecursiveProcedureErrClearPreservesParentHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "RecursiveErrClearHandlerFrames",
+		Declarations: []ast.Declaration{
+			procedure("RecurseClearAndRaise", ast.SubProcedure, []*ast.Parameter{{
+				Name: "depth",
+				Type: &ast.TypeReference{Name: "Long"},
+				Passing: ast.ByVal,
+			}}, nil,
+				"On Error GoTo Failed\n"+
+					"If depth > 1 Then RecurseClearAndRaise depth - 1\n"+
+					"Err.Raise 724 + depth, \"recursive.clear.source\", \"failure at this activation\"\n"+
+					"Exit Sub\n"+
+					"Failed:\n"+
+					"handledCount = handledCount + 1\n"+
+					"lastNumber = Err.Number\n"+
+					"Err.Clear\n"+
+					"lastPublicNumber = Err.Number\n"+
+					"lastError = Error()\n"+
+					"Resume Next"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register recursive procedure: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"handledCount": runtime.Long(0),
+		"lastNumber": runtime.Long(0),
+		"lastPublicNumber": runtime.Long(-1),
+		"lastError": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("RecurseClearAndRaise 3")); err != nil {
+		t.Fatalf("recursive activations should clear Err and retain parent handlers: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handledCount": 3,
+		"lastNumber": 727,
+		"lastPublicNumber": 0,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	value, err := ctx.Resolve("lastError")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Text(); valueErr != nil || got != "failure at this activation" {
+		t.Errorf("Error() after Err.Clear = %q, %v; want retained last error", got, valueErr)
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
+		t.Errorf("recursive Err.Clear left public Err properties populated: %+v", ctx.errState)
+	}
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+}
