@@ -1727,7 +1727,7 @@ func TestVBAFileStringCodecUsesHostSingleByteEncoding(t *testing.T) {
 		if !bytes.Equal(encoded, want) {
 			t.Fatalf("random=%t bytes = %x, want %x", random, encoded, want)
 		}
-		decoded, err := decodeVBAFileStringWithCodec(runtime.String(""), encoded, random, codec)
+		decoded, err := decodeVBAFileStringWithCodec(runtime.String("????"), encoded, random, codec)
 		if err != nil {
 			t.Fatalf("random=%t decode: %v", random, err)
 		}
