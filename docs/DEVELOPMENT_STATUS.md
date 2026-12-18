@@ -23198,3 +23198,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The implementation's 65,526-character limit is within the spec's recommended maximum implementation limit (2^16-10); values requiring `FF FF` remain intentionally unsupported pending authoritative layout evidence.
 
 - Follow-up: applied the same invalid-UTF-8 rejection to fixed-length UDT String decoding and added a regression to the existing UDT layout test module. Commits: `dfa23cca434bc9a6b39a832e9715c9188c3a8499`, `3b605763366da1cc624df335a8dfcc8187fd2a20`.
+
+## 2026-12-18 — Binary scalar Variant descriptor round-trip matrix
+
+- Added `TestVBAFileVariantBinaryDescriptorRoundTripCoversEveryScalarSubtype` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- Covers all currently supported scalar Variant descriptors in Binary mode, including String's pre-sized destination rule; verifies subtype/value, exact byte consumption, and following-record sentinel preservation.
+- No new test file created. Implementation/test source is committed; execution remains unverified until a functioning runner supplies actual steps and logs.
+- Plan: `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`, LP-03/LP-06. Test commit: `9f17414eea44c60ef101626f62ca334f80645a05`.
