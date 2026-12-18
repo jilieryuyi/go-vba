@@ -2019,3 +2019,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - LP-05/LP-06: §5.4.5.3 is now implemented through a shared rule for byte-position and record-position modes. This corrects the narrower Random-only implementation recorded in the preceding entry; do not treat the earlier entry as complete coverage by itself.
 - Normative source: MS-VBAL v20140424 §5.4.5.3, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ (Seek Statement; PDF page 102).
 - Commits: `2b5b36cf35f78dfbfa125357e988847f2ef27aed` (shared byte-mode extension), `23dcd849b5c3f4be5741abdb5552db0ebddf5881` (shared Random/byte helper), `259b8f7a1a8f9a7ef4aa9b69748d796f00e4fec1` (byte-mode tests).
+
+
+## 2026-12-18 follow-up — Seek access matrix and provider conformance
+
+- [x] Expanded `TestSeekPastEOFRespectsModeAccessMatrix` across the permitted Seek mode/access pairs: Append (ReadWrite/Write), Binary (Read/ReadWrite/Write), Input (Read), Output (Write), and Random (Read/ReadWrite/Write). Assertions distinguish byte-based and record-based file sizes.
+- [x] Added `TestSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor` and `TestSeekPastEOFRejectsWritableProviderWithoutResizeCapability`.
+- [x] Hardened `extendVBAFileForSeek`: after a provider reports successful Truncate, the interpreter re-reads Size and requires the exact requested size. This prevents a no-op or nonconforming provider from silently violating Seek semantics.
+- [x] Added `TestSeekPastEOFRejectsProviderThatDoesNotActuallyExtend` for a provider whose Truncate returns nil without changing Size.
+- [ ] Execute focused and full Go tests; no passing test execution is claimed.
+- [ ] Re-run the complete matrix against a reference VBA runtime where available; provider capability failure classification remains implementation/provider integration behavior.
+- **Protocol baseline correction:** Microsoft Learn now lists MS-VBAL protocol revision 3.0, published 2026-08-18, as the current published version. The earlier Seek analysis cited the 2014 v1.02 PDF; it is evidence for that historical revision only and must not be treated as a complete audit of the current protocol. LP-01 is expanded to inventory revision 3.0 clauses first, record revision deltas, and explicitly label any clause only checked against v1.02 as historical/unverified for v3.0. The current revision's downloadable PDF/DOCX links were surfaced but could not be fetched in this environment, so no claim is made that §5.4.5.3 is unchanged in revision 3.0.
+- Normative revision index: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74 (Published Version table, revision 3.0 dated 2026-08-18).
+- Commits: `b75b21f9c2458e79bb24a8cfcd62cb37c09c4c59` (mode/access and resize-failure tests), `c5e938cdfc2a6e0cee717b7e330fb081e8fbe297` (verify resulting file size), `ee00fc5e6ae16585727eb1c001d2d3f906f799f0` (nonconforming provider regression).
