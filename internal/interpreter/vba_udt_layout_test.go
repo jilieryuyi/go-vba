@@ -5354,3 +5354,86 @@ func TestVBAUDTStreamNestedMultidimensionalVariantArrayPreservesDimensionOrder(t
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicStringArrayMaximumLengthBoundary(t *testing.T) {
+	layout := mustVBAUDTStreamLayoutForTest(t, "DynamicStringMaximumLength", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -3, Upper: -3}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	maximum := strings.Repeat("x", maxVBAFileStringLength)
+	if err := values.SetArrayAt([]int64{-3}, runtime.String(maximum)); err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]runtime.Variant{
+		"Values": values,
+		"Tail":   runtime.Long(0x12345678),
+	}
+
+	randomBytes, err := layout.EncodeRandom(input)
+	if err != nil {
+		t.Fatalf("encode maximum-length Random UDT String array element: %v", err)
+	}
+	binaryBytes, err := layout.EncodeBinary(input)
+	if err != nil {
+		t.Fatalf("encode maximum-length Binary UDT String array element: %v", err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary and Random UDT member bytes differ at maximum String length")
+	}
+
+	// The one-dimensional descriptor occupies ten bytes. UDT String array
+	// elements retain their 16-bit length in both modes; 65526 is FFF6,
+	// never the reserved FFFF extended-length sentinel.
+	const stringLengthOffset = 10
+	if len(randomBytes) != stringLengthOffset+2+maxVBAFileStringLength+4 {
+		t.Fatalf("encoded record length = %d, want %d", len(randomBytes), stringLengthOffset+2+maxVBAFileStringLength+4)
+	}
+	if got := binary.LittleEndian.Uint16(randomBytes[stringLengthOffset : stringLengthOffset+2]); got != uint16(maxVBAFileStringLength) {
+		t.Fatalf("String length descriptor = 0x%04x, want 0x%04x", got, maxVBAFileStringLength)
+	}
+	if got := binary.LittleEndian.Uint32(randomBytes[len(randomBytes)-4:]); got != 0x12345678 {
+		t.Fatalf("following Long bytes = 0x%08x, want 0x12345678", got)
+	}
+
+	for _, mode := range []struct {
+		name   string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: layout.DecodeRandom},
+		{name: "Binary", decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			decoded, consumed, decodeErr := mode.decode(randomBytes)
+			if decodeErr != nil {
+				t.Fatalf("decode maximum-length UDT String array element: %v", decodeErr)
+			}
+			if consumed != len(randomBytes) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(randomBytes))
+			}
+			got, getErr := decoded["Values"].ArrayAt([]int64{-3})
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			if text, textErr := got.Text(); textErr != nil || text != maximum {
+				t.Fatalf("decoded String length = %d, err=%v; want %d", len(text), textErr, len(maximum))
+			}
+			if equal, equalErr := decoded["Tail"].Equal(runtime.Long(0x12345678)); equalErr != nil || !equal {
+				t.Fatalf("following Long = %v, equal=%v, err=%v", decoded["Tail"], equal, equalErr)
+			}
+		})
+	}
+
+	if err := values.SetArrayAt([]int64{-3}, runtime.String(maximum+"x")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Values": values, "Tail": runtime.Long(0x12345678),
+	}); err == nil {
+		t.Fatal("accepted UDT String array element beyond the implementation limit")
+	}
+}
