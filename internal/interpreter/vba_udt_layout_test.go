@@ -5108,3 +5108,95 @@ func TestVBAUDTStreamDynamicVariableStringArrayHostCodecRoundTrip(t *testing.T) 
 		t.Fatalf("Binary Tail = %v, want 0x12345678", binaryDecoded["Tail"])
 	}
 }
+
+
+func TestVBAUDTStreamNestedVariantArrayBinaryParityAndTruncation(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("NestedVariantPayload", []VBAUDTStreamField{
+		{Name: "Tag", Kind: runtime.ByteKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTStreamLayout("NestedVariantEnvelope", []VBAUDTStreamField{
+		{Name: "Payload", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 0}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range []runtime.Variant{runtime.Integer(-7), runtime.String("nested"), runtime.Boolean(true)} {
+		if err := items.SetArrayAt([]int64{int64(index - 2)}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payload := runtime.UserDefinedValue("NestedVariantPayload", map[string]runtime.Variant{
+		"Tag": runtime.Byte(0xa5), "Items": items,
+	})
+	input := map[string]runtime.Variant{
+		"Payload": payload, "Tail": runtime.Long(0x76543210),
+	}
+	randomBytes, err := parent.EncodeRandom(input)
+	if err != nil {
+		t.Fatalf("encode Random nested Variant array: %v", err)
+	}
+	binaryBytes, err := parent.EncodeBinary(input)
+	if err != nil {
+		t.Fatalf("encode Binary nested Variant array: %v", err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary bytes %x differ from Random bytes %x", binaryBytes, randomBytes)
+	}
+	for _, mode := range []struct {
+		name string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: parent.DecodeRandom},
+		{name: "Binary", decode: parent.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			withTrailing := append(append([]byte(nil), randomBytes...), 0xee)
+			decoded, consumed, decodeErr := mode.decode(withTrailing)
+			if decodeErr != nil {
+				t.Fatalf("decode complete nested Variant array: %v", decodeErr)
+			}
+			if consumed != len(randomBytes) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(randomBytes))
+			}
+			gotPayload := decoded["Payload"]
+			gotItems, getErr := gotPayload.Field("Items")
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			for index, want := range []runtime.Variant{runtime.Integer(-7), runtime.String("nested"), runtime.Boolean(true)} {
+				got, itemErr := gotItems.ArrayAt([]int64{int64(index - 2)})
+				if itemErr != nil {
+					t.Fatal(itemErr)
+				}
+				if equal, _ := got.Equal(want); !equal {
+					t.Errorf("Items(%d) = %v, want %v", index-2, got, want)
+				}
+			}
+			if equal, _ := decoded["Tail"].Equal(runtime.Long(0x76543210)); !equal {
+				t.Errorf("Tail = %v, want 0x76543210", decoded["Tail"])
+			}
+
+			for end := 0; end < len(randomBytes); end++ {
+				partial, partialConsumed, partialErr := mode.decode(randomBytes[:end])
+				if partialErr == nil {
+					t.Fatalf("accepted truncated prefix of %d/%d bytes", end, len(randomBytes))
+				}
+				if partialConsumed != 0 {
+					t.Fatalf("truncated prefix %d consumed %d bytes, want 0", end, partialConsumed)
+				}
+				if partial != nil {
+					t.Fatalf("truncated prefix %d returned partial fields: %#v", end, partial)
+				}
+			}
+		})
+	}
+}
