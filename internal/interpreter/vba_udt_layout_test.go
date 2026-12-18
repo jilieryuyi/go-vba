@@ -2107,3 +2107,59 @@ func TestVBAUDTStreamRejectsMutatedNestedDeclaration(t *testing.T) {
 		t.Fatal("DecodeRandom accepted mutated nested leaf metadata")
 	}
 }
+
+
+func TestVBAUDTStreamDynamicNestedArrayPreservesVBAIntegerBoundaryBounds(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("BoundaryChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("BoundaryParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, lower := range []int64{math.MinInt32, math.MaxInt32} {
+		t.Run(fmt.Sprintf("lower_%d", lower), func(t *testing.T) {
+			bounds := []runtime.ArrayBound{{Lower: lower, Upper: lower}}
+			element := runtime.UserDefinedValue("BoundaryChild", map[string]runtime.Variant{
+				"Value": runtime.Long(42),
+			})
+			array, err := runtime.ArrayWithBounds(bounds, element)
+			if err != nil {
+				t.Fatalf("ArrayWithBounds(%d): %v", lower, err)
+			}
+			encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Children": array})
+			if err != nil {
+				t.Fatalf("EncodeRandom(%d): %v", lower, err)
+			}
+			want := []byte{1, 0, 1, 0, 0, 0}
+			want = append(want, byte(uint32(int32(lower))), byte(uint32(int32(lower))>>8),
+				byte(uint32(int32(lower))>>16), byte(uint32(int32(lower))>>24))
+			want = append(want, 42, 0, 0, 0)
+			if !bytes.Equal(encoded, want) {
+				t.Fatalf("encoded = %x, want %x", encoded, want)
+			}
+
+			decoded, consumed, err := layout.DecodeRandom(encoded)
+			if err != nil {
+				t.Fatalf("DecodeRandom(%d): %v", lower, err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+			}
+			gotBounds, err := decoded["Children"].ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+				t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+			}
+		})
+	}
+}
