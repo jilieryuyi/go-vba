@@ -3783,3 +3783,38 @@ func TestVBAUDTStreamLayoutPropagatesHostCodecIntoNestedUDTArrays(t *testing.T) 
 		}
 	}
 }
+
+
+func TestVBAUDTDecodeIntoRejectsMalformedLaterFieldWithoutChangingDestination(t *testing.T) {
+	layout, err := NewVBAUDTLayout("StableRecord", []VBAUDTFieldLayout{
+		{Name: "ID", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Enabled", Kind: runtime.BooleanKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := runtime.UserDefinedValue("StableRecord", map[string]runtime.Variant{
+		"ID": runtime.Long(41), "Enabled": runtime.Boolean(true),
+	})
+	// The Long field is valid and differs from the destination, but the
+	// following Boolean uses a non-canonical two-byte OLE Automation value.
+	// Decoding must fail before any field is committed to the destination.
+	data := []byte{0x2a, 0, 0, 0, 0x01, 0x00}
+	if _, err := decodeVBAUDTInto(layout, destination, data); err == nil {
+		t.Fatal("decodeVBAUDTInto accepted non-canonical Boolean payload")
+	}
+	id, err := destination.Field("ID")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := id.Int64(); got != 41 {
+		t.Fatalf("destination ID after failed decode = %d, want unchanged 41", got)
+	}
+	enabled, err := destination.Field("Enabled")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := enabled.Bool(); !got {
+		t.Fatal("destination Enabled changed after failed decode; want true")
+	}
+}
