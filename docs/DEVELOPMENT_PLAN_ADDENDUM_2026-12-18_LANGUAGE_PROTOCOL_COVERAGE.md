@@ -1416,3 +1416,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the test in the existing Get/Put statement test module; no new test file.
 - [ ] Execute the focused regression and full Go suite on a functioning runner; source is committed but execution remains unverified pending Actions output.
 - LP-03/LP-06: adds statement-level evidence for Random dynamic Variant array failure atomicity and record cursor behavior; nested arrays, additional malformed subtypes through public Get, and full protocol mapping remain open.
+
+
+## Validation log — Random Get dynamic Variant array failure atomicity
+
+- Test implementation commit: `c275b9ce6bf402643fd34cf2743131e85571675d`; plan/progress commit: `5bd4c1a9e0aa4b363a31e6866fd466e980e32cac`.
+- Push Actions run #24801 (`50291848345`) completed both Windows native Automation and Go 1.23 test jobs as failed; both expose `steps: null` and no log URLs. No executable test output was produced. Record this as runner/job-startup evidence, not a source-level test failure or pass.
+- CI remains non-blocking. Re-run the focused test and full suite when a runner provides executable steps/logs; no pass is claimed.
