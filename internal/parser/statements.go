@@ -447,6 +447,10 @@ func (p *Parser) parseWriteFileStatement() ast.Statement {
 	}
 	p.advance()
 	stmt := &ast.WriteFileStatement{FileNumber: number}
+	if p.peek().Kind == token.Newline || p.peek().Kind == token.EOF || p.peek().Kind == token.Colon {
+		stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: number.GetSpan().End}}
+		return stmt
+	}
 	for {
 		value := p.parse(0)
 		if value == nil {
