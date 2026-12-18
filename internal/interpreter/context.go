@@ -5301,9 +5301,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					return runtime.Variant{}, followingErr
 				}
 			} else if ch != '\n' {
-				if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
-					return runtime.Variant{}, seekErr
-				}
+				return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q after Date field", ch)
 			}
 			break
 		}
