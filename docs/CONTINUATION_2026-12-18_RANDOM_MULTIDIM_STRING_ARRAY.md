@@ -295,3 +295,12 @@
 - [x] Added every truncated prefix for each supported fixed-width Variant scalar payload, including Decimal's 16-byte body.
 - [x] Kept both protocol tests in the existing `internal/interpreter/vba_variant_file_codec_test.go`.
 - [ ] CI verification is pending; do not treat commit creation as a passing test run.
+
+
+## 2026-12-18 — Variant String record length boundaries
+
+- [x] Added Random-mode String length tests for empty, one-byte, maximum supported length, maximum-length truncation, over-limit length, and the `0xffff` extended-length sentinel.
+- [x] Verified Random String decoding reports the exact record size and leaves following bytes for the next record.
+- [x] Added Binary-mode String tests proving the pre-sized destination determines payload length and all shorter payloads are rejected.
+- [x] Kept coverage in the existing Variant codec test file.
+- [ ] Runtime/CI verification remains pending.
