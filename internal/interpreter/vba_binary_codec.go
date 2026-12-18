@@ -245,6 +245,9 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 	updated := destination.Clone()
 	offset := 0
 	for index, element := range elements {
+		if offset > len(data) {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: short array buffer: consumed %d of %d bytes", offset, len(data))
+		}
 		value, consumed, decodeErr := decodeVBAFileValue(element.Kind(), data[offset:])
 		if decodeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: array element %d: %w", index, decodeErr)
@@ -347,10 +350,25 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 		}
 		bounds[i] = runtime.ArrayBound{Lower: lower, Upper: upper}
 	}
+	minimumElementSize := 2 // Variant descriptors and Random strings.
 	if elementKind != runtime.StringKind && elementKind != runtime.EmptyKind {
-		if _, err := vbaFileValueSize(elementKind); err != nil {
+		size, sizeErr := vbaFileValueSize(elementKind)
+		if sizeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: unsupported dynamic array element type %s", elementKind)
 		}
+		minimumElementSize = size
+	}
+	elementCount := uint64(1)
+	for i, bound := range bounds {
+		count := uint64(bound.Upper-bound.Lower) + 1
+		if count == 0 || elementCount > math.MaxUint64/count {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: dynamic array element count overflows at dimension %d", i+1)
+		}
+		elementCount *= count
+	}
+	available := len(data) - descriptorSize
+	if elementCount > uint64(available/minimumElementSize) {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: dynamic array payload is too short for %d elements", elementCount)
 	}
 	array, err := runtime.ArrayWithBounds(bounds, elementDefault)
 	if err != nil {
@@ -363,6 +381,9 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 	offset := descriptorSize
 	variantElements := elementKind == runtime.EmptyKind
 	for i := range elements {
+		if offset > len(data) {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: dynamic array payload ended after %d elements", i)
+		}
 		var value runtime.Variant
 		var consumed int
 		var decodeErr error
