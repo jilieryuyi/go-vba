@@ -274,6 +274,38 @@ func TestParseResumeModes(t *testing.T) {
 	}
 }
 
+func TestParseWidthFileStatement(t *testing.T) {
+	statements := parseStatements(t, "Width #1, 120")
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want 1", len(statements))
+	}
+	statement, ok := statements[0].(*ast.WidthFileStatement)
+	if !ok {
+		t.Fatalf("statement = %T, want WidthFileStatement", statements[0])
+	}
+	if statement.FileNumber == nil || statement.LineWidth == nil {
+		t.Fatalf("Width statement operands missing: %#v", statement)
+	}
+	if !statement.GetSpan().IsValid() {
+		t.Fatalf("Width statement has invalid span: %#v", statement.GetSpan())
+	}
+}
+
+func TestWidthFileStatementRequiresMarkedFileNumberAndWidth(t *testing.T) {
+	for _, source := range []string{"Width 1, 80", "Width #1", "Width #, 80", "Width #1,"} {
+		t.Run(source, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 0 || len(diagnostics) == 0 {
+				t.Fatalf("accepted invalid Width statement: statements=%#v diagnostics=%+v", statements, diagnostics)
+			}
+		})
+	}
+}
+
 func TestParseResetFileStatement(t *testing.T) {
 	statements := parseStatements(t, "Reset")
 	if len(statements) != 1 {
