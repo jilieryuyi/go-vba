@@ -947,3 +947,23 @@ func TestVBAFileVariantStringUsesModeSpecificLengthDescriptor(t *testing.T) {
 	}
 }
 
+
+
+// TestVBAFileVariantDescriptorRecognizesOnlyDefined16BitValues exhausts the
+// complete descriptor domain. Every descriptor not listed by MS-VBAL must be
+// rejected as unknown, including values with otherwise plausible low bytes
+// and every non-zero high byte.
+func TestVBAFileVariantDescriptorRecognizesOnlyDefined16BitValues(t *testing.T) {
+	for raw := uint32(0); raw <= 0xffff; raw++ {
+		data := []byte{byte(raw), byte(raw >> 8)}
+		_, _, err := decodeVBAFileVariant(runtime.Empty(), data, false)
+		_, defined := vbaVariantDescriptorKinds[uint16(raw)]
+		unknown := err != nil && strings.Contains(err.Error(), "unknown Variant type descriptor")
+		if defined && unknown {
+			t.Errorf("defined Variant descriptor 0x%04x was rejected as unknown: %v", raw, err)
+		}
+		if !defined && !unknown {
+			t.Errorf("undefined Variant descriptor 0x%04x was not rejected as unknown: %v", raw, err)
+		}
+	}
+}
