@@ -156,3 +156,10 @@
 - Raises a runtime error in the innermost collection loop and resumes to a label after both outer and inner `For Each` blocks.
 - Asserts neither loop advances to another element, each enumerator factory is created once, the destination executes once, and all continuation/GoSub/execution-frame state is cleared.
 - No runtime change and no new test file. CI validation is pending.
+
+## Resume Label abandons GoSub from For Each
+
+- Added `TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub` in the existing interpreter error-recovery test file.
+- A fault in a GoSub called from a For Each body resumes to a label after the loop and GoSub, verifying that neither the enumerator nor the GoSub return address is resumed.
+- Checks single-iteration behavior, single enumerator initialization, target execution, and cleanup of GoSub/loop/retry continuation and execution-frame state.
+- No runtime change and no additional test file.
