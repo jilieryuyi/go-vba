@@ -1326,13 +1326,12 @@ func TestReadLineRetriesTransientEmptyCRLookahead(t *testing.T) {
 	}
 }
 
-
 func TestReadLinePreservesReadErrorReturnedWithData(t *testing.T) {
 	tests := []struct {
-		name string
-		data string
-		failOnRead int
-		wantLine string
+		name        string
+		data        string
+		failOnRead  int
+		wantLine    string
 	}{
 		{name: "ordinary byte", data: "abc", failOnRead: 2, wantLine: "ab"},
 		{name: "line terminator", data: "a\nb", failOnRead: 2, wantLine: "a"},
@@ -1349,8 +1348,8 @@ func TestReadLinePreservesReadErrorReturnedWithData(t *testing.T) {
 			file := ctx.openFiles[46]
 			file.stream = &inputReadErrorWithDataStream{
 				VBAFileStream: file.stream,
-				failOnRead: tt.failOnRead,
-				err: errInjectedSeekFailure,
+				failOnRead:    tt.failOnRead,
+				err:           errInjectedSeekFailure,
 			}
 			line, err := ctx.ReadLineFileNumber(46)
 			if line != tt.wantLine {
