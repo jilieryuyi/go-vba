@@ -526,10 +526,19 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	for {
 		n, err := file.stream.Read(one[:])
 		if n == 1 {
+			if err != nil && !errors.Is(err, io.EOF) {
+				if one[0] != '\n' && one[0] != '\r' {
+					line = append(line, one[0])
+				}
+				return string(line), fmt.Errorf("Line Input %d: %w", number, err)
+			}
 			switch one[0] {
 			case '\n':
 				return string(line), nil
 			case '\r':
+				if errors.Is(err, io.EOF) {
+					return string(line), nil
+				}
 				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
 				if seekErr != nil {
 					return "", fmt.Errorf("Line Input %d: locate after carriage return: %w", number, seekErr)
