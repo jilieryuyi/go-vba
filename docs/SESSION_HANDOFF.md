@@ -8051,3 +8051,12 @@ Date: 2026-12-11
 - Scenario: a member assignment fails inside `With receiver`; the handler repairs the divisor and executes bare `Resume`. Assertions cover retrying the exact member assignment with the With receiver restored, running the remaining body exactly once, Err.Number, handler invocation count, and With/recovery/execution-frame cleanup.
 - Validation remains pending. Earlier Actions jobs exposed no steps and their log blobs are no longer available; do not claim this test passed. Run the focused interpreter package and full suite on a functioning runner.
 - Next: continue with bare Resume in nested For/For Each and Do/While bodies, then procedure/GoSub boundaries. Keep all On Error protocol tests in `on_error_test.go`; distinguish Resume's retry semantics from Resume Next's skip semantics. Protocol coverage is not yet 100%.
+
+
+## 2026-12-18 — Plain Resume inside For
+
+- Regression commit: `d878e16cfa49941f7305061c3703b871bfe97a67`.
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideFor` to `internal/interpreter/on_error_test.go`, keeping error protocol coverage consolidated.
+- The failing division occurs in the active For body. The handler repairs the divisor and uses bare `Resume`; assertions require the exact statement to retry, the current iteration to continue once, the loop to advance normally, and recovery/loop/execution state to be cleared.
+- Validation is pending. The previous Actions run reported failed jobs without steps or logs; no test pass is claimed.
+- Next: cover plain Resume inside For Each and Do/While bodies, then inspect cross-procedure and GoSub boundaries against MS-VBAL §5.4.4.2.
