@@ -418,7 +418,6 @@ func TestNormalizeFixedLengthStringPreservesUTF16Surrogates(t *testing.T) {
 	}
 }
 
-
 func TestStandardProcedureByRefFixedStringMultidimensionalArrayElementPreservesWidth(t *testing.T) {
 	module := executeFixedStringByRefModule(t, "FixedStringByRefMultidimensionalArray",
 		"Private values(2 To 3, -1 To 0) As String * 5\nPrivate source As String\n"+
