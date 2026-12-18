@@ -533,3 +533,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep these codec boundary cases in the existing `vba_binary_codec_test.go` file.
 - [ ] Run focused and full Go tests on a functioning Go 1.23 runner; this increment has not been executed locally and CI has not reported success.
 - LP-03/LP-05: adds the upper rank rejection edge and both legal signed lower-bound endpoints, complementing malformed count, upper-bound, descriptor truncation, and product-overflow cases.
+
+
+## 2026-12-18 implementation increment — Decimal payload canonical boundaries
+
+- [x] Accept the maximum legal Decimal scale (28) with the canonical negative sign byte (0x80), verifying the exact rational value.
+- [x] Reject every nonzero value of both reserved Decimal header bytes (all 510 invalid byte cases).
+- [x] Keep the tests in the existing `vba_variant_file_codec_test.go` module test file.
+- [ ] Execute focused and full Go tests on a functioning runner; no local test execution is available in this workflow and latest CI runs remain failed.
+- LP-05/LP-06: expands Decimal payload validation beyond truncated payload, scale 29, and invalid sign 0x01, covering reserved-field canonicality and the legal scale/sign edge.
