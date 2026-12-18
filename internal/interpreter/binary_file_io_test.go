@@ -1493,3 +1493,57 @@ func TestRandomPutMismatchedBoundaryAdvanceRestoresPostWriteCursor(t *testing.T)
 		t.Fatalf("cursor after mismatched boundary advance = %d, %v; want restored post-write cursor 2", cursor, seekErr)
 	}
 }
+
+
+func TestRandomSeekBeyondEOFRespectsFileAccess(t *testing.T) {
+	t.Run("writable Seek extends through the target record", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-seek-writable-extension.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte("DATA")}
+		if err := ctx.OpenFileNumber(150, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(150, 4); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.SeekFileRecord(150, 3); err != nil || got != 3 {
+			t.Fatalf("SeekFileRecord(3) = %d, %v; want record 3", got, err)
+		}
+		if got := len(fs.files[path].data); got != 12 {
+			t.Fatalf("writable Random Seek file size = %d, want full target-record extent 12", got)
+		}
+		if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 8 {
+			t.Fatalf("writable Random Seek cursor = %d, %v; want record 3 offset 8", got, err)
+		}
+		if got, err := ctx.SeekFileNumber(150, nil); err != nil || got != 3 {
+			t.Fatalf("implicit Random Seek position = %d, %v; want record 3", got, err)
+		}
+	})
+
+	t.Run("read-only Seek moves without extending", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-seek-readonly-no-extension.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte("DATA")}
+		if err := ctx.OpenFileNumber(151, path, VBAFileRandom, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(151, 4); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.SeekFileRecord(151, 3); err != nil || got != 3 {
+			t.Fatalf("SeekFileRecord(3) = %d, %v; want record 3", got, err)
+		}
+		if got := len(fs.files[path].data); got != 4 {
+			t.Fatalf("read-only Random Seek changed file size to %d, want 4", got)
+		}
+		if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 8 {
+			t.Fatalf("read-only Random Seek cursor = %d, %v; want record 3 offset 8", got, err)
+		}
+		if _, err := ctx.GetFileRecord(151, 3); !errors.Is(err, io.EOF) {
+			t.Fatalf("Get record beyond read-only EOF = %v, want io.EOF", err)
+		}
+		if got := len(fs.files[path].data); got != 4 {
+			t.Fatalf("read-only Get beyond EOF changed file size to %d, want 4", got)
+		}
+	})
+}
