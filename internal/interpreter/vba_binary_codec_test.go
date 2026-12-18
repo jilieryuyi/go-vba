@@ -145,3 +145,15 @@ func TestFixedArrayDecoderRejectsTruncatedPayload(t *testing.T) {
 		t.Fatal("expected truncated second array element to be rejected")
 	}
 }
+
+
+func TestVBAFileDecimalDecoderRejectsReservedField(t *testing.T) {
+	data, err := encodeVBAFileDecimal(runtime.DecimalFromInt64(123))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[0] = 1
+	if _, err := decodeVBAFileDecimal(data); err == nil {
+		t.Fatal("expected non-zero Decimal reserved field to be rejected")
+	}
+}
