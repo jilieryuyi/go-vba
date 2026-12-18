@@ -142,6 +142,7 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 - `Print #` 逗号分隔符按 14 字符打印区推进；达到 Width # 行宽时立即写入行终止符，即使后续输出项以分号连接。
 - `Print #` 支持 `Tab`、`Tab(n)` 和 `Spc(n)`：Tab 无参数推进到下一个 14 字符打印区，Tab(n) 按绝对列定位并在回退时换行，Spc(n) 输出指定数量空格；三者均遵循 Width # 自动换行。
 - `Print #` 按 Variant 类型格式化输出：Boolean 为 `True`/`False`，Null 为 `Null`，Empty 不输出，Error 为 `Error ` 加错误代码，数值前后各添加空格，Date 与其他可字符串强制转换的值使用运行时字符串转换。
+- `Write #` 支持 Error 值的 `#ERROR n#` 标记；Date 按 MS-VBAL 规则省略零时间或零日期部分；`Write #` 不带输出列表时写入空记录。
 - `Get`、`Put`、`Seek`、`Lock`、`Unlock` 支持规范定义的文件号和可选记录/位置子句。
 - `Print #`、`Write #`、`Input #`、`Line Input #` 使用标记文件号语法。
 
