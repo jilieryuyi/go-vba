@@ -209,6 +209,41 @@ func TestWriteFileFieldFormatting(t *testing.T) {
 	}
 }
 
+func TestInputFileCoercesFieldsToDeclaredVariableTypes(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["input-typed.txt"] = &memoryVBAStream{data: []byte("42,#2024-03-05#,#TRUE#,3.5\r\n")}
+	executeFileSource(t, ctx, "Dim count As Integer\nDim day As Date\nDim enabled As Boolean\nDim label As String\nOpen \"input-typed.txt\" For Input As #1\nInput #1, count, day, enabled, label\nClose #1")
+
+	count, err := ctx.Variables.Get("count")
+	if err != nil || count.Kind() != runtime.IntegerKind {
+		t.Fatalf("count = %v (%v), want Integer", count, err)
+	}
+	if got, _ := count.Int64(); got != 42 {
+		t.Fatalf("count = %d, want 42", got)
+	}
+	day, err := ctx.Variables.Get("day")
+	if err != nil || day.Kind() != runtime.DateKind {
+		t.Fatalf("day = %v (%v), want Date", day, err)
+	}
+	if got, _ := day.Time(); got.Format("2006-01-02") != "2024-03-05" {
+		t.Fatalf("day = %v, want 2024-03-05", got)
+	}
+	enabled, err := ctx.Variables.Get("enabled")
+	if err != nil || enabled.Kind() != runtime.BooleanKind {
+		t.Fatalf("enabled = %v (%v), want Boolean", enabled, err)
+	}
+	if got, _ := enabled.Bool(); !got {
+		t.Fatal("enabled = False, want True")
+	}
+	label, err := ctx.Variables.Get("label")
+	if err != nil || label.Kind() != runtime.StringKind {
+		t.Fatalf("label = %v (%v), want String", label, err)
+	}
+	if got, _ := label.Text(); got != "3.5" {
+		t.Fatalf("label = %q, want %q", got, "3.5")
+	}
+}
+
 func TestInputFileReadsFieldsAcrossPhysicalRecords(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["input-fields.txt"] = &memoryVBAStream{data: []byte("\"alpha,beta\", 42,\r\n#TRUE#,,\"tail\"\r\n")}
