@@ -64,6 +64,25 @@ func TestVBAFileVariantNumericDescriptorRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVBAFileVariantStringBinaryDescriptorHasNoLengthPrefix(t *testing.T) {
+	encoded, err := encodeVBAFileVariant(runtime.String("hello"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{0x08, 0x00, 'h', 'e', 'l', 'l', 'o'}
+	if string(encoded) != string(want) {
+		t.Fatalf("Binary Variant String = %v, want %v", encoded, want)
+	}
+	decoded, consumed, err := decodeVBAFileVariant(runtime.String("hello"), encoded, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := decoded.Text()
+	if err != nil || text != "hello" || consumed != len(encoded) {
+		t.Fatalf("decoded = %q, consumed %d, err %v; want %q and %d bytes", text, consumed, err, "hello", len(encoded))
+	}
+}
+
 func TestVBAFileVariantStringRandomDescriptorAndLength(t *testing.T) {
 	encoded, err := encodeVBAFileVariant(runtime.String("hello"), true)
 	if err != nil {
