@@ -133,9 +133,10 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	}
 }
 
-// 0xFFFF is reserved as the Random-mode extended-length sentinel.
-// Ordinary 16-bit length descriptors therefore top out at 0xFFFE.
-const maxVBAFileStringLength = 65534
+// MS-VBAL recommends an implementation limit no greater than 2^16-10
+// characters for variable-length strings. The ASCII file codec uses one byte
+// per character, so this limit applies consistently to Binary and Random mode.
+const maxVBAFileStringLength = 65526
 
 // validateVBAFileANSI currently accepts the ASCII subset, which is invariant
 // across Windows ANSI code pages. Non-ASCII conversion requires an explicit
@@ -162,14 +163,13 @@ func encodeVBAFileString(value runtime.Variant, random bool) ([]byte, error) {
 	if err := validateVBAFileANSI(text); err != nil {
 		return nil, err
 	}
-	// Binary-mode strings have no 16-bit length descriptor; their byte
-	// count comes from the destination value on Get. The descriptor limit
-	// therefore applies only to Random-mode strings.
-	if !random {
-		return []byte(text), nil
-	}
 	if len(text) > maxVBAFileStringLength {
 		return nil, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", len(text), maxVBAFileStringLength)
+	}
+	// Binary mode omits the length descriptor, but the implementation's
+	// String value limit is independent of the file mode.
+	if !random {
+		return []byte(text), nil
 	}
 	data := make([]byte, 2+len(text))
 	binary.LittleEndian.PutUint16(data[:2], uint16(len(text)))
@@ -195,6 +195,9 @@ func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) 
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported")
 		}
 		offset = 2
+	}
+	if length > maxVBAFileStringLength {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", length, maxVBAFileStringLength)
 	}
 	if length > len(data)-offset {
 		return runtime.Variant{}, fmt.Errorf("VBA file I/O: short string data: got %d bytes, need %d", len(data)-offset, length)
