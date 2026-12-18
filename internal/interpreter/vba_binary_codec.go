@@ -233,7 +233,15 @@ func encodeVBAFileArray(value runtime.Variant) ([]byte, error) {
 		if element.Kind() != firstKind {
 			return nil, fmt.Errorf("VBA file I/O: array element %d has subtype %s; expected homogeneous %s array", index, element.Kind(), firstKind)
 		}
-		part, encodeErr := encodeVBAFileValue(element)
+		var part []byte
+		var encodeErr error
+		if firstKind == runtime.StringKind {
+			// Binary-mode top-level array elements are not UDT members, so
+			// variable-length Strings are written without Random length prefixes.
+			part, encodeErr = encodeVBAFileString(element, false)
+		} else {
+			part, encodeErr = encodeVBAFileValue(element)
+		}
 		if encodeErr != nil {
 			return nil, fmt.Errorf("VBA file I/O: array element %d: %w", index, encodeErr)
 		}
@@ -265,7 +273,20 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 		if offset > len(data) {
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: short array buffer: consumed %d of %d bytes", offset, len(data))
 		}
-		value, consumed, decodeErr := decodeVBAFileValue(element.Kind(), data[offset:])
+		var value runtime.Variant
+		var consumed int
+		var decodeErr error
+		if element.Kind() == runtime.StringKind {
+			// The destination String's current length determines how many
+			// Binary-mode bytes belong to this array element.
+			value, decodeErr = decodeVBAFileString(element, data[offset:], false)
+			if decodeErr == nil {
+				current, _ := element.Text()
+				consumed = len(current)
+			}
+		} else {
+			value, consumed, decodeErr = decodeVBAFileValue(element.Kind(), data[offset:])
+		}
 		if decodeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: array element %d: %w", index, decodeErr)
 		}
