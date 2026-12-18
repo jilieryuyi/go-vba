@@ -142,3 +142,10 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add Windows-1252 quoted/unquoted round-trip and undefined-byte/no-assignment regressions to the existing `get_put_file_test.go`; no new test file.
 - [ ] Execute focused Input # tests and the full Go suite on a functioning runner; no passing execution result is claimed.
 - LP-02/LP-05 scope: sequential `Input #` no longer treats ANSI field payload bytes as UTF-8. Delimiter recognition remains byte-oriented for ASCII syntax. Multi-byte code-page compatibility (including CP932 delimiter-byte edge cases) still requires a dedicated design and reference-runtime validation.
+
+## 2026-12-18 implementation increment — Input # mode validation
+
+- [x] Restrict `Input #` field reads to files opened `For Input` with `Access Read`; Output, Append, Binary, and Random modes are rejected with `ErrBadFileMode`.
+- [x] Add non-Input mode regressions to the existing `get_put_file_test.go` module test file; no new test file.
+- [ ] Execute focused Input # tests and the full suite on a functioning runner; code remains execution-unverified.
+- LP-05: closes a mode-validation gap where the Input statement's field reader previously accepted readable Binary/Random files and could interpret byte-oriented payloads as delimited text.
