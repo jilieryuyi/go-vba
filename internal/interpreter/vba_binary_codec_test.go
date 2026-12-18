@@ -409,3 +409,68 @@ func TestRandomDynamicStringArrayRejectsTruncatedLengthAndExtendedLength(t *test
 		t.Fatal("expected unsupported extended-length string to be rejected")
 	}
 }
+
+
+func TestRandomTwoDimensionalDynamicStringArrayPreservesBoundsAndOrder(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []string{"", "north", "south", ""}
+	for i, value := range values {
+		if err := array.SetElement(i, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.StringKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 2 {
+		t.Fatalf("rank = %d, want 2", got)
+	}
+	if got := binary.LittleEndian.Uint32(encoded[2:6]); got != 2 {
+		t.Fatalf("first dimension count = %d, want 2", got)
+	}
+	if got := int32(binary.LittleEndian.Uint32(encoded[6:10])); got != -1 {
+		t.Fatalf("first dimension lower bound = %d, want -1", got)
+	}
+	if got := binary.LittleEndian.Uint32(encoded[10:14]); got != 2 {
+		t.Fatalf("second dimension count = %d, want 2", got)
+	}
+	if got := int32(binary.LittleEndian.Uint32(encoded[14:18])); got != 2 {
+		t.Fatalf("second dimension lower bound = %d, want 2", got)
+	}
+
+	// The decoder must consume each variable-length string in row-major order
+	// and ignore bytes remaining in the fixed-length Random record.
+	withRecordPadding := append(append([]byte(nil), encoded...), 0xA5, 0x5A)
+	decoded, err := decodeVBAFileDynamicArray(runtime.String(""), withRecordPadding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := decoded.ArrayBounds()
+	if err != nil || len(gotBounds) != len(bounds) {
+		t.Fatalf("decoded bounds = %+v, err = %v", gotBounds, err)
+	}
+	for i := range bounds {
+		if gotBounds[i] != bounds[i] {
+			t.Errorf("dimension %d bounds = %+v, want %+v", i+1, gotBounds[i], bounds[i])
+		}
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(values) {
+		t.Fatalf("decoded %d elements, want %d", len(got), len(values))
+	}
+	for i, want := range values {
+		value, textErr := got[i].Text()
+		if textErr != nil || value != want {
+			t.Errorf("row-major element %d = %q, %v; want %q", i, value, textErr, want)
+		}
+	}
+}
