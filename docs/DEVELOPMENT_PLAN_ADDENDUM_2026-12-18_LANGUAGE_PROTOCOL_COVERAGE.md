@@ -1909,3 +1909,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Added `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF`.
 - Commit: `2f28dfa52302e118487436fef2e9e0f1c661025e`.
 - Earlier Actions run #24881 ended with failed jobs but no step data (`steps:null`); no test execution conclusion can be drawn.
+
+
+## 2026-12-18 follow-up — explicit Random Seek provider failure
+
+- [x] Add `TestRandomSeekFileRecordFailurePreservesCursor`: inject an absolute-seek provider error while the stream is at byte offset 2; assert the error is preserved, the byte cursor remains unchanged, and Loc/implicit Seek still report the original position.
+- [x] Keep the case in the existing `internal/interpreter/binary_file_io_test.go` file.
+- [ ] Test execution remains unverified; Actions runner failures currently expose no step logs.
+- LP-05/LP-06: explicit Random Seek provider-error path now has cursor-preservation coverage. Mismatched-successful-seek providers and remaining specification clauses still require audit.
+- Commit: `8b1addcb127a0be1e9d6798756414c113b391d08`.
