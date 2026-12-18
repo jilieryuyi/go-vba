@@ -2121,3 +2121,25 @@ func TestErrReadOnlyPropertiesRejectAssignment(t *testing.T) {
 	}
 }
 
+func TestErrClearRejectsArgumentsWithoutMutatingState(t *testing.T) {
+	before := errState{
+		number: 17, description: "failure", source: "Module.Procedure",
+		helpFile: "help.chm", helpContext: 42, lastDllError: 1234, erl: 9,
+		lastRaisedNumber: 16, lastRaisedDescription: "previous failure",
+	}
+	state := before
+	object := &errObject{state: &state}
+	for _, arguments := range [][]runtime.Variant{
+		{runtime.Long(1)},
+		{runtime.String("unexpected")},
+	} {
+		_, err := object.InvokeMember("cLeAr", arguments)
+		if !errors.Is(err, ErrUnsupportedArgument) {
+			t.Errorf("Err.Clear(%v) error = %v, want ErrUnsupportedArgument", arguments, err)
+		}
+		if state != before {
+			t.Fatalf("invalid Err.Clear mutated state: before=%#v after=%#v", before, state)
+		}
+	}
+}
+
