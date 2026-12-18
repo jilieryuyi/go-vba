@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
+	"math/big"
 	"testing"
 	"time"
 
@@ -180,4 +181,49 @@ func mustVBAFileTestDecimal(t *testing.T, value string) runtime.Variant {
 		t.Fatal(err)
 	}
 	return decimal
+}
+
+func TestVBAFileDecimalCodecBoundaryValues(t *testing.T) {
+	maxCoefficient := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 96), big.NewInt(1))
+	overflowCoefficient := new(big.Int).Lsh(big.NewInt(1), 96)
+	pow10 := func(scale int64) *big.Int {
+		return new(big.Int).Exp(big.NewInt(10), big.NewInt(scale), nil)
+	}
+	tests := []struct {
+		name    string
+		value   *big.Rat
+		wantErr bool
+	}{
+		{"maximum positive coefficient", new(big.Rat).SetInt(maxCoefficient), false},
+		{"maximum negative coefficient", new(big.Rat).SetInt(new(big.Int).Neg(new(big.Int).Set(maxCoefficient))), false},
+		{"maximum scale", new(big.Rat).SetFrac(big.NewInt(1), pow10(28)), false},
+		{"scale above maximum", new(big.Rat).SetFrac(big.NewInt(1), pow10(29)), true},
+		{"coefficient above 96 bits", new(big.Rat).SetInt(overflowCoefficient), true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			value, err := runtime.Decimal(test.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			encoded, err := encodeVBAFileDecimal(value)
+			if test.wantErr {
+				if err == nil {
+					t.Fatal("expected Decimal representation to be rejected")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, err := decodeVBAFileDecimal(encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := decoded.DecimalValue()
+			if err != nil || got.Cmp(test.value) != 0 {
+				t.Fatalf("decoded Decimal = %v, err = %v; want %v", got, err, test.value)
+			}
+		})
+	}
 }
