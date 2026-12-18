@@ -1726,3 +1726,75 @@ func TestVBAUDTStreamDynamicNestedArrayComposesFixedStringMembers(t *testing.T) 
 		t.Fatalf("Tail = %v, want 23", decoded["Tail"])
 	}
 }
+
+
+func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -3, Upper: 3}}
+	values := []runtime.Variant{
+		runtime.Empty(),
+		runtime.Null(),
+		runtime.Long(314),
+		runtime.String("mixed"),
+		runtime.Boolean(true),
+		runtime.ErrorValue(-2146828283),
+		runtime.Double(2.5),
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range values {
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	layout, err := NewVBAUDTStreamLayout("VariantArrayRecord", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Values": array,
+		"Tail":   runtime.Long(0x12345678),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withFollowing := append(append([]byte(nil), encoded...), 0xde, 0xad)
+	decoded, consumed, err := layout.DecodeRandom(withFollowing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	if !bytes.Equal(withFollowing[consumed:], []byte{0xde, 0xad}) {
+		t.Fatalf("following bytes = %x, want sentinel preserved", withFollowing[consumed:])
+	}
+	gotBounds, err := decoded["Values"].ArrayBounds()
+	if err != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("Variant array bounds = %#v, err=%v; want %#v", gotBounds, err, bounds)
+	}
+	gotValues, err := decoded["Values"].Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotValues) != len(values) {
+		t.Fatalf("decoded %d Variant elements, want %d", len(gotValues), len(values))
+	}
+	for i, want := range values {
+		if gotValues[i].Kind() != want.Kind() {
+			t.Errorf("Values[%d] subtype = %s, want %s", i, gotValues[i].Kind(), want.Kind())
+			continue
+		}
+		equal, equalErr := gotValues[i].Equal(want)
+		if equalErr != nil || !equal {
+			t.Errorf("Values[%d] = %v, want %v (equal=%v, err=%v)", i, gotValues[i], want, equal, equalErr)
+		}
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Tail = %v, want 0x12345678", decoded["Tail"])
+	}
+}
