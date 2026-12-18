@@ -592,7 +592,7 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 			if len(line) == 0 {
 				return "", io.EOF
 			}
-			return string(line), nil
+			return decodeLine()
 		}
 		if n == 0 && err == nil {
 			emptyReads++
