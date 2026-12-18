@@ -71,6 +71,12 @@ type VBAFileStream interface {
 	Size() (int64, error)
 }
 
+// VBAFileStreamResizer is an optional capability used when VBA Seek extends a writable file.
+// The provider owns the contents of newly allocated bytes; only the resulting size is specified.
+type VBAFileStreamResizer interface {
+	Truncate(size int64) error
+}
+
 // FileSystemIO is an optional capability layered on top of FileSystem.
 // Existing metadata-only providers remain source-compatible. OpenFile errors
 // must preserve their VBA classification through wrapping: return fs.ErrNotExist
