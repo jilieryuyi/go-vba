@@ -727,6 +727,9 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: element width/encoding metadata requires StringKind", name, field.Name)
 			}
 			if field.ElementKind == runtime.UserDefinedKind {
+				if field.ElementSize != 0 || field.Encoding != "" {
+					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: UDT array elements cannot specify element width or encoding", name, field.Name)
+				}
 				if field.ElementNested == nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: UDT array elements require ElementNested", name, field.Name) }
 				child, err := cloneVBAUDTStreamLayout(field.ElementNested, make(map[*VBAUDTStreamLayout]bool))
 				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
