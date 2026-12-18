@@ -1023,6 +1023,11 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	for i, value := range []int32{11, 22, 33} {
 		if err := longArray.SetElement(i, runtime.Long(value)); err != nil { t.Fatal(err) }
 	}
+	stringBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	stringArray, err := runtime.ArrayWithBounds(stringBounds, runtime.String(""))
+	if err != nil { t.Fatal(err) }
+	if err := stringArray.SetElement(0, runtime.String("alpha")); err != nil { t.Fatal(err) }
+	if err := stringArray.SetElement(1, runtime.String("beta")); err != nil { t.Fatal(err) }
 	variantBounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
 	variantArray, err := runtime.ArrayWithBounds(variantBounds, runtime.Empty())
 	if err != nil { t.Fatal(err) }
@@ -1031,11 +1036,12 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	layout, err := NewVBAUDTStreamLayout("ArrayRecord", []VBAUDTStreamField{
 		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind},
 		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+		{Name: "Names", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind},
 		{Name: "End", Kind: runtime.IntegerKind},
 	})
 	if err != nil { t.Fatal(err) }
 	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
-		"Values": longArray, "Items": variantArray, "End": runtime.Integer(7),
+		"Values": longArray, "Items": variantArray, "Names": stringArray, "End": runtime.Integer(7),
 	})
 	if err != nil { t.Fatal(err) }
 	withTrailing := append(append([]byte(nil), encoded...), 0xaa, 0xbb)
@@ -1058,6 +1064,9 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	second, err := decoded["Items"].Element(1)
 	if err != nil { t.Fatal(err) }
 	if n, _ := second.Int64(); n != 99 { t.Fatalf("Items[1] = %d, want 99", n) }
+	name, err := decoded["Names"].Element(1)
+	if err != nil { t.Fatal(err) }
+	if equal, _ := name.Equal(runtime.String("beta")); !equal { t.Fatalf("Names[1] = %v", name) }
 	if equal, _ := decoded["End"].Equal(runtime.Integer(7)); !equal { t.Fatalf("End = %v", decoded["End"]) }
 }
 
