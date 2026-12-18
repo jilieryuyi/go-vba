@@ -11,19 +11,19 @@ import (
 // explicit because VBA UDT alignment is target/ABI-sensitive. String fields
 // require an explicit fixed width and encoding; no host code page is inferred.
 type VBAUDTFieldLayout struct {
-	Name        string
-	Kind        runtime.Kind
-	Offset      int
-	Size        int
-	Encoding    string // currently "ASCII" for fixed-width String fields and String*n array elements
-	Nested      *VBAUDTLayout
-	ArrayElementNested *VBAUDTLayout
-	ArrayBounds []runtime.ArrayBound
-	ElementKind runtime.Kind
-	ElementSize int // required for StringKind array elements; zero for other fields
-	EnumTypeName string
-	EnumTypeIdentity string
-	ElementEnumTypeName string
+	Name                    string
+	Kind                    runtime.Kind
+	Offset                  int
+	Size                    int
+	Encoding                string // currently "ASCII" for fixed-width String fields and String*n array elements
+	Nested                  *VBAUDTLayout
+	ArrayElementNested      *VBAUDTLayout
+	ArrayBounds             []runtime.ArrayBound
+	ElementKind             runtime.Kind
+	ElementSize             int // required for StringKind array elements; zero for other fields
+	EnumTypeName            string
+	EnumTypeIdentity        string
+	ElementEnumTypeName     string
 	ElementEnumTypeIdentity string
 }
 
@@ -91,7 +91,9 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			if (field.ElementEnumTypeName == "") != (field.ElementEnumTypeIdentity == "") || (field.ElementEnumTypeName != "" && field.ElementKind != runtime.LongKind) {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Enum array metadata requires Long elements and both name and identity", name, field.Name)
 			}
-			if field.EnumTypeName != "" || field.EnumTypeIdentity != "" { return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar Enum metadata cannot be used on an array", name, field.Name) }
+			if field.EnumTypeName != "" || field.EnumTypeIdentity != "" {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar Enum metadata cannot be used on an array", name, field.Name)
+			}
 			if len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed array requires bounds and a supported scalar or nested UDT ElementKind", name, field.Name)
 			}
@@ -166,7 +168,9 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			if (field.EnumTypeName == "") != (field.EnumTypeIdentity == "") || (field.EnumTypeName != "" && field.Kind != runtime.LongKind) {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Enum metadata requires Long storage and both name and identity", name, field.Name)
 			}
-			if field.ElementEnumTypeName != "" || field.ElementEnumTypeIdentity != "" { return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array Enum metadata cannot be used on a scalar", name, field.Name) }
+			if field.ElementEnumTypeName != "" || field.ElementEnumTypeIdentity != "" {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array Enum metadata cannot be used on a scalar", name, field.Name)
+			}
 			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar field has incompatible composite metadata", name, field.Name)
 			}
@@ -331,7 +335,11 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 		if value.Kind() != field.Kind {
 			return nil, fmt.Errorf("VBA UDT %s.%s: got %s, want %s", layout.Name, field.Name, value.Kind(), field.Kind)
 		}
-		if field.EnumTypeIdentity != "" { if err := validateVBAUDTEnumValue(value, field.EnumTypeName, field.EnumTypeIdentity); err != nil { return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err) } }
+		if field.EnumTypeIdentity != "" {
+			if err := validateVBAUDTEnumValue(value, field.EnumTypeName, field.EnumTypeIdentity); err != nil {
+				return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
+			}
+		}
 		var encoded []byte
 		var err error
 		if field.Nested != nil {
@@ -401,12 +409,14 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 			consumed = field.Size
 		} else if field.Kind == runtime.StringKind {
 			// A fixed-length VBA String retains its full declared width.
-			// Padding spaces are part of the value (Len(field) reports the fixed length).
-			value = runtime.String(string(data[field.Offset:end]))
+			// Padding bytes are part of the value (Len(field) reports the fixed length).
+			value, err = decodeVBAUDTFixedString(data[field.Offset:end])
 			consumed = field.Size
 		} else {
 			value, consumed, err = decodeVBAFileValue(field.Kind, data[field.Offset:end])
-			if err == nil && field.EnumTypeIdentity != "" { value, err = value.WithEnumType(field.EnumTypeName, field.EnumTypeIdentity) }
+			if err == nil && field.EnumTypeIdentity != "" {
+				value, err = value.WithEnumType(field.EnumTypeName, field.EnumTypeIdentity)
+			}
 		}
 		if err != nil {
 			return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, err)
@@ -417,6 +427,17 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 		values[field.Name] = value
 	}
 	return values, nil
+}
+
+// decodeVBAUDTFixedString decodes the explicitly supported ASCII subset.
+// Other bytes require an implementation-specific ANSI code-page mapping.
+func decodeVBAUDTFixedString(data []byte) (runtime.Variant, error) {
+	for i, value := range data {
+		if value > 0x7f {
+			return runtime.Variant{}, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
+		}
+	}
+	return runtime.String(string(data)), nil
 }
 
 // encodeVBAUDTFixedString implements the deliberately narrow ASCII fixed-field
@@ -483,7 +504,11 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 		if element.Kind() != field.ElementKind {
 			return nil, fmt.Errorf("array element %d has kind %s, want %s", flat, element.Kind(), field.ElementKind)
 		}
-		if field.ElementEnumTypeIdentity != "" { if err := validateVBAUDTEnumValue(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil { return nil, fmt.Errorf("array element %d: %w", flat, err) } }
+		if field.ElementEnumTypeIdentity != "" {
+			if err := validateVBAUDTEnumValue(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil {
+				return nil, fmt.Errorf("array element %d: %w", flat, err)
+			}
+		}
 		var part []byte
 		if field.ArrayElementNested != nil {
 			if err := validateVBAUDTValueIdentity(element, *field.ArrayElementNested); err != nil {
@@ -541,7 +566,11 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 			}
 			value = newVBAUDTLayoutValue(*field.ArrayElementNested, child)
 		} else if field.ElementKind == runtime.StringKind {
-			value = runtime.String(string(data[offset : offset+width]))
+			var decodeErr error
+			value, decodeErr = decodeVBAUDTFixedString(data[offset : offset+width])
+			if decodeErr != nil {
+				return runtime.Variant{}, fmt.Errorf("array element %d: %w", offset/width, decodeErr)
+			}
 		} else {
 			var consumed int
 			var decodeErr error
@@ -552,8 +581,12 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 			if consumed != width {
 				return runtime.Variant{}, fmt.Errorf("array element codec consumed %d bytes, want %d", consumed, width)
 			}
-			if decodeErr == nil && field.ElementEnumTypeIdentity != "" { value, decodeErr = value.WithEnumType(field.ElementEnumTypeName, field.ElementEnumTypeIdentity) }
-			if decodeErr != nil { return runtime.Variant{}, decodeErr }
+			if decodeErr == nil && field.ElementEnumTypeIdentity != "" {
+				value, decodeErr = value.WithEnumType(field.ElementEnumTypeName, field.ElementEnumTypeIdentity)
+			}
+			if decodeErr != nil {
+				return runtime.Variant{}, decodeErr
+			}
 		}
 		values = append(values, value)
 	}
