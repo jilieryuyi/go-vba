@@ -129,3 +129,74 @@ func (VBAWindows1252FileTextCodec) Decode(data []byte) (string, error) {
 	}
 	return decoded.String(), nil
 }
+
+
+// VBAWindows1251FileTextCodec is an explicit Windows-1251 adapter for hosts
+// whose active ANSI code page is 1251. It is opt-in and is never inferred from
+// the operating system or locale.
+type VBAWindows1251FileTextCodec struct{}
+
+var windows1251HighRunes = [128]rune{
+	'Ђ', 'Ѓ', '‚', 'ѓ', '„', '…', '†', '‡',
+	'€', '‰', 'Љ', '‹', 'Њ', 'Ќ', 'Ћ', 'Џ',
+	'ђ', '‘', '’', '“', '”', '•', '–', '—',
+	0, '™', 'љ', '›', 'њ', 'ќ', 'ћ', 'џ',
+	'\u00a0', 'Ў', 'ў', 'Ј', '¤', 'Ґ', '¦', '§',
+	'Ё', '©', 'Є', '«', '¬', '\u00ad', '®', 'Ї',
+	'°', '±', 'І', 'і', 'ґ', 'µ', '¶', '·',
+	'ё', '№', 'є', '»', 'ј', 'Ѕ', 'ѕ', 'ї',
+	'А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З',
+	'И', 'Й', 'К', 'Л', 'М', 'Н', 'О', 'П',
+	'Р', 'С', 'Т', 'У', 'Ф', 'Х', 'Ц', 'Ч',
+	'Ш', 'Щ', 'Ъ', 'Ы', 'Ь', 'Э', 'Ю', 'Я',
+	'а', 'б', 'в', 'г', 'д', 'е', 'ж', 'з',
+	'и', 'й', 'к', 'л', 'м', 'н', 'о', 'п',
+	'р', 'с', 'т', 'у', 'ф', 'х', 'ц', 'ч',
+	'ш', 'щ', 'ъ', 'ы', 'ь', 'э', 'ю', 'я',
+}
+
+func (VBAWindows1251FileTextCodec) Encode(value string) ([]byte, error) {
+	if !utf8.ValidString(value) {
+		return nil, fmt.Errorf("string is not valid UTF-8")
+	}
+	encoded := make([]byte, 0, len(value))
+	for _, r := range value {
+		switch {
+		case r <= 0x7f:
+			encoded = append(encoded, byte(r))
+		case r >= 0xa0 && r <= 0xff:
+			// In Windows-1251 this range is not an identity mapping.
+			encoded = append(encoded, 0)
+			return nil, fmt.Errorf("character %U is not representable in Windows-1251", r)
+		default:
+			found := false
+			for i, candidate := range windows1251HighRunes {
+				if candidate != 0 && candidate == r {
+					encoded = append(encoded, byte(0x80+i))
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("character %U is not representable in Windows-1251", r)
+			}
+		}
+	}
+	return encoded, nil
+}
+
+func (VBAWindows1251FileTextCodec) Decode(data []byte) (string, error) {
+	var decoded strings.Builder
+	for offset, value := range data {
+		if value >= 0x80 {
+			r := windows1251HighRunes[int(value-0x80)]
+			if r == 0 {
+				return "", fmt.Errorf("undefined Windows-1251 byte 0x%02x at offset %d", value, offset)
+			}
+			decoded.WriteRune(r)
+			continue
+		}
+		decoded.WriteRune(rune(value))
+	}
+	return decoded.String(), nil
+}
