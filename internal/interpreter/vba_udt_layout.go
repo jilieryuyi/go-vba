@@ -1059,8 +1059,9 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			} else if len(remaining) < 2 { err = fmt.Errorf("short String length descriptor") } else {
 				length := int(binary.LittleEndian.Uint16(remaining[:2]))
 				if length == 0xffff { err = fmt.Errorf("extended-length String is not supported") } else if length > maxVBAFileStringLength { err = fmt.Errorf("String length %d exceeds supported maximum %d", length, maxVBAFileStringLength) } else if len(remaining) < 2+length { err = fmt.Errorf("short String payload: got %d bytes, need %d", len(remaining)-2, length) } else {
-					value = runtime.String(string(remaining[2:2+length]))
-					if textErr := func() error { text, _ := value.Text(); _, encodeErr := codec.Encode(text); return encodeErr }(); textErr != nil { err = textErr } else { consumed = 2+length }
+					var decoded runtime.Variant
+					decoded, err = decodeVBAFileStringWithCodec(runtime.String(strings.Repeat("?", length)), remaining[:2+length], true, codec)
+					if err == nil { value = decoded; consumed = 2+length }
 				}
 			}
 		} else {
@@ -1183,6 +1184,10 @@ func decodeVBAUDTStreamFixedVariantArray(data []byte, field VBAUDTStreamField) (
 }
 
 func encodeVBAUDTStreamNestedArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
+	return encodeVBAUDTStreamNestedArrayWithCodec(value, field, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAUDTStreamNestedArrayWithCodec(value runtime.Variant, field VBAUDTStreamField, codec VBAFileTextCodec) ([]byte, error) {
 	if value.Kind() != runtime.ArrayKind || !value.IsArrayAllocated() { return nil, fmt.Errorf("nested fixed array requires an allocated Array value") }
 	bounds, err := value.ArrayBounds()
 	if err != nil { return nil, err }
@@ -1196,13 +1201,17 @@ func encodeVBAUDTStreamNestedArray(value runtime.Variant, field VBAUDTStreamFiel
 		if element.Kind()!=runtime.UserDefinedKind { return nil,fmt.Errorf("array element %d has kind %s, want UserDefined",flat,element.Kind()) }
 		if e=validateVBAUDTValueIdentity(element,VBAUDTLayout{Name:field.ElementNested.Name,TypeIdentity:field.ElementNested.TypeIdentity}); e!=nil { return nil,fmt.Errorf("array element %d: %w",flat,e) }
 		fields,e:=element.Fields(); if e!=nil{return nil,e}
-		part,e:=field.ElementNested.EncodeRandom(fields); if e!=nil{return nil,fmt.Errorf("array element %d: %w",flat,e)}
+		part,e:=field.ElementNested.EncodeRandomWithCodec(fields, codec); if e!=nil{return nil,fmt.Errorf("array element %d: %w",flat,e)}
 		out=append(out,part...)
 	}
 	return out,nil
 }
 
 func decodeVBAUDTStreamNestedArray(data []byte, field VBAUDTStreamField) (runtime.Variant,int,error) {
+	return decodeVBAUDTStreamNestedArrayWithCodec(data, field, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTStreamNestedArrayWithCodec(data []byte, field VBAUDTStreamField, codec VBAFileTextCodec) (runtime.Variant,int,error) {
 	bounds,err:=validateVBAUDTStreamArrayBounds(field.ArrayBounds); if err!=nil{return runtime.Variant{},0,err}
 	count:=1; for _,b:=range bounds { count*=int(b.Upper-b.Lower+1) }
 	// Every encoded UDT element consumes at least one byte. Reject impossible
@@ -1213,7 +1222,7 @@ func decodeVBAUDTStreamNestedArray(data []byte, field VBAUDTStreamField) (runtim
 	values:=make([]runtime.Variant,0,count); offset:=0
 	for i:=0;i<count;i++ {
 		if offset>len(data){return runtime.Variant{},0,fmt.Errorf("invalid nested array offset")}
-		child,consumed,e:=field.ElementNested.DecodeRandom(data[offset:]); if e!=nil{return runtime.Variant{},0,fmt.Errorf("array element %d: %w",i,e)}
+		child,consumed,e:=field.ElementNested.DecodeRandomWithCodec(data[offset:], codec); if e!=nil{return runtime.Variant{},0,fmt.Errorf("array element %d: %w",i,e)}
 		if consumed<1 || consumed>len(data)-offset{return runtime.Variant{},0,fmt.Errorf("array element %d has invalid consumed length %d",i,consumed)}
 		values=append(values,newVBAUDTLayoutValue(VBAUDTLayout{Name:field.ElementNested.Name,TypeIdentity:field.ElementNested.TypeIdentity},child))
 		offset+=consumed
@@ -1226,6 +1235,10 @@ func decodeVBAUDTStreamNestedArray(data []byte, field VBAUDTStreamField) (runtim
 
 
 func encodeVBAUDTStreamDynamicNestedArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
+	return encodeVBAUDTStreamDynamicNestedArrayWithCodec(value, field, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAUDTStreamDynamicNestedArrayWithCodec(value runtime.Variant, field VBAUDTStreamField, codec VBAFileTextCodec) ([]byte, error) {
 	if value.Kind() != runtime.ArrayKind || !value.IsArrayAllocated() { return nil, fmt.Errorf("nested dynamic array requires an allocated Array value") }
 	bounds, err := value.ArrayBounds()
 	if err != nil { return nil, err }
@@ -1247,13 +1260,17 @@ func encodeVBAUDTStreamDynamicNestedArray(value runtime.Variant, field VBAUDTStr
 		if element.Kind()!=runtime.UserDefinedKind { return nil,fmt.Errorf("array element %d has kind %s, want UserDefined",i,element.Kind()) }
 		if err:=validateVBAUDTValueIdentity(element,VBAUDTLayout{Name:field.ElementNested.Name,TypeIdentity:field.ElementNested.TypeIdentity}); err!=nil{return nil,fmt.Errorf("array element %d: %w",i,err)}
 		fields,err:=element.Fields();if err!=nil{return nil,err}
-		part,err:=field.ElementNested.EncodeRandom(fields);if err!=nil{return nil,fmt.Errorf("array element %d: %w",i,err)}
+		part,err:=field.ElementNested.EncodeRandomWithCodec(fields, codec);if err!=nil{return nil,fmt.Errorf("array element %d: %w",i,err)}
 		out=append(out,part...)
 	}
 	return out,nil
 }
 
 func decodeVBAUDTStreamDynamicNestedArray(data []byte, field VBAUDTStreamField) (runtime.Variant,int,error) {
+	return decodeVBAUDTStreamDynamicNestedArrayWithCodec(data, field, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTStreamDynamicNestedArrayWithCodec(data []byte, field VBAUDTStreamField, codec VBAFileTextCodec) (runtime.Variant,int,error) {
 	if len(data)<2{return runtime.Variant{},0,fmt.Errorf("short dynamic array descriptor")}
 	rank:=int(binary.LittleEndian.Uint16(data[:2]))
 	if rank<1||rank>60{return runtime.Variant{},0,fmt.Errorf("invalid dynamic array rank %d",rank)}
@@ -1276,7 +1293,7 @@ func decodeVBAUDTStreamDynamicNestedArray(data []byte, field VBAUDTStreamField) 
 	if count>len(data)-descSize{return runtime.Variant{},0,fmt.Errorf("dynamic UDT array payload too short for %d elements",count)}
 	values:=make([]runtime.Variant,0,count);offset:=descSize
 	for i:=0;i<count;i++{
-		child,consumed,e:=field.ElementNested.DecodeRandom(data[offset:])
+		child,consumed,e:=field.ElementNested.DecodeRandomWithCodec(data[offset:], codec)
 		if e!=nil{return runtime.Variant{},0,fmt.Errorf("array element %d: %w",i,e)}
 		if consumed<1||consumed>len(data)-offset{return runtime.Variant{},0,fmt.Errorf("array element %d has invalid consumed length %d",i,consumed)}
 		values=append(values,newVBAUDTLayoutValue(VBAUDTLayout{Name:field.ElementNested.Name,TypeIdentity:field.ElementNested.TypeIdentity},child))
