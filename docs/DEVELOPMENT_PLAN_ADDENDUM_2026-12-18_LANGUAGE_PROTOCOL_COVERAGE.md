@@ -220,3 +220,9 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add regressions in the existing `builtin_file_io_test.go` and `binary_file_io_test.go` for negative and oversized provider counts; no new test files.
 - [ ] Execute focused file-I/O / Put tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: treats a malformed stream provider as an I/O failure without propagating impossible transfer counts. Normal `io.Reader`/`io.Writer` behavior and partial-progress semantics for valid counts remain unchanged.
+
+## Follow-up — Line Input provider count validation
+
+- [x] Validate both the primary one-byte read and CR look-ahead read in `ReadLineFileNumber`; malformed negative/oversized counts now return a contextual I/O error instead of risking an unbounded retry or invalid byte handling.
+- [x] Add negative and oversized count regressions to the existing `builtin_file_io_test.go`.
+- [ ] Execute focused tests and full Go suite on a functioning runner; no execution result is claimed.
