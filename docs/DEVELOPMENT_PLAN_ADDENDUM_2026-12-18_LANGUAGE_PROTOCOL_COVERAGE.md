@@ -2210,5 +2210,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Remove the intermediate Float64 rounding when converting a finite numeric value to Single; round the exact rational source directly to IEEE-754 binary32 using the standard nearest/ties-to-even conversion.
 - [x] Add a Decimal regression just above a Single midpoint that would double-round through Float64 to the wrong Single, plus an exact midpoint tie-to-even case.
 - [x] Reuse the existing `internal/runtime/coercion_test.go`; no new test file.
-- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner. The latest observed Actions jobs still fail before runner assignment (`runner_id: 0`, empty runner name, `steps: [])); no test pass is claimed.
+- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner. Push Actions run #24964 also failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`); no test pass is claimed.
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
