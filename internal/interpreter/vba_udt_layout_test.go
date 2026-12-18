@@ -1204,3 +1204,62 @@ func TestVBAUDTStreamRandomRejectsInvalidFixedNestedUDTArrayMembers(t *testing.T
 	if err != nil { t.Fatal(err) }
 	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Children": wrong}); err == nil { t.Fatal("expected wrong nested array element kind to be rejected") }
 }
+
+
+func TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("DynamicChild", []VBAUDTStreamField{
+		{Name: "ID", Kind: runtime.LongKind},
+		{Name: "Text", Kind: runtime.StringKind},
+	})
+	if err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 4, Upper: 4}}
+	placeholder := runtime.UserDefinedValue("DynamicChild", map[string]runtime.Variant{
+		"ID": runtime.Long(0), "Text": runtime.String(""),
+	})
+	array, err := runtime.ArrayWithBounds(bounds, placeholder)
+	if err != nil { t.Fatal(err) }
+	values := []runtime.Variant{
+		runtime.UserDefinedValue("DynamicChild", map[string]runtime.Variant{"ID": runtime.Long(41), "Text": runtime.String("alpha")}),
+		runtime.UserDefinedValue("DynamicChild", map[string]runtime.Variant{"ID": runtime.Long(52), "Text": runtime.String("beta")}),
+	}
+	for i, value := range values { if err := array.SetElement(i, value); err != nil { t.Fatal(err) } }
+	layout, err := NewVBAUDTStreamLayout("DynamicParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil { t.Fatal(err) }
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Children": array, "Tail": runtime.Integer(7)})
+	if err != nil { t.Fatal(err) }
+	withTrailing := append(append([]byte(nil), encoded...), 0xfe)
+	decoded, consumed, err := layout.DecodeRandom(withTrailing)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	gotBounds, err := decoded["Children"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds)!=2 || gotBounds[0]!=bounds[0] || gotBounds[1]!=bounds[1] { t.Fatalf("bounds = %#v, want %#v",gotBounds,bounds) }
+	for i,want:=range []int64{41,52}{
+		got,err:=decoded["Children"].Element(i);if err!=nil{t.Fatal(err)}
+		id,err:=got.Field("ID");if err!=nil{t.Fatal(err)}
+		if n,_:=id.Int64();n!=want{t.Errorf("Children[%d].ID = %d, want %d",i,n,want)}
+	}
+	second,err:=decoded["Children"].Element(1);if err!=nil{t.Fatal(err)}
+	textValue,err:=second.Field("Text");if err!=nil{t.Fatal(err)}
+	if got,_:=textValue.Text();got!="beta"{t.Fatalf("Children[1].Text = %q",got)}
+	if equal,_:=decoded["Tail"].Equal(runtime.Integer(7));!equal{t.Fatalf("Tail = %v",decoded["Tail"])}
+}
+
+func TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers(t *testing.T) {
+	if _,err:=NewVBAUDTStreamLayout("MissingLayout",[]VBAUDTStreamField{
+		{Name:"Children",Kind:runtime.ArrayKind,DynamicArray:true,ElementKind:runtime.UserDefinedKind},
+	});err==nil{t.Fatal("expected dynamic UDT array without ElementNested to be rejected")}
+	child,err:=NewVBAUDTStreamLayout("Child",[]VBAUDTStreamField{{Name:"ID",Kind:runtime.LongKind}})
+	if err!=nil{t.Fatal(err)}
+	layout,err:=NewVBAUDTStreamLayout("Parent",[]VBAUDTStreamField{
+		{Name:"Children",Kind:runtime.ArrayKind,DynamicArray:true,ElementKind:runtime.UserDefinedKind,ElementNested:&child},
+	})
+	if err!=nil{t.Fatal(err)}
+	if _,_,err:=layout.DecodeRandom([]byte{1,0,1});err==nil{t.Fatal("expected truncated dynamic UDT array descriptor to be rejected")}
+	bounds:=[]runtime.ArrayBound{{Lower:0,Upper:0}}
+	wrong,err:=runtime.ArrayWithBounds(bounds,runtime.Long(1));if err!=nil{t.Fatal(err)}
+	if _,err:=layout.EncodeRandom(map[string]runtime.Variant{"Children":wrong});err==nil{t.Fatal("expected non-UDT dynamic array elements to be rejected")}
+}
