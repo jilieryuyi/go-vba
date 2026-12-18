@@ -3610,6 +3610,13 @@ Open "partial-binary-variant-array.dat" For Binary Access Read As #124`)
 			t.Fatalf("values(%d) after incomplete Get = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
 		}
 	}
+	position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 8 {
+		t.Fatalf("Binary stream position after truncated second Variant payload = %d, want 8 bytes consumed", position)
+	}
 }
 
 
@@ -3695,6 +3702,13 @@ Open "invalid-binary-variant-payload.dat" For Binary Access Read As #124`)
 		if equal, _ := got.Equal(want); !equal {
 			t.Fatalf("values(%d) after invalid Variant payload = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
 		}
+	}
+	position, seekErr := ctx.openFiles[124].stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 10 {
+		t.Fatalf("Binary stream position after complete invalid Boolean payload = %d, want 10 bytes consumed", position)
 	}
 }
 
