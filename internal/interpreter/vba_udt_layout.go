@@ -4,8 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/big"
-	"time"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
