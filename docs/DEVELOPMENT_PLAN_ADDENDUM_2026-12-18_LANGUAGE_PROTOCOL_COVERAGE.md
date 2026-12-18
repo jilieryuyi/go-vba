@@ -1942,3 +1942,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - [x] Extended TestRandomSeekFileRecordFailurePreservesCursor: the provider now moves the underlying cursor before returning its injected absolute-seek error; the shared helper must roll back and preserve the original error.
 - Commit: e3ea1afef883aa75c5f3a1402907bb8be6a13049.
+
+
+## 2026-12-18 follow-up — absolute Seek rollback failure and position-query failure
+
+- [x] Add TestAbsoluteSeekReportsRollbackFailure: force an absolute seek to move the underlying stream and misreport success, then fail the restoration attempt; assert both the original provider error and rollback failure remain visible.
+- [x] Add TestAbsoluteSeekDoesNotMoveWhenOriginalPositionCannotBeRead: fail the initial SeekCurrent query and verify the requested absolute seek is never attempted and the underlying cursor is unchanged.
+- [x] Correct the mismatched-success test-double comment to reflect that it moves the underlying stream before misreporting.
+- [x] Keep all coverage in internal/interpreter/binary_file_io_test.go.
+- [ ] Execute focused and full Go tests; no execution result is claimed in this update.
+- LP-05/LP-06: rollback failure and inability to capture the original cursor now have explicit tests. Partial-write rollback/contract and normative file-I/O clause mapping remain open.
+- Commit: 54faccaed64eb3e8153a9f94fe35546f4c6a5989.
