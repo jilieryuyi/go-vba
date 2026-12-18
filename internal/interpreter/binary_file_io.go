@@ -30,14 +30,33 @@ func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error 
 // mismatched value would make subsequent VBA Get/Put operations address the
 // wrong bytes even though the provider reported success.
 func seekVBAStreamStart(stream VBAFileStream, offset int64) error {
-	position, err := stream.Seek(offset, io.SeekStart)
+	original, err := seekVBAStreamCurrent(stream)
 	if err != nil {
-		return err
+		return fmt.Errorf("read original stream position: %w", err)
 	}
-	if position != offset {
-		return fmt.Errorf("invalid seek position %d; requested %d", position, offset)
+	position, seekErr := stream.Seek(offset, io.SeekStart)
+	if seekErr == nil && position == offset {
+		return nil
 	}
-	return nil
+	if seekErr == nil {
+		seekErr = fmt.Errorf("invalid seek position %d; requested %d", position, offset)
+	}
+
+	// A provider may move the cursor before returning an error or an
+	// inconsistent position. Restore and verify the original cursor so a
+	// failed positioning operation cannot corrupt subsequent implicit I/O.
+	_, restoreErr := stream.Seek(original, io.SeekStart)
+	if restoreErr == nil {
+		var restored int64
+		restored, restoreErr = seekVBAStreamCurrent(stream)
+		if restoreErr == nil && restored != original {
+			restoreErr = fmt.Errorf("restored position is %d; want %d", restored, original)
+		}
+	}
+	if restoreErr != nil {
+		return fmt.Errorf("%w (also failed to restore stream position %d: %v)", seekErr, original, restoreErr)
+	}
+	return seekErr
 }
 
 // seekVBAStreamCurrent returns the provider's current absolute position
