@@ -1318,3 +1318,25 @@ func TestSelectStatementEvaluatesSelectorOnceAndStopsAtFirstMatchingTest(t *test
 		t.Fatalf("result = %v, %v; want 42", result, valueErr)
 	}
 }
+
+
+func TestVBADefaultButton4RuntimeConstantValueAndShadowing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	got, err := ctx.Resolve("vbDefaultButton4")
+	if err != nil {
+		t.Fatalf("Resolve(vbDefaultButton4): %v", err)
+	}
+	if value, err := got.Int64(); err != nil || value != 768 {
+		t.Fatalf("vbDefaultButton4 = %v, %v; want 768", got, err)
+	}
+	if err := ctx.DeclareVariable("vbDefaultButton4", runtime.Long(42)); err != nil {
+		t.Fatal(err)
+	}
+	got, err = ctx.Resolve("VBDEFAULTBUTTON4")
+	if err != nil {
+		t.Fatalf("Resolve shadowed vbDefaultButton4: %v", err)
+	}
+	if value, err := got.Int64(); err != nil || value != 42 {
+		t.Fatalf("shadowed vbDefaultButton4 = %v, %v; want 42", got, err)
+	}
+}
