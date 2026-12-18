@@ -1072,13 +1072,16 @@ func TestVBAFileDecimalWireDescriptorUsesCanonicalScaleAndSign(t *testing.T) {
 		value      string
 		wantScale  byte
 		wantSign   byte
-		wantCoeff  uint64
+		wantHi32    uint32
+		wantCoeff   uint64
 	}{
 		{name: "positive integer", value: "123", wantScale: 0, wantCoeff: 123},
 		{name: "positive fraction", value: "123.45", wantScale: 2, wantCoeff: 12345},
 		{name: "negative fraction", value: "-123.45", wantScale: 2, wantSign: 0x80, wantCoeff: 12345},
 		{name: "smallest scale", value: "0.0000000000000000000000000001", wantScale: 28, wantCoeff: 1},
 		{name: "zero", value: "0", wantScale: 0, wantCoeff: 0},
+		{name: "maximum 96-bit coefficient", value: "79228162514264337593543950335", wantHi32: 0xffffffff, wantCoeff: 0xffffffffffffffff},
+		{name: "negative maximum 96-bit coefficient", value: "-79228162514264337593543950335", wantSign: 0x80, wantHi32: 0xffffffff, wantCoeff: 0xffffffffffffffff},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1098,8 +1101,8 @@ func TestVBAFileDecimalWireDescriptorUsesCanonicalScaleAndSign(t *testing.T) {
 			if encoded[3] != test.wantSign {
 				t.Errorf("sign = 0x%02x, want 0x%02x", encoded[3], test.wantSign)
 			}
-			if got := binary.LittleEndian.Uint32(encoded[4:8]); got != 0 {
-				t.Errorf("Hi32 = 0x%08x, want zero for this coefficient", got)
+			if got := binary.LittleEndian.Uint32(encoded[4:8]); got != test.wantHi32 {
+				t.Errorf("Hi32 = 0x%08x, want 0x%08x", got, test.wantHi32)
 			}
 			if got := binary.LittleEndian.Uint64(encoded[8:16]); got != test.wantCoeff {
 				t.Errorf("Lo64 = %d, want %d", got, test.wantCoeff)
