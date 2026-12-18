@@ -8983,3 +8983,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Added focused tests in the existing `vba_udt_layout_test.go` for exact wire bytes, declaration order, nested declaration identity, trailing bytes, and malformed values.
 - [ ] Remaining stream protocol surface: dynamic/fixed array members, full UDT field matrix, Binary-mode behavior, extended-length strings, and broader Microsoft conformance fixtures.
 - [ ] Validate with `gofmt`, focused/full Go tests, and Windows Office differential tests when a runner is available.
+
+
+## 2026-12-18 — UDT stream dynamic-array members
+
+- [x] Added dynamic-array members to the independent UDT Random stream layout.
+- [x] Dynamic-array element support reuses the validated descriptor codec for scalar values, variable-length Strings, and Variant elements.
+- [x] Preserves rank, lower bounds, element order, and exact consumed-byte accounting when followed by another UDT field.
+- [x] Added coverage for multidimensional Long arrays, String arrays, Variant arrays, malformed descriptors, and wrong member values in the existing UDT layout test file.
+- [ ] Still outstanding: fixed arrays in stream layout, nested UDT array elements, arrays of fixed-length strings, Binary-mode UDT stream, extended-length String forms, and full protocol conformance.
+- [ ] CI jobs still require an available runner before test execution can be confirmed.
