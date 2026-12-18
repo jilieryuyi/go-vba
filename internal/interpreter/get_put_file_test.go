@@ -3881,3 +3881,120 @@ func TestDynamicUDTArrayDescriptorValidationAndMultidimensionalBounds(t *testing
 		})
 	}
 }
+
+
+func TestBinaryAndRandomGetPartialReadPreservesFixedUDTArrayDestination(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{
+		{name: "Binary", mode: VBAFileBinary},
+		{name: "Random", mode: VBAFileRandom},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			layout, err := NewVBAUDTLayout("ArrayReadPoint", []VBAUDTFieldLayout{
+				{Name: "X", Kind: runtime.LongKind, Offset: 0},
+				{Name: "Y", Kind: runtime.LongKind, Offset: 4},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+				t.Fatal(err)
+			}
+			defaultPoint := runtime.UserDefinedValue("ArrayReadPoint", map[string]runtime.Variant{
+				"X": runtime.Long(0), "Y": runtime.Long(0),
+			})
+			points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultPoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, pair := range map[int64][2]int64{-1: {101, 102}, 0: {201, 202}} {
+				value := runtime.UserDefinedValue("ArrayReadPoint", map[string]runtime.Variant{
+					"X": runtime.Long(int32(pair[0])), "Y": runtime.Long(int32(pair[1])),
+				})
+				if err := points.SetArrayAt([]int64{index}, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ctx.Variables.Declare("points", points, false); err != nil {
+				t.Fatal(err)
+			}
+			cell, err := ctx.findVisibleVariable("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cell.arrayDeclared = true
+			cell.arrayFixed = true
+			cell.arrayElementDefault = defaultPoint
+
+			path := "partial-fixed-udt-array.bin"
+			if tt.mode == VBAFileRandom {
+				path = "partial-fixed-udt-array.dat"
+			}
+			fs.files[path] = &memoryVBAStream{data: []byte{
+				1, 0, 0, 0, 2, 0, 0, 0,
+				3, 0, 0, 0, 4, 0, 0, 0,
+			}}
+			if err := ctx.OpenFileNumber(127, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(127, 16); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx.openFiles[127].stream = prefixThenErrorReadVBAStream{
+				VBAFileStream: ctx.openFiles[127].stream, limit: 10, err: io.EOF,
+			}
+			statement := "Get #127,, points"
+			if tt.mode == VBAFileRandom {
+				statement = "Get #127, 1, points"
+			}
+			tokens, lexDiagnostics := lexer.New(statement).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Fatalf("Get fixed UDT array error = %v, want io.ErrUnexpectedEOF", err)
+			}
+
+			got, err := ctx.Variables.Get("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := got.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+				t.Fatalf("array bounds after partial Get = %#v, want [-1 To 0]", bounds)
+			}
+			for index, want := range map[int64][2]int64{-1: {101, 102}, 0: {201, 202}} {
+				item, getErr := got.ArrayAt([]int64{index})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				for fieldIndex, fieldName := range []string{"X", "Y"} {
+					field, fieldErr := item.Field(fieldName)
+					if fieldErr != nil {
+						t.Fatal(fieldErr)
+					}
+					value, valueErr := field.Int64()
+					if valueErr != nil {
+						t.Fatal(valueErr)
+					}
+					wantValue := want[fieldIndex]
+					if value != wantValue {
+						t.Fatalf("points(%d).%s after partial Get = %d, want unchanged %d", index, fieldName, value, wantValue)
+					}
+				}
+			}
+		})
+	}
+}
