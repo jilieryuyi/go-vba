@@ -4101,7 +4101,7 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 		{name: "rank exceeds maximum", descriptor: []byte{61, 0}},
 		{name: "truncated dimension descriptor", descriptor: []byte{1, 0, 2, 0}},
 		{name: "zero dimension count", descriptor: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
-		{name: "upper bound overflows VBA Long", descriptor: []byte{1, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+		{name: "upper bound overflows VBA Long", descriptor: []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
