@@ -2170,3 +2170,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests on a real runner; no pass is claimed.
 
 - Follow-up: forced-ByVal (parenthesized ByRef) scalar parameters also retain numeric declared Kind on their temporary activation cell (commit 6906726f800a803f18cbaaf17f6484c2ed9d1012).
+
+
+## 2026-12-18 — Required and Optional ByVal parameter activation coverage
+
+- [x] Confirm the ordinary scalar ByVal activation path marks the local parameter cell with its declared numeric Kind after argument-entry conversion.
+- [x] Confirm omitted Optional defaults flow through the same scalar ByVal activation path; add a regression covering both required and omitted Optional Long parameters reassigned inside the procedure body.
+- [x] Keep the tests in the existing `argument_binding_integration_test.go` module-level integration test file.
+- [ ] Host-facing ByVal entry points need a dedicated regression through the public host invocation API; current binding feeds the same `invokeProcedure` activation path, but do not count that as independently tested.
+- [ ] Re-audit the MS-VBAL numeric Let-coercion source/destination matrix against the full normative text before expanding or narrowing supported source kinds.
+- [ ] Execute Go tests on a real runner; current Actions runner availability is unreliable.
