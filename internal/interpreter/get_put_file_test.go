@@ -5399,6 +5399,46 @@ func TestSeekPositionUsesLongLetCoercion(t *testing.T) {
 	})
 }
 
+// TestSeekPositionLongCoercionTiesAndRange verifies ties-to-even on the
+// upper midpoint and rejects positions outside the positive VBA Long domain.
+func TestSeekPositionLongCoercionTiesAndRange(t *testing.T) {
+	t.Run("Binary Seek 3.5 rounds to byte 4", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-seek-upper-midpoint.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{11, 22, 33, 44, 55}}
+		if err := ctx.Variables.Declare("value", runtime.Byte(0), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Binary As #142\nSeek #142, 3.5\nGet #142,, value")
+		got, err := ctx.Variables.Get("value")
+		if err != nil { t.Fatal(err) }
+		if number, _ := got.Int64(); number != 44 {
+			t.Fatalf("Get after Seek #142, 3.5 = %v, want byte 44 at position 4", got)
+		}
+	})
+
+	for _, position := range []string{"0.4", "2147483648"} {
+		t.Run("reject position "+position, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "binary-seek-invalid-position.dat"
+			stream := &memoryVBAStream{data: []byte{11, 22, 33}, pos: 1}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(143, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := executeFileSourceResultForTest(ctx, "Seek #143, "+position); err == nil {
+				t.Fatalf("Seek #143, %s should fail after Long coercion/range validation", position)
+			}
+			if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 1 {
+				t.Fatalf("cursor after rejected Seek = %d, %v; want unchanged 1", got, err)
+			}
+			if got, err := ctx.LOF(143); err != nil || got != 3 {
+				t.Fatalf("LOF after rejected Seek = %d, %v; want unchanged 3", got, err)
+			}
+		})
+	}
+}
+
 func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["explicit-put-then-implicit.dat"] = &memoryVBAStream{}
