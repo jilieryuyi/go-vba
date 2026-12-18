@@ -98,6 +98,13 @@ func extendVBAFileForSeek(file *vbaOpenFile, targetSize int64) error {
 	if err := resizer.Truncate(targetSize); err != nil {
 		return fmt.Errorf("extend file from %d to %d bytes: %w", size, targetSize, err)
 	}
+	actualSize, err := vbaStreamSize(file.stream)
+	if err != nil {
+		return fmt.Errorf("verify extended file size: %w", err)
+	}
+	if actualSize != targetSize {
+		return fmt.Errorf("file provider reported successful resize to %d bytes but size is %d", targetSize, actualSize)
+	}
 	return nil
 }
 
