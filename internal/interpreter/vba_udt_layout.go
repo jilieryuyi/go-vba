@@ -765,10 +765,6 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				field.ElementNested = &child
 				field.ArrayBounds, err = validateVBAUDTStreamArrayBounds(field.ArrayBounds)
 				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
-			} else if field.ElementKind == runtime.EmptyKind {
-				if field.ElementNested != nil || field.ElementSize != 0 {
-					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant array elements cannot specify nested layout or element width", name, field.Name)
-				}
 			} else {
 				if field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: ElementNested requires UserDefinedKind", name, field.Name) }
 				fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize}
