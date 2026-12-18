@@ -1635,3 +1635,9 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Implementation commit: `7dc2fa11221a049ea2259b9b6d1a015b8b5f96eb`.
 - Test commit: `ed22d61e5e1287e08d889d5df2c409ab70490aed`.
 - Tests are committed but not yet verified by an executing Go test runner.
+
+
+### CI status — dynamic Enum arrays in sequential UDT streams
+
+- Actions runs #24840 (`50294026453`) and #24841 (`50294057881`) both failed before runner allocation. The Go 1.23 and Windows native Automation jobs each report `steps: []` and `runner_id: 0`; neither run executed a test command.
+- This is the recurring Actions runner startup/infrastructure failure, not evidence of a source-level test failure or pass. Continue development as directed; rerun validation when a runner executes the jobs.
