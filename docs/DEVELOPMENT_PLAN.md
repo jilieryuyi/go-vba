@@ -8929,3 +8929,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused codec tests, `go test ./...`, race, `go vet ./...`, and gofmt on a functioning Go 1.23 runner; record actual CI evidence.
 - [ ] Continue the MS-VBAL §5.4.5.11–§5.4.5.12 audit across UDT members, fixed/dynamic arrays, Random record padding/length overflow, Binary positioning, and Get/Put coercion/error paths. Add tests to the existing file-I/O module test files.
 - Evidence: regression commit `810693e1b2bb7aca34b59b11cf1cd1f465bbc89f`; status note commit `b9644af0acd507d0d7f661a70a7d25e0b0491984`. No test pass is claimed.
+
+
+## 2026-12-18 — Random dynamic String array cases
+
+- [x] Cover Random dynamic String array serialization with empty and non-empty elements, negative lower bounds, bound preservation, and record padding in the existing `vba_binary_codec_test.go`.
+- [x] Reject truncated Random String length descriptors and the reserved 0xFFFF extended-length sentinel in dynamic arrays.
+- [ ] Execute focused codec tests, `go test ./...`, race, `go vet ./...`, and gofmt on a functioning Go 1.23 runner; record actual CI evidence.
+- [ ] Continue auditing MS-VBAL §5.4.5.11–§5.4.5.12 dynamic-array descriptors, multidimensional ordering, UDT serialization, and Get/Put coercion/error paths.
+- Evidence: test commit `efd816adc874e015d88821c92d342eece9168947`; status commit `df3a507ac8b7fd3848b79d4eb935c9f138be8e7e`. No test pass is claimed.
