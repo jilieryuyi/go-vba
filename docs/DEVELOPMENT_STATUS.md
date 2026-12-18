@@ -23003,3 +23003,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `810693e1b2bb7aca34b59b11cf1cd1f465bbc89f`.
 - Validation: no workflow run or combined status was reported for this commit at inspection time; no Go test, race, vet, or formatting pass is claimed.
 - Normative basis: MS-VBAL §5.4.5.11–§5.4.5.12, especially the Variant type descriptor table and Binary/Random String record layouts. This is a focused regression, not evidence of complete Put/Get or 100% MS-VBAL coverage.
+
+
+## 2026-12-18 — Random dynamic String array protocol cases
+
+- Extended the existing `internal/interpreter/vba_binary_codec_test.go` codec test module; no new test file was created.
+- Added a one-dimensional Random dynamic String array round-trip covering empty elements, non-empty ASCII elements, negative lower bounds, preserved array bounds, and ignored trailing record padding.
+- Added malformed-input cases for a truncated 16-bit string length descriptor and the reserved 0xFFFF extended-length sentinel.
+- Test commit: `efd816adc874e015d88821c92d342eece9168947`.
+- Validation: no successful CI run or local Go test output is available in this session; do not infer a pass.
+- Scope: these are focused dynamic String array codec cases, not full dynamic-array/Put/Get conformance.
