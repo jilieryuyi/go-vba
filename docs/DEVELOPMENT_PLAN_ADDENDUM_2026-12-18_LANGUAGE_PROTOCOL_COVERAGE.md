@@ -44,7 +44,7 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Route actual `Put`/`Get` String values through the configured codec for Binary and Random modes.
 - [x] Route scalar Variant String descriptors and Variant arrays through the configured codec.
 - [x] Route homogeneous String arrays and Random dynamic String arrays through the configured codec.
-- [x] Add `VBAUDTLayout.EncodeWithCodec` / `DecodeWithCodec`; apply the codec recursively to fixed String fields, fixed String arrays, nested UDTs, and nested UDT arrays.
+- [x] Add `VBAUDTLayout.EncodeWithCodec` / `DecodeWithCodec`; fixed String metadata now distinguishes `Encoding: "ASCII"` (invariant codec) from `Encoding: "ANSI"` (context-selected host codec), including fixed String arrays, nested UDTs, and nested UDT arrays.
 - [x] Route top-level UDT values, fixed UDT arrays, and dynamic UDT arrays in `Put`/`Get` through the context codec while preserving existing declaration-identity merge behavior.
 - [x] Measure Binary String destination widths and consumed String payloads in UTF-16 code units, consistent with VBA String length semantics and the single-byte file encoding contract.
 - [x] Add regressions to existing `vba_udt_layout_test.go`, `vba_binary_codec_test.go`, and `get_put_file_test.go`; no new test files.
@@ -54,5 +54,5 @@ A task is complete only when implementation, same-module regression tests, norma
 ## Validation log
 
 - 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
-- 2026-12-18: push run #24362 (commit `3be094cb`) reported both Windows native Automation and Go test jobs as failed with `steps: null`; no executable test output was available. Later commits have no associated successful run in the queried push-run results.
+- 2026-12-18: push run #24362 (commit `3be094cb`) and #24366 (plan commit `fd524ff8`) both reported Go and Windows native Automation jobs as failed with `steps: null`; no executable test output was available. Later commits have no associated successful run in the queried push-run results.
 - CI failures do not block implementation or plan progression. Re-run validation when a functioning runner is available and record each stage independently.
