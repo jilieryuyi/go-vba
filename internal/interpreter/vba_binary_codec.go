@@ -300,6 +300,28 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 	if err != nil {
 		return nil, err
 	}
+	// Validate the complete descriptor before serializing any element. Besides
+	// avoiding wasted work for invalid VBA Long bounds, checking the product
+	// against the actual element slice prevents integer overflow for high-rank
+	// arrays and detects inconsistent array metadata.
+	elementCount := uint64(1)
+	for i, bound := range bounds {
+		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 ||
+			bound.Upper < math.MinInt32 || bound.Upper > math.MaxInt32 {
+			return nil, fmt.Errorf("VBA file I/O: dynamic array dimension %d bounds do not fit VBA Long", i+1)
+		}
+		count := uint64(bound.Upper-bound.Lower) + 1
+		if bound.Upper < bound.Lower || count == 0 || count > uint64(^uint32(0)) {
+			return nil, fmt.Errorf("VBA file I/O: dynamic array dimension %d has an invalid size", i+1)
+		}
+		if elementCount > uint64(len(elements))/count {
+			return nil, fmt.Errorf("VBA file I/O: dynamic array descriptor element count exceeds allocated elements")
+		}
+		elementCount *= count
+	}
+	if elementCount != uint64(len(elements)) {
+		return nil, fmt.Errorf("VBA file I/O: dynamic array descriptor describes %d elements, but array contains %d", elementCount, len(elements))
+	}
 	data := make([]byte, 0)
 	for i, element := range elements {
 		if !variantElements && element.Kind() != elementKind {
@@ -322,16 +344,9 @@ func encodeVBAFileDynamicArray(value runtime.Variant, elementKind runtime.Kind) 
 	descriptor := make([]byte, 2+8*len(bounds))
 	binary.LittleEndian.PutUint16(descriptor[:2], uint16(len(bounds)))
 	for i, bound := range bounds {
-		if bound.Lower < math.MinInt32 || bound.Lower > math.MaxInt32 ||
-			bound.Upper < math.MinInt32 || bound.Upper > math.MaxInt32 {
-			return nil, fmt.Errorf("VBA file I/O: dynamic array dimension %d bounds do not fit VBA Long", i+1)
-		}
-		count := bound.Upper - bound.Lower + 1
-		if count <= 0 || count > int64(^uint32(0)) {
-			return nil, fmt.Errorf("VBA file I/O: dynamic array dimension %d has an invalid size", i+1)
-		}
+		count := uint32(bound.Upper-bound.Lower) + 1
 		offset := 2 + i*8
-		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], uint32(count))
+		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], count)
 		binary.LittleEndian.PutUint32(descriptor[offset+4:offset+8], uint32(int32(bound.Lower)))
 	}
 	return append(descriptor, data...), nil
