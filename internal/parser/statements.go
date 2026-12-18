@@ -135,13 +135,16 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "input") && p.peekN(1).Kind == token.Hash {
 		return p.parseInputFileStatement()
 	}
-	if strings.EqualFold(t.Lexeme, "get") && p.peekN(1).Kind == token.Hash {
+	// MS-VBAL file-number operands may be marked with # or unmarked for
+	// Open/Close/Get/Put/Seek. These statement keywords are unambiguous,
+	// so dispatch independently of the optional marker.
+	if strings.EqualFold(t.Lexeme, "get") {
 		return p.parseGetFileStatement()
 	}
-	if strings.EqualFold(t.Lexeme, "put") && p.peekN(1).Kind == token.Hash {
+	if strings.EqualFold(t.Lexeme, "put") {
 		return p.parsePutFileStatement()
 	}
-	if strings.EqualFold(t.Lexeme, "seek") && p.peekN(1).Kind == token.Hash {
+	if strings.EqualFold(t.Lexeme, "seek") {
 		return p.parseSeekFileStatement()
 	}
 	if strings.EqualFold(t.Lexeme, "lock") {
@@ -275,11 +278,15 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 			return nil
 		}
 	}
-	if !p.matchWord("as") || p.peek().Kind != token.Hash {
-		p.errorAt(p.peek(), diagPAR102, "expected As #file-number after Open mode/access/lock")
+	if !p.matchWord("as") {
+		p.errorAt(p.peek(), diagPAR102, "expected As file-number after Open mode/access/lock")
 		return nil
 	}
-	p.advance()
+	// The MS-VBAL file-number grammar accepts both marked and unmarked
+	// operands: "As #1" and "As 1" are equivalent.
+	if p.peek().Kind == token.Hash {
+		p.advance()
+	}
 	number := p.parse(0)
 	if number == nil {
 		p.errorAt(p.peek(), diagPAR102, "expected file number after #")
@@ -323,12 +330,16 @@ func (p *Parser) parseCloseFileStatement() ast.Statement {
 	}
 	statement.All = false
 	for {
-		if p.peek().Kind != token.Hash {
-			p.errorAt(p.peek(), diagPAR102, "expected #file-number after Close")
+		// Close's file-number-list uses the same optional marker syntax as
+		// the MS-VBAL file-number production: #1 and 1 are both valid.
+		if p.peek().Kind == token.Hash {
+			p.advance()
+		}
+		number := p.parse(0)
+		if number == nil {
+			p.errorAt(p.peek(), diagPAR102, "expected file number after Close")
 			return nil
 		}
-		p.advance()
-		number := p.parse(0)
 		if number == nil {
 			p.errorAt(p.peek(), diagPAR102, "expected file number after #")
 			return nil
@@ -473,7 +484,9 @@ func (p *Parser) parseLineInputFileStatement() ast.Statement {
 
 func (p *Parser) parseGetFileStatement() ast.Statement {
 	start := p.advance()
-	p.advance() // #
+	if p.peek().Kind == token.Hash {
+		p.advance()
+	}
 	number := p.parse(0)
 	if number == nil || p.peek().Kind != token.Comma {
 		p.errorAt(p.peek(), diagPAR102, "expected file number and comma in Get #")
@@ -510,7 +523,9 @@ func (p *Parser) parseGetFileStatement() ast.Statement {
 
 func (p *Parser) parsePutFileStatement() ast.Statement {
 	start := p.advance()
-	p.advance() // #
+	if p.peek().Kind == token.Hash {
+		p.advance()
+	}
 	number := p.parse(0)
 	if number == nil || p.peek().Kind != token.Comma {
 		p.errorAt(p.peek(), diagPAR102, "expected file number and comma in Put #")
@@ -547,7 +562,9 @@ func (p *Parser) parsePutFileStatement() ast.Statement {
 
 func (p *Parser) parseSeekFileStatement() ast.Statement {
 	start := p.advance()
-	p.advance() // #
+	if p.peek().Kind == token.Hash {
+		p.advance()
+	}
 	number := p.parse(0)
 	if number == nil || p.peek().Kind != token.Comma {
 		p.errorAt(p.peek(), diagPAR102, "expected file number and comma in Seek #")
