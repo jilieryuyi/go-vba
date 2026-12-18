@@ -1344,6 +1344,56 @@ func TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers(t *testing.T) {
 	if equal,_:=decoded["Tail"].Equal(runtime.Integer(7));!equal{t.Fatalf("Tail = %v",decoded["Tail"])}
 }
 
+func TestVBAUDTStreamDynamicNestedArrayAcceptsMaximumRank(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("RankChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("RankParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A 60-dimensional descriptor with one element in each dimension is
+	// valid and must not be confused with the rank-above-limit case.
+	data := make([]byte, 2+8*60+4)
+	data[0] = 60
+	for dimension := 0; dimension < 60; dimension++ {
+		data[2+8*dimension] = 1 // element count = 1
+	}
+	data[len(data)-4] = 0x2a
+	decoded, consumed, err := layout.DecodeRandom(data)
+	if err != nil {
+		t.Fatalf("DecodeRandom(maximum-rank descriptor): %v", err)
+	}
+	if consumed != len(data) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(data))
+	}
+	bounds, err := decoded["Children"].ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 60 {
+		t.Fatalf("decoded rank = %d, want 60", len(bounds))
+	}
+	childValue, err := decoded["Children"].Element(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := childValue.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("decoded child value = %d, want 42", got)
+	}
+}
+
 func TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers(t *testing.T) {
 	if _,err:=NewVBAUDTStreamLayout("MissingLayout",[]VBAUDTStreamField{
 		{Name:"Children",Kind:runtime.ArrayKind,DynamicArray:true,ElementKind:runtime.UserDefinedKind},
