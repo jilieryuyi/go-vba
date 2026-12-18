@@ -84,6 +84,9 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 		}
 	}
 	n, err := file.stream.Write(data)
+	if n < 0 || n > len(data) {
+		return fmt.Errorf("Put: invalid byte count %d for %d-byte buffer", n, len(data))
+	}
 	if err != nil {
 		return fmt.Errorf("Put: write %d of %d bytes: %w", n, len(data), err)
 	}
@@ -163,6 +166,9 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 		return fmt.Errorf("Put: seek record %d: %w", record, err)
 	}
 	n, err := file.stream.Write(data)
+	if n < 0 || n > len(data) {
+		return fmt.Errorf("Put: write record %d: invalid byte count %d for %d-byte buffer", record, n, len(data))
+	}
 	if err != nil {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), err)
 	}
