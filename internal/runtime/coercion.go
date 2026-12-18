@@ -397,6 +397,18 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 		}
 	}
 
+	if target == SingleKind {
+		r, err := numericRat(value)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		f, _ := r.Float32()
+		if math.IsInf(float64(f), 0) {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
+		}
+		return Single(f), nil
+	}
+
 	n, err := numericFloat64(value)
 	if err != nil {
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
@@ -407,12 +419,6 @@ func convertNumeric(value Variant, target Kind) (Variant, error) {
 	switch target {
 	case DoubleKind:
 		return Double(n), nil
-	case SingleKind:
-		f := float32(n)
-		if math.IsInf(float64(f), 0) {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Overflow", ErrOverflow)
-		}
-		return Single(f), nil
 	default:
 		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 	}
