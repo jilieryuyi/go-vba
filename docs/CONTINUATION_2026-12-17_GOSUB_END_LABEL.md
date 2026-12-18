@@ -89,3 +89,11 @@
 - Verifies duplicate detection occurs before any statement executes and leaves execution/call frames clean.
 - The current label-key implementation canonicalizes decimal digit strings by numeric value; this test locks that invariant into the interpreter regression suite. No new test file was created.
 - CI must still execute the Go test job before this behavior can be marked verified in an external VBA compatibility matrix.
+
+## Do Until postcondition Resume Next symmetry
+
+- Added `TestOnErrorResumeNextSkipsDoUntilPostConditionAndLeavesLoop` to the existing `internal/interpreter/on_error_test.go`.
+- Completes the post-test Do condition pair: when the `Loop Until` expression faults, `Resume Next` skips that condition, exits the loop without another body iteration, and continues after the loop.
+- Asserts body/tail execution counts, handler count, continuation cleanup, and execution-frame cleanup.
+- No new test file was created and no runtime change was needed for this coverage increment.
+- Validation: commit creation is not evidence that Go tests passed; await an Actions run that actually executes the test job.
