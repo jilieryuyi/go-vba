@@ -2822,3 +2822,63 @@ func TestVBAFileLongLongCodecCoversSigned64BitBoundaries(t *testing.T) {
 		}
 	}
 }
+
+// TestRandomVariantArrayAllScalarSubtypesRoundTrip exercises every scalar
+// Variant descriptor in one fixed-size top-level array. The array has no
+// dimension descriptor in the file stream; each element owns its VarType
+// descriptor and Random String length prefix.
+func TestRandomVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
+	values := []runtime.Variant{
+		runtime.Empty(),
+		runtime.Null(),
+		runtime.Integer(-123),
+		runtime.Long(456789),
+		runtime.Single(1.25),
+		runtime.Double(-2.5),
+		runtime.Currency(-123456),
+		runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)),
+		runtime.String("mixed"),
+		runtime.ErrorValue(13),
+		runtime.Boolean(true),
+		mustVBAFileTestDecimal(t, "123.45"),
+		runtime.LongLong(1<<40 + 7),
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -6, Upper: 6}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range values {
+		if err := array.SetArrayAt([]int64{int64(i - 6)}, value); err != nil {
+			t.Fatalf("set element %d: %v", i, err)
+		}
+	}
+
+	encoded, err := encodeVBAFileVariantArrayElements(array, true)
+	if err != nil {
+		t.Fatalf("encode Random Variant array: %v", err)
+	}
+	withFollowingRecord := append(append([]byte(nil), encoded...), 0xca, 0xfe)
+	decoded, err := decodeVBAFileVariantArrayInto(array, withFollowingRecord, true)
+	if err != nil {
+		t.Fatalf("decode Random Variant array: %v", err)
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(values) {
+		t.Fatalf("decoded element count = %d, want %d", len(got), len(values))
+	}
+	for i, want := range values {
+		if got[i].Kind() != want.Kind() {
+			t.Errorf("element %d kind = %s, want %s", i, got[i].Kind(), want.Kind())
+		}
+	}
+	bounds, err := decoded.ArrayBounds()
+	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -6, Upper: 6}) {
+		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
+	}
+	if !bytes.Equal(withFollowingRecord[len(encoded):], []byte{0xca, 0xfe}) {
+		t.Fatalf("following record marker = %x, want cafe", withFollowingRecord[len(encoded):])
+	}
+}
