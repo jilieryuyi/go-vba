@@ -2013,3 +2013,49 @@ func TestEOFRejectsNegativeProviderSize(t *testing.T) {
 	}
 }
 
+
+
+type failingAppendSeekVBAStream struct {
+	VBAFileStream
+	whence int
+}
+
+func (s failingAppendSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == s.whence {
+		return 0, errInjectedSeekFailure
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestAppendOpenPropagatesSeekValidationFailures(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		whence int
+		want   string
+	}{
+		{name: "SeekEnd failure", whence: io.SeekEnd, want: "seek append position"},
+		{name: "current-position query failure", whence: io.SeekCurrent, want: "verify append position"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, base := newFileIOContext()
+			path := "append-seek-failure.txt"
+			base.files[path] = &memoryVBAStream{data: []byte("content")}
+			ctx.SetFileSystem(&appendValidationFileSystem{
+				memoryIOFileSystem: base,
+				wrap: func(stream VBAFileStream) VBAFileStream {
+					return failingAppendSeekVBAStream{VBAFileStream: stream, whence: test.whence}
+				},
+			})
+			if err := ctx.OpenFileNumber(80, path, VBAFileAppend, VBAFileWrite); err == nil ||
+				!strings.Contains(err.Error(), test.want) || !errors.Is(err, errInjectedSeekFailure) {
+				t.Fatalf("Open append error = %v; want %q wrapping injected seek failure", err, test.want)
+			}
+			if !base.files[path].closed {
+				t.Fatal("stream should be closed after append seek validation failure")
+			}
+			if ctx.openFiles[80] != nil {
+				t.Fatal("invalid append stream must not be registered")
+			}
+		})
+	}
+}
