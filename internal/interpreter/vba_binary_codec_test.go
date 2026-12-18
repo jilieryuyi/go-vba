@@ -57,6 +57,34 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	}
 }
 
+func TestVBAFileRandomStringLengthDescriptorBoundary(t *testing.T) {
+	maximum := string(bytes.Repeat([]byte("r"), maxVBAFileStringLength))
+	encoded, err := encodeVBAFileString(runtime.String(maximum), true)
+	if err != nil {
+		t.Fatalf("maximum ordinary Random string length rejected: %v", err)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 0xfffe {
+		t.Fatalf("maximum Random string descriptor = 0x%04x, want 0xfffe", got)
+	}
+	if !bytes.Equal(encoded[2:], []byte(maximum)) {
+		t.Fatal("maximum Random string payload differs from source")
+	}
+	decoded, err := decodeVBAFileString(runtime.String(""), encoded, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := decoded.Text(); got != maximum {
+		t.Fatal("maximum Random string did not round-trip")
+	}
+
+	// 0xFFFF is reserved by the protocol for the over-64-KB sentinel,
+	// so it cannot also represent an ordinary 65,535-byte length.
+	tooLong := maximum + "x"
+	if _, err := encodeVBAFileString(runtime.String(tooLong), true); err == nil {
+		t.Fatal("expected 65,535-byte Random string to be rejected rather than encoded as the reserved 0xffff sentinel")
+	}
+}
+
 func TestVBAFileStringBinaryModeIsNotLimitedByRandomDescriptorWidth(t *testing.T) {
 	text := string(bytes.Repeat([]byte("x"), maxVBAFileStringLength+1))
 	encoded, err := encodeVBAFileString(runtime.String(text), false)
