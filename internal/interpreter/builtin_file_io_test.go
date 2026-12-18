@@ -1814,3 +1814,16 @@ func TestLineInputRejectsInvalidProviderReadCounts(t *testing.T) {
 	}
 }
 
+func TestSeekFileNumberRejectsMismatchedAbsoluteSeek(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(73, "mismatched-seek.bin", VBAFileBinary, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[73]
+	file.stream = mismatchedSeekVBAStream{VBAFileStream: file.stream}
+	position := int64(3)
+	if got, err := ctx.SeekFileNumber(73, &position); err == nil || got != 0 || !strings.Contains(err.Error(), "invalid seek position") {
+		t.Fatalf("SeekFileNumber = %d, %v; want mismatched absolute-seek error", got, err)
+	}
+}
+
