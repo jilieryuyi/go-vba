@@ -231,3 +231,9 @@
 - [x] Added a regression test in the existing UDT layout test file for a dynamic `Variant()` member containing Empty, Null, Long, String, Boolean, Error, and Double values.
 - [x] The test checks that subtype descriptors survive round-trip, array bounds are retained, and the following UDT member is decoded at the exact byte boundary with trailing bytes preserved.
 - [ ] Runtime/CI execution remains pending; no passing test result is claimed.
+
+## 2026-12-18 — malformed Variant descriptors in UDT dynamic arrays
+
+- [x] Added integration-level malformed-payload cases to the existing UDT layout test file: truncated Variant descriptor, unknown descriptor, and reserved/unsupported descriptor inside a dynamic Variant array member.
+- [x] Each case confirms decoding rejects the element metadata rather than consuming bytes belonging to the following UDT member.
+- [ ] Runtime/CI execution remains pending; this is coverage added, not a passing test claim.
