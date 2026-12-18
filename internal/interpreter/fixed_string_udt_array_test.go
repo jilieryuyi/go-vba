@@ -128,3 +128,57 @@ func TestExecuteRSetFixedLengthStringFieldOnUDTArrayElement(t *testing.T) {
 		t.Fatalf("records(1).Name = %q, %v; want %q", actual, err, "  abc")
 	}
 }
+
+
+// Variant snapshots a fixed-width array element as a plain String value;
+// assigning it back must apply the element's declared width again.
+func TestExecuteFixedLengthStringArrayElementVariantRoundTripReappliesWidth(t *testing.T) {
+	variables := executeFixedStringUDTArrayStatement(t, "FixedStringArrayVariantRoundTrip",
+		"Private values(0 To 1) As String * 5\nPrivate source As String\nPrivate snapshot As Variant",
+		"values(1) = source\nsnapshot = values(1)\nsnapshot = \"xy\"\nvalues(1) = snapshot")
+	values, err := variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := element.Text()
+	if err != nil || actual != "xy   " {
+		t.Fatalf("values(1) = %q, %v; want Variant round-trip to reapply width as %q", actual, err, "xy   ")
+	}
+	snapshot, err := variables.Get("snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshotText, err := snapshot.Text()
+	if err != nil || snapshotText != "xy" {
+		t.Fatalf("snapshot = %q, %v; want unpadded Variant value %q", snapshotText, err, "xy")
+	}
+}
+
+// The same Variant boundary applies when the fixed-width destination is a
+// field reached through a UDT array element.
+func TestExecuteFixedLengthUDTArrayElementFieldVariantRoundTripReappliesWidth(t *testing.T) {
+	variables := executeFixedStringUDTArrayStatement(t, "FixedStringUDTArrayFieldVariantRoundTrip",
+		"Private Type Record\nName As String * 5\nEnd Type\n"+
+			"Private records(0 To 1) As Record\nPrivate source As String\nPrivate snapshot As Variant",
+		"records(1).Name = source\nsnapshot = records(1).Name\nsnapshot = \"xy\"\nrecords(1).Name = snapshot")
+	records, err := variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := records.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field, err := record.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := field.Text()
+	if err != nil || actual != "xy   " {
+		t.Fatalf("records(1).Name = %q, %v; want Variant round-trip to reapply width as %q", actual, err, "xy   ")
+	}
+}
