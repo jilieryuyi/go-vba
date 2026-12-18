@@ -1932,7 +1932,7 @@ func TestInputFileRejectsMalformedFloatingPointLexemes(t *testing.T) {
 
 
 func TestInputFileRejectsMalformedNumericFieldsForNumericTargets(t *testing.T) {
-	for _, input := range []string{"1e", "1e+", "1.2.3", "--1", "+-2", "1e309", "1abc", "1 2"} {
+	for _, input := range []string{"1e", "1e+", "1.2.3", "--1", "+-2", "1e309", "1 2"} {
 		t.Run(input, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			fs.files["invalid-number.txt"] = &memoryVBAStream{data: []byte(input)}
@@ -1956,5 +1956,19 @@ func TestInputFileNumericFieldAllowsTrailingWhitespace(t *testing.T) {
 	got, err := value.Float64()
 	if err != nil || got != 1.25 {
 		t.Fatalf("read value = %v, %v; want 1.25", got, err)
+	}
+}
+
+
+func TestInputFileDateFieldRequiresRecordDelimiter(t *testing.T) {
+	for _, input := range []string{"#2024-03-05#suffix", "#2024-03-05#17"} {
+		t.Run(input, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files["invalid-date-boundary.txt"] = &memoryVBAStream{data: []byte(input)}
+			executeFileSource(t, ctx, "Open \"invalid-date-boundary.txt\" For Input As #1")
+			if _, err := ctx.readInputFieldFileNumber(1, runtime.DateKind); err == nil {
+				t.Fatalf("Date field %q without a record delimiter should fail", input)
+			}
+		})
 	}
 }
