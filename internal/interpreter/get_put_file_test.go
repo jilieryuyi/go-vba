@@ -3027,3 +3027,71 @@ func TestBinaryAndRandomGetPartialReadDoesNotAssignDestination(t *testing.T) {
 		})
 	}
 }
+
+
+func TestBinaryAndRandomGetPartialReadPreservesArrayDestination(t *testing.T) {
+	tests := []struct {
+		name string
+		open string
+		get  string
+		path string
+	}{
+		{
+			name: "Binary",
+			open: `Open "partial-get-array.bin" For Binary Access Read Write As #120`,
+			get:  "Get #120,, values",
+			path: "partial-get-array.bin",
+		},
+		{
+			name: "Random",
+			open: `Open "partial-get-array.dat" For Random As #120 Len = 4`,
+			get:  "Get #120, 1, values",
+			path: "partial-get-array.dat",
+		},
+	}
+	execute := func(t *testing.T, ctx *EvaluationContext, source string) error {
+		t.Helper()
+		tokens, lexDiagnostics := lexer.New(source).Scan()
+		if len(lexDiagnostics) != 0 {
+			t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+		}
+		statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+		if len(parseDiagnostics) != 0 {
+			t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+		}
+		return ctx.Execute(statements)
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files[tt.path] = &memoryVBAStream{data: []byte{1, 0, 2, 0}}
+			if err := execute(t, ctx, `Dim values(0 To 1) As Integer
+values(0) = 111
+values(1) = 222`); err != nil {
+				t.Fatal(err)
+			}
+			if err := execute(t, ctx, tt.open); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[120]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 2, err: io.EOF}
+			if err := execute(t, ctx, tt.get); !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Fatalf("Get execution error = %v, want io.ErrUnexpectedEOF", err)
+			}
+			values, err := ctx.Variables.Get("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, want := range []int64{111, 222} {
+				got, getErr := values.ArrayAt([]int64{int64(index)})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				number, numberErr := got.Int64()
+				if numberErr != nil || number != want {
+					t.Fatalf("values(%d) after incomplete Get = %d, %v; want unchanged %d", index, number, numberErr, want)
+				}
+			}
+		})
+	}
+}
