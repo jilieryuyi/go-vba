@@ -1258,3 +1258,35 @@ func TestSeekFileNumberClearsPendingInputState(t *testing.T) {
 		t.Fatalf("Input field = %q, %v (text error %v); want abc, nil", text, err, textErr)
 	}
 }
+
+
+func TestReadLineRetriesTransientEmptyRead(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["line-input-transient-empty.txt"] = &memoryVBAStream{data: []byte("first\r\nsecond")}
+	if err := ctx.OpenFileNumber(43, "line-input-transient-empty.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[43]
+	file.stream = &inputTransientEmptyReadStream{VBAFileStream: file.stream, emptyReads: 2}
+	line, err := ctx.ReadLineFileNumber(43)
+	if err != nil || line != "first" {
+		t.Fatalf("Line Input = %q, %v; want first, nil", line, err)
+	}
+}
+
+func TestReadLineRejectsPersistentNoProgress(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["line-input-no-progress.txt"] = &memoryVBAStream{data: []byte("unused")}
+	if err := ctx.OpenFileNumber(44, "line-input-no-progress.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[44]
+	stream := &inputNoProgressStream{VBAFileStream: file.stream}
+	file.stream = stream
+	if _, err := ctx.ReadLineFileNumber(44); !errors.Is(err, io.ErrNoProgress) {
+		t.Fatalf("Line Input error = %v, want io.ErrNoProgress", err)
+	}
+	if stream.reads != 100 {
+		t.Fatalf("empty read count = %d, want 100", stream.reads)
+	}
+}
