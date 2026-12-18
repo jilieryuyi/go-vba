@@ -129,17 +129,28 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 			return nil, fmt.Errorf("Get: seek: %w", err)
 		}
 	}
+	start, err := seekVBAStreamCurrent(file.stream)
+	if err != nil {
+		return nil, fmt.Errorf("Get: get position: %w", err)
+	}
+	if position != nil {
+		start = *position - 1
+	}
 	data := make([]byte, count)
 	if count == 0 {
 		return data, nil
 	}
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
 		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+		if n > 0 {
+			file.lastLoc = start + int64(n)
+		}
 		// Preserve bytes actually consumed. The caller must still treat the
 		// error as authoritative and must not commit a partial VBA value.
 		return data[:n], fmt.Errorf("Get: read %d of %d bytes: %w", n, count, err)
 	}
 	file.lastGetIncomplete = false
+	file.lastLoc = start + int64(len(data))
 	return data, nil
 }
 
@@ -157,15 +168,26 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 	if file.access == VBAFileRead {
 		return fmt.Errorf("%w: Put file number %d is not writable", ErrBadFileMode, number)
 	}
+	start, err := seekVBAStreamCurrent(file.stream)
+	if err != nil {
+		return fmt.Errorf("Put: get position: %w", err)
+	}
 	if position != nil {
 		if *position < 1 {
 			return fmt.Errorf("Put: position must be greater than zero")
 		}
-		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
+		start = *position - 1
+		if err := seekVBAStreamStart(file.stream, start); err != nil {
 			return fmt.Errorf("Put: seek: %w", err)
 		}
 	}
+	if len(data) == 0 {
+		return nil
+	}
 	n, err := file.stream.Write(data)
+	if n > 0 && n <= len(data) {
+		file.lastLoc = start + int64(n)
+	}
 	if n < 0 || n > len(data) {
 		return fmt.Errorf("Put: invalid byte count %d for %d-byte buffer", n, len(data))
 	}
@@ -228,6 +250,7 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 		return data[:n], fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
 	}
 	file.lastGetIncomplete = false
+	file.lastLoc = record
 	return data, nil
 }
 
@@ -270,6 +293,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if err := seekVBAStreamStart(file.stream, offset+file.recordLen); err != nil {
 		return fmt.Errorf("Put: advance past record %d: %w", record, err)
 	}
+	file.lastLoc = record
 	return nil
 }
 
