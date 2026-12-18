@@ -38,6 +38,7 @@ type VBAUDTLayout struct {
 // NewVBAUDTLayout validates an explicit UDT layout. Gaps are zero-filled;
 // overlaps, duplicate names, and variable-width/host-dependent fields are rejected.
 // StringKind is accepted only with a positive Size and Encoding == "ASCII".
+const maxVBAUDTFixedStringLength = 65526
 func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -145,6 +146,9 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			}
 			if field.Size < 1 {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires a positive byte width", name, field.Name)
+			}
+			if field.Size > maxVBAUDTFixedStringLength {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String width %d exceeds the VBA limit of %d", name, field.Name, field.Size, maxVBAUDTFixedStringLength)
 			}
 			if field.Encoding != "ASCII" {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires explicit Encoding \"ASCII\"", name, field.Name)
