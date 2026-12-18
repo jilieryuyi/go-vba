@@ -1452,3 +1452,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in the existing Get/Put statement test file.
 - [ ] Execute focused multidimensional Binary Get regression and full Go suite on a functioning runner; no executable test result is available yet.
 - LP-03/LP-06: adds multidimensional public-Get failure-atomicity coverage for Binary mode. Random multidimensional failure cases, UDT combinations, and full protocol mapping remain open.
+
+
+## Validation log — multidimensional Binary Variant Get failure atomicity
+
+- Test implementation commit: `c559dddf420bf1fd2ee37da86db2a7fe7d0ea603`; plan/progress commit: `ec1c1cd45265288cbc79bdb00d9bb32777290c78`.
+- Push Actions run #24807 (`50292156826`) completed both Go 1.23 test and Windows native Automation jobs as failed; both expose `steps: null` and no log URLs. No executable test output was produced. This remains runner/job-startup evidence, not a source-level test failure or pass.
+- CI is non-blocking. Focused and full-suite execution remains pending a functioning runner.
