@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -487,6 +488,9 @@ func decodeVBAUDTFixedStringWithCodec(data []byte, codec VBAFileTextCodec) (runt
 	value, err := codec.Decode(data)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("fixed String ANSI decoding: %w", err)
+	}
+	if !utf8.ValidString(value) {
+		return runtime.Variant{}, fmt.Errorf("fixed String ANSI codec returned invalid UTF-8")
 	}
 	if len(utf16.Encode([]rune(value))) != len(data) {
 		return runtime.Variant{}, fmt.Errorf("fixed String ANSI codec decoded %d UTF-16 code units from %d bytes", len(utf16.Encode([]rune(value))), len(data))
