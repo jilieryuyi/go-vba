@@ -1798,3 +1798,35 @@ func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t
 		t.Fatalf("Tail = %v, want 0x12345678", decoded["Tail"])
 	}
 }
+
+
+func TestVBAUDTStreamVariantDynamicArrayRejectsMalformedElementDescriptors(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("VariantDescriptorRecord", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Rank 1, one element, lower bound 0. The Variant element descriptor
+	// follows immediately; the trailing Long is deliberately absent because
+	// malformed element metadata must fail before the next member is read.
+	arrayDescriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	tests := []struct {
+		name    string
+		element []byte
+	}{
+		{name: "truncated Variant descriptor", element: []byte{0x03}},
+		{name: "unknown Variant descriptor", element: []byte{0xff, 0x7f}},
+		{name: "unsupported reserved descriptor", element: []byte{0x0a, 0x00}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			payload := append(append([]byte(nil), arrayDescriptor...), test.element...)
+			payload = append(payload, 0x78, 0x56, 0x34, 0x12)
+			if _, _, err := layout.DecodeRandom(payload); err == nil {
+				t.Fatal("expected malformed Variant array element descriptor to be rejected")
+			}
+		})
+	}
+}
