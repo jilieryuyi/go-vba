@@ -1477,3 +1477,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test implementation commit: `67642e30bea72c348279a02eab47db513e2e3cf6`; plan/progress commit: `f72a3276f5eaca3b0ce46c05f99470118388831d`.
 - Push Actions run #24810 (`50292315926`): Windows native Automation job failed without steps/logs; Go 1.23 test job remained queued at last inspection. No executable test output is available, so no pass or source-level failure is claimed.
 - CI remains non-blocking; continue protocol coverage work and revisit the queued job when runner status becomes available.
+
+
+## 2026-12-18 implementation increment — Binary nested UDT decode failure atomicity
+
+- [x] Add the Binary-mode counterpart to the existing Random nested-UDT malformed fixed-String regression in `internal/interpreter/get_put_file_test.go`.
+- [x] Exercise a parent UDT containing a nested UDT, with a malformed ASCII byte in the nested fixed String and valid trailing nested/parent fields.
+- [x] Assert the nested String, nested Integer, and parent Long retain their pre-Get values after decode failure.
+- [x] Assert Binary Get consumes the complete 8-byte UDT payload before codec failure.
+- [x] Keep the test alongside existing Get/Put and UDT tests; no new test file.
+- [ ] Execute the focused Binary nested-UDT regression and full Go suite on a functioning runner; execution remains unverified.
+- LP-03/LP-06: closes the direct Binary-vs-Random nested UDT scalar failure-atomicity test gap. UDT fixed-array element failure combinations, protocol clause mapping, and complete coverage remain open.
