@@ -399,13 +399,17 @@ func (c *EvaluationContext) SetFileWidthNumber(number, width int) error {
 	return nil
 }
 
-// WriteLineFileNumber writes UTF-8 text and optionally appends the VBA text
-// record terminator (CRLF). A nonzero Width # setting wraps output before the
-// next character once the configured line length has been reached.
+// WriteLineFileNumber writes host-code-page text to a sequential Output or
+// Append file and optionally appends the VBA text record terminator (CRLF).
+// A nonzero Width # setting wraps output before the next character once the
+// configured line length has been reached.
 func (c *EvaluationContext) WriteLineFileNumber(number int, text string, terminate bool) error {
 	file := c.openFile(number, "Print")
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
+	}
+	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
+		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
 	}
 	var output strings.Builder
 	column := file.lineColumn
@@ -526,8 +530,8 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	if file == nil {
 		return "", fmt.Errorf("%w: Line Input file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
-		return "", fmt.Errorf("%w: Line Input file number %d is not readable", ErrBadFileMode, number)
+	if file.mode != VBAFileInput || file.access != VBAFileRead {
+		return "", fmt.Errorf("%w: Line Input file number %d requires Input mode", ErrBadFileMode, number)
 	}
 	line := make([]byte, 0, 128)
 	var one [1]byte
