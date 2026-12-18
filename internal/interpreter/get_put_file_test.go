@@ -240,6 +240,29 @@ func TestInputFileReadsFieldsAcrossPhysicalRecords(t *testing.T) {
 	}
 }
 
+func TestInputFileReadsUnquotedStringField(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["input-unquoted.txt"] = &memoryVBAStream{data: []byte("plain text,17\r\n")}
+	executeFileSource(t, ctx, "Open \"input-unquoted.txt\" For Input As #1")
+	value, err := ctx.readInputFieldFileNumber(1)
+	if err != nil {
+		t.Fatalf("read unquoted field: %v", err)
+	}
+	if value.Kind() != runtime.StringKind {
+		t.Fatalf("unquoted field kind = %s, want String", value.Kind())
+	}
+	if got, _ := value.Text(); got != "plain text" {
+		t.Fatalf("unquoted field = %q, want %q", got, "plain text")
+	}
+	numeric, err := ctx.readInputFieldFileNumber(1)
+	if err != nil {
+		t.Fatalf("read numeric field: %v", err)
+	}
+	if got, _ := numeric.Int64(); got != 17 {
+		t.Fatalf("numeric field = %d, want 17", got)
+	}
+}
+
 func TestInputFilePreservesTrailingEmptyField(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["input-trailing-empty.txt"] = &memoryVBAStream{data: []byte("\"value\",\r\n")}
