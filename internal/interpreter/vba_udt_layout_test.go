@@ -1380,7 +1380,7 @@ func TestVBAUDTStreamRandomRejectsInvalidFixedNestedUDTArrayMembers(t *testing.T
 }
 
 
-func TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers(t *testing.T) {
+func TestVBAUDTStreamDynamicNestedUDTArrayBinaryRandomParityAndTruncation(t *testing.T) {
 	child, err := NewVBAUDTStreamLayout("DynamicChild", []VBAUDTStreamField{
 		{Name: "ID", Kind: runtime.LongKind},
 		{Name: "Text", Kind: runtime.StringKind},
@@ -1420,6 +1420,57 @@ func TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers(t *testing.T) {
 	textValue,err:=second.Field("Text");if err!=nil{t.Fatal(err)}
 	if got,_:=textValue.Text();got!="be\x00ta"{t.Fatalf("Children[1].Text = %q",got)}
 	if equal,_:=decoded["Tail"].Equal(runtime.Integer(7));!equal{t.Fatalf("Tail = %v",decoded["Tail"])}
+
+	// Binary UDT members use the same per-member dynamic-array descriptor
+	// grammar as Random mode; only the outer file positioning differs.
+	binaryEncoded, err := layout.EncodeBinary(map[string]runtime.Variant{"Children": array, "Tail": runtime.Integer(7)})
+	if err != nil {
+		t.Fatalf("EncodeBinary: %v", err)
+	}
+	if !bytes.Equal(binaryEncoded, encoded) {
+		t.Fatalf("Binary bytes = %x, Random bytes = %x; want identical UDT member representation", binaryEncoded, encoded)
+	}
+	for end := 0; end < len(binaryEncoded); end++ {
+		if _, _, decodeErr := layout.DecodeBinary(binaryEncoded[:end]); decodeErr == nil {
+			t.Errorf("DecodeBinary accepted truncated prefix %d/%d", end, len(binaryEncoded))
+		}
+	}
+	binaryWithTrailing := append(append([]byte(nil), binaryEncoded...), 0xfa, 0xce)
+	binaryDecoded, binaryConsumed, binaryErr := layout.DecodeBinary(binaryWithTrailing)
+	if binaryErr != nil {
+		t.Fatalf("DecodeBinary: %v", binaryErr)
+	}
+	if binaryConsumed != len(binaryEncoded) {
+		t.Fatalf("DecodeBinary consumed %d bytes, want %d", binaryConsumed, len(binaryEncoded))
+	}
+	if !bytes.Equal(binaryWithTrailing[binaryConsumed:], []byte{0xfa, 0xce}) {
+		t.Fatalf("following Binary bytes = %x, want face", binaryWithTrailing[binaryConsumed:])
+	}
+	binaryChildren, err := binaryDecoded["Children"].ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(binaryChildren) != len(bounds) || binaryChildren[0] != bounds[0] || binaryChildren[1] != bounds[1] {
+		t.Fatalf("Binary Children bounds = %#v, want %#v", binaryChildren, bounds)
+	}
+	binaryTail, err := binaryDecoded["Tail"].Int64()
+	if err != nil || binaryTail != 7 {
+		t.Fatalf("Binary Tail = %d, %v; want 7", binaryTail, err)
+	}
+	for i, want := range []int64{41, 52} {
+		got, getErr := binaryDecoded["Children"].Element(i)
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		id, getErr := got.Field("ID")
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if n, _ := id.Int64(); n != want {
+			t.Errorf("Binary Children[%d].ID = %d, want %d", i, n, want)
+		}
+	}
+
 }
 
 func TestVBAUDTStreamDynamicNestedArrayAcceptsMaximumRank(t *testing.T) {
