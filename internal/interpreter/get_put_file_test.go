@@ -3998,3 +3998,95 @@ func TestBinaryAndRandomGetPartialReadPreservesFixedUDTArrayDestination(t *testi
 		})
 	}
 }
+
+
+func TestRandomGetDynamicUDTArrayMalformedDescriptorPreservesDestinationAndAdvancesRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	layout, err := NewVBAUDTLayout("MalformedDescriptorPoint", []VBAUDTFieldLayout{
+		{Name: "Code", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	identity := "project:malformed:MalformedDescriptorPoint"
+	defaultPoint := runtime.UserDefinedValueWithIdentity("MalformedDescriptorPoint", identity, map[string]runtime.Variant{
+		"Code": runtime.Long(0),
+	})
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: -1}}, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, code := range map[int64]int32{-2: 31, -1: 41} {
+		value := runtime.UserDefinedValueWithIdentity("MalformedDescriptorPoint", identity, map[string]runtime.Variant{
+			"Code": runtime.Long(code),
+		})
+		if err := points.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+
+	// A zero-rank descriptor is malformed. The rest of the fixed-length
+	// Random record is padding, and must still be consumed as one record.
+	fs.files["random-dynamic-udt-zero-rank.dat"] = &memoryVBAStream{data: make([]byte, 12)}
+	executeFileSource(t, ctx, `Open "random-dynamic-udt-zero-rank.dat" For Random Access Read As #128 Len = 12`)
+	tokens, lexDiagnostics := lexer.New("Get #128, 1, points").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random dynamic UDT array Get error = nil, want zero-rank descriptor error")
+	}
+
+	got, err := ctx.Variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := got.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -2, Upper: -1}) {
+		t.Fatalf("bounds after malformed descriptor = %#v, want [-2 To -1]", bounds)
+	}
+	for index, wantCode := range map[int64]int64{-2: 31, -1: 41} {
+		item, getErr := got.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		code, fieldErr := item.Field("Code")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		if value, _ := code.Int64(); value != wantCode {
+			t.Fatalf("points(%d).Code after malformed descriptor = %d, want unchanged %d", index, value, wantCode)
+		}
+		actualIdentity, identityErr := item.UserDefinedTypeIdentity()
+		if identityErr != nil || actualIdentity != identity {
+			t.Fatalf("points(%d) identity = %q, %v; want %q", index, actualIdentity, identityErr, identity)
+		}
+	}
+	position, err := ctx.openFiles[128].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 12 {
+		t.Fatalf("Random stream position after malformed descriptor = %d, want next record boundary 12", position)
+	}
+}
