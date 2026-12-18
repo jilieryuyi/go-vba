@@ -3380,6 +3380,12 @@ func TestVBAUDTStreamFixedVariantArrayRoundTrip(t *testing.T) {
 	} {
 		if err := values.SetArrayAt([]int64{int64(index - 1)}, value); err != nil { t.Fatal(err) }
 	}
+	if _, err := NewVBAUDTStreamLayout("InvalidFixedVariantArray", []VBAUDTStreamField{{
+		Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds,
+		ElementKind: runtime.EmptyKind, ElementSize: 1,
+	}}); err == nil {
+		t.Fatal("accepted an element width on a fixed Variant array")
+	}
 	layout, err := NewVBAUDTStreamLayout("FixedVariantArrayRecord", []VBAUDTStreamField{
 		{Name: "Prefix", Kind: runtime.ByteKind},
 		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
