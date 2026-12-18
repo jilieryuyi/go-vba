@@ -816,3 +816,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push workflow #24609 (run ID `50279165213`) completed with both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` failed. Job details contain no step records or log URLs (`steps: null`, `logs_url: null`), so the cause is unknown and no passing result is claimed.
 - Plan update commit: `30b655e7085303e9d0535bcd49012727e4f16372`.
 - CI remains non-blocking. Next increment: multidimensional fixed-length String arrays and malformed host-codepage decode cases, then continue the broader Put/Get protocol matrix.
+
+
+## 2026-12-18 implementation increment — multidimensional fixed-length String arrays
+
+- [x] Cover a two-dimensional fixed-String array with mixed lower bounds (`-1`, `3`) and row-major element order.
+- [x] Verify per-element space padding/truncation, exact descriptor bytes, and reconstructed values at original indices.
+- [x] Reject every strict payload prefix with zero reported consumed array bytes; preserve a following sibling record field.
+- [x] Cover malformed host-codepage bytes and nil codec rejection for fixed-String decoding.
+- [x] Use a codec that accepts fixed-width padding in fixed-String round-trip tests; retain the strict single-byte test codec for malformed input.
+- [x] Keep tests consolidated in `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Execute focused tests and full Go suite on a functioning runner; no passing result is claimed.
+- LP-02/LP-03/LP-06: multidimensional fixed-String descriptors, row-major framing, and malformed codec paths now have explicit tests. Remaining work includes broader protocol matrix audit and actual runner diagnostics.
