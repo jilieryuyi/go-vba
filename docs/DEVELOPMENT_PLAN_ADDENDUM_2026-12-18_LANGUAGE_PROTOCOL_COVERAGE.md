@@ -333,3 +333,5 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `bbe1564c583e62406f1a38e084e35c27e32208cc`.
 - Push workflow #24504 (run ID `50272374995`) was queued when checked. No test execution or pass is claimed. CI remains non-blocking.
+
+- Follow-up for workflow #24504: both Go 1.23 Linux and Windows native Automation jobs completed as failures with `steps: null` and no log URLs. This indicates job startup/runner failure rather than a reported test assertion. The codec regressions remain execution-unverified; CI remains non-blocking.
