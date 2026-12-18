@@ -1333,3 +1333,20 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused codec test and full Go suite on a functioning runner; source-level test execution is not yet verified.
 - LP-02 progress: Windows-1250 now has exhaustive byte-domain regression coverage alongside Windows-1251/1252. Host ACP discovery, multibyte code pages, reference-runtime validation, and context integration for any remaining serialization paths remain open.
 - Test commits: `03dba8b4755d222eca981292af3e9fb16c457ba7`, `b148ac03afa56972aff04f904906e38161003605`.
+
+
+## 2026-12-18 implementation increment — reject malformed Unicode from host text codecs
+
+- [x] Validate that host codec Decode results are valid UTF-8 before constructing a VBA String value.
+- [x] Add malformed-codec regression to the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [x] Remove the redundant Windows-1250 exhaustive test added in the preceding increment; the existing `TestVBAWindows1250FileTextCodecRoundTripsCompleteByteTable` already covers all 256 byte values and malformed/unmappable cases.
+- [ ] Execute focused and full Go tests on a functioning runner; no pass is claimed.
+- LP-02: closes a host-codec boundary validation hole; does not claim complete host ACP discovery or multibyte code-page support.
+- Commits: `4230f706e59180024ae507d5ef68dc27882a6a6f`, `21b5645585292c17a23c6faad031848f369a1658`, `cd0cebe6fc1c8b9b4683a3adc3962e1cc7ade9c7`.
+
+## Protocol clarification — Random string 0xFFFF length marker
+
+- MS-VBAL Put Statement §5.4.5.11 says Random-mode String values longer than 64 KB use the two-byte marker `FF FF`; the published table does not define the subsequent extended-length byte layout.
+- The current implementation limit of 65,526 characters follows the MS-VBAL recommendation that an implementation string limit be no greater than 2^16-10, so values requiring the extended marker are outside this implementation limit. The decoder explicitly rejects `0xFFFF`.
+- [ ] Keep extended-length wire-format support open until an authoritative source or reference-runtime observation establishes the exact trailing descriptor layout and interoperability behavior. Do not guess a length width or endianness.
+- Normative reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
