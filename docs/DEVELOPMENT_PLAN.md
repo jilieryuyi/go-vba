@@ -9057,3 +9057,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Run focused interpreter tests and the full Go 1.23 suite, vet, race, and gofmt on a functioning runner.
 - [ ] Continue cross-product checks for Resume/Resume Next with nested loops, GoSub, and handler re-entry, based on MS-VBAL normative behavior.
 - This is a targeted test-matrix increment, not a claim of 100% VBA protocol coverage.
+
+
+## 2026-12-18 — Variant and UDT failed-Get atomicity
+
+- [x] Add partial-read regressions for Random Variant String and Binary/Random UDT destinations in the existing `internal/interpreter/get_put_file_test.go`; assert the original destination remains unchanged after `io.ErrUnexpectedEOF`.
+- [ ] Execute focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; do not infer a pass from a queued/missing workflow run.
+- [ ] Continue the Get shape matrix with Binary dynamic arrays and complete-record malformed Variant/UDT payloads; preserve same-module test consolidation.
+- Evidence: test commit `29db45da69049d20ff18c7a6d13dd718c5b40250`; no push workflow run was returned immediately after the code commit.
