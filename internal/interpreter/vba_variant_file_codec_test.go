@@ -1,7 +1,7 @@
 package interpreter
 
 import (
-	"encoding/binary"
+	"bytes"\n\t"encoding/binary"
 	"math/big"
 	"testing"
 	"time"
@@ -553,3 +553,55 @@ func TestVBAFileVariantDecoderNeverConsumesMalformedRecords(t *testing.T) {
 	}
 }
 
+
+
+// TestVBAFileVariantRandomDescriptorRoundTripAndRecordConsumption covers every
+// supported scalar Variant subtype in Random mode. Each value is followed by
+// another record marker so the decoder must stop at the exact subtype boundary.
+func TestVBAFileVariantRandomDescriptorRoundTripAndRecordConsumption(t *testing.T) {
+	decimal := mustVBAFileTestDecimal(t, "1.5")
+	tests := []struct {
+		name  string
+		value runtime.Variant
+		want  uint16
+	}{
+		{"Empty", runtime.Empty(), 0x0000},
+		{"Null", runtime.Null(), 0x0001},
+		{"Integer", runtime.Integer(-7), 0x0002},
+		{"Long", runtime.Long(123456), 0x0003},
+		{"Single", runtime.Single(1.5), 0x0004},
+		{"Double", runtime.Double(1.5), 0x0005},
+		{"Currency", runtime.Currency(15000), 0x0006},
+		{"Date", runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)), 0x0007},
+		{"String", runtime.String("protocol"), 0x0008},
+		{"Error", runtime.ErrorValue(13), 0x0010},
+		{"Boolean", runtime.Boolean(true), 0x0011},
+		{"Decimal", decimal, 0x0014},
+		{"LongLong", runtime.LongLong(7), 0x0020},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileVariant(test.value, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := binary.LittleEndian.Uint16(encoded[:2]); got != test.want {
+				t.Fatalf("descriptor = 0x%04x, want 0x%04x", got, test.want)
+			}
+			stream := append(append([]byte(nil), encoded...), 0xfa, 0xce)
+			decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), stream, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed %d bytes, want exactly %d", consumed, len(encoded))
+			}
+			if decoded.Kind() != test.value.Kind() {
+				t.Fatalf("decoded kind = %s, want %s", decoded.Kind(), test.value.Kind())
+			}
+			if !bytes.Equal(stream[consumed:], []byte{0xfa, 0xce}) {
+				t.Fatalf("next record marker = %x, want face", stream[consumed:])
+			}
+		})
+	}
+}
