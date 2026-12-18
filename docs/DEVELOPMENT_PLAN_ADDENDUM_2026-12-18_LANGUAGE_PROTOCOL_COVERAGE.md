@@ -125,3 +125,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Correct the Print API comment: text is encoded through the explicitly configured host file codec, not UTF-8.
 - [ ] Execute focused tests and the full Go suite on a functioning runner; current push CI jobs have repeatedly failed before publishing executable steps/logs.
 - Rationale: these are sequential text statements; Binary/Random streams use byte-oriented Get/Put and must not silently pass through line-oriented text handling.
+
+## 2026-12-18 implementation increment — Print control helpers enforce sequential mode
+
+- [x] Audited the lower-level `Print #` control helpers in addition to the main text writer.
+- [x] Require Output or Append mode in `PositionPrintFileNumber`, `WritePrintSpacesFileNumber`, and `AdvancePrintZoneFileNumber`, including no-op cases such as `Spc(0)` and `Tab` at the current column.
+- [x] Added regression coverage to the existing `builtin_file_io_test.go`; verifies Binary and Random streams reject sequential Print control operations.
+- [ ] Execute focused file-I/O tests and full suite on a functioning runner; current CI failures have no executable job steps/logs and remain non-blocking.
+- LP-05 note: this closes a mode-validation hole where a no-op Print control operation could previously succeed on a Binary/Random stream even though actual text output was rejected.
