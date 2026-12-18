@@ -1140,3 +1140,67 @@ func TestVBAUDTStreamRandomRejectsInvalidFixedArrayMembers(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if _, _, err := layout.DecodeRandom([]byte{1, 2, 3}); err == nil { t.Fatal("expected truncated fixed array to be rejected") }
 }
+
+
+func TestVBAUDTStreamRandomRoundTripFixedNestedUDTArrayMembers(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("Child", []VBAUDTStreamField{
+		{Name: "Code", Kind: runtime.LongKind},
+		{Name: "Label", Kind: runtime.StringKind},
+	})
+	if err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: -1}, {Lower: 3, Upper: 3}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+		"Code": runtime.Long(0), "Label": runtime.String(""),
+	}))
+	if err != nil { t.Fatal(err) }
+	values := []runtime.Variant{
+		runtime.UserDefinedValue("Child", map[string]runtime.Variant{"Code": runtime.Long(17), "Label": runtime.String("north")}),
+		runtime.UserDefinedValue("Child", map[string]runtime.Variant{"Code": runtime.Long(29), "Label": runtime.String("south")}),
+	}
+	for i, value := range values {
+		if err := array.SetElement(i, value); err != nil { t.Fatal(err) }
+	}
+	layout, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil { t.Fatal(err) }
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Children": array, "Tail": runtime.Integer(5)})
+	if err != nil { t.Fatal(err) }
+	withTrailing := append(append([]byte(nil), encoded...), 0xee)
+	decoded, consumed, err := layout.DecodeRandom(withTrailing)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	gotBounds, err := decoded["Children"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] { t.Fatalf("bounds = %#v, want %#v", gotBounds, bounds) }
+	for i, want := range []int64{17, 29} {
+		got, err := decoded["Children"].Element(i)
+		if err != nil { t.Fatal(err) }
+		code, err := got.Field("Code")
+		if err != nil { t.Fatal(err) }
+		if n, _ := code.Int64(); n != want { t.Errorf("Children[%d].Code = %d, want %d", i, n, want) }
+	}
+	label, err := decoded["Children"].Element(1)
+	if err != nil { t.Fatal(err) }
+	gotLabel, err := label.Field("Label")
+	if err != nil { t.Fatal(err) }
+	if text, _ := gotLabel.Text(); text != "south" { t.Fatalf("Children[1].Label = %q", text) }
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(5)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
+}
+
+func TestVBAUDTStreamRandomRejectsInvalidFixedNestedUDTArrayMembers(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	if _, err := NewVBAUDTStreamLayout("MissingElementLayout", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind},
+	}); err == nil { t.Fatal("expected nested UDT array without ElementNested to be rejected") }
+	child, err := NewVBAUDTStreamLayout("Child", []VBAUDTStreamField{{Name: "Code", Kind: runtime.LongKind}})
+	if err != nil { t.Fatal(err) }
+	layout, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil { t.Fatal(err) }
+	wrong, err := runtime.ArrayWithBounds(bounds, runtime.Long(1))
+	if err != nil { t.Fatal(err) }
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Children": wrong}); err == nil { t.Fatal("expected wrong nested array element kind to be rejected") }
+}
