@@ -4533,3 +4533,70 @@ func TestVBAUDTStreamRejectsEnumElementMetadataOutsideFixedLongArrays(t *testing
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicEnumArrayRoundTripAndDeclarationIdentity(t *testing.T) {
+	const enumName = "Priority"
+	const enumID = "project:module:Priority"
+	value, err := runtime.Long(4).WithEnumType(enumName, enumID)
+	if err != nil { t.Fatal(err) }
+	foreign, err := runtime.Long(4).WithEnumType("Status", "project:module:Status")
+	if err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}, {Lower: 3, Upper: 4}}
+	layout, err := NewVBAUDTStreamLayout("DynamicPriorityMatrix", []VBAUDTStreamField{
+		{Name: "Priorities", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind,
+			ElementEnumName: enumName, ElementEnumID: enumID},
+	})
+	if err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds(bounds, value)
+	if err != nil { t.Fatal(err) }
+	for _, indices := range [][]int64{{-2, 3}, {-2, 4}, {-1, 3}, {-1, 4}, {0, 3}, {0, 4}} {
+		if err := array.SetArrayAt(indices, value); err != nil { t.Fatal(err) }
+	}
+	for _, mode := range []struct {
+		name string
+		encode func(map[string]runtime.Variant) ([]byte, error)
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", encode: layout.EncodeRandom, decode: layout.DecodeRandom},
+		{name: "Binary", encode: layout.EncodeBinary, decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			encoded, encodeErr := mode.encode(map[string]runtime.Variant{"Priorities": array})
+			if encodeErr != nil { t.Fatalf("encode dynamic Enum array: %v", encodeErr) }
+			decoded, consumed, decodeErr := mode.decode(encoded)
+			if decodeErr != nil { t.Fatalf("decode dynamic Enum array: %v", decodeErr) }
+			if consumed != len(encoded) { t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded)) }
+			got := decoded["Priorities"]
+			gotBounds, boundsErr := got.ArrayBounds()
+			if boundsErr != nil { t.Fatal(boundsErr) }
+			if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+				t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+			}
+			for _, indices := range [][]int64{{-2, 3}, {-2, 4}, {-1, 3}, {-1, 4}, {0, 3}, {0, 4}} {
+				element, elementErr := got.ArrayAt(indices)
+				if elementErr != nil { t.Fatal(elementErr) }
+				name, id, tagged := element.EnumType()
+				if !tagged || name != enumName || id != enumID {
+					t.Fatalf("element %v Enum identity = %q (%q), tagged=%v", indices, name, id, tagged)
+				}
+			}
+			if err := got.SetArrayAt([]int64{-2, 3}, foreign); err == nil {
+				t.Fatal("decoded dynamic Enum array accepted a foreign Enum declaration")
+			}
+			if err := got.SetArrayAt([]int64{-2, 3}, value); err != nil {
+				t.Fatalf("decoded dynamic Enum array rejected its declared Enum: %v", err)
+			}
+			if _, encodeErr := mode.encode(map[string]runtime.Variant{"Priorities": mustVBAUDTTestArray(t, bounds, foreign)}); encodeErr == nil {
+				t.Fatal("encoder accepted a dynamic array containing a foreign Enum declaration")
+			}
+		})
+	}
+}
+
+func mustVBAUDTTestArray(t *testing.T, bounds []runtime.ArrayBound, value runtime.Variant) runtime.Variant {
+	t.Helper()
+	array, err := runtime.ArrayWithBounds(bounds, value)
+	if err != nil { t.Fatal(err) }
+	return array
+}
