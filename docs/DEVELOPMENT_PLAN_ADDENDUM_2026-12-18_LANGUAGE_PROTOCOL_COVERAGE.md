@@ -2242,3 +2242,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Convert every revision 3.0 delta into tracked plan items and focused regressions before claiming protocol coverage; keep same-module tests consolidated.
 - [ ] Do not mark any revision 3.0 clause covered based solely on legacy tests until the normative text has been checked.
 - Authority: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74 (published 2026-08-18, Protocol Revision 3.0, Major).
+
+
+## 2026-12-18 — Get/Put explicit record-number Let-coercion
+
+- [x] Add Random Put and Get regressions proving explicit fractional record numbers are Let-coerced to Long before record positioning.
+- [x] Pin midpoint-to-even behavior with `2.5` selecting record 2 for both statements.
+- [x] Keep the cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Run focused Get/Put tests and full Go suite on a functioning CI runner; current observed Actions runs #24978–#24979 failed at workflow level. No test pass is claimed.
+- Normative source: MS-VBAL §5.4.5.11 Put and §5.4.5.12 Get. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
