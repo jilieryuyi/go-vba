@@ -535,3 +535,78 @@ func TestGetRejectsInvalidProviderReadCounts(t *testing.T) {
 	})
 }
 
+type mismatchedSeekVBAStream struct {
+	VBAFileStream
+}
+
+func (s mismatchedSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	position, err := s.VBAFileStream.Seek(offset, whence)
+	if err != nil {
+		return position, err
+	}
+	if whence == io.SeekStart {
+		return position + 1, nil
+	}
+	return position, nil
+}
+
+func TestGetPutRejectProviderAbsoluteSeekMismatch(t *testing.T) {
+	t.Run("Binary Get", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(70, "mismatched-binary-get.bin", VBAFileBinary, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[70]
+		file.stream = mismatchedSeekVBAStream{VBAFileStream: file.stream}
+		position := int64(2)
+		if _, err := ctx.GetFileBytes(70, &position, 1); err == nil || !strings.Contains(err.Error(), "invalid seek position") {
+			t.Fatalf("GetFileBytes error = %v; want mismatched absolute-seek error", err)
+		}
+	})
+
+	t.Run("Binary Put", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(71, "mismatched-binary-put.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[71]
+		file.stream = mismatchedSeekVBAStream{VBAFileStream: file.stream}
+		position := int64(2)
+		if err := ctx.PutFileBytes(71, &position, []byte{0x7f}); err == nil || !strings.Contains(err.Error(), "invalid seek position") {
+			t.Fatalf("PutFileBytes error = %v; want mismatched absolute-seek error", err)
+		}
+	})
+
+	t.Run("Random Get and Put", func(t *testing.T) {
+		for _, mode := range []struct {
+			name string
+			put  bool
+		}{{name: "Get"}, {name: "Put", put: true}} {
+			t.Run(mode.name, func(t *testing.T) {
+				ctx, _ := newFileIOContext()
+				access := VBAFileRead
+				if mode.put {
+					access = VBAFileReadWrite
+				}
+				if err := ctx.OpenFileNumber(72, "mismatched-random.dat", VBAFileRandom, access); err != nil {
+					t.Fatal(err)
+				}
+				if err := ctx.SetRandomRecordLength(72, 4); err != nil {
+					t.Fatal(err)
+				}
+				file := ctx.openFiles[72]
+				file.stream = mismatchedSeekVBAStream{VBAFileStream: file.stream}
+				var err error
+				if mode.put {
+					err = ctx.PutFileRecord(72, 2, []byte{1})
+				} else {
+					_, err = ctx.GetFileRecord(72, 2)
+				}
+				if err == nil || !strings.Contains(err.Error(), "invalid seek position") {
+					t.Fatalf("Random %s error = %v; want mismatched absolute-seek error", mode.name, err)
+				}
+			})
+		}
+	})
+}
+
