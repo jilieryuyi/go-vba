@@ -845,3 +845,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in `internal/interpreter/vba_binary_codec_test.go` alongside other Binary/Random array protocol tests.
 - [ ] Execute focused tests and full Go suite on a functioning runner; no passing result is claimed.
 - LP-03/LP-06: add atomic-failure and sibling-boundary coverage for fixed-size Put/Get arrays. Next: audit scalar/string array trailing data semantics and inspect CI runner diagnostics.
+
+## Validation log — fixed-array scalar Put/Get truncation atomicity
+
+- Test commit: `20ca5b29d29e2adc94053373ef4e90c68c6afd06`.
+- Push workflow #24616 (run ID `50279489671`) completed with `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. Both jobs expose no step records or log URLs (`steps: null`, `logs_url: null`); cause is unknown and no passing result is claimed.
+- Plan update commit: `c17f4632a9a6feb807a9a803efe5d3d86a4a06a0`.
+- CI remains non-blocking. Repeated no-log failures across consecutive commits are tracked as a runner/diagnostic investigation item, not assumed to be a source-code regression.
