@@ -575,3 +575,15 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Execute the focused scalar codec test and full Go suite on a functioning runner; implementation is committed but execution remains unverified.
 - Normative mapping: MS-VBAL §5.4.5.11/§5.4.5.12 Binary File Data Formats table specifies the Boolean representation as two bytes, `FF FF` for True and `00 00` for False. The corresponding Random-mode table uses the same canonical Boolean values.
 - LP-03/LP-06: closes exhaustive scalar Boolean payload-domain coverage; Variant Boolean descriptor coverage already exists separately and is not a substitute for this scalar path.
+
+
+## 2026-12-18 implementation increment — Error/HRESULT scalar wire boundaries
+
+- [x] Verify Error scalar values at `MinInt32`, `-1`, `0`, `1`, `MaxInt32`, and a representative VBA runtime error code.
+- [x] Assert exact four-byte little-endian payloads, preserving the complete signed 32-bit HRESULT bit pattern.
+- [x] Decode each payload and verify the original signed error code and four-byte consumption.
+- [x] Verify decode/re-encode is byte-for-byte stable.
+- [x] Keep the regression in the existing `internal/interpreter/vba_binary_codec_test.go` module test file.
+- [ ] Run focused and full Go tests on a functioning Go 1.23 runner; execution remains unverified.
+- Normative basis: MS-VBAL §5.4.5.11 Binary File Data Formats specifies Error as the error-code value and references HRESULT; its scalar width is four bytes in the existing implementation contract. See Microsoft [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf) and the specification's Binary File Data Formats table.
+- LP-03/LP-05/LP-06: strengthens Error scalar wire-format evidence at signed boundaries; this does not claim complete HRESULT semantic validation, which is a separate question from preserving the wire payload.
