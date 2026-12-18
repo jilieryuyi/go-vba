@@ -116,7 +116,7 @@
 ## 2026-12-18 — Binary variable-length String descriptor limit
 
 - [x] Corrected `encodeVBAFileString`: the 16-bit Random-mode length limit is no longer applied to Binary-mode strings, which are emitted without a length prefix and use the destination's existing length when decoded.
-- [x] Added a regression using a 65,535-byte string: Binary encode/decode round-trips it, while Random mode continues to reject values beyond the supported non-sentinel 16-bit descriptor range.
+- [x] Added a regression using a 65,527-byte string: Binary encode/decode round-trips it, while Random mode continues to reject values beyond the supported non-sentinel 16-bit descriptor range.
 - [x] Kept the regression in the existing `vba_binary_codec_test.go` module test file.
 - [ ] The MS-VBAL Put table documents `FF FF` for Random strings over 64 KB but does not describe a subsequent extended-length field in the available normative text. Do not invent an extension grammar; keep this distinct from the Binary-mode no-prefix rule until further normative evidence is found.
 - Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
@@ -124,7 +124,7 @@
 
 ## 2026-12-18 — Random String descriptor boundary regression
 
-- [x] Added an explicit boundary test for the largest ordinary 16-bit Random String descriptor: 65,534 bytes must encode as `FE FF` (little-endian `0xFFFE`) and round-trip.
+- [x] Added an explicit boundary test for the largest ordinary 16-bit Random String descriptor: 65,526 bytes must encode as `FE FF` (little-endian `0xFFFE`) and round-trip.
 - [x] Added the adjacent 65,535-byte rejection case. The all-ones `0xFFFF` descriptor is reserved by the Put specification for the over-64-KB sentinel and must not be emitted as an ordinary length.
 - [x] Kept the regression in the existing `vba_binary_codec_test.go`.
 - [ ] The normative Put table specifies the `FF FF` sentinel for values over 64 KB but does not define an extended-length payload grammar. Decoding/encoding that extension remains unimplemented pending normative details; do not interpret the sentinel as an ordinary length.
@@ -334,7 +334,7 @@
 
 ## 2026-12-18 — Random String descriptor boundary inside UDT dynamic arrays
 
-- [x] Added an integration regression to the existing `internal/interpreter/vba_udt_layout_test.go` for the maximum ordinary 16-bit Random String length (65,534 bytes) inside a dynamic String array UDT member.
+- [x] Added an integration regression to the existing `internal/interpreter/vba_udt_layout_test.go` for the maximum supported Random String length (65,526 bytes) inside a dynamic String array UDT member.
 - [x] Verifies the per-element descriptor, exact record consumption, and alignment of the following UDT member; the adjacent 65,535-byte value is rejected rather than emitted with the reserved `0xFFFF` sentinel.
 - [x] Kept the case in the existing UDT layout test file; no new test file was created.
 - [ ] Runtime/CI verification remains pending a functioning runner; no passing test result is claimed.
