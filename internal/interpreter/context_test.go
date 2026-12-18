@@ -1427,3 +1427,34 @@ func TestTypedNumericLetAssignmentCoercesUDTField(t *testing.T) {
 		t.Fatalf("record.Count = %d, %v; want 4", got, valueErr)
 	}
 }
+
+
+func TestTypedNumericLetAssignmentCoercesArrayElements(t *testing.T) {
+	moduleSource := "Private counts() As Long"
+	tokens, lexDiagnostics := lexer.New(moduleSource).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("module lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("NumericArrayElement", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("module parser diagnostics: %+v", parseDiagnostics)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim counts(0 To 1)\ncounts(0) = 2.5\ncounts(1) = 3.5",
+	)); err != nil {
+		t.Fatalf("assign typed numeric array elements: %v", err)
+	}
+	for index, want := range []int64{2, 4} {
+		value, err := ctx.Evaluate(parseExpressionForContext("counts(" + string(rune('0'+index)) + ")"))
+		if err != nil {
+			t.Fatalf("read counts(%d): %v", index, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Fatalf("counts(%d) = %d, %v; want %d", index, got, valueErr, want)
+		}
+	}
+}
