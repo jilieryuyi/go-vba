@@ -2857,8 +2857,18 @@ func TestRandomVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode Random Variant array: %v", err)
 	}
-	withFollowingRecord := append(append([]byte(nil), encoded...), 0xca, 0xfe)
-	decoded, err := decodeVBAFileVariantArrayInto(array, withFollowingRecord, true)
+	var wantWire []byte
+	for i, value := range values {
+		part, encodeErr := encodeVBAFileVariant(value, true)
+		if encodeErr != nil {
+			t.Fatalf("encode element %d: %v", i, encodeErr)
+		}
+		wantWire = append(wantWire, part...)
+	}
+	if !bytes.Equal(encoded, wantWire) {
+		t.Fatalf("Variant array wire = %x, want concatenated per-element records %x", encoded, wantWire)
+	}
+	decoded, err := decodeVBAFileVariantArrayInto(array, encoded, true)
 	if err != nil {
 		t.Fatalf("decode Random Variant array: %v", err)
 	}
@@ -2877,8 +2887,5 @@ func TestRandomVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 	bounds, err := decoded.ArrayBounds()
 	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -6, Upper: 6}) {
 		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
-	}
-	if !bytes.Equal(withFollowingRecord[len(encoded):], []byte{0xca, 0xfe}) {
-		t.Fatalf("following record marker = %x, want cafe", withFollowingRecord[len(encoded):])
 	}
 }
