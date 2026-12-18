@@ -138,6 +138,9 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	}
 	data := make([]byte, count)
 	if count == 0 {
+		// A zero-byte Get completes without attempting a read; it supersedes
+		// any prior incomplete Get for EOF's "last executed Get" semantics.
+		file.lastGetIncomplete = false
 		return data, nil
 	}
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
