@@ -19,10 +19,10 @@ var vbaVariantTypeDescriptors = map[runtime.Kind]uint16{
 	runtime.CurrencyKind: 0x0006,
 	runtime.DateKind:     0x0007,
 	runtime.StringKind:   0x0008,
-	runtime.ErrorKind:    0x0010,
-	runtime.BooleanKind:  0x0011,
-	runtime.DecimalKind:  0x0014,
-	runtime.LongLongKind: 0x0020,
+	runtime.ErrorKind:    0x000a,
+	runtime.BooleanKind:  0x000b,
+	runtime.DecimalKind:  0x000e,
+	runtime.LongLongKind: 0x0014,
 }
 
 var vbaVariantDescriptorKinds = func() map[uint16]runtime.Kind {
