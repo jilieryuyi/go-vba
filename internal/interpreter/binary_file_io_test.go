@@ -155,30 +155,75 @@ func TestSeekStatementExecutesAgainstRandomFile(t *testing.T) {
 	}
 }
 
-func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
-	if _, err := randomRecordOffset(1, 4); err != nil {
-		t.Fatalf("first record offset: %v", err)
-	}
-	if _, err := randomRecordOffset(2, 4); err != nil {
-		t.Fatalf("second record offset: %v", err)
-	}
-	if _, err := randomRecordOffset(1<<62, 4); err == nil {
-		t.Fatal("expected int64 offset overflow to be rejected")
-	}
-	if _, err := randomRecordOffset(math.MaxInt64, 2); err == nil {
-		t.Fatal("expected maximum record number to reject offset overflow")
-	}
-	if _, err := randomRecordOffset(math.MaxInt64/2+1, 2); err == nil {
-		t.Fatal("expected record whose start fits but end overflows to be rejected")
-	}
-	if got, err := randomRecordOffset(math.MaxInt64, 1); err != nil || got != math.MaxInt64-1 {
-		t.Fatalf("last representable one-byte record = %d, %v; want %d, nil", got, err, int64(math.MaxInt64-1))
+func TestRandomRecordOffsetEnforcesVBALongRecordNumberRange(t *testing.T) {
+	if got, err := randomRecordOffset(1, 4); err != nil || got != 0 {
+		t.Fatalf("first record offset = %d, %v; want 0, nil", got, err)
 	}
 	if got, err := randomRecordOffset(2, 4); err != nil || got != 4 {
-		t.Fatalf("randomRecordOffset(2, 4) = %d, %v; want 4, nil", got, err)
+		t.Fatalf("second record offset = %d, %v; want 4, nil", got, err)
 	}
-	if _, err := randomRecordOffset(0, 4); err == nil {
-		t.Fatal("expected zero record number to be rejected")
+	if got, err := randomRecordOffset(math.MaxInt32, 1); err != nil || got != math.MaxInt32-1 {
+		t.Fatalf("maximum VBA Long record offset = %d, %v; want %d, nil", got, err, int64(math.MaxInt32-1))
+	}
+	if got, err := randomRecordOffset(math.MaxInt32, math.MaxInt16); err != nil || got != (math.MaxInt32-1)*math.MaxInt16 {
+		t.Fatalf("maximum record with maximum Len offset = %d, %v; want %d, nil", got, err, int64(math.MaxInt32-1)*math.MaxInt16)
+	}
+	for _, record := range []int64{math.MaxInt32 + 1, math.MaxInt64, 1 << 62, 0, -1} {
+		if _, err := randomRecordOffset(record, 4); err == nil {
+			t.Errorf("randomRecordOffset(%d, 4) succeeded; want VBA Long/positive record validation", record)
+		}
+	}
+	if _, err := randomRecordOffset(1, 0); err == nil {
+		t.Fatal("expected non-positive record length to be rejected")
+	}
+}
+
+func TestRandomGetPutSeekRejectRecordNumbersOutsideVBALong(t *testing.T) {
+	for _, operation := range []struct {
+		name string
+		run  func(*EvaluationContext, int64) error
+	}{
+		{
+			name: "Get",
+			run: func(ctx *EvaluationContext, record int64) error {
+				_, err := ctx.GetFileRecord(83, record)
+				return err
+			},
+		},
+		{
+			name: "Put",
+			run: func(ctx *EvaluationContext, record int64) error {
+				return ctx.PutFileRecord(83, record, []byte{1})
+			},
+		},
+		{
+			name: "Seek",
+			run: func(ctx *EvaluationContext, record int64) error {
+				_, err := ctx.SeekFileRecord(83, record)
+				return err
+			},
+		},
+	} {
+		t.Run(operation.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-record-number-range.dat"
+			fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
+			if err := ctx.OpenFileNumber(83, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(83, 4); err != nil {
+				t.Fatal(err)
+			}
+			if err := operation.run(ctx, int64(math.MaxInt32)+1); err == nil || !strings.Contains(err.Error(), "VBA Long maximum") {
+				t.Fatalf("%s out-of-range record error = %v; want VBA Long range error", operation.name, err)
+			}
+			if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 0 {
+				t.Fatalf("%s changed stream position before rejecting record number: %d, %v", operation.name, position, err)
+			}
+			if got := fs.files[path].data; !bytes.Equal(got, []byte{1, 2, 3, 4}) {
+				t.Fatalf("%s changed file contents before rejecting record number: %v", operation.name, got)
+			}
+		})
 	}
 }
 
