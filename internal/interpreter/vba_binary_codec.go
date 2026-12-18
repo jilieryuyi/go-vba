@@ -115,7 +115,10 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 		return runtime.ErrorValue(int32(binary.LittleEndian.Uint32(data))), size, nil
 	case runtime.DecimalKind:
 		value, err := decodeVBAFileDecimal(data)
-		return value, size, err
+		if err != nil {
+			return runtime.Variant{}, 0, err
+		}
+		return value, size, nil
 	case runtime.LongLongKind:
 		return runtime.LongLong(int64(binary.LittleEndian.Uint64(data))), size, nil
 	case runtime.CurrencyKind:
@@ -127,7 +130,10 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	case runtime.DateKind:
 		serial := math.Float64frombits(binary.LittleEndian.Uint64(data))
 		value, err := runtime.DateFromOADate(serial)
-		return value, size, err
+		if err != nil {
+			return runtime.Variant{}, 0, err
+		}
+		return value, size, nil
 	default:
 		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: unsupported scalar subtype %s", kind)
 	}
