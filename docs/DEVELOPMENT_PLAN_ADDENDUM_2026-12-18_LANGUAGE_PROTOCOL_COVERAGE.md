@@ -211,3 +211,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add both regressions to the existing `builtin_file_io_test.go`, asserting `runtime.ErrOverflow` and unchanged underlying stream position.
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and test cases remain execution-unverified.
 - LP-05: complements the prior `Tab(n)` guard by covering the other one-based file-position conversion boundary. It does not claim full Seek/Loc/record semantics completion.
+
+## 2026-12-18 implementation increment — invalid stream transfer-count validation
+
+- [x] Validate `VBAFileStream.Read` counts in sequential `ReadFileNumber`; negative and larger-than-buffer counts are rejected and sanitized to zero rather than exposed to callers.
+- [x] Validate `VBAFileStream.Write` counts in sequential `WriteFileNumber`; invalid counts are rejected before they can be mistaken for a successful or ordinary short write.
+- [x] Apply the same invalid-count guard to Binary `Put` and Random-record `Put`, preserving provider errors and short-write handling for valid counts.
+- [x] Add regressions in the existing `builtin_file_io_test.go` and `binary_file_io_test.go` for negative and oversized provider counts; no new test files.
+- [ ] Execute focused file-I/O / Put tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-05: treats a malformed stream provider as an I/O failure without propagating impossible transfer counts. Normal `io.Reader`/`io.Writer` behavior and partial-progress semantics for valid counts remain unchanged.
