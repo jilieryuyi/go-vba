@@ -3100,7 +3100,7 @@ values(1) = 222`); err != nil {
 func TestRandomGetPartialDynamicArrayPayloadPreservesDestinationBoundsAndValues(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	// One-dimensional descriptor: two elements with lower bound zero,
-	// followed by two Integer payloads. The provider stops after element zero.
+	// followed by two Integer payloads. The provider stops after the first element's bytes.
 	data := []byte{
 		1, 0,
 		2, 0, 0, 0,
