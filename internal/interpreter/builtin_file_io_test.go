@@ -2056,7 +2056,7 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		}
 	})
 
-	t.Run("Binary reports byte position", func(t *testing.T) {
+	t.Run("Binary Seek does not change last I/O position", func(t *testing.T) {
 		ctx, _ := newContextWithData("loc-binary.dat", bytes.Repeat([]byte{'B'}, 300))
 		if err := ctx.OpenFileNumber(92, "loc-binary.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
 			t.Fatal(err)
@@ -2065,8 +2065,23 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		if _, err := ctx.SeekFileNumber(92, &position); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := ctx.Loc(92); err != nil || got != 128 {
-			t.Fatalf("Loc(Binary at byte 129) = %d, %v; want 128", got, err)
+		if got, err := ctx.Loc(92); err != nil || got != 0 {
+			t.Fatalf("Loc(Binary after Seek to byte 129) = %d, %v; want 0 before any I/O", got, err)
+		}
+	})
+
+	t.Run("Binary partial Get reports last byte actually read", func(t *testing.T) {
+		ctx, _ := newContextWithData("loc-binary-partial.dat", []byte("ABC"))
+		if err := ctx.OpenFileNumber(94, "loc-binary-partial.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		position := int64(2)
+		gotBytes, err := ctx.GetFileBytes(94, &position, 4)
+		if !errors.Is(err, io.ErrUnexpectedEOF) || !bytes.Equal(gotBytes, []byte("BC")) {
+			t.Fatalf("partial Binary Get at byte 2 = %q, %v; want BC and io.ErrUnexpectedEOF", gotBytes, err)
+		}
+		if got, err := ctx.Loc(94); err != nil || got != 3 {
+			t.Fatalf("Loc after partial Binary Get = %d, %v; want last byte 3", got, err)
 		}
 	})
 
@@ -2121,6 +2136,12 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	}
 	if got, err := ctx.SeekFileNumber(86, nil); err != nil || got != 2 {
 		t.Fatalf("Seek at byte offset 4 = %d, %v; want 2", got, err)
+	}
+	if record, err := ctx.GetFileRecord(86, 1); err != nil || !bytes.Equal(record, []byte("ABCD")) {
+		t.Fatalf("Get complete Random record 1 = %q, %v; want ABCD", record, err)
+	}
+	if got, err := ctx.Loc(86); err != nil || got != 1 {
+		t.Fatalf("Loc after complete Random Get record 1 = %d, %v; want 1", got, err)
 	}
 	if partial, err := ctx.GetFileRecord(86, 2); !errors.Is(err, io.ErrUnexpectedEOF) || !bytes.Equal(partial, []byte("EF")) {
 		t.Fatalf("Get partial Random record 2 = %q, %v; want EF and io.ErrUnexpectedEOF", partial, err)
