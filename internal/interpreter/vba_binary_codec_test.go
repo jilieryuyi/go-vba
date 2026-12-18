@@ -1,8 +1,8 @@
 package interpreter
 
 import (
-	"fmt"
 	"bytes"
+	"fmt"
 	"encoding/binary"
 	"math"
 	"math/big"
