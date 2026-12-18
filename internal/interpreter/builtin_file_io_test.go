@@ -2063,6 +2063,31 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	}
 }
 
+func TestEOFForOutputModeIsAlwaysTrue(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "eof-output-always-true.txt"
+	fs.files[path] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(87, path, VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WriteLineFileNumber(87, "payload", false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.EOF(87); err != nil || !got {
+		t.Fatalf("EOF after Output write = %v, %v; want true", got, err)
+	}
+	position := int64(1)
+	if _, err := ctx.SeekFileNumber(87, &position); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.EOF(87); err != nil || !got {
+		t.Fatalf("EOF after rewinding Output file = %v, %v; want true regardless of position", got, err)
+	}
+	if got, err := ctx.LOF(87); err != nil || got != int32(len("payload")) {
+		t.Fatalf("LOF after Output rewind = %d, %v; want payload length %d", got, err, len("payload"))
+	}
+}
+
 func TestEOFRejectsNegativeProviderSize(t *testing.T) {
 	ctx, _ := newFileIOContext()
 	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileOutput, VBAFileWrite); err != nil {
