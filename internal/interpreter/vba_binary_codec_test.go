@@ -203,8 +203,8 @@ func TestVBAFileRandomStringLengthDescriptorBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("maximum ordinary Random string length rejected: %v", err)
 	}
-	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 0xfffe {
-		t.Fatalf("maximum Random string descriptor = 0x%04x, want 0xfffe", got)
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != uint16(maxVBAFileStringLength) {
+		t.Fatalf("maximum Random string descriptor = 0x%04x, want 0x%04x", got, maxVBAFileStringLength)
 	}
 	if !bytes.Equal(encoded[2:], []byte(maximum)) {
 		t.Fatal("maximum Random string payload differs from source")
@@ -217,34 +217,39 @@ func TestVBAFileRandomStringLengthDescriptorBoundary(t *testing.T) {
 		t.Fatal("maximum Random string did not round-trip")
 	}
 
-	// 0xFFFF is reserved by the protocol for the over-64-KB sentinel,
-	// so it cannot also represent an ordinary 65,535-byte length.
+	// MS-VBAL recommends an implementation string limit of at most
+	// 2^16-10 characters; this implementation consistently enforces it.
 	tooLong := maximum + "x"
 	if _, err := encodeVBAFileString(runtime.String(tooLong), true); err == nil {
 		t.Fatal("expected 65,535-byte Random string to be rejected rather than encoded as the reserved 0xffff sentinel")
 	}
 }
 
-func TestVBAFileStringBinaryModeIsNotLimitedByRandomDescriptorWidth(t *testing.T) {
-	text := string(bytes.Repeat([]byte("x"), maxVBAFileStringLength+1))
-	encoded, err := encodeVBAFileString(runtime.String(text), false)
-	if err != nil {
-		t.Fatalf("Binary string encoding rejected %d bytes: %v", len(text), err)
+func TestVBAFileStringLengthLimitAppliesToBinaryAndRandomModes(t *testing.T) {
+	maximum := string(bytes.Repeat([]byte("x"), maxVBAFileStringLength))
+	for _, random := range []bool{false, true} {
+		encoded, err := encodeVBAFileString(runtime.String(maximum), random)
+		if err != nil {
+			t.Fatalf("mode random=%t rejected maximum string: %v", random, err)
+		}
+		decoded, err := decodeVBAFileString(runtime.String(maximum), encoded, random)
+		if err != nil {
+			t.Fatalf("mode random=%t could not decode maximum string: %v", random, err)
+		}
+		if got, _ := decoded.Text(); got != maximum {
+			t.Fatalf("mode random=%t changed maximum string", random)
+		}
 	}
-	if !bytes.Equal(encoded, []byte(text)) {
-		t.Fatalf("Binary encoding changed string bytes: got %d bytes, want %d", len(encoded), len(text))
+	tooLong := maximum + "x"
+	for _, random := range []bool{false, true} {
+		if _, err := encodeVBAFileString(runtime.String(tooLong), random); err == nil {
+			t.Fatalf("mode random=%t accepted string beyond implementation limit", random)
+		}
 	}
-	decoded, err := decodeVBAFileString(runtime.String(text), encoded, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := decoded.Text()
-	if err != nil || got != text {
-		t.Fatalf("Binary string round trip mismatch: got %d bytes, err %v; want %d", len(got), err, len(text))
-	}
-
-	if _, err := encodeVBAFileString(runtime.String(text), true); err == nil {
-		t.Fatal("expected Random string larger than the supported 16-bit descriptor range to be rejected")
+	// Binary Get also applies the implementation's String value limit even
+	// though the byte count is supplied by the destination variable.
+	if _, err := decodeVBAFileString(runtime.String(tooLong), []byte(tooLong), false); err == nil {
+		t.Fatal("Binary decoder accepted a destination String beyond the implementation limit")
 	}
 }
 
