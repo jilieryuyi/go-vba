@@ -609,7 +609,7 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 					}
 				}
 				if read == 1 && next[0] != '\n' {
-					if _, rewindErr := file.stream.Seek(position, io.SeekStart); rewindErr != nil {
+					if rewindErr := seekVBAStreamStart(file.stream, position); rewindErr != nil {
 						return "", fmt.Errorf("Line Input %d: restore position after carriage return: %w", number, rewindErr)
 					}
 				}
@@ -724,7 +724,7 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		if *position < 1 {
 			return 0, fmt.Errorf("Seek: position must be greater than zero")
 		}
-		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
+		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
 			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
 		}
 		// A successful explicit reposition starts a new Input # read
