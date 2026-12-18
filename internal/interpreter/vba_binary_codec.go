@@ -133,8 +133,9 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	}
 }
 
-// MS-VBAL 2.1 caps the recommended implementation-defined String length at 2^16-10.
-const maxVBAFileStringLength = 65526
+// 0xFFFF is reserved as the Random-mode extended-length sentinel.
+// Ordinary 16-bit length descriptors therefore top out at 0xFFFE.
+const maxVBAFileStringLength = 65534
 
 // validateVBAFileANSI currently accepts the ASCII subset, which is invariant
 // across Windows ANSI code pages. Non-ASCII conversion requires an explicit
@@ -187,8 +188,8 @@ func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) 
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor")
 		}
 		length = int(binary.LittleEndian.Uint16(data[:2]))
-		if length > maxVBAFileStringLength {
-			return runtime.Variant{}, fmt.Errorf("VBA file I/O: Random string length %d exceeds supported maximum %d", length, maxVBAFileStringLength)
+		if length == 0xffff {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported")
 		}
 		offset = 2
 	}
