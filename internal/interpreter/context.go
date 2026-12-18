@@ -4378,6 +4378,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		return c.CloseAllFiles()
 	case *ast.PrintFileStatement:
 		return c.executePrintFile(node)
+	case *ast.WidthFileStatement:
+		return c.executeWidthFile(node)
 	case *ast.LineInputFileStatement:
 		return c.executeLineInputFile(node)
 	case *ast.WriteFileStatement:
@@ -5218,6 +5220,29 @@ func (c *EvaluationContext) executeLineInputFile(statement *ast.LineInputFileSta
 	}
 	// Reuse normal assignment semantics (typed variables, arrays, and members).
 	return c.ExecuteStatement(assignment)
+}
+
+func (c *EvaluationContext) executeWidthFile(statement *ast.WidthFileStatement) error {
+	if statement == nil || statement.FileNumber == nil || statement.LineWidth == nil {
+		return ErrUnsupportedStatement
+	}
+	number, err := c.evaluateFileNumber(statement.FileNumber)
+	if err != nil {
+		return err
+	}
+	value, err := c.Evaluate(statement.LineWidth)
+	if err != nil {
+		return err
+	}
+	converted, err := runtime.CInt(value)
+	if err != nil {
+		return err
+	}
+	width, err := converted.Int64()
+	if err != nil {
+		return err
+	}
+	return c.SetFileWidthNumber(number, int(width))
 }
 
 func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) error {
