@@ -757,22 +757,31 @@ func TestVBAFileVariantLongLongPayloadPreservesSignedBoundaries(t *testing.T) {
 // TestVBAFileVariantStringAlwaysCarriesLengthDescriptor verifies that a
 // Variant String keeps its own length prefix in both file modes. Binary's
 // no-length exception is limited to standalone variable-length String values.
-func TestVBAFileVariantStringAlwaysCarriesLengthDescriptor(t *testing.T) {
+// TestVBAFileVariantStringUsesModeSpecificLengthDescriptor verifies the
+// MS-VBAL Variant String wire table: Random carries a length prefix; Binary
+// does not. Both retain the two-byte VarType descriptor.
+func TestVBAFileVariantStringUsesModeSpecificLengthDescriptor(t *testing.T) {
 	value := runtime.String("hello")
-	want := []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}
-	for _, random := range []bool{false, true} {
-		mode := "Binary"
-		if random { mode = "Random" }
-		t.Run(mode, func(t *testing.T) {
-			encoded, err := encodeVBAFileVariant(value, random)
+	for _, test := range []struct {
+		name string
+		random bool
+		want []byte
+	}{
+		{name: "Binary", random: false, want: []byte{0x08, 0x00, 'h', 'e', 'l', 'l', 'o'}},
+		{name: "Random", random: true, want: []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileVariant(value, test.random)
 			if err != nil { t.Fatal(err) }
-			if !bytes.Equal(encoded, want) {
-				t.Fatalf("encoded Variant String = %x, want %x", encoded, want)
+			if !bytes.Equal(encoded, test.want) {
+				t.Fatalf("encoded Variant String = %x, want %x", encoded, test.want)
 			}
 			stream := append(append([]byte(nil), encoded...), 0xfa, 0xce)
-			decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), stream, random)
+			destination := runtime.Empty()
+			if !test.random { destination = runtime.String("xxxxx") }
+			decoded, consumed, err := decodeVBAFileVariant(destination, stream, test.random)
 			if err != nil { t.Fatal(err) }
-			if consumed != len(want) { t.Fatalf("consumed = %d, want %d", consumed, len(want)) }
+			if consumed != len(test.want) { t.Fatalf("consumed = %d, want %d", consumed, len(test.want)) }
 			got, err := decoded.Text()
 			if err != nil || got != "hello" { t.Fatalf("decoded = %q, err = %v", got, err) }
 			if !bytes.Equal(stream[consumed:], []byte{0xfa, 0xce}) {
