@@ -1993,3 +1993,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests; no passing test execution is claimed.
 - LP-05/LP-06: Random Put post-write boundary positioning now has both error-return and mismatched-success regression cases. These characterize defensive provider handling; normative VBA behavior under host stream seek failure remains unverified.
 - Commit: 0cc1753ba5028e4ecbe9391849ec924b016c1e47.
+
+
+## 2026-12-18 follow-up — MS-VBAL §5.4.5.3 Random Seek extension
+
+- [x] Confirmed normative behavior against MS-VBAL v20140424 §5.4.5.3: when Seek moves beyond the current file size, a writable file is extended; for Random mode the size comparison is measured in records, and extension contents are implementation-defined. Read-only files are not extended.
+- [x] Added the optional `VBAFileStreamResizer` provider capability so hosts can implement the specified size extension without breaking existing stream-provider source compatibility.
+- [x] Updated `SeekFileRecord` to extend writable Random files to the end of the target record before repositioning; read-only Random files retain their original size.
+- [x] Added `TestRandomSeekPastEOFExtendsWritableFileByWholeRecord` and `TestRandomSeekPastEOFDoesNotExtendReadOnlyFile` to the existing `internal/interpreter/builtin_file_io_test.go` module test file.
+- [ ] Execute focused and full Go tests; no passing test execution is claimed.
+- [ ] Audit Binary/Sequential Seek beyond EOF against the same §5.4.5.3 rule and define provider capability behavior consistently across modes.
+- LP-05/LP-06: this is a normative behavior implementation, not merely a provider-failure characterization. Providers that cannot resize now receive an explicit error instead of silently violating writable Random Seek semantics. Extension content remains provider-defined as required by the spec.
+- Commits: `feccf0acdf8b4f7aa0bacf5ba1f86b95cd2a5f38` (capability), `a3b9a253f185b0e9179d4b5a4591454a2a6bc7e2` (implementation), `893735a330ca0ec4625f36cad36ccb7c9f0f054f` (tests).
