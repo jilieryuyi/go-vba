@@ -217,6 +217,75 @@ func TestVBAUDTLayoutNestedUDTRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVBAUDTLayoutFixedStringArrayRoundTrip(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	layout, err := NewVBAUDTLayout("Labels", []VBAUDTFieldLayout{
+		{Name: "Items", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.StringKind,
+			ElementSize: 3, Encoding: "ASCII", ArrayBounds: bounds},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range []string{"A", "BC", "XYZ"} {
+		if err := array.SetArrayAt([]int64{int64(index - 1)}, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Items": array})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(encoded), "A  BC XYZ"; got != want {
+		t.Fatalf("encoded fixed String array = %q, want %q", got, want)
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotArray := decoded["Items"]
+	for index, want := range []string{"A  ", "BC ", "XYZ"} {
+		got, getErr := gotArray.ArrayAt([]int64{int64(index - 1)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		actual, textErr := got.Text()
+		if textErr != nil || actual != want {
+			t.Errorf("element %d = %q, %v; want %q", index, actual, textErr, want)
+		}
+	}
+	reencoded, err := layout.Encode(map[string]runtime.Variant{"Items": gotArray})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(reencoded, encoded) {
+		t.Fatalf("re-encoded bytes = %x, want %x", reencoded, encoded)
+	}
+}
+
+func TestVBAUDTLayoutFixedStringArrayRequiresElementWidthAndEncoding(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		field VBAUDTFieldLayout
+	}{
+		{"missing width", VBAUDTFieldLayout{Kind: runtime.ArrayKind, ElementKind: runtime.StringKind, Encoding: "ASCII", ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}},
+		{"missing encoding", VBAUDTFieldLayout{Kind: runtime.ArrayKind, ElementKind: runtime.StringKind, ElementSize: 4, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}},
+		{"unsupported encoding", VBAUDTFieldLayout{Kind: runtime.ArrayKind, ElementKind: runtime.StringKind, ElementSize: 4, Encoding: "UTF-8", ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}},
+		{"oversized element", VBAUDTFieldLayout{Kind: runtime.ArrayKind, ElementKind: runtime.StringKind, ElementSize: maxVBAUDTFixedStringLength + 1, Encoding: "ASCII", ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.field.Name = "Items"
+			tc.field.Offset = 0
+			if _, err := NewVBAUDTLayout("Invalid", []VBAUDTFieldLayout{tc.field}); err == nil {
+				t.Fatal("expected invalid fixed String array declaration")
+			}
+		})
+	}
+}
+
 func TestVBAUDTLayoutFixedArrayRoundTripAndBoundsValidation(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Samples", []VBAUDTFieldLayout{
 		{Name: "Values", Kind: runtime.ArrayKind, Offset: 0, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 3}}, ElementKind: runtime.IntegerKind},
