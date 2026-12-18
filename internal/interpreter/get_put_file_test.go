@@ -314,6 +314,45 @@ func TestInputFileBooleanAndDateDeclaredTypeRules(t *testing.T) {
 	})
 }
 
+
+func TestInputFileDateFieldBoundaries(t *testing.T) {
+	t.Run("Date field preserves following field", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-date-following.txt"] = &memoryVBAStream{data: []byte("#2024-03-05#,17\\r\\n")}
+		executeFileSource(t, ctx, "Open \\"input-date-following.txt\\" For Input As #1")
+
+		day, err := ctx.readInputFieldFileNumber(1, runtime.DateKind)
+		if err != nil {
+			t.Fatalf("read Date field: %v", err)
+		}
+		if day.Kind() != runtime.DateKind {
+			t.Fatalf("Date field kind = %s, want Date", day.Kind())
+		}
+		if got, _ := day.Time(); got.Format("2006-01-02") != "2024-03-05" {
+			t.Fatalf("Date field = %v, want 2024-03-05", got)
+		}
+
+		next, err := ctx.readInputFieldFileNumber(1, runtime.LongKind)
+		if err != nil {
+			t.Fatalf("read following numeric field: %v", err)
+		}
+		if got, _ := next.Int64(); got != 17 {
+			t.Fatalf("following field = %d, want 17", got)
+		}
+	})
+
+	t.Run("unterminated Date field reports past end", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-date-eof.txt"] = &memoryVBAStream{data: []byte("#2024-03-05")}
+		executeFileSource(t, ctx, "Open \\"input-date-eof.txt\\" For Input As #1")
+
+		_, err := ctx.readInputFieldFileNumber(1, runtime.DateKind)
+		if !errors.Is(err, ErrInputPastEnd) {
+			t.Fatalf("unterminated Date field error = %v, want ErrInputPastEnd", err)
+		}
+	})
+}
+
 func TestInputFileUsesDeclaredTypeFieldBoundaries(t *testing.T) {
 	t.Run("numeric scanner stops before nonnumeric character", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
