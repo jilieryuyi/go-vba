@@ -157,3 +157,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Extend the existing `binary_file_io_test.go` tests to assert partial bytes, exact stream position at EOF, and existing error mapping for Binary and Random reads.
 - [ ] Execute focused Binary/Random tests and the full suite on a functioning runner; no passing execution result is claimed.
 - LP-05 note: short reads consume the available stream bytes and leave the stream at the resulting position. This change makes the low-level Go API accurately expose that consumed data without converting an incomplete record into success. Higher-level Get statement assignment remains error-gated.
+
+## 2026-12-18 implementation increment — Binary/Random Put partial-write state
+
+- [x] Audited Binary `Put` and Random-record `Put` error paths: both preserve the provider's written-byte count/error and do not attempt unsafe rollback after a partially completed stream write.
+- [x] Added a prefix-writing stream double to the existing `binary_file_io_test.go`; it really writes a prefix before returning a provider error.
+- [x] Verify Binary `Put` retains the written prefix and leaves the stream at the actual post-write position.
+- [x] Verify Random `Put` retains the written prefix and leaves the stream at the actual post-write position; it does not advance to the next record boundary after a failed write.
+- [ ] Execute focused Binary/Random tests and the full Go suite on a functioning runner; no passing execution result is claimed.
+- LP-05 note: stream writes are not transactional. On provider failure after partial progress, already-written bytes and the resulting stream position remain observable. A rollback would require reliable seek/truncate/restore semantics that `VBAFileStream` does not guarantee; do not imply atomicity.
