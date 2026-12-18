@@ -9433,3 +9433,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Confirm interoperability of over-64-KiB Random Strings against a reference VBA runtime before considering a higher implementation limit or extended-length support.
 - [ ] Run focused codec tests and `go test ./...` on an assigned runner; no local/CI pass claimed in this checkpoint.
 - This supersedes the earlier open item phrased as unconditional implementation of extended-length Strings. Protocol correctness takes precedence over implementing an undocumented wire grammar.
+
+
+## 2026-12-19 — UDT dynamic String array maximum-length boundary
+
+- [x] Add a maximum-supported-length UDT dynamic String array element fixture (65,526 characters) with a following Long member, in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- [x] Assert Random and Binary UDT member streams are byte-identical and retain the per-element 16-bit String length descriptor; verify the descriptor is `0xFFF6`, not the reserved `0xFFFF` sentinel.
+- [x] Decode the maximum-length element in both modes and verify exact byte consumption plus preservation of the following Long member.
+- [x] Assert the next length (65,527) is rejected by the implementation limit.
+- [ ] Execute the focused UDT layout tests and `go test ./...` on an assigned runner. The previous head's Actions jobs failed before runner allocation (runner ID 0, empty runner name, zero steps); this is infrastructure failure and is not counted as a test result.
+- Protocol note: this closes an encoder/decoder boundary regression for the currently supported UDT String array format; it does not claim support for the underspecified `0xFFFF` extended-length representation or establish Office runtime interoperability.
+- Test commit: `cebe8fac7473d5a91c1fb612879442a9f2bcbbe0`.
