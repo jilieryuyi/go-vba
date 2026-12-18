@@ -23039,3 +23039,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `99cc005bf72cc958fa49b4cb7b0cb6247a217bfa`.
 - Validation: not executed locally. The test is not claimed as passing until a Go 1.23 Actions runner executes it.
 
+## 2026-12-18 — Exhaustive fixed nested UDT array truncation coverage
+
+- Extended the existing `internal/interpreter/vba_udt_layout_test.go` module test file with `TestVBAUDTStreamFixedNestedArrayRejectsEveryTruncatedPrefix`.
+- Exercises every strict prefix of a fixed array containing nested UDT values with both fixed-width Long and variable-length String members, followed by another UDT field.
+- Verifies that all incomplete prefixes are rejected, the complete value preserves declared non-zero lower bounds, exact consumed-byte accounting leaves following record bytes untouched, and the following member decodes correctly.
+- Test commit: `181ce97bcc0a3b608f399ec44da5f6cf0a020ca6`.
+- Validation: no local Go test execution is available in this session. Await a functioning Go 1.23 Actions runner; no passing test is claimed.
+
