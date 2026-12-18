@@ -32,3 +32,13 @@
 - [ ] Add integrated UDT streaming tests and run Go/Windows Office validation when a runner is available.
 - References: MS-VBAL Put Statement https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca ; VBA Get/Put reference https://documentation.help/MS-VBA-Constants/vastmget.htm and https://documentation.help/MS-VBA-Constants/vastmput.htm.
 - Test commit: `c3628f279163fd55fc28a98706ab670c92d2a2c4`.
+
+
+## 2026-12-18 — descriptor validation boundary tests
+
+- [x] Covered malformed dynamic-array rank/dimension descriptors, zero counts, and VBA Long upper-bound overflow.
+- [x] Covered the maximum supported rank (60), including negative lower bounds and exact byte consumption.
+- [ ] Continue with an independent declaration-order UDT streaming codec; the existing offset layout remains fixed-width by design.
+- [ ] CI runners remain unavailable; tests have not been reported as executed.
+- Protocol references: MS-VBAL Put <https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca>, VBA Put <https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement>, UDT declarations <https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/a5fe374b-eddf-4808-9e73-477914940dba>.
+- Test commit: `3fe9ce8d6c84498984db93483d92294e0298b54b`.
