@@ -4582,10 +4582,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
 	}
+	randomFixedVariantArray := file.mode == VBAFileRandom && current.Kind() == runtime.ArrayKind && cell.arrayDeclared && cell.arrayFixed && cell.arrayElementDefault.Kind() == runtime.EmptyKind
 	size := 0
 	if !variantTarget {
 		if current.Kind() == runtime.ArrayKind {
-			if !((file.mode == VBAFileRandom && dynamicArray) || (file.mode == VBAFileBinary && binaryVariantArray)) {
+			if !((file.mode == VBAFileRandom && (dynamicArray || randomFixedVariantArray)) || (file.mode == VBAFileBinary && binaryVariantArray)) {
 				elements, arrayErr := current.Elements()
 				if arrayErr != nil {
 					return arrayErr
@@ -4787,6 +4788,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			value, err = decodeVBAFileDynamicUDTArray(*udtArrayLayout, cell.arrayElementDefault, data)
 		} else if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
+		} else if randomFixedVariantArray {
+			value, err = decodeVBAFileVariantArrayInto(current, data, true)
 		} else if udtArrayLayout != nil {
 			value, err = decodeVBAFileUDTArrayInto(*udtArrayLayout, current, data)
 		} else {
@@ -4896,7 +4899,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		switch value.Kind() {
 		case runtime.ArrayKind:
 			if file.mode == VBAFileBinary && arrayElementDefault.Kind() == runtime.EmptyKind {
-				data, err = encodeVBAFileVariantArrayElements(value)
+				data, err = encodeVBAFileVariantArrayElements(value, false)
+			} else if file.mode == VBAFileRandom && !dynamicArray && arrayElementDefault.Kind() == runtime.EmptyKind {
+				data, err = encodeVBAFileVariantArrayElements(value, true)
 			} else if file.mode == VBAFileRandom && dynamicArray {
 				if arrayElementDefault.Kind() == runtime.UserDefinedKind {
 					if identityErr := c.validateVBAUDTArrayDeclarationIdentity(value, arrayElementDefault, "Put"); identityErr != nil {
