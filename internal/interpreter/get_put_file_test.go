@@ -2555,3 +2555,172 @@ func TestPutGetVariantStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		}
 	})
 }
+
+
+func TestPutGetFixedUDTArrayUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	for _, mode := range []string{"Binary", "Random"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+				t.Fatal(err)
+			}
+			path := "ansi-fixed-points.bin"
+			open := fmt.Sprintf("Open %q For Binary Access Read Write As #54", path)
+			putGet := "Put #54,, points\npoints(1).Name = \"\"\npoints(2).Name = \"\"\nSeek #54, 1\nGet #54,, points\nClose #54"
+			if mode == "Random" {
+				path = "ansi-fixed-points.dat"
+				open = fmt.Sprintf("Open %q For Random As #54 Len = 20", path)
+				putGet = "Put #54, 1, points\npoints(1).Name = \"\"\npoints(2).Name = \"\"\nGet #54, 1, points\nClose #54"
+			}
+			fs.files[path] = &memoryVBAStream{}
+			layout, err := NewVBAUDTLayout("LocalizedPoint", []VBAUDTFieldLayout{
+				{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ANSI"},
+				{Name: "X", Kind: runtime.LongKind, Offset: 4},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+				t.Fatal(err)
+			}
+			defaultPoint := runtime.UserDefinedValue("LocalizedPoint", map[string]runtime.Variant{
+				"Name": runtime.String(""), "X": runtime.Long(0),
+			})
+			points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, defaultPoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, item := range []struct {
+				name string
+				x    int32
+			}{{"café", 11}, {"€", 22}} {
+				point := runtime.UserDefinedValue("LocalizedPoint", map[string]runtime.Variant{
+					"Name": runtime.String(item.name), "X": runtime.Long(item.x),
+				})
+				if err := points.SetArrayAt([]int64{int64(index + 1)}, point); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ctx.Variables.Declare("points", points, false); err != nil {
+				t.Fatal(err)
+			}
+			cell, err := ctx.findVisibleVariable("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cell.arrayDeclared = true
+			cell.arrayFixed = true
+			cell.arrayElementDefault = defaultPoint
+
+			executeFileSource(t, ctx, open+"\n"+putGet)
+			wantPrefix := []byte{'c', 'a', 'f', 0xe9, 11, 0, 0, 0, 0x80, ' ', ' ', ' ', 22, 0, 0, 0}
+			if got := fs.files[path].data[:len(wantPrefix)]; !bytes.Equal(got, wantPrefix) {
+				t.Fatalf("%s UDT array bytes = %x, want %x", mode, got, wantPrefix)
+			}
+			got, err := ctx.Variables.Get("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, want := range []struct {
+				name string
+				x    int64
+			}{{"café", 11}, {"€   ", 22}} {
+				point, getErr := got.ArrayAt([]int64{int64(index + 1)})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				name, _ := point.Field("Name")
+				x, _ := point.Field("X")
+				nameText, _ := name.Text()
+				xValue, _ := x.Int64()
+				if nameText != want.name || xValue != want.x {
+					t.Errorf("points(%d) = (%q, %d), want (%q, %d)", index+1, nameText, xValue, want.name, want.x)
+				}
+			}
+		})
+	}
+}
+
+func TestPutGetDynamicUDTArrayUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+		t.Fatal(err)
+	}
+	fs.files["ansi-dynamic-points.dat"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("LocalizedPoint", []VBAUDTFieldLayout{
+		{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ANSI"},
+		{Name: "X", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	defaultPoint := runtime.UserDefinedValue("LocalizedPoint", map[string]runtime.Variant{
+		"Name": runtime.String(""), "X": runtime.Long(0),
+	})
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, item := range []struct {
+		name string
+		x    int32
+	}{{"café", 31}, {"€", 42}} {
+		point := runtime.UserDefinedValue("LocalizedPoint", map[string]runtime.Variant{
+			"Name": runtime.String(item.name), "X": runtime.Long(item.x),
+		})
+		if err := points.SetArrayAt([]int64{int64(index - 1)}, point); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+
+	executeFileSource(t, ctx, "Open \"ansi-dynamic-points.dat\" For Random As #55 Len = 32\nPut #55, 1, points")
+	wantPrefix := []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff,
+		'c', 'a', 'f', 0xe9, 31, 0, 0, 0, 0x80, ' ', ' ', ' ', 42, 0, 0, 0}
+	if got := fs.files["ansi-dynamic-points.dat"].data[:len(wantPrefix)]; !bytes.Equal(got, wantPrefix) {
+		t.Fatalf("Random dynamic UDT array bytes = %x, want %x", got, wantPrefix)
+	}
+	if err := ctx.assign("points", runtime.UnallocatedArrayWithDefault(defaultPoint), ast.LetAssignment); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Get #55, 1, points\nClose #55")
+	got, err := ctx.Variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := got.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("dynamic UDT array bounds = %#v, want -1 To 0", bounds)
+	}
+	for index, want := range []struct {
+		name string
+		x    int64
+	}{{"café", 31}, {"€   ", 42}} {
+		point, getErr := got.ArrayAt([]int64{int64(index - 1)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		name, _ := point.Field("Name")
+		x, _ := point.Field("X")
+		nameText, _ := name.Text()
+		xValue, _ := x.Int64()
+		if nameText != want.name || xValue != want.x {
+			t.Errorf("points(%d) = (%q, %d), want (%q, %d)", index-1, nameText, xValue, want.name, want.x)
+		}
+	}
+}
