@@ -9353,3 +9353,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Keep tests in `internal/interpreter/vba_variant_file_codec_test.go`; no new test file and no runtime code change.
 - [ ] Runtime execution remains unverified; recent Actions jobs have failed before runner allocation.
 - Test commit: `d1caa09f903316d24d17a4dc1ee0128b3caded77`.
+
+
+## 2026-12-18 implementation increment — Adjacent Variant String array records
+
+- [x] Add adjacent, differently sized Variant String array records in a single byte stream.
+- [x] Exercise Binary and Random framing with distinct lower bounds and unequal String lengths.
+- [x] Decode each record from its exact byte range and verify the following record remains independently decodable.
+- [x] Verify the encoded byte ranges are unchanged; this is a codec-level boundary test, not a claim about stream cursor behavior in the public Get statement.
+- [x] Reuse `internal/interpreter/vba_variant_file_codec_test.go`; no additional test file or runtime change.
+- [ ] Runtime test execution remains unverified pending a functioning Actions runner.
+- Test commit: `542e8cfe5fee8992d87a6470c130f0db7a3f4014`.
