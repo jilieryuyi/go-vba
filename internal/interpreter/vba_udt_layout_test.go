@@ -4600,3 +4600,92 @@ func mustVBAUDTTestArray(t *testing.T, bounds []runtime.ArrayBound, value runtim
 	if err != nil { t.Fatal(err) }
 	return array
 }
+
+
+func TestVBAUDTStreamVariantArraysEncodeEnumValuesAsLongSubtypes(t *testing.T) {
+	const enumName = "Priority"
+	const enumID = "project:module:Priority"
+	enumValue, err := runtime.Long(7).WithEnumType(enumName, enumID)
+	if err != nil { t.Fatal(err) }
+	fixedBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	dynamicBounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}, {Lower: -2, Upper: -2}}
+	newValues := func(bounds []runtime.ArrayBound) runtime.Variant {
+		t.Helper()
+		array, arrayErr := runtime.ArrayWithBounds(bounds, runtime.Empty())
+		if arrayErr != nil { t.Fatal(arrayErr) }
+		indices := make([][]int64, 0, 2)
+		if len(bounds) == 1 {
+			indices = append(indices, []int64{-1}, []int64{0})
+		} else {
+			indices = append(indices, []int64{2, -2}, []int64{3, -2})
+		}
+		for i, index := range indices {
+			value := enumValue
+			if i == 1 { value = runtime.Long(9) }
+			if setErr := array.SetArrayAt(index, value); setErr != nil { t.Fatal(setErr) }
+		}
+		return array
+	}
+	tests := []struct {
+		name string
+		field VBAUDTStreamField
+		bounds []runtime.ArrayBound
+	}{
+		{name: "fixed", field: VBAUDTStreamField{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ElementKind: runtime.EmptyKind, ArrayBounds: fixedBounds}, bounds: fixedBounds},
+		{name: "dynamic", field: VBAUDTStreamField{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind}, bounds: dynamicBounds},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			layout, layoutErr := NewVBAUDTStreamLayout("VariantEnumArray", []VBAUDTStreamField{tc.field})
+			if layoutErr != nil { t.Fatal(layoutErr) }
+			input := map[string]runtime.Variant{"Values": newValues(tc.bounds)}
+			for _, mode := range []struct {
+				name string
+				encode func(map[string]runtime.Variant) ([]byte, error)
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", encode: layout.EncodeRandom, decode: layout.DecodeRandom},
+				{name: "Binary", encode: layout.EncodeBinary, decode: layout.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					encoded, encodeErr := mode.encode(input)
+					if encodeErr != nil { t.Fatalf("encode: %v", encodeErr) }
+					descriptorOffset := 0
+					if tc.field.DynamicArray { descriptorOffset = 10 }
+					if len(encoded) < descriptorOffset+2 || binary.LittleEndian.Uint16(encoded[descriptorOffset:descriptorOffset+2]) != 0x0003 {
+						t.Fatalf("first Variant subtype descriptor = %x, want Long descriptor 0300 (payload %x)", encoded[descriptorOffset:descriptorOffset+2], encoded)
+					}
+					decoded, consumed, decodeErr := mode.decode(encoded)
+					if decodeErr != nil { t.Fatalf("decode: %v", decodeErr) }
+					if consumed != len(encoded) { t.Fatalf("consumed %d, want %d", consumed, len(encoded)) }
+					gotBounds, boundsErr := decoded["Values"].ArrayBounds()
+					if boundsErr != nil { t.Fatal(boundsErr) }
+					if len(gotBounds) != len(tc.bounds) { t.Fatalf("rank = %d, want %d", len(gotBounds), len(tc.bounds)) }
+					for i := range tc.bounds { if gotBounds[i] != tc.bounds[i] { t.Fatalf("bound %d = %#v, want %#v", i, gotBounds[i], tc.bounds[i]) } }
+					firstIndex := []int64{-1}
+					if tc.field.DynamicArray { firstIndex = []int64{2, -2} }
+					got, getErr := decoded["Values"].ArrayAt(firstIndex)
+					if getErr != nil { t.Fatal(getErr) }
+					if got.Kind() != runtime.LongKind { t.Fatalf("decoded Enum value kind = %s, want Long", got.Kind()) }
+					if name, id, tagged := got.EnumType(); tagged || name != "" || id != "" {
+						t.Fatalf("Variant Long unexpectedly retained static Enum identity %q (%q), tagged=%v", name, id, tagged)
+					}
+					if numeric, numericErr := got.Int64(); numericErr != nil || numeric != 7 {
+						t.Fatalf("decoded Enum numeric value = %d, err=%v; want 7", numeric, numericErr)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestVBAUDTStreamRejectsEnumElementMetadataOnVariantArrays(t *testing.T) {
+	for _, field := range []VBAUDTStreamField{
+		{Name: "Fixed", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}, ElementKind: runtime.EmptyKind, ElementEnumName: "Priority", ElementEnumID: "project:Priority"},
+		{Name: "Dynamic", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind, ElementEnumName: "Priority", ElementEnumID: "project:Priority"},
+	} {
+		if _, err := NewVBAUDTStreamLayout("InvalidVariantEnumArray", []VBAUDTStreamField{field}); err == nil {
+			t.Errorf("%s Variant array accepted static Enum element metadata", field.Name)
+		}
+	}
+}
