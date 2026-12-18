@@ -1316,7 +1316,7 @@ func TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	values := []runtime.Variant{
 		runtime.UserDefinedValue("DynamicChild", map[string]runtime.Variant{"ID": runtime.Long(41), "Text": runtime.String("alpha")}),
-		runtime.UserDefinedValue("DynamicChild", map[string]runtime.Variant{"ID": runtime.Long(52), "Text": runtime.String("beta")}),
+		runtime.UserDefinedValue("DynamicChild", map[string]runtime.Variant{"ID": runtime.Long(52), "Text": runtime.String("be\x00ta")}),
 	}
 	for i, value := range values { if err := array.SetElement(i, value); err != nil { t.Fatal(err) } }
 	layout, err := NewVBAUDTStreamLayout("DynamicParent", []VBAUDTStreamField{
@@ -1340,7 +1340,7 @@ func TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers(t *testing.T) {
 	}
 	second,err:=decoded["Children"].Element(1);if err!=nil{t.Fatal(err)}
 	textValue,err:=second.Field("Text");if err!=nil{t.Fatal(err)}
-	if got,_:=textValue.Text();got!="beta"{t.Fatalf("Children[1].Text = %q",got)}
+	if got,_:=textValue.Text();got!="be\x00ta"{t.Fatalf("Children[1].Text = %q",got)}
 	if equal,_:=decoded["Tail"].Equal(runtime.Integer(7));!equal{t.Fatalf("Tail = %v",decoded["Tail"])}
 }
 
