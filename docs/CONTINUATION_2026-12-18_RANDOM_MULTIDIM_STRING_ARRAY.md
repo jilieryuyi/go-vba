@@ -385,3 +385,12 @@
 - [ ] CI/local execution remains pending; do not treat commit creation as a passing test result.
 - Protocol basis: MS-VBAL §2.2 explicitly defines fixed-size arrays of Variant as valid declared types; §5.4.5.11 specifies that UDT members are written in declaration order and Variant values carry a two-byte type descriptor.
 - References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69 and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+## 2026-12-18 — complete scalar subtype coverage in fixed Variant UDT arrays
+
+- [x] Expanded fixed Variant array integration coverage to all 13 scalar Variant subtypes admitted by the MS-VBAL Put/Get descriptor table: Empty, Null, Integer, Long, Single, Double, Currency, Date, String, Error, Boolean, Decimal, and LongLong.
+- [x] Verifies both Random and Binary UDT paths, exact decode consumption, heterogeneous element value equality, negative/non-zero lower bounds, and following-member alignment.
+- [x] Reused internal/interpreter/vba_udt_layout_test.go; no new test file was created.
+- [ ] CI/local execution remains pending; recent Actions runs fail before any runner is assigned, with no executed steps. No passing test result is claimed.
+- Protocol reference: MS-VBAL §5.4.5.11 Variant Data File Type Descriptors and Binary File Data Formats tables; the Variant descriptor domain is limited to the 13 listed scalar kinds and rejects Object/UDT.
+- Reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
