@@ -2168,3 +2168,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Keep argument-entry conversion distinct from assignments made inside the parameter cell. The entry path still uses runtime.Convert; audit its protocol contract independently before changing it to LetCoerceNumeric.
 - [ ] Confirm non-Property procedure parameter cells and optional typed defaults use the same declared-kind initialization contract; host-backed ByVal argument adapters remain a separate audit item.
 - [ ] Execute focused and full Go tests on a real runner; no pass is claimed.
+
+- Follow-up: forced-ByVal (parenthesized ByRef) scalar parameters also retain numeric declared Kind on their temporary activation cell (commit 6906726f800a803f18cbaaf17f6484c2ed9d1012).
