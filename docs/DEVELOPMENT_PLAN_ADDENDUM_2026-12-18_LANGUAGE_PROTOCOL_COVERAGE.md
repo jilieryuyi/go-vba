@@ -1323,3 +1323,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `75885bb2b520e9c501e8ee8d5b1bccb9f1c0acc4`.
 - Push Actions run #24762 (`50288747394`) completed with both Go 1.23 test and Windows native Automation jobs failed; both jobs exposed `steps: null` and no log URLs.
 - This is runner/job-startup evidence, not a source-test result. The exhaustive regression remains execution-unverified; no pass is claimed and CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — exhaustive Windows-1250 byte-domain validation
+
+- [x] Add a complete 0x00..0xFF codec test to the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [x] Require exact byte-for-byte round trips for every defined Windows-1250 byte and strict rejection of every undefined byte.
+- [x] Verify unmappable Unicode scalars (including supplementary-plane input) and malformed UTF-8 are rejected.
+- [ ] Execute the focused codec test and full Go suite on a functioning runner; source-level test execution is not yet verified.
+- LP-02 progress: Windows-1250 now has exhaustive byte-domain regression coverage alongside Windows-1251/1252. Host ACP discovery, multibyte code pages, reference-runtime validation, and context integration for any remaining serialization paths remain open.
+- Test commits: `03dba8b4755d222eca981292af3e9fb16c457ba7`, `b148ac03afa56972aff04f904906e38161003605`.
