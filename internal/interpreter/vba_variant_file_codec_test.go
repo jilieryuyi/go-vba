@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -150,5 +151,62 @@ func TestVBAFileDecimalRejectsInvalidScaleSignAndTruncation(t *testing.T) {
 	invalidSign[3] = 1
 	if _, err := decodeVBAFileDecimal(invalidSign); err == nil {
 		t.Fatal("expected invalid sign error")
+	}
+}
+
+func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
+	tests := []struct {
+		name  string
+		value runtime.Variant
+		want  uint16
+	}{
+		{"Empty", runtime.Empty(), 0x0000},
+		{"Null", runtime.Null(), 0x0001},
+		{"Integer", runtime.Integer(7), 0x0002},
+		{"Long", runtime.Long(7), 0x0003},
+		{"Single", runtime.Single(1.5), 0x0004},
+		{"Double", runtime.Double(1.5), 0x0005},
+		{"Currency", runtime.Currency(15000), 0x0006},
+		{"Date", runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)), 0x0007},
+		{"String", runtime.String("x"), 0x0008},
+		{"Error", runtime.ErrorValue(13), 0x0010},
+		{"Boolean", runtime.Boolean(true), 0x0011},
+		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x0014},
+		{"LongLong", runtime.LongLong(7), 0x0020},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileVariant(test.value, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(encoded) < 2 {
+				t.Fatalf("encoded Variant has %d bytes, want descriptor", len(encoded))
+			}
+			if got := binary.LittleEndian.Uint16(encoded[:2]); got != test.want {
+				t.Fatalf("descriptor = 0x%04x, want 0x%04x", got, test.want)
+			}
+			decoded, consumed, err := decodeVBAFileVariant(runtime.String("x"), encoded, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed %d bytes, encoded %d", consumed, len(encoded))
+			}
+			if decoded.Kind() != test.value.Kind() {
+				t.Fatalf("decoded kind = %s, want %s", decoded.Kind(), test.value.Kind())
+			}
+		})
+	}
+}
+
+func TestVBAFileVariantRejectsByteAndUnsupportedValueKinds(t *testing.T) {
+	for _, value := range []runtime.Variant{
+		runtime.Byte(1),
+		runtime.ObjectValue(struct{}{}),
+	} {
+		if _, err := encodeVBAFileVariant(value, true); err == nil {
+			t.Errorf("encodeVBAFileVariant(%s) succeeded; want unsupported subtype error", value.Kind())
+		}
 	}
 }
