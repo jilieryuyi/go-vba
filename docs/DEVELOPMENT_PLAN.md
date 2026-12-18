@@ -9201,7 +9201,7 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Add a public Random `Get` malformed descriptor case with two individually valid dimensions whose product exceeds the host slice capacity.
 - [x] Keep the declared destination array intact and verify original bounds, values, UDT identities, and record-boundary advancement on failure.
 - [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
-- LP-03/LP-05/LP-06: adds public-path coverage for descriptor-derived element-count overflow. Binary dynamic UDT semantics and normative clause mapping remain open.
+- LP-03/LP-05/LP-06: adds public-path coverage for descriptor-derived element-count overflow. Binary dynamic UDT member semantics are now covered in both modes; full normative clause-by-clause mapping remains open.
 
 
 ## 2026-12-18 implementation increment — public multidimensional dynamic UDT Random round trip
@@ -9215,8 +9215,8 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 ## Binary versus Random dynamic UDT array audit
 
 - [x] Confirm existing public-path coverage for fixed-layout UDT arrays in both Binary and Random modes.
-- [x] Confirm the specialized dynamic UDT rank/bounds descriptor encoder/decoder is documented and exercised as a Random-record representation.
-- [ ] Determine and document normative Binary-mode dynamic UDT array behavior before adding or asserting Binary dynamic-array support; do not assume the Random descriptor is valid in Binary mode.
+- [x] Confirm the specialized dynamic UDT rank/bounds descriptor encoder/decoder is documented and exercised as a UDT-member representation in both Random and Binary modes.
+- [ ] [x] Determine and document normative Binary-mode dynamic UDT array behavior; UDT-contained dynamic arrays retain their descriptor in Binary mode, unlike top-level arrays.
 - [ ] Map these behaviors to authoritative VBA/VBA file-I/O protocol clauses; implementation tests alone do not establish normative 100% coverage.
 
 ## Validation log — multidimensional dynamic UDT descriptor overflow
@@ -9262,3 +9262,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go`.
 - [ ] Runtime validation pending a functioning Go 1.23 runner; no pass is claimed.
 - Evidence: test commit `ae7482ff189b8c1480a77fc5955b1677745cee23`; addendum commit `e880ef793c42d25ee571f8582c2ba1bedc23e5f2`.
+
+
+## 2026-12-18 implementation increment — multidimensional Binary dynamic Variant UDT arrays
+
+- [x] Extend the existing multidimensional dynamic Variant-array UDT test to execute a successful Binary decode, not only Binary truncation rejection.
+- [x] Verify two-dimensional bounds, row-major element values and subtypes, following UDT member, exact consumed byte count, and trailing sentinel preservation.
+- [x] Retain exhaustive truncated-prefix checks for both Binary and Random decoders in the same test.
+- [x] Keep all related cases in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Runtime validation remains unverified; recent Actions jobs fail before runner allocation. No passing test result is claimed.
+- Protocol basis: MS-VBAL Put Statement specifies the Binary exceptions for top-level arrays and strings, while explicitly retaining the descriptor for a dynamic array inside a UDT. See <https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement> and <https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69>.
+- Test commit: `16d13b9b9be4f03ccb12a51965b7ff0fa616c4c4`.
