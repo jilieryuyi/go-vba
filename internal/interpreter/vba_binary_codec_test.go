@@ -2986,3 +2986,49 @@ func TestBinaryVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 }
 
 
+
+
+func TestAdditionalWindowsANSIFileTextCodecsRoundTripCompleteByteTables(t *testing.T) {
+	tests := []struct {
+		name string
+		codec VBAFileTextCodec
+		want map[byte]string
+	}{
+		{name: "Windows-1253", codec: VBAWindows1253FileTextCodec{}, want: map[byte]string{0xc1: "Α", 0xe1: "α", 0xa2: "Ά"}},
+		{name: "Windows-1254", codec: VBAWindows1254FileTextCodec{}, want: map[byte]string{0xd0: "Ğ", 0xdd: "İ", 0xfd: "ı"}},
+		{name: "Windows-1257", codec: VBAWindows1257FileTextCodec{}, want: map[byte]string{0xc0: "Ą", 0xc1: "Į", 0xe0: "ą"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for value := 0; value < 256; value++ {
+				input := []byte{byte(value)}
+				decoded, err := tt.codec.Decode(input)
+				if err != nil {
+					if decoded != "" {
+						t.Fatalf("Decode(%02x) returned partial text %q with error %v", value, decoded, err)
+					}
+					continue // Undefined code-page bytes must fail atomically.
+				}
+				encoded, err := tt.codec.Encode(decoded)
+				if err != nil {
+					t.Fatalf("Encode(Decode(%02x)=%q): %v", value, decoded, err)
+				}
+				if !bytes.Equal(encoded, input) {
+					t.Fatalf("round trip byte %02x = %x, want %x (text %q)", value, encoded, input, decoded)
+				}
+			}
+			for value, want := range tt.want {
+				got, err := tt.codec.Decode([]byte{value})
+				if err != nil || got != want {
+					t.Errorf("Decode(%02x) = %q, %v; want %q", value, got, err, want)
+				}
+			}
+			if _, err := tt.codec.Encode("漢"); err == nil {
+				t.Error("Encode(unmappable character) succeeded")
+			}
+			if _, err := tt.codec.Encode(string([]byte{0xff})); err == nil {
+				t.Error("Encode(invalid UTF-8) succeeded")
+			}
+		})
+	}
+}
