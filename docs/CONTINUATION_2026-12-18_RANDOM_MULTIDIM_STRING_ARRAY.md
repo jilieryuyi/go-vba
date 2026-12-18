@@ -138,3 +138,11 @@
 - [x] Kept all scalar codec regressions in the existing `vba_binary_codec_test.go`.
 - Protocol basis: MS-VBAL data values define Single as IEEE 754 binary32 and Double as IEEE 754 binary64, including signed zeros, NaNs, and infinities: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2
 - [ ] CI execution still needs a functioning runner; no pass is claimed from queued or unallocated jobs.
+
+
+## 2026-12-18 — IEEE 754 finite boundary coverage
+
+- [x] Extended the existing floating-point file codec test with Single negative zero, smallest positive subnormal, and maximum finite value.
+- [x] Added equivalent Double subnormal and maximum-finite checks.
+- [x] These cases assert exact IEEE-754 bit properties after round-trip, in addition to the existing NaN and infinity classifications.
+- [x] Kept the cases in the existing `vba_binary_codec_test.go`.
