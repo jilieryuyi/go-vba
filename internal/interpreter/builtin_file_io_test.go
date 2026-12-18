@@ -79,6 +79,18 @@ func (s *memoryVBAStream) Size() (int64, error) {
 	return int64(len(s.data)), nil
 }
 
+func (s *memoryVBAStream) Truncate(size int64) error {
+	if size < 0 || size > int64(int(^uint(0)>>1)) {
+		return fmt.Errorf("invalid truncate size %d", size)
+	}
+	if size <= int64(len(s.data)) {
+		s.data = s.data[:size]
+	} else {
+		s.data = append(s.data, make([]byte, int(size)-len(s.data))...)
+	}
+	return nil
+}
+
 func (s *memoryVBAStream) LockFileRange(start, end int64) error {
 	if s.closed {
 		return errors.New("stream closed")
@@ -2333,5 +2345,53 @@ func TestWriteFileNumberPreservesPartialCountAndProviderError(t *testing.T) {
 	}
 	if errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("WriteFileNumber error = %v; provider error must take precedence over synthetic short-write", err)
+	}
+}
+
+
+func TestRandomSeekPastEOFExtendsWritableFileByWholeRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-extends-file.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("ABCDEF")}
+	if err := ctx.OpenFileNumber(94, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(94, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := ctx.SeekFileRecord(94, 3); err != nil || got != 3 {
+		t.Fatalf("SeekFileRecord(3) = %d, %v; want 3", got, err)
+	}
+	if got, err := ctx.LOF(94); err != nil || got != 12 {
+		t.Fatalf("LOF after seeking to record 3 = %d, %v; want 12-byte three-record file", got, err)
+	}
+	if got, err := ctx.EOF(94); err != nil || got {
+		t.Fatalf("EOF at start of extended record 3 = %v, %v; want false", got, err)
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 8 {
+		t.Fatalf("stream position = %d, %v; want record 3 offset 8", position, err)
+	}
+}
+
+func TestRandomSeekPastEOFDoesNotExtendReadOnlyFile(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-readonly-no-extend.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("ABCDEF")}
+	if err := ctx.OpenFileNumber(95, path, VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(95, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := ctx.SeekFileRecord(95, 3); err != nil || got != 3 {
+		t.Fatalf("SeekFileRecord(3) = %d, %v; want 3", got, err)
+	}
+	if got, err := ctx.LOF(95); err != nil || got != 6 {
+		t.Fatalf("LOF after read-only seek = %d, %v; want unchanged 6", got, err)
+	}
+	if got, err := ctx.EOF(95); err != nil || !got {
+		t.Fatalf("EOF at read-only position beyond file = %v, %v; want true", got, err)
 	}
 }
