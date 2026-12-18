@@ -319,6 +319,15 @@ type PrintFileStatement struct {
 
 func (*PrintFileStatement) statementNode() {}
 
+// WidthFileStatement sets the maximum sequential output line width for a file.
+type WidthFileStatement struct {
+	NodeBase
+	FileNumber Expression
+	LineWidth  Expression
+}
+
+func (*WidthFileStatement) statementNode() {}
+
 type PrintFileItem struct {
 	NodeBase
 	Expression Expression
