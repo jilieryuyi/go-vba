@@ -227,6 +227,13 @@ func TestVBAUDTLayoutNestedUDTRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVBAUDTLayoutFixedStringDecodeRejectsInvalidUTF8CodecOutput(t *testing.T) {
+	codec := testInvalidUTF8DecodeTextCodec{}
+	if _, err := decodeVBAUDTFixedStringWithCodec([]byte{'A'}, codec); err == nil || !strings.Contains(err.Error(), "invalid UTF-8") {
+		t.Fatalf("fixed String decode error = %v, want invalid UTF-8 rejection", err)
+	}
+}
+
 func TestVBAUDTLayoutFixedStringDecodeRejectsNonASCII(t *testing.T) {
 	scalar, err := NewVBAUDTLayout("Scalar", []VBAUDTFieldLayout{
 		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 3, Encoding: "ASCII"},
