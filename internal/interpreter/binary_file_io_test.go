@@ -835,7 +835,7 @@ func TestBinaryAndRandomGetShareEOFErrorMapping(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			for _, data := range [][]byte{nil, {1, 2}} {
+			for _, data := range [][]byte{nil, []byte{1, 2}} {
 				ctx, fs := newFileIOContext()
 				path := "mode-get-eof-mapping.dat"
 				fs.files[path] = &memoryVBAStream{data: append([]byte(nil), data...)}
@@ -849,8 +849,12 @@ func TestBinaryAndRandomGetShareEOFErrorMapping(t *testing.T) {
 				}
 
 				err := test.read(ctx)
-				if err == nil {
-					t.Fatal("Get succeeded; want EOF or truncated-record error")
+				wantErr := io.EOF
+				if len(data) > 0 {
+					wantErr = io.ErrUnexpectedEOF
+				}
+				if !errors.Is(err, wantErr) {
+					t.Fatalf("Get error = %v, want %v", err, wantErr)
 				}
 				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
 					t.Fatalf("Get error %v mapped to %#v; want VBA 62", err, mapped)
