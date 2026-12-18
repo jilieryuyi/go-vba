@@ -1325,3 +1325,40 @@ func TestReadLineRetriesTransientEmptyCRLookahead(t *testing.T) {
 		t.Fatalf("Line Input = %q, %v; want first, nil", line, err)
 	}
 }
+
+
+func TestReadLinePreservesReadErrorReturnedWithData(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+		failOnRead int
+		wantLine string
+	}{
+		{name: "ordinary byte", data: "abc", failOnRead: 2, wantLine: "ab"},
+		{name: "line terminator", data: "a\nb", failOnRead: 2, wantLine: "a"},
+		{name: "carriage return", data: "a\rb", failOnRead: 2, wantLine: "a"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, base := newFileIOContext()
+			path := "line-input-read-error.txt"
+			base.files[path] = &memoryVBAStream{data: []byte(tt.data)}
+			if err := ctx.OpenFileNumber(46, path, VBAFileInput, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[46]
+			file.stream = &inputReadErrorWithDataStream{
+				VBAFileStream: file.stream,
+				failOnRead: tt.failOnRead,
+				err: errInjectedSeekFailure,
+			}
+			line, err := ctx.ReadLineFileNumber(46)
+			if line != tt.wantLine {
+				t.Fatalf("Line Input line = %q, want %q", line, tt.wantLine)
+			}
+			if !errors.Is(err, errInjectedSeekFailure) {
+				t.Fatalf("Line Input error = %v, want injected read error", err)
+			}
+		})
+	}
+}
