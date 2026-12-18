@@ -947,3 +947,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push workflow #24651 (run ID `50281602811`) completed with both Go 1.23 jobs failed. GitHub returned `steps: null` and `logs_url: null`; failure cause unavailable and no test pass is claimed.
 - Plan commits: `6b27b9806f9874a2d7a481fe7e594514f18ba30c` and `50bb915d4983a8ddf1f139d3475f41cccdb03401`.
 - CI remains non-blocking. Next: public Get coverage for additional descriptor corruption (rank truncation, excessive rank, dimension overflow/truncation), then investigate Binary dynamic-array protocol semantics before asserting parity.
+
+
+## 2026-12-18 implementation increment — public Random dynamic UDT descriptor corruption matrix
+
+- [x] Cover truncated rank, rank above 60, truncated dimension descriptor, zero dimension count, and VBA Long upper-bound overflow through the public Random `Get` statement.
+- [x] For each malformed descriptor, assert the pre-existing dynamic array bounds, element values, and UDT identities remain unchanged.
+- [x] For each malformed descriptor, assert the fixed-length Random record is consumed to its record boundary.
+- [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05/LP-06: extends public Random descriptor failure coverage. Other dimension/product overflow cases, Binary dynamic UDT array semantics, and normative specification confirmation remain open.
