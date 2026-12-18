@@ -85,14 +85,14 @@ func (p *Parser) parseVariableDeclaration(start token.Token, access ast.AccessMo
 				p.errorAt(name, diagPAR227, "As New requires a non-array object type")
 			}
 		}
-		end := name.Span.End
-		if variable.Type != nil {
-			end = variable.Type.GetSpan().End
-		}
+		variableSpan := source.Span{Start: varStart.Span.Start, End: name.Span.End}
 		if len(variable.Dimensions) > 0 {
-			end = variable.Dimensions[len(variable.Dimensions)-1].GetSpan().End
+			variableSpan = variableSpan.Merge(variable.Dimensions[len(variable.Dimensions)-1].GetSpan())
 		}
-		variable.NodeBase = ast.NodeBase{Span: source.Span{Start: varStart.Span.Start, End: end}}
+		if variable.Type != nil {
+			variableSpan = variableSpan.Merge(variable.Type.GetSpan())
+		}
+		variable.NodeBase = ast.NodeBase{Span: variableSpan}
 		decl.Variables = append(decl.Variables, variable)
 		decl.IsWithEvents = decl.IsWithEvents || isWithEvents
 		if p.peek().Kind != token.Comma {
