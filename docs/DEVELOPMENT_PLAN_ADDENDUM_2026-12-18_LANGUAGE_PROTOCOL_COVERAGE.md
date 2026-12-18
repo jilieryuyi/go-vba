@@ -2138,3 +2138,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Storage integration commit: `da919d7a85389c8615278cf4bc45ee1d673b07b9`.
 - LongPtr source/destination support commit: `88f5218a19804d1d94c60763f12197937324e9c3`.
 - Interpreter integration test commit: `a7bc7dced92e149dbf7fd537916f757dff3dd87`.
+
+
+## 2026-12-18 — Numeric Let coercion for declared UDT fields
+
+- [x] Propagate a declared numeric UDT field's target Kind into its l-value storage cell.
+- [x] Reuse the shared variable.prepareAssignment path so numeric Let field writes apply LetCoerceNumeric, while Variant, fixed-length String, nested UDT, and array fields retain their existing specialized handling.
+- [x] Add tie-to-even integration cases for Record.Count As Long in the existing internal/interpreter/context_test.go.
+- [ ] Still audit typed array elements (their proxy cells carry element defaults), class Property Let/indexed property setters, host-backed properties, and ByRef write-back; host properties must use declared setter parameter metadata and must not guess types from returned values.
+- [ ] Execute focused and full Go tests on an actual runner; no pass is claimed.
+- Implementation commit: b078880d0468e6c1cb2a4f97f34a5432842a0305.
+- Test commit: 556d2385b92d86820362c778df29b622b7b8c249.
