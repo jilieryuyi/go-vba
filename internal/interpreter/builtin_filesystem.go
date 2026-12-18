@@ -143,6 +143,17 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, err
 			}
+			// VBA FileLen is a pre-open snapshot for an already-open file;
+			// in particular, Open For Output must not make it report zero.
+			for _, file := range c.openFiles {
+				if file == nil || !sameFileSystemPath(fs, file.path, path) || !file.fileLenAtOpenValid {
+					continue
+				}
+				if file.fileLenAtOpen < 0 || file.fileLenAtOpen > math.MaxInt32 {
+					return runtime.Variant{}, fmt.Errorf("FileLen %q: file size exceeds VBA Long range", path)
+				}
+				return runtime.Long(int32(file.fileLenAtOpen)), nil
+			}
 			info, err := fs.Stat(path)
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("FileLen %q: %w", path, err)
