@@ -121,7 +121,7 @@ Empty、Null、Nothing、Error 的差异；Variant 子类型与隐式转换；�
 - 已注册 `FreeFile`、`EOF`、`LOF`、`Loc`、`Seek` 查询函数；其行为依赖宿主 FileSystemIO Provider。
 - `Loc` 当前返回零基字节偏移，不等同于完整 VBA Random/Sequential 记录位置语义。
 - `Seek(fileNumber)` 函数提供当前位置查询；`Seek #fileNumber, position` 语句提供文件位置设置，具体位置语义取决于文件模式。
-- `Open`、`Close`、`Reset`、`Print #`、`Write #`、`Input #`、`Line Input #`、`Get`、`Put`、`Seek`、`Lock`、`Unlock` 已接入 AST、Parser 与解释器执行链。文件号按语法规则支持带 `#` 与不带 `#` 的形式；Print/Write/Input/Line Input 仍要求标记形式。
+- `Open`、`Close`、`Reset`、`Width #`、`Print #`、`Write #`、`Input #`、`Line Input #`、`Get`、`Put`、`Seek`、`Lock`、`Unlock` 已接入 AST、Parser 与解释器执行链。文件号按语法规则支持带 `#` 与不带 `#` 的形式；Print/Write/Input/Line Input 仍要求标记形式。
 
 
 ## 8. 文件号标记词法增量
@@ -138,6 +138,7 @@ Lexer 新增独立 Hash token：当 `#` 在同一物理行内没有后续闭合 
 - `Open path [For mode] [Access access] [Shared|Lock Read|Lock Write|Lock Read Write] As [#] fileNumber [Len = recLength]`
 - `Close` 关闭当前 EvaluationContext 中全部已打开文件；`Close [#] n[, [#] m ...]` 关闭指定文件号。
 - `Reset` 关闭当前 EvaluationContext 中全部已打开文件。
+- `Width #fileNumber, lineWidth` 验证文件号、Integer 转换及 0..255 范围；顺序文件按指定字符宽度换行，Binary/Random 模式无效果。
 - `Get`、`Put`、`Seek`、`Lock`、`Unlock` 支持规范定义的文件号和可选记录/位置子句。
 - `Print #`、`Write #`、`Input #`、`Line Input #` 使用标记文件号语法。
 
