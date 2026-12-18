@@ -908,3 +908,62 @@ func TestBinaryAndRandomPutShareShortWriteErrorMapping(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomPutShortPayloadPreservesRecordRemainderAcrossFileBoundaries(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		initial    []byte
+		record     int64
+		payload    []byte
+		want       []byte
+		wantCursor int64
+	}{
+		{
+			name:       "overwrite existing record preserves its remainder and following records",
+			initial:    []byte("AAAABBBBCCCC"),
+			record:     2,
+			payload:    []byte{9, 10},
+			want:       []byte{'A', 'A', 'A', 'A', 9, 10, 'B', 'B', 'C', 'C', 'C', 'C'},
+			wantCursor: 8,
+		},
+		{
+			name:       "write at EOF extends only by payload and retains record-boundary cursor",
+			initial:    []byte("AAAABBBB"),
+			record:     3,
+			payload:    []byte{9, 10},
+			want:       []byte{'A', 'A', 'A', 'A', 'B', 'B', 'B', 'B', 9, 10},
+			wantCursor: 12,
+		},
+		{
+			name:       "sparse write beyond EOF leaves provider-created gap and aligns cursor",
+			initial:    []byte("AAAA"),
+			record:     3,
+			payload:    []byte{9, 10},
+			want:       []byte{'A', 'A', 'A', 'A', 0, 0, 0, 0, 9, 10},
+			wantCursor: 12,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-short-payload-boundaries.dat"
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), test.initial...)}
+			if err := ctx.OpenFileNumber(82, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(82, 4); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.PutFileRecord(82, test.record, test.payload); err != nil {
+				t.Fatalf("PutFileRecord(%d): %v", test.record, err)
+			}
+			if got := fs.files[path].data; !bytes.Equal(got, test.want) {
+				t.Fatalf("file bytes = %v, want %v", got, test.want)
+			}
+			position, err := fs.files[path].Seek(0, io.SeekCurrent)
+			if err != nil || position != test.wantCursor {
+				t.Fatalf("stream position = %d, %v; want %d", position, err, test.wantCursor)
+			}
+		})
+	}
+}
