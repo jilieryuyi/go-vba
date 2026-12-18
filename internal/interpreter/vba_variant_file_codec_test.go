@@ -90,6 +90,12 @@ func TestVBAFileVariantRejectsUnknownAndTruncatedDescriptors(t *testing.T) {
 	if _, _, err := decodeVBAFileVariant(runtime.Empty(), []byte{0xff, 0x7f}, true); err == nil {
 		t.Fatal("expected unknown descriptor error")
 	}
+	for _, descriptor := range []uint16{0x000a, 0x000b, 0x000e} {
+		encoded := []byte{byte(descriptor), byte(descriptor >> 8)}
+		if _, _, err := decodeVBAFileVariant(runtime.Empty(), encoded, true); err == nil {
+			t.Errorf("descriptor 0x%04x is not a supported MS-VBAL descriptor", descriptor)
+		}
+	}
 	for _, descriptor := range []uint16{0x0010, 0x0011, 0x0020} {
 		encoded := []byte{byte(descriptor), byte(descriptor >> 8)}
 		if _, _, err := decodeVBAFileVariant(runtime.Empty(), encoded, true); err == nil {
@@ -175,10 +181,10 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 		{"Currency", runtime.Currency(15000), 0x0006},
 		{"Date", runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)), 0x0007},
 		{"String", runtime.String("x"), 0x0008},
-		{"Error", runtime.ErrorValue(13), 0x000a},
-		{"Boolean", runtime.Boolean(true), 0x000b},
-		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x000e},
-		{"LongLong", runtime.LongLong(7), 0x0014},
+		{"Error", runtime.ErrorValue(13), 0x0010},
+		{"Boolean", runtime.Boolean(true), 0x0011},
+		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x0014},
+		{"LongLong", runtime.LongLong(7), 0x0020},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
