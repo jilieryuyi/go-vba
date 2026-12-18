@@ -1790,3 +1790,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Push Actions run #24866 (`50295598360`) for test commit `57f462c232a81580572ec8075b3e6f8ce8e3f0e7`: both Go 1.23 and Windows native Automation jobs completed with failure; the jobs endpoint again returned `steps: null` and no logs.
 - Treat this as runner/workflow infrastructure failure with no test execution evidence. Source tests remain committed but unverified; work continues per LP-07 policy.
+
+
+## 2026-12-18 follow-up — nested UDT Variant-array composition
+
+- [x] Add a focused regression for a nested UDT containing a dynamic Variant array and followed by a scalar Long member.
+- [x] Verify Random/Binary encoded-byte parity and round-trip subtype/value preservation (Integer, String, Boolean), including a negative lower bound.
+- [x] Verify trailing bytes remain unconsumed and every strict truncated prefix is rejected atomically (nil result and zero consumed bytes) by both decoders.
+- [x] Keep tests in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
+- [ ] Execute focused and full Go test suites on a functioning runner; no passing result claimed until test steps run.
+- LP-03/LP-06: expands cross-composition and truncation evidence for nested UDT + dynamic Variant array. Does not claim all subtype/rank/depth/descriptor combinations or 100% protocol coverage.
+
+### Validation log — nested Variant-array composition
+
+- Test commit: `65eb5635f2cd7f9dc6238d542b0aba531fec8d23`.
+- Actions status: pending inspection.
