@@ -705,3 +705,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the cases in the existing `internal/interpreter/vba_binary_codec_test.go` module test file.
 - [ ] Run focused `TestVBAFileDynamicArrayDecoder*` tests and the full Go suite on a functioning runner; no passing result is claimed yet.
 - LP-03/LP-06: closes the missing zero-rank and exact maximum-rank descriptor endpoint cases, plus exhaustive descriptor truncation at rank 60. It does not close the full malformed dynamic-array payload/spec matrix.
+
+## Validation log — dynamic array descriptor rank endpoints
+
+- Test commit: `f805a2089011a43ea5f4fe6d5224d18f7bc703cb`.
+- Push workflow #24591 (run ID `50278241994`) completed with both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. The GitHub job records expose neither step details nor log URLs (`steps: null`, `logs_url: null`); source compilation/test execution cannot be diagnosed from available evidence and is not marked passed.
+- Plan update commit: `9f48be4a2cfc8f0ec5c4fbfbfc0e3affffe51165`.
+- CI remains non-blocking; next protocol-coverage increment proceeds independently.
