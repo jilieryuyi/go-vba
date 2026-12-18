@@ -2159,3 +2159,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Audit Property Let ByVal value-parameter initialization separately: its activation currently validates/converts typed argument values before the local cell is declared, so do not assume it uses Let-coercion.
 - [ ] Audit Host-backed properties for declared setter parameter metadata; runtime getter values are not a safe substitute for declaration metadata.
 - [ ] Run focused and full Go tests on an actual runner. No test pass is claimed from this editing session.
+
+
+## 2026-12-18 — Numeric Let coercion in ByVal procedure/property parameter cells
+
+- [x] After scalar ByVal parameter declaration, preserve its declared numeric Kind on the activation cell; assignments to the local parameter now pass through the same typed storage coercion boundary as other declared numeric variables.
+- [x] Add a regression in the existing property_let_byval_test.go: the Property Let body assigns 2.5 to its Long ByVal value parameter and stores the result, expecting 2.
+- [ ] Keep argument-entry conversion distinct from assignments made inside the parameter cell. The entry path still uses runtime.Convert; audit its protocol contract independently before changing it to LetCoerceNumeric.
+- [ ] Confirm non-Property procedure parameter cells and optional typed defaults use the same declared-kind initialization contract; host-backed ByVal argument adapters remain a separate audit item.
+- [ ] Execute focused and full Go tests on a real runner; no pass is claimed.
