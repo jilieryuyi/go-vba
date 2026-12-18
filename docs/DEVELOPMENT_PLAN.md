@@ -9024,3 +9024,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Added round-trip and invalid-input coverage in the existing vba_udt_layout_test.go.
 - [ ] Remaining: Binary-mode UDT stream codec, extended-length String descriptors, full field-type compatibility matrix, and Microsoft differential conformance tests.
 - [ ] CI runner availability and actual Go test execution remain unresolved.
+
+
+## 2026-12-18 — Nested UDT stream metadata validation
+
+- [x] Revalidate nested stream UDT declarations after snapshotting when used as direct members or nested-array element layouts.
+- [x] Add both regression cases to the existing `internal/interpreter/vba_udt_layout_test.go`; keep UDT stream tests grouped in this file.
+- [ ] Execute focused UDT stream tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner.
+- [ ] Continue the MS-VBAL UDT/Put/Get field-matrix audit and validate against Microsoft-compatible fixtures. This focused correction is not full protocol coverage.
+- Evidence commits: `d42004a74892f167e0675d247693f8af41085f18`, `26525f994bdb5a4c976f08aa6f0f2d9d509b1bac`. No test pass is claimed.
