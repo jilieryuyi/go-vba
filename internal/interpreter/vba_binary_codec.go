@@ -98,7 +98,15 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	case runtime.ByteKind:
 		return runtime.Byte(data[0]), size, nil
 	case runtime.BooleanKind:
-		return runtime.Boolean(binary.LittleEndian.Uint16(data) != 0), size, nil
+		encoded := binary.LittleEndian.Uint16(data)
+		switch encoded {
+		case 0x0000:
+			return runtime.Boolean(false), size, nil
+		case 0xffff:
+			return runtime.Boolean(true), size, nil
+		default:
+			return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: invalid Boolean encoding 0x%04x; expected 0x0000 or 0xffff", encoded)
+		}
 	case runtime.IntegerKind:
 		return runtime.Integer(int16(binary.LittleEndian.Uint16(data))), size, nil
 	case runtime.LongKind:
