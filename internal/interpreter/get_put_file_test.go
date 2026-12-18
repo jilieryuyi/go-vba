@@ -4294,3 +4294,108 @@ func TestRandomGetPutMultidimensionalDynamicUDTArrayFromSource(t *testing.T) {
 		}
 	}
 }
+
+
+func TestRandomGetPutDynamicUDTArrayWithNestedUDTFieldsFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["dynamic-nested-points.dat"] = &memoryVBAStream{}
+	childLayout, err := NewVBAUDTLayout("Coordinate", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentLayout, err := NewVBAUDTLayout("NestedPoint", []VBAUDTFieldLayout{
+		{Name: "Position", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &childLayout},
+		{Name: "Code", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil {
+		t.Fatal(err)
+	}
+	identity := "project:nested-dynamic:NestedPoint"
+	newPoint := func(position, code int32) runtime.Variant {
+		child := runtime.UserDefinedValue("Coordinate", map[string]runtime.Variant{
+			"Value": runtime.Long(position),
+		})
+		return runtime.UserDefinedValueWithIdentity("NestedPoint", identity, map[string]runtime.Variant{
+			"Position": child,
+			"Code": runtime.Long(code),
+		})
+	}
+	defaultPoint := newPoint(0, 0)
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: -1}}, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64][2]int64{-2: {101, 11}, -1: {202, 22}}
+	for index, pair := range want {
+		if err := points.SetArrayAt([]int64{index}, newPoint(int32(pair[0]), int32(pair[1]))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+
+	executeFileSource(t, ctx, "Open \"dynamic-nested-points.dat\" For Random As #131 Len = 32\nPut #131, 1, points")
+	encoded := fs.files["dynamic-nested-points.dat"].data
+	if len(encoded) < 26 {
+		t.Fatalf("nested dynamic UDT record length = %d, want at least 26", len(encoded))
+	}
+	wantDescriptor := []byte{1, 0, 2, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff}
+	if !bytes.Equal(encoded[:len(wantDescriptor)], wantDescriptor) {
+		t.Fatalf("nested dynamic UDT descriptor = %x, want %x", encoded[:len(wantDescriptor)], wantDescriptor)
+	}
+	if err := ctx.assign("points", runtime.UnallocatedArrayWithDefault(defaultPoint), ast.LetAssignment); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Get #131, 1, points\nClose #131")
+	got, err := ctx.Variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := got.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != (runtime.ArrayBound{Lower: -2, Upper: -1}) {
+		t.Fatalf("nested dynamic UDT bounds = %#v, want -2 To -1", gotBounds)
+	}
+	for index, pair := range want {
+		point, getErr := got.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		position, fieldErr := point.Field("Position")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		positionValue, fieldErr := position.Field("Value")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		code, fieldErr := point.Field("Code")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		gotPosition, _ := positionValue.Int64()
+		gotCode, _ := code.Int64()
+		if gotPosition != pair[0] || gotCode != pair[1] {
+			t.Errorf("points(%d) = nested value %d, code %d; want %d, %d", index, gotPosition, gotCode, pair[0], pair[1])
+		}
+		actualIdentity, identityErr := point.UserDefinedTypeIdentity()
+		if identityErr != nil || actualIdentity != identity {
+			t.Errorf("points(%d) identity = %q, %v; want %q", index, actualIdentity, identityErr, identity)
+		}
+	}
+}
