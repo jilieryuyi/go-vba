@@ -243,3 +243,9 @@
 - [x] Expanded the existing UDT Variant dynamic-array integration case with Integer, Single, Currency, and LongLong values in addition to Empty, Null, Long, String, Boolean, Error, and Double.
 - [x] Kept the cases in `internal/interpreter/vba_udt_layout_test.go`; no additional test file was created.
 - [ ] Execution remains pending until a runner is available.
+
+## 2026-12-18 — Date and Decimal Variant array elements
+
+- [x] Extended the existing UDT dynamic Variant-array round-trip matrix with Date and Decimal values, exercising their subtype descriptors and payload codecs in the containing UDT record.
+- [x] Kept all related cases in the existing UDT layout test file.
+- [ ] Runtime/CI verification pending.
