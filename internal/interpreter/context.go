@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
@@ -4689,7 +4690,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 				if textErr != nil {
 					return textErr
 				}
-				payloadSize = len(text)
+				payloadSize = len(utf16.Encode([]rune(text)))
 			default:
 				payloadSize, err = vbaFileValueSize(kind)
 				if err != nil {
@@ -4701,7 +4702,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 				return fmt.Errorf("Get: Variant array element %d payload: %w", index, readErr)
 			}
 			encoded := append(append([]byte(nil), header...), payload...)
-			decoded, consumed, decodeErr := decodeVBAFileVariant(destination, encoded, false)
+			decoded, consumed, decodeErr := decodeVBAFileVariantWithCodec(destination, encoded, false, c.currentFileTextCodec())
 			if decodeErr != nil {
 				return fmt.Errorf("Get: Variant array element %d: %w", index, decodeErr)
 			}
@@ -4740,7 +4741,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		case runtime.StringKind:
 			if current.Kind() == runtime.StringKind {
 				text, _ := current.Text()
-				payloadSize = len(text)
+				payloadSize = len(utf16.Encode([]rune(text)))
 			}
 		default:
 			payloadSize, err = vbaFileValueSize(kind)
@@ -4778,11 +4779,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		data = data[:size]
 	}
 	if variantTarget {
-		value, _, err = decodeVBAFileVariant(current, data, file.mode == VBAFileRandom)
+		value, _, err = decodeVBAFileVariantWithCodec(current, data, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else if udtLayout != nil {
 		// Decode into the existing declaration value so UDT identity (including
 		// nested declaration identities) survives Get # assignment.
-		value, err = decodeVBAUDTInto(*udtLayout, current, data)
+		value, err = decodeVBAUDTIntoWithCodec(*udtLayout, current, data, c.currentFileTextCodec())
 	} else if current.Kind() == runtime.ArrayKind {
 		if file.mode == VBAFileBinary && binaryVariantArray {
 			// value was populated incrementally from the descriptor-driven
@@ -4792,14 +4793,14 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		} else if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
 		} else if randomFixedVariantArray {
-			value, err = decodeVBAFileVariantArrayInto(current, data, true)
+			value, err = decodeVBAFileVariantArrayIntoWithCodec(current, data, true, c.currentFileTextCodec())
 		} else if udtArrayLayout != nil {
-			value, err = decodeVBAFileUDTArrayInto(*udtArrayLayout, current, data)
+			value, err = decodeVBAFileUDTArrayIntoWithCodec(*udtArrayLayout, current, data, c.currentFileTextCodec())
 		} else {
-			value, err = decodeVBAFileArray(current, data)
+			value, err = decodeVBAFileArrayWithCodec(current, data, c.currentFileTextCodec())
 		}
 	} else if current.Kind() == runtime.StringKind {
-		value, err = decodeVBAFileString(current, data, file.mode == VBAFileRandom)
+		value, err = decodeVBAFileStringWithCodec(current, data, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else {
 		value, _, err = decodeVBAFileValue(current.Kind(), data)
 	}
@@ -4885,7 +4886,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		if !exists {
 			return fmt.Errorf("Put: UDT array element %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
-		data, err = encodeVBAFileUDTArray(layout, value)
+		data, err = encodeVBAFileUDTArrayWithCodec(layout, value, c.currentFileTextCodec())
 	} else if value.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := value.UserDefinedTypeName()
 		if typeErr != nil {
@@ -4895,16 +4896,16 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		if !exists {
 			return fmt.Errorf("Put: UDT %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
-		data, err = EncodeVBAUDTValue(layout, value)
+		data, err = EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
 	} else if variantValue {
-		data, err = encodeVBAFileVariant(value, file.mode == VBAFileRandom)
+		data, err = encodeVBAFileVariantWithCodec(value, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
 			if file.mode == VBAFileBinary && arrayElementDefault.Kind() == runtime.EmptyKind {
-				data, err = encodeVBAFileVariantArrayElements(value, false)
+				data, err = encodeVBAFileVariantArrayElementsWithCodec(value, false, c.currentFileTextCodec())
 			} else if file.mode == VBAFileRandom && !dynamicArray && arrayElementDefault.Kind() == runtime.EmptyKind {
-				data, err = encodeVBAFileVariantArrayElements(value, true)
+				data, err = encodeVBAFileVariantArrayElementsWithCodec(value, true, c.currentFileTextCodec())
 			} else if file.mode == VBAFileRandom && dynamicArray {
 				if arrayElementDefault.Kind() == runtime.UserDefinedKind {
 					if identityErr := c.validateVBAUDTArrayDeclarationIdentity(value, arrayElementDefault, "Put"); identityErr != nil {
@@ -4925,13 +4926,13 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 				} else {
 					// The dynamic-array codec emits a per-element Variant
 					// descriptor when the declared element type is Variant.
-					data, err = encodeVBAFileDynamicArray(value, dynamicElementKind)
+					data, err = encodeVBAFileDynamicArrayWithCodec(value, dynamicElementKind, 0, c.currentFileTextCodec())
 				}
 			} else {
-				data, err = encodeVBAFileArray(value)
+				data, err = encodeVBAFileArrayWithCodec(value, c.currentFileTextCodec())
 			}
 		case runtime.StringKind:
-			data, err = encodeVBAFileString(value, file.mode == VBAFileRandom)
+			data, err = encodeVBAFileStringWithCodec(value, file.mode == VBAFileRandom, c.currentFileTextCodec())
 		default:
 			data, err = encodeVBAFileValue(value)
 		}
