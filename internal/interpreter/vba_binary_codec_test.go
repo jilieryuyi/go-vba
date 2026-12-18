@@ -1156,3 +1156,99 @@ func TestVBAFileDecimalWireDescriptorUsesCanonicalScaleAndSign(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAFileCurrencyCodecCoversSigned64BitBoundaries(t *testing.T) {
+	for _, raw := range []int64{math.MinInt64, math.MinInt64 + 1, -1, 0, 1, math.MaxInt64 - 1, math.MaxInt64} {
+		encoded, err := encodeVBAFileValue(runtime.Currency(raw))
+		if err != nil {
+			t.Fatalf("encode Currency(%d): %v", raw, err)
+		}
+		if got := int64(binary.LittleEndian.Uint64(encoded)); got != raw {
+			t.Fatalf("Currency(%d) wire value = %d", raw, got)
+		}
+		decoded, consumed, err := decodeVBAFileValue(runtime.CurrencyKind, encoded)
+		if err != nil {
+			t.Fatalf("decode Currency(%d): %v", raw, err)
+		}
+		got, valueErr := decoded.Int64()
+		if valueErr != nil || got != raw || consumed != 8 {
+			t.Fatalf("Currency(%d) decoded as %d, consumed %d, err %v", raw, got, consumed, valueErr)
+		}
+	}
+}
+
+func TestVBAFileFloatingPointCodecAcceptsIEEE754SpecialValues(t *testing.T) {
+	doublePatterns := []struct {
+		name string
+		bits uint64
+	}{
+		{"positive zero", 0x0000000000000000},
+		{"negative zero", 0x8000000000000000},
+		{"positive infinity", 0x7ff0000000000000},
+		{"negative infinity", 0xfff0000000000000},
+		{"quiet NaN", 0x7ff8000000000001},
+		{"negative quiet NaN", 0xfff8000000000001},
+	}
+	for _, test := range doublePatterns {
+		t.Run("Double/"+test.name, func(t *testing.T) {
+			data := make([]byte, 8)
+			binary.LittleEndian.PutUint64(data, test.bits)
+			value, consumed, err := decodeVBAFileValue(runtime.DoubleKind, data)
+			if err != nil || consumed != 8 {
+				t.Fatalf("decode IEEE-754 bits 0x%016x: consumed %d, err %v", test.bits, consumed, err)
+			}
+			number, valueErr := value.Float64()
+			if valueErr != nil {
+				t.Fatal(valueErr)
+			}
+			switch {
+			case math.IsNaN(math.Float64frombits(test.bits)):
+				if !math.IsNaN(number) {
+					t.Fatalf("decoded value %v is not NaN", number)
+				}
+			case math.IsInf(math.Float64frombits(test.bits), 0):
+				if math.IsInf(number, 0) != true || math.Signbit(number) != (test.bits>>63 != 0) {
+					t.Fatalf("decoded infinity = %v, sign bit mismatch", number)
+				}
+			default:
+				if math.Float64bits(number) != test.bits {
+					t.Fatalf("decoded bits = 0x%016x, want 0x%016x", math.Float64bits(number), test.bits)
+				}
+			}
+		})
+	}
+
+	singlePatterns := []struct {
+		name string
+		bits uint32
+	}{
+		{"positive zero", 0x00000000},
+		{"negative zero", 0x80000000},
+		{"positive infinity", 0x7f800000},
+		{"negative infinity", 0xff800000},
+		{"quiet NaN", 0x7fc00001},
+	}
+	for _, test := range singlePatterns {
+		t.Run("Single/"+test.name, func(t *testing.T) {
+			data := make([]byte, 4)
+			binary.LittleEndian.PutUint32(data, test.bits)
+			value, consumed, err := decodeVBAFileValue(runtime.SingleKind, data)
+			if err != nil || consumed != 4 {
+				t.Fatalf("decode IEEE-754 bits 0x%08x: consumed %d, err %v", test.bits, consumed, err)
+			}
+			number, valueErr := value.Float64()
+			if valueErr != nil {
+				t.Fatal(valueErr)
+			}
+			want := float64(math.Float32frombits(test.bits))
+			if math.IsNaN(want) {
+				if !math.IsNaN(number) {
+					t.Fatalf("decoded value %v is not NaN", number)
+				}
+			} else if math.Float64bits(number) != math.Float64bits(want) {
+				t.Fatalf("decoded value = %v, want %v", number, want)
+			}
+		})
+	}
+}
