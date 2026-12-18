@@ -1223,3 +1223,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Consolidate boundary cases in `internal/interpreter/binary_file_io_test.go`; no new test file.
 - [ ] Runtime execution remains unverified; no Actions runner result is available.
 - Test commit: `b05b37befc6c808fe09c9ff55f18fb813fec26d0`.
+
+
+## 2026-12-18 implementation increment — Random record EOF versus truncation
+
+- [x] Distinguish a Get beginning in an empty file from a Get beginning exactly at EOF: both return `io.EOF` with no payload.
+- [x] Distinguish a record with a non-empty truncated suffix: it returns `io.ErrUnexpectedEOF` and preserves the consumed prefix.
+- [x] Assert the stream cursor remains at the actual EOF for all three cases.
+- [x] Consolidate cases in `internal/interpreter/binary_file_io_test.go`; no new test file.
+- [ ] Runtime execution remains unverified because no Actions runner result is available.
+- Test commit: `6995217d2f6fc1115b17e55ba94963a4e8020590`.
