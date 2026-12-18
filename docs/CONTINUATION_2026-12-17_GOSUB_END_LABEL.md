@@ -134,3 +134,10 @@
 - Asserts the postcondition is retried without repeating the completed loop body, the next collection element is still visited, the enumerator factory is called once, and continuation/execution-frame state is cleared.
 - This complements the existing `Resume Next` postcondition case and the precondition retry/skip cases; no new test file or runtime change.
 - CI for the preceding commit was still queued at the last check; this commit's validation is pending.
+
+## Do Until postcondition Resume Next inside For Each
+
+- Added `TestOnErrorResumeNextSkipsDoUntilPostConditionInsideForEach` to the existing `internal/interpreter/on_error_test.go`.
+- Covers a faulting `Loop Until` postcondition within a `For Each`; `Resume Next` skips the failed postcondition/loop and continues with the next collection element.
+- Asserts the completed body is not repeated, both elements are visited, the enumerator factory runs once, and recovery/execution-frame state is cleared.
+- Completes the explicit Do Until precondition/postcondition × Resume/Resume Next cases inside a single For Each. No runtime change or new test file.
