@@ -23030,3 +23030,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Kept the regression test in the existing `internal/interpreter/vba_udt_layout_test.go`; it covers direct nested members and nested UDT array elements.
 - [ ] Execute focused tests and the full Go suite. GitHub Actions has not reported a run for the current main head; no test pass is claimed.
 - Evidence commit: `86b85851914b0cb1d2ac93866fef0fee96147ae8`.
+
+## 2026-12-18 — Exhaustive nested UDT dynamic-array truncation coverage
+
+- Extended the existing `internal/interpreter/vba_udt_layout_test.go` module test file with a strict-prefix truncation matrix for a dynamic array of nested UDT values.
+- The test truncates at every byte boundary across the rank/bounds descriptor, nested fixed-width scalar members, variable-length String descriptors and payloads, and the following UDT member; every incomplete prefix must be rejected.
+- The complete record is also decoded to confirm exact consumed-byte accounting and preservation of the following member.
+- Test commit: `99cc005bf72cc958fa49b4cb7b0cb6247a217bfa`.
+- Validation: not executed locally. The test is not claimed as passing until a Go 1.23 Actions runner executes it.
+
