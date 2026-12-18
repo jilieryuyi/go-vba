@@ -211,8 +211,8 @@ func TestWriteFileFieldFormatting(t *testing.T) {
 
 func TestInputFileCoercesFieldsToDeclaredVariableTypes(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	fs.files["input-typed.txt"] = &memoryVBAStream{data: []byte("42,#2024-03-05#,#TRUE#,3.5\r\n")}
-	executeFileSource(t, ctx, "Dim count As Integer\nDim day As Date\nDim enabled As Boolean\nDim label As String\nOpen \"input-typed.txt\" For Input As #1\nInput #1, count, day, enabled, label\nClose #1")
+	fs.files["input-typed.txt"] = &memoryVBAStream{data: []byte("42,#2024-03-05#,#TRUE#,3.5,#TRUE#\r\n")}
+	executeFileSource(t, ctx, "Dim count As Integer\nDim day As Date\nDim enabled As Boolean\nDim label As String\nDim marker As String\nOpen \"input-typed.txt\" For Input As #1\nInput #1, count, day, enabled, label, marker\nClose #1")
 
 	count, err := ctx.Variables.Get("count")
 	if err != nil || count.Kind() != runtime.IntegerKind {
@@ -241,6 +241,13 @@ func TestInputFileCoercesFieldsToDeclaredVariableTypes(t *testing.T) {
 	}
 	if got, _ := label.Text(); got != "3.5" {
 		t.Fatalf("label = %q, want %q", got, "3.5")
+	}
+	marker, err := ctx.Variables.Get("marker")
+	if err != nil || marker.Kind() != runtime.StringKind {
+		t.Fatalf("marker = %v (%v), want String", marker, err)
+	}
+	if got, _ := marker.Text(); got != "#TRUE#" {
+		t.Fatalf("String target marker = %q, want %q", got, "#TRUE#")
 	}
 }
 
