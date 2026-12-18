@@ -1202,3 +1202,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 
 - Fixture correction: source-level implicit Put and required runtime import were finalized in `ec611a443d41c0d39b1b3bd5774116cb86b25860`; this supersedes the intermediate direct-API fixture in the earlier test commits.
+
+
+## 2026-12-18 implementation increment — Random access-mode enforcement
+
+- [x] Cover Random Get rejection when the file is opened write-only.
+- [x] Cover Random Put rejection when the file is opened read-only.
+- [x] Assert both failures preserve the interpreter's `ErrBadFileMode` classification.
+- [x] Keep both subtests in `internal/interpreter/binary_file_io_test.go`; no new test file.
+- [ ] Runtime execution remains unverified because no Actions runner has executed the commit.
+- Test commit: `1b42c322061fa3c712eed8a1e194faa254d2b561`.
