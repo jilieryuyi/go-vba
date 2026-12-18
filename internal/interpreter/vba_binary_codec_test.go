@@ -126,7 +126,7 @@ func TestDynamicArrayDecoderRejectsHugeDescriptorBeforeAllocation(t *testing.T) 
 	data := make([]byte, 10)
 	binary.LittleEndian.PutUint16(data[:2], 1)
 	binary.LittleEndian.PutUint32(data[2:6], math.MaxUint32)
-	binary.LittleEndian.PutUint32(data[6:10], uint32(math.MinInt32))
+	binary.LittleEndian.PutUint32(data[6:10], 0x80000000)
 
 	if _, err := decodeVBAFileDynamicArray(runtime.Long(0), data); err == nil {
 		t.Fatal("expected undersized payload to reject huge dynamic array descriptor")
