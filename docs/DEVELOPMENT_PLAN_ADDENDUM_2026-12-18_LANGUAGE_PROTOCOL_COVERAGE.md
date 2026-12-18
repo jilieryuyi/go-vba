@@ -1459,3 +1459,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test implementation commit: `c559dddf420bf1fd2ee37da86db2a7fe7d0ea603`; plan/progress commit: `ec1c1cd45265288cbc79bdb00d9bb32777290c78`.
 - Push Actions run #24807 (`50292156826`) completed both Go 1.23 test and Windows native Automation jobs as failed; both expose `steps: null` and no log URLs. No executable test output was produced. This remains runner/job-startup evidence, not a source-level test failure or pass.
 - CI is non-blocking. Focused and full-suite execution remains pending a functioning runner.
+
+
+## 2026-12-18 implementation increment — multidimensional Random Variant Get failure atomicity
+
+- [x] Add a statement-level Random Get regression for a 2D dynamic Variant array in the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Encode a valid rank/bounds descriptor, three valid Variant elements, and a recognized Boolean descriptor with invalid payload in the final element.
+- [x] Assert all four original destination values and both original bounds remain unchanged after failed Get.
+- [x] Assert the Random stream advances to the end of the 38-byte fixed record after the decode failure.
+- [x] Keep coverage in the existing Get/Put statement test file.
+- [ ] Execute the focused regression and full Go suite on a functioning runner; source-level test is committed but execution is unverified.
+- LP-03/LP-06: adds multidimensional Random-mode counterpart to Binary malformed Variant Get coverage. UDT+Variant combinations and full protocol mapping remain open.
