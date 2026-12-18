@@ -259,3 +259,10 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add append seek mismatch, negative append size, and negative `EOF`/`LOF` size regressions in the existing `builtin_file_io_test.go`.
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: rejects invalid negative lengths and providers that report a successful append seek to a position inconsistent with the logical file size. Additional `Size`/position race and host-provider semantics remain to be audited.
+
+## 2026-12-18 implementation increment — append cursor postcondition
+
+- [x] After `SeekEnd` and `Size()` agree, query the actual current cursor and require it to equal the reported append position.
+- [x] Add a regression for a provider that reports the correct end offset without moving its cursor; verify the invalid stream is closed.
+- [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-05: enforces the `io.Seeker` postcondition for Append providers, rather than trusting a successful but non-moving `SeekEnd` implementation. Remaining work includes broader state/error transition conformance.
