@@ -249,3 +249,9 @@
 - [x] Extended the existing UDT dynamic Variant-array round-trip matrix with Date and Decimal values, exercising their subtype descriptors and payload codecs in the containing UDT record.
 - [x] Kept all related cases in the existing UDT layout test file.
 - [ ] Runtime/CI verification pending.
+
+## 2026-12-18 — Variant UDT array bounds and Binary parity
+
+- [x] Corrected the expanded subtype matrix's declared bounds to contain all 13 elements (lower bound -3, upper bound 9); added an explicit test assertion so future subtype additions cannot silently exceed the test array bounds.
+- [x] The same integration case now checks Binary-mode UDT encoding produces the same sequential member bytes as Random mode, matching the current UDT stream contract.
+- [ ] CI execution is pending; the change has not yet been runtime-verified.
