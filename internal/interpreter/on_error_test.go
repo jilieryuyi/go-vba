@@ -5660,3 +5660,58 @@ func TestOnErrorResumeRetriesFaultingStatement(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Plain Resume must restore the lexical continuation when the failed
+// statement is nested in a structured statement block.
+func TestOnErrorResumeRetriesFaultingStatementInsideNestedIf(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"result": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"handlerError": runtime.Long(0),
+		"afterBlock": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"If True Then\n" +
+			"  result = 10 / divisor\n" +
+			"  afterBlock = afterBlock + 1\n" +
+			"End If\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"handlerError = Err.Number\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the failed nested assignment: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"result": 5, "handlerRuns": 1, "handlerError": 11,
+		"divisor": 2, "afterBlock": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.retryContinuation) != 0 ||
+		len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume left recovery state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
