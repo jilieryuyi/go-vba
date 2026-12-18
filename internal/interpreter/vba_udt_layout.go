@@ -685,8 +685,8 @@ type VBAUDTStreamLayout struct {
 }
 
 // NewVBAUDTStreamLayout validates and snapshots a sequential UDT declaration.
-// This first streaming subset supports scalar members, Variant members,
-// variable-length Strings, and nested UDTs.
+// The stream layout supports declaration-order scalar, string, Variant,
+// nested UDT, and explicitly described array members.
 func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStreamLayout, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(fields) == 0 {
@@ -734,6 +734,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			}
 			if _, err := vbaFileValueSize(field.Kind); err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
 		}
+		if len(field.ArrayBounds) != 0 { field.ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...) }
 		out.Fields[i] = field
 	}
 	return out, nil
