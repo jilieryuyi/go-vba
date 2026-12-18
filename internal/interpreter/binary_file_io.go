@@ -25,6 +25,38 @@ func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error 
 	return nil
 }
 
+// readFullVBAStream mirrors io.ReadFull while rejecting malformed provider
+// counts before they can be mistaken for a complete read.
+func readFullVBAStream(stream VBAFileStream, data []byte) (int, error) {
+	total := 0
+	emptyReads := 0
+	for total < len(data) {
+		n, err := stream.Read(data[total:])
+		if n < 0 || n > len(data)-total {
+			return total, fmt.Errorf("invalid byte count %d for %d-byte buffer", n, len(data)-total)
+		}
+		total += n
+		if total == len(data) {
+			return total, nil
+		}
+		if err != nil {
+			if err == io.EOF && total > 0 {
+				return total, io.ErrUnexpectedEOF
+			}
+			return total, err
+		}
+		if n == 0 {
+			emptyReads++
+			if emptyReads >= 100 {
+				return total, io.ErrNoProgress
+			}
+		} else {
+			emptyReads = 0
+		}
+	}
+	return total, nil
+}
+
 // GetFileBytes reads count raw bytes. position, when supplied, is a 1-based
 // byte offset as used by Binary-mode Get; nil reads from the current position.
 func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int) ([]byte, error) {
@@ -53,7 +85,7 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	if count == 0 {
 		return data, nil
 	}
-	if n, err := io.ReadFull(file.stream, data); err != nil {
+	if n, err := readFullVBAStream(file.stream, data); err != nil {
 		// Preserve bytes actually consumed. The caller must still treat the
 		// error as authoritative and must not commit a partial VBA value.
 		return data[:n], fmt.Errorf("Get: read %d of %d bytes: %w", n, count, err)
