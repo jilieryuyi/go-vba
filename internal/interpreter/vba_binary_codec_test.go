@@ -59,9 +59,9 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 
 func TestVBAFileBooleanDecoderAcceptsOnlyProtocolValues(t *testing.T) {
 	tests := []struct {
-		name string
-		data []byte
-		want bool
+		name    string
+		data    []byte
+		want    bool
 		wantErr bool
 	}{
 		{name: "False", data: []byte{0x00, 0x00}, want: false},
