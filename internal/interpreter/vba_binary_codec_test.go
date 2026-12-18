@@ -2172,3 +2172,37 @@ func TestVBAFileDynamicArrayDecoderRankAndLowerBoundBoundaries(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
+	tests := []struct {
+		name string
+		kind runtime.Kind
+		data []byte
+	}{
+		{"Single negative zero", runtime.SingleKind, []byte{0, 0, 0, 0x80}},
+		{"Single positive infinity", runtime.SingleKind, []byte{0, 0, 0x80, 0x7f}},
+		{"Single NaN payload", runtime.SingleKind, []byte{0x45, 0x23, 0xc1, 0x7f}},
+		{"Double negative zero", runtime.DoubleKind, []byte{0, 0, 0, 0, 0, 0, 0, 0x80}},
+		{"Double positive infinity", runtime.DoubleKind, []byte{0, 0, 0, 0, 0, 0, 0xf0, 0x7f}},
+		{"Double NaN payload", runtime.DoubleKind, []byte{0x45, 0x23, 0x01, 0, 0, 0, 0xf8, 0x7f}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			value, consumed, err := decodeVBAFileValue(test.kind, test.data)
+			if err != nil {
+				t.Fatalf("decode IEEE-754 payload: %v", err)
+			}
+			if consumed != len(test.data) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(test.data))
+			}
+			encoded, err := encodeVBAFileValue(value)
+			if err != nil {
+				t.Fatalf("re-encode IEEE-754 value: %v", err)
+			}
+			if !bytes.Equal(encoded, test.data) {
+				t.Fatalf("round-trip bits = %x, want exact original %x", encoded, test.data)
+			}
+		})
+	}
+}
