@@ -31,8 +31,9 @@ func vbaFileValueSize(kind runtime.Kind) (int, error) {
 }
 
 // encodeVBAFileValue serializes a supported scalar using VBA-compatible
-// little-endian widths. Variant containers, LongPtr, Decimal, UDT, and host objects require additional
-// format metadata and are rejected. Strings use the mode-aware codec below.
+// little-endian widths. Variant containers, LongPtr, UDT, and host objects require
+// additional format metadata and are rejected. Decimal uses its dedicated
+// 16-byte representation. Strings use the mode-aware codec below.
 func encodeVBAFileValue(value runtime.Variant) ([]byte, error) {
 	size, err := vbaFileValueSize(value.Kind())
 	if err != nil {
