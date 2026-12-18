@@ -23113,3 +23113,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file was created. This extends failed-Get atomicity coverage; it does not claim decoder-level rollback after a complete record or full Put/Get protocol coverage.
 - Validation: tests have not executed. The GitHub push-run query returned no workflow run for this commit; no passing result is claimed.
 - Test commit: `29db45da69049d20ff18c7a6d13dd718c5b40250`.
+
+
+## 2026-12-18 — Binary dynamic Variant array partial Get
+
+- Added a regression in the existing `internal/interpreter/get_put_file_test.go`: a complete first Variant element is followed by a truncated second element payload; Get must return `io.ErrUnexpectedEOF` and preserve all destination elements.
+- No new test file created. This adds Binary dynamic Variant-array coverage to the existing scalar, fixed-array, Random dynamic-array, Variant, and UDT partial-read checks.
+- Validation is pending; no local test execution is available and no pass is claimed.
+- Test commit: `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
