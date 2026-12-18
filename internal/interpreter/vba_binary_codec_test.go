@@ -2273,6 +2273,44 @@ func TestVBAFileDynamicArrayDecoderChecksPayloadTruncationAndConsumedBoundary(t 
 }
 
 
+// TestVBAFileDynamicArrayStringDecoderRejectsTruncationAndPreservesSiblingBytes
+// covers the per-element length prefix and payload boundary for Random Strings.
+func TestVBAFileDynamicArrayStringDecoderRejectsTruncationAndPreservesSiblingBytes(t *testing.T) {
+	descriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	stringRecord := []byte{3, 0, 'v', 'b', 'a'}
+	for cut := 0; cut < len(stringRecord); cut++ {
+		data := append(append([]byte(nil), descriptor...), stringRecord[:cut]...)
+		_, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.String(""), data)
+		if err == nil {
+			t.Errorf("String record prefix %d/%d accepted, consumed %d bytes", cut, len(stringRecord), consumed)
+		}
+		if consumed != 0 {
+			t.Errorf("String record prefix %d/%d consumed %d bytes on failure, want 0", cut, len(stringRecord), consumed)
+		}
+	}
+
+	data := append(append([]byte(nil), descriptor...), stringRecord...)
+	data = append(data, 0xde, 0xad)
+	array, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.String(""), data)
+	if err != nil {
+		t.Fatalf("decode complete String array followed by sibling field: %v", err)
+	}
+	if want := len(descriptor) + len(stringRecord); consumed != want {
+		t.Fatalf("consumed %d bytes, want String array extent %d", consumed, want)
+	}
+	if !bytes.Equal(data[consumed:], []byte{0xde, 0xad}) {
+		t.Fatalf("sibling field = %x, want dead", data[consumed:])
+	}
+	value, err := array.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Text(); err != nil || got != "vba" {
+		t.Fatalf("decoded String = %q, err %v; want vba", got, err)
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
