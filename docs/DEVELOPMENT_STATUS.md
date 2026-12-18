@@ -23196,3 +23196,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - MS-VBAL §5.4.5.11 specifies `FF FF` as the Random-mode length marker for strings longer than 64 KB, but the published Put table does not state the extended length payload layout.
 - The implementation's 65,526-character limit is within the spec's recommended maximum implementation limit (2^16-10); values requiring `FF FF` remain intentionally unsupported pending authoritative layout evidence.
+
+- Follow-up: applied the same invalid-UTF-8 rejection to fixed-length UDT String decoding and added a regression to the existing UDT layout test module. Commits: `dfa23cca434bc9a6b39a832e9715c9188c3a8499`, `3b605763366da1cc624df335a8dfcc8187fd2a20`.
