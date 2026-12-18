@@ -9033,3 +9033,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused UDT stream tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner.
 - [ ] Continue the MS-VBAL UDT/Put/Get field-matrix audit and validate against Microsoft-compatible fixtures. This focused correction is not full protocol coverage.
 - Evidence commits: `d42004a74892f167e0675d247693f8af41085f18`, `26525f994bdb5a4c976f08aa6f0f2d9d509b1bac`. No test pass is claimed.
+
+
+## 2026-12-18 — nested UDT leaf-field validation follow-up
+
+- [x] Validate leaf member declarations while snapshotting nested UDT stream layouts, including members of nested array-element layouts.
+- [x] Reuse the existing UDT test file for mutation regression coverage.
+- [ ] Run focused UDT tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; no test pass is claimed.
+- Evidence commit: `86b85851914b0cb1d2ac93866fef0fee96147ae8`.
