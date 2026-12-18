@@ -320,8 +320,8 @@ func TestInputFileUsesDeclaredTypeFieldBoundaries(t *testing.T) {
 	})
 	t.Run("quoted field with doubled quotes is fully consumed", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
-		fs.files["input-quoted-escaped.txt"] = &memoryVBAStream{data: []byte("\"ignore \"\"quoted\"\" text\",7\\r\\n")}
-		executeFileSource(t, ctx, "Dim first As Integer\\nDim second As Integer\\nOpen \\"input-quoted-escaped.txt\\" For Input As #1\\nInput #1, first, second\\nClose #1")
+		fs.files["input-quoted-escaped.txt"] = &memoryVBAStream{data: []byte("\"ignore \"\"quoted\"\" text\",7\r\n")}
+		executeFileSource(t, ctx, "Dim first As Integer\nDim second As Integer\nOpen \"input-quoted-escaped.txt\" For Input As #1\nInput #1, first, second\nClose #1")
 		first, err := ctx.Variables.Get("first")
 		if err != nil {
 			t.Fatal(err)
