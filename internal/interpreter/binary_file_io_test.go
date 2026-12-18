@@ -581,6 +581,50 @@ func TestGetRejectsInvalidProviderReadCounts(t *testing.T) {
 	})
 }
 
+type failingAbsoluteSeekVBAStream struct {
+	VBAFileStream
+	err error
+}
+
+func (s failingAbsoluteSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart {
+		return 0, s.err
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestRandomSeekFileRecordFailurePreservesCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-provider-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+	if err := ctx.OpenFileNumber(87, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(87, 4); err != nil {
+		t.Fatal(err)
+	}
+	stream := fs.files[path]
+	if _, err := stream.Seek(2, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[87]
+	file.stream = failingAbsoluteSeekVBAStream{VBAFileStream: file.stream, err: errInjectedSeekFailure}
+
+	if _, err := ctx.SeekFileRecord(87, 2); !errors.Is(err, errInjectedSeekFailure) {
+		t.Fatalf("SeekFileRecord error = %v; want injected provider error", err)
+	}
+	position, err := stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != 2 {
+		t.Fatalf("cursor after failed SeekFileRecord = %d, %v; want unchanged position 2", position, err)
+	}
+	if got, err := ctx.Loc(87); err != nil || got != 0 {
+		t.Fatalf("Loc after failed SeekFileRecord = %d, %v; want 0", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(87, nil); err != nil || got != 1 {
+		t.Fatalf("implicit Seek after failed SeekFileRecord = %d, %v; want 1", got, err)
+	}
+}
+
 type mismatchedSeekVBAStream struct {
 	VBAFileStream
 }
