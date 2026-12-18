@@ -1300,3 +1300,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused Random Get/Put tests and the full Go suite on a functioning runner; no pass is claimed.
 - LP-03/LP-05: closes this explicit-to-implicit statement-level pointer case only. Full Random protocol coverage, record padding, remaining coercion/type combinations, and reference-runtime validation remain open.
+
+
+## Validation log — explicit Random Put record progression
+
+- Test commit: `5105a07443f1349eb6d7b3e50cc08376d4e3e2fc`.
+- Push Actions run #24756 (`50288428195`) completed with both Go 1.23 Linux test and Windows native Automation jobs failed; both jobs returned `steps: null` and no log URLs. This is runner/job-startup evidence only, not a source-level test result.
+- The new regression remains execution-unverified. CI remains non-blocking; continue with the next protocol gap and retry validation when a runner exposes executable steps.
