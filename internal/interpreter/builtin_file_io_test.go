@@ -1827,3 +1827,54 @@ func TestSeekFileNumberRejectsMismatchedAbsoluteSeek(t *testing.T) {
 	}
 }
 
+type negativeCurrentPositionVBAStream struct {
+	VBAFileStream
+}
+
+func (s negativeCurrentPositionVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekCurrent {
+		return -1, nil
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestFilePositionQueriesRejectNegativeProviderPositions(t *testing.T) {
+	for _, operation := range []string{"EOF", "Loc", "Seek"} {
+		t.Run(operation, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := ctx.OpenFileNumber(74, "negative-current-position.bin", VBAFileBinary, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[74]
+			file.stream = negativeCurrentPositionVBAStream{VBAFileStream: file.stream}
+			switch operation {
+			case "EOF":
+				if got, err := ctx.EOF(74); err == nil || got || !strings.Contains(err.Error(), "invalid current seek position -1") {
+					t.Fatalf("EOF = %v, %v; want negative-position error", got, err)
+				}
+			case "Loc":
+				if got, err := ctx.Loc(74); err == nil || got != 0 || !strings.Contains(err.Error(), "invalid current seek position -1") {
+					t.Fatalf("Loc = %d, %v; want negative-position error", got, err)
+				}
+			case "Seek":
+				if got, err := ctx.SeekFileNumber(74, nil); err == nil || got != 0 || !strings.Contains(err.Error(), "invalid current seek position -1") {
+					t.Fatalf("Seek = %d, %v; want negative-position error", got, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLineInputRejectsNegativePositionAfterCarriageReturn(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["negative-cr-position.txt"] = &memoryVBAStream{data: []byte("\rnext")}
+	if err := ctx.OpenFileNumber(75, "negative-cr-position.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[75]
+	file.stream = negativeCurrentPositionVBAStream{VBAFileStream: file.stream}
+	if got, err := ctx.ReadLineFileNumber(75); got != "" || err == nil || !strings.Contains(err.Error(), "invalid current seek position -1") {
+		t.Fatalf("ReadLineFileNumber = %q, %v; want negative-position error", got, err)
+	}
+}
+
