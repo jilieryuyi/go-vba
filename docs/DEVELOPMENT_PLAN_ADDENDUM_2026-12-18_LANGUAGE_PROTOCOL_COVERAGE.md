@@ -1563,3 +1563,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `763d5543419cb12ed08084ae7cf1cb9d96f6309f`; plan commit: `07392aad590c922ecc7d359caea5086256b7ac4f`.
 - Push Actions run #24825 (`50293173853`): Go workflow was queued at inspection. No test execution output is available yet; the test is committed but not verified as passing.
 - Continue development regardless of CI state; rerun the focused UDT layout test and full Go suite when an executable runner is available.
+
+
+## 2026-12-18 implementation increment — malformed UDT numeric scalar matrix
+
+- [x] Extend the existing UDT layout test module with truncated Byte, Integer, Single, Double, Currency, Date, LongLong, and Decimal payload cases.
+- [x] Add malformed Decimal reserved-byte, scale, and sign cases; exercise both Random and Binary decoders after a valid prefix member.
+- [x] Assert every malformed payload is rejected atomically with zero reported bytes consumed.
+- [x] Keep all scalar UDT malformed-payload cases in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Execute focused UDT layout tests and the full Go suite when an Actions runner starts test steps; previous CI jobs have repeatedly failed/queued before exposing test output.
+- LP-03/LP-06: broadens malformed primitive UDT coverage. Enum value semantics, variable-width UDT members, multidimensional/nested composite edge cases, complete Random/Binary file-pointer behavior, normative MS-VBAL clause mapping, and 100% language-protocol coverage remain open.
+
+### Validation log — malformed UDT numeric scalar matrix
+
+- Test commit: `0bb27d59a257ab9756044ef19eff6f7cab76640d`.
+- Source review only; no local Go execution environment is connected to this GitHub write operation. CI status will be recorded separately and does not block the next protocol-coverage increment.
