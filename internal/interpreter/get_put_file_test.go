@@ -1716,3 +1716,36 @@ func TestInputFileTrailingCommaAtEOF(t *testing.T) {
 		t.Fatalf("read past trailing empty field error = %v, want EOF", err)
 	}
 }
+
+
+
+func TestInputFileQuotedFieldRequiresRecordDelimiter(t *testing.T) {
+	t.Run("rejects data after closing quote", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-quoted-junk.txt"] = &memoryVBAStream{data: []byte("\"value\"suffix,7")}
+		executeFileSource(t, ctx, "Open \"input-quoted-junk.txt\" For Input As #1")
+		if _, err := ctx.readInputFieldFileNumber(1, runtime.StringKind); err == nil {
+			t.Fatal("quoted field followed by unseparated data should fail")
+		}
+	})
+
+	t.Run("allows horizontal whitespace before delimiter", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-quoted-space.txt"] = &memoryVBAStream{data: []byte("\"value\"  ,7")}
+		executeFileSource(t, ctx, "Open \"input-quoted-space.txt\" For Input As #1")
+		first, err := ctx.readInputFieldFileNumber(1, runtime.StringKind)
+		if err != nil {
+			t.Fatalf("read quoted field: %v", err)
+		}
+		if got, _ := first.Text(); got != "value" {
+			t.Fatalf("quoted field = %q, want value", got)
+		}
+		next, err := ctx.readInputFieldFileNumber(1, runtime.LongKind)
+		if err != nil {
+			t.Fatalf("read following field: %v", err)
+		}
+		if got, _ := next.Int64(); got != 7 {
+			t.Fatalf("following field = %d, want 7", got)
+		}
+	})
+}
