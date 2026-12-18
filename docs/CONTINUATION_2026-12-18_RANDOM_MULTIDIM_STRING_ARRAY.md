@@ -84,3 +84,13 @@
 - [x] Added TestVBAUDTStreamRandomRoundTripFixedNestedUDTArrayMembers and TestVBAUDTStreamRandomRejectsInvalidFixedNestedUDTArrayMembers to vba_udt_layout_test.go.
 - [ ] Dynamic UDT arrays, Binary mode, extended-length strings, and full protocol conformance remain outstanding.
 - Commits: 95b3faa41fd563826a7610333adaad7393856615, 5f60437a820f12cc3d465c021e010d1195f3ddad, ccbbb6f3e214b1d990192defff621ee34f09c802.
+
+
+## 2026-12-18 — dynamic arrays of nested UDT values
+
+- [x] Added ElementNested support for DynamicArray UDT members.
+- [x] Dynamic arrays use the shared Random descriptor wire shape (rank, per-dimension count, lower bound); payload elements are encoded as sequential nested UDT records.
+- [x] Decoder handles variable-length child fields, multidimensional bounds, and exact consumed-byte accounting.
+- [x] Added TestVBAUDTStreamRandomRoundTripDynamicNestedUDTArrayMembers and TestVBAUDTStreamRandomRejectsInvalidDynamicNestedUDTArrayMembers in vba_udt_layout_test.go.
+- [ ] Not yet implemented: Binary mode, extended-length strings, and complete protocol conformance.
+- Commit: b4fe25b06c4f93fc898d84802568024215a271f9.
