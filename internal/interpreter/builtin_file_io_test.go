@@ -2080,7 +2080,7 @@ func TestLineInputRejectsInvalidCRLookaheadProviderCounts(t *testing.T) {
 		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
 			ctx, base := newFileIOContext()
 			path := "line-input-invalid-cr-lookahead.txt"
-			base.files[path] = &memoryVBAStream{data: []byte("\\rnext")}
+			base.files[path] = &memoryVBAStream{data: []byte("\rnext")}
 			if err := ctx.OpenFileNumber(81, path, VBAFileInput, VBAFileRead); err != nil {
 				t.Fatal(err)
 			}
@@ -2101,7 +2101,7 @@ func TestLineInputRejectsInvalidCRLookaheadProviderCounts(t *testing.T) {
 func TestLineInputRejectsPersistentNoProgressDuringCRLookahead(t *testing.T) {
 	ctx, base := newFileIOContext()
 	path := "line-input-cr-lookahead-no-progress.txt"
-	base.files[path] = &memoryVBAStream{data: []byte("\\rnext")}
+	base.files[path] = &memoryVBAStream{data: []byte("\rnext")}
 	if err := ctx.OpenFileNumber(82, path, VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
