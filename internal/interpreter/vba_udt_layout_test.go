@@ -2124,8 +2124,15 @@ func TestVBAUDTStreamDynamicNestedArrayPreservesVBAIntegerBoundaryBounds(t *test
 		t.Fatal(err)
 	}
 
-	for _, lower := range []int64{math.MinInt32, math.MaxInt32} {
-		t.Run(fmt.Sprintf("lower_%d", lower), func(t *testing.T) {
+	for _, boundary := range []struct {
+		name  string
+		lower int64
+	}{
+		{name: "minimum VBA Long", lower: math.MinInt32},
+		{name: "maximum VBA Long", lower: math.MaxInt32},
+	} {
+		lower := boundary.lower
+		t.Run(boundary.name, func(t *testing.T) {
 			bounds := []runtime.ArrayBound{{Lower: lower, Upper: lower}}
 			element := runtime.UserDefinedValue("BoundaryChild", map[string]runtime.Variant{
 				"Value": runtime.Long(42),
