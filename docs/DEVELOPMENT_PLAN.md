@@ -9273,3 +9273,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Runtime validation remains unverified; recent Actions jobs fail before runner allocation. No passing test result is claimed.
 - Protocol basis: MS-VBAL Put Statement specifies the Binary exceptions for top-level arrays and strings, while explicitly retaining the descriptor for a dynamic array inside a UDT. See <https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement> and <https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69>.
 - Test commit: `16d13b9b9be4f03ccb12a51965b7ff0fa616c4c4`.
+
+
+## 2026-12-18 implementation increment — dynamic String arrays in UDTs, Binary and Random
+
+- [x] Extend the existing dynamic String-array UDT boundary test to round-trip the maximum supported ordinary 16-bit length through Binary mode, verifying the following UDT field and exact stream consumption.
+- [x] Extend dynamic String-array parity/truncation coverage to both Random and Binary decoders, checking every truncated prefix is rejected without reporting partial consumption.
+- [x] Verify successful Random decoding, array bounds, element values, and trailing sentinel preservation alongside the existing Binary decode.
+- [x] Keep the cases consolidated in `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Runtime test execution remains unverified; CI runner failures do not block further protocol work.
+- Normative basis: Microsoft VBA Put/Get documentation states that Binary mode inherits Random rules for strings that are elements of UDTs; the no-length-prefix exception applies only to variable-length strings that are not UDT elements. The UDT string array's element-level 16-bit length prefixes therefore remain in Binary mode. See https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement.
+- Test commit: `dfca161bab641ed5ddf5c5ee8ef5919d16bc30ae`.
