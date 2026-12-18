@@ -23067,3 +23067,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Implementation commit: `9487420414f99a2ea29389a8de5c35421d308f4a`; test commit: `571b6a700254cb1715a230d917b2d16ab83d666b`.
 - Validation: not executed in this session; no test pass is claimed. Run focused UDT layout tests and the full Go 1.23 suite.
 - Scope: closes a fixed-array declaration-validation inconsistency; it is not a claim of complete UDT or language-protocol coverage.
+
+
+## 2026-12-18 — Bare Resume inside an active While/Wend body
+
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideWhile` to the existing `internal/interpreter/on_error_test.go`; no new test file was created.
+- The regression faults on division by zero after per-iteration side effects, repairs the divisor in the handler, and uses bare `Resume`.
+- Assertions require retry of the exact failing statement, no replay of earlier body work, one tail execution per iteration, correct `Err.Number`, and complete recovery/loop/execution-frame cleanup.
+- This closes a targeted test-matrix gap: While/Wend had Resume Next and condition-phase coverage, but lacked a direct bare-Resume body-retry case.
+- Validation: committed but not executed locally. GitHub Actions for the preceding head failed before runner assignment (`runner_id: 0`, `steps: []`); no compile/test pass is claimed.
+- Scope: one focused MS-VBAL error-handling regression; overall language-protocol coverage remains incomplete.
