@@ -4445,3 +4445,32 @@ func TestRandomGetPutOmittedRecordUsesAndAdvancesCurrentRecord(t *testing.T) {
 		t.Fatalf("stream position after implicit Gets = %d, %v; want 12", position, err)
 	}
 }
+
+
+func TestRandomGetExplicitRecordSetsNextImplicitRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["explicit-then-implicit.dat"] = &memoryVBAStream{}
+	if err := ctx.Variables.Declare("value", runtime.Long(11), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"explicit-then-implicit.dat\" For Random As #133 Len = 4\nPut #133, 1, value\nvalue = 22\nPut #133, 2, value\nvalue = 33\nPut #133, 3, value")
+	executeFileSource(t, ctx, "value = 0\nGet #133, 2, value")
+	got, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 22 {
+		t.Fatalf("explicit Get record 2 = %v, want 22", number)
+	}
+	executeFileSource(t, ctx, "Get #133,, value")
+	got, err = ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 33 {
+		t.Fatalf("implicit Get after explicit record 2 = %v, want record 3 value 33", number)
+	}
+	if position, err := ctx.openFiles[133].stream.Seek(0, io.SeekCurrent); err != nil || position != 12 {
+		t.Fatalf("stream position after explicit+implicit Gets = %d, %v; want 12", position, err)
+	}
+}
