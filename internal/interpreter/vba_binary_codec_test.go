@@ -2462,6 +2462,85 @@ func TestVBAFileDynamicArrayVariantStringCodecBoundaries(t *testing.T) {
 }
 
 
+func TestVBAFileDynamicArrayFixedStringDecoderBoundaries(t *testing.T) {
+	const width = 3
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []string{"A", "abcd", ""}
+	for i, value := range values {
+		if err := array.SetArrayAt([]int64{int64(i - 2)}, runtime.String(value)); err != nil {
+			t.Fatalf("set element %d: %v", i, err)
+		}
+	}
+	codec := testSingleByteTextCodec{}
+	encoded, err := encodeVBAFileDynamicArrayWithCodec(array, runtime.StringKind, width, codec)
+	if err != nil {
+		t.Fatalf("encode fixed String dynamic array: %v", err)
+	}
+	descriptor := []byte{1, 0, 3, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff}
+	if !bytes.Equal(encoded[:len(descriptor)], descriptor) {
+		t.Fatalf("descriptor = %x, want %x", encoded[:len(descriptor)], descriptor)
+	}
+	wantPayload := []byte{'A', ' ', ' ', 'a', 'b', 'c', ' ', ' ', ' '}
+	if !bytes.Equal(encoded[len(descriptor):], wantPayload) {
+		t.Fatalf("fixed String payload = %x, want %x", encoded[len(descriptor):], wantPayload)
+	}
+	for cut := len(descriptor); cut < len(encoded); cut++ {
+		_, consumed, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(runtime.String(""), encoded[:cut], width, codec)
+		if err == nil {
+			t.Errorf("fixed String array prefix %d/%d accepted, consumed %d", cut, len(encoded), consumed)
+		}
+		if consumed != 0 {
+			t.Errorf("fixed String array prefix %d/%d consumed %d on failure, want 0", cut, len(encoded), consumed)
+		}
+	}
+
+	data := append(append([]byte(nil), encoded...), 0xca, 0xfe)
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(runtime.String(""), data, width, codec)
+	if err != nil {
+		t.Fatalf("decode fixed String dynamic array: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+	}
+	if !bytes.Equal(data[consumed:], []byte{0xca, 0xfe}) {
+		t.Fatalf("sibling bytes = %x, want cafe", data[consumed:])
+	}
+	wantValues := []string{"A  ", "abc", "   "}
+	for i, want := range wantValues {
+		got, err := decoded.ArrayAt([]int64{int64(i - 2)})
+		if err != nil {
+			t.Fatalf("read fixed String element %d: %v", i, err)
+		}
+		if value, _ := got.Text(); value != want {
+			t.Errorf("fixed String element %d = %q, want %q", i, value, want)
+		}
+	}
+}
+
+func TestVBAFileDynamicArrayFixedStringWidthValidation(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, runtime.String("A")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := encodeVBAFileDynamicArray(array, runtime.StringKind, maxVBAUDTFixedStringLength+1); err == nil {
+		t.Fatal("expected oversized fixed String width to be rejected by encoder")
+	}
+	if _, _, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(runtime.String(""), []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}, maxVBAUDTFixedStringLength+1); err == nil {
+		t.Fatal("expected oversized fixed String width to be rejected by decoder")
+	}
+	if _, _, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(runtime.Long(0), []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}, 1); err == nil {
+		t.Fatal("expected fixed String width on non-String elements to be rejected")
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
