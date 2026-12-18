@@ -2059,3 +2059,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Audit MsgBox constant registration and value tables for vbDefaultButton4 = 768.
 - [ ] Build a revision-3.0 clause-to-code-to-test matrix; distinguish unchanged clauses from clauses only verified against historical revisions.
 - Normative sources: Microsoft Learn [MS-VBAL published versions](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74) and [revision 3.0 Change Tracking](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ce7ca04a-f873-423c-9dc7-1b7dda2983ea).
+
+
+## 2026-12-18 — MS-VBAL 3.0 Print §5.4.5.8 conformance increment
+
+- [x] Verified current revision 3.0 Print semantics against the published Microsoft Learn clause: Spc applies the Width modulo rule before line-boundary handling; Tab starts a new line when the normalized target is less than or equal to the current line position; comma/zone advancement and trailing-item termination are separately specified.
+- [x] Correct `WritePrintSpacesFileNumber` to apply Spc modulo before deciding whether spaces cross the remaining line width, then emit only the remainder after the required line terminator.
+- [x] Correct `PositionPrintFileNumber` so Tab to the current insertion column starts a new line, matching the `<=` rule.
+- [x] Update the existing Width/Spc/Tab regression expectation and add same-column Tab and Spc modulo regression cases in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Audit Print expression stringification (Boolean/Null/Error/numeric/Date), comma vs semicolon output-list delimiters, trailing delimiter behavior, empty output-list behavior, and exact line-position state against §5.4.5.8.
+- [ ] Run focused and full Go tests; Actions has historically failed without useful runner step evidence, so no test pass is claimed until output is available.
+- Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6f427c3d-2471-4cd8-8cae-2e2951918b51.
+- Implementation commit: `1a9a11472297d5a9e06b66ed19e3cb700806830d`.
+- Regression commit: `596d27e4c0e18ef2c0807bb53df1692fd5f643fa`.
