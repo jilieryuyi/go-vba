@@ -242,7 +242,6 @@ func TestVBAFileVariantRejectsByteAndUnsupportedValueKinds(t *testing.T) {
 	}
 }
 
-
 func TestVBAFileVariantDescriptorBytesMatchMSVBAL(t *testing.T) {
 	tests := []struct {
 		kind runtime.Kind
@@ -260,7 +259,6 @@ func TestVBAFileVariantDescriptorBytesMatchMSVBAL(t *testing.T) {
 		}
 	}
 }
-
 
 // TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength exercises
 // consecutive Variant records. Get must consume exactly the current value so
@@ -306,5 +304,41 @@ func TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength(t *testing.T
 				t.Fatalf("second record consumed %d bytes, want %d", nextConsumed, len(second))
 			}
 		})
+	}
+}
+
+func TestVBAFileVariantDescriptorDomainIsExact(t *testing.T) {
+	if len(vbaVariantTypeDescriptors) != 13 {
+		t.Fatalf("descriptor table has %d entries, want 13", len(vbaVariantTypeDescriptors))
+	}
+	if len(vbaVariantDescriptorKinds) != len(vbaVariantTypeDescriptors) {
+		t.Fatalf("reverse descriptor table has %d entries, want %d", len(vbaVariantDescriptorKinds), len(vbaVariantTypeDescriptors))
+	}
+
+	seen := make(map[uint16]runtime.Kind, len(vbaVariantTypeDescriptors))
+	for kind, descriptor := range vbaVariantTypeDescriptors {
+		if descriptor&0xff00 != 0 {
+			t.Errorf("%s descriptor 0x%04x has nonzero reserved high byte", kind, descriptor)
+		}
+		if previous, exists := seen[descriptor]; exists {
+			t.Errorf("descriptor 0x%04x is shared by %s and %s", descriptor, previous, kind)
+		}
+		seen[descriptor] = kind
+		if reverse, ok := vbaVariantDescriptorKinds[descriptor]; !ok || reverse != kind {
+			t.Errorf("reverse mapping for %s descriptor 0x%04x = %s, present=%v", kind, descriptor, reverse, ok)
+		}
+	}
+
+	// The descriptor is an unsigned 16-bit field. Exhausting its entire
+	// domain ensures the decoder accepts exactly the normative table and
+	// does not accidentally recognize reserved or implementation-specific
+	// values through a permissive bit mask.
+	for raw := uint32(0); raw <= 0xffff; raw++ {
+		descriptor := uint16(raw)
+		_, got := vbaVariantDescriptorKinds[descriptor]
+		_, want := seen[descriptor]
+		if got != want {
+			t.Errorf("descriptor 0x%04x recognized=%v, want %v", descriptor, got, want)
+		}
 	}
 }
