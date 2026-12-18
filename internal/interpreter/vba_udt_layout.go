@@ -809,6 +809,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 
 func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStreamLayout]bool) (VBAUDTStreamLayout, error) {
 	if layout == nil || strings.TrimSpace(layout.Name) == "" || len(layout.Fields) == 0 { return VBAUDTStreamLayout{}, fmt.Errorf("invalid nested stream layout") }
+	name := strings.TrimSpace(layout.Name)
 	if visiting[layout] { return VBAUDTStreamLayout{}, fmt.Errorf("recursive UDT stream layout") }
 	visiting[layout] = true
 	defer delete(visiting, layout)
@@ -847,14 +848,14 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 		if validationField.ElementNested != nil {
 			validationField.ElementNested = &validationLayout
 		}
-		if _, err := NewVBAUDTStreamLayout(layout.Name, []VBAUDTStreamField{validationField}); err != nil {
+		if _, err := NewVBAUDTStreamLayout(name, []VBAUDTStreamField{validationField}); err != nil {
 			return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT %s.%s: %w", layout.Name, field.Name, err)
 		}
 		if len(fields[i].ArrayBounds) != 0 {
 			fields[i].ArrayBounds = append([]runtime.ArrayBound(nil), fields[i].ArrayBounds...)
 		}
 	}
-	return VBAUDTStreamLayout{Name: layout.Name, TypeIdentity: layout.TypeIdentity, Fields: fields}, nil
+	return VBAUDTStreamLayout{Name: name, TypeIdentity: layout.TypeIdentity, Fields: fields}, nil
 }
 
 // EncodeRandom serializes the UDT members in declaration order. Variable
