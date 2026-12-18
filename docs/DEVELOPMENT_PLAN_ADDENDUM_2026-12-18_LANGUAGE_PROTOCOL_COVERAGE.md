@@ -2332,3 +2332,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Verify Loc after Binary Put reports the last byte written.
 - [x] Keep both cases inside the existing `internal/interpreter/builtin_file_io_test.go` module test file.
 - [ ] Run these regressions and the full Go suite on a functioning CI runner.
+
+
+### Loc follow-up — last I/O position versus Seek cursor
+- [x] Re-check the published Loc contract: Random reports the last record read/written; Binary reports the last byte read/written. Seek reports/changes the next I/O pointer and must not itself advance Loc.
+- [x] Replace Random/Binary Loc's derived stream-cursor value with per-open-file last-I/O state.
+- [x] Update successful Random Get/Put to record the last completed record; incomplete Random Get/Put preserves the last completed record.
+- [x] Update Binary Get/Put to record the last byte actually consumed/accepted, including partial I/O before an error.
+- [x] Keep sequential Loc derived from current byte position / 128, as the reference explicitly treats it as informational.
+- [x] Add regressions for Seek not changing Loc, partial Binary Get, and partial Random Get preserving the prior completed record.
+- [ ] Confirm partial Random Get behavior on an actual VBA runtime; the published table defines the last record read/written but does not explicitly describe an incomplete record.
+- [ ] Run focused and full Go test suites on a functioning runner.
+- Normative references: Microsoft VBA Loc function https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/loc-function; MS-VBAL v20140424 §6.1.2.5.1.8 Loc (indexed copy of Microsoft specification): https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=199.
+- Note: the previous Loc tests treated Seek cursor as Loc in Random/Binary modes; this follow-up corrects those assertions and the implementation.
