@@ -238,3 +238,28 @@ Put #1, 1, value`
 		t.Fatalf("Err.Number = %d, %v; want 59 (Bad record length)", got, err)
 	}
 }
+
+
+func TestRandomPutOversizedDynamicArrayReachesVBAErrNumber(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	source := `Dim matrix() As Integer
+ReDim matrix(1 To 2, -1 To 0)
+matrix(1, -1) = 11
+matrix(1, 0) = 12
+matrix(2, -1) = 21
+matrix(2, 0) = 22
+Open "oversized-dynamic-array.dat" For Random Access Write As #1 Len = 25
+On Error Resume Next
+Put #1, 1, matrix`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute oversized Random dynamic-array Put: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 59 {
+		t.Fatalf("Err.Number = %d, %v; want 59 (Bad record length)", got, err)
+	}
+}
