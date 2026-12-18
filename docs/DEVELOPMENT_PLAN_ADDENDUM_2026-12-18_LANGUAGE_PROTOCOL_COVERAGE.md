@@ -2118,3 +2118,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f8acd631-55c1-4199-bc1e-022aaab6d9c8.
 - Implementation commit: `4e9f1f5eabb3e96dc30bf3837c1bb2725053cd45`.
 - Test commit: `0b9f836e218e28855fc9ba1993a94449ee60e4b2`.
+
+
+## 2026-12-18 — MS-VBAL 3.0 numeric Let-coercion entry point
+
+- [x] Add a distinct `runtime.LetCoerceNumeric` API for the §5.5.1.2.1 assignment conversion matrix; keep it separate from explicit conversion functions (`Convert`/`CInt`/`CLng`) so expression-level conversion semantics are not conflated.
+- [x] Restrict source and destination to supported VBA numeric value/declared types.
+- [x] Reject NaN and positive/negative infinity with Overflow for floating-point source values, including same-kind assignment.
+- [x] Reuse exact rational conversion and ties-to-even rounding for integral destinations and Currency; cover integral, floating and fixed-point cases in the existing `internal/runtime/coercion_test.go`.
+- [ ] Critical integration remains: route typed `Let` assignment (locals, module/global variables, fields, properties, array elements, ByRef write-back) through the correct declared-destination coercion without changing explicit conversion functions.
+- [ ] Expand boundary tests for Single magnitude/underflow, Currency range, Decimal destination precision, and every integral destination bound.
+- [ ] Execute focused and full Go tests on an actual runner; no test pass is claimed.
+- Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
+- Implementation commit: `3a4749eb4fc14b32519c4966794b7c1a8dc095a6`.
+- Test commit: `c0febd82dbc5930efd38a0a15bc87655d601de6a`.
+- Deterministic exact-tie test refinement: `8db5e29a1e59cb88fe1bf1df39e0e0aeea08d437`.
