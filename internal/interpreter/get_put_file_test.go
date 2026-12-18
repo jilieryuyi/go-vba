@@ -5361,6 +5361,44 @@ func TestFileRecordNumberUsesLongLetCoercion(t *testing.T) {
 	})
 }
 
+// TestSeekPositionUsesLongLetCoercion verifies Seek # applies the same
+// Variant-to-Long conversion as Get and Put in both Random and Binary modes.
+func TestSeekPositionUsesLongLetCoercion(t *testing.T) {
+	t.Run("Random Seek rounds midpoint to even Long record", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-seek-record-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{
+			11, 0, 0, 0,
+			22, 0, 0, 0,
+			33, 0, 0, 0,
+		}}
+		if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Random As #140 Len = 4\nSeek #140, 2.5\nGet #140,, value")
+		got, err := ctx.Variables.Get("value")
+		if err != nil { t.Fatal(err) }
+		if number, _ := got.Int64(); number != 22 {
+			t.Fatalf("Get after Seek #140, 2.5 = %v, want record 2 value 22", got)
+		}
+	})
+
+	t.Run("Binary Seek rounds midpoint to even Long byte position", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-seek-position-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{11, 22, 33, 44, 55}}
+		if err := ctx.Variables.Declare("value", runtime.Byte(0), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Binary As #141\nSeek #141, 2.5\nGet #141,, value")
+		got, err := ctx.Variables.Get("value")
+		if err != nil { t.Fatal(err) }
+		if number, _ := got.Int64(); number != 22 {
+			t.Fatalf("Get after Seek #141, 2.5 = %v, want byte 22 at position 2", got)
+		}
+	})
+}
+
 func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["explicit-put-then-implicit.dat"] = &memoryVBAStream{}
