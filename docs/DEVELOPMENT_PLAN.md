@@ -8965,3 +8965,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Implement a declaration-order streaming UDT codec for variable-width members without weakening the existing fixed-offset layout API. It must account for fixed strings, Variant members, nested UDTs, fixed arrays, and dynamic arrays, and report exact bytes consumed.
 - [ ] Add protocol tests in the existing UDT test file; verify record-length overflow/underflow and malformed dynamic-array descriptors.
 - [ ] Execute focused/full tests on a functioning runner. No CI pass is claimed.
+
+
+## 2026-12-18 — dynamic-array descriptor boundary coverage
+
+- [x] Added malformed descriptor tests: missing/zero rank, rank above 60, truncated dimension metadata, zero element count, and upper-bound overflow beyond VBA Long.
+- [x] Added a positive boundary test for the protocol maximum of 60 dimensions, including non-zero/negative lower bounds and exact consumed-byte accounting.
+- [ ] Next: implement a separate declaration-order UDT stream codec. Preserve the fixed-offset API; support dynamic-array members with descriptors, variable-length strings/Variant members, nested UDTs, and exact consumed lengths.
+- [ ] Run focused/full Go tests and Windows Office differential tests on a runner. No CI pass is claimed.
