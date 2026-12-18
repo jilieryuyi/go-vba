@@ -131,7 +131,7 @@ func TestVBAFileDateDecoderRejectsInvalidOADateSerials(t *testing.T) {
 		{"NaN", math.NaN()},
 		{"positive infinity", math.Inf(1)},
 		{"negative infinity", math.Inf(-1)},
-		{"below supported range", -657435.0},
+		{"below supported range", -657436.0},
 		{"above supported range", 2958467.0},
 	}
 	for _, test := range tests {
