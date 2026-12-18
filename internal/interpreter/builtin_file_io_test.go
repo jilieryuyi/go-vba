@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
@@ -2614,4 +2615,43 @@ func TestVBAPrintSpcModuloAndTabAtCurrentColumn(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+
+func TestFormatPrintFileValueMSVBAL30TypeMatrix(t *testing.T) {
+	date := runtime.Date(time.Date(2026, time.December, 18, 0, 0, 0, 0, time.UTC))
+	dateText, err := runtime.CStr(date)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDate, err := dateText.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		in   runtime.Variant
+		want string
+		emit bool
+	}{
+		{name: "Boolean true", in: runtime.Boolean(true), want: "True", emit: true},
+		{name: "Boolean false", in: runtime.Boolean(false), want: "False", emit: true},
+		{name: "Empty", in: runtime.Empty(), want: "", emit: false},
+		{name: "Null", in: runtime.Null(), want: "Null", emit: true},
+		{name: "Error", in: runtime.ErrorValue(5), want: "Error 5", emit: true},
+		{name: "numeric Double", in: runtime.Double(12.5), want: " 12.5 ", emit: true},
+		{name: "String", in: runtime.String("value"), want: "value", emit: true},
+		{name: "Date", in: date, want: wantDate, emit: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, emit, err := formatPrintFileValue(tt.in)
+			if err != nil {
+				t.Fatalf("formatPrintFileValue() error = %v", err)
+			}
+			if got != tt.want || emit != tt.emit {
+				t.Fatalf("formatPrintFileValue() = (%q, %t), want (%q, %t)", got, emit, tt.want, tt.emit)
+			}
+		})
+	}
 }
