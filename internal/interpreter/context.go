@@ -5305,6 +5305,44 @@ func (c *EvaluationContext) executePrintControl(number int, expression ast.Expre
 	return true, c.WritePrintSpacesFileNumber(number, count)
 }
 
+// formatPrintFileValue applies the type-specific serialization rules of
+// MS-VBAL Print #. Empty contributes no characters; Null and Error have
+// explicit textual representations; numeric values are surrounded by spaces
+// so sequential output remains distinguishable from adjacent values.
+func formatPrintFileValue(value runtime.Variant) (string, bool, error) {
+	switch value.Kind() {
+	case runtime.EmptyKind:
+		return "", false, nil
+	case runtime.NullKind:
+		return "Null", true, nil
+	case runtime.ErrorKind:
+		code, err := value.ErrorCode()
+		if err != nil {
+			return "", false, err
+		}
+		return fmt.Sprintf("Error %d", code), true, nil
+	case runtime.ByteKind, runtime.IntegerKind, runtime.LongKind,
+		runtime.LongLongKind, runtime.LongPtrKind, runtime.SingleKind,
+		runtime.DoubleKind, runtime.CurrencyKind, runtime.DecimalKind:
+		converted, err := runtime.CStr(value)
+		if err != nil {
+			return "", false, err
+		}
+		text, err := converted.Text()
+		if err != nil {
+			return "", false, err
+		}
+		return " " + text + " ", true, nil
+	default:
+		converted, err := runtime.CStr(value)
+		if err != nil {
+			return "", false, err
+		}
+		text, err := converted.Text()
+		return text, true, err
+	}
+}
+
 func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) error {
 	if statement == nil || statement.FileNumber == nil {
 		return ErrUnsupportedStatement
@@ -5325,16 +5363,14 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 			if err != nil {
 				return err
 			}
-			textValue, err := runtime.CStr(value)
+			text, emit, err := formatPrintFileValue(value)
 			if err != nil {
 				return err
 			}
-			text, err := textValue.Text()
-			if err != nil {
-				return err
-			}
-			if err := c.WriteLineFileNumber(number, text, false); err != nil {
-				return err
+			if emit {
+				if err := c.WriteLineFileNumber(number, text, false); err != nil {
+					return err
+				}
 			}
 		}
 		switch item.Separator {
