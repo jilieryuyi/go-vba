@@ -337,3 +337,53 @@ func TestLikeCharacterClassRangesAndNegation(t *testing.T) {
 		}
 	}
 }
+
+
+func TestCompareValuesStandardErrorsByNumericCode(t *testing.T) {
+	tests := []struct {
+		name string
+		left, right int32
+		op ComparisonOperator
+		want bool
+	}{
+		{"equal", 5, 5, CompareEqual, true},
+		{"not equal", 5, 6, CompareNotEqual, true},
+		{"less", 5, 6, CompareLess, true},
+		{"less equal", 5, 5, CompareLessEqual, true},
+		{"greater", 6, 5, CompareGreater, true},
+		{"greater equal", 6, 6, CompareGreaterEqual, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CompareValues(ErrorValue(tc.left), ErrorValue(tc.right), tc.op, CompareBinary)
+			if err != nil {
+				t.Fatalf("CompareValues() error = %v", err)
+			}
+			value, err := got.Bool()
+			if err != nil || value != tc.want {
+				t.Fatalf("comparison = %v, %v; want %v", value, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestCompareValuesErrorAgainstNonErrorIsTypeMismatch(t *testing.T) {
+	for _, pair := range [][2]Variant{
+		{ErrorValue(5), Long(5)},
+		{Long(5), ErrorValue(5)},
+		{ErrorValue(5), Null()},
+		{Null(), ErrorValue(5)},
+	} {
+		if _, err := CompareValues(pair[0], pair[1], CompareEqual, CompareBinary); !errors.Is(err, ErrTypeMismatch) {
+			t.Errorf("CompareValues(%v, %v) error = %v, want ErrTypeMismatch", pair[0].Kind(), pair[1].Kind(), err)
+		}
+	}
+}
+
+func TestCompareValuesImplementationDefinedErrorCodeIsNotOrdered(t *testing.T) {
+	for _, code := range []int32{-1, 65536} {
+		if _, err := CompareValues(ErrorValue(code), ErrorValue(5), CompareEqual, CompareBinary); !errors.Is(err, ErrTypeMismatch) {
+			t.Errorf("comparison with implementation-defined error code %d = %v, want deterministic unsupported result", code, err)
+		}
+	}
+}
