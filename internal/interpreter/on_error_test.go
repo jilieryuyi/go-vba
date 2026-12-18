@@ -7125,3 +7125,40 @@ func TestOnErrorResumeNextContinuesNestedGoSubs(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Err.Clear resets the public Err object, but it does not end the active
+// error-handler invocation or permit that same handler to re-enter.
+func TestErrClearDoesNotRearmActiveErrorHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("handlerRuns", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"missingBeforeHandler = 1\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"Err.Clear\n" +
+			"missingInsideHandler = 2\n" +
+			"Done:",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("second error in active handler = %v, want ErrUnknownIdentifier", err)
+	}
+	value, resolveErr := ctx.Resolve("handlerRuns")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("handlerRuns = %v, %v; want 1 (Err.Clear must not re-enter handler)", value, valueErr)
+	}
+	if !ctx.resumeState.handlerActive {
+		t.Fatal("handler should remain active after Err.Clear and an unhandled handler error")
+	}
+	if ctx.resumeState.errorLabel != "Handler" {
+		t.Fatalf("configured handler label = %q, want Handler", ctx.resumeState.errorLabel)
+	}
+}
