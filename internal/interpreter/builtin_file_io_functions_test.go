@@ -58,8 +58,8 @@ func TestFileIOBuiltins(t *testing.T) {
 	if _, err := ctx.ReadLineFileNumber(1); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := evalFileIOBuiltin(t, ctx, "Loc(1)").Int64(); err != nil || got != 7 {
-		t.Fatalf("Loc after line = %d, %v", got, err)
+	if got, err := evalFileIOBuiltin(t, ctx, "Loc(1)").Int64(); err != nil || got != 0 {
+		t.Fatalf("Loc after line = %d, %v; want sequential byte position / 128", got, err)
 	}
 	if err := ctx.CloseFileNumber(1); err != nil {
 		t.Fatal(err)
