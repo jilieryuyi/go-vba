@@ -1729,3 +1729,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: 160a9f8f7f7460999a742c213a00aa724228c287.
 - This increment adds negative-path tests only; it does not alter the String wire representation or claim successful test execution.
+
+- Test-vector precision correction: the maximum ordinary String descriptor is 65526 (0xFFF6); the truncation case now uses bytes F6 FF. Commit: 1d46b39f8da9a58869a594cd82c5d32c46c07e6a.
