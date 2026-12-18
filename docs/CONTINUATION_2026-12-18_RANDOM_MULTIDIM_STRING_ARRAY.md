@@ -412,3 +412,12 @@
 - [x] Added an end-to-end source test in the existing `internal/interpreter/get_put_file_test.go`, covering heterogeneous Long/String/Boolean elements, negative lower bound, exact wire bytes, Erase/Get reconstruction, and record length.
 - [ ] GitHub Actions validation pending; no test pass is claimed until a runner executes the job.
 - Protocol references: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69 and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+## 2026-12-18 — Binary Put for dynamic Variant arrays
+
+- [x] Added a Binary-mode top-level Variant-array encoder: no array rank/bounds descriptor is emitted, while each element retains its two-byte Variant subtype descriptor.
+- [x] Binary Variant String payloads follow MS-VBAL §5.4.5.11 and omit the two-byte string-length prefix.
+- [x] Added exact-byte source coverage in the existing `internal/interpreter/get_put_file_test.go`.
+- [ ] Binary Get for heterogeneous Variant arrays remains a follow-up: the current Get path sizes arrays from their destination elements and needs descriptor-driven streaming reads, particularly because Binary Variant Strings carry no length prefix.
+- [ ] GitHub Actions validation pending.
+- Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
