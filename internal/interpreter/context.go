@@ -5278,7 +5278,7 @@ fieldDone:
 			if len(fields) != 1 {
 				return runtime.Variant{}, fmt.Errorf("Input #: malformed String field %q", fieldText)
 			}
-			return runtime.StringValue(fields[0]), nil
+			return fields[0], nil
 		}
 		return runtime.String(fieldText), nil
 	}
