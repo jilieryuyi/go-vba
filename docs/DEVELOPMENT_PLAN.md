@@ -9194,3 +9194,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Test commit: `06f00c3552c32a34f796b3f3cfed885f30e4e1e1`; follow-up fixture correction: `387287a00decc4b2bb826906193af6ae7394e6ab`.
 - Corrected the upper-bound overflow fixture to use a dimension count of 2 with lower bound `INT32_MAX`; count 1 would end exactly at `INT32_MAX` and would not exercise overflow.
 - Workflow #24656 (run ID `50281808581`) for the initial matrix commit failed in both Go 1.23 jobs; GitHub exposed no steps/logs. The fixture correction commit has no associated workflow run in the returned push runs, so validation remains unverified.
+
+
+## 2026-12-18 implementation increment — public Random multidimensional UDT element-count overflow
+
+- [x] Add a public Random `Get` malformed descriptor case with two individually valid dimensions whose product exceeds the host slice capacity.
+- [x] Keep the declared destination array intact and verify original bounds, values, UDT identities, and record-boundary advancement on failure.
+- [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05/LP-06: adds public-path coverage for descriptor-derived element-count overflow. Binary dynamic UDT semantics and normative clause mapping remain open.
