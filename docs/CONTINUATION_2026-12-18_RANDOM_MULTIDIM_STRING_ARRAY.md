@@ -63,3 +63,14 @@
 - [ ] Not yet covered: fixed arrays in stream mode, nested UDT array elements, fixed-length String arrays, Binary UDT mode, and extended-length String descriptors.
 - [ ] Runner availability still prevents CI execution; no pass is claimed.
 - Commits: `00bf9b1d674aa488b6a99992974fbef264d5865e`, `02c422fa7ea78bb1ec50ba2c918eaeebe1da3763`, `38b49f9683f4c2097585bfe91d48c329ba85597c`, `87ed8d9d1c6d176c7144cd720fa5ba7bc6e8a8bb`.
+
+
+## 2026-12-18 — fixed-array UDT stream coverage
+
+- [x] UDT Random stream members can declare fixed arrays with explicit bounds.
+- [x] Fixed arrays use no dynamic-array descriptor and consume their statically derived width.
+- [x] Supports scalar elements and fixed-width ASCII String elements, retaining row-major element order and fixed String padding.
+- [x] Tests added to the existing UDT layout test file for bounds, element values, padding, following member, and malformed/truncated input.
+- [ ] Not yet supported: arrays of nested UDT stream layouts, dynamic arrays of UDT elements, Binary mode, extended-length strings.
+- [ ] No CI pass claimed: Actions jobs are failing before runner allocation (zero steps).
+- Commits: `73df0a8ef142fc5b609c0ace65212e8b2ca659d1`, `2b8024ccb0965eaf7d225baaa132998f89fba452`, `206fa418125c791581c4b6b00617c560317bc9a9`.
