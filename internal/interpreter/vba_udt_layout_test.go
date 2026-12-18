@@ -3266,7 +3266,8 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 			t.Errorf("DecodeBinary accepted truncated prefix %d/%d", end, len(binaryBytes))
 		}
 	}
-	decoded, consumed, err := layout.DecodeBinary(append(append([]byte(nil), binaryBytes...), 0xfa, 0xce))
+	withTrailing := append(append([]byte(nil), binaryBytes...), 0xfa, 0xce)
+	decoded, consumed, err := layout.DecodeBinary(withTrailing)
 	if err != nil {
 		t.Fatalf("DecodeBinary: %v", err)
 	}
@@ -3296,7 +3297,7 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 			t.Errorf("Values(%d) = %q, err=%v; want %q", i-2, got, err, want)
 		}
 	}
-	if !bytes.Equal(binaryBytes[consumed:], []byte{0xfa, 0xce}) {
-		t.Fatalf("following Binary record bytes = %x, want face", binaryBytes[consumed:])
+	if !bytes.Equal(withTrailing[consumed:], []byte{0xfa, 0xce}) {
+		t.Fatalf("following Binary record bytes = %x, want face", withTrailing[consumed:])
 	}
 }
