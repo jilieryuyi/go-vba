@@ -328,14 +328,26 @@ func TestVBAFileBooleanDecoderAcceptsOnlyProtocolValues(t *testing.T) {
 }
 
 func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
-	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 2}}
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 10}}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
 	if err != nil {
 		t.Fatal(err)
 	}
+	decimal := mustVBAFileTestDecimal(t, "-123.45")
 	values := []runtime.Variant{
-		runtime.Long(42), runtime.String("mixed"), runtime.Null(),
-		runtime.Empty(), runtime.ErrorValue(-2146828283),
+		runtime.Empty(),
+		runtime.Null(),
+		runtime.Integer(-1234),
+		runtime.Long(42),
+		runtime.Single(1.25),
+		runtime.Double(-9876.125),
+		runtime.Currency(-123456),
+		runtime.Date(time.Date(2024, 3, 14, 15, 9, 26, 0, time.UTC)),
+		runtime.String("mixed"),
+		runtime.ErrorValue(-2146828283),
+		runtime.Boolean(true),
+		decimal,
+		runtime.LongLong(-1 << 40),
 	}
 	for i, value := range values {
 		if err := array.SetElement(i, value); err != nil {
