@@ -163,3 +163,11 @@
 - A fault in a GoSub called from a For Each body resumes to a label after the loop and GoSub, verifying that neither the enumerator nor the GoSub return address is resumed.
 - Checks single-iteration behavior, single enumerator initialization, target execution, and cleanup of GoSub/loop/retry continuation and execution-frame state.
 - No runtime change and no additional test file.
+
+## Err.Clear LastDllError reset
+
+- Added `TestErrClearResetsLastDllError` to the existing `internal/interpreter/on_error_test.go`.
+- Verifies that the read-only `Err.LastDllError` property exposes a recorded native error code and that explicit `Err.Clear` resets it to zero.
+- Keeps the coverage in the existing error-handling module test file; no new test file or runtime change.
+- Protocol reference: MS-VBAL §6.1.3.2 (Err class); VBA Err.Clear clears all Err properties.
+- Validation is pending an Actions run that executes the Go test job.
