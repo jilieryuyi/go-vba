@@ -6733,7 +6733,7 @@ func TestOnErrorResumeLabelExitsForEachAndDiscardsEnumeratorContinuation(t *test
 		"On Error GoTo Handler\n" +
 			"For Each item In items\n" +
 			"counter = counter + 1\n" +
-			"10 / divisor\n" +
+			"quotient = 10 / divisor\n" +
 			"Next item\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
