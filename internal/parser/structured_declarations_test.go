@@ -2,6 +2,7 @@ package parser
 
 import (
 	"testing"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -66,6 +67,10 @@ func TestParseUserDefinedTypeDeclaration(t *testing.T) {
 	}
 	if decl.Fields[2].Name != "Scores" || !decl.Fields[2].IsArray || len(decl.Fields[2].Dimensions) != 1 || decl.Fields[2].Type.Name != "Double" {
 		t.Fatalf("unexpected array field: %#v", decl.Fields[2])
+	}
+	wantFieldEnd := strings.Index(src, "Scores(0 To 2) As Double") + len("Scores(0 To 2) As Double")
+	if got := decl.Fields[2].GetSpan().End.Offset; got != wantFieldEnd {
+		t.Errorf("array field span ends at byte %d, want %d (after its As Double type)", got, wantFieldEnd)
 	}
 	if decl.Fields[1].Type.FixedLength == nil {
 		t.Fatal("fixed String length expression was not retained")
