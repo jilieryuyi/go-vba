@@ -2094,3 +2094,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ce7ca04a-f873-423c-9dc7-1b7dda2983ea.
 - Implementation commit: `5eba41e9095aadfd82f0266f0f8c094113204ca8`.
 - Test commit: `1559819164778831cbb7690828cb0938f6177e49`.
+
+
+## 2026-12-18 — Complete vbDefaultButton4 runtime constant resolution
+
+- [x] Resolve `vbDefaultButton4` as `Long(768)` when no nearer variable shadows the built-in name.
+- [x] Add runtime regression coverage for the numeric value and case-insensitive user-variable shadowing in the existing `internal/interpreter/context_test.go`.
+- [x] Preserve the existing built-in constant lookup precedence: lexical/project variables win before built-in constants.
+- [ ] Still audit MsgBox's accepted default-button combinations and runtime argument validation against the full MS-VBAL 3.0 clause.
+- [ ] Execute focused and full Go tests on a real runner; no pass is claimed from GitHub file updates alone.
+- Implementation commit: `2a6ec96b4daf731d26950906c5d3c6151d901432`.
+- Test commit: `083f75550d7d75ecb5cc6a68ea1c4083928cea8f`.
