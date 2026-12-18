@@ -5234,7 +5234,7 @@ func variantLiteralExpression(value runtime.Variant, span source.Span) (ast.Expr
 			return nil, err
 		}
 		argument := &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: strconv.FormatInt(int64(code), 10), Span: span}}
-		callee := &ast.IdentifierExpression{Token: token.Token{Kind: token.Identifier, Lexeme: "CVErr", Span: span}}
+		callee := &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "CVErr"}
 		return &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}, Callee: callee, Arguments: []*ast.Argument{{NodeBase: ast.NodeBase{Span: span}, Value: argument}}}, nil
 	default:
 		return nil, fmt.Errorf("Input #: cannot assign Variant subtype %s", value.Kind())
