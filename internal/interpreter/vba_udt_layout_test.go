@@ -4762,3 +4762,69 @@ func mustVBAUDTStreamLayoutForTest(t *testing.T, name string, fields []VBAUDTStr
 	if err != nil { t.Fatalf("NewVBAUDTStreamLayout(%s): %v", name, err) }
 	return layout
 }
+
+
+func TestVBAUDTStreamVariantArraysRejectMalformedRecognizedPayloadsAtomically(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	malformed := []struct {
+		name string
+		wire []byte
+	}{
+		{name: "Integer truncated", wire: []byte{0x02, 0x00, 0x01}},
+		{name: "Long truncated", wire: []byte{0x03, 0x00, 1, 2, 3}},
+		{name: "Single truncated", wire: []byte{0x04, 0x00, 1, 2, 3}},
+		{name: "Double truncated", wire: []byte{0x05, 0x00, 1, 2, 3, 4, 5, 6, 7}},
+		{name: "Currency truncated", wire: []byte{0x06, 0x00, 1, 2, 3, 4, 5, 6, 7}},
+		{name: "Date invalid", wire: []byte{0x07, 0x00, 0, 0, 0, 0, 0, 0, 0xf8, 0x7f}},
+		{name: "Random String missing payload", wire: []byte{0x08, 0x00, 0x02, 0x00, 'a'}},
+		{name: "Error truncated", wire: []byte{0x10, 0x00, 0x01}},
+		{name: "Boolean noncanonical", wire: []byte{0x11, 0x00, 0x01, 0x00}},
+		{name: "Decimal invalid scale", wire: []byte{0x14, 0x00, 0x1d, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "LongLong truncated", wire: []byte{0x20, 0x00, 1, 2, 3, 4, 5, 6, 7}},
+	}
+	layouts := []struct {
+		name string
+		layout VBAUDTStreamLayout
+		prefix []byte
+	}{
+		{
+			name: "fixed",
+			layout: mustVBAUDTStreamLayoutForTest(t, "FixedVariantMalformedPayload", []VBAUDTStreamField{
+				{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
+				{Name: "Tail", Kind: runtime.LongKind},
+			}),
+		},
+		{
+			name: "dynamic",
+			layout: mustVBAUDTStreamLayoutForTest(t, "DynamicVariantMalformedPayload", []VBAUDTStreamField{
+				{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+				{Name: "Tail", Kind: runtime.LongKind},
+			}),
+			prefix: []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0},
+		},
+	}
+	for _, layoutCase := range layouts {
+		t.Run(layoutCase.name, func(t *testing.T) {
+			for _, test := range malformed {
+				t.Run(test.name, func(t *testing.T) {
+					payload := append(append([]byte(nil), layoutCase.prefix...), test.wire...)
+					payload = append(payload, 0x78, 0x56, 0x34, 0x12)
+					for _, mode := range []struct {
+						name string
+						decode func([]byte) (map[string]runtime.Variant, int, error)
+					}{
+						{name: "Random", decode: layoutCase.layout.DecodeRandom},
+						{name: "Binary", decode: layoutCase.layout.DecodeBinary},
+					} {
+						t.Run(mode.name, func(t *testing.T) {
+							values, consumed, err := mode.decode(payload)
+							if err == nil { t.Fatal("accepted malformed recognized Variant payload") }
+							if consumed != 0 { t.Fatalf("consumed %d bytes on failure, want 0", consumed) }
+							if values != nil { t.Fatalf("returned partial field map on failure: %#v", values) }
+						})
+					}
+				})
+			}
+		})
+	}
+}
