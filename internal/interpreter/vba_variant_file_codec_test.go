@@ -358,3 +358,27 @@ func TestVBAFileVariantDescriptorDomainIsExact(t *testing.T) {
 		}
 	}
 }
+
+
+// TestVBAFileVariantDecoderRecognizesOnlyDeclaredDescriptors exhausts the
+// complete 16-bit descriptor domain through the public decode path, rather
+// than validating only the lookup table. A sufficiently large zero payload
+// keeps every supported fixed-width subtype decodable.
+func TestVBAFileVariantDecoderRecognizesOnlyDeclaredDescriptors(t *testing.T) {
+	payload := make([]byte, 16)
+	for raw := uint32(0); raw <= 0xffff; raw++ {
+		descriptor := uint16(raw)
+		data := make([]byte, 2+len(payload))
+		binary.LittleEndian.PutUint16(data[:2], descriptor)
+		copy(data[2:], payload)
+
+		_, _, err := decodeVBAFileVariant(runtime.String(""), data, false)
+		_, supported := vbaVariantDescriptorKinds[descriptor]
+		if supported && err != nil {
+			t.Errorf("supported descriptor 0x%04x rejected: %v", descriptor, err)
+		}
+		if !supported && err == nil {
+			t.Errorf("unsupported descriptor 0x%04x accepted", descriptor)
+		}
+	}
+}
