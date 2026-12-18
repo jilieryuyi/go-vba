@@ -5358,10 +5358,13 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			break
 		}
 		parsed, parseErr := decodeWriteRecord(numeric.String())
-		if parseErr == nil && len(parsed) == 1 {
-			return parsed[0], nil
+		if parseErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Input #: invalid numeric field %q: %w", numeric.String(), parseErr)
 		}
-		return runtime.String(numeric.String()), nil
+		if len(parsed) != 1 {
+			return runtime.Variant{}, fmt.Errorf("Input #: malformed numeric field %q", numeric.String())
+		}
+		return parsed[0], nil
 	}
 	var raw strings.Builder
 	if first == ',' {
