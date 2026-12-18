@@ -2206,3 +2206,45 @@ func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.
 		})
 	}
 }
+
+
+// TestVBAFileBooleanScalarPayloadAcceptsOnlyCanonicalOLEValues exhausts the
+// complete 16-bit scalar Boolean payload domain. MS-VBAL's file representation
+// is OLE Automation Boolean: only 0x0000 (False) and 0xffff (True) are valid.
+func TestVBAFileBooleanScalarPayloadAcceptsOnlyCanonicalOLEValues(t *testing.T) {
+	for raw := uint32(0); raw <= 0xffff; raw++ {
+		data := []byte{byte(raw), byte(raw >> 8), 0xfa, 0xce}
+		value, consumed, err := decodeVBAFileValue(runtime.BooleanKind, data)
+		wantValid := raw == 0 || raw == 0xffff
+		if !wantValid {
+			if err == nil {
+				t.Errorf("Boolean payload 0x%04x accepted as %v", raw, value)
+			}
+			if consumed != 0 {
+				t.Errorf("invalid Boolean payload 0x%04x consumed %d bytes, want 0", raw, consumed)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("canonical Boolean payload 0x%04x rejected: %v", raw, err)
+			continue
+		}
+		if consumed != 2 {
+			t.Errorf("canonical Boolean payload 0x%04x consumed %d bytes, want 2", raw, consumed)
+		}
+		got, boolErr := value.Bool()
+		want := raw == 0xffff
+		if boolErr != nil || got != want {
+			t.Errorf("payload 0x%04x decoded as %v, err %v; want %v", raw, got, boolErr, want)
+			continue
+		}
+		encoded, encodeErr := encodeVBAFileValue(value)
+		wantBytes := []byte{byte(raw), byte(raw >> 8)}
+		if encodeErr != nil || !bytes.Equal(encoded, wantBytes) {
+			t.Errorf("payload 0x%04x re-encoded as %x, err %v; want %x", raw, encoded, encodeErr, wantBytes)
+		}
+		if !bytes.Equal(data[consumed:], []byte{0xfa, 0xce}) {
+			t.Errorf("payload 0x%04x consumed following bytes: %x", raw, data[consumed:])
+		}
+	}
+}
