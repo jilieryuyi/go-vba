@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // VBAFileMode describes the access semantics requested by an Open statement.
