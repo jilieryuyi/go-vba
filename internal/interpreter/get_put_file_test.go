@@ -3679,3 +3679,110 @@ func TestRandomGetNestedUDTDecodeFailurePreservesDestinationAndAdvancesRecord(t 
 		t.Fatalf("Random stream position after nested UDT decode failure = %d, want next record boundary 8", position)
 	}
 }
+
+
+func TestRandomGetDynamicUDTArrayDecodeFailurePreservesDestinationAndAdvancesRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	layout, err := NewVBAUDTLayout("DynamicTextPoint", []VBAUDTFieldLayout{
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ANSI"},
+		{Name: "Code", Kind: runtime.LongKind, Offset: 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	identity := "project:dynamic:DynamicTextPoint"
+	defaultPoint := runtime.UserDefinedValueWithIdentity("DynamicTextPoint", identity, map[string]runtime.Variant{
+		"Label": runtime.String("ok"), "Code": runtime.Long(0),
+	})
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, code := range map[int64]int32{-1: 11, 0: 22} {
+		value := runtime.UserDefinedValueWithIdentity("DynamicTextPoint", identity, map[string]runtime.Variant{
+			"Label": runtime.String("ok"), "Code": runtime.Long(code),
+		})
+		if err := points.SetArrayAt([]int64{index}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+
+	// One-dimensional descriptor: rank=1, count=2, lower=-1. The first
+	// element's fixed String starts with an invalid ASCII byte; the remaining
+	// bytes form a complete 22-byte record (10-byte descriptor + 12 payload).
+	fs.files["random-dynamic-udt-invalid-element.dat"] = &memoryVBAStream{data: []byte{
+		1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff,
+		0xff, 'x', 99, 0, 0, 0,
+		'a', 'b', 88, 0, 0, 0,
+	}}
+	executeFileSource(t, ctx, `Open "random-dynamic-udt-invalid-element.dat" For Random Access Read As #126 Len = 22`)
+
+	tokens, lexDiagnostics := lexer.New("Get #126, 1, points").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random dynamic UDT array Get error = nil, want invalid fixed-String byte error")
+	}
+
+	got, err := ctx.Variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := got.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("bounds after failed Get = %#v, want [-1 To 0]", bounds)
+	}
+	for index, wantCode := range map[int64]int64{-1: 11, 0: 22} {
+		item, getErr := got.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		label, fieldErr := item.Field("Label")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		if value, _ := label.Text(); value != "ok" {
+			t.Fatalf("points(%d).Label after failed Get = %q, want unchanged %q", index, value, "ok")
+		}
+		code, fieldErr := item.Field("Code")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		if value, _ := code.Int64(); value != wantCode {
+			t.Fatalf("points(%d).Code after failed Get = %d, want unchanged %d", index, value, wantCode)
+		}
+		actualIdentity, identityErr := item.UserDefinedTypeIdentity()
+		if identityErr != nil || actualIdentity != identity {
+			t.Fatalf("points(%d) identity after failed Get = %q, %v; want %q", index, actualIdentity, identityErr, identity)
+		}
+	}
+
+	position, err := ctx.openFiles[126].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 22 {
+		t.Fatalf("Random stream position after dynamic UDT array decode failure = %d, want next record boundary 22", position)
+	}
+}
