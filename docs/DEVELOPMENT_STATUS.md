@@ -1,3 +1,12 @@
+## 2026-12-18 — Do While postcondition Resume Next symmetry
+
+- Added `TestOnErrorResumeNextSkipsDoWhilePostConditionAndLeavesLoop` to the existing `internal/interpreter/on_error_test.go` module test file.
+- The regression checks that a fault in a post-test `Do While` condition followed by `Resume Next` skips the failed condition, leaves the loop without starting another body iteration, and cleans handler/continuation/execution-frame state.
+- Test commit: `2783f529b4b7150b88b6135118f517ae3da306e5`.
+- Validation: not executed here; no passing test result is claimed.
+
+---
+
 ## 2026-12-18 — Symmetric Do condition plain-Resume coverage
 
 - Extended the existing `internal/interpreter/on_error_test.go` with regressions for plain `Resume` after a pre-test `Do Until` condition fault and a post-test `Do While` condition fault.
