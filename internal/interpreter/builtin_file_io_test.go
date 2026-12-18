@@ -1798,3 +1798,19 @@ func TestFileNumberReadAndWriteRejectInvalidProviderCounts(t *testing.T) {
 	})
 }
 
+func TestLineInputRejectsInvalidProviderReadCounts(t *testing.T) {
+	for _, count := range []int{-1, 2} {
+		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := ctx.OpenFileNumber(68, "invalid-line-read-count.txt", VBAFileInput, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[68]
+			file.stream = invalidCountReadVBAStream{VBAFileStream: file.stream, count: count}
+			if got, err := ctx.ReadLineFileNumber(68); got != "" || err == nil || !strings.Contains(err.Error(), fmt.Sprintf("invalid byte count %d", count)) {
+				t.Fatalf("ReadLineFileNumber = %q, %v; want invalid provider count error", got, err)
+			}
+		})
+	}
+}
+
