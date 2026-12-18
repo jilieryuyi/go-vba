@@ -819,7 +819,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				if field.ElementKind != runtime.EmptyKind && field.ElementKind != runtime.StringKind { if _, err := vbaFileValueSize(field.ElementKind); err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) } }
 			}
 		} else if field.FixedArray {
-			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.FixedStringSize != 0 || field.Encoding != "" || field.EnumName != "" || field.EnumID != "" {
+			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.FixedStringSize != 0 || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed array requires ArrayKind, bounds, and a supported element kind", name, field.Name)
 			}
 			checkedBounds, boundsErr := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
@@ -842,8 +842,12 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				}
 			} else {
 				if field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: ElementNested requires UserDefinedKind", name, field.Name) }
-				fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize}
-				if field.ElementKind == runtime.StringKind { fixed.Encoding = "ASCII" }
+				if field.ElementKind == runtime.StringKind {
+					if field.Encoding != "ASCII" && field.Encoding != "ANSI" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed String array requires Encoding ASCII or ANSI", name, field.Name) }
+				} else if field.Encoding != "" {
+					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Encoding requires StringKind elements", name, field.Name)
+				}
+				fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}
 				checked, err := NewVBAUDTLayout(name, []VBAUDTFieldLayout{fixed})
 				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
 				field.ArrayBounds = append([]runtime.ArrayBound(nil), checked.Fields[0].ArrayBounds...)
@@ -869,7 +873,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			if field.FixedStringSize == 0 && field.Encoding != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Encoding requires a fixed-length String", name, field.Name)
 			}
-			if field.FixedStringSize > 0 && field.Encoding != "ASCII" {
+			if field.FixedStringSize > 0 && field.Encoding != "ASCII" && field.Encoding != "ANSI" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed-length String requires Encoding \"ASCII\"", name, field.Name)
 			}
 		} else {
