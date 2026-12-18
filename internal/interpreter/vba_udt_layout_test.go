@@ -3367,10 +3367,6 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 }
 
 
- // TestVBAUDTStreamFixedVariantArrayAllScalarSubtypes checks every scalar
- // subtype admitted by the MS-VBAL Variant file descriptor table when used
- // as an element of a declared fixed-size Variant array.
-
 
 // TestVBAUDTStreamFixedArrayRejectsVariantElementType follows the declared
 // type restrictions in MS-VBAL §2.2: fixed-size arrays do not admit Variant
