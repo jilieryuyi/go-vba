@@ -23161,3 +23161,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Push Actions run #24756 (`50288428195`) reported both Go 1.23 Linux and Windows native Automation jobs failed with `steps: null` and no logs.
 - No source test execution or pass is inferred. The regression remains execution-unverified; development continues under the non-blocking CI policy.
+
+
+## 2026-12-18 — Exhaustive Variant file descriptor domain
+
+- Added `TestVBAFileVariantDescriptorRecognizesOnlyDefined16BitValues` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- Exhaustively checks all 65,536 descriptor values, distinguishing defined MS-VBAL descriptor IDs from unknown/reserved values and malformed high-byte combinations.
+- No new test file was created. Test execution remains unverified pending a functioning Actions runner; no pass is claimed.
