@@ -2677,6 +2677,16 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 		return procedureArgument{value: value.Clone()}, nil
 	case ast.ByRef:
 		cell := &variable{name: parameter.Name, value: value.Clone(), temporary: reference == nil}
+		if arrayMetadata == nil && parameter.Type != nil {
+			_, declaredKind, typed, typeErr := variableDefault(parameter.Type)
+			if typeErr != nil {
+				return procedureArgument{}, fmt.Errorf("parameter %s type: %w", parameter.Name, typeErr)
+			}
+			if typed && isVBANumericKind(declaredKind) {
+				cell.declaredKind = declaredKind
+				cell.hasDeclaredKind = true
+			}
+		}
 		if reference != nil {
 			// The reference callback may reach caller-owned Host storage. Bind
 			// this ByRef cell to the class instance's Context so it cannot outlive
