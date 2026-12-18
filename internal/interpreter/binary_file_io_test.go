@@ -365,7 +365,6 @@ func TestWriteFileNumberPartialProviderErrorPreservesCauseAndByteCount(t *testin
 	}
 }
 
-
 func TestRandomRecordLengthUsesVBAIntegerRange(t *testing.T) {
 	ctx, _ := newFileIOContext()
 	if err := ctx.OpenFileNumber(50, "record-length.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
