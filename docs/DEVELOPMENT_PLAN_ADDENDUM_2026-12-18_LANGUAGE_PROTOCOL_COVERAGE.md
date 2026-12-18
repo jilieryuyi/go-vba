@@ -563,3 +563,15 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep scalar codec cases in the existing `vba_binary_codec_test.go` module test file.
 - [ ] Run focused and full Go tests; execution is pending, and CI failures remain non-blocking.
 - LP-05/LP-06: adds IEEE-754 special representation preservation coverage for the floating scalar branches; Date remains separately validated through OLE Automation date conversion.
+
+
+## 2026-12-18 implementation increment — exhaustive scalar Boolean payload domain
+
+- [x] Exhaust all 65,536 possible 16-bit payloads through the scalar `decodeVBAFileValue(Boolean)` path.
+- [x] Accept only OLE Automation canonical encodings: `0x0000` (False) and `0xffff` (True); reject every other bit pattern.
+- [x] For both canonical values, verify decoded Boolean value, exact two-byte consumption, and byte-for-byte re-encoding.
+- [x] Verify the following record marker remains untouched and malformed payloads report zero committed bytes.
+- [x] Keep the regression in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file.
+- [ ] Execute the focused scalar codec test and full Go suite on a functioning runner; implementation is committed but execution remains unverified.
+- Normative mapping: MS-VBAL §5.4.5.11/§5.4.5.12 Binary File Data Formats table specifies the Boolean representation as two bytes, `FF FF` for True and `00 00` for False. The corresponding Random-mode table uses the same canonical Boolean values.
+- LP-03/LP-06: closes exhaustive scalar Boolean payload-domain coverage; Variant Boolean descriptor coverage already exists separately and is not a substitute for this scalar path.
