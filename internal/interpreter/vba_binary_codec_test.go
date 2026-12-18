@@ -190,29 +190,34 @@ func TestVBAFileDecimalCodecBoundaryValues(t *testing.T) {
 		return new(big.Int).Exp(big.NewInt(10), big.NewInt(scale), nil)
 	}
 	tests := []struct {
-		name    string
-		value   *big.Rat
-		wantErr bool
+		name          string
+		value         *big.Rat
+		wantCreateErr bool
 	}{
 		{"maximum positive coefficient", new(big.Rat).SetInt(maxCoefficient), false},
 		{"maximum negative coefficient", new(big.Rat).SetInt(new(big.Int).Neg(new(big.Int).Set(maxCoefficient))), false},
 		{"maximum scale", new(big.Rat).SetFrac(big.NewInt(1), pow10(28)), false},
-		{"scale above maximum", new(big.Rat).SetFrac(big.NewInt(1), pow10(29)), true},
+		// Decimal construction rounds to the greatest representable scale.
+		{"scale above maximum rounds", new(big.Rat).SetFrac(big.NewInt(1), pow10(29)), false},
 		{"coefficient above 96 bits", new(big.Rat).SetInt(overflowCoefficient), true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			value, err := runtime.Decimal(test.value)
+			if test.wantCreateErr {
+				if err == nil {
+					t.Fatal("expected Decimal constructor to reject an out-of-range coefficient")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected, err := value.DecimalValue()
 			if err != nil {
 				t.Fatal(err)
 			}
 			encoded, err := encodeVBAFileDecimal(value)
-			if test.wantErr {
-				if err == nil {
-					t.Fatal("expected Decimal representation to be rejected")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -221,8 +226,8 @@ func TestVBAFileDecimalCodecBoundaryValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := decoded.DecimalValue()
-			if err != nil || got.Cmp(test.value) != 0 {
-				t.Fatalf("decoded Decimal = %v, err = %v; want %v", got, err, test.value)
+			if err != nil || got.Cmp(expected) != 0 {
+				t.Fatalf("decoded Decimal = %v, err = %v; want %v", got, err, expected)
 			}
 		})
 	}
