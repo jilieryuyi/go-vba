@@ -2155,3 +2155,99 @@ func TestLineInputPropagatesCarriageReturnLookaheadPositionFailure(t *testing.T)
 		t.Fatalf("ReadLineFileNumber = %q, %v; want wrapped current-position failure", got, err)
 	}
 }
+
+
+func TestWindowsCodePageCodecsMatchDefinedByteDomains(t *testing.T) {
+	tests := []struct {
+		name      string
+		codec     VBAFileTextCodec
+		undefined []byte
+		pairs     []struct {
+			value string
+			byte  byte
+		}
+	}{
+		{
+			name: "Windows-1252", codec: VBAWindows1252FileTextCodec{},
+			undefined: []byte{0x81, 0x8d, 0x8f, 0x90, 0x9d},
+			pairs: []struct { value string; byte byte }{
+				{"€", 0x80}, {"‚", 0x82}, {"Œ", 0x8c}, {"ž", 0x9e}, {"Ÿ", 0x9f}, {"é", 0xe9},
+			},
+		},
+		{
+			name: "Windows-1251", codec: VBAWindows1251FileTextCodec{},
+			undefined: []byte{0x98},
+			pairs: []struct { value string; byte byte }{
+				{"Ђ", 0x80}, {"Љ", 0x8a}, {"Ё", 0xa8}, {"№", 0xb9}, {"А", 0xc0}, {"я", 0xff},
+			},
+		},
+		{
+			name: "Windows-1250", codec: VBAWindows1250FileTextCodec{},
+			undefined: []byte{0x81, 0x83, 0x88, 0x90, 0x98},
+			pairs: []struct { value string; byte byte }{
+				{"€", 0x80}, {"Ś", 0x8c}, {"Ž", 0x8e}, {"Ą", 0xa5}, {"Ł", 0xa3}, {"ż", 0xbf},
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for _, value := range test.undefined {
+				if _, err := test.codec.Decode([]byte{value}); err == nil {
+					t.Errorf("Decode(%02x) succeeded; want undefined-byte error", value)
+				}
+			}
+			for _, pair := range test.pairs {
+				encoded, err := test.codec.Encode(pair.value)
+				if err != nil {
+					t.Errorf("Encode(%q): %v", pair.value, err)
+					continue
+				}
+				if !bytes.Equal(encoded, []byte{pair.byte}) {
+					t.Errorf("Encode(%q) = %x, want %02x", pair.value, encoded, pair.byte)
+				}
+				decoded, err := test.codec.Decode([]byte{pair.byte})
+				if err != nil || decoded != pair.value {
+					t.Errorf("Decode(%02x) = %q, %v; want %q", pair.byte, decoded, err, pair.value)
+				}
+			}
+			if _, err := test.codec.Encode("漢"); err == nil {
+				t.Error("Encode(unrepresentable Han character) succeeded")
+			}
+		})
+	}
+}
+
+func TestWindowsCodePageCodecsRoundTripEveryDefinedByte(t *testing.T) {
+	tests := []struct {
+		name      string
+		codec     VBAFileTextCodec
+		undefined map[byte]bool
+	}{
+		{"Windows-1252", VBAWindows1252FileTextCodec{}, map[byte]bool{0x81: true, 0x8d: true, 0x8f: true, 0x90: true, 0x9d: true}},
+		{"Windows-1251", VBAWindows1251FileTextCodec{}, map[byte]bool{0x98: true}},
+		{"Windows-1250", VBAWindows1250FileTextCodec{}, map[byte]bool{0x81: true, 0x83: true, 0x88: true, 0x90: true, 0x98: true}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for raw := 0; raw <= 0xff; raw++ {
+				input := []byte{byte(raw)}
+				decoded, err := test.codec.Decode(input)
+				if test.undefined[byte(raw)] {
+					if err == nil {
+						t.Errorf("Decode(%02x) succeeded; want undefined-byte error", raw)
+					}
+					continue
+				}
+				if err != nil {
+					t.Errorf("Decode(%02x): %v", raw, err)
+					continue
+				}
+				encoded, err := test.codec.Encode(decoded)
+				if err != nil || !bytes.Equal(encoded, input) {
+					t.Errorf("round trip %02x -> %q -> %x, err %v", raw, decoded, encoded, err)
+				}
+			}
+		})
+	}
+}
