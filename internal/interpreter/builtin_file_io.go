@@ -129,19 +129,19 @@ type VBAFileSequentialBufferSizing interface {
 }
 
 type vbaOpenFile struct {
-	path      string
-	mode      VBAFileMode
-	access    VBAFileAccess
-	lock      VBAFileLock
-	recordLen int64
-	lineWidth int
-	lineColumn int
-	inputPendingEmpty bool
+	path                string
+	mode                VBAFileMode
+	access              VBAFileAccess
+	lock                VBAFileLock
+	recordLen           int64
+	lineWidth           int
+	lineColumn          int
+	inputPendingEmpty   bool
 	inputPendingReadErr error
-	lastGetIncomplete bool
-	lastLoc           int64
-	stream    VBAFileStream
-	locked    map[vbaFileRange]struct{}
+	lastGetIncomplete   bool
+	lastLoc             int64
+	stream              VBAFileStream
+	locked              map[vbaFileRange]struct{}
 }
 
 // vbaStreamSize returns the provider's logical length and rejects negative
