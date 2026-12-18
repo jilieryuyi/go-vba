@@ -23155,3 +23155,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The regression writes explicitly to Random record 3, then omits the record argument on the next Put. It asserts records 1–2 remain sparse zero-filled, the second payload is written to record 4, and the stream ends at byte offset 16 (record 5 start).
 - No new test file was created.
 - Validation: test source committed; execution remains unverified until a runner exposes real steps and logs. CI startup failures do not block continued development.
+
+
+## Validation — Random Put explicit-to-implicit record progression
+
+- Push Actions run #24756 (`50288428195`) reported both Go 1.23 Linux and Windows native Automation jobs failed with `steps: null` and no logs.
+- No source test execution or pass is inferred. The regression remains execution-unverified; development continues under the non-blocking CI policy.
