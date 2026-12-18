@@ -881,7 +881,7 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 		} else if field.Kind == runtime.StringKind {
 			if len(remaining) < 2 { err = fmt.Errorf("short String length descriptor") } else {
 				length := int(binary.LittleEndian.Uint16(remaining[:2]))
-				if length == 0xffff { err = fmt.Errorf("extended-length String is not supported") } else if len(remaining) < 2+length { err = fmt.Errorf("short String payload: got %d bytes, need %d", len(remaining)-2, length) } else {
+				if length == 0xffff { err = fmt.Errorf("extended-length String is not supported") } else if length > maxVBAFileStringLength { err = fmt.Errorf("String length %d exceeds supported maximum %d", length, maxVBAFileStringLength) } else if len(remaining) < 2+length { err = fmt.Errorf("short String payload: got %d bytes, need %d", len(remaining)-2, length) } else {
 					value = runtime.String(string(remaining[2:2+length]))
 					if textErr := validateVBAFileANSI(func() string { s, _ := value.Text(); return s }()); textErr != nil { err = textErr } else { consumed = 2+length }
 				}
