@@ -330,3 +330,11 @@
 - [x] Added signed VBA Long lower-bound endpoint decoding for MinInt32 and MaxInt32.
 - [x] Kept the cases in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
 - [ ] Runtime/CI verification remains pending.
+
+
+## 2026-12-18 — Random String descriptor boundary inside UDT dynamic arrays
+
+- [x] Added an integration regression to the existing `internal/interpreter/vba_udt_layout_test.go` for the maximum ordinary 16-bit Random String length (65,534 bytes) inside a dynamic String array UDT member.
+- [x] Verifies the per-element descriptor, exact record consumption, and alignment of the following UDT member; the adjacent 65,535-byte value is rejected rather than emitted with the reserved `0xFFFF` sentinel.
+- [x] Kept the case in the existing UDT layout test file; no new test file was created.
+- [ ] Runtime/CI verification remains pending a functioning runner; no passing test result is claimed.
