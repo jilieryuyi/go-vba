@@ -9464,3 +9464,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute the focused Get/Put test and `go test ./...` on a functioning runner. The most recent Actions runs fail before runner allocation; no test pass is inferred.
 - Protocol distinction: a complete record with malformed payload advances the Random file position; a partial physical read is separately covered and does not claim a complete record. Keep those cases distinct.
 - Test commit: `3fd00f26cc47f4323935be0bbb304d9c98bfa341`.
+
+
+## 2026-12-19 — Random Seek beyond-EOF access-mode boundary
+
+- [x] Add writable and read-only Random Seek beyond-EOF cases to the existing `internal/interpreter/binary_file_io_test.go`.
+- [x] Verify writable Seek extends the file through the full target record, places the cursor at that record's start, and reports the correct implicit record.
+- [x] Verify read-only Seek moves the cursor without extending the file; a subsequent Get at the beyond-EOF record returns EOF and leaves file size unchanged.
+- [ ] Execute focused Binary/Random file I/O tests and `go test ./...` on a functioning runner. Current Actions failures remain runner-allocation failures (runner ID 0, no steps); they are not test results.
+- Protocol scope: distinguishes positioning from write-capable file extension; does not infer that a read-only Seek creates physical records.
+- Test commit: `05faf06f05e292c6332d31917b422e1e3a3b7b5c`.
