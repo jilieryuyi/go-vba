@@ -2131,8 +2131,8 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	if got, err := ctx.EOF(86); err != nil || got {
 		t.Fatalf("EOF at byte offset 4 of 6 = %v, %v; want false", got, err)
 	}
-	if got, err := ctx.Loc(86); err != nil || got != 1 {
-		t.Fatalf("Loc at byte offset 4 = %d, %v; want 1", got, err)
+	if got, err := ctx.Loc(86); err != nil || got != 0 {
+		t.Fatalf("Loc after Seek to record 2 = %d, %v; want 0 before any successful Get/Put", got, err)
 	}
 	if got, err := ctx.SeekFileNumber(86, nil); err != nil || got != 2 {
 		t.Fatalf("Seek at byte offset 4 = %d, %v; want 2", got, err)
@@ -2172,8 +2172,8 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	if got, err := ctx.EOF(86); err != nil || !got {
 		t.Fatalf("EOF after incomplete Random Get = %v, %v; want true", got, err)
 	}
-	if got, err := ctx.Loc(86); err != nil || got != 2 {
-		t.Fatalf("Loc beyond EOF = %d, %v; want 2 complete records", got, err)
+	if got, err := ctx.Loc(86); err != nil || got != 1 {
+		t.Fatalf("Loc after incomplete Get beyond EOF = %d, %v; want last completed record 1", got, err)
 	}
 	if got, err := ctx.SeekFileNumber(86, nil); err != nil || got != 3 {
 		t.Fatalf("Seek beyond EOF = %d, %v; want 3", got, err)
