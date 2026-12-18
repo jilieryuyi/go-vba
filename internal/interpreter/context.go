@@ -4551,6 +4551,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	}
 	variantTarget := cell.declaredVariant
 	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
+	binaryVariantArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed && cell.arrayElementDefault.Kind() == runtime.EmptyKind
 	var udtLayout *VBAUDTLayout
 	var udtArrayLayout *VBAUDTLayout
 	if current.Kind() == runtime.UserDefinedKind {
@@ -4584,7 +4585,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	size := 0
 	if !variantTarget {
 		if current.Kind() == runtime.ArrayKind {
-			if !(file.mode == VBAFileRandom && dynamicArray) {
+			if !((file.mode == VBAFileRandom && dynamicArray) || (file.mode == VBAFileBinary && binaryVariantArray)) {
 				elements, arrayErr := current.Elements()
 				if arrayErr != nil {
 					return arrayErr
@@ -4639,6 +4640,70 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return err
 		}
 		data, err = c.GetFileRecord(number, record)
+	} else if file.mode == VBAFileBinary && binaryVariantArray {
+		var position *int64
+		if statement.RecordNumber != nil {
+			value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
+			if evalErr != nil {
+				return evalErr
+			}
+			position = &value
+		}
+		// Binary Variant arrays have no array bounds descriptor. The caller's
+		// already allocated destination supplies the element count and each
+		// String element's byte width.
+		elements, elementsErr := current.Elements()
+		if elementsErr != nil {
+			return elementsErr
+		}
+		value = current
+		for index, destination := range elements {
+			header, readErr := c.GetFileBytes(number, position, 2)
+			if readErr != nil {
+				return fmt.Errorf("Get: Variant array element %d descriptor: %w", index, readErr)
+			}
+			if len(header) != 2 {
+				return fmt.Errorf("Get: short Variant array element %d descriptor", index)
+			}
+			descriptor := binary.LittleEndian.Uint16(header)
+			kind, exists := vbaVariantDescriptorKinds[descriptor]
+			if !exists {
+				return fmt.Errorf("Get: unknown Variant array element %d descriptor 0x%04x", index, descriptor)
+			}
+			payloadSize := 0
+			switch kind {
+			case runtime.EmptyKind, runtime.NullKind:
+			case runtime.StringKind:
+				if destination.Kind() != runtime.StringKind {
+					return fmt.Errorf("Get: Binary Variant array String element %d requires a pre-sized String destination", index)
+				}
+				text, textErr := destination.Text()
+				if textErr != nil {
+					return textErr
+				}
+				payloadSize = len(text)
+			default:
+				payloadSize, err = vbaFileValueSize(kind)
+				if err != nil {
+					return err
+				}
+			}
+			payload, readErr := c.GetFileBytes(number, nil, payloadSize)
+			if readErr != nil {
+				return fmt.Errorf("Get: Variant array element %d payload: %w", index, readErr)
+			}
+			encoded := append(append([]byte(nil), header...), payload...)
+			decoded, consumed, decodeErr := decodeVBAFileVariant(destination, encoded, false)
+			if decodeErr != nil {
+				return fmt.Errorf("Get: Variant array element %d: %w", index, decodeErr)
+			}
+			if consumed != len(encoded) {
+				return fmt.Errorf("Get: Variant array element %d consumed %d bytes, read %d", index, consumed, len(encoded))
+			}
+			if setErr := value.SetElement(index, decoded); setErr != nil {
+				return setErr
+			}
+		}
 	} else if variantTarget {
 		var position int64
 		var positionPtr *int64
@@ -4712,7 +4777,10 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		// nested declaration identities) survives Get # assignment.
 		value, err = decodeVBAUDTInto(*udtLayout, current, data)
 	} else if current.Kind() == runtime.ArrayKind {
-		if file.mode == VBAFileRandom && dynamicArray && udtArrayLayout != nil {
+		if file.mode == VBAFileBinary && binaryVariantArray {
+			// value was populated incrementally from the descriptor-driven
+			// Binary stream above; no second decoding pass is needed.
+		} else if file.mode == VBAFileRandom && dynamicArray && udtArrayLayout != nil {
 			value, err = decodeVBAFileDynamicUDTArray(*udtArrayLayout, cell.arrayElementDefault, data)
 		} else if file.mode == VBAFileRandom && dynamicArray {
 			value, err = decodeVBAFileDynamicArray(cell.arrayElementDefault, data)
