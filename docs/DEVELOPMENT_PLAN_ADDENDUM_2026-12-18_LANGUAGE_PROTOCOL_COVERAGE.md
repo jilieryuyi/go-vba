@@ -2277,3 +2277,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Assert rejected Seek leaves both cursor and file length unchanged.
 - [x] Keep the regressions in the existing Get/Put file-position integration test file.
 - [ ] Execute focused and full Go suites on an available CI runner; latest observed runs #24986–#24987 failed before runner assignment, so no test execution is evidenced.
+
+
+## 2026-12-18 — EOF semantics for Output mode
+- [x] Audit EOF behavior against Microsoft VBA language/reference documentation.
+- [x] Implement the explicit rule that EOF returns True for files opened For Output, regardless of current stream position.
+- [x] Add a regression that writes data, rewinds the Output stream, and still expects EOF=True while LOF continues reporting the byte length.
+- [x] Keep the test in the existing `internal/interpreter/builtin_file_io_test.go` file.
+- [ ] Run focused file-I/O tests and full Go suite on a functioning runner.
+- Normative reference: Microsoft VBA EOF function remarks state that EOF always returns True for files opened For Output: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/eof-function.
