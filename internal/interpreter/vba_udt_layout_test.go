@@ -3956,3 +3956,64 @@ func TestVBAUDTStreamDynamicVariantArrayRejectsEveryTruncatedPrefix(t *testing.T
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicVariantArrayPreservesMultidimensionalOrder(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: -1}, {Lower: 3, Upper: 5}}
+	values := []runtime.Variant{
+		runtime.Long(11), runtime.String("row0-col1"), runtime.Boolean(true),
+		runtime.Double(4.5), runtime.Integer(-7), runtime.ErrorValue(-2146828283),
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	for i, value := range values {
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatalf("SetElement(%d): %v", i, err)
+		}
+	}
+	layout, err := NewVBAUDTStreamLayout("MultidimensionalVariantArray", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil { t.Fatal(err) }
+	fields := map[string]runtime.Variant{"Values": array, "Tail": runtime.Integer(321)}
+	encoded, err := layout.EncodeRandom(fields)
+	if err != nil { t.Fatalf("EncodeRandom: %v", err) }
+	descriptor := []byte{
+		2, 0,
+		2, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff,
+		3, 0, 0, 0, 3, 0, 0, 0,
+	}
+	if !bytes.Equal(encoded[:len(descriptor)], descriptor) {
+		t.Fatalf("dynamic Variant descriptor = %x, want %x", encoded[:len(descriptor)], descriptor)
+	}
+	binaryEncoded, err := layout.EncodeBinary(fields)
+	if err != nil { t.Fatalf("EncodeBinary: %v", err) }
+	if !bytes.Equal(binaryEncoded, encoded) {
+		t.Fatalf("Binary stream = %x, Random stream = %x", binaryEncoded, encoded)
+	}
+	withSentinel := append(append([]byte(nil), encoded...), 0xfa, 0xfb)
+	decoded, consumed, err := layout.DecodeRandom(withSentinel)
+	if err != nil { t.Fatalf("DecodeRandom: %v", err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	if !bytes.Equal(withSentinel[consumed:], []byte{0xfa, 0xfb}) {
+		t.Fatalf("sentinel = %x, want fa fb", withSentinel[consumed:])
+	}
+	gotBounds, err := decoded["Values"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for i, want := range values {
+		indices := fixedArrayIndices(i, bounds)
+		got, err := decoded["Values"].ArrayAt(indices)
+		if err != nil { t.Fatalf("ArrayAt(%v): %v", indices, err) }
+		equal, equalErr := got.Equal(want)
+		if equalErr != nil || !equal {
+			t.Errorf("Values%v = %v, want %v (equal=%v, err=%v)", indices, got, want, equal, equalErr)
+		}
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(321)); !equal {
+		t.Fatalf("Tail = %v, want Integer(321)", decoded["Tail"])
+	}
+}
