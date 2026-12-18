@@ -164,10 +164,10 @@
 - Checks single-iteration behavior, single enumerator initialization, target execution, and cleanup of GoSub/loop/retry continuation and execution-frame state.
 - No runtime change and no additional test file.
 
-## Err.Clear LastDllError reset
+## Err.LastDllError lifecycle
 
-- Added `TestErrClearResetsLastDllError` to the existing `internal/interpreter/on_error_test.go`.
-- Verifies that the read-only `Err.LastDllError` property exposes a recorded native error code and that explicit `Err.Clear` resets it to zero.
-- Keeps the coverage in the existing error-handling module test file; no new test file or runtime change.
-- Protocol reference: MS-VBAL §6.1.3.2 (Err class); VBA Err.Clear clears all Err properties.
-- Validation is pending an Actions run that executes the Go test job.
+- Kept Err-object protocol coverage together in `internal/interpreter/err_object_test.go`, rather than expanding the general `on_error_test.go`.
+- Existing tests cover recording the host DLL error value, read-only access, and explicit `Err.Clear` reset.
+- Added `TestErrLastDllErrorSurvivesOnErrorResumeTransitions` to verify that `On Error GoTo`, `Resume Next`, `On Error Resume Next`, and `On Error GoTo 0` do not erase the last DLL error value, while `Err.Clear` does.
+- No runtime change or additional test file.
+- Protocol references: [MS-VBAL Err.Raise](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/51d5d48c-8c9c-4a5d-a5f0-855eb28739f1) and [Microsoft VBA Err object](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/err-object).
