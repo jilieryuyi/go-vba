@@ -6933,3 +6933,63 @@ func TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Next after an error inside a GoSub must continue in the GoSub
+// statement stream; Return must then restore the suspended caller cursor.
+func TestOnErrorResumeNextContinuesGoSubAndReturnsToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"workerAfter": runtime.Long(0),
+		"callerAfter": runtime.Long(0),
+		"finished":    runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Worker\n" +
+			"callerAfter = callerAfter + 1\n" +
+			"GoTo Done\n" +
+			"Worker:\n" +
+			"missingInWorker = 1\n" +
+			"workerAfter = workerAfter + 1\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"finished = finished + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should continue the GoSub and Return to its caller: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"workerAfter": 1,
+		"callerAfter": 1,
+		"handlerRuns": 1,
+		"finished":    1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("GoSub return frames leaked after Resume Next: %+v", ctx.resumeState.goSubFrames)
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("Resume Next left stale recovery state: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
