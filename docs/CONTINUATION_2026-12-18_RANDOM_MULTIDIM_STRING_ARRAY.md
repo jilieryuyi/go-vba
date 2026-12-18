@@ -74,3 +74,13 @@
 - [ ] Not yet supported: arrays of nested UDT stream layouts, dynamic arrays of UDT elements, Binary mode, extended-length strings.
 - [ ] No CI pass claimed: Actions jobs are failing before runner allocation (zero steps).
 - Commits: `73df0a8ef142fc5b609c0ace65212e8b2ca659d1`, `2b8024ccb0965eaf7d225baaa132998f89fba452`, `206fa418125c791581c4b6b00617c560317bc9a9`.
+
+
+## 2026-12-18 — fixed arrays of nested UDT values
+
+- [x] Fixed UDT stream arrays can now use an explicit nested VBAUDTStreamLayout as their element declaration.
+- [x] Element serialization reuses declaration-order Random encoding, including variable-length child members; decoder advances by each child's exact consumed length.
+- [x] Array dimensions and lower/upper bounds are retained, and every element is checked against the declared UDT identity.
+- [x] Added TestVBAUDTStreamRandomRoundTripFixedNestedUDTArrayMembers and TestVBAUDTStreamRandomRejectsInvalidFixedNestedUDTArrayMembers to vba_udt_layout_test.go.
+- [ ] Dynamic UDT arrays, Binary mode, extended-length strings, and full protocol conformance remain outstanding.
+- Commits: 95b3faa41fd563826a7610333adaad7393856615, 5f60437a820f12cc3d465c021e010d1195f3ddad, ccbbb6f3e214b1d990192defff621ee34f09c802.
