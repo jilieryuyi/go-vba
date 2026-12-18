@@ -2724,3 +2724,45 @@ func TestPutGetDynamicUDTArrayUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		}
 	}
 }
+
+func TestInputFileStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	t.Run("quoted and unquoted fields decode", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+			t.Fatal(err)
+		}
+		fs.files["input-ansi.txt"] = &memoryVBAStream{data: []byte{'"', 0x80, ' ', 'c', 'a', 'f', 0xe9, '"', ',', ' ', 'c', 'a', 'f', 0xe9, '\r', '\n'}}
+		executeFileSource(t, ctx, "Dim quoted As String\\nDim plain As String\\nOpen \\"input-ansi.txt\\" For Input As #54\\nInput #54, quoted, plain\\nClose #54")
+		for _, item := range []struct{name, want string}{{"quoted", "€ café"}, {"plain", "café"}} {
+			value, err := ctx.Variables.Get(item.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Text(); got != item.want {
+				t.Errorf("%s = %q, want %q", item.name, got, item.want)
+			}
+		}
+	})
+
+	t.Run("undefined byte fails without assigning", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+			t.Fatal(err)
+		}
+		fs.files["input-ansi-invalid.txt"] = &memoryVBAStream{data: []byte{'a', 0x81, '\n'}}
+		if err := ctx.Variables.Declare("value", runtime.String("unchanged"), false); err != nil {
+			t.Fatal(err)
+		}
+		err := executeFileSourceError(ctx, "Open \\"input-ansi-invalid.txt\\" For Input As #55\\nInput #55, value")
+		if err == nil {
+			t.Fatal("Input # with undefined Windows-1252 byte succeeded")
+		}
+		value, getErr := ctx.Variables.Get("value")
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if got, _ := value.Text(); got != "unchanged" {
+			t.Fatalf("value after decode failure = %q, want unchanged", got)
+		}
+	})
+}
