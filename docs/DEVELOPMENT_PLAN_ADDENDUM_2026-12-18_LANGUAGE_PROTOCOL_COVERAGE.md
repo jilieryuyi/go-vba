@@ -62,6 +62,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Connect the sequential stream layout API to the evaluation-context file I/O entry points if/when that layout becomes the selected runtime UDT representation; currently context Put/Get uses registered fixed-offset `VBAUDTLayout`.
 - [ ] Validate all new paths on an executable Go runner and against a VBA-compatible reference runtime.
 
+## 2026-12-18 implementation increment — ANSI UDT array Put/Get coverage
+
+- [x] Add end-to-end Binary and Random Put/Get tests for fixed UDT arrays containing ANSI fixed-length String fields.
+- [x] Add end-to-end Random Put/Get coverage for dynamic UDT arrays containing ANSI fixed-length String fields, including descriptor bounds and byte-level payload checks.
+- [x] Keep both additions in the existing `get_put_file_test.go` module test file.
+- [ ] Execute the interpreter test suite on a functioning Go runner; the latest push has no associated workflow run yet.
+
 ## Validation log
 
 - 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
