@@ -2967,3 +2967,63 @@ func TestBinaryAndRandomGetPartialEOFDoNotReturnCompletePayload(t *testing.T) {
 		})
 	}
 }
+
+
+func TestBinaryAndRandomGetPartialReadDoesNotAssignDestination(t *testing.T) {
+	tests := []struct {
+		name string
+		open string
+		get  string
+	}{
+		{
+			name: "Binary",
+			open: "Open \"partial-get-destination.bin\" For Binary Access Read Write As #119",
+			get:  "Get #119,, value",
+		},
+		{
+			name: "Random",
+			open: "Open \"partial-get-destination.dat\" For Random As #119 Len = 4",
+			get:  "Get #119, 1, value",
+		},
+	}
+	execute := func(t *testing.T, ctx *EvaluationContext, source string) error {
+		t.Helper()
+		tokens, lexDiagnostics := lexer.New(source).Scan()
+		if len(lexDiagnostics) != 0 {
+			t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+		}
+		statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+		if len(parseDiagnostics) != 0 {
+			t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+		}
+		return ctx.Execute(statements)
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "partial-get-destination.bin"
+			if tt.name == "Random" {
+				path = "partial-get-destination.dat"
+			}
+			fs.files[path] = &memoryVBAStream{data: []byte("AB")}
+			if err := ctx.Variables.Declare("value", runtime.Long(123456), false); err != nil {
+				t.Fatal(err)
+			}
+			if err := execute(t, ctx, tt.open); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[119]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 2, err: io.EOF}
+			if err := execute(t, ctx, tt.get); !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Fatalf("Get execution error = %v, want io.ErrUnexpectedEOF", err)
+			}
+			got, err := ctx.Variables.Get("value")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value, _ := got.Int64(); value != 123456 {
+				t.Fatalf("destination after incomplete Get = %d, want unchanged 123456", value)
+			}
+		})
+	}
+}
