@@ -2202,3 +2202,57 @@ Close #25`)
 		}
 	}
 }
+
+
+func TestBinaryGetDynamicVariantArrayRejectsUndecodableElementLayouts(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+		setup string
+		want string
+	}{
+		{
+			name: "unknown element descriptor",
+			data: []byte{0xff, 0x7f},
+			setup: `Dim values() As Variant
+ReDim values(0 To 0)`,
+			want: "unknown Variant array element 0 descriptor",
+		},
+		{
+			name: "String element without destination width",
+			data: []byte{8, 0, 'v', 'b', 'a'},
+			setup: `Dim values() As Variant
+ReDim values(0 To 0)`,
+			want: "requires a pre-sized String destination",
+		},
+		{
+			name: "truncated numeric payload",
+			data: []byte{3, 0, 0x40},
+			setup: `Dim values() As Variant
+ReDim values(0 To 0)`,
+			want: "Variant array element 0 payload",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files["binary-variant-array-invalid.dat"] = &memoryVBAStream{data: append([]byte(nil), test.data...)}
+			source := test.setup + `
+Open "binary-variant-array-invalid.dat" For Binary Access Read As #26
+Get #26,, values`
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+			}
+			err := ctx.Execute(statements)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("Get error = %v, want containing %q", err, test.want)
+			}
+			_ = ctx.CloseAllFiles()
+		})
+	}
+}
