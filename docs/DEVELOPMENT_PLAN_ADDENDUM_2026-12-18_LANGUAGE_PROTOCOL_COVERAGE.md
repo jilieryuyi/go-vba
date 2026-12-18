@@ -133,3 +133,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Added regression coverage to the existing `builtin_file_io_test.go`; verifies Binary and Random streams reject sequential Print control operations.
 - [ ] Execute focused file-I/O tests and full suite on a functioning runner; current CI failures have no executable job steps/logs and remain non-blocking.
 - LP-05 note: this closes a mode-validation hole where a no-op Print control operation could previously succeed on a Binary/Random stream even though actual text output was rejected.
+
+## 2026-12-18 implementation increment — Input # string fields use the host text codec
+
+- [x] Decode completed `Input #` field payload bytes through the evaluation context's explicitly configured `VBAFileTextCodec`, after byte-level field boundary recognition.
+- [x] Apply decoding to both quoted and unquoted String fields and to untyped/Variant string fallbacks; numeric/date/special-value parsing remains on the same decoded field text.
+- [x] Preserve strict codec errors and avoid assigning a partially decoded String when the field contains an undefined code-page byte.
+- [x] Add Windows-1252 quoted/unquoted round-trip and undefined-byte/no-assignment regressions to the existing `get_put_file_test.go`; no new test file.
+- [ ] Execute focused Input # tests and the full Go suite on a functioning runner; no passing execution result is claimed.
+- LP-02/LP-05 scope: sequential `Input #` no longer treats ANSI field payload bytes as UTF-8. Delimiter recognition remains byte-oriented for ASCII syntax. Multi-byte code-page compatibility (including CP932 delimiter-byte edge cases) still requires a dedicated design and reference-runtime validation.
