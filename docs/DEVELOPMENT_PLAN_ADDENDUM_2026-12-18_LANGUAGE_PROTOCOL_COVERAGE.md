@@ -1381,3 +1381,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Assert a failed decode leaves every pre-existing destination element unchanged; no new test file.
 - [ ] Execute the focused Variant codec test and full Go suite on a functioning runner; this regression is committed but not execution-verified.
 - Next: extend the same destination-atomicity matrix to malformed but recognized descriptors (invalid Boolean/Decimal/Date payloads) and nested Variant arrays, then verify Get statement commit boundaries.
+
+## 2026-12-18 implementation increment — recognized malformed Variant array payload atomicity
+
+- [x] Extend the existing Variant array atomicity test module with malformed-but-recognized Boolean, Decimal, and Date payload cases.
+- [x] Exercise Binary and Random element streams with a valid first element followed by the malformed scalar payload.
+- [x] Assert failed array decode preserves all pre-existing destination elements; no new test file.
+- [ ] Execute focused and full Go 1.23 tests on a functioning runner; source is committed but execution is unverified.
+- Next: inspect array decoder staging/commit behavior for nested Variant arrays and add nested failure atomicity coverage; then verify Get statement assignment and cursor boundaries.
