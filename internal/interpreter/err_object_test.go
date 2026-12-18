@@ -1985,45 +1985,45 @@ func TestErrorFunctionUsesLastRaisedErrorAcrossErrMutationAndClear(t *testing.T)
 	}
 }
 
- // LastDllError is independent of the current Err condition. Error-handler
- // activation and Resume clear Err.Number/Description but must not erase the
- // native DLL error value; only Err.Clear resets it.
-func TestErrLastDllErrorSurvivesOnErrorResumeTransitions(t *testing.T) {
+ // On Error and Resume reset the entire Err object, including LastDllError.
+// Err.Raise itself does not clear the separately recorded native DLL value.
+func TestErrLastDllErrorResetByOnErrorAndResume(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	for name, value := range map[string]runtime.Variant{
-		"afterResume": runtime.Long(0), "afterResumeNext": runtime.Long(0),
-		"afterDisable": runtime.Long(0), "afterClear": runtime.Long(-1),
-	} {
-		if err := ctx.DeclareVariable(name, value); err != nil {
-			t.Fatalf("declare %s: %v", name, err)
-		}
-	}
-	ctx.RecordLastDllError(1234)
-	program := parseStatementsForContext(
-		"On Error GoTo Handler\n" +
-			"Err.Raise 777, \"LastDllError.Test\", \"handler transition\"\n" +
-			"GoTo Done\nHandler:\nResume Next\nDone:\n" +
-			"afterResume = Err.LastDllError\n" +
-			"On Error Resume Next\nmissingForLastDllError = 1\n" +
-			"afterResumeNext = Err.LastDllError\n" +
-			"On Error GoTo 0\nafterDisable = Err.LastDllError\n" +
-			"Err.Clear\nafterClear = Err.LastDllError",
-	)
-	if err := ctx.Execute(program); err != nil {
-		t.Fatalf("execute LastDllError lifecycle: %v", err)
-	}
-	for name, want := range map[string]int64{
-		"afterResume": 1234, "afterResumeNext": 1234,
-		"afterDisable": 1234, "afterClear": 0,
-	} {
-		value, err := ctx.Resolve(name)
+	assertLastDllError := func(want int64, stage string) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("Err.LastDllError"))
 		if err != nil {
-			t.Fatalf("resolve %s: %v", name, err)
+			t.Fatalf("%s: read Err.LastDllError: %v", stage, err)
 		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
-			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+			t.Fatalf("%s: Err.LastDllError = %v, %v; want %d", stage, value, valueErr, want)
 		}
 	}
+
+	ctx.RecordLastDllError(1234)
+	if err := ctx.Execute(parseStatementsForContext("On Error GoTo Handler\nErr.Raise 777\nHandler:\nResume Next")); err != nil {
+		t.Fatalf("execute On Error GoTo / Resume Next: %v", err)
+	}
+	assertLastDllError(0, "after Resume Next")
+
+	ctx.RecordLastDllError(2345)
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("execute On Error Resume Next: %v", err)
+	}
+	assertLastDllError(0, "after On Error Resume Next")
+
+	ctx.RecordLastDllError(3456)
+	if err := ctx.Execute(parseStatementsForContext("On Error GoTo 0")); err != nil {
+		t.Fatalf("execute On Error GoTo 0: %v", err)
+	}
+	assertLastDllError(0, "after On Error GoTo 0")
+
+	ctx.RecordLastDllError(4567)
+	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
+		t.Fatalf("execute Err.Clear: %v", err)
+	}
+	assertLastDllError(0, "after Err.Clear")
+
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
 		t.Errorf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
