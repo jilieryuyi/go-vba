@@ -7220,3 +7220,67 @@ func TestErrClearPreservesActiveResumeNextContinuation(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Err.Clear must not discard Resume's saved retry target. The original failing
+// statement is retried with the handler's corrected input, without replaying
+// side effects that occurred before the fault.
+func TestErrClearPreservesResumeRetryContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+		"before": runtime.Long(0),
+		"after": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"before = before + 1\n" +
+			"quotient = 12 / divisor\n" +
+			"after = after + 1\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"capturedNumber = Err.Number\n" +
+			"divisor = 3\n" +
+			"Err.Clear\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Err.Clear must preserve Resume retry target: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"before": 1,
+		"quotient": 4,
+		"after": 1,
+		"handlerRuns": 1,
+		"capturedNumber": 11,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" ||
+		ctx.errState.source != "" {
+		t.Fatalf("Err.Clear/Resume should leave public Err fields clear: %+v", ctx.errState)
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.retryContinuation) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("Resume left stale recovery state after Err.Clear: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
