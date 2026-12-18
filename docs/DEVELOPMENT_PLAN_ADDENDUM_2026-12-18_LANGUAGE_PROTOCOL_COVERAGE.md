@@ -1070,3 +1070,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Runtime validation remains unverified. GitHub Actions jobs have been failing before runner allocation; CI failure does not block continued implementation.
 - Normative basis: Microsoft VBA Put/Get documentation separately specifies the Variant VarType descriptor and the two-byte String length for a Variant of VarType 8. The Binary exception removes the length descriptor for a variable-length String variable that is not a UDT element; it does not remove the Variant String payload's own length field. References: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement.
 - Implementation commits: `d06f0f4b865efdc6e1d283a36a7ed065999ca2c7`, `41f636c741e45052ec46098177aad02af65681c4`, `878966b9769eb780a411ef47bcb5c759954a46f9`, `623ff6d94b3d4b7f7fe03f4814bde7e918d7f844`, `a31cfad24e98f4afe8e4243646c20f4aee3df87f`.
+
+
+## 2026-12-18 protocol clarification — Variant String mode-specific framing (supersedes prior increment)
+
+- [x] Reconcile the Office VBA Put/Get help text with the normative MS-VBAL §5.4.5.11 Variant Data File Type Descriptors and Binary File Data Formats table.
+- [x] Apply the normative mode-specific rule: Variant String emits/consumes the two-byte VarType descriptor in both modes; its String payload has a 16-bit length prefix in Random mode and no length prefix in Binary mode.
+- [x] Restore the Binary Variant String codec behavior; retain Random length-prefixed behavior.
+- [x] Add a focused codec test asserting both exact wire layouts, round-trip values, exact consumption, and trailing sentinel preservation.
+- [x] Align public Binary Put/Get and Windows-1252 fixtures with the normative Binary layout; keep the Random Windows-1252 fixture length-prefixed.
+- [x] Rename a duplicate public test function so both destination initialization cases remain covered without duplicate Go declarations.
+- [ ] Runtime validation is still pending; CI jobs fail before runner allocation. No passing test result is claimed.
+- Normative authority: MS-VBAL §5.4.5.11 explicitly tables the Variant String payload as length-prefixed in Random and unprefixed in Binary. The earlier increment's claim that Binary Variant String retains the length prefix is superseded and must not be used as protocol guidance. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+- Corrective commits: `b13dc259c7d78836640324285c354be25c7aeb54`, `85ef5118ad2a4a0018353e9a85437dfbe09f168f`, `85d75a5cad3a4505b0aef72526f69c43dfa52a4a`, `e949e6a81461a7ef831311f742c805b82c4144d8`.
