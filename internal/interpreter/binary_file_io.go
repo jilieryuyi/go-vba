@@ -282,6 +282,12 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if n < 0 || n > len(data) {
 		return fmt.Errorf("Put: write record %d: invalid byte count %d for %d-byte buffer", record, n, len(data))
 	}
+	// Publish the record position as soon as the complete payload has been
+	// accepted. A provider may report an ancillary error together with a full
+	// byte count; the caller still receives that error, but the write happened.
+	if n == len(data) {
+		file.lastLoc = record
+	}
 	if err != nil {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), err)
 	}
@@ -290,7 +296,6 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	}
 	// The record has been written even if repositioning to the next
 	// implicit record subsequently fails.
-	file.lastLoc = record
 	// A variable-length value may occupy less than Len; the next implicit
 	// Random-mode operation still starts at the next fixed record boundary.
 	if err := seekVBAStreamStart(file.stream, offset+file.recordLen); err != nil {
