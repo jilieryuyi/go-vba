@@ -263,3 +263,11 @@
 - [x] Asserted the high 32-bit and low 64-bit coefficient words independently, along with the sign flag and exact decode round trip.
 - [x] Kept the cases in `internal/interpreter/vba_binary_codec_test.go`; no new test file was added.
 - [ ] Runtime verification remains pending. The preceding GitHub Actions run completed with failure before usable job logs/step details were available; do not treat this as a test assertion failure or a passing run.
+
+
+## 2026-12-18 — exhaustive Decimal header and truncation rejection
+
+- [x] Expanded `TestVBAFileDecimalDecoderRejectsInvalidMetadata` to test every incomplete payload length from 0 through 15 bytes.
+- [x] Independently mutate both bytes of the 16-bit reserved field and verify each non-zero reserved byte is rejected.
+- [x] Kept all cases in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file was added.
+- [ ] Runtime verification remains pending. Earlier Actions jobs failed without useful step logs; no test pass is claimed.
