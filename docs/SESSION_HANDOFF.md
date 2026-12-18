@@ -8135,3 +8135,11 @@ Date: 2026-12-11
 - Test commit: `f3782549ea0189950cf809f6f52556ef4fdfa6eb`; plan/status commits: `55143f1f02ba096673100e651089af9b36065d97`, `477691a1e5ad6e10cf866ccc4250d5f9363e2715`, and `c2399b74d6cf319b1dc435523ad1b8e621d75fb5`.
 - Validation: no local Go execution is available in this workflow; push-run lookup for the latest plan commit returned no runs. Do not claim compilation or test success.
 - Next: extend destination atomicity to recognized-but-malformed Boolean, Decimal, and Date payloads, then nested Variant arrays and actual Get statement assignment boundaries. Keep tests in `vba_variant_file_codec_test.go` / `get_put_file_test.go` as appropriate; do not create sibling test files.
+## 2026-12-18 — Recognized malformed Variant payload continuation
+
+- Added `TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement` to `internal/interpreter/vba_variant_file_codec_test.go`.
+- Covers Binary and Random arrays where a valid Long element is followed by a recognized but malformed Boolean (noncanonical payload), Decimal (scale 29), or Date (NaN) element. The test checks that existing destination values remain unchanged after failure.
+- Test commit: `0adf5504fa2c745becf2e5958af24d93be7458b0`.
+- Plan/status commits: `af1611c6cddffd5309d0cdb0ef89b783709045f5`, `4fc8b4e854add06b3d49c52c6fa357a9705b1c45`, `748091e0f1e11e9f993e75c0589bcdc8de322f7e`.
+- Validation: not executed; do not claim compile/test success. Continue despite unavailable CI execution.
+- Next: inspect nested Variant array decoder implementation, test failure atomicity at nested boundaries, and verify Get assignment/cursor semantics. Keep tests grouped in existing Variant and Get/Put module files.
