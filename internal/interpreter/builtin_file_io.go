@@ -139,6 +139,7 @@ type vbaOpenFile struct {
 	inputPendingEmpty bool
 	inputPendingReadErr error
 	lastGetIncomplete bool
+	lastLoc           int64
 	stream    VBAFileStream
 	locked    map[vbaFileRange]struct{}
 }
@@ -777,27 +778,22 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 	return int32(size), nil
 }
 
-// Loc returns VBA's mode-aware logical position: Random files report the
-// current record index (zero before the first record); Binary files report the
-// current byte offset; sequential files report the byte offset in 128-byte units.
+// Loc returns the last completed Random record or the last Binary byte read/written.
+// Sequential modes report the current byte position in 128-byte units; their
+// Loc value is informational and is not required for program logic.
 func (c *EvaluationContext) Loc(number int) (int64, error) {
 	file := c.openFile(number, "Loc")
 	if file == nil {
 		return 0, fmt.Errorf("%w: Loc file number %d is not open", ErrBadFileNumber, number)
 	}
-	position, err := seekVBAStreamCurrent(file.stream)
-	if err != nil {
-		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
-	}
 	switch file.mode {
-	case VBAFileRandom:
-		if file.recordLen < 1 {
-			return 0, fmt.Errorf("Loc: Random mode requires a configured record length")
-		}
-		return position / file.recordLen, nil
-	case VBAFileBinary:
-		return position, nil
+	case VBAFileRandom, VBAFileBinary:
+		return file.lastLoc, nil
 	default:
+		position, err := seekVBAStreamCurrent(file.stream)
+		if err != nil {
+			return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
+		}
 		return position / 128, nil
 	}
 }
