@@ -217,3 +217,24 @@ Put #1, 1, value`
 		t.Fatalf("Err.Number = %d, %v; want 59 (Bad record length)", got, err)
 	}
 }
+
+
+func TestRandomPutOversizedVariantStringReachesVBAErrNumber(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	source := `Dim value As Variant
+value = "abc"
+Open "oversized-variant-record.dat" For Random Access Write As #1 Len = 6
+On Error Resume Next
+Put #1, 1, value`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute oversized Random Variant Put: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 59 {
+		t.Fatalf("Err.Number = %d, %v; want 59 (Bad record length)", got, err)
+	}
+}
