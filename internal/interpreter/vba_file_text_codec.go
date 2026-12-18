@@ -25,7 +25,7 @@ func (VBAASCIIFileTextCodec) Encode(value string) ([]byte, error) {
 	encoded := make([]byte, len(value))
 	for i := 0; i < len(value); i++ {
 		if value[i] > 0x7f {
-			_, size := utf8.DecodeRuneInString(value[i:])
+			_, _ = utf8.DecodeRuneInString(value[i:])
 			return nil, fmt.Errorf("character at byte offset %d requires a host ANSI code page", i)
 		}
 		encoded[i] = value[i]
