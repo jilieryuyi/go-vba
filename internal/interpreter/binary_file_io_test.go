@@ -230,6 +230,23 @@ func (s shortWriteVBAStream) Write(data []byte) (int, error) {
 	return len(data) - 1, nil
 }
 
+type prefixWriteVBAStream struct {
+	VBAFileStream
+	writeErr error
+}
+
+func (s prefixWriteVBAStream) Write(data []byte) (int, error) {
+	if len(data) == 0 {
+		return 0, s.writeErr
+	}
+	n := len(data) - 1
+	written, err := s.VBAFileStream.Write(data[:n])
+	if err != nil {
+		return written, err
+	}
+	return written, s.writeErr
+}
+
 func TestBinaryPutShortWriteRetainsVBAErrorAndOperationContext(t *testing.T) {
 	ctx, _ := newFileIOContext()
 	if err := ctx.OpenFileNumber(42, "short-write.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
@@ -247,6 +264,53 @@ func TestBinaryPutShortWriteRetainsVBAErrorAndOperationContext(t *testing.T) {
 	}
 	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
 		t.Fatalf("PutFileBytes mapped error = %#v, want VBA 61", mapped)
+	}
+}
+
+func TestBinaryPutPartialWriteLeavesConsumedPrefixAndPosition(t *testing.T) {
+	providerErr := errors.New("partial binary write")
+	ctx, fs := newFileIOContext()
+	fs.files["partial-prefix.bin"] = &memoryVBAStream{data: []byte{0, 0, 0, 0}}
+	if err := ctx.OpenFileNumber(50, "partial-prefix.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[50]
+	file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+	err := ctx.PutFileBytes(50, nil, []byte{1, 2, 3})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileBytes error = %v, want provider error", err)
+	}
+	if got, want := fs.files["partial-prefix.bin"].data, []byte{1, 2, 0, 0}; !bytes.Equal(got, want) {
+		t.Fatalf("file bytes = %v, want %v", got, want)
+	}
+	if position, seekErr := fs.files["partial-prefix.bin"].Seek(0, io.SeekCurrent); seekErr != nil || position != 2 {
+		t.Fatalf("position after partial Put = %d, %v; want 2", position, seekErr)
+	}
+}
+
+func TestRandomPutPartialWriteLeavesConsumedPrefixAndPosition(t *testing.T) {
+	providerErr := errors.New("partial record write")
+	ctx, fs := newFileIOContext()
+	fs.files["partial-prefix-record.bin"] = &memoryVBAStream{data: []byte{0, 0, 0, 0, 0, 0}}
+	if err := ctx.OpenFileNumber(51, "partial-prefix-record.bin", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(51, 3); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[51]
+	file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+	err := ctx.PutFileRecord(51, 2, []byte{4, 5, 6})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileRecord error = %v, want provider error", err)
+	}
+	if got, want := fs.files["partial-prefix-record.bin"].data, []byte{0, 0, 0, 4, 5, 0}; !bytes.Equal(got, want) {
+		t.Fatalf("record bytes = %v, want %v", got, want)
+	}
+	if position, seekErr := fs.files["partial-prefix-record.bin"].Seek(0, io.SeekCurrent); seekErr != nil || position != 5 {
+		t.Fatalf("position after partial Put = %d, %v; want 5", position, seekErr)
 	}
 }
 
