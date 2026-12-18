@@ -456,3 +456,12 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
 - Workflow result pending at the time of documentation update; test remains unexecuted locally and must not be reported as passing.
+
+
+## 2026-12-18 implementation increment — Binary dynamic Variant array malformed-element atomicity
+
+- [x] Add a statement-level Binary Get regression with a valid first Long Variant element followed by an unknown 16-bit Variant descriptor in a fully available payload.
+- [x] Assert decoder failure does not commit the already-decoded first element or modify the second destination element.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute the focused Get tests and full Go suite on a functioning Go 1.23 runner; no test pass is claimed.
+- LP-03/LP-05/LP-06: closes one complete-payload decoder-failure atomicity gap for top-level Binary dynamic Variant arrays. Remaining work includes malformed supported-descriptor payloads, destination-shape/bounds validation, and broader nested array/UDT commit-point audit.
