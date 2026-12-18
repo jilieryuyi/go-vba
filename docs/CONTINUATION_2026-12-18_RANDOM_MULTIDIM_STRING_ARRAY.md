@@ -321,3 +321,12 @@
 - [x] Added exact lower/upper civil-date endpoint checks for 0100-01-01 and 9999-12-31.
 - [x] Kept these Date protocol cases in the existing `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Runtime/CI verification remains pending.
+
+
+## 2026-12-18 — Dynamic nested UDT array descriptor exhaustion
+
+- [x] Added every truncated prefix of a valid one-dimensional dynamic nested-UDT array record, covering all descriptor and child-payload byte boundaries.
+- [x] Verified the valid record consumes exactly its descriptor plus nested UDT payload and preserves the declared lower/upper bounds.
+- [x] Added signed VBA Long lower-bound endpoint decoding for MinInt32 and MaxInt32.
+- [x] Kept the cases in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
+- [ ] Runtime/CI verification remains pending.
