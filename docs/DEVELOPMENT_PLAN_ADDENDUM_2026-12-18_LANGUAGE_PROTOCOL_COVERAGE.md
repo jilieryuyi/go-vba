@@ -1350,3 +1350,6 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - The current implementation limit of 65,526 characters follows the MS-VBAL recommendation that an implementation string limit be no greater than 2^16-10, so values requiring the extended marker are outside this implementation limit. The decoder explicitly rejects `0xFFFF`.
 - [ ] Keep extended-length wire-format support open until an authoritative source or reference-runtime observation establishes the exact trailing descriptor layout and interoperability behavior. Do not guess a length width or endianness.
 - Normative reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+- [x] Apply the same valid-UTF-8 boundary to fixed-length UDT String decoding; add regression in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- Additional commits: `dfa23cca434bc9a6b39a832e9715c9188c3a8499`, `3b605763366da1cc624df335a8dfcc8187fd2a20`.
