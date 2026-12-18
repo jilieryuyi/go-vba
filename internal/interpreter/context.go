@@ -5089,7 +5089,12 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		if cell.declaredObjectType != "" || cell.declaredUDTType != "" || cell.declaredKind == runtime.ObjectKind || cell.declaredKind == runtime.UserDefinedKind {
 			return fmt.Errorf("Input #: target %q cannot have Object or a specific class/UDT type", cell.name)
 		}
-		value, err := c.readInputFieldFileNumber(number)
+		var value runtime.Variant
+		if cell.hasDeclaredKind {
+			value, err = c.readInputFieldFileNumber(number, cell.declaredKind)
+		} else {
+			value, err = c.readInputFieldFileNumber(number)
+		}
 		if errors.Is(err, io.EOF) {
 			return fmt.Errorf("%w: Input # reached end of file", ErrInputPastEnd)
 		}
@@ -5138,7 +5143,7 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 // pointer. Unlike Line Input, Input # is a field-oriented stream operation:
 // fields may span physical lines and each invocation advances only as far as
 // the requested field requires.
-func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Variant, error) {
+func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...runtime.Kind) (runtime.Variant, error) {
 	file := c.openFile(number, "Input")
 	if file == nil {
 		return runtime.Variant{}, ErrBadFileNumber
@@ -5263,6 +5268,20 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Varian
 		}
 	}
 fieldDone:
+	if len(targetKinds) > 0 && targetKinds[0] == runtime.StringKind {
+		fieldText := raw.String()
+		if strings.HasPrefix(fieldText, "\"") {
+			fields, err := decodeWriteRecord(fieldText)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
+			if len(fields) != 1 {
+				return runtime.Variant{}, fmt.Errorf("Input #: malformed String field %q", fieldText)
+			}
+			return runtime.StringValue(fields[0]), nil
+		}
+		return runtime.String(fieldText), nil
+	}
 	fields, err := decodeWriteRecord(raw.String())
 	if err != nil {
 		if strings.HasPrefix(raw.String(), "\"") {
