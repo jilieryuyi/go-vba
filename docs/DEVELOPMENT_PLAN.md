@@ -9041,3 +9041,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Reuse the existing UDT test file for mutation regression coverage.
 - [ ] Run focused UDT tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; no test pass is claimed.
 - Evidence commit: `86b85851914b0cb1d2ac93866fef0fee96147ae8`.
+
+
+## 2026-12-18 — Bare Resume in While/Wend body
+
+- [x] Added the body-retry regression to the consolidated `internal/interpreter/on_error_test.go`, asserting exact-statement retry, preserved While continuation, non-replayed prefix effects, per-iteration tail effects, Err.Number, and frame cleanup.
+- [ ] Execute focused interpreter tests, `go test ./...`, `go vet ./...`, race tests, and gofmt on a functioning Go 1.23 runner.
+- [ ] Differentially verify While/Wend Resume behavior against MS-VBAL §5.4.4.2 and extend the matrix to nested loop/GoSub interactions where normative behavior requires it.
+- This is a targeted coverage addition, not a claim of complete On Error or 100% VBA protocol conformance.
