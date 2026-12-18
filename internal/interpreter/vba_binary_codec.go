@@ -458,6 +458,9 @@ func decodeVBAFileDecimal(data []byte) (runtime.Variant, error) {
 	if len(data) < 16 {
 		return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Decimal payload: got %d bytes, need 16", len(data))
 	}
+	if data[0] != 0 || data[1] != 0 {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: invalid Decimal reserved field 0x%04x", binary.LittleEndian.Uint16(data[:2]))
+	}
 	scale, sign := data[2], data[3]
 	if scale > 28 {
 		return runtime.Variant{}, fmt.Errorf("VBA file I/O: invalid Decimal scale %d", scale)
