@@ -732,7 +732,9 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	}
 }
 
-// EOF reports whether the current stream position has reached its length.
+// EOF applies mode-specific VBA end-of-file semantics: sequential modes compare
+// the current position with the file length, Output is always EOF, and Random/
+// Binary modes reflect whether the most recent Get could read a complete record.
 func (c *EvaluationContext) EOF(number int) (bool, error) {
 	file := c.openFile(number, "EOF")
 	if file == nil {
