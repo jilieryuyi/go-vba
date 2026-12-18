@@ -2170,3 +2170,95 @@ func TestVBAUDTStreamDynamicNestedArrayPreservesVBAIntegerBoundaryBounds(t *test
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicNestedArrayDescriptorDimensionOrder(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("OrderedChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("OrderedParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bounds := []runtime.ArrayBound{
+		{Lower: -2, Upper: 0},
+		{Lower: 4, Upper: 5},
+	}
+	placeholder := runtime.UserDefinedValue("OrderedChild", map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	array, err := runtime.ArrayWithBounds(bounds, placeholder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int64{11, 22, 33, 44, 55, 66} {
+		value := runtime.UserDefinedValue("OrderedChild", map[string]runtime.Variant{
+			"Value": runtime.Long(want),
+		})
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatalf("SetElement(%d): %v", i, err)
+		}
+	}
+
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Children": array,
+		"Tail":     runtime.Integer(77),
+	})
+	if err != nil {
+		t.Fatalf("EncodeRandom: %v", err)
+	}
+	// Rank, then (element count, lower bound) for each dimension, followed
+	// by row-major UDT member bytes and the next UDT member.
+	want := []byte{
+		2, 0,
+		3, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff,
+		2, 0, 0, 0, 4, 0, 0, 0,
+		11, 0, 0, 0, 22, 0, 0, 0,
+		33, 0, 0, 0, 44, 0, 0, 0,
+		55, 0, 0, 0, 66, 0, 0, 0,
+		77, 0,
+	}
+	if !bytes.Equal(encoded, want) {
+		t.Fatalf("encoded = %x, want %x", encoded, want)
+	}
+
+	decoded, consumed, err := layout.DecodeRandom(append(append([]byte(nil), encoded...), 0xfa, 0xfb))
+	if err != nil {
+		t.Fatalf("DecodeRandom: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	gotBounds, err := decoded["Children"].ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for i, wantValue := range []int64{11, 22, 33, 44, 55, 66} {
+		element, err := decoded["Children"].Element(i)
+		if err != nil {
+			t.Fatalf("Element(%d): %v", i, err)
+		}
+		value, err := element.Field("Value")
+		if err != nil {
+			t.Fatalf("Element(%d).Value: %v", i, err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != wantValue {
+			t.Errorf("Children[%d].Value = %d, err=%v; want %d", i, got, err, wantValue)
+		}
+	}
+	if got, err := decoded["Tail"].Int64(); err != nil || got != 77 {
+		t.Fatalf("Tail = %d, err=%v; want 77", got, err)
+	}
+}
