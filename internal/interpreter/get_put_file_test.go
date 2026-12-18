@@ -3482,3 +3482,50 @@ Open "malformed-random-variant-array-descriptor.dat" For Random Access Read As #
 		}
 	}
 }
+
+
+func TestRandomGetTruncatedVariantArrayPayloadPreservesAllDestinationElements(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// The array header and first Long are complete. The second Boolean
+	// descriptor is complete but its two-byte payload is truncated.
+	fs.files["truncated-random-variant-array-payload.dat"] = &memoryVBAStream{data: []byte{
+		1, 0, // rank
+		2, 0, 0, 0, // dimension element count
+		0, 0, 0, 0, // lower bound
+		3, 0, 0x40, 0xe2, 0x01, 0x00, // Long Variant(123456)
+		11, 0, 0xff, // truncated Boolean Variant payload
+	}}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(0 To 1)
+values(0) = 111
+values(1) = False
+Open "truncated-random-variant-array-payload.dat" For Random Access Read As #124 Len = 20`)
+	file := ctx.openFiles[124]
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 19, err: io.EOF}
+
+	tokens, lexDiagnostics := lexer.New("Get #124, 1, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("Random dynamic Variant array Get error = %v, want io.ErrUnexpectedEOF", err)
+	}
+
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []runtime.Variant{runtime.Long(111), runtime.Boolean(false)} {
+		got, getErr := values.ArrayAt([]int64{int64(index)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if equal, _ := got.Equal(want); !equal {
+			t.Fatalf("values(%d) after truncated Random Variant payload = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
+		}
+	}
+}
