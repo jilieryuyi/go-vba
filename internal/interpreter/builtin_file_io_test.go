@@ -2098,6 +2098,19 @@ func TestLineInputRejectsInvalidCRLookaheadProviderCounts(t *testing.T) {
 	}
 }
 
+type inputCRLookaheadNoProgressStream struct {
+	VBAFileStream
+	reads int
+}
+
+func (s *inputCRLookaheadNoProgressStream) Read(data []byte) (int, error) {
+	s.reads++
+	if s.reads > 1 {
+		return 0, nil
+	}
+	return s.VBAFileStream.Read(data)
+}
+
 func TestLineInputRejectsPersistentNoProgressDuringCRLookahead(t *testing.T) {
 	ctx, base := newFileIOContext()
 	path := "line-input-cr-lookahead-no-progress.txt"
@@ -2106,7 +2119,7 @@ func TestLineInputRejectsPersistentNoProgressDuringCRLookahead(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[82]
-	stream := &inputEmptyReadAtStream{VBAFileStream: file.stream, emptyAt: 2, emptyCount: 100}
+	stream := &inputCRLookaheadNoProgressStream{VBAFileStream: file.stream}
 	file.stream = stream
 	if got, err := ctx.ReadLineFileNumber(82); got != "" || !errors.Is(err, io.ErrNoProgress) {
 		t.Fatalf("ReadLineFileNumber = %q, %v; want CR lookahead no-progress error", got, err)
