@@ -1904,4 +1904,26 @@ func TestVBAUDTStreamRejectsMutatedNestedDeclaration(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected invalid leaf metadata in a dynamic UDT array element to be rejected")
 	}
+
+	// Exported declaration metadata can also be mutated after construction.
+	// Both codec entry points must revalidate the complete nested snapshot.
+	validLeaf, err := NewVBAUDTStreamLayout("ValidLeaf", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	validRoot, err := NewVBAUDTStreamLayout("ValidRoot", []VBAUDTStreamField{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &validLeaf},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	validRoot.Fields[0].Nested.Fields[0].Kind = runtime.ArrayKind
+	if _, err := validRoot.EncodeRandom(nil); err == nil {
+		t.Fatal("EncodeRandom accepted mutated nested leaf metadata")
+	}
+	if _, _, err := validRoot.DecodeRandom(nil); err == nil {
+		t.Fatal("DecodeRandom accepted mutated nested leaf metadata")
+	}
 }
