@@ -20,6 +20,7 @@ type VBAUDTFieldLayout struct {
 	ArrayElementNested *VBAUDTLayout
 	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
+	ElementSize int
 	EnumTypeName string
 	EnumTypeIdentity string
 	ElementEnumTypeName string
@@ -91,14 +92,19 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Enum array metadata requires Long elements and both name and identity", name, field.Name)
 			}
 			if field.EnumTypeName != "" || field.EnumTypeIdentity != "" { return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar Enum metadata cannot be used on an array", name, field.Name) }
-			if len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.StringKind || field.ElementKind == runtime.ArrayKind {
+			if len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed array requires bounds and a supported scalar or nested UDT ElementKind", name, field.Name)
 			}
-			if field.Encoding != "" {
-				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array cannot specify Encoding", name, field.Name)
-			}
 			elementWidth := 0
-			if field.ElementKind == runtime.UserDefinedKind {
+			if field.ElementKind == runtime.StringKind {
+				if field.ArrayElementNested != nil || field.ElementSize < 1 || field.ElementSize > maxVBAUDTFixedStringLength || field.Encoding != "ASCII" {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String array elements require ElementSize 1..%d and Encoding \\"ASCII\\"", name, field.Name, maxVBAUDTFixedStringLength)
+				}
+				elementWidth = field.ElementSize
+			} else if field.ElementKind == runtime.UserDefinedKind {
+				if field.ElementSize != 0 || field.Encoding != "" {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested UDT array cannot specify ElementSize or Encoding", name, field.Name)
+				}
 				if field.ArrayElementNested == nil || field.ArrayElementNested.Size < 1 || field.ArrayElementNested.Name == "" {
 					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested UDT array requires a valid element layout", name, field.Name)
 				}
@@ -109,8 +115,8 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 				field.ArrayElementNested = &nested
 				elementWidth = nested.Size
 			} else {
-				if field.ArrayElementNested != nil {
-					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar array cannot specify nested element layout", name, field.Name)
+				if field.ArrayElementNested != nil || field.ElementSize != 0 || field.Encoding != "" {
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar array cannot specify nested layout, ElementSize, or Encoding", name, field.Name)
 				}
 				var err error
 				elementWidth, err = vbaFileValueSize(field.ElementKind)
@@ -457,6 +463,8 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 	width := 0
 	if field.ArrayElementNested != nil {
 		width = field.ArrayElementNested.Size
+	} else if field.ElementKind == runtime.StringKind {
+		width = field.ElementSize
 	} else {
 		var err error
 		width, err = vbaFileValueSize(field.ElementKind)
@@ -490,6 +498,12 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 				childValues[childField.Name] = childValue
 			}
 			part, err = field.ArrayElementNested.Encode(childValues)
+		} else if field.ElementKind == runtime.StringKind {
+			var textValue string
+			textValue, err = element.Text()
+			if err == nil {
+				part, err = encodeVBAUDTFixedString(textValue, field.ElementSize)
+			}
 		} else {
 			part, err = encodeVBAFileValue(element)
 		}
@@ -505,6 +519,8 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 	width := 0
 	if field.ArrayElementNested != nil {
 		width = field.ArrayElementNested.Size
+	} else if field.ElementKind == runtime.StringKind {
+		width = field.ElementSize
 	} else {
 		var err error
 		width, err = vbaFileValueSize(field.ElementKind)
@@ -524,6 +540,8 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 				return runtime.Variant{}, decodeErr
 			}
 			value = newVBAUDTLayoutValue(*field.ArrayElementNested, child)
+		} else if field.ElementKind == runtime.StringKind {
+			value = runtime.String(string(data[offset : offset+width]))
 		} else {
 			var consumed int
 			var decodeErr error
