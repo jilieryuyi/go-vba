@@ -82,3 +82,49 @@ func TestParenthesizedVariantTypedByRefUsesConvertedTemporary(t *testing.T) {
 		t.Fatalf("callee observed = %v, %v; want 4 after Variant-to-Integer conversion and increment", got, numberErr)
 	}
 }
+
+
+func TestVariantByRefRejectsFixedLengthStringStorageWithoutExecutingCallee(t *testing.T) {
+	source := "Private value As String * 5\nPrivate observed As String\n" +
+		"Private Sub Assign(ByRef target As Variant)\n" +
+		"target = \"changed\"\nobserved = \"ran\"\nEnd Sub"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("FixedStringVariantByRef", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
+	if err := ctx.Execute(parseStatementsForContext("value = \"keep\"")); err != nil {
+		t.Fatalf("initialize fixed String: %v", err)
+	}
+	err := ctx.Execute(parseStatementsForContext("Assign value"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("Execute error = %v; want ErrUnsupportedArgument", err)
+	}
+	value, getErr := state.variables.Get("value")
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	actual, textErr := value.Text()
+	if textErr != nil || actual != "keep " {
+		t.Fatalf("caller fixed String = %q, %v; want unchanged padded value %q", actual, textErr, "keep ")
+	}
+	observed, getErr := state.variables.Get("observed")
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	observedText, textErr := observed.Text()
+	if textErr != nil || observedText != "" {
+		t.Fatalf("callee body ran before ByRef validation: observed = %q, %v; want empty", observedText, textErr)
+	}
+}
