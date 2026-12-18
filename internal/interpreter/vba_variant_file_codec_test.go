@@ -723,3 +723,32 @@ func TestVBAFileDecimalEncoderRejectsCoefficientBeyond96BitsAndScaleBeyond28(t *
 		t.Fatal("Decimal requiring scale 29 was accepted")
 	}
 }
+
+
+func TestVBAFileVariantLongLongPayloadPreservesSignedBoundaries(t *testing.T) {
+	for _, raw := range []int64{-1 << 63, (-1 << 63) + 1, -1, 0, 1, (1 << 63) - 2, (1 << 63) - 1} {
+		value := runtime.LongLong(raw)
+		encoded, err := encodeVBAFileVariant(value, false)
+		if err != nil {
+			t.Fatalf("encode Variant LongLong(%d): %v", raw, err)
+		}
+		if len(encoded) != 10 || binary.LittleEndian.Uint16(encoded[:2]) != 0x0020 {
+			t.Fatalf("Variant LongLong(%d) encoded as %x; want descriptor 20 00 and eight-byte payload", raw, encoded)
+		}
+		wantPayload := make([]byte, 8)
+		binary.LittleEndian.PutUint64(wantPayload, uint64(raw))
+		if !bytes.Equal(encoded[2:], wantPayload) {
+			t.Errorf("Variant LongLong(%d) payload = %x, want %x", raw, encoded[2:], wantPayload)
+			continue
+		}
+		decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded, false)
+		if err != nil {
+			t.Fatalf("decode Variant LongLong(%d): %v", raw, err)
+		}
+		got, valueErr := decoded.Int64()
+		if valueErr != nil || decoded.Kind() != runtime.LongLongKind || got != raw || consumed != len(encoded) {
+			t.Errorf("decoded Variant LongLong(%d) = kind %s, value %d, consumed %d, err %v",
+				raw, decoded.Kind(), got, consumed, valueErr)
+		}
+	}
+}
