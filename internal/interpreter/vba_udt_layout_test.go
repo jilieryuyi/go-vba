@@ -2785,3 +2785,67 @@ func TestVBAUDTStreamDynamicNestedArrayAcceptsVBAIntegerBoundEndpoints(t *testin
 		}
 	}
 }
+
+func TestVBAUDTStreamDynamicNestedArrayRejectsEveryTruncatedPrefix(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("TruncationChild", []VBAUDTStreamField{
+		{Name: "ID", Kind: runtime.LongKind},
+		{Name: "Text", Kind: runtime.StringKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	placeholder := runtime.UserDefinedValue("TruncationChild", map[string]runtime.Variant{
+		"ID": runtime.Long(0), "Text": runtime.String(""),
+	})
+	children, err := runtime.ArrayWithBounds(bounds, placeholder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []runtime.Variant{
+		runtime.UserDefinedValue("TruncationChild", map[string]runtime.Variant{
+			"ID": runtime.Long(0x1020304), "Text": runtime.String("first"),
+		}),
+		runtime.UserDefinedValue("TruncationChild", map[string]runtime.Variant{
+			"ID": runtime.Long(-7), "Text": runtime.String("second payload"),
+		}),
+	} {
+		if err := children.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	layout, err := NewVBAUDTStreamLayout("TruncationParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Children": children,
+		"Tail":     runtime.Integer(0x1234),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Every strict prefix must fail, including truncation inside the array
+	// descriptor, either nested UDT's fixed-width member, each String length
+	// descriptor, each String payload, and the following UDT member.
+	for end := 0; end < len(encoded); end++ {
+		if _, _, err := layout.DecodeRandom(encoded[:end]); err == nil {
+			t.Errorf("DecodeRandom accepted truncated prefix of %d/%d bytes", end, len(encoded))
+		}
+	}
+	decoded, consumed, err := layout.DecodeRandom(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(0x1234)); !equal {
+		t.Fatalf("Tail = %v, want 0x1234", decoded["Tail"])
+	}
+}
+
