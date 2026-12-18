@@ -2325,3 +2325,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Re-open the official Learn publication page and verify that the 3.0 PDF, DOCX, and consolidated ZIP download entries are published.
 - [ ] Retrieve and parse the actual 3.0 document; current web access to the Azure-hosted downloads returns an inaccessible/internal-error response, so no complete 3.0 clause audit is claimed.
 - Source page: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74.
+
+
+### Loc follow-up — Binary last-byte semantics
+- [x] Verify Loc after Binary Get reports the last byte read, not the next byte position.
+- [x] Verify Loc after Binary Put reports the last byte written.
+- [x] Keep both cases inside the existing `internal/interpreter/builtin_file_io_test.go` module test file.
+- [ ] Run these regressions and the full Go suite on a functioning CI runner.
