@@ -4930,7 +4930,7 @@ func TestVBAUDTStreamDynamicStringArrayRejectsExtendedAndTruncatedLengthsAtomica
 	}{
 		{name: "extended length sentinel", stringPayload: []byte{0xff, 0xff}},
 		{name: "declared payload truncated", stringPayload: []byte{3, 0, 'a', 'b'}},
-		{name: "maximum supported length truncated", stringPayload: []byte{0xe6, 0xff, 'x'}},
+		{name: "maximum supported length truncated", stringPayload: []byte{0xf6, 0xff, 'x'}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
