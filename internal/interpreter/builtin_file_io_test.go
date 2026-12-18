@@ -1628,3 +1628,29 @@ func TestSequentialTextStatementsRejectIncompatibleFileModes(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintControlHelpersRejectNonSequentialOutputModes(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(111, "binary-print-control.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.PositionPrintFileNumber(111, 1); !errors.Is(err, ErrBadFileMode) {
+		t.Fatalf("PositionPrintFileNumber on Binary = %v, want ErrBadFileMode", err)
+	}
+	if err := ctx.WritePrintSpacesFileNumber(111, 0); !errors.Is(err, ErrBadFileMode) {
+		t.Fatalf("WritePrintSpacesFileNumber(0) on Binary = %v, want ErrBadFileMode", err)
+	}
+	if err := ctx.AdvancePrintZoneFileNumber(111); !errors.Is(err, ErrBadFileMode) {
+		t.Fatalf("AdvancePrintZoneFileNumber on Binary = %v, want ErrBadFileMode", err)
+	}
+	if err := ctx.CloseFileNumber(111); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.OpenFileNumber(112, "random-print-control.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.PositionPrintFileNumber(112, 1); !errors.Is(err, ErrBadFileMode) {
+		t.Fatalf("PositionPrintFileNumber on Random = %v, want ErrBadFileMode", err)
+	}
+}
