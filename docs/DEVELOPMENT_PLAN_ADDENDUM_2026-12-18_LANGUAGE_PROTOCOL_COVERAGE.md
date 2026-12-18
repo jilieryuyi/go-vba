@@ -1353,3 +1353,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - [x] Apply the same valid-UTF-8 boundary to fixed-length UDT String decoding; add regression in the existing `internal/interpreter/vba_udt_layout_test.go`.
 - Additional commits: `dfa23cca434bc9a6b39a832e9715c9188c3a8499`, `3b605763366da1cc624df335a8dfcc8187fd2a20`.
+
+## 2026-12-18 implementation increment — Binary scalar Variant descriptor round-trip matrix
+
+- [x] Extend the existing `internal/interpreter/vba_variant_file_codec_test.go` with Binary-mode round-trip coverage for every currently supported scalar Variant subtype: Empty, Null, Integer, Long, Single, Double, Currency, Date, String, Error, Boolean, Decimal, and LongLong.
+- [x] Assert each exact 16-bit descriptor, decoded subtype/value, exact consumed extent, and preservation of a following-record sentinel.
+- [x] Initialize the Binary String destination to the known payload width because Binary Variant String has no length prefix.
+- [x] Keep the test in the existing Variant file-codec test module; no new test file.
+- [ ] Execute the focused Variant codec tests and full Go suite on a functioning Go runner; source is committed but execution remains unverified.
+- LP-03/LP-06: closes the Binary successful-round-trip matrix for all scalar descriptors already supported by the codec. It does not claim full array/UDT/type-coercion or normative protocol coverage.
+- Test commit: `9f17414eea44c60ef101626f62ca334f80645a05`.
