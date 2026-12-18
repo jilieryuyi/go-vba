@@ -4908,7 +4908,7 @@ func TestVBAUDTStreamDynamicScalarArrayDescriptorBoundaryMatrix(t *testing.T) {
 					if boundsErr != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
 						t.Fatalf("decoded bounds = %#v, err=%v; want %#v", gotBounds, boundsErr, bounds)
 					}
-					if got, valueErr := values["Tail"].Int64(); valueErr != nil || got != int64(int32(0x90abcdef)) {
+					if got, valueErr := values["Tail"].Int64(); valueErr != nil || got != -1867788817 {
 						t.Fatalf("Tail = %d, err=%v; want signed 0x90abcdef", got, valueErr)
 					}
 				})
