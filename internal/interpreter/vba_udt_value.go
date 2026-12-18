@@ -13,6 +13,11 @@ import (
 // EncodeVBAUDTValue encodes a runtime UDT using an explicitly validated
 // layout. The UDT's declared type name, when present, must match the layout.
 func EncodeVBAUDTValue(layout VBAUDTLayout, value runtime.Variant) ([]byte, error) {
+	return EncodeVBAUDTValueWithCodec(layout, value, VBAASCIIFileTextCodec{})
+}
+
+// EncodeVBAUDTValueWithCodec encodes a UDT using a host-selected ANSI codec.
+func EncodeVBAUDTValueWithCodec(layout VBAUDTLayout, value runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
 	if value.Kind() != runtime.UserDefinedKind {
 		return nil, fmt.Errorf("VBA UDT %s: got %s value, want UserDefined", layout.Name, value.Kind())
 	}
@@ -36,12 +41,17 @@ func EncodeVBAUDTValue(layout VBAUDTLayout, value runtime.Variant) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	return layout.Encode(fields)
+	return layout.EncodeWithCodec(fields, codec)
 }
 
 // DecodeVBAUDTValue decodes one record into a typed runtime UDT value.
 func DecodeVBAUDTValue(layout VBAUDTLayout, data []byte) (runtime.Variant, error) {
-	fields, err := layout.Decode(data)
+	return DecodeVBAUDTValueWithCodec(layout, data, VBAASCIIFileTextCodec{})
+}
+
+// DecodeVBAUDTValueWithCodec decodes a UDT using a host-selected ANSI codec.
+func DecodeVBAUDTValueWithCodec(layout VBAUDTLayout, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
+	fields, err := layout.DecodeWithCodec(data, codec)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -56,7 +66,7 @@ func (c *EvaluationContext) PutFileUDTRecord(number int, record int64, layout VB
 	if layout.Size < 1 {
 		return fmt.Errorf("VBA UDT %s: invalid record size %d", layout.Name, layout.Size)
 	}
-	data, err := EncodeVBAUDTValue(layout, value)
+	data, err := EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
 	if err != nil {
 		return err
 	}
@@ -77,10 +87,14 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 	if len(data) != layout.Size {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: Random record has %d bytes; layout requires exactly %d", layout.Name, len(data), layout.Size)
 	}
-	return decodeVBAUDTInto(layout, destination, data)
+	return decodeVBAUDTIntoWithCodec(layout, destination, data, c.currentFileTextCodec())
 }
 
 func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	return decodeVBAUDTIntoWithCodec(layout, destination, data, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTIntoWithCodec(layout VBAUDTLayout, destination runtime.Variant, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
 	if destination.Kind() != runtime.UserDefinedKind {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: destination has kind %s, want UserDefined", layout.Name, destination.Kind())
 	}
@@ -100,7 +114,7 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 			return runtime.Variant{}, fmt.Errorf("%w: VBA UDT %s destination requires declaration %s, got %s", ErrUDTTypeMismatch, layout.Name, layout.TypeIdentity, identity)
 		}
 	}
-	fields, err := layout.Decode(data)
+	fields, err := layout.DecodeWithCodec(data, codec)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -112,7 +126,7 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
-			value, fieldErr = decodeVBAUDTInto(*field.Nested, current, data[field.Offset:field.Offset+field.Size])
+			value, fieldErr = decodeVBAUDTIntoWithCodec(*field.Nested, current, data[field.Offset:field.Offset+field.Size], codec)
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
@@ -121,7 +135,7 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
-			value, fieldErr = decodeVBAUDTArrayInto(*field.ArrayElementNested, field.ArrayBounds, current, data[field.Offset:field.Offset+field.Size])
+			value, fieldErr = decodeVBAUDTArrayIntoWithCodec(*field.ArrayElementNested, field.ArrayBounds, current, data[field.Offset:field.Offset+field.Size], codec)
 			if fieldErr != nil {
 				return runtime.Variant{}, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, fieldErr)
 			}
@@ -138,6 +152,10 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 // from the destination's point of view: each decoded element is merged into
 // its existing typed value so declaration identities survive Get #.
 func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, expectedBounds []runtime.ArrayBound, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	return decodeVBAUDTArrayIntoWithCodec(elementLayout, expectedBounds, destination, data, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTArrayIntoWithCodec(elementLayout VBAUDTLayout, expectedBounds []runtime.ArrayBound, destination runtime.Variant, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
 	if destination.Kind() != runtime.ArrayKind {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT array: destination has kind %s, want Array", destination.Kind())
 	}
@@ -166,7 +184,7 @@ func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, expectedBounds []runtime.
 	updated := destination.Clone()
 	for index, current := range elements {
 		start := index * elementLayout.Size
-		value, decodeErr := decodeVBAUDTInto(elementLayout, current, data[start:start+elementLayout.Size])
+		value, decodeErr := decodeVBAUDTIntoWithCodec(elementLayout, current, data[start:start+elementLayout.Size], codec)
 		if decodeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("element %d: %w", index, decodeErr)
 		}
@@ -182,6 +200,10 @@ func decodeVBAUDTArrayInto(elementLayout VBAUDTLayout, expectedBounds []runtime.
 // are UDT values. Array bounds are not written to the file; the declaration
 // supplies the shape, while each element uses its registered explicit layout.
 func encodeVBAFileUDTArray(layout VBAUDTLayout, array runtime.Variant) ([]byte, error) {
+	return encodeVBAFileUDTArrayWithCodec(layout, array, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAFileUDTArrayWithCodec(layout VBAUDTLayout, array runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
 	if array.Kind() != runtime.ArrayKind || !array.IsArrayAllocated() {
 		return nil, fmt.Errorf("VBA UDT array %s: expected an allocated array", layout.Name)
 	}
@@ -197,7 +219,7 @@ func encodeVBAFileUDTArray(layout VBAUDTLayout, array runtime.Variant) ([]byte, 
 	}
 	data := make([]byte, 0, len(elements)*layout.Size)
 	for index, element := range elements {
-		encoded, encodeErr := EncodeVBAUDTValue(layout, element)
+		encoded, encodeErr := EncodeVBAUDTValueWithCodec(layout, element, codec)
 		if encodeErr != nil {
 			return nil, fmt.Errorf("VBA UDT array %s element %d: %w", layout.Name, index, encodeErr)
 		}
@@ -212,6 +234,10 @@ func encodeVBAFileUDTArray(layout VBAUDTLayout, array runtime.Variant) ([]byte, 
 // decodeVBAFileUDTArrayInto restores each element into its existing typed
 // destination. This keeps declaration identity for every array element.
 func decodeVBAFileUDTArrayInto(layout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
+	return decodeVBAFileUDTArrayIntoWithCodec(layout, destination, data, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAFileUDTArrayIntoWithCodec(layout VBAUDTLayout, destination runtime.Variant, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
 	if destination.Kind() != runtime.ArrayKind || !destination.IsArrayAllocated() {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT array %s: destination must be allocated", layout.Name)
 	}
@@ -239,7 +265,7 @@ func decodeVBAFileUDTArrayInto(layout VBAUDTLayout, destination runtime.Variant,
 	result := destination.Clone()
 	for i, element := range elements {
 		start := i * layout.Size
-		decoded, decodeErr := decodeVBAUDTInto(layout, element, data[start:start+layout.Size])
+		decoded, decodeErr := decodeVBAUDTIntoWithCodec(layout, element, data[start:start+layout.Size], codec)
 		if decodeErr != nil {
 			return runtime.Variant{}, fmt.Errorf("VBA UDT array %s element %d: %w", layout.Name, i, decodeErr)
 		}
