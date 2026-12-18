@@ -3590,3 +3590,16 @@ func TestVBAUDTLayoutHostCodecRejectsUnmappableFixedString(t *testing.T) {
 		t.Fatal("expected malformed fixed String bytes to be rejected")
 	}
 }
+
+
+func TestVBAUDTASCIIFieldDoesNotSilentlyUseHostANSIOverride(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Invariant", []VBAUDTFieldLayout{
+		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.EncodeWithCodec(map[string]runtime.Variant{"Text": runtime.String("café")}, VBAWindows1252FileTextCodec{}); err == nil {
+		t.Fatal("ASCII field must not silently switch to the host ANSI code page")
+	}
+}
