@@ -4791,7 +4791,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		} else if file.mode == VBAFileRandom && dynamicArray && udtArrayLayout != nil {
 			value, err = decodeVBAFileDynamicUDTArrayWithCodec(*udtArrayLayout, cell.arrayElementDefault, data, c.currentFileTextCodec())
 		} else if file.mode == VBAFileRandom && dynamicArray {
-			value, err = decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(cell.arrayElementDefault, data, 0, c.currentFileTextCodec())
+			value, err = decodeVBAFileDynamicArrayWithCodec(cell.arrayElementDefault, data, c.currentFileTextCodec())
 		} else if randomFixedVariantArray {
 			value, err = decodeVBAFileVariantArrayIntoWithCodec(current, data, true, c.currentFileTextCodec())
 		} else if udtArrayLayout != nil {
