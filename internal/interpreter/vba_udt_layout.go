@@ -129,6 +129,15 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: unsupported array element kind: %w", name, field.Name, err)
 				}
 			}
+			// Fixed VBA arrays have at least one and at most 60 dimensions,
+			// and every declared bound is a signed 32-bit VBA Long. Apply the
+			// same declaration constraints used by the stream UDT codec before
+			// computing the aggregate byte width.
+			validatedBounds, boundsErr := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
+			if boundsErr != nil {
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: %w", name, field.Name, boundsErr)
+			}
+			field.ArrayBounds = validatedBounds
 			count := 1
 			for _, bound := range field.ArrayBounds {
 				if bound.Upper < bound.Lower {
