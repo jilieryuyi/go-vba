@@ -78,6 +78,8 @@ A task is complete only when implementation, same-module regression tests, norma
 
 ## Validation log
 
+- 2026-12-18: push runs #24400 (`50265718947`), #24401 (`50265739271`), and #24402 (`50265763998`) report both Go and Windows native Automation jobs failed with `steps: null` and no logs. This provides no evidence that source tests ran or failed; no test pass is claimed.
+
 - 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
 - 2026-12-18: push run #24362 (commit `3be094cb`) and #24366 (plan commit `fd524ff8`) both reported Go and Windows native Automation jobs as failed with `steps: null`; no executable test output was available. Later commits have no associated successful run in the queried push-run results.
 - 2026-12-18: push runs #24391 (`50264853753`), #24393 (`50264923298`), and #24394 (`50265001314`) completed Go and Windows native Automation jobs as failed with `steps: null` and no logs. No test execution is claimed.
