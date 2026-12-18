@@ -466,6 +466,25 @@ func encodeVBAUDTFixedString(value string, width int) ([]byte, error) {
 	return encoded, nil
 }
 
+// encodeVBAUDTStreamFixedString applies VBA fixed-length assignment semantics
+// at a UDT stream boundary: values are truncated to the declared width and
+// shorter values are space-padded. This remains ASCII-only until an explicit
+// ANSI code-page mapping is available.
+func encodeVBAUDTStreamFixedString(value string, width int) ([]byte, error) {
+	if width < 1 || width > maxVBAUDTFixedStringLength {
+		return nil, fmt.Errorf("fixed String width must be in the range 1..%d", maxVBAUDTFixedStringLength)
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] > 0x7f {
+			return nil, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
+		}
+	}
+	if len(value) > width {
+		value = value[:width]
+	}
+	return encodeVBAUDTFixedString(value, width)
+}
+
 // encodeVBAUDTFixedArray serializes an allocated fixed-bound array in the
 // runtime's row-major order. Dynamic/unallocated arrays are not file records.
 func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]byte, error) {
@@ -858,7 +877,7 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 			if field.FixedStringSize > 0 {
 				var textValue string
 				textValue, err = value.Text()
-				if err == nil { part, err = encodeVBAUDTFixedString(textValue, field.FixedStringSize) }
+				if err == nil { part, err = encodeVBAUDTStreamFixedString(textValue, field.FixedStringSize) }
 			} else {
 				part, err = encodeVBAFileString(value, true)
 			}
