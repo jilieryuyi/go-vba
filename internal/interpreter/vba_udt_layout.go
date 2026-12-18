@@ -670,6 +670,7 @@ type VBAUDTStreamField struct {
 	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
 	ElementSize int
+	ElementNested *VBAUDTStreamLayout
 	Nested     *VBAUDTStreamLayout
 	EnumName   string
 	EnumID     string
@@ -712,12 +713,24 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed array requires ArrayKind, bounds, and a supported non-Variant element kind", name, field.Name)
 			}
-			fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize}
-			if field.ElementKind == runtime.StringKind { fixed.Encoding = "ASCII" }
-			checked, err := NewVBAUDTLayout(name, []VBAUDTFieldLayout{fixed})
-			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
-			field.ArrayBounds = append([]runtime.ArrayBound(nil), checked.Fields[0].ArrayBounds...)
-			field.ElementSize = checked.Fields[0].ElementSize
+			if field.ElementKind == runtime.UserDefinedKind {
+				if field.ElementSize != 0 || field.ElementNested == nil {
+					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: UDT array elements require ElementNested and no ElementSize", name, field.Name)
+				}
+				child, err := cloneVBAUDTStreamLayout(field.ElementNested, make(map[*VBAUDTStreamLayout]bool))
+				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
+				field.ElementNested = &child
+				field.ArrayBounds, err = validateVBAUDTStreamArrayBounds(field.ArrayBounds)
+				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
+			} else {
+				if field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: ElementNested requires UserDefinedKind", name, field.Name) }
+				fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize}
+				if field.ElementKind == runtime.StringKind { fixed.Encoding = "ASCII" }
+				checked, err := NewVBAUDTLayout(name, []VBAUDTFieldLayout{fixed})
+				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
+				field.ArrayBounds = append([]runtime.ArrayBound(nil), checked.Fields[0].ArrayBounds...)
+				field.ElementSize = checked.Fields[0].ElementSize
+			}
 		} else if field.Nested != nil {
 			if field.Kind != runtime.UserDefinedKind {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: nested member requires UserDefinedKind", name, field.Name)
@@ -753,6 +766,12 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 			if err != nil { return VBAUDTStreamLayout{}, err }
 			fields[i].Nested = &child
 		}
+		if field.ElementNested != nil {
+			child, err := cloneVBAUDTStreamLayout(field.ElementNested, visiting)
+			if err != nil { return VBAUDTStreamLayout{}, err }
+			fields[i].ElementNested = &child
+		}
+		if len(field.ArrayBounds) != 0 { fields[i].ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...) }
 	}
 	return VBAUDTStreamLayout{Name: layout.Name, TypeIdentity: layout.TypeIdentity, Fields: fields}, nil
 }
@@ -784,6 +803,8 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 				childValues, fieldErr := value.Fields()
 				if fieldErr != nil { err = fieldErr } else { part, err = field.Nested.EncodeRandom(childValues) }
 			}
+		} else if field.FixedArray && field.ElementNested != nil {
+			part, err = encodeVBAUDTStreamNestedArray(value, field)
 		} else if field.FixedArray {
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
@@ -830,6 +851,8 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 			var child map[string]runtime.Variant
 			child, consumed, err = field.Nested.DecodeRandom(remaining)
 			if err == nil { value = newVBAUDTLayoutValue(VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}, child) }
+		} else if field.FixedArray && field.ElementNested != nil {
+			value, consumed, err = decodeVBAUDTStreamNestedArray(remaining, field)
 		} else if field.FixedArray {
 			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: func() string { if field.ElementKind == runtime.StringKind { return "ASCII" }; return "" }()}})
 			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArray(remaining[:fixed.Fields[0].Size], fixed.Fields[0]); consumed = fixed.Fields[0].Size }
@@ -889,4 +912,55 @@ func vbaUDTStreamArrayDefault(kind runtime.Kind) (runtime.Variant, error) {
 	default:
 		return runtime.Variant{}, fmt.Errorf("unsupported dynamic array element kind %s", kind)
 	}
+}
+
+
+func validateVBAUDTStreamArrayBounds(bounds []runtime.ArrayBound) ([]runtime.ArrayBound, error) {
+	if len(bounds) == 0 || len(bounds) > 60 { return nil, fmt.Errorf("fixed array requires between 1 and 60 dimensions") }
+	copyBounds := append([]runtime.ArrayBound(nil), bounds...)
+	count := 1
+	for i, bound := range copyBounds {
+		if bound.Upper < bound.Lower { return nil, fmt.Errorf("invalid array bounds at dimension %d", i+1) }
+		span := uint64(bound.Upper)-uint64(bound.Lower)
+		if span >= uint64(1<<24)/uint64(count) { return nil, fmt.Errorf("array element count exceeds supported limit") }
+		count *= int(span+1)
+	}
+	return copyBounds, nil
+}
+
+func encodeVBAUDTStreamNestedArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
+	if value.Kind() != runtime.ArrayKind || !value.IsArrayAllocated() { return nil, fmt.Errorf("nested fixed array requires an allocated Array value") }
+	bounds, err := value.ArrayBounds()
+	if err != nil { return nil, err }
+	if len(bounds) != len(field.ArrayBounds) { return nil, fmt.Errorf("array dimension count %d does not match layout dimension count %d", len(bounds), len(field.ArrayBounds)) }
+	for i := range bounds { if bounds[i] != field.ArrayBounds[i] { return nil, fmt.Errorf("array bound at dimension %d does not match layout", i+1) } }
+	count := 1
+	for _, b := range bounds { count *= int(b.Upper-b.Lower+1) }
+	out := make([]byte, 0)
+	for flat:=0; flat<count; flat++ {
+		element, e := value.ArrayAt(fixedArrayIndices(flat,bounds)); if e != nil { return nil,e }
+		if element.Kind()!=runtime.UserDefinedKind { return nil,fmt.Errorf("array element %d has kind %s, want UserDefined",flat,element.Kind()) }
+		if e=validateVBAUDTValueIdentity(element,VBAUDTLayout{Name:field.ElementNested.Name,TypeIdentity:field.ElementNested.TypeIdentity}); e!=nil { return nil,fmt.Errorf("array element %d: %w",flat,e) }
+		fields,e:=element.Fields(); if e!=nil{return nil,e}
+		part,e:=field.ElementNested.EncodeRandom(fields); if e!=nil{return nil,fmt.Errorf("array element %d: %w",flat,e)}
+		out=append(out,part...)
+	}
+	return out,nil
+}
+
+func decodeVBAUDTStreamNestedArray(data []byte, field VBAUDTStreamField) (runtime.Variant,int,error) {
+	bounds,err:=validateVBAUDTStreamArrayBounds(field.ArrayBounds); if err!=nil{return runtime.Variant{},0,err}
+	count:=1; for _,b:=range bounds { count*=int(b.Upper-b.Lower+1) }
+	values:=make([]runtime.Variant,0,count); offset:=0
+	for i:=0;i<count;i++ {
+		if offset>len(data){return runtime.Variant{},0,fmt.Errorf("invalid nested array offset")}
+		child,consumed,e:=field.ElementNested.DecodeRandom(data[offset:]); if e!=nil{return runtime.Variant{},0,fmt.Errorf("array element %d: %w",i,e)}
+		if consumed<1 || consumed>len(data)-offset{return runtime.Variant{},0,fmt.Errorf("array element %d has invalid consumed length %d",i,consumed)}
+		values=append(values,newVBAUDTLayoutValue(VBAUDTLayout{Name:field.ElementNested.Name,TypeIdentity:field.ElementNested.TypeIdentity},child))
+		offset+=consumed
+	}
+	if len(values)==0{return runtime.Variant{},0,fmt.Errorf("fixed nested array contains no elements")}
+	array,err:=runtime.ArrayWithBounds(bounds,values[0]); if err!=nil{return runtime.Variant{},0,err}
+	for i,v:=range values { if err:=array.SetArrayAt(fixedArrayIndices(i,bounds),v); err!=nil{return runtime.Variant{},0,err} }
+	return array,offset,nil
 }
