@@ -1904,7 +1904,7 @@ func TestInputFileFloatingPointLexemes(t *testing.T) {
 		t.Run(tt.input, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			fs.files["input-float.txt"] = &memoryVBAStream{data: []byte(tt.input)}
-			executeFileSource(t, ctx, "Open \\"input-float.txt\\" For Input As #1")
+			executeFileSource(t, ctx, "Open \"input-float.txt\" For Input As #1")
 			value, err := ctx.readInputFieldFileNumber(1, runtime.DoubleKind)
 			if err != nil {
 				t.Fatalf("read %q: %v", tt.input, err)
