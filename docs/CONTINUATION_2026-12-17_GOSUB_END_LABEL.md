@@ -164,10 +164,10 @@
 - Checks single-iteration behavior, single enumerator initialization, target execution, and cleanup of GoSub/loop/retry continuation and execution-frame state.
 - No runtime change and no additional test file.
 
-## Err.LastDllError lifecycle
+## Err.LastDllError reset semantics
 
-- Kept Err-object protocol coverage together in `internal/interpreter/err_object_test.go`, rather than expanding the general `on_error_test.go`.
-- Existing tests cover recording the host DLL error value, read-only access, and explicit `Err.Clear` reset.
-- Added `TestErrLastDllErrorSurvivesOnErrorResumeTransitions` to verify that `On Error GoTo`, `Resume Next`, `On Error Resume Next`, and `On Error GoTo 0` do not erase the last DLL error value, while `Err.Clear` does.
-- No runtime change or additional test file.
-- Protocol references: [MS-VBAL Err.Raise](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/51d5d48c-8c9c-4a5d-a5f0-855eb28739f1) and [Microsoft VBA Err object](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/err-object).
+- Corrected the previous interpretation: MS-VBAL specifies that the Err object is reset by every `On Error` statement and every `Resume` statement; `Err.Clear` clears all Err properties.
+- Updated `errState.clear` so these shared reset paths also clear the public `LastDllError` value. `clearAll` now delegates to the same complete reset.
+- Added `TestErrLastDllErrorResetByOnErrorAndResume` and consolidated `TestErrClearResetsPublicPropertiesButPreservesLastRaisedError` into `internal/interpreter/err_object_test.go`.
+- Kept `lastRaisedNumber` and `lastRaisedDescription` as internal history for the VBA `Error()` function; clearing the public Err object does not discard that history.
+- Protocol references: [MS-VBAL On Error](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a), [MS-VBAL Resume](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b), and [Err.Clear](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/clear-method-visual-basic-for-applications).
