@@ -3147,3 +3147,115 @@ Open "partial-dynamic-array.dat" For Random As #121 Len = 14`)
 		t.Fatalf("values(5) after failed Get = %d, %v; want unchanged 777", got, err)
 	}
 }
+
+
+func TestRandomGetPartialReadPreservesVariantStringDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["partial-get-variant.dat"] = &memoryVBAStream{data: []byte{
+		0x08, 0x00, 0x06, 0x00, 0x80, 'n', 'e', 'w', ' ', '!',
+		0x00, 0x00,
+	}}
+	executeFileSource(t, ctx, `Dim value As Variant
+value = "keep"
+Open "partial-get-variant.dat" For Random As #122 Len = 12`)
+	file := ctx.openFiles[122]
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 7, err: io.EOF}
+
+	tokens, lexDiagnostics := lexer.New("Get #122, 1, value").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("Get Variant execution error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	value, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "keep" {
+		t.Fatalf("Variant destination after incomplete Get = %q, want unchanged %q", got, "keep")
+	}
+}
+
+func TestBinaryAndRandomGetPartialReadPreservesUDTDestination(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+	}{
+		{name: "Binary", mode: VBAFileBinary},
+		{name: "Random", mode: VBAFileRandom},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			layout, err := NewVBAUDTLayout("PartialReadRecord", []VBAUDTFieldLayout{
+				{Name: "Name", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+				{Name: "Age", Kind: runtime.LongKind, Offset: 4},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+				t.Fatal(err)
+			}
+			record := runtime.UserDefinedValue("PartialReadRecord", map[string]runtime.Variant{
+				"Name": runtime.String("old!"), "Age": runtime.Long(777),
+			})
+			if err := ctx.Variables.Declare("record", record, false); err != nil {
+				t.Fatal(err)
+			}
+			path := "partial-get-udt.bin"
+			if tt.mode == VBAFileRandom {
+				path = "partial-get-udt.dat"
+			}
+			fs.files[path] = &memoryVBAStream{data: []byte{'N', 'E', 'W', '!', 1, 0, 0, 0}}
+			if err := ctx.OpenFileNumber(123, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(123, 8); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[123]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 6, err: io.EOF}
+			getStatement := "Get #123,, record"
+			if tt.mode == VBAFileRandom {
+				getStatement = "Get #123, 1, record"
+			}
+			tokens, lexDiagnostics := lexer.New(getStatement).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Fatalf("Get UDT execution error = %v, want io.ErrUnexpectedEOF", err)
+			}
+			got, err := ctx.Variables.Get("record")
+			if err != nil {
+				t.Fatal(err)
+			}
+			name, err := got.Field("Name")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if text, _ := name.Text(); text != "old!" {
+				t.Fatalf("UDT Name after incomplete Get = %q, want unchanged %q", text, "old!")
+			}
+			age, err := got.Field("Age")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value, _ := age.Int64(); value != 777 {
+				t.Fatalf("UDT Age after incomplete Get = %d, want unchanged 777", value)
+			}
+		})
+	}
+}
