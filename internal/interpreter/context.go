@@ -5320,6 +5320,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		// Numeric Input # fields consume only the VBA numeric character set.
 		var numeric strings.Builder
 		numeric.WriteByte(first)
+		trailingSpace := false
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
@@ -5329,7 +5330,14 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 				return runtime.Variant{}, err
 			}
 			if (ch >= '0' && ch <= '9') || ch == '.' || ch == 'e' || ch == 'E' || ch == '+' || ch == '-' {
+				if trailingSpace {
+					return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q inside numeric field", ch)
+				}
 				numeric.WriteByte(ch)
+				continue
+			}
+			if ch == ' ' || ch == '\t' {
+				trailingSpace = true
 				continue
 			}
 			if ch == ',' {
@@ -5355,7 +5363,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
 				return runtime.Variant{}, seekErr
 			}
-			break
+			return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q in numeric field", ch)
 		}
 		parsed, parseErr := decodeWriteRecord(numeric.String())
 		if parseErr != nil {
