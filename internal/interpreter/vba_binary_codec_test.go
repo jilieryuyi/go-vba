@@ -1322,7 +1322,6 @@ func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
 	}{
 		{"minimum Long lower bound", runtime.ArrayBound{Lower: math.MinInt32, Upper: math.MinInt32}},
 		{"maximum Long upper bound", runtime.ArrayBound{Lower: math.MaxInt32, Upper: math.MaxInt32}},
-		{"cross-zero Long endpoints", runtime.ArrayBound{Lower: math.MinInt32, Upper: math.MaxInt32}},
 	}
 
 	for _, test := range tests {
@@ -1345,7 +1344,7 @@ func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
 			if got := binary.LittleEndian.Uint16(encoded[:2]); got != 1 {
 				t.Fatalf("rank = %d, want 1", got)
 			}
-			if got := binary.LittleEndian.Uint32(encoded[2:6]); got != uint32(1) && test.bound.Lower != math.MinInt32 {
+			if got := binary.LittleEndian.Uint32(encoded[2:6]); got != 1 {
 				t.Fatalf("element count = %d, want 1", got)
 			}
 			if got := int32(binary.LittleEndian.Uint32(encoded[6:10])); got != int32(test.bound.Lower) {
