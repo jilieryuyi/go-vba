@@ -149,3 +149,10 @@
 - Asserts execution does not advance to later elements, the target statement executes once, and loop/retry/GoSub continuation plus execution-frame state is cleared.
 - The fixture uses an assignment statement for the failing division, matching executable VBA statement syntax. No new test file or runtime change.
 - CI remains subject to the previously observed job-level failures; no successful execution is claimed.
+
+## Resume Label exits nested For Each loops
+
+- Added `TestOnErrorResumeLabelExitsNestedForEachLoops` to the existing `internal/interpreter/on_error_test.go`.
+- Raises a runtime error in the innermost collection loop and resumes to a label after both outer and inner `For Each` blocks.
+- Asserts neither loop advances to another element, each enumerator factory is created once, the destination executes once, and all continuation/GoSub/execution-frame state is cleared.
+- No runtime change and no new test file. CI validation is pending.
