@@ -2799,3 +2799,49 @@ func TestInputStatementRejectsNonInputFileModes(t *testing.T) {
 		})
 	}
 }
+
+// TestPutGetWindows1250StringsUseEvaluationContextCodec exercises the
+// configured Central European codec through both scalar and Variant Put/Get
+// paths, not merely through the codec's standalone byte-table methods.
+func TestPutGetWindows1250StringsUseEvaluationContextCodec(t *testing.T) {
+	t.Run("Binary scalar String", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(VBAWindows1250FileTextCodec{}); err != nil {
+			t.Fatal(err)
+		}
+		fs.files["cp1250-binary.bin"] = &memoryVBAStream{}
+		executeFileSource(t, ctx, "Dim payload As String\nOpen \"cp1250-binary.bin\" For Binary Access Read Write As #56\npayload = \"Příliš žluťoučký\"\nPut #56,, payload\npayload = \"\"\nSeek #56, 1\nGet #56,, payload\nClose #56")
+		want := []byte{0x50, 0xf8, 0xed, 0x6c, 0x69, 0x9a, 0x20, 0x9e, 0x6c, 0x75, 0x9d, 0x6f, 0x75, 0xe8, 0x6b, 0xfd}
+		if got := fs.files["cp1250-binary.bin"].data; !bytes.Equal(got, want) {
+			t.Fatalf("Windows-1250 Binary bytes = %x, want %x", got, want)
+		}
+		value, err := ctx.Variables.Get("payload")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != "Příliš žluťoučký" {
+			t.Fatalf("Windows-1250 Binary round-trip = %q", got)
+		}
+	})
+
+	t.Run("Random Variant String", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(VBAWindows1250FileTextCodec{}); err != nil {
+			t.Fatal(err)
+		}
+		fs.files["cp1250-random.dat"] = &memoryVBAStream{}
+		executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"Příliš žluťoučký\"\nOpen \"cp1250-random.dat\" For Random As #57 Len = 32\nPut #57, 1, value\nvalue = Empty\nGet #57, 1, value\nClose #57")
+		want := []byte{0x08, 0x00, 0x10, 0x00, 0x50, 0xf8, 0xed, 0x6c, 0x69, 0x9a, 0x20, 0x9e, 0x6c, 0x75, 0x9d, 0x6f, 0x75, 0xe8, 0x6b, 0xfd}
+		if got := fs.files["cp1250-random.dat"].data[:len(want)]; !bytes.Equal(got, want) {
+			t.Fatalf("Windows-1250 Random Variant bytes = %x, want %x", got, want)
+		}
+		value, err := ctx.Variables.Get("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != "Příliš žluťoučký" {
+			t.Fatalf("Windows-1250 Random Variant round-trip = %q", got)
+		}
+	})
+}
+
