@@ -1290,3 +1290,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go 1.23 tests when a runner is available; no test pass is claimed.
 - Normative references: Microsoft VBA Loc function (Random returns the last record read/written) https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/loc-function ; Seek function (Random returns the next record) https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/seek-function .
 - Test commit: `b848e6ae3de1371676dae1760e42dcd8aadee736`.
+
+
+## 2026-12-18 implementation increment — Random Put explicit-to-implicit record progression
+
+- [x] Add statement-level coverage for explicit `Put #file, 3, value` followed by implicit `Put #file,, value`.
+- [x] Verify the second Put targets record 4, preserving sparse zero-filled records 1–2 and the first payload in record 3.
+- [x] Verify the final stream cursor is byte offset 16, the start of record 5.
+- [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Random Get/Put tests and the full Go suite on a functioning runner; no pass is claimed.
+- LP-03/LP-05: closes this explicit-to-implicit statement-level pointer case only. Full Random protocol coverage, record padding, remaining coercion/type combinations, and reference-runtime validation remain open.
