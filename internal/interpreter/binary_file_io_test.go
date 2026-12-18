@@ -333,6 +333,9 @@ func TestBinaryPutPartialWriteLeavesConsumedPrefixAndPosition(t *testing.T) {
 	if position, seekErr := fs.files["partial-prefix.bin"].Seek(0, io.SeekCurrent); seekErr != nil || position != 2 {
 		t.Fatalf("position after partial Put = %d, %v; want 2", position, seekErr)
 	}
+	if got, locErr := ctx.Loc(50); locErr != nil || got != 2 {
+		t.Fatalf("Loc after partial Binary Put = %d, %v; want last written byte position 2", got, locErr)
+	}
 }
 
 func TestRandomPutPartialWriteLeavesConsumedPrefixAndPosition(t *testing.T) {
@@ -396,6 +399,9 @@ func TestBinaryGetPartialReadIncludesByteCount(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "Get: read 1 of 3 bytes") {
 		t.Fatalf("GetFileBytes error = %v, want partial byte count", err)
+	}
+	if got, locErr := ctx.Loc(44); locErr != nil || got != 1 {
+		t.Fatalf("Loc after partial Binary Get = %d, %v; want last consumed byte position 1", got, locErr)
 	}
 }
 
