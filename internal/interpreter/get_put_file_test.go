@@ -2523,7 +2523,7 @@ func TestPutGetVariantStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		}
 		fs.files["ansi-variant-random.dat"] = &memoryVBAStream{}
 		executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"€ café\"\nOpen \"ansi-variant-random.dat\" For Random As #52 Len = 12\nPut #52, 1, value\nvalue = Empty\nGet #52, 1, value\nClose #52")
-		want := []byte{0x08, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
+		want := []byte{0x08, 0x00, 0x06, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
 		if got := fs.files["ansi-variant-random.dat"].data[:len(want)]; !bytes.Equal(got, want) {
 			t.Fatalf("Random Variant ANSI bytes = %x, want %x", got, want)
 		}
