@@ -169,5 +169,6 @@
 - Corrected the previous interpretation: MS-VBAL specifies that the Err object is reset by every `On Error` statement and every `Resume` statement; `Err.Clear` clears all Err properties.
 - Updated `errState.clear` so these shared reset paths also clear the public `LastDllError` value. `clearAll` now delegates to the same complete reset.
 - Added `TestErrLastDllErrorResetByOnErrorAndResume` and consolidated `TestErrClearResetsPublicPropertiesButPreservesLastRaisedError` into `internal/interpreter/err_object_test.go`.
+- Added `TestErrReadOnlyPropertiesRejectAssignment` for case-insensitive reads and rejected writes to the read-only `Err.Erl` and `Err.LastDllError` properties.
 - Kept `lastRaisedNumber` and `lastRaisedDescription` as internal history for the VBA `Error()` function; clearing the public Err object does not discard that history.
 - Protocol references: [MS-VBAL On Error](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a), [MS-VBAL Resume](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b), and [Err.Clear](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/clear-method-visual-basic-for-applications).
