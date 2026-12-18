@@ -505,6 +505,10 @@ func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) er
 			column = width
 		}
 	}
+	maxInt := int64(int(^uint(0) >> 1))
+	if column-1 > maxInt {
+		return runtime.ErrOverflow
+	}
 	target := int(column - 1)
 	if target < file.lineColumn {
 		if err := c.WriteLineFileNumber(number, "", true); err != nil {
