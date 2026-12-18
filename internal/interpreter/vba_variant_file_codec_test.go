@@ -169,10 +169,10 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 		{"Currency", runtime.Currency(15000), 0x0006},
 		{"Date", runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)), 0x0007},
 		{"String", runtime.String("x"), 0x0008},
-		{"Error", runtime.ErrorValue(13), 0x0010},
-		{"Boolean", runtime.Boolean(true), 0x0011},
-		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x0014},
-		{"LongLong", runtime.LongLong(7), 0x0020},
+		{"Error", runtime.ErrorValue(13), 0x000a},
+		{"Boolean", runtime.Boolean(true), 0x000b},
+		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x000e},
+		{"LongLong", runtime.LongLong(7), 0x0014},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
