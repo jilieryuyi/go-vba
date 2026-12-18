@@ -2069,6 +2069,28 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 			t.Fatalf("Loc(Binary at byte 129) = %d, %v; want 128", got, err)
 		}
 	})
+
+	t.Run("Binary reports last byte after Get and Put", func(t *testing.T) {
+		ctx, _ := newContextWithData("loc-binary-io.dat", []byte("ABCDE"))
+		if err := ctx.OpenFileNumber(93, "loc-binary-io.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		readPosition := int64(2)
+		gotBytes, err := ctx.GetFileBytes(93, &readPosition, 2)
+		if err != nil || !bytes.Equal(gotBytes, []byte("BC")) {
+			t.Fatalf("Binary Get at byte 2 = %q, %v; want BC", gotBytes, err)
+		}
+		if got, err := ctx.Loc(93); err != nil || got != 3 {
+			t.Fatalf("Loc after Binary Get bytes 2..3 = %d, %v; want last byte 3", got, err)
+		}
+		writePosition := int64(4)
+		if err := ctx.PutFileBytes(93, &writePosition, []byte("XY")); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.Loc(93); err != nil || got != 5 {
+			t.Fatalf("Loc after Binary Put bytes 4..5 = %d, %v; want last byte 5", got, err)
+		}
+	})
 }
 
 func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
