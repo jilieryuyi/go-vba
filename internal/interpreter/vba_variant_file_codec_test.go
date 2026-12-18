@@ -441,3 +441,79 @@ func TestVBAFileVariantFixedWidthPayloadTruncation(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAFileVariantRandomStringLengthBoundaries validates the 16-bit
+// Random String length descriptor at empty, maximum, over-limit, sentinel,
+// and truncated-payload boundaries. The trailing marker must remain outside
+// the consumed record even when the input buffer contains subsequent data.
+func TestVBAFileVariantRandomStringLengthBoundaries(t *testing.T) {
+	tests := []struct {
+		name      string
+		length    uint16
+		payload   int
+		wantError bool
+		wantUsed  int
+	}{
+		{"empty", 0, 0, false, 4},
+		{"one-byte", 1, 1, false, 5},
+		{"maximum", uint16(maxVBAFileStringLength), maxVBAFileStringLength, false, 2 + 2 + maxVBAFileStringLength},
+		{"maximum-truncated", uint16(maxVBAFileStringLength), maxVBAFileStringLength - 1, true, 0},
+		{"over-limit", uint16(maxVBAFileStringLength + 1), 0, true, 0},
+		{"extended-sentinel", 0xffff, 0, true, 0},
+		{"missing-prefix-byte", 0, -1, true, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := []byte{0x08, 0x00}
+			if test.payload == -1 {
+				data = append(data, 0)
+			} else {
+				prefix := make([]byte, 2)
+				binary.LittleEndian.PutUint16(prefix, test.length)
+				data = append(data, prefix...)
+				data = append(data, make([]byte, test.payload)...)
+			}
+			if test.name == "empty" || test.name == "one-byte" {
+				data = append(data, 0xaa, 0xbb)
+			}
+			value, consumed, err := decodeVBAFileVariant(runtime.Empty(), data, true)
+			if (err != nil) != test.wantError {
+				t.Fatalf("decode error = %v, wantError %v", err, test.wantError)
+			}
+			if err == nil {
+				if consumed != test.wantUsed {
+					t.Fatalf("consumed = %d, want %d", consumed, test.wantUsed)
+				}
+				got, textErr := value.Text()
+				if textErr != nil || len(got) != test.payload {
+					t.Fatalf("decoded string length = %d, err %v; want %d", len(got), textErr, test.payload)
+				}
+			}
+		})
+	}
+}
+
+// TestVBAFileVariantBinaryStringUsesDestinationLength verifies that Binary
+// String records have no length prefix and consume exactly the pre-sized
+// destination byte count, rejecting every shorter payload.
+func TestVBAFileVariantBinaryStringUsesDestinationLength(t *testing.T) {
+	const destination = "VBA"
+	for payloadLength := 0; payloadLength <= len(destination); payloadLength++ {
+		data := append([]byte{0x08, 0x00}, []byte(destination[:payloadLength])...)
+		value, consumed, err := decodeVBAFileVariant(runtime.String(destination), data, false)
+		if payloadLength != len(destination) {
+			if err == nil {
+				t.Errorf("payload length %d decoded as %v; want truncation error", payloadLength, value)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("full payload rejected: %v", err)
+		}
+		got, textErr := value.Text()
+		if textErr != nil || got != destination || consumed != 2+len(destination) {
+			t.Fatalf("decoded = %q, consumed %d, err %v", got, consumed, textErr)
+		}
+	}
+}
