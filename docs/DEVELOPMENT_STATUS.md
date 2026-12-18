@@ -23205,3 +23205,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Covers all currently supported scalar Variant descriptors in Binary mode, including String's pre-sized destination rule; verifies subtype/value, exact byte consumption, and following-record sentinel preservation.
 - No new test file created. Implementation/test source is committed; execution remains unverified until a functioning runner supplies actual steps and logs.
 - Plan: `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`, LP-03/LP-06. Test commit: `9f17414eea44c60ef101626f62ca334f80645a05`.
+
+## 2026-12-18 — Random scalar Variant descriptor round-trip matrix
+
+- Added `TestVBAFileVariantRandomDescriptorRoundTripCoversEveryScalarSubtype` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- Covers the same 13 supported scalar descriptors as Binary mode; additionally validates Random String's 16-bit byte-length prefix and exact consumed extent.
+- No new test file. Source committed; execution remains unverified pending a functioning Go 1.23 runner.
+- Plan: LP-03/LP-06 in `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`. Test commit: `f5bf4f1a9fff5d22712e07640aa4609f2d8872d6`.
