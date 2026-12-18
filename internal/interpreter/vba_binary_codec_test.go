@@ -2174,6 +2174,60 @@ func TestVBAFileDynamicArrayDecoderRankAndLowerBoundBoundaries(t *testing.T) {
 }
 
 
+// TestVBAFileDynamicArrayDecoderAcceptsMaximumRankAndRejectsZeroRank pins
+// both ends of the descriptor-rank domain and checks every incomplete prefix
+// of the largest legal descriptor before any array allocation can occur.
+func TestVBAFileDynamicArrayDecoderAcceptsMaximumRankAndRejectsZeroRank(t *testing.T) {
+	if _, _, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), []byte{0, 0}); err == nil || !strings.Contains(err.Error(), "invalid dynamic array rank 0") {
+		t.Fatalf("zero-rank descriptor error = %v, want rank-0 validation error", err)
+	}
+
+	const rank = 60
+	descriptor := make([]byte, 2+8*rank)
+	binary.LittleEndian.PutUint16(descriptor[:2], rank)
+	for i := 0; i < rank; i++ {
+		offset := 2 + i*8
+		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], 1)
+		binary.LittleEndian.PutUint32(descriptor[offset+4:offset+8], 0)
+	}
+	complete := append(descriptor, 0x2a, 0, 0, 0)
+	for cut := 0; cut < len(descriptor); cut++ {
+		if _, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), complete[:cut]); err == nil || !strings.Contains(err.Error(), "short dynamic array descriptor") {
+			t.Errorf("prefix %d/%d: error = %v, consumed = %d; want short-descriptor error and zero consumption", cut, len(descriptor), err, consumed)
+		} else if consumed != 0 {
+			t.Errorf("prefix %d/%d consumed %d bytes, want 0", cut, len(descriptor), consumed)
+		}
+	}
+
+	array, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), complete)
+	if err != nil {
+		t.Fatalf("decode maximum-rank descriptor: %v", err)
+	}
+	if consumed != len(complete) {
+		t.Fatalf("consumed %d bytes, want %d", consumed, len(complete))
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != rank {
+		t.Fatalf("decoded rank = %d, want %d", len(bounds), rank)
+	}
+	for i, bound := range bounds {
+		if bound != (runtime.ArrayBound{Lower: 0, Upper: 0}) {
+			t.Errorf("dimension %d bounds = %#v, want [0,0]", i+1, bound)
+		}
+	}
+	value, err := array.ArrayAt(make([]int64, rank))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 42 {
+		t.Fatalf("maximum-rank element = %d, err %v; want 42", got, err)
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
