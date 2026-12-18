@@ -613,3 +613,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests on a functioning Go 1.23 runner; execution remains unverified.
 - Normative basis: MS-VBAL §5.4.5.11 explicitly lists LongLong Variant descriptor bytes `20 00`; the published Binary File Data Formats width table does not separately enumerate LongLong. This test verifies the repository's current eight-byte payload mapping, while compatibility with target VBA hosts remains tracked as an open specification/implementation question rather than silently treated as settled.
 - LP-01/LP-03/LP-06: closes the missing end-to-end Variant LongLong boundary regression; scalar LongLong coverage remains separately maintained in `vba_binary_codec_test.go`.
+
+
+## 2026-12-18 implementation increment — UDT decode failure preserves destination
+
+- [x] Add a regression with a valid first Long field followed by a complete but non-canonical Boolean payload.
+- [x] Verify `decodeVBAUDTInto` rejects the malformed later field and leaves all pre-existing destination fields unchanged.
+- [x] Keep the case in the existing `internal/interpreter/vba_udt_layout_test.go` UDT layout test file.
+- [ ] Execute focused UDT layout tests and the full Go suite on a functioning Go 1.23 runner; execution remains unverified.
+- LP-03/LP-05/LP-06: covers transactional destination preservation for malformed UDT member payloads, complementing scalar malformed-payload and Get/Put array preservation tests.
