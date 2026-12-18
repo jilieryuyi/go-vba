@@ -542,3 +542,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep the tests in the existing `vba_variant_file_codec_test.go` module test file.
 - [ ] Execute focused and full Go tests on a functioning runner; no local test execution is available in this workflow and latest CI runs remain failed.
 - LP-05/LP-06: expands Decimal payload validation beyond truncated payload, scale 29, and invalid sign 0x01, covering reserved-field canonicality and the legal scale/sign edge.
+
+
+## 2026-12-18 implementation increment — Decimal encoder precision limits
+
+- [x] Verify the largest unsigned 96-bit coefficient (<2^96) encodes and round-trips exactly.
+- [x] Reject a coefficient equal to 2^96 (97-bit magnitude).
+- [x] Reject a rational value requiring decimal scale 29.
+- [x] Keep encoder boundary tests alongside Decimal decoder tests in `vba_variant_file_codec_test.go`.
+- [ ] Run focused and full Go tests; no execution result is available yet. CI failures remain non-blocking.
+- LP-05/LP-06: adds encoder-side limits complementary to the decoder's reserved-field, scale, and sign validation.
