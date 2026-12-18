@@ -9407,3 +9407,18 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Verify Get statement destination and file cursor commit boundaries on malformed later elements.
 - [ ] Run focused codec tests and `go test ./...` when a functioning runner is available; no pass claimed.
 - Test commit: `0adf5504fa2c745becf2e5958af24d93be7458b0`.
+
+
+
+## 2026-12-19 continuation checkpoint — language protocol coverage
+
+- [x] Re-synchronized the plan against the current `main` head `019a7215c0ae58559a8426004abf71e13b7baf1c`; the previous session checkpoint was stale.
+- [x] Confirmed the current UDT stream codec has declaration-order support for scalar, nested UDT, fixed/dynamic arrays, and Variant array members, with consumed-byte-aware decoding and existing consolidated coverage in `internal/interpreter/vba_udt_layout_test.go`.
+- [x] Confirmed explicit host-selected Windows single-byte adapters currently include Windows-1250/1251/1252/1253/1254/1257; ASCII remains the safe default and code-page selection is not inferred.
+- [ ] LP-03/LP-06: audit and implement the normative extended-length String representation (the current UDT stream String decoder explicitly rejects the 0xFFFF extended-length marker); cover Random/Binary framing, malformed/truncated lengths, overflow limits, and adjacent members. First verify the exact grammar against MS-VBAL §5.4.5.11 before changing wire behavior.
+- [ ] LP-03/LP-06: complete UDT stream conformance matrix for every legal field/array subtype and exact byte consumption; specifically audit Binary versus Random equivalence rather than assuming parity from shared implementation.
+- [ ] LP-02: continue host ANSI code-page coverage only where the mapping table can be validated against authoritative code-page data; keep selection explicit and reject undefined/unmappable values.
+- [ ] LP-03/LP-05: continue statement-level Get/Put cursor, record padding/length, coercion, and error-precedence conformance.
+- [ ] Execute focused tests and `go test ./...` on a functioning runner. Latest push workflow for this head failed before runner allocation: both jobs had empty runner names and zero executed steps; this is infrastructure failure, not a test result, and does not block implementation.
+- Test organization: add cases to the existing module files (`vba_udt_layout_test.go`, `vba_binary_codec_test.go`, `vba_variant_file_codec_test.go`, and `get_put_file_test.go`); do not create one-off test files.
+- No 100% coverage claim is made. Protocol conformance remains the release gate, with Office/VBA reference validation required for behavior not fully specified by the available tests.
