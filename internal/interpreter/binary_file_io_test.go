@@ -29,10 +29,18 @@ func TestBinaryGetPutUsesOneBasedBytePositions(t *testing.T) {
 	if want := []byte{0x10, 0xAA, 0xBB, 0x40}; !bytes.Equal(fs.files["binary.dat"].data, want) {
 		t.Fatalf("data = %v, want %v", fs.files["binary.dat"].data, want)
 	}
-	if _, err := ctx.GetFileBytes(2, nil, 8); err == nil {
-		t.Fatal("expected short read at EOF")
-	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
-		t.Fatalf("short read mapped error = %#v, want VBA 62", mapped)
+	if partial, err := ctx.GetFileBytes(2, nil, 8); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("short read error = %v, want io.ErrUnexpectedEOF", err)
+	} else {
+		if !bytes.Equal(partial, []byte{0x30, 0x40}) {
+			t.Fatalf("partial Get bytes = %v, want [48 64]", partial)
+		}
+		if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
+			t.Fatalf("short read mapped error = %#v, want VBA 62", mapped)
+		}
+		if position, seekErr := fs.files["binary.dat"].Seek(0, io.SeekCurrent); seekErr != nil || position != 4 {
+			t.Fatalf("position after partial Get = %d, %v; want EOF position 4", position, seekErr)
+		}
 	}
 }
 
@@ -183,9 +191,15 @@ func TestRandomGetShortRecordMapsToInputPastEnd(t *testing.T) {
 	if err := ctx.SetRandomRecordLength(41, 4); err != nil {
 		t.Fatal(err)
 	}
-	_, err := ctx.GetFileRecord(41, 1)
+	partial, err := ctx.GetFileRecord(41, 1)
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("GetFileRecord error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if !bytes.Equal(partial, []byte{1, 2, 3}) {
+		t.Fatalf("partial GetFileRecord = %v, want [1 2 3]", partial)
+	}
+	if position, seekErr := fs.files["short-record.dat"].Seek(0, io.SeekCurrent); seekErr != nil || position != 3 {
+		t.Fatalf("position after partial GetFileRecord = %d, %v; want EOF position 3", position, seekErr)
 	}
 	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
 		t.Fatalf("GetFileRecord mapped error = %#v, want VBA 62", mapped)
