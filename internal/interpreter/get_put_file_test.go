@@ -2150,3 +2150,55 @@ Close #24`)
 		t.Fatalf("Binary Variant array bytes = %x, want %x", got, want)
 	}
 }
+
+
+// TestBinaryGetPutDynamicVariantArrayRoundTripFromSource verifies that Binary
+// Get uses the allocated destination bounds, reads one descriptor per element,
+// and uses the destination String length because Binary strings are unprefixed.
+func TestBinaryGetPutDynamicVariantArrayRoundTripFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["binary-dynamic-variant-array-roundtrip.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 1)
+values(-1) = 123456
+values(0) = "vba"
+values(1) = True
+Open "binary-dynamic-variant-array-roundtrip.dat" For Binary Access Write As #25
+Put #25,, values
+Close #25`)
+	executeFileSource(t, ctx, `values(-1) = 0
+values(0) = "xxx"
+values(1) = False
+Open "binary-dynamic-variant-array-roundtrip.dat" For Binary Access Read As #25
+Get #25,, values
+Close #25`)
+
+	array, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := array.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) {
+		t.Fatalf("Binary Variant array bounds = %#v, want -1 To 1", bounds)
+	}
+	checks := []struct {
+		index int64
+		want  runtime.Variant
+	}{
+		{index: -1, want: runtime.Long(123456)},
+		{index: 0, want: runtime.String("vba")},
+		{index: 1, want: runtime.Boolean(true)},
+	}
+	for _, check := range checks {
+		got, err := array.ArrayAt([]int64{check.index})
+		if err != nil {
+			t.Fatalf("read values(%d): %v", check.index, err)
+		}
+		if equal, _ := got.Equal(check.want); !equal {
+			t.Errorf("values(%d) = %v (%s), want %v (%s)", check.index, got, got.Kind(), check.want, check.want.Kind())
+		}
+	}
+}
