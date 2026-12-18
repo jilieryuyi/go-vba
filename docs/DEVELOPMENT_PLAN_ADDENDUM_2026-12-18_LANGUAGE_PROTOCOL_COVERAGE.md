@@ -993,3 +993,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `dd56393b2b3f742b07f43acfe5b6795807f13102`; Workflow #24662 (run ID `50282050070`) completed with both Go 1.23 jobs failed. GitHub returned no job steps or logs; failure cause is unknown.
 - The follow-up multidimensional round-trip test commits are `af72e08c3b7878a15e2ab399f2979903ddc91a2c` and `0ba43fc31afd39619b5121b225e983907586d4fe`. No push workflow was returned for the latest test commit; validation remains unverified.
 - CI failures remain non-blocking; no passing test run is claimed.
+
+
+## 2026-12-18 implementation increment — nested UDT fields in dynamic Random arrays
+
+- [x] Add a public Random `Put`/`Get` round trip for a dynamic array whose UDT element contains a nested UDT field and a trailing scalar field.
+- [x] Assert descriptor bytes and negative lower-bound reconstruction.
+- [x] Verify nested child values, parent scalar values, and parent UDT identity for every element.
+- [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05/LP-06: extends dynamic UDT record coverage to nested UDT fields. Nested dynamic-array fields and authoritative clause mapping remain open.
