@@ -1770,3 +1770,17 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push Actions run #24863 (`50295416825`) for regression commit `73c2c051d853644e690624d5a51af67cf3d7a78d`: Go 1.23 and Windows native Automation jobs both concluded failure with `steps: null` and no logs. No test command is evidenced as having run; this is not a source-level test failure or pass.
 - The follow-up plan commit has no associated push run at inspection time.
 - LP-07 remains infrastructure-degraded and non-blocking. Keep the test status as committed/unverified, not passing.
+
+
+## 2026-12-18 follow-up — production ANSI codec evidence
+
+- [x] Extend the existing dynamic variable-width ANSI String-array round-trip test to exercise the production `VBAWindows1252FileTextCodec`, not only the focused test codec.
+- [x] Assert the exact Windows-1252 payload bytes for `café` (`63 61 66 e9`), decode the value back, and verify consumed-byte accounting.
+- [x] Keep the regression in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Execute the focused and full Go test suites on a functioning runner; pending CI execution.
+- This strengthens LP-02/LP-03 evidence only for Windows-1252 variable-width dynamic String arrays. It does not establish general host ACP discovery, other code pages, or 100% protocol coverage.
+
+### Validation log — production ANSI codec
+
+- Test commit: 57f462c232a81580572ec8075b3e6f8ce8e3f0e7.
+- Test execution remains unverified pending Actions; do not mark as passing.
