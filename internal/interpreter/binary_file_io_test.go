@@ -1623,3 +1623,37 @@ func TestPutFullWriteWithProviderErrorStillPublishesLoc(t *testing.T) {
 		}
 	})
 }
+
+
+func TestBinaryZeroByteGetClearsPriorIncompleteEOFWithoutMovingLoc(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-zero-byte-get-eof.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x2a}}
+	if err := ctx.OpenFileNumber(154, path, VBAFileBinary, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.GetFileBytes(154, nil, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("initial incomplete Get error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if eof, err := ctx.EOF(154); err != nil || !eof {
+		t.Fatalf("EOF after incomplete Get = %v, %v; want true", eof, err)
+	}
+	if got, err := ctx.Loc(154); err != nil || got != 1 {
+		t.Fatalf("Loc after incomplete Get = %d, %v; want 1", got, err)
+	}
+
+	got, err := ctx.GetFileBytes(154, nil, 0)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("zero-byte Get = %v, %v; want empty successful read", got, err)
+	}
+	if eof, err := ctx.EOF(154); err != nil || eof {
+		t.Fatalf("EOF after zero-byte Get = %v, %v; want false", eof, err)
+	}
+	if got, err := ctx.Loc(154); err != nil || got != 1 {
+		t.Fatalf("Loc after zero-byte Get = %d, %v; want unchanged value 1", got, err)
+	}
+	if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 1 {
+		t.Fatalf("stream cursor after zero-byte Get = %d, %v; want unchanged EOF position 1", got, err)
+	}
+}
