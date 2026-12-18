@@ -10,7 +10,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-func executeFixedStringArrayModule(t *testing.T, moduleName, declaration, statement string) runtime.Variant {
+func executeFixedStringArrayModule(t *testing.T, moduleName, declaration, statement, sourceValue string) runtime.Variant {
 	t.Helper()
 	source := declaration + "\nPrivate source As String"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
@@ -29,7 +29,7 @@ func executeFixedStringArrayModule(t *testing.T, moduleName, declaration, statem
 	if moduleRuntime == nil {
 		t.Fatal("module runtime missing")
 	}
-	if err := moduleRuntime.variables.Assign("source", runtime.String("abc"), ast.LetAssignment); err != nil {
+	if err := moduleRuntime.variables.Assign("source", runtime.String(sourceValue), ast.LetAssignment); err != nil {
 		t.Fatal(err)
 	}
 	previousVariables, previousModule := ctx.Variables, ctx.currentModule
@@ -54,7 +54,7 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElements(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			values := executeFixedStringArrayModule(t, "FixedStringArray"+tc.name,
-				"Private values(0 To 1) As String * 5", tc.statement)
+				"Private values(0 To 1) As String * 5", tc.statement, "abc")
 			got, err := values.ArrayAt([]int64{0})
 			if err != nil {
 				t.Fatalf("read array element: %v", err)
@@ -64,6 +64,34 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElements(t *testing.T) {
 				if err != nil {
 					t.Fatalf("read array element: %v", err)
 				}
+			}
+			actual, err := got.Text()
+			if err != nil || actual != tc.want {
+				t.Fatalf("array element = %q, %v; want %q", actual, err, tc.want)
+			}
+		})
+	}
+}
+
+
+func TestExecuteLSetAndRSetFixedLengthStringArrayElementWidthBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, statement, source, want string
+		index                           int64
+	}{
+		{name: "LSet truncates right", statement: "LSet values(0) = source", source: "abcdef", want: "abcde", index: 0},
+		{name: "RSet truncates left", statement: "RSet values(1) = source", source: "abcdef", want: "bcdef", index: 1},
+		{name: "LSet exact width", statement: "LSet values(0) = source", source: "abcde", want: "abcde", index: 0},
+		{name: "RSet exact width", statement: "RSet values(1) = source", source: "abcde", want: "abcde", index: 1},
+		{name: "LSet empty source pads", statement: "LSet values(0) = source", source: "", want: "     ", index: 0},
+		{name: "RSet empty source pads", statement: "RSet values(1) = source", source: "", want: "     ", index: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			values := executeFixedStringArrayModule(t, "FixedStringArrayWidth"+normalizeIdentifier(tc.name),
+				"Private values(0 To 1) As String * 5", tc.statement, tc.source)
+			got, err := values.ArrayAt([]int64{tc.index})
+			if err != nil {
+				t.Fatalf("read array element: %v", err)
 			}
 			actual, err := got.Text()
 			if err != nil || actual != tc.want {
