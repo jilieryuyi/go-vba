@@ -3,6 +3,7 @@ package interpreter
 import (
 	"encoding/binary"
 	"fmt"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -41,6 +42,10 @@ var vbaVariantDescriptorKinds = func() map[uint16]runtime.Kind {
 // variable, but not a scalar Variant whose current value is an array. Object,
 // UDT and unsupported scalar payloads remain explicitly rejected.
 func encodeVBAFileVariant(value runtime.Variant, random bool) ([]byte, error) {
+	return encodeVBAFileVariantWithCodec(value, random, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAFileVariantWithCodec(value runtime.Variant, random bool, codec VBAFileTextCodec) ([]byte, error) {
 	descriptor, ok := vbaVariantTypeDescriptors[value.Kind()]
 	if !ok {
 		return nil, fmt.Errorf("VBA file I/O: unsupported Variant subtype %s", value.Kind())
@@ -51,7 +56,7 @@ func encodeVBAFileVariant(value runtime.Variant, random bool) ([]byte, error) {
 	case runtime.EmptyKind, runtime.NullKind:
 		payload = nil
 	case runtime.StringKind:
-		payload, err = encodeVBAFileString(value, random)
+		payload, err = encodeVBAFileStringWithCodec(value, random, codec)
 	default:
 		payload, err = encodeVBAFileValue(value)
 	}
@@ -68,6 +73,10 @@ func encodeVBAFileVariant(value runtime.Variant, random bool) ([]byte, error) {
 // pre-sized String destination because Binary format carries no string length;
 // Random strings carry their own 16-bit length descriptor.
 func decodeVBAFileVariant(destination runtime.Variant, data []byte, random bool) (runtime.Variant, int, error) {
+	return decodeVBAFileVariantWithCodec(destination, data, random, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAFileVariantWithCodec(destination runtime.Variant, data []byte, random bool, codec VBAFileTextCodec) (runtime.Variant, int, error) {
 	if len(data) < 2 {
 		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: short Variant type descriptor")
 	}
@@ -87,12 +96,12 @@ func decodeVBAFileVariant(destination runtime.Variant, data []byte, random bool)
 		if random {
 			stringDestination = runtime.String("")
 		}
-		value, err := decodeVBAFileString(stringDestination, payload, random)
+		value, err := decodeVBAFileStringWithCodec(stringDestination, payload, random, codec)
 		if err != nil {
 			return runtime.Variant{}, 0, err
 		}
 		text, _ := value.Text()
-		consumed := 2 + len(text)
+		consumed := 2 + len(utf16.Encode([]rune(text)))
 		if random {
 			consumed += 2
 		}
