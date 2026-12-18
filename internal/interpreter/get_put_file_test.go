@@ -2732,7 +2732,7 @@ func TestInputFileStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 			t.Fatal(err)
 		}
 		fs.files["input-ansi.txt"] = &memoryVBAStream{data: []byte{'"', 0x80, ' ', 'c', 'a', 'f', 0xe9, '"', ',', ' ', 'c', 'a', 'f', 0xe9, '\r', '\n'}}
-		executeFileSource(t, ctx, "Dim quoted As String\\nDim plain As String\\nOpen \\"input-ansi.txt\\" For Input As #54\\nInput #54, quoted, plain\\nClose #54")
+		executeFileSource(t, ctx, "Dim quoted As String\nDim plain As String\nOpen \\"input-ansi.txt\\" For Input As #54\nInput #54, quoted, plain\nClose #54")
 		for _, item := range []struct{name, want string}{{"quoted", "€ café"}, {"plain", "café"}} {
 			value, err := ctx.Variables.Get(item.name)
 			if err != nil {
@@ -2753,7 +2753,7 @@ func TestInputFileStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		if err := ctx.Variables.Declare("value", runtime.String("unchanged"), false); err != nil {
 			t.Fatal(err)
 		}
-		err := executeFileSourceError(ctx, "Open \\"input-ansi-invalid.txt\\" For Input As #55\\nInput #55, value")
+		source := "Open \\"input-ansi-invalid.txt\\" For Input As #55\nInput #55, value"\n\t\ttokens, lexDiagnostics := lexer.New(source).Scan()\n\t\tif len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }\n\t\tstatements, parseDiagnostics := parser.New(tokens).ParseStatements()\n\t\tif len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }\n\t\terr := ctx.Execute(statements)
 		if err == nil {
 			t.Fatal("Input # with undefined Windows-1252 byte succeeded")
 		}
