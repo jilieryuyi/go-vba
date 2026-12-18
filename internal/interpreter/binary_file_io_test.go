@@ -361,6 +361,9 @@ func TestRandomPutPartialWriteLeavesConsumedPrefixAndPosition(t *testing.T) {
 	if position, seekErr := fs.files["partial-prefix-record.bin"].Seek(0, io.SeekCurrent); seekErr != nil || position != 5 {
 		t.Fatalf("position after partial Put = %d, %v; want 5", position, seekErr)
 	}
+	if got, locErr := ctx.Loc(51); locErr != nil || got != 0 {
+		t.Fatalf("Random Loc after partial record Put = %d, %v; want no completed record (0)", got, locErr)
+	}
 }
 
 func TestRandomPutShortWriteRetainsRecordContext(t *testing.T) {
@@ -438,6 +441,9 @@ func TestRandomGetPartialReadIncludesRecordAndByteCount(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "Get: read record 1: read 2 of 4 bytes") {
 		t.Fatalf("GetFileRecord error = %v, want record and partial byte count", err)
+	}
+	if got, locErr := ctx.Loc(46); locErr != nil || got != 0 {
+		t.Fatalf("Random Loc after partial record Get = %d, %v; want no completed record (0)", got, locErr)
 	}
 }
 
