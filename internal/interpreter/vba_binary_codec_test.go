@@ -1252,3 +1252,65 @@ func TestVBAFileFloatingPointCodecAcceptsIEEE754SpecialValues(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAFileDateDecoderUsesAbsoluteFractionForNegativeOADates(t *testing.T) {
+	tests := []struct {
+		name   string
+		serial float64
+		want   time.Time
+	}{
+		{"negative one and quarter", -1.25, time.Date(1899, time.December, 29, 6, 0, 0, 0, time.UTC)},
+		{"negative one and three quarters", -1.75, time.Date(1899, time.December, 29, 18, 0, 0, 0, time.UTC)},
+		{"negative three quarters", -0.75, time.Date(1899, time.December, 30, 18, 0, 0, 0, time.UTC)},
+		{"negative half day", -0.5, time.Date(1899, time.December, 30, 12, 0, 0, 0, time.UTC)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := make([]byte, 8)
+			binary.LittleEndian.PutUint64(data, math.Float64bits(test.serial))
+			decoded, consumed, err := decodeVBAFileValue(runtime.DateKind, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := decoded.Time()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Equal(test.want) {
+				t.Fatalf("serial %.17g decoded as %s, want %s", test.serial, got, test.want)
+			}
+			if consumed != 8 {
+				t.Fatalf("consumed %d bytes, want 8", consumed)
+			}
+		})
+	}
+}
+
+func TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints(t *testing.T) {
+	tests := []struct {
+		name   string
+		serial float64
+		want   time.Time
+	}{
+		{"year 0100 lower endpoint", -657435, time.Date(100, time.January, 1, 0, 0, 0, 0, time.UTC)},
+		{"year 9999 final day", 2958466, time.Date(9999, time.December, 31, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := make([]byte, 8)
+			binary.LittleEndian.PutUint64(data, math.Float64bits(test.serial))
+			decoded, _, err := decodeVBAFileValue(runtime.DateKind, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := decoded.Time()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Equal(test.want) {
+				t.Fatalf("serial %.17g decoded as %s, want %s", test.serial, got, test.want)
+			}
+		})
+	}
+}
