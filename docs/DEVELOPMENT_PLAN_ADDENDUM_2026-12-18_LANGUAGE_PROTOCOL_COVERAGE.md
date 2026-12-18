@@ -1763,3 +1763,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Implementation commit: 9dec4c55491a2b7fab910637d04672fb906cb3a9.
 - Regression commit: 73c2c051d853644e690624d5a51af67cf3d7a78d.
 - Tests are committed on main; execution status is pending. CI startup failures remain non-blocking.
+
+
+### CI status — variable-width ANSI String arrays
+
+- Push Actions run #24863 (`50295416825`) for regression commit `73c2c051d853644e690624d5a51af67cf3d7a78d`: Go 1.23 and Windows native Automation jobs both concluded failure with `steps: null` and no logs. No test command is evidenced as having run; this is not a source-level test failure or pass.
+- The follow-up plan commit has no associated push run at inspection time.
+- LP-07 remains infrastructure-degraded and non-blocking. Keep the test status as committed/unverified, not passing.
