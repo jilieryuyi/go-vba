@@ -1869,3 +1869,57 @@ func TestVBAWindows1252FileTextCodecRoundTripAndRejectsUndefinedMappings(t *test
 		t.Fatal("expected Windows-1252 decoder to reject an undefined byte")
 	}
 }
+
+
+func TestVBAWindows1251FileTextCodecRoundTripsCompleteByteTable(t *testing.T) {
+	codec := VBAWindows1251FileTextCodec{}
+	for value := 0; value <= 0xff; value++ {
+		encoded := []byte{byte(value)}
+		decoded, err := codec.Decode(encoded)
+		if value == 0x98 {
+			if err == nil {
+				t.Fatal("Windows-1251 undefined byte 0x98 was accepted")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("decode byte 0x%02x: %v", value, err)
+		}
+		reencoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("encode decoded byte 0x%02x (%q): %v", value, decoded, err)
+		}
+		if !bytes.Equal(reencoded, encoded) {
+			t.Fatalf("byte 0x%02x round-tripped as %x", value, reencoded)
+		}
+	}
+
+	for _, test := range []struct {
+		text string
+		want []byte
+	}{
+		{"€", []byte{0x88}},
+		{"Ёж", []byte{0xa8, 0xe6}},
+		{"Привет", []byte{0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2}},
+		{"я", []byte{0xff}},
+		{" ", []byte{0xa0}},
+	} {
+		encoded, err := codec.Encode(test.text)
+		if err != nil {
+			t.Fatalf("encode %q: %v", test.text, err)
+		}
+		if !bytes.Equal(encoded, test.want) {
+			t.Errorf("encode %q = %x, want %x", test.text, encoded, test.want)
+		}
+		decoded, err := codec.Decode(test.want)
+		if err != nil || decoded != test.text {
+			t.Errorf("decode %x = %q, %v; want %q", test.want, decoded, err, test.text)
+		}
+	}
+	if _, err := codec.Encode("😀"); err == nil {
+		t.Fatal("Windows-1251 accepted an unmappable supplementary character")
+	}
+	if _, err := codec.Decode([]byte{0x98}); err == nil {
+		t.Fatal("Windows-1251 accepted undefined byte 0x98")
+	}
+}
