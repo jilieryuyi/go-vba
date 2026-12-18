@@ -120,3 +120,12 @@
 - [x] Kept the regression in the existing `vba_binary_codec_test.go` module test file.
 - [ ] The MS-VBAL Put table documents `FF FF` for Random strings over 64 KB but does not describe a subsequent extended-length field in the available normative text. Do not invent an extension grammar; keep this distinct from the Binary-mode no-prefix rule until further normative evidence is found.
 - Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+
+## 2026-12-18 — Random String descriptor boundary regression
+
+- [x] Added an explicit boundary test for the largest ordinary 16-bit Random String descriptor: 65,534 bytes must encode as `FE FF` (little-endian `0xFFFE`) and round-trip.
+- [x] Added the adjacent 65,535-byte rejection case. The all-ones `0xFFFF` descriptor is reserved by the Put specification for the over-64-KB sentinel and must not be emitted as an ordinary length.
+- [x] Kept the regression in the existing `vba_binary_codec_test.go`.
+- [ ] The normative Put table specifies the `FF FF` sentinel for values over 64 KB but does not define an extended-length payload grammar. Decoding/encoding that extension remains unimplemented pending normative details; do not interpret the sentinel as an ordinary length.
+- Protocol source: MS-VBAL §5.4.5.11, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
