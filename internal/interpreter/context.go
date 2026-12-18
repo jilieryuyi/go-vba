@@ -5169,6 +5169,9 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int) (runtime.Varian
 				raw.WriteByte(next)
 				continue
 			}
+			for nextErr == nil && (next == ' ' || next == '\t') {
+				next, nextErr = readByte()
+			}
 			if nextErr == nil {
 				if next == ',' {
 					break
