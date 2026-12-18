@@ -375,3 +375,13 @@
 - [x] Added Binary and Random checks proving Empty and Null consume exactly the two-byte descriptor and preserve the next record marker.
 - [x] Kept all cases in the existing `internal/interpreter/vba_variant_file_codec_test.go`.
 - [x] CI diagnosis: the latest GitHub Actions jobs report `runner_id: 0`, an empty runner name, and `steps: []`; both Linux and Windows jobs fail before a runner is assigned. This is a runner/Actions scheduling failure, not evidence of a Go test failure. Local test execution is still needed before claiming the changes pass.
+
+## 2026-12-18 — fixed-size Variant arrays in UDT stream members
+
+- [x] Extended the declaration-order UDT stream layout to accept fixed-size arrays whose declared element type is Variant (ElementKind: EmptyKind).
+- [x] Each element is serialized with its own Random Put Variant descriptor; decoding consumes exactly the declared element count, allowing heterogeneous values and preserving the next UDT member boundary.
+- [x] Binary UDT encoding/decoding inherits the same member grammar as Random mode.
+- [x] Added mixed Empty/Long/String/Boolean round-trip, non-zero lower-bound, Binary/Random parity, every-truncated-prefix rejection, trailing-byte preservation, and invalid element-width metadata tests in the existing internal/interpreter/vba_udt_layout_test.go.
+- [ ] CI/local execution remains pending; do not treat commit creation as a passing test result.
+- Protocol basis: MS-VBAL §2.2 explicitly defines fixed-size arrays of Variant as valid declared types; §5.4.5.11 specifies that UDT members are written in declaration order and Variant values carry a two-byte type descriptor.
+- References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69 and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
