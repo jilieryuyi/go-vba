@@ -3347,3 +3347,46 @@ Open "malformed-binary-variant-array.dat" For Binary Access Read As #124`)
 		}
 	}
 }
+
+
+func TestBinaryGetInvalidVariantPayloadPreservesAllDestinationElements(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// Boolean is a supported Variant subtype, but only 0x0000 and 0xffff
+	// are valid payload encodings. Keep the payload complete to distinguish
+	// semantic validation from a short read.
+	fs.files["invalid-binary-variant-payload.dat"] = &memoryVBAStream{data: []byte{
+		3, 0, 0x40, 0xe2, 0x01, 0x00,
+		11, 0, 0x01, 0x00,
+	}}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(0 To 1)
+values(0) = 111
+values(1) = False
+Open "invalid-binary-variant-payload.dat" For Binary Access Read As #124`)
+
+	tokens, lexDiagnostics := lexer.New("Get #124,, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Binary dynamic Variant array Get error = nil, want invalid Boolean payload error")
+	}
+
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []runtime.Variant{runtime.Long(111), runtime.Boolean(false)} {
+		got, getErr := values.ArrayAt([]int64{int64(index)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if equal, _ := got.Equal(want); !equal {
+			t.Fatalf("values(%d) after invalid Variant payload = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
+		}
+	}
+}
