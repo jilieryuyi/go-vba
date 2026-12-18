@@ -23220,3 +23220,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `f3782549ea0189950cf809f6f52556ef4fdfa6eb`.
 - Execution status: not run; no passing test claim. CI runner failures remain non-blocking.
 - Next protocol increment: extend array atomicity to recognized-but-malformed Boolean/Decimal/Date payloads and nested Variant arrays, then audit Get statement assignment commit boundaries.
+
+## 2026-12-18 — Recognized malformed Variant array payload atomicity
+
+- Added `TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement` to `internal/interpreter/vba_variant_file_codec_test.go`.
+- Covers noncanonical Boolean, invalid Decimal scale, and invalid Date payloads in both Binary and Random array streams. Each case follows a complete valid first element and verifies failed decoding does not mutate the destination array.
+- Test commit: `0adf5504fa2c745becf2e5958af24d93be7458b0`.
+- Execution remains unverified; no passing test is claimed. CI startup failures remain non-blocking.
+- Next: nested Variant array atomicity and Get statement commit/cursor boundaries.
