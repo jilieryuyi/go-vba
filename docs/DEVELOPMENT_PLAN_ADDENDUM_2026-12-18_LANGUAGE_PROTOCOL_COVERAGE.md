@@ -2180,3 +2180,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Host-facing ByVal entry points need a dedicated regression through the public host invocation API; current binding feeds the same `invokeProcedure` activation path, but do not count that as independently tested.
 - [ ] Re-audit the MS-VBAL numeric Let-coercion source/destination matrix against the full normative text before expanding or narrowing supported source kinds.
 - [ ] Execute Go tests on a real runner; current Actions runner availability is unreliable.
+
+
+## 2026-12-18 — Public Host ByVal numeric Let-coercion integration
+
+- [x] Add a black-box regression through `Session.InvokePublicProcedureWithHostArguments` for a required `ByVal value As Long` parameter; the procedure assigns 2.5 to its local parameter and exposes the result through a public function.
+- [x] Keep the regression in the existing root-level `host_argument_public_adapter_integration_test.go` public-adapter integration test module; no new test file.
+- [x] Confirm the public Host ByVal invocation surface is now explicitly represented in the regression suite, rather than inferred solely from the internal `invokeProcedure` activation path.
+- [ ] Run the focused public adapter test and full Go suite on a functioning runner; the test is committed but execution is not yet verified.
+- [ ] Continue the normative MS-VBAL §5.5.1.2.1 source/destination matrix audit, including Decimal precision/range and Single overflow/underflow edges. This test covers one public invocation path, not the full conversion matrix.
+- Test commit: `86c0f707370895bfc4d8c3b3e3daf3399f854714`.
