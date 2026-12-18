@@ -370,6 +370,34 @@ func TestLetCoerceNumericChecksSourceMagnitudeBeforeRounding(t *testing.T) {
 	}
 }
 
+func TestLetCoerceNumericSingleRoundsFromExactDecimal(t *testing.T) {
+	// This value is just above the midpoint between 1.0 and the next Single.
+	// Converting through Float64 first rounds it to the exact midpoint, then
+	// incorrectly rounds the tie down to 1.0. Direct rational-to-Single
+	// conversion must round the original Decimal upward.
+	midpoint := new(big.Rat).Add(big.NewRat(1, 1), big.NewRat(1, 1<<24))
+	justAbove := new(big.Rat).Add(new(big.Rat).Set(midpoint), big.NewRat(1, 1<<54))
+	value, err := Decimal(justAbove)
+	if err != nil { t.Fatal(err) }
+
+	got, err := LetCoerceNumeric(value, SingleKind)
+	if err != nil { t.Fatal(err) }
+	actual, err := got.Float64()
+	if err != nil { t.Fatal(err) }
+	want := float64(math.Nextafter32(1, 2))
+	if actual != want {
+		t.Fatalf("Single rounded value = %.10g, want next Single %.10g", actual, want)
+	}
+
+	tie, err := Decimal(midpoint)
+	if err != nil { t.Fatal(err) }
+	tied, err := LetCoerceNumeric(tie, SingleKind)
+	if err != nil { t.Fatal(err) }
+	if actual, _ := tied.Float64(); actual != 1 {
+		t.Fatalf("exact Single midpoint = %.10g, want ties-to-even 1", actual)
+	}
+}
+
 func TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow(t *testing.T) {
 	for _, tc := range []struct {
 		name string
