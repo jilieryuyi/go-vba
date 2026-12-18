@@ -590,7 +590,7 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 				if errors.Is(err, io.EOF) {
 					return decodeLine()
 				}
-				position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+				position, seekErr := seekVBAStreamCurrent(file.stream)
 				if seekErr != nil {
 					return "", fmt.Errorf("Line Input %d: locate after carriage return: %w", number, seekErr)
 				}
@@ -647,7 +647,7 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	if file == nil {
 		return false, fmt.Errorf("%w: EOF file number %d is not open", ErrBadFileNumber, number)
 	}
-	position, err := file.stream.Seek(0, io.SeekCurrent)
+	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
 		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
 	}
@@ -682,7 +682,7 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	if file == nil {
 		return 0, fmt.Errorf("%w: Loc file number %d is not open", ErrBadFileNumber, number)
 	}
-	position, err := file.stream.Seek(0, io.SeekCurrent)
+	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
 		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
 	}
@@ -710,7 +710,7 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		if position != nil {
 			return c.SeekFileRecord(number, *position)
 		}
-		current, err := file.stream.Seek(0, io.SeekCurrent)
+		current, err := seekVBAStreamCurrent(file.stream)
 		if err != nil {
 			return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
 		}
@@ -732,7 +732,7 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		file.inputPendingEmpty = false
 		file.inputPendingReadErr = nil
 	}
-	current, err := file.stream.Seek(0, io.SeekCurrent)
+	current, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
 		return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
 	}
