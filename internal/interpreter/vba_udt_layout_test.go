@@ -1230,6 +1230,15 @@ func TestVBAUDTStreamArrayBoundsValidation(t *testing.T) {
 		{name: "empty dimension", bounds: []runtime.ArrayBound{{Lower: 1, Upper: 0}}, wantErr: true},
 		{name: "maximum supported element count", bounds: []runtime.ArrayBound{{Lower: 0, Upper: (1 << 24) - 1}}},
 		{name: "element count above maximum", bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1 << 24}}, wantErr: true},
+		{name: "multidimensional maximum supported element count", bounds: []runtime.ArrayBound{
+			{Lower: -2048, Upper: 2047}, {Lower: 10, Upper: 4105},
+		}},
+		{name: "multidimensional element count above maximum", bounds: []runtime.ArrayBound{
+			{Lower: -2048, Upper: 2048}, {Lower: 10, Upper: 4105},
+		}, wantErr: true},
+		{name: "product exceeds maximum before later dimensions", bounds: []runtime.ArrayBound{
+			{Lower: 0, Upper: 1 << 24}, {Lower: 0, Upper: 1},
+		}, wantErr: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
