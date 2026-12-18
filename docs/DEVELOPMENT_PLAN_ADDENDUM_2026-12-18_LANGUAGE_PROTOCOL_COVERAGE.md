@@ -328,3 +328,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep tests in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
 - [ ] Execute focused tests and the full Go suite on a functioning runner; source is committed but execution remains unverified.
 - LP-02/LP-06: strengthens code-page mapping and malformed-byte coverage. These codec adapters remain explicit opt-ins; this test does not claim automatic host ACP detection or complete MS-VBAL text-file conformance.
+
+## Validation log — Windows ANSI codec byte-domain regressions
+
+- Test commit: `bbe1564c583e62406f1a38e084e35c27e32208cc`.
+- Push workflow #24504 (run ID `50272374995`) was queued when checked. No test execution or pass is claimed. CI remains non-blocking.
