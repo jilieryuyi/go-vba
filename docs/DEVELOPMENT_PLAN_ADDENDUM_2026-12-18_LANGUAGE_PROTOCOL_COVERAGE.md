@@ -2105,3 +2105,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests on a real runner; no pass is claimed from GitHub file updates alone.
 - Implementation commit: `2a6ec96b4daf731d26950906c5d3c6151d901432`.
 - Test commit: `083f75550d7d75ecb5cc6a68ea1c4083928cea8f`.
+
+
+## 2026-12-18 — MS-VBAL 3.0 Error relational comparison
+
+- [x] Correct `CompareValues` so two standard Error values (codes 0..65535) compare by numeric code for all six relational operators.
+- [x] A single Error operand paired with a non-Error (including Null) now raises VBA Type mismatch rather than propagating Error/Null.
+- [x] Implementation-defined Error codes are not ordered; this implementation rejects them deterministically as Type mismatch because the protocol leaves their comparison result undefined.
+- [x] Add regression coverage in the existing `internal/runtime/comparison_test.go`; no new test file.
+- [ ] Continue the same clause audit for effective-value-type coercion and the Variant/String ordering exception; current `CompareValues` lacks declared-Variant provenance, so do not approximate that exception without carrying the required type metadata.
+- [ ] Execute `go test ./internal/runtime -run 'TestCompareValues(StandardErrors|ErrorAgainst|ImplementationDefined)'` and full suite on a real runner.
+- Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f8acd631-55c1-4199-bc1e-022aaab6d9c8.
+- Implementation commit: `4e9f1f5eabb3e96dc30bf3837c1bb2725053cd45`.
+- Test commit: `0b9f836e218e28855fc9ba1993a94449ee60e4b2`.
