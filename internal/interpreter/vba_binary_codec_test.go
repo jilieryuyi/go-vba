@@ -1783,3 +1783,63 @@ func TestVBAASCIIFileTextCodecPreservesASCIIAndRejectsNonASCII(t *testing.T) {
 		t.Fatal("expected ASCII codec to reject non-ASCII bytes")
 	}
 }
+
+
+func TestVBAFileStringArraysUseConfiguredHostCodec(t *testing.T) {
+	codec := testSingleByteTextCodec{}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{-1}, runtime.String("café")); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, runtime.String("A")); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := encodeVBAFileArrayWithCodec(array, codec)
+	if err != nil {
+		t.Fatalf("encode Binary String array: %v", err)
+	}
+	if want := []byte{'c', 'a', 'f', 0xe9, 'A'}; !bytes.Equal(encoded, want) {
+		t.Fatalf("Binary String array bytes = %x, want %x", encoded, want)
+	}
+	destination, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = destination.SetArrayAt([]int64{-1}, runtime.String("????"))
+	_ = destination.SetArrayAt([]int64{0}, runtime.String("A"))
+	decoded, err := decodeVBAFileArrayWithCodec(destination, encoded, codec)
+	if err != nil {
+		t.Fatalf("decode Binary String array: %v", err)
+	}
+	for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "A"}} {
+		value, getErr := decoded.ArrayAt([]int64{item.index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if got, _ := value.Text(); got != item.want {
+			t.Errorf("array(%d) = %q, want %q", item.index, got, item.want)
+		}
+	}
+
+	randomBytes, err := encodeVBAFileDynamicArrayWithCodec(array, runtime.StringKind, 0, codec)
+	if err != nil {
+		t.Fatalf("encode Random dynamic String array: %v", err)
+	}
+	randomDecoded, err := decodeVBAFileDynamicArrayWithCodec(runtime.String(""), randomBytes, codec)
+	if err != nil {
+		t.Fatalf("decode Random dynamic String array: %v", err)
+	}
+	for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "A"}} {
+		value, getErr := randomDecoded.ArrayAt([]int64{item.index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if got, _ := value.Text(); got != item.want {
+			t.Errorf("dynamic array(%d) = %q, want %q", item.index, got, item.want)
+		}
+	}
+}
