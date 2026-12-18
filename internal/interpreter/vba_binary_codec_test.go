@@ -332,3 +332,80 @@ func TestRandomTwoDimensionalDynamicArrayPreservesBoundsAndOrder(t *testing.T) {
 		}
 	}
 }
+
+
+func TestRandomDynamicStringArrayRoundTripPreservesBoundsAndEmptyElements(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []string{"", "alpha", "", "omega"}
+	for i, value := range values {
+		if err := array.SetElement(i, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.StringKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 1 {
+		t.Fatalf("rank = %d, want 1", got)
+	}
+	if got := binary.LittleEndian.Uint32(encoded[2:6]); got != uint32(len(values)) {
+		t.Fatalf("element count = %d, want %d", got, len(values))
+	}
+	if got := int32(binary.LittleEndian.Uint32(encoded[6:10])); got != -2 {
+		t.Fatalf("lower bound = %d, want -2", got)
+	}
+
+	// Random records may contain unused bytes after the serialized array.
+	withRecordPadding := append(append([]byte(nil), encoded...), 0xCC, 0xDD)
+	decoded, err := decodeVBAFileDynamicArray(runtime.String(""), withRecordPadding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := decoded.ArrayBounds()
+	if err != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("bounds = %+v, err = %v", gotBounds, err)
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(values) {
+		t.Fatalf("decoded %d elements, want %d", len(got), len(values))
+	}
+	for i, want := range values {
+		value, textErr := got[i].Text()
+		if textErr != nil || value != want {
+			t.Errorf("element %d = %q, %v; want %q", i, value, textErr, want)
+		}
+	}
+}
+
+func TestRandomDynamicStringArrayRejectsTruncatedLengthAndExtendedLength(t *testing.T) {
+	// One dimension, one element at lower bound zero, followed by an
+	// incomplete 16-bit string length descriptor.
+	truncated := []byte{
+		1, 0,
+		1, 0, 0, 0,
+		0, 0, 0, 0,
+		1,
+	}
+	if _, err := decodeVBAFileDynamicArray(runtime.String(""), truncated); err == nil {
+		t.Fatal("expected truncated string length descriptor to be rejected")
+	}
+
+	extended := []byte{
+		1, 0,
+		1, 0, 0, 0,
+		0, 0, 0, 0,
+		0xff, 0xff,
+	}
+	if _, err := decodeVBAFileDynamicArray(runtime.String(""), extended); err == nil {
+		t.Fatal("expected unsupported extended-length string to be rejected")
+	}
+}
