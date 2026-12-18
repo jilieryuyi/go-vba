@@ -395,3 +395,5 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `52b42f85d5b1c44e444c53bb0b1db7c974a1508c`.
 - Push workflow #24518 (run ID `50273092207`) was observed with the Go 1.23 test job still queued and the Windows native Automation job failed with `steps: null` and no log URL. There is no test execution result yet; the new regression remains execution-unverified. CI remains non-blocking.
+
+- Follow-up observation: workflow #24518 later showed both Go 1.23 test and Windows native Automation jobs completed as failures, each with `steps: null` and no log URL. This still supplies no compiler/test output and does not establish a regression failure; execution remains unverified.
