@@ -22965,3 +22965,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `c05f112ea5395ebdaebc14c30f224433541d9de7`.
 - Validation: not yet executed. The predecessor commit `81f79f8b0fded8824312cc8c96ed8f25049d9589` Actions run #23922 (`50202129961`) failed both Go 1.23 jobs before exposing runner steps; the Jobs API returned `steps: null` and no log URLs. No local Go execution is available in this session. Do not claim these tests pass.
 - Scope: this expands ByRef Variant rejection coverage across scalar, array-element, and UDT-field fixed-width storage. It does not claim complete ByRef storage compatibility or 100% MS-VBAL protocol coverage.
+
+
+## 2026-12-18 — Plain Resume retries the faulting statement
+
+- Added `TestOnErrorResumeRetriesFaultingStatement` to the existing `internal/interpreter/on_error_test.go`; no separate test file was created.
+- The handler repairs a zero divisor and executes plain `Resume`. The regression expects the original division assignment to be retried, producing the quotient exactly once, while checking the captured error number and recovery-frame cleanup.
+- Test commit: `60516803082c1203575cbc2657c185aae549e63c`.
+- Validation pending; this test has not been executed in this session. Earlier Actions runs failed before exposing runner steps (`steps: null`), so no pass is inferred.
+- Scope: one focused plain-Resume retry scenario. It does not establish full MS-VBAL error-handling conformance or 100% protocol coverage.
