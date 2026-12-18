@@ -397,3 +397,14 @@ A task is complete only when implementation, same-module regression tests, norma
 - Push workflow #24518 (run ID `50273092207`) was observed with the Go 1.23 test job still queued and the Windows native Automation job failed with `steps: null` and no log URL. There is no test execution result yet; the new regression remains execution-unverified. CI remains non-blocking.
 
 - Follow-up observation: workflow #24518 later showed both Go 1.23 test and Windows native Automation jobs completed as failures, each with `steps: null` and no log URL. This still supplies no compiler/test output and does not establish a regression failure; execution remains unverified.
+
+
+## 2026-12-18 implementation increment — array destination atomicity on partial Get
+
+- [x] Add one shared table-driven regression for Binary and Random `Get` into an existing fixed Integer array.
+- [x] Make the provider deliver exactly the first element's bytes, then EOF while the second element remains incomplete.
+- [x] Assert `io.ErrUnexpectedEOF` and verify both original array elements remain unchanged, preventing partial destination commit.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Extend failure atomicity coverage to Variant and UDT destinations and dynamic-array descriptor/bounds replacement.
+- [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
+- LP-03/LP-06: expands statement-level destination atomicity from scalar to fixed arrays in Binary and Random modes.
