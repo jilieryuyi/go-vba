@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"strings"
 	"testing"
