@@ -4199,3 +4199,93 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 		})
 	}
 }
+
+
+func TestRandomGetPutMultidimensionalDynamicUDTArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["dynamic-matrix-points.dat"] = &memoryVBAStream{}
+	layout, err := NewVBAUDTLayout("MatrixPoint", []VBAUDTFieldLayout{
+		{Name: "Code", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	identity := "project:dynamic-matrix:MatrixPoint"
+	defaultPoint := runtime.UserDefinedValueWithIdentity("MatrixPoint", identity, map[string]runtime.Variant{
+		"Code": runtime.Long(0),
+	})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	points, err := runtime.ArrayWithBounds(bounds, defaultPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[[2]int64]int64{
+		{-1, 2}: 12,
+		{-1, 3}: 13,
+		{0, 2}: 22,
+		{0, 3}: 23,
+	}
+	for indices, code := range want {
+		value := runtime.UserDefinedValueWithIdentity("MatrixPoint", identity, map[string]runtime.Variant{
+			"Code": runtime.Long(int32(code)),
+		})
+		if err := points.SetArrayAt([]int64{indices[0], indices[1]}, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+
+	executeFileSource(t, ctx, "Open \"dynamic-matrix-points.dat\" For Random As #130 Len = 40\nPut #130, 1, points")
+	if got := fs.files["dynamic-matrix-points.dat"].data[:34]; !bytes.Equal(got[:2], []byte{2, 0}) {
+		t.Fatalf("dynamic UDT matrix rank bytes = %x, want 0200", got[:2])
+	}
+	if err := ctx.assign("points", runtime.UnallocatedArrayWithDefault(defaultPoint), ast.LetAssignment); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Get #130, 1, points\nClose #130")
+	got, err := ctx.Variables.Get("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := got.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != len(bounds) {
+		t.Fatalf("multidimensional bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for dimension := range bounds {
+		if gotBounds[dimension] != bounds[dimension] {
+			t.Fatalf("dimension %d bounds = %#v, want %#v", dimension+1, gotBounds[dimension], bounds[dimension])
+		}
+	}
+	for indices, wantCode := range want {
+		point, getErr := got.ArrayAt([]int64{indices[0], indices[1]})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		code, fieldErr := point.Field("Code")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		if value, _ := code.Int64(); value != wantCode {
+			t.Errorf("points(%d,%d).Code = %d, want %d", indices[0], indices[1], value, wantCode)
+		}
+		actualIdentity, identityErr := point.UserDefinedTypeIdentity()
+		if identityErr != nil || actualIdentity != identity {
+			t.Errorf("points(%d,%d) identity = %q, %v; want %q", indices[0], indices[1], actualIdentity, identityErr, identity)
+		}
+	}
+}
