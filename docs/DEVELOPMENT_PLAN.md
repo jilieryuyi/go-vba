@@ -8955,3 +8955,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Integrate the consumed-byte API into a containing-record decoder only after the actual MS-VBAL UDT/Put record grammar is verified; do not assume dynamic arrays are legal UDT members.
 - [ ] Run focused codec tests, full Go tests, race, vet, and Windows Office differential checks on an available runner. No test pass is claimed while Actions has no assigned runner.
 - Evidence commits: `4e795dc6c6cf398a243d7f78e7aa783c66199e70`, `b973d52969a0c3dd88005252edec21a399fcb7a0`.
+
+
+## 2026-12-18 — Variant-array descriptor edge cases and UDT protocol confirmation
+
+- [x] Added Random dynamic Variant-array coverage for Empty and Null elements, whose elements consist only of their two-byte VarType descriptors.
+- [x] Added rejection coverage for an unsupported VarType descriptor inside a dynamic Variant array.
+- [x] Confirmed from MS-VBAL Put/Get semantics that UDT members are serialized in declaration order, with no padding between members, and a dynamic array member carries its own descriptor (2 + 8 × rank). Binary mode applies the corresponding UDT-member rules while omitting the outer record framing.
+- [ ] Implement a declaration-order streaming UDT codec for variable-width members without weakening the existing fixed-offset layout API. It must account for fixed strings, Variant members, nested UDTs, fixed arrays, and dynamic arrays, and report exact bytes consumed.
+- [ ] Add protocol tests in the existing UDT test file; verify record-length overflow/underflow and malformed dynamic-array descriptors.
+- [ ] Execute focused/full tests on a functioning runner. No CI pass is claimed.
