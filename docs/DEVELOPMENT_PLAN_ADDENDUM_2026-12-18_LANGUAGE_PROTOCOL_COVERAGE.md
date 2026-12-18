@@ -1179,3 +1179,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Consolidate in `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Runtime execution remains unverified pending a working CI runner.
 - Test commit: `65253e99f010bb75a0108a21d1be2cc0cb2ac2cb`.
+
+
+## 2026-12-18 implementation increment — Random Seek and implicit Get
+
+- [x] Add a source-level fixture with three fixed-length Random records and seek directly to record 2.
+- [x] Verify the first omitted-record Get reads record 2 and the following omitted Get reads record 3.
+- [x] Verify the final byte cursor is exactly the boundary after record 3.
+- [x] Keep the regression in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Runtime execution remains unverified pending a functioning CI runner.
+- Test commit: `66ce43ad2b9597c1b5734fa70bd9b14f1f99fc8f`.
