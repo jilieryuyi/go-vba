@@ -2632,3 +2632,23 @@ func TestVBAUDTStreamRejectsDuplicateNamesAfterNestedLayoutMutation(t *testing.T
 		t.Fatal("accepted duplicate nested field names after layout mutation")
 	}
 }
+
+
+func TestVBAUDTStreamNormalizesMutatedNestedLayoutName(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("Child", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.Name = "  Child  "
+	parent, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+		{Name: "Nested", Kind: runtime.UserDefinedKind, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parent.Fields[0].Nested.Name; got != "Child" {
+		t.Fatalf("nested layout name = %q, want normalized name %q", got, "Child")
+	}
+}
