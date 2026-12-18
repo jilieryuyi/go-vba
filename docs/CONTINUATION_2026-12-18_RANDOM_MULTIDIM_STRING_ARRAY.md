@@ -155,3 +155,11 @@
 - [x] Asserted the decoder consumes exactly the two-byte Boolean value when trailing bytes belong to the following field.
 - [x] Kept the cases in the existing `vba_binary_codec_test.go`; no test file added.
 - Reference: [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca) specifies `FFFF` for True and `0000` for False.
+
+
+## 2026-12-18 — Exhaustive Boolean wire-value domain
+
+- [x] Consolidated the overlapping Boolean decoder tests into the existing Boolean protocol test in `vba_binary_codec_test.go`.
+- [x] Exhaustively tested all 65,536 possible 16-bit patterns: only `0x0000` and `0xFFFF` decode as False and True; every other pattern must fail without consuming bytes.
+- [x] Kept the test in the existing binary codec test file; no new test file.
+- Reference: MS-VBAL specifies Boolean file values as `FF FF` for True and `00 00` for False ([specification PDF, Get Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=114)).
