@@ -463,3 +463,23 @@ func TestStandardProcedureParenthesizedByRefFixedStringDoesNotWriteBack(t *testi
 		t.Fatalf("caller value = %q, %v; want unchanged fixed-width value %q after parenthesized ByRef argument", actual, err, "keep ")
 	}
 }
+
+
+// Parenthesized value semantics must survive another procedure boundary:
+// Forward aliases the caller, but its parenthesized forwarding expression
+// deliberately breaks that alias before Assign mutates its ByRef parameter.
+func TestStandardProcedureForwardedParenthesizedByRefFixedStringDoesNotWriteBack(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "ForwardedParenthesizedFixedStringByRef",
+		"Private value As String * 5\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub\n"+
+			"Private Sub Forward(ByRef target As String * 5)\nAssign (target)\nEnd Sub",
+		"value = \"keep\": Forward value")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "keep " {
+		t.Fatalf("caller value = %q, %v; want unchanged fixed-width value %q after parenthesized forwarding", actual, err, "keep ")
+	}
+}
