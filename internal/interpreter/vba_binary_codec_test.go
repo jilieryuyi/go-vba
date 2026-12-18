@@ -146,14 +146,30 @@ func TestFixedArrayDecoderRejectsTruncatedPayload(t *testing.T) {
 	}
 }
 
-func TestVBAFileDecimalDecoderRejectsReservedField(t *testing.T) {
-	data, err := encodeVBAFileDecimal(mustVBAFileTestDecimal(t, "123"))
+func TestVBAFileDecimalDecoderRejectsInvalidMetadata(t *testing.T) {
+	valid, err := encodeVBAFileDecimal(mustVBAFileTestDecimal(t, "123"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	data[0] = 1
-	if _, err := decodeVBAFileDecimal(data); err == nil {
-		t.Fatal("expected non-zero Decimal reserved field to be rejected")
+	tests := []struct {
+		name   string
+		mutate func([]byte)
+	}{
+		{"reserved field", func(data []byte) { data[0] = 1 }},
+		{"scale above 28", func(data []byte) { data[2] = 29 }},
+		{"invalid sign", func(data []byte) { data[3] = 1 }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := append([]byte(nil), valid...)
+			test.mutate(data)
+			if _, err := decodeVBAFileDecimal(data); err == nil {
+				t.Fatal("expected invalid Decimal metadata to be rejected")
+			}
+		})
+	}
+	if _, err := decodeVBAFileDecimal(valid[:15]); err == nil {
+		t.Fatal("expected truncated Decimal payload to be rejected")
 	}
 }
 
