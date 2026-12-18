@@ -129,3 +129,12 @@
 - [x] Kept the regression in the existing `vba_binary_codec_test.go`.
 - [ ] The normative Put table specifies the `FF FF` sentinel for values over 64 KB but does not define an extended-length payload grammar. Decoding/encoding that extension remains unimplemented pending normative details; do not interpret the sentinel as an ordinary length.
 - Protocol source: MS-VBAL §5.4.5.11, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+
+## 2026-12-18 — IEEE 754 scalar file-value coverage
+
+- [x] Added focused Single/Double codec cases for positive and negative infinity, NaN, and negative zero.
+- [x] Each case verifies encode/decode, the exact consumed byte count, and the IEEE-754 classification/sign property.
+- [x] Kept all scalar codec regressions in the existing `vba_binary_codec_test.go`.
+- Protocol basis: MS-VBAL data values define Single as IEEE 754 binary32 and Double as IEEE 754 binary64, including signed zeros, NaNs, and infinities: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2
+- [ ] CI execution still needs a functioning runner; no pass is claimed from queued or unallocated jobs.
