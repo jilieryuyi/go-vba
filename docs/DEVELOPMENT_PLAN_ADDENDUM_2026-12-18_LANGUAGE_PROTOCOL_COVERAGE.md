@@ -301,3 +301,5 @@ A task is complete only when implementation, same-module regression tests, norma
 - No CI result is claimed yet; test execution remains unverified. CI failures remain non-blocking.
 
 - Follow-up fixture refinement: persistent CR look-ahead no-progress is now modeled by a dedicated stream that returns the initial CR byte and then repeatedly returns `(0, nil)`; test commit `f3cfb8378f10bffaf83079b400207660a3d445f0`.
+
+- Push workflow run #24498 (run ID 50272001496) completed with both Go 1.23 Linux and Windows native Automation jobs failed; both returned `steps: null` and no log URLs. This is not a source-test result. The regressions remain execution-unverified and CI remains non-blocking.
