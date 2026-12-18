@@ -174,3 +174,10 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Extend the existing `internal/interpreter/vba_binary_codec_test.go` module test file with a complete 256-byte round-trip matrix, Central European characters, Euro, NBSP, malformed UTF-8, unmappable Unicode, and atomic decode failure.
 - [ ] Execute focused codec tests, the full Go suite, race, vet, formatting, and Windows Automation on a functioning runner; no passing test result is claimed.
 - LP-02 remains in progress: Windows-1250/1251/1252 are opt-in adapters, but host ACP discovery/injection policy, additional code pages (including multibyte CP932), and reference-runtime validation remain open. The single-byte codec interface must not be used to pretend multibyte encodings are supported.
+
+## Validation log — Windows-1250 increment
+
+- Push runs #24444 (`50269187663`), #24445 (`50269222959`), #24446 (`50269245935`), and #24447 (`50269272817`) all report both Go 1.23 Linux and Windows native Automation jobs failed with `steps: null` and no log URLs. These results do not show source/test execution and are not classified as code failures or passes.
+- Windows-1250 implementation commit: `eed41f3d181733ec0785c083e0796f4d7c284d03`.
+- Windows-1250 byte-table regression commit: `eaa419c9a7ed14cd6b9f995b75a2d9218415f343`; corrected Czech byte vector: `cdc057bf21b378676e3e62928fc288f07d55146d`.
+- Plan/status update commits: `c40cb828e3f0c3117a09141781cd000bd332386d`, `e83b5b0ea158a143399f0e406aea13e4737a330d`.
