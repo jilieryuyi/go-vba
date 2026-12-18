@@ -9083,3 +9083,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused codec tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; do not mark verification complete based on Actions scheduling failures.
 - [ ] Remaining protocol work: audit all MS-VBAL §5.4.5.11 descriptor cases against authoritative byte fixtures, including invalid/reserved descriptors, destination-shape constraints, and exact Get record boundaries.
 - Evidence commit: `b689d43297c0ce4659fb19d990e28bb920bbcaa2`; no test pass is claimed.
+
+
+## 2026-12-18 implementation increment — Random malformed Variant descriptor record boundary
+
+- [x] Extend the existing malformed Random Variant-array Get atomicity regression to assert that the stream position advances to the next fixed-record boundary after a complete record is read and its Variant descriptor is rejected.
+- [x] Keep the assertion in `internal/interpreter/get_put_file_test.go`; no additional test file is introduced.
+- [ ] Execute focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner. CI failures without assigned runners/step logs remain non-blocking and are not test-pass evidence.
+- LP-03/LP-05/LP-06: closes one record-pointer observation gap for malformed complete Random Variant-array records. It does not establish full Get/Put protocol coverage.
