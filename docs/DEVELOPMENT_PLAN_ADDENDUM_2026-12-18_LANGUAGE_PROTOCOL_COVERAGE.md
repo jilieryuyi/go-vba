@@ -662,3 +662,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
 - [ ] Execute focused and full Go tests on a functioning Go runner; not yet verified.
 - LP-03/LP-06: multidimensional dynamic Variant-array ordering now has an explicit wire-level regression; full host/spec compatibility review remains open.
+
+
+## 2026-12-18 implementation increment — multidimensional Variant truncation
+
+- [x] Extend the asymmetric 2-D dynamic Variant array case to test every strict prefix of the complete member stream.
+- [x] Apply the prefix matrix to both Random and Binary decoders; every incomplete descriptor/element/following-member prefix must fail with zero consumed bytes.
+- [x] Reuse the existing multidimensional Variant-array test in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Focused and full Go test execution remains unverified pending a usable runner.
+- LP-03/LP-06: multidimensional Variant arrays now have both exact descriptor/order assertions and exhaustive stream-prefix rejection assertions.
