@@ -1170,8 +1170,9 @@ func TestInputFieldRetainsReadErrorAfterFieldDelimiter(t *testing.T) {
 		err:           errInjectedSeekFailure,
 	}
 	value, err := ctx.readInputFieldFileNumber(39, runtime.StringKind)
-	if err != nil || value.StringValue() != "a" {
-		t.Fatalf("first field = %v, %v; want a, nil", value, err)
+	text, textErr := value.Text()
+	if err != nil || textErr != nil || text != "a" {
+		t.Fatalf("first field = %v, %v (text error %v); want a, nil", value, err, textErr)
 	}
 	if _, err := ctx.readInputFieldFileNumber(39, runtime.StringKind); !errors.Is(err, errInjectedSeekFailure) {
 		t.Fatalf("second field error = %v, want pending provider read error", err)
