@@ -23147,3 +23147,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Normative references: Microsoft VBA Loc and Seek function documentation.
 - Test commit: `b848e6ae3de1371676dae1760e42dcd8aadee736`.
 - Validation pending a functioning runner; no test pass is claimed.
+
+
+## 2026-12-18 — Random Put explicit-to-implicit record progression
+
+- Added `TestRandomPutExplicitRecordSetsNextImplicitRecord` to the existing `internal/interpreter/get_put_file_test.go` module test file.
+- The regression writes explicitly to Random record 3, then omits the record argument on the next Put. It asserts records 1–2 remain sparse zero-filled, the second payload is written to record 4, and the stream ends at byte offset 16 (record 5 start).
+- No new test file was created.
+- Validation: test source committed; execution remains unverified until a runner exposes real steps and logs. CI startup failures do not block continued development.
