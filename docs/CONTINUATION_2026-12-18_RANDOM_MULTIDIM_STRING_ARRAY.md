@@ -192,7 +192,7 @@
 ## 2026-12-18 — fixed-length String members in declaration-order UDT streams
 
 - [x] Added `FixedStringSize` and explicit `Encoding: "ASCII"` metadata for fixed-length String members in `VBAUDTStreamField`.
-- [x] Random and Binary UDT stream codecs now write/read the declared byte width directly, space-pad shorter values, preserve the next member boundary, and reject overlong, non-ASCII, truncated, or unsupported declarations.
+- [x] Random and Binary UDT stream codecs now write/read the declared byte width directly, space-pad shorter values, truncate overlong values per VBA fixed-String assignment semantics, preserve the next member boundary, and reject non-ASCII, truncated input records, or unsupported declarations.
 - [x] Variable-length String members retain their existing length-prefixed representation when `FixedStringSize` is zero; fixed-length behavior is opt-in and does not change existing callers.
 - [x] Added the regression cases to the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was added.
 - [ ] Execute focused and full Go tests. GitHub Actions has repeatedly failed before allocating a runner (jobs report no runner name and zero steps), so no test pass is claimed.
