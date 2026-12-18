@@ -2975,3 +2975,41 @@ func TestBinaryVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
 	}
 }
+
+
+// TestVBAWindows1250FileTextCodecExhaustsByteDomain verifies the complete
+// single-byte mapping: every defined byte round-trips exactly, every
+// undefined C1 byte is rejected, and no undefined slot is silently replaced.
+func TestVBAWindows1250FileTextCodecExhaustsByteDomain(t *testing.T) {
+	codec := VBAWindows1250FileTextCodec{}
+	for raw := 0; raw <= 0xff; raw++ {
+		input := []byte{byte(raw)}
+		decoded, err := codec.Decode(input)
+		if windows1250HighRunes[0] == 0 && raw == 0x80 {
+			// The common loop below handles this and all other undefined slots.
+		}
+		if raw < 0x80 || windows1250HighRunes[raw-0x80] != 0 {
+			if err != nil {
+				t.Errorf("decode byte 0x%02x: %v", raw, err)
+				continue
+			}
+			encoded, encodeErr := codec.Encode(decoded)
+			if encodeErr != nil || !bytes.Equal(encoded, input) {
+				t.Errorf("byte 0x%02x round trip = %x, err %v; want %x", raw, encoded, encodeErr, input)
+			}
+			continue
+		}
+		if err == nil {
+			t.Errorf("undefined Windows-1250 byte 0x%02x decoded as %q", raw, decoded)
+		}
+	}
+
+	for _, value := range []string{"☃", "漢", "😀"} {
+		if _, err := codec.Encode(value); err == nil {
+			t.Errorf("unmappable text %q was accepted", value)
+		}
+	}
+	if _, err := codec.Encode(string([]byte{0xff})); err == nil {
+		t.Fatal("invalid UTF-8 input was accepted")
+	}
+}
