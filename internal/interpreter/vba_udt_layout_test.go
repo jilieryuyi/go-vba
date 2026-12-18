@@ -4305,3 +4305,56 @@ func TestVBAUDTStreamDynamicVariantArrayPreservesMultidimensionalOrder(t *testin
 		})
 	}
 }
+
+
+// TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix extends the
+// malformed-member matrix to every fixed-width numeric storage kind. Decimal
+// has additional reserved/scale/sign invariants beyond simple truncation.
+func TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix(t *testing.T) {
+	tests := []struct {
+		name  string
+		field VBAUDTStreamField
+		tail  []byte
+	}{
+		{name: "truncated Byte", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.ByteKind}, tail: nil},
+		{name: "truncated Integer", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.IntegerKind}, tail: []byte{0x01}},
+		{name: "truncated Single", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.SingleKind}, tail: []byte{0x01, 0x02, 0x03}},
+		{name: "truncated Double", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.DoubleKind}, tail: []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}},
+		{name: "truncated Currency", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.CurrencyKind}, tail: []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}},
+		{name: "truncated Date", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.DateKind}, tail: []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}},
+		{name: "truncated LongLong", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.LongLongKind}, tail: []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}},
+		{name: "truncated Decimal", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.DecimalKind}, tail: make([]byte, 15)},
+		{name: "Decimal reserved bytes", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.DecimalKind}, tail: append([]byte{0x01}, make([]byte, 15)...)},
+		{name: "Decimal scale above 28", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.DecimalKind}, tail: append([]byte{0, 0, 29}, make([]byte, 13)...)},
+		{name: "Decimal invalid sign", field: VBAUDTStreamField{Name: "Broken", Kind: runtime.DecimalKind}, tail: append([]byte{0, 0, 0, 1}, make([]byte, 12)...)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			layout, err := NewVBAUDTStreamLayout("MalformedNumericScalarMembers", []VBAUDTStreamField{
+				{Name: "Prefix", Kind: runtime.LongKind},
+				test.field,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			data := append([]byte{0x2a, 0, 0, 0}, test.tail...)
+			for _, mode := range []struct {
+				name   string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: layout.DecodeRandom},
+				{name: "Binary", decode: layout.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					decoded, consumed, decodeErr := mode.decode(data)
+					if decodeErr == nil {
+						t.Fatalf("decoder accepted malformed %s payload: %#v", test.name, decoded)
+					}
+					if consumed != 0 {
+						t.Fatalf("decoder consumed %d bytes on failure, want 0", consumed)
+					}
+				})
+			}
+		})
+	}
+}
