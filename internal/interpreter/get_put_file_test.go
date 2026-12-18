@@ -3892,6 +3892,97 @@ Open "invalid-random-variant-array-rank.dat" For Random Access Read As #124 Len 
 }
 
 
+// TestBinaryGetNestedUDTDecodeFailurePreservesDestination verifies that a
+// malformed nested fixed-String field cannot partially update its parent UDT.
+func TestBinaryGetNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	childLayout, err := NewVBAUDTLayout("BinaryNestedText", []VBAUDTFieldLayout{
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ASCII"},
+		{Name: "Code", Kind: runtime.IntegerKind, Offset: 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentLayout, err := NewVBAUDTLayout("BinaryNestedRecord", []VBAUDTFieldLayout{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &childLayout},
+		{Name: "Tail", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil {
+		t.Fatal(err)
+	}
+	originalChild := runtime.UserDefinedValue("BinaryNestedText", map[string]runtime.Variant{
+		"Label": runtime.String("ok"), "Code": runtime.Integer(7),
+	})
+	original := runtime.UserDefinedValue("BinaryNestedRecord", map[string]runtime.Variant{
+		"Child": originalChild, "Tail": runtime.Long(99),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// The 8-byte Binary payload contains an invalid ASCII byte in the nested
+	// fixed String, followed by otherwise valid nested and parent fields.
+	fs.files["binary-nested-udt-invalid-text.dat"] = &memoryVBAStream{data: []byte{
+		0xff, 'x', 7, 0,
+		0x2a, 0, 0, 0,
+	}}
+	if err := ctx.OpenFileNumber(140, "binary-nested-udt-invalid-text.dat", VBAFileBinary, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+
+	tokens, lexDiagnostics := lexer.New("Get #140,, record").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Binary nested UDT Get error = nil, want invalid fixed-String byte error")
+	}
+
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotChild, err := got.Field("Child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotLabel, err := gotChild.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if label, _ := gotLabel.Text(); label != "ok" {
+		t.Fatalf("nested Label after failed Binary Get = %q, want unchanged %q", label, "ok")
+	}
+	gotCode, err := gotChild.Field("Code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := gotCode.Int64(); code != 7 {
+		t.Fatalf("nested Code after failed Binary Get = %d, want unchanged 7", code)
+	}
+	gotTail, err := got.Field("Tail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tail, _ := gotTail.Int64(); tail != 99 {
+		t.Fatalf("Tail after failed Binary Get = %d, want unchanged 99", tail)
+	}
+	position, err := ctx.openFiles[140].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != 8 {
+		t.Fatalf("Binary stream position after nested UDT decode failure = %d, %v; want 8", position, err)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRandomGetNestedUDTDecodeFailurePreservesDestinationAndAdvancesRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	childLayout, err := NewVBAUDTLayout("NestedText", []VBAUDTFieldLayout{
