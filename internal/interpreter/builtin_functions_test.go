@@ -1646,10 +1646,25 @@ func TestVBACVErrAndErrorBuiltins(t *testing.T) {
 		t.Fatal("Error with more than one argument should fail")
 	}
 
-	// HRESULT translation belongs to the host error boundary, not Error(number).
-	for _, hresult := range []int32{-2147352571, -2147352566, -2147352567} {
-		if _, err := ctx.builtinError([]runtime.Variant{runtime.Long(hresult)}); err == nil {
-			t.Errorf("Error(%d) should reject a negative HRESULT as an invalid error number", hresult)
+	// Known Automation HRESULTs resolve to their corresponding VBA errors;
+	// unknown negative values retain the application-defined fallback.
+	for _, test := range []struct {
+		hresult int32
+		want string
+	}{
+		{-2147352571, "Type mismatch"}, // DISP_E_TYPEMISMATCH -> 13
+		{-2147352566, "Overflow"},      // DISP_E_OVERFLOW -> 6
+		{-2147352567, "Automation error"}, // DISP_E_EXCEPTION -> 440
+		{-2147483648, "Application-defined or object-defined error"},
+	} {
+		value, err := ctx.builtinError([]runtime.Variant{runtime.Long(test.hresult)})
+		if err != nil {
+			t.Errorf("Error(%d): %v", test.hresult, err)
+			continue
+		}
+		got, textErr := value.Text()
+		if textErr != nil || got != test.want {
+			t.Errorf("Error(%d) = %q, %v; want %q", test.hresult, got, textErr, test.want)
 		}
 	}
 
