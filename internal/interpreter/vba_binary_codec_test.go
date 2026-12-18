@@ -1957,3 +1957,41 @@ func TestVBAWindows1252FileTextCodecRoundTripsCompleteByteTable(t *testing.T) {
 		}
 	}
 }
+
+// TestVBAWindows1252FileTextCodecRejectsMalformedAndUnmappableInput verifies
+// strict failure behavior and stable byte offsets for malformed host data.
+func TestVBAWindows1252FileTextCodecRejectsMalformedAndUnmappableInput(t *testing.T) {
+	codec := VBAWindows1252FileTextCodec{}
+	for _, test := range []struct {
+		name string
+		data []byte
+		want string
+	}{
+		{name: "undefined 0x81 after prefix", data: []byte{'A', 0x81}, want: "offset 1"},
+		{name: "undefined 0x8d after prefix", data: []byte{'A', 0x8d}, want: "offset 1"},
+		{name: "undefined 0x8f after prefix", data: []byte{'A', 0x8f}, want: "offset 1"},
+		{name: "undefined 0x90 after prefix", data: []byte{'A', 0x90}, want: "offset 1"},
+		{name: "undefined 0x9d after prefix", data: []byte{'A', 0x9d}, want: "offset 1"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			decoded, err := codec.Decode(test.data)
+			if err == nil {
+				t.Fatalf("Decode(%x) = %q, want an undefined-byte error", test.data, decoded)
+			}
+			if decoded != "" {
+				t.Fatalf("Decode(%x) returned partial text %q on error", test.data, decoded)
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("Decode(%x) error = %v, want %q", test.data, err, test.want)
+			}
+		})
+	}
+	for _, value := range []string{"😀", "Ā", "漢"} {
+		if encoded, err := codec.Encode(value); err == nil {
+			t.Errorf("Encode(%q) = %x, want an unmappable-character error", value, encoded)
+		}
+	}
+	if encoded, err := codec.Encode(string([]byte{0xff})); err == nil {
+		t.Errorf("Encode(invalid UTF-8) = %x, want a UTF-8 validation error", encoded)
+	}
+}
