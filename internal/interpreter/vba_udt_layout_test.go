@@ -1874,4 +1874,34 @@ func TestVBAUDTStreamRejectsMutatedNestedDeclaration(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected mutated nested UDT array element declaration to be rejected")
 	}
+
+	// A parent must validate every leaf in a multi-level nested declaration,
+	// not merely the immediate child's field descriptors.
+	leaf, err := NewVBAUDTStreamLayout("Leaf", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	middle, err := NewVBAUDTStreamLayout("Middle", []VBAUDTStreamField{
+		{Name: "Leaf", Kind: runtime.UserDefinedKind, Nested: &leaf},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	middle.Fields[0].Nested.Fields[0].Kind = runtime.ArrayKind
+	if _, err := NewVBAUDTStreamLayout("Root", []VBAUDTStreamField{
+		{Name: "Middle", Kind: runtime.UserDefinedKind, Nested: &middle},
+	}); err == nil {
+		t.Fatal("expected invalid leaf metadata in a deeply nested UDT to be rejected")
+	}
+
+	// The same recursive validation applies when the mutated child is used
+	// as the element declaration of a dynamic UDT array.
+	if _, err := NewVBAUDTStreamLayout("ArrayRoot", []VBAUDTStreamField{
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &middle},
+	}); err == nil {
+		t.Fatal("expected invalid leaf metadata in a dynamic UDT array element to be rejected")
+	}
 }
