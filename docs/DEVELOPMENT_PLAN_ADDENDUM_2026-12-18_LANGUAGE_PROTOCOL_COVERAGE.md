@@ -299,3 +299,5 @@ A task is complete only when implementation, same-module regression tests, norma
 - Test commit: e2f23b329986b630ed68f48c2ecd5ad9a1ffb111.
 - Fixture correction commit: a94b5d4510efb59f2d3cc09e024cb1ed70494b5f.
 - No CI result is claimed yet; test execution remains unverified. CI failures remain non-blocking.
+
+- Follow-up fixture refinement: persistent CR look-ahead no-progress is now modeled by a dedicated stream that returns the initial CR byte and then repeatedly returns `(0, nil)`; test commit `f3cfb8378f10bffaf83079b400207660a3d445f0`.
