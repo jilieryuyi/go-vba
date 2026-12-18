@@ -1584,3 +1584,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Push Actions run #24829 (`50293406085`) for commit `1b369d9421d1486d7619b60c12fe2a0d0d5806d2`: both Windows native Automation and Go 1.23 jobs completed as failed with empty `steps` arrays and no runner allocation (`runner_id: 0`). No test command executed and no source-level test failure/pass can be inferred.
 - Treat this as CI infrastructure/runner startup failure. It does not block the next language-protocol coverage increment.
+
+
+## 2026-12-18 implementation increment — sequential UDT scalar Enum identity
+
+- [x] Add scalar Enum round-trip coverage for both Random and Binary stream codecs, including Long wire storage, decoded declaration name/identity, and consumed-byte accounting.
+- [x] Verify encoding rejects both a same-valued Long tagged with a foreign Enum declaration and an untagged Long.
+- [x] Add malformed scalar Enum metadata constructor cases (name-only, identity-only, and non-Long storage).
+- [x] Keep all cases in the existing `internal/interpreter/vba_udt_layout_test.go`; no test file proliferation.
+- [ ] Execute focused UDT tests and the full suite on a functioning Go runner; recent Actions failures have no executed steps.
+- LP-03/LP-06: scalar sequential Enum behavior now has explicit regression coverage. Enum arrays in the sequential stream descriptor remain unsupported/unmodeled and require normative protocol review before implementation; fixed-offset UDT Enum arrays have separate coverage. Overall 100% language-protocol coverage remains open.
