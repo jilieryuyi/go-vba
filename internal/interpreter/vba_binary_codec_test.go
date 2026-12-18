@@ -989,6 +989,11 @@ func TestRandomVariantDynamicArrayConsumesEmptyAndNullDescriptors(t *testing.T) 
 	for i, want := range values {
 		if got[i].Kind() != want.Kind() {
 			t.Errorf("element %d kind = %s, want %s", i, got[i].Kind(), want.Kind())
+			continue
+		}
+		equal, equalErr := got[i].Equal(want)
+		if equalErr != nil || !equal {
+			t.Errorf("element %d decoded as %v, want %v (equal=%v, err=%v)", i, got[i], want, equal, equalErr)
 		}
 	}
 }
@@ -2867,6 +2872,11 @@ func TestRandomVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 	}
 	if !bytes.Equal(encoded, wantWire) {
 		t.Fatalf("Variant array wire = %x, want concatenated per-element records %x", encoded, wantWire)
+	}
+	for cut := 0; cut < len(encoded); cut++ {
+		if _, decodeErr := decodeVBAFileVariantArrayInto(array, encoded[:cut], true); decodeErr == nil {
+			t.Errorf("truncated Random Variant array prefix %d/%d was accepted", cut, len(encoded))
+		}
 	}
 	decoded, err := decodeVBAFileVariantArrayInto(array, encoded, true)
 	if err != nil {
