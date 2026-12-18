@@ -1728,3 +1728,73 @@ func TestSeekCurrentRejectsOneBasedPositionOverflow(t *testing.T) {
 	})
 }
 
+type invalidCountReadVBAStream struct {
+	VBAFileStream
+	count int
+}
+
+func (s invalidCountReadVBAStream) Read([]byte) (int, error) {
+	return s.count, nil
+}
+
+type invalidCountWriteVBAStream struct {
+	VBAFileStream
+	count int
+}
+
+func (s invalidCountWriteVBAStream) Write([]byte) (int, error) {
+	return s.count, nil
+}
+
+func TestFileNumberReadAndWriteRejectInvalidProviderCounts(t *testing.T) {
+	t.Run("negative read count", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(62, "invalid-read-count.bin", VBAFileBinary, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[62]
+		file.stream = invalidCountReadVBAStream{VBAFileStream: file.stream, count: -1}
+		var data [2]byte
+		if n, err := ctx.ReadFileNumber(62, data[:]); n != 0 || err == nil || !strings.Contains(err.Error(), "invalid byte count -1") {
+			t.Fatalf("ReadFileNumber = %d, %v; want sanitized invalid-count error", n, err)
+		}
+	})
+
+	t.Run("oversized read count", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(63, "invalid-read-count-large.bin", VBAFileBinary, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[63]
+		file.stream = invalidCountReadVBAStream{VBAFileStream: file.stream, count: 3}
+		var data [2]byte
+		if n, err := ctx.ReadFileNumber(63, data[:]); n != 0 || err == nil || !strings.Contains(err.Error(), "invalid byte count 3") {
+			t.Fatalf("ReadFileNumber = %d, %v; want sanitized invalid-count error", n, err)
+		}
+	})
+
+	t.Run("negative write count", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(64, "invalid-write-count.bin", VBAFileOutput, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[64]
+		file.stream = invalidCountWriteVBAStream{VBAFileStream: file.stream, count: -1}
+		if n, err := ctx.WriteFileNumber(64, []byte{1, 2}); n != 0 || err == nil || !strings.Contains(err.Error(), "invalid byte count -1") {
+			t.Fatalf("WriteFileNumber = %d, %v; want sanitized invalid-count error", n, err)
+		}
+	})
+
+	t.Run("oversized write count", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(65, "invalid-write-count-large.bin", VBAFileOutput, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[65]
+		file.stream = invalidCountWriteVBAStream{VBAFileStream: file.stream, count: 3}
+		if n, err := ctx.WriteFileNumber(65, []byte{1, 2}); n != 0 || err == nil || !strings.Contains(err.Error(), "invalid byte count 3") {
+			t.Fatalf("WriteFileNumber = %d, %v; want sanitized invalid-count error", n, err)
+		}
+	})
+}
+
