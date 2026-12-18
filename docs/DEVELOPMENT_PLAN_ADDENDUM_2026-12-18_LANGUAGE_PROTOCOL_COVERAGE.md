@@ -424,3 +424,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Add equivalent Variant/UDT malformed-payload cases and Binary dynamic-array failure coverage.
 - [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
 - LP-03/LP-06: verifies Random Get does not replace a dynamic-array destination when the containing record cannot be read completely. This does not claim decoder-level rollback after a complete record has been read.
+
+## Validation log — Random dynamic-array partial record
+
+- Test commit: `6828a642a9df253ddd768077e47c0f106e23a11e` (follow-up test fixture/helper correction: `bb25ea4e8942f479c20217979b10a3a4b487c057`, comment clarification: `07740f50ea8375fb6a585653cf64d52f11c2e990`).
+- Push workflow #24525 (run ID `50273452059`) completed with both Go 1.23 test and Windows native Automation jobs failed; both expose `steps: null` and no log URL. No compiler/test output is available; execution remains unverified. CI remains non-blocking.
