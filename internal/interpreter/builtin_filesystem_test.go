@@ -294,6 +294,9 @@ func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 	if _, err := ctx.Evaluate(parseExpressionForContext("FileLen(\"x\")")); err == nil {
 		t.Fatal("FileLen without an injected filesystem must fail")
 	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileDateTime(\"x\")")); err == nil {
+		t.Fatal("FileDateTime without an injected filesystem must fail")
+	}
 
 	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
 		"folder": {IsDir: true},
@@ -307,6 +310,9 @@ func TestFilesystemBuiltinsRequireCapabilityAndValidatePaths(t *testing.T) {
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("GetAttr(\"missing\")")); err == nil {
 		t.Fatal("GetAttr for a missing path must propagate provider error")
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("FileDateTime(\"missing\")")); err == nil {
+		t.Fatal("FileDateTime for a missing path must propagate provider error")
 	}
 }
 
