@@ -809,3 +809,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep all cases in `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Execute focused tests and full Go suite on a functioning runner; no passing result is claimed.
 - LP-03/LP-06: fixed-length String dynamic-array serialization/deserialization boundaries are now explicitly covered. Multidimensional fixed-String arrays and host-codepage malformed input remain additional matrix items.
+
+## Validation log — fixed-length String dynamic arrays
+
+- Test commit: `01a0bbc55bb33b56a26b5a5a02954aaf0c877a3b`.
+- Push workflow #24609 (run ID `50279165213`) completed with both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` failed. Job details contain no step records or log URLs (`steps: null`, `logs_url: null`), so the cause is unknown and no passing result is claimed.
+- Plan update commit: `30b655e7085303e9d0535bcd49012727e4f16372`.
+- CI remains non-blocking. Next increment: multidimensional fixed-length String arrays and malformed host-codepage decode cases, then continue the broader Put/Get protocol matrix.
