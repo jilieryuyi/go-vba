@@ -6832,3 +6832,63 @@ func TestOnErrorResumeLabelExitsNestedForEachLoops(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Label from a faulting GoSub abandons both its Return frame and the
+// enclosing For Each continuation when the target is outside both constructs.
+func TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	items := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(items),
+		"visited": runtime.Long(0),
+		"result": runtime.Long(0),
+		"finished": runtime.Long(0),
+		"divisor": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"visited = visited + 1\n" +
+			"GoSub Worker\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Worker:\n" +
+			"result = result + 10 / divisor\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"Resume Done\n" +
+			"Done:\n" +
+			"finished = finished + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume label should abandon GoSub and For Each: %v", err)
+	}
+	for name, want := range map[string]int64{"visited": 1, "result": 0, "finished": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if items.calls != 1 {
+		t.Fatalf("enumerator factory called %d times; want 1", items.calls)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.retryContinuation) != 0 || len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume label left stale GoSub/loop continuation state: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
