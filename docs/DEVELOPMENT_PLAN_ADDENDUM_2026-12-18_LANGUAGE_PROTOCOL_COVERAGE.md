@@ -1963,3 +1963,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests; this commit has no passing execution evidence.
 - LP-05/LP-06: explicit-position Binary Put now joins existing implicit Binary and Random partial-write state tests. Normative MS-VBAL requirements for post-error file contents/cursor still require clause-level confirmation; tests characterize current provider contract, not a claim of full spec compliance.
 - Commit: ff38a6a1750e15f90a5c6de8c3377ae06c80ed8d.
+
+
+## 2026-12-18 follow-up — partial Binary/Random Put error mapping
+
+- [x] Add TestBinaryAndRandomPutPartialProviderErrorsMapToDiskFull to the existing internal/interpreter/binary_file_io_test.go module test file.
+- [x] Exercise Binary Put and Random Put when the provider accepts a prefix and returns a non-io.ErrShortWrite error.
+- [x] Assert errors.Is retains the provider cause and MapExecutionError maps both partial-write failures to VBA error 61 (Disk full), consistently with short-write handling.
+- [ ] Execute focused and full Go tests; no passing test execution is claimed.
+- LP-05/LP-06: partial provider-error mapping now has explicit parity coverage across Binary and Random modes. This verifies the interpreter's error mapping contract; normative clause mapping and reference-runtime validation remain outstanding.
+- Commit: fbea772c122813e7b2a9eadc759a2ba841613283.
