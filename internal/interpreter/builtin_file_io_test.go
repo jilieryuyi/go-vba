@@ -2098,6 +2098,13 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		if got, err := ctx.Loc(93); err != nil || got != 3 {
 			t.Fatalf("Loc after Binary Get bytes 2..3 = %d, %v; want last byte 3", got, err)
 		}
+		seekPosition := int64(1)
+		if _, err := ctx.SeekFileNumber(93, &seekPosition); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ctx.Loc(93); err != nil || got != 3 {
+			t.Fatalf("Loc after Seek following Binary Get = %d, %v; want last byte 3", got, err)
+		}
 		writePosition := int64(4)
 		if err := ctx.PutFileBytes(93, &writePosition, []byte("XY")); err != nil {
 			t.Fatal(err)
