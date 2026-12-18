@@ -25,6 +25,21 @@ func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error 
 	return nil
 }
 
+// seekVBAStreamStart verifies that a provider honored an absolute seek.
+// io.Seeker requires the returned position to be the new offset; accepting a
+// mismatched value would make subsequent VBA Get/Put operations address the
+// wrong bytes even though the provider reported success.
+func seekVBAStreamStart(stream VBAFileStream, offset int64) error {
+	position, err := stream.Seek(offset, io.SeekStart)
+	if err != nil {
+		return err
+	}
+	if position != offset {
+		return fmt.Errorf("invalid seek position %d; requested %d", position, offset)
+	}
+	return nil
+}
+
 // readFullVBAStream mirrors io.ReadFull while rejecting malformed provider
 // counts before they can be mistaken for a complete read.
 func readFullVBAStream(stream VBAFileStream, data []byte) (int, error) {
@@ -77,7 +92,7 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		if *position < 1 {
 			return nil, fmt.Errorf("Get: position must be greater than zero")
 		}
-		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
+		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
 			return nil, fmt.Errorf("Get: seek: %w", err)
 		}
 	}
@@ -161,7 +176,7 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("Get: %w", err)
 	}
-	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
+	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
 	}
 	data := make([]byte, int(file.recordLen))
@@ -209,7 +224,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	}
 	// A variable-length value may occupy less than Len; the next implicit
 	// Random-mode operation still starts at the next fixed record boundary.
-	if _, err := file.stream.Seek(offset+file.recordLen, io.SeekStart); err != nil {
+	if err := seekVBAStreamStart(file.stream, offset+file.recordLen); err != nil {
 		return fmt.Errorf("Put: advance past record %d: %w", record, err)
 	}
 	return nil
