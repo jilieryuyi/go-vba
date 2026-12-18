@@ -1316,3 +1316,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the test in the existing `internal/interpreter/vba_variant_file_codec_test.go`; no new test file.
 - [ ] Execute focused Variant codec tests and the full Go suite on a functioning runner; no test pass is claimed.
 - LP-03/LP-06: exhaustive descriptor recognition only; recognized subtype payload conformance remains a separate matrix.
+
+
+## Validation log — exhaustive Variant descriptor domain
+
+- Test commit: `75885bb2b520e9c501e8ee8d5b1bccb9f1c0acc4`.
+- Push Actions run #24762 (`50288747394`) completed with both Go 1.23 test and Windows native Automation jobs failed; both jobs exposed `steps: null` and no log URLs.
+- This is runner/job-startup evidence, not a source-test result. The exhaustive regression remains execution-unverified; no pass is claimed and CI remains non-blocking.
