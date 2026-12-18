@@ -3723,3 +3723,60 @@ func TestVBAUDTStreamLayoutPropagatesHostCodecIntoNestedUDT(t *testing.T) {
 		t.Fatalf("nested ANSI String = %q, want café", got)
 	}
 }
+
+
+func TestVBAUDTStreamLayoutPropagatesHostCodecIntoNestedUDTArrays(t *testing.T) {
+	codec := VBAWindows1252FileTextCodec{}
+	child, err := NewVBAUDTStreamLayout("LocalizedPoint", []VBAUDTStreamField{
+		{Name: "Label", Kind: runtime.StringKind, FixedStringSize: 4, Encoding: "ANSI"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dynamic := range []bool{false, true} {
+		name := "FixedChildren"
+		field := VBAUDTStreamField{Name: name, Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: -1, Upper: 0}}, ElementKind: runtime.UserDefinedKind, ElementNested: &child}
+		if dynamic {
+			name = "DynamicChildren"
+			field = VBAUDTStreamField{Name: name, Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child}
+		}
+		layout, layoutErr := NewVBAUDTStreamLayout("LocalizedCollection", []VBAUDTStreamField{field})
+		if layoutErr != nil {
+			t.Fatalf("%s layout: %v", name, layoutErr)
+		}
+		first := runtime.UserDefinedValue("LocalizedPoint", map[string]runtime.Variant{"Label": runtime.String("café")})
+		second := runtime.UserDefinedValue("LocalizedPoint", map[string]runtime.Variant{"Label": runtime.String("€")})
+		array, arrayErr := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, first)
+		if arrayErr != nil {
+			t.Fatal(arrayErr)
+		}
+		if err := array.SetArrayAt([]int64{0}, second); err != nil {
+			t.Fatal(err)
+		}
+		encoded, encodeErr := layout.EncodeRandomWithCodec(map[string]runtime.Variant{name: array}, codec)
+		if encodeErr != nil {
+			t.Fatalf("%s encode: %v", name, encodeErr)
+		}
+		decoded, consumed, decodeErr := layout.DecodeRandomWithCodec(encoded, codec)
+		if decodeErr != nil {
+			t.Fatalf("%s decode: %v", name, decodeErr)
+		}
+		if consumed != len(encoded) {
+			t.Fatalf("%s consumed %d bytes, want %d", name, consumed, len(encoded))
+		}
+		gotArray := decoded[name]
+		for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "€   "}} {
+			gotValue, getErr := gotArray.ArrayAt([]int64{item.index})
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			label, getErr := gotValue.Field("Label")
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			if got, _ := label.Text(); got != item.want {
+				t.Errorf("%s(%d).Label = %q, want %q", name, item.index, got, item.want)
+			}
+		}
+	}
+}
