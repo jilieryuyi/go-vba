@@ -98,7 +98,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			elementWidth := 0
 			if field.ElementKind == runtime.StringKind {
 				if field.ArrayElementNested != nil || field.ElementSize < 1 || field.ElementSize > maxVBAUDTFixedStringLength || field.Encoding != "ASCII" {
-					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String array elements require ElementSize 1..%d and Encoding \\"ASCII\\"", name, field.Name, maxVBAUDTFixedStringLength)
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String array elements require ElementSize 1..%d and Encoding \"ASCII\"", name, field.Name, maxVBAUDTFixedStringLength)
 				}
 				elementWidth = field.ElementSize
 			} else if field.ElementKind == runtime.UserDefinedKind {
