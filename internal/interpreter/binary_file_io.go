@@ -126,7 +126,7 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 		if *position < 1 {
 			return fmt.Errorf("Put: position must be greater than zero")
 		}
-		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
+		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
 			return fmt.Errorf("Put: seek: %w", err)
 		}
 	}
@@ -209,7 +209,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if int64(len(data)) > file.recordLen {
 		return fmt.Errorf("Put: %w: record has %d bytes; configured length is %d", ErrBadRecordLength, len(data), file.recordLen)
 	}
-	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
+	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return fmt.Errorf("Put: seek record %d: %w", record, err)
 	}
 	n, err := file.stream.Write(data)
@@ -244,7 +244,7 @@ func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, err
 	if err != nil {
 		return 0, fmt.Errorf("Seek: %w", err)
 	}
-	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
+	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return 0, fmt.Errorf("Seek: %w", err)
 	}
 	return record, nil
