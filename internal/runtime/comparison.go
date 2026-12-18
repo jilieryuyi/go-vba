@@ -28,7 +28,7 @@ const (
 )
 
 // CompareValues compares two scalar Variants and returns a Boolean Variant.
-// Null propagates as Null; Error propagates unchanged; Nothing raises error 91.
+// Null propagates as Null; standard Error pairs compare by code; Nothing raises error 91.
 func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode) (Variant, error) {
 	if op > CompareGreaterEqual || mode > CompareText {
 		return Variant{}, ErrTypeMismatch
