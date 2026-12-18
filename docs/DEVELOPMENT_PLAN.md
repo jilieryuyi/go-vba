@@ -9127,3 +9127,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Push workflow #24636 (run ID `50280938536`) completed with both Go 1.23 jobs failed. GitHub again returned `steps: null` and `logs_url: null`; the failure cause is unavailable and must not be attributed to the source change without logs.
 - Plan commits: `25c4485ed9088bca644f6576b06354b5938f558a` and `da2a20ef526db03470e169c31588dda23f40a11c`.
 - CI remains non-blocking; no test pass is claimed. Next: add malformed/truncated descriptor and multi-dimensional bounds cases for dynamic UDT arrays, then cover Binary UDT array behavior where supported.
+
+
+## 2026-12-18 implementation increment — dynamic UDT array descriptor matrix
+
+- [x] Add malformed descriptor cases for short rank, zero rank, rank above the supported limit, truncated dimension metadata, zero-sized dimensions, VBA Long upper-bound overflow, and truncated element payload.
+- [x] Add a two-dimensional dynamic UDT array decode case with non-zero/negative lower bounds and verify all decoded element values and both dimensions.
+- [x] Keep descriptor and Random Get regressions consolidated in `internal/interpreter/get_put_file_test.go`.
+- [ ] Execute focused tests, full Go suite, race, vet, and gofmt on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05: strengthens descriptor validation and multidimensional dynamic UDT array evidence. It does not close Binary UDT array parity or the complete VBA protocol matrix.
