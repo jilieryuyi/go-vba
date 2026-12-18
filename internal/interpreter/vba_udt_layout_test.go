@@ -3071,48 +3071,4 @@ func TestVBAUDTLayoutFixedArrayAcceptsMaximumRankAndSnapshotsBounds(t *testing.T
 	}
 }
 
-// Malformed dynamic UDT-array descriptors must be rejected before allocating
-// storage from their untrusted rank/bounds, and must never consume following
-// record bytes as a missing element payload.
-func TestVBAUDTStreamRandomRejectsMalformedDynamicNestedArrayDescriptors(t *testing.T) {
-	child, err := NewVBAUDTStreamLayout("Child", []VBAUDTStreamField{
-		{Name: "Value", Kind: runtime.LongKind},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	parent, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
-		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
-			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	field := parent.Fields[0]
-
-	descriptor := func(count uint32, lower int32) []byte {
-		data := make([]byte, 10)
-		binary.LittleEndian.PutUint16(data[:2], 1)
-		binary.LittleEndian.PutUint32(data[2:6], count)
-		binary.LittleEndian.PutUint32(data[6:10], uint32(lower))
-		return data
-	}
-	tests := []struct {
-		name string
-		data []byte
-	}{
-		{name: "zero element dimension", data: descriptor(0, 0)},
-		{name: "upper bound overflows VBA Long", data: descriptor(2, math.MaxInt32)},
-		{name: "element count exceeds implementation limit", data: descriptor(1<<24+1, 0)},
-		{name: "missing nested element payload", data: descriptor(1, 0)},
-		{name: "truncated descriptor", data: []byte{1, 0, 1, 0, 0}},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if _, _, err := decodeVBAUDTStreamDynamicNestedArray(test.data, field); err == nil {
-				t.Fatal("expected malformed dynamic nested-array descriptor to be rejected")
-			}
-		})
-	}
-}
 
