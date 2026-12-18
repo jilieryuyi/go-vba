@@ -387,6 +387,7 @@ func TestOpenFileParserRejectsIncompleteClauses(t *testing.T) {
 		"Open \"x\" For Unknown As #1",
 		"Open \"x\" For Random As #1 Len",
 		"Open \"x\" For Random As #1 Len =",
+		"Open \"x\" For Input As #",
 		"Open \"x\" For Input As",
 		"Open \"x\" For Binary Lock As #1",
 		"Open \"x\" For Binary Lock Execute As #1",
