@@ -5200,3 +5200,54 @@ func TestVBAUDTStreamNestedVariantArrayBinaryParityAndTruncation(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamNestedVariantArrayRejectsMalformedDescriptorsAtomically(t *testing.T) {
+	child := mustVBAUDTStreamLayoutForTest(t, "NestedMalformedVariantPayload", []VBAUDTStreamField{
+		{Name: "Tag", Kind: runtime.ByteKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	parent := mustVBAUDTStreamLayoutForTest(t, "NestedMalformedVariantEnvelope", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.IntegerKind},
+		{Name: "Payload", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	// Prefix Integer, nested Tag, one-dimensional one-element array descriptor.
+	prefix := []byte{0x34, 0x12, 0xa5, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}
+	invalid := []struct {
+		name string
+		wire []byte
+	}{
+		{name: "unassigned descriptor", wire: []byte{0x09, 0x00}},
+		{name: "nonzero reserved high byte", wire: []byte{0x03, 0x01}},
+		{name: "truncated Long payload", wire: []byte{0x03, 0x00, 0x11, 0x22}},
+		{name: "noncanonical Boolean", wire: []byte{0x11, 0x00, 0x01, 0x00}},
+		{name: "truncated String payload", wire: []byte{0x08, 0x00, 0x02, 0x00, 'x'}},
+	}
+	for _, test := range invalid {
+		t.Run(test.name, func(t *testing.T) {
+			wire := append(append([]byte(nil), prefix...), test.wire...)
+			wire = append(wire, 0x78, 0x56, 0x34, 0x12)
+			for _, mode := range []struct {
+				name string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: parent.DecodeRandom},
+					{name: "Binary", decode: parent.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					values, consumed, err := mode.decode(wire)
+					if err == nil {
+						t.Fatal("accepted malformed Variant array element")
+					}
+					if consumed != 0 {
+						t.Fatalf("consumed %d bytes on failure, want 0", consumed)
+					}
+					if values != nil {
+						t.Fatalf("returned partial nested fields on failure: %#v", values)
+					}
+				})
+			}
+		})
+	}
+}
