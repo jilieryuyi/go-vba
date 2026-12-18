@@ -913,3 +913,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push workflow #24641 (run ID `50281106009`) completed with both Go 1.23 jobs failed; GitHub returned `steps: null` and `logs_url: null` for both jobs. The cause remains unavailable. No test pass is claimed.
 - Plan commits: `75ce428ce31bed7eb6f54ebbc5f0fa0b90eb0efd` and `de1ca28dd8e52cd770d1252e7ead585f95b91f31`.
 - CI remains non-blocking. Next: audit Binary-mode UDT arrays and test malformed descriptor behavior through the public Get path, then revisit whether the current descriptor representation is a documented compatibility behavior or an implementation-specific extension.
+
+
+## 2026-12-18 implementation increment — Binary/Random fixed UDT array partial-read atomicity
+
+- [x] Add a shared-mode integration regression for Binary and Random Get of a fixed UDT array with a stream that returns a partial payload and then EOF.
+- [x] Assert the destination array retains its original negative lower bound and every field of every element after the failed read.
+- [x] Keep the test in `internal/interpreter/get_put_file_test.go`, beside the existing UDT Get/Put protocol cases.
+- [ ] Execute the focused test and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
+- LP-03/LP-05/LP-06: adds fixed UDT array short-read atomicity evidence for both Binary and Random. Malformed value decoding after a complete array payload and public dynamic UDT descriptor Get cases remain open.
