@@ -231,6 +231,22 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 	}
 }
 
+func TestVBAFileVariantRejectsScalarVariantContainingArray(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(0, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(1, runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := encodeVBAFileVariant(array, true); err == nil {
+		t.Fatal("expected scalar Variant containing an array to be rejected")
+	}
+}
+
 func TestVBAFileVariantRejectsByteAndUnsupportedValueKinds(t *testing.T) {
 	for _, value := range []runtime.Variant{
 		runtime.Byte(1),
