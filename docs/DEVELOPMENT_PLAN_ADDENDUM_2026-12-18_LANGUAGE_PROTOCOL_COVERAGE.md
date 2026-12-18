@@ -1862,3 +1862,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Nested multidimensional Variant test commit: `5bf04dd2b1465670fc83405f60ef6d0d7aa8f3dd`.
 - Actions run #24875 completed with both Go 1.23 and Windows native Automation jobs marked failed; the jobs API returned `steps: null`, so no test execution or assertion failure can be established.
 - Atomicity assertion commit: `05015ec2bbc3a883bc1d776dff87560a0956c06a`; CI status pending inspection.
+
+
+## 2026-12-18 follow-up — Random Put preflight pointer preservation
+
+- [x] Add a regression case for an oversized Random-mode record payload.
+- [x] Start the stream at a nonzero offset and assert rejected Put leaves both file bytes and the current pointer unchanged.
+- [x] Keep Random Get/Put protocol tests consolidated in `internal/interpreter/get_put_file_test.go`.
+- [ ] Focused/full Go test execution remains unverified until Actions provides runnable job steps.
+- LP-05/LP-06: verifies that record-length validation occurs before the record seek/write side effects; seek-provider failures after a valid write and broader pointer-state matrix remain open.
+
+### Validation log — Random Put preflight
+
+- Test commit: `392520bf1a3da490aa7fa77bd6083543d81a3775`.
+- Prior Actions run #24877 for the preceding nested-array test change failed both jobs with `steps: null`; this does not establish a test assertion failure.
+- CI for this commit: pending inspection.
