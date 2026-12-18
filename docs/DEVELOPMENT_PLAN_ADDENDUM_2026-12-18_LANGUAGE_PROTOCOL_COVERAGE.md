@@ -1618,3 +1618,20 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Actions runs #24833–#24837 for the implementation/test commits completed as failures before runner allocation. Both Go 1.23 and Windows native Automation jobs have empty `steps` arrays and `runner_id: 0`; no test command executed and no source-level failure/pass can be inferred.
 - Actions run #24838 (`50293819044`) for plan commit `7846372dc2c0cca4f18e49515085459e421fbbd0` was queued at inspection.
 - CI runner startup remains an infrastructure issue and does not block continued protocol work. The new tests remain unverified until a runner actually executes them.
+
+
+## 2026-12-18 implementation increment — dynamic Enum arrays in sequential UDT streams
+
+- [x] Permit explicit Enum element name/identity metadata on dynamic Long arrays while retaining rejection on scalar members, Variant members, and non-Long element storage.
+- [x] Validate every dynamic array element against the declared Enum identity before encoding; wire storage remains homogeneous Long values.
+- [x] Decode dynamic Enum arrays using an Enum-tagged Long element default so runtime array assignment retains the declared Enum constraint.
+- [x] Add multidimensional dynamic Enum array Random/Binary round-trip coverage, including lower bounds, decoded element identities, foreign Enum assignment rejection, and encoder rejection of foreign elements.
+- [x] Keep the new coverage in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Execute focused UDT tests and the full Go suite; no local Go runner is available through the repository editing connection.
+- LP-03/LP-06: fixed and dynamic Long Enum arrays now have sequential UDT codec support. Variant arrays containing Enum values, Enum arrays nested within composite/UDT arrays, descriptor malformed-payload matrix, and normative MS-VBAL clause mapping remain open. Overall 100% language-protocol coverage remains open.
+
+### Validation log — dynamic Enum arrays in sequential UDT streams
+
+- Implementation commit: `7dc2fa11221a049ea2259b9b6d1a015b8b5f96eb`.
+- Test commit: `ed22d61e5e1287e08d889d5df2c409ab70490aed`.
+- Tests are committed but not yet verified by an executing Go test runner.
