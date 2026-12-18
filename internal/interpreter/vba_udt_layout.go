@@ -443,20 +443,20 @@ func decodeVBAUDTFixedString(data []byte) (runtime.Variant, error) {
 	return runtime.String(string(data)), nil
 }
 
-// encodeVBAUDTFixedString implements the deliberately narrow ASCII fixed-field
-// policy. Values are space-padded to the declared byte width; overlong and
-// non-ASCII values are rejected rather than truncated or code-page converted.
+// encodeVBAUDTFixedString implements fixed-length VBA String assignment for
+// the supported ASCII file-encoding subset. Values are truncated to the
+// declared byte width or space-padded when shorter.
 func encodeVBAUDTFixedString(value string, width int) ([]byte, error) {
 	if width < 1 {
 		return nil, fmt.Errorf("fixed String width must be positive")
-	}
-	if len(value) > width {
-		return nil, fmt.Errorf("String requires %d bytes; fixed field width is %d", len(value), width)
 	}
 	for i := 0; i < len(value); i++ {
 		if value[i] > 0x7f {
 			return nil, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
 		}
+	}
+	if len(value) > width {
+		value = value[:width]
 	}
 	encoded := make([]byte, width)
 	for i := range encoded {
@@ -466,21 +466,11 @@ func encodeVBAUDTFixedString(value string, width int) ([]byte, error) {
 	return encoded, nil
 }
 
-// encodeVBAUDTStreamFixedString applies VBA fixed-length assignment semantics
-// at a UDT stream boundary: values are truncated to the declared width and
-// shorter values are space-padded. This remains ASCII-only until an explicit
-// ANSI code-page mapping is available.
+// encodeVBAUDTStreamFixedString applies the declaration-size bound before
+// delegating to the common fixed-length assignment encoder.
 func encodeVBAUDTStreamFixedString(value string, width int) ([]byte, error) {
 	if width < 1 || width > maxVBAUDTFixedStringLength {
 		return nil, fmt.Errorf("fixed String width must be in the range 1..%d", maxVBAUDTFixedStringLength)
-	}
-	for i := 0; i < len(value); i++ {
-		if value[i] > 0x7f {
-			return nil, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
-		}
-	}
-	if len(value) > width {
-		value = value[:width]
 	}
 	return encodeVBAUDTFixedString(value, width)
 }
