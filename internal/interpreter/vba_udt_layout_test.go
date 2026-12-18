@@ -2464,3 +2464,32 @@ func TestVBAUDTStreamLayoutSnapshotsNestedDeclarations(t *testing.T) {
 		t.Fatalf("nested declaration identity = %q, err=%v", identity, err)
 	}
 }
+
+
+func TestVBAUDTStreamRejectsDynamicUDTArrayElementWidthMetadata(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("WidthChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name        string
+		elementSize int
+		encoding    string
+	}{
+		{name: "element width", elementSize: 4},
+		{name: "encoding", encoding: "ASCII"},
+		{name: "both", elementSize: 4, encoding: "ASCII"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := NewVBAUDTStreamLayout("WidthParent", []VBAUDTStreamField{
+				{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+					ElementKind: runtime.UserDefinedKind, ElementSize: tc.elementSize,
+					Encoding: tc.encoding, ElementNested: &child},
+			}); err == nil {
+				t.Fatal("accepted dynamic UDT array element width/encoding metadata")
+			}
+		})
+	}
+}
