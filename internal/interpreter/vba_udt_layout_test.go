@@ -3915,7 +3915,7 @@ func TestVBAUDTStreamDynamicVariantArrayRejectsEveryTruncatedPrefix(t *testing.T
 		runtime.Empty(), runtime.Null(), runtime.Integer(-1234), runtime.Long(-1234567),
 		runtime.Single(1.25), runtime.Double(-9876.125), runtime.Currency(-123456),
 		runtime.Date(time.Date(2024, 3, 14, 15, 9, 26, 0, time.UTC)),
-		runtime.String("dynamic\\x00variant"), runtime.ErrorValue(-2146828283),
+		runtime.String("dynamic\x00variant"), runtime.ErrorValue(-2146828283),
 		runtime.Boolean(true), mustVBAFileTestDecimal(t, "-123.45"),
 		runtime.LongLong(-1 << 40),
 	}
