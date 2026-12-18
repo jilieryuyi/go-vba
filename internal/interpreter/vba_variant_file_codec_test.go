@@ -773,9 +773,9 @@ func TestVBAFileVariantStringUsesModeSpecificLengthDescriptor(t *testing.T) {
 			if !bytes.Equal(encoded, test.want) {
 				t.Fatalf("encoded Variant String = %x, want %x", encoded, test.want)
 			}
-			stream := append(append([]byte(nil), encoded...), 0xfa, 0xce)
 			destination := runtime.Empty()
 			if !test.random { destination = runtime.String("xxxxx") }
+			stream := append(append([]byte(nil), encoded...), 0xfa, 0xce)
 			decoded, consumed, err := decodeVBAFileVariant(destination, stream, test.random)
 			if err != nil { t.Fatal(err) }
 			if consumed != len(test.want) { t.Fatalf("consumed = %d, want %d", consumed, len(test.want)) }
@@ -784,13 +784,9 @@ func TestVBAFileVariantStringUsesModeSpecificLengthDescriptor(t *testing.T) {
 			if !bytes.Equal(stream[consumed:], []byte{0xfa, 0xce}) {
 				t.Fatalf("trailing bytes = %x, want face", stream[consumed:])
 			}
-		})
-	}
-
 			for end := 0; end < len(test.want); end++ {
-				truncated := test.want[:end]
-				truncatedStream := append([]byte(nil), truncated...)
-				_, partialConsumed, partialErr := decodeVBAFileVariant(destination, truncatedStream, test.random)
+				truncated := append([]byte(nil), test.want[:end]...)
+				_, partialConsumed, partialErr := decodeVBAFileVariant(destination, truncated, test.random)
 				if partialErr == nil {
 					t.Errorf("accepted truncated %s Variant String prefix %d/%d", test.name, end, len(test.want))
 				} else if partialConsumed != 0 {
@@ -800,3 +796,4 @@ func TestVBAFileVariantStringUsesModeSpecificLengthDescriptor(t *testing.T) {
 		})
 	}
 }
+
