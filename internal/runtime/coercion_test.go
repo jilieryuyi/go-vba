@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"math"
+	"math/big"
 	"testing"
 )
 
@@ -295,6 +296,8 @@ func TestStringCoercionAcceptsValidSupplementaryUTF16(t *testing.T) {
 
 
 func TestLetCoerceNumericUsesMSVBAL30AssignmentMatrix(t *testing.T) {
+	fixed, err := Decimal(big.NewRat(24689, 20000))
+	if err != nil { t.Fatal(err) }
 	tests := []struct {
 		name string
 		value Variant
@@ -306,7 +309,7 @@ func TestLetCoerceNumericUsesMSVBAL30AssignmentMatrix(t *testing.T) {
 		{"floating to integral ties even down", Double(2.5), LongKind, 2},
 		{"floating to integral ties even up", Double(3.5), LongKind, 4},
 		{"fixed to integral ties even", Currency(25000), LongKind, 2},
-		{"floating to Currency ties even", Double(1.23445), CurrencyKind, 12344},
+		{"fixed Decimal to Currency ties even", fixed, CurrencyKind, 12344},
 		{"integral to Currency", Long(12), CurrencyKind, 120000},
 	}
 	for _, tc := range tests {
