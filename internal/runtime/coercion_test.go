@@ -424,6 +424,41 @@ func TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow(t *testin
 	}
 }
 
+func TestLetCoerceNumericCoversEveryMSVBALNumericTypePair(t *testing.T) {
+	decimal, err := Decimal(big.NewRat(49, 4))
+	if err != nil { t.Fatal(err) }
+	sources := []struct {
+		name string
+		value Variant
+	}{
+		{"Byte", Byte(12)},
+		{"Integer", Integer(12)},
+		{"Long", Long(12)},
+		{"LongLong", LongLong(12)},
+		{"Single", Single(12.25)},
+		{"Double", Double(12.25)},
+		{"Currency", Currency(122500)},
+		{"Decimal", decimal},
+	}
+	targets := []Kind{
+		ByteKind, IntegerKind, LongKind, LongLongKind,
+		SingleKind, DoubleKind, CurrencyKind, DecimalKind,
+	}
+	for _, source := range sources {
+		for _, target := range targets {
+			t.Run(source.name+"To"+target.String(), func(t *testing.T) {
+				got, err := LetCoerceNumeric(source.value, target)
+				if err != nil {
+					t.Fatalf("LetCoerceNumeric(%s -> %s): %v", source.name, target, err)
+				}
+				if got.Kind() != target {
+					t.Fatalf("result kind = %s, want %s", got.Kind(), target)
+				}
+			})
+		}
+	}
+}
+
 func TestLetCoerceNumericRejectsNonFiniteValuesIncludingSameType(t *testing.T) {
 	for _, value := range []Variant{Double(math.NaN()), Double(math.Inf(1)), Double(math.Inf(-1)), Single(float32(math.NaN()))} {
 		if _, err := LetCoerceNumeric(value, value.Kind()); !errors.Is(err, ErrOverflow) {
