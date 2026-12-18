@@ -2126,10 +2126,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Restrict source and destination to supported VBA numeric value/declared types.
 - [x] Reject NaN and positive/negative infinity with Overflow for floating-point source values, including same-kind assignment.
 - [x] Reuse exact rational conversion and ties-to-even rounding for integral destinations and Currency; cover integral, floating and fixed-point cases in the existing `internal/runtime/coercion_test.go`.
-- [ ] Critical integration remains: route typed `Let` assignment (locals, module/global variables, fields, properties, array elements, ByRef write-back) through the correct declared-destination coercion without changing explicit conversion functions.
+- [x] Route typed `Let` assignments through `LetCoerceNumeric` at the shared `variable.prepareAssignment` boundary. This covers typed local/module/global storage and variable-backed proxy cells; array element and ByRef writes that commit through those cells inherit the conversion.
+- [ ] Remaining integration audit: typed class/UDT fields and internal properties must be confirmed to use this storage boundary; host-backed properties need signature-aware declared-type metadata before coercion can be applied safely. Do not coerce Variant destinations or untyped host members.
 - [ ] Expand boundary tests for Single magnitude/underflow, Currency range, Decimal destination precision, and every integral destination bound.
 - [ ] Execute focused and full Go tests on an actual runner; no test pass is claimed.
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
 - Implementation commit: `3a4749eb4fc14b32519c4966794b7c1a8dc095a6`.
 - Test commit: `c0febd82dbc5930efd38a0a15bc87655d601de6a`.
 - Deterministic exact-tie test refinement: `8db5e29a1e59cb88fe1bf1df39e0e0aeea08d437`.
+
+- Storage integration commit: `da919d7a85389c8615278cf4bc45ee1d673b07b9`.
+- LongPtr source/destination support commit: `88f5218a19804d1d94c60763f12197937324e9c3`.
+- Interpreter integration test commit: `a7bc7dced92e149dbf7fd537916f757dff3dd87`.
