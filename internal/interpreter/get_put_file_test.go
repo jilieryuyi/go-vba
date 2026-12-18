@@ -2071,7 +2071,7 @@ func TestRandomGetPutDynamicVariantArrayRoundTripFromSource(t *testing.T) {
 	fs.files["dynamic-variant-array.dat"] = &memoryVBAStream{}
 	executeFileSource(t, ctx, `Dim values() As Variant
 ReDim values(-1 To 1)
-values(-1) = 7
+values(-1) = 123456
 values(0) = "vba"
 values(1) = True`)
 	executeFileSource(t, ctx, `Open "dynamic-variant-array.dat" For Random As #23 Len = 27
@@ -2087,11 +2087,11 @@ Close #23`)
 	wantPrefix := []byte{
 		1, 0, // rank
 		3, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, // count 3, lower bound -1
-		3, 0, 7, 0, 0, 0, // Variant Long(7)
+		3, 0, 0x40, 0xe2, 0x01, 0x00, // Variant Long(123456)
 		8, 0, 3, 0, 'v', 'b', 'a', // Variant String("vba")
 		0x11, 0, 0xff, 0xff, // Variant Boolean(True)
 	}
-	if !bytes.Equal(data, wantPrefix) {
+	if string(data) != string(wantPrefix) {
 		t.Fatalf("Random Variant array bytes = %x, want %x", data, wantPrefix)
 	}
 
@@ -2110,7 +2110,7 @@ Close #23`)
 		index int64
 		want  runtime.Variant
 	}{
-		{index: -1, want: runtime.Long(7)},
+		{index: -1, want: runtime.Long(123456)},
 		{index: 0, want: runtime.String("vba")},
 		{index: 1, want: runtime.Boolean(true)},
 	}
