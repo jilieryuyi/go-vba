@@ -23057,3 +23057,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `34a3d0235f534d5fcecce8a30522411963267ced`.
 - Validation: not executed locally in this session. No passing test or CI result is claimed; run the focused UDT stream tests and the full Go 1.23 suite.
 - Scope: closes targeted malformed-input test gaps for nested dynamic UDT arrays; this is not a protocol coverage percentage claim.
+
+
+## 2026-12-18 — Fixed UDT array declaration bounds
+
+- Updated `NewVBAUDTLayout` to apply VBA fixed-array declaration constraints before calculating byte width: rank must be 1–60 and every lower/upper bound must fit signed 32-bit VBA Long.
+- Reused the existing shared bounds validator so fixed-layout and stream-layout UDT arrays cannot silently accept different declaration ranges.
+- Added table-driven regression cases to the existing `internal/interpreter/vba_udt_layout_test.go`; no test file was added. Cases cover zero dimensions, rank 61, bounds below/above VBA Long, and both legal Long endpoints.
+- Implementation commit: `9487420414f99a2ea29389a8de5c35421d308f4a`; test commit: `571b6a700254cb1715a230d917b2d16ab83d666b`.
+- Validation: not executed in this session; no test pass is claimed. Run focused UDT layout tests and the full Go 1.23 suite.
+- Scope: closes a fixed-array declaration-validation inconsistency; it is not a claim of complete UDT or language-protocol coverage.
