@@ -5791,7 +5791,7 @@ func TestOnErrorResumeRetriesFaultingStatementInsideWith(t *testing.T) {
 func TestOnErrorResumeRetriesFaultingStatementInsideFor(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
-		"divisor": runtime.Long(0), "result": runtime.Long(0),
+		"divisor": runtime.Long(0), "result": runtime.Long(0), "i": runtime.Long(0),
 		"bodyCount": runtime.Long(0), "tailCount": runtime.Long(0),
 		"handlerRuns": runtime.Long(0), "handlerError": runtime.Long(0),
 	} {
