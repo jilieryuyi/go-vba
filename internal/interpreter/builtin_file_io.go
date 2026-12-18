@@ -417,7 +417,7 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 			column = 0
 			continue
 		}
-		data = append(data, string(character)...)
+		output.WriteRune(character)
 		column++
 		if file.lineWidth > 0 && file.mode != VBAFileBinary && file.mode != VBAFileRandom && column >= file.lineWidth {
 			output.WriteString("\r\n")
@@ -428,7 +428,7 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 	// Reaching Width # exactly already terminates the physical line. Avoid
 	// writing a second CRLF for the Print statement's implicit terminator.
 	if terminate && !wrappedAtEnd {
-		data = append(data, '\r', '\n')
+		output.WriteString("\r\n")
 		column = 0
 	}
 	if output.Len() == 0 {
