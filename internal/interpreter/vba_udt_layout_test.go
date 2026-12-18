@@ -4436,3 +4436,82 @@ func TestVBAUDTStreamRejectsMalformedScalarEnumMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamFixedEnumArrayRoundTripAndDeclarationIdentity(t *testing.T) {
+	const enumName = "Priority"
+	const enumID = "project:module:Priority"
+	value, err := runtime.Long(2).WithEnumType(enumName, enumID)
+	if err != nil { t.Fatal(err) }
+	foreign, err := runtime.Long(2).WithEnumType("Status", "project:module:Status")
+	if err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	layout, err := NewVBAUDTStreamLayout("PriorityMatrix", []VBAUDTStreamField{
+		{Name: "Priorities", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds,
+			ElementKind: runtime.LongKind, ElementEnumName: enumName, ElementEnumID: enumID},
+	})
+	if err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds(bounds, value)
+	if err != nil { t.Fatal(err) }
+	for _, indices := range [][]int64{{-1, 2}, {-1, 3}, {0, 2}, {0, 3}} {
+		if err := array.SetArrayAt(indices, value); err != nil { t.Fatal(err) }
+	}
+	for _, mode := range []struct {
+		name string
+		encode func(map[string]runtime.Variant) ([]byte, error)
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", encode: layout.EncodeRandom, decode: layout.DecodeRandom},
+		{name: "Binary", encode: layout.EncodeBinary, decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			encoded, encodeErr := mode.encode(map[string]runtime.Variant{"Priorities": array})
+			if encodeErr != nil { t.Fatalf("encode Enum array: %v", encodeErr) }
+			decoded, consumed, decodeErr := mode.decode(encoded)
+			if decodeErr != nil { t.Fatalf("decode Enum array: %v", decodeErr) }
+			if consumed != len(encoded) { t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded)) }
+			got := decoded["Priorities"]
+			gotBounds, boundsErr := got.ArrayBounds()
+			if boundsErr != nil { t.Fatal(boundsErr) }
+			if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+				t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+			}
+			for _, indices := range [][]int64{{-1, 2}, {-1, 3}, {0, 2}, {0, 3}} {
+				element, elementErr := got.ArrayAt(indices)
+				if elementErr != nil { t.Fatal(elementErr) }
+				name, id, tagged := element.EnumType()
+				if !tagged || name != enumName || id != enumID {
+					t.Fatalf("element %v Enum identity = %q (%q), tagged=%v", indices, name, id, tagged)
+				}
+			}
+			if err := got.SetArrayAt([]int64{-1, 2}, foreign); err == nil {
+				t.Fatal("decoded fixed Enum array accepted a foreign Enum declaration")
+			}
+			if err := got.SetArrayAt([]int64{-1, 2}, value); err != nil {
+				t.Fatalf("decoded fixed Enum array rejected its declared Enum: %v", err)
+			}
+		})
+	}
+}
+
+func TestVBAUDTStreamRejectsMalformedFixedArrayEnumMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		kind runtime.Kind
+		enumName string
+		enumID string
+	}{
+		{name: "name only", kind: runtime.LongKind, enumName: "State"},
+		{name: "identity only", kind: runtime.LongKind, enumID: "project:State"},
+		{name: "non Long element", kind: runtime.IntegerKind, enumName: "State", enumID: "project:State"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewVBAUDTStreamLayout("InvalidFixedEnumArray", []VBAUDTStreamField{
+				{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true,
+					ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+					ElementKind: tc.kind, ElementEnumName: tc.enumName, ElementEnumID: tc.enumID},
+			})
+			if err == nil { t.Fatal("accepted malformed fixed-array Enum metadata") }
+		})
+	}
+}
