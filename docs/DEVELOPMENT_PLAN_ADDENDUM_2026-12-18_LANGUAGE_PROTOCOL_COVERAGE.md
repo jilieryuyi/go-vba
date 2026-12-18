@@ -1547,3 +1547,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `8a8b6cc49760c6cb1cea6dc4472381dd5039fb63`; progress commit: `f62226714a4340c560d9319c4d5e6f700bcb2f77`.
 - Push Actions run #24822 (`50292978768`): Go 1.23 test job was queued at inspection; Windows native Automation job reported failure with no step details/log URL. No executable Go test output is available, so the regression is committed but not verified as passing.
 - CI is non-blocking per project direction. Retry focused and full Go tests when an Actions runner executes the test steps.
+
+
+## 2026-12-18 implementation increment — malformed primitive UDT member matrix
+
+- [x] Add a consolidated table-driven test to the existing `internal/interpreter/vba_udt_layout_test.go` covering truncated Long, non-canonical Boolean, and invalid ASCII fixed-String members after a valid prefix member.
+- [x] Verify both declaration-order Random and Binary UDT decoders reject each malformed payload and report zero consumed bytes on failure.
+- [x] No new test file and no production code changes.
+- [ ] Execute focused and full Go tests; CI execution results are pending.
+- LP-03/LP-06: expands primitive UDT member malformed-payload coverage. Remaining scalar kinds (including numeric edge validation), enums, variable Strings, arrays, nested combinations, full file-pointer semantics, MS-VBAL traceability, and 100% protocol coverage remain open.
