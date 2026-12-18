@@ -1095,7 +1095,9 @@ func decodeVBAUDTStreamDynamicNestedArray(data []byte, field VBAUDTStreamField) 
 		pos:=2+i*8
 		count:=uint64(binary.LittleEndian.Uint32(data[pos:pos+4]))
 		lower:=int64(int32(binary.LittleEndian.Uint32(data[pos+4:pos+8])))
-		if count==0||count>math.MaxUint32{return runtime.Variant{},0,fmt.Errorf("invalid dynamic array dimension %d size %d",i+1,count)}
+		if count == 0 {
+			return runtime.Variant{}, 0, fmt.Errorf("invalid dynamic array dimension %d size %d", i+1, count)
+		}
 		upper:=lower+int64(count)-1
 		if upper>math.MaxInt32{return runtime.Variant{},0,fmt.Errorf("dynamic array dimension %d upper bound overflows VBA Long",i+1)}
 		bounds[i]=runtime.ArrayBound{Lower:lower,Upper:upper}
