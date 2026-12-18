@@ -361,8 +361,8 @@ func TestRandomDynamicVariantArrayRoundTrip(t *testing.T) {
 	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 1 {
 		t.Fatalf("rank = %d, want 1", got)
 	}
-	if got := binary.LittleEndian.Uint32(encoded[2:6]); got != 5 {
-		t.Fatalf("element count = %d, want 5", got)
+	if got := binary.LittleEndian.Uint32(encoded[2:6]); got != uint32(len(values)) {
+		t.Fatalf("element count = %d, want %d", got, len(values))
 	}
 	if got := int32(binary.LittleEndian.Uint32(encoded[6:10])); got != -2 {
 		t.Fatalf("lower bound = %d, want -2", got)
