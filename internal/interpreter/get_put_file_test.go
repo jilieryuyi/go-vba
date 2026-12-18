@@ -3192,6 +3192,12 @@ func TestRandomPutPartialWriteDoesNotAdvanceToNextRecord(t *testing.T) {
 	if position != 2 {
 		t.Fatalf("stream position after failed partial Put = %d, want 2 (actual accepted bytes, not next-record boundary)", position)
 	}
+	if got, err := ctx.Loc(117); err != nil || got != 0 {
+		t.Fatalf("Loc after partial first-record Put = %d, %v; want 0 completed records", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(117, nil); err != nil || got != 1 {
+		t.Fatalf("Seek after partial first-record Put = %d, %v; want current record 1", got, err)
+	}
 }
 
 type prefixThenErrorReadVBAStream struct {
