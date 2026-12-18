@@ -5288,3 +5288,35 @@ func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 		t.Fatalf("stream position after explicit+implicit Put = %d, %v; want 16", position, err)
 	}
 }
+
+
+func TestRandomPutOversizedRecordPreservesFilePointerAndContents(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-oversized-put-preserves-position.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("abcdefgh")}
+	if err := ctx.OpenFileNumber(118, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(118, 4); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[118]
+	if err := seekVBAStreamStart(file.stream, 3); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.PutFileRecord(118, 1, []byte("TOO-LONG"))
+	if !errors.Is(err, ErrBadRecordLength) {
+		t.Fatalf("PutFileRecord oversized payload error = %v, want ErrBadRecordLength", err)
+	}
+	if got, want := string(fs.files[path].data), "abcdefgh"; got != want {
+		t.Fatalf("file contents after rejected Put = %q, want unchanged %q", got, want)
+	}
+	position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 3 {
+		t.Fatalf("file pointer after rejected oversized Put = %d, want unchanged position 3", position)
+	}
+}
