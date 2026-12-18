@@ -1398,3 +1398,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Assert every pre-existing destination element remains unchanged after decode failure; keep all cases in the existing Variant codec test file.
 - [ ] Execute focused Variant codec tests and the full Go suite on a functioning runner; this commit's source-level tests remain unverified until executable output is available.
 - LP-03/LP-06: this closes a broad recognized-scalar malformed-payload atomicity matrix, not nested UDT/array coverage or overall protocol conformance.
+
+
+## Validation log — complete recognized Variant payload atomicity matrix
+
+- Test commit: `16d9ff8004f19c6ae8abaddd1c0c6b16f2c9332d`; plan/progress commit: `61b7173aae0468c1aec434e86655c544cb1c9ecc`.
+- Push Actions run #24797 (`50291610311`) completed both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` as failed; both jobs expose `steps: null` and no log URLs. No executable test output was produced, so this is runner/job-startup evidence rather than a source-test failure or pass.
+- Continue development per policy. Re-run focused Variant tests and the full suite when a runner provides executable steps/logs; no test pass is claimed.
