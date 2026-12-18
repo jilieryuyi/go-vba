@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/big"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -196,6 +197,7 @@ func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, rand
 	if codec == nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: text codec is nil") }
 	value, err := codec.Decode(data[offset:offset+length])
 	if err != nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI decoding: %w", err) }
+	if !utf8.ValidString(value) { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec returned invalid UTF-8") }
 	if len(utf16.Encode([]rune(value))) != length { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec decoded %d characters from %d bytes", len(utf16.Encode([]rune(value))), length) }
 	return runtime.String(value), nil
 }
