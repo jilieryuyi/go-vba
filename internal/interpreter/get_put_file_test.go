@@ -1686,3 +1686,32 @@ func TestRandomGetPutDynamicUDTArrayFromSource(t *testing.T) {
 		t.Fatalf("Random file size = %d, want 40", size)
 	}
 }
+
+
+
+func TestInputFileTrailingCommaAtEOF(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["input-trailing-comma.txt"] = &memoryVBAStream{data: []byte("value,")}
+	executeFileSource(t, ctx, "Open \"input-trailing-comma.txt\" For Input As #1")
+
+	first, err := ctx.readInputFieldFileNumber(1, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("read first field: %v", err)
+	}
+	if got, _ := first.Text(); got != "value" {
+		t.Fatalf("first field = %q, want %q", got, "value")
+	}
+
+	empty, err := ctx.readInputFieldFileNumber(1, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("read trailing empty field: %v", err)
+	}
+	if empty.Kind() != runtime.EmptyKind {
+		t.Fatalf("trailing field kind = %s, want Empty", empty.Kind())
+	}
+
+	_, err = ctx.readInputFieldFileNumber(1, runtime.StringKind)
+	if !errors.Is(err, io.EOF) {
+		t.Fatalf("read past trailing empty field error = %v, want EOF", err)
+	}
+}
