@@ -2892,3 +2892,79 @@ func TestRandomPutPartialWriteDoesNotAdvanceToNextRecord(t *testing.T) {
 		t.Fatalf("stream position after failed partial Put = %d, want 2 (actual accepted bytes, not next-record boundary)", position)
 	}
 }
+
+
+type prefixThenErrorReadVBAStream struct {
+	VBAFileStream
+	limit int
+	err   error
+}
+
+func (s prefixThenErrorReadVBAStream) Read(data []byte) (int, error) {
+	if len(data) > s.limit {
+		data = data[:s.limit]
+	}
+	n, readErr := s.VBAFileStream.Read(data)
+	if readErr != nil {
+		return n, readErr
+	}
+	if n > 0 {
+		return n, s.err
+	}
+	return n, nil
+}
+
+func TestBinaryAndRandomGetPartialEOFDoNotReturnCompletePayload(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+		read func(*EvaluationContext) ([]byte, error)
+	}{
+		{
+			name: "Binary",
+			mode: VBAFileBinary,
+			read: func(ctx *EvaluationContext) ([]byte, error) {
+				return ctx.GetFileBytes(118, nil, 4)
+			},
+		},
+		{
+			name: "Random",
+			mode: VBAFileRandom,
+			read: func(ctx *EvaluationContext) ([]byte, error) {
+				return ctx.GetFileRecord(118, 1)
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "partial-get-" + tt.name + ".dat"
+			fs.files[path] = &memoryVBAStream{data: []byte("AB")}
+			if err := ctx.OpenFileNumber(118, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(118, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[118]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 2, err: io.EOF}
+
+			got, err := tt.read(ctx)
+			if !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Fatalf("Get error = %v, want io.ErrUnexpectedEOF", err)
+			}
+			if string(got) != "AB" {
+				t.Fatalf("Get partial bytes = %q, want %q", got, "AB")
+			}
+			position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+			if seekErr != nil {
+				t.Fatal(seekErr)
+			}
+			if position != 2 {
+				t.Fatalf("stream position after partial Get = %d, want 2", position)
+			}
+		})
+	}
+}
