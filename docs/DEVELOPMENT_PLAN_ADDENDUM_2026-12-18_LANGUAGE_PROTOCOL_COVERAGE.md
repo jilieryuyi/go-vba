@@ -275,3 +275,10 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep coverage in the existing internal/interpreter/builtin_file_io_test.go; no new test file.
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; test source is committed but execution remains unverified.
 - LP-05: closes the explicit error-path coverage gap for both positioning calls used by Append Open. Successful positioning, negative/mismatched positions, size consistency, and cursor postconditions are covered by adjacent regressions; broader Open/Close/error-precedence conformance remains in progress.
+
+
+## Validation log — Append seek failure cleanup
+
+- Regression commit: b71f472a445760226576175d5d96df720f372436.
+- Plan/progress commit: 57b6594e77fb24e9f6000a5bf4b869076296cbe6.
+- Push workflow run #24491 (run ID 50271659278) was queued when checked. No test execution or pass is claimed; CI remains non-blocking.
