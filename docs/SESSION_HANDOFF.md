@@ -8015,3 +8015,13 @@ Date: 2026-12-11
 - Root identity failures wrap ErrHostArgumentTransactionStoreRootUnavailable (missing root) and ErrHostArgumentTransactionStoreRootReplaced (non-directory or identity change).
 - These checks are path-based preflight diagnostics, not a directory-handle sandbox.
 - Validation remains pending; no unit, race, vet, or platform pass is claimed.
+
+
+## 2026-12-18 — Fixed-length String aggregate ByRef Variant coverage
+
+- Latest code test commit: `c05f112ea5395ebdaebc14c30f224433541d9de7`; status-record commit: `41ae77964082c61170e08a34c33808ea82bb5262`.
+- Continue from `main`. The existing `internal/interpreter/procedure_byref_variant_storage_test.go` now checks that passing fixed-length String array elements and UDT fields to `ByRef Variant` is rejected before callee execution and leaves caller storage unchanged.
+- No new test file was introduced. The scalar fixed-length String regression remains in the same test file.
+- Validation is pending: the latest known predecessor Actions run #23922 failed both Go 1.23 jobs before runner steps were exposed (`steps: null`, no logs). No local Go execution was available. Query Actions for the current main head and only report test results if actual steps/logs show execution.
+- Next: run the focused interpreter tests and full `go test ./...`, `go vet ./...`, race, and Windows native Automation checks on functioning runners. If aggregate ByRef Variant cases expose distinct behavior, fix the shared argument-storage classification rather than adding special cases; preserve the current single-file test grouping.
+- Protocol coverage remains incomplete. This narrow test slice does not establish 100% MS-VBAL coverage; continue from P0 validation recovery and P4 semantic slices in `docs/DEVELOPMENT_PLAN.md`.
