@@ -136,6 +136,23 @@ func TestVBAUDTLayoutFixedStringASCIIWithPadding(t *testing.T) {
 	}
 }
 
+func TestVBAUDTLayoutFixedStringEnforcesVBADeclarationLimit(t *testing.T) {
+	for _, tc := range []struct {
+		width int
+		want  bool
+	}{
+		{width: maxVBAUDTFixedStringLength, want: true},
+		{width: maxVBAUDTFixedStringLength + 1, want: false},
+	} {
+		_, err := NewVBAUDTLayout("Fixed", []VBAUDTFieldLayout{
+			{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: tc.width, Encoding: "ASCII"},
+		})
+		if (err == nil) != tc.want {
+			t.Errorf("fixed String width %d: err = %v, want success = %v", tc.width, err, tc.want)
+		}
+	}
+}
+
 func TestVBAUDTLayoutFixedStringRejectsUnspecifiedEncodingAndOverflow(t *testing.T) {
 	if _, err := NewVBAUDTLayout("Bad", []VBAUDTFieldLayout{
 		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 4},
