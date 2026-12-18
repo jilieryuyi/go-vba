@@ -226,3 +226,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Validate both the primary one-byte read and CR look-ahead read in `ReadLineFileNumber`; malformed negative/oversized counts now return a contextual I/O error instead of risking an unbounded retry or invalid byte handling.
 - [x] Add negative and oversized count regressions to the existing `builtin_file_io_test.go`.
 - [ ] Execute focused tests and full Go suite on a functioning runner; no execution result is claimed.
+
+## 2026-12-18 implementation increment — Binary/Random Get provider count validation
+
+- [x] Replace implicit `io.ReadFull` use in Binary `Get` and Random-record `Get` with a bounded full-read loop that rejects negative and larger-than-remaining-buffer provider counts before treating the transfer as complete.
+- [x] Preserve full-read behavior for valid providers: partial progress is returned with EOF/error context, EOF after partial data is classified as `io.ErrUnexpectedEOF`, and repeated empty reads terminate with `io.ErrNoProgress`.
+- [x] Add Binary and Random Get regressions to the existing `binary_file_io_test.go`; no new test files.
+- [ ] Execute focused Binary/Random Get tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-03/LP-05: closes the malformed-provider read-count gap across both Get modes; it does not claim full VBA type serialization or all file protocol semantics complete.
