@@ -1953,3 +1953,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests; no execution result is claimed in this update.
 - LP-05/LP-06: rollback failure and inability to capture the original cursor now have explicit tests. Partial-write rollback/contract and normative file-I/O clause mapping remain open.
 - Commit: 54faccaed64eb3e8153a9f94fe35546f4c6a5989.
+
+
+## 2026-12-18 follow-up — positioned Binary Put partial-write state
+
+- [x] Add TestBinaryPutPartialWriteAtExplicitPositionPreservesPrefixAndCursor in the existing internal/interpreter/binary_file_io_test.go module test file.
+- [x] Exercise a 1-based explicit Binary Put position with a provider that writes a prefix and then returns an error; assert bytes before the requested position remain unchanged, only the reported prefix is consumed, and the cursor reflects the provider's actual partial write.
+- [x] Preserve the provider error with errors.Is; do not invent transactional rollback for bytes already accepted by the stream provider.
+- [ ] Execute focused and full Go tests; this commit has no passing execution evidence.
+- LP-05/LP-06: explicit-position Binary Put now joins existing implicit Binary and Random partial-write state tests. Normative MS-VBAL requirements for post-error file contents/cursor still require clause-level confirmation; tests characterize current provider contract, not a claim of full spec compliance.
+- Commit: ff38a6a1750e15f90a5c6de8c3377ae06c80ed8d.
