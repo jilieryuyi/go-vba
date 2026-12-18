@@ -149,3 +149,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add non-Input mode regressions to the existing `get_put_file_test.go` module test file; no new test file.
 - [ ] Execute focused Input # tests and the full suite on a functioning runner; code remains execution-unverified.
 - LP-05: closes a mode-validation gap where the Input statement's field reader previously accepted readable Binary/Random files and could interpret byte-oriented payloads as delimited text.
+
+## 2026-12-18 implementation increment — Binary/Random Get short-read state
+
+- [x] Preserve the bytes actually consumed by `io.ReadFull` in `GetFileBytes` and `GetFileRecord` when a short read returns an error, rather than discarding the partial buffer.
+- [x] Keep the read error authoritative (`io.ErrUnexpectedEOF`/`io.EOF` wrapping and VBA error 62 mapping); callers must not commit a partial VBA value.
+- [x] Extend the existing `binary_file_io_test.go` tests to assert partial bytes, exact stream position at EOF, and existing error mapping for Binary and Random reads.
+- [ ] Execute focused Binary/Random tests and the full suite on a functioning runner; no passing execution result is claimed.
+- LP-05 note: short reads consume the available stream bytes and leave the stream at the resulting position. This change makes the low-level Go API accurately expose that consumed data without converting an incomplete record into success. Higher-level Get statement assignment remains error-gated.
