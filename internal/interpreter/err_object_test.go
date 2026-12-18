@@ -1985,7 +1985,7 @@ func TestErrorFunctionUsesLastRaisedErrorAcrossErrMutationAndClear(t *testing.T)
 	}
 }
 
- // On Error and Resume reset the entire Err object, including LastDllError.
+// On Error and Resume reset the entire Err object, including LastDllError.
 // Err.Raise itself does not clear the separately recorded native DLL value.
 func TestErrLastDllErrorResetByOnErrorAndResume(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
