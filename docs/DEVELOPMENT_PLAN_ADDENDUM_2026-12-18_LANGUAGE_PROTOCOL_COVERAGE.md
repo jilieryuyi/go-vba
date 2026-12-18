@@ -1279,3 +1279,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused test and full Go 1.23 suite when a runner is available. Latest known Actions runs fail before runner assignment (`runner_id=0`, `steps=[]`); no test pass is claimed.
 - Normative basis: Microsoft VBA Put statement specifies that Random-mode payloads shorter than Len advance on fixed record boundaries, preserve intervening file-buffer contents, and payloads longer than Len cause an error. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement
 - Test commit: `092f00cd232ae6b9ad34ea0ed44df5baf25c4c82`.
+
+
+## 2026-12-18 implementation increment — Random Loc/Seek record-position semantics
+
+- [x] Add one grouped regression in `internal/interpreter/binary_file_io_test.go` for the distinct Random-mode meanings of Loc and Seek.
+- [x] Verify Loc reports the last completed/read record (0 before the first record, 1 at the start of record 2, 2 after reading record 2).
+- [x] Verify Seek with no position reports the next record to be read/written (1 initially, 2 at the start of record 2, 3 after reading record 2).
+- [x] Verify explicit Random Seek positions the stream at the requested 1-based record and a subsequent Get consumes that record.
+- [ ] Execute focused and full Go 1.23 tests when a runner is available; no test pass is claimed.
+- Normative references: Microsoft VBA Loc function (Random returns the last record read/written) https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/loc-function ; Seek function (Random returns the next record) https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/seek-function .
+- Test commit: `b848e6ae3de1371676dae1760e42dcd8aadee736`.
