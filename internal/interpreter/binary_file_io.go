@@ -288,12 +288,14 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if n != len(data) {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
+	// The record has been written even if repositioning to the next
+	// implicit record subsequently fails.
+	file.lastLoc = record
 	// A variable-length value may occupy less than Len; the next implicit
 	// Random-mode operation still starts at the next fixed record boundary.
 	if err := seekVBAStreamStart(file.stream, offset+file.recordLen); err != nil {
 		return fmt.Errorf("Put: advance past record %d: %w", record, err)
 	}
-	file.lastLoc = record
 	return nil
 }
 
