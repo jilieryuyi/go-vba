@@ -73,11 +73,10 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElements(t *testing.T) {
 	}
 }
 
-
 func TestExecuteLSetAndRSetFixedLengthStringArrayElementWidthBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name, statement, source, want string
-		index                           int64
+		index                          int64
 	}{
 		{name: "LSet truncates right", statement: "LSet values(0) = source", source: "abcdef", want: "abcde", index: 0},
 		{name: "RSet truncates left", statement: "RSet values(1) = source", source: "abcdef", want: "bcdef", index: 1},
