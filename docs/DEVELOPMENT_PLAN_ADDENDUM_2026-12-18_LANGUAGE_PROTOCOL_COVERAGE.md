@@ -2083,3 +2083,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run `go test ./internal/interpreter -run 'TestFormatPrintFileValueMSVBAL30TypeMatrix|TestVBAPrint'` and `go test ./...` on a real runner; no pass is claimed without execution output.
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6f427c3d-2471-4cd8-8cae-2e2951918b51.
 - Test commit: `21279e0e6056051da57b37d1e6f2aca71ee6465b`.
+
+
+## 2026-12-18 — MS-VBAL 3.0 MsgBox constant name recognition
+
+- [x] Add `vbDefaultButton4` to the semantic intrinsic-constant catalog so Option Explicit/name resolution recognizes the revision 3.0 constant.
+- [x] Extend the existing `internal/semantic/builtins_test.go` intrinsic catalog test; no new test file.
+- [ ] Still required: locate/implement runtime constant value injection as numeric value 768, and verify MsgBox argument behavior on an actual runtime path. Semantic catalog recognition alone does not establish the protocol constant's runtime value.
+- [ ] Run semantic/interpreter tests and full suite on an executable runner.
+- Source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ce7ca04a-f873-423c-9dc7-1b7dda2983ea.
+- Implementation commit: `5eba41e9095aadfd82f0266f0f8c094113204ca8`.
+- Test commit: `1559819164778831cbb7690828cb0938f6177e49`.
