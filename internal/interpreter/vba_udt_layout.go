@@ -361,12 +361,15 @@ func (layout VBAUDTLayout) EncodeWithCodec(values map[string]runtime.Variant, co
 		}
 		var encoded []byte
 		var err error
-		fieldCodec := VBAFileTextCodec(VBAASCIIFileTextCodec{})
-		if field.Encoding == "ANSI" {
-			if codec == nil {
-				return nil, fmt.Errorf("VBA UDT %s.%s: host ANSI codec is nil", layout.Name, field.Name)
+		fieldCodec := codec
+		if field.Kind == runtime.StringKind || (field.Kind == runtime.ArrayKind && field.ElementKind == runtime.StringKind) {
+			fieldCodec = VBAASCIIFileTextCodec{}
+			if field.Encoding == "ANSI" {
+				if codec == nil {
+					return nil, fmt.Errorf("VBA UDT %s.%s: host ANSI codec is nil", layout.Name, field.Name)
+				}
+				fieldCodec = codec
 			}
-			fieldCodec = codec
 		}
 		if field.Nested != nil {
 			if err := validateVBAUDTValueIdentity(value, *field.Nested); err != nil {
@@ -429,12 +432,15 @@ func (layout VBAUDTLayout) DecodeWithCodec(data []byte, codec VBAFileTextCodec) 
 		var value runtime.Variant
 		var consumed int
 		var err error
-		fieldCodec := VBAFileTextCodec(VBAASCIIFileTextCodec{})
-		if field.Encoding == "ANSI" {
-			if codec == nil {
-				return nil, fmt.Errorf("VBA UDT %s.%s: host ANSI codec is nil", layout.Name, field.Name)
+		fieldCodec := codec
+		if field.Kind == runtime.StringKind || (field.Kind == runtime.ArrayKind && field.ElementKind == runtime.StringKind) {
+			fieldCodec = VBAASCIIFileTextCodec{}
+			if field.Encoding == "ANSI" {
+				if codec == nil {
+					return nil, fmt.Errorf("VBA UDT %s.%s: host ANSI codec is nil", layout.Name, field.Name)
+				}
+				fieldCodec = codec
 			}
-			fieldCodec = codec
 		}
 		if field.Nested != nil {
 			var child map[string]runtime.Variant
