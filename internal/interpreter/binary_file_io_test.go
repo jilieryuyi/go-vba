@@ -1170,3 +1170,71 @@ func TestRandomLocAndSeekUseDocumentedRecordPositions(t *testing.T) {
 		t.Fatalf("Seek after reading record 2 = %d, %v; want next record 3", got, err)
 	}
 }
+
+
+// mismatchedSuccessfulSeekVBAStream reports a successful but incorrect
+// absolute-seek position without moving the underlying stream.
+type mismatchedSuccessfulSeekVBAStream struct {
+	VBAFileStream
+}
+
+func (s mismatchedSuccessfulSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart {
+		return offset + 1, nil
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestRandomOperationsRejectMismatchedSuccessfulAbsoluteSeek(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		run  func(*EvaluationContext) error
+	}{
+		{
+			name: "Seek",
+			run: func(ctx *EvaluationContext) error {
+				_, err := ctx.SeekFileRecord(86, 2)
+				return err
+			},
+		},
+		{
+			name: "Get",
+			run: func(ctx *EvaluationContext) error {
+				_, err := ctx.GetFileRecord(86, 2)
+				return err
+			},
+		},
+		{
+			name: "Put",
+			run: func(ctx *EvaluationContext) error {
+				return ctx.PutFileRecord(86, 2, []byte("WXYZ"))
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-mismatched-successful-seek.dat"
+			fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+			if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(86, 4); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[86]
+			file.stream = mismatchedSuccessfulSeekVBAStream{VBAFileStream: file.stream}
+
+			err := test.run(ctx)
+			if err == nil || !strings.Contains(err.Error(), "invalid seek position") {
+				t.Fatalf("operation error = %v, want mismatched successful-seek error", err)
+			}
+			position, seekErr := fs.files[path].Seek(0, io.SeekCurrent)
+			if seekErr != nil || position != 0 {
+				t.Fatalf("underlying stream position = %d, %v; want unchanged position 0", position, seekErr)
+			}
+			if got, want := fs.files[path].data, []byte("AAAABBBB"); !bytes.Equal(got, want) {
+				t.Fatalf("file bytes = %q, want unchanged %q", got, want)
+			}
+		})
+	}
+}
