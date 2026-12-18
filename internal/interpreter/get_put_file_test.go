@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"testing"
@@ -35,6 +36,36 @@ func TestResetClosesAllOpenFilesFromSource(t *testing.T) {
 	executeFileSource(t, ctx, "Open \"first.bin\" For Binary As #1\nOpen \"second.bin\" For Binary As #2\nReset")
 	if len(ctx.openFiles) != 0 {
 		t.Fatalf("Reset left %d open file associations, want none", len(ctx.openFiles))
+	}
+}
+
+func TestWidthStatementWrapsSequentialPrintOutput(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["width.txt"] = &memoryVBAStream{}
+
+	executeFileSource(t, ctx, "Open \"width.txt\" For Output As #1\nWidth #1, 4\nPrint #1, \"abcdef\"\nClose #1")
+	got := string(fs.files["width.txt"].data)
+	if got != "abcd\r\nef\r\n" {
+		t.Fatalf("Width # output = %q, want %q", got, "abcd\r\nef\r\n")
+	}
+}
+
+func TestWidthStatementBinaryModeIsNoOp(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["width.bin"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"width.bin\" For Binary As #1\nWidth #1, 80\nClose #1")
+	if len(ctx.openFiles) != 0 {
+		t.Fatalf("Close left %d open file associations", len(ctx.openFiles))
+	}
+}
+
+func TestSetFileWidthNumberValidatesOpenFileAndRange(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.SetFileWidthNumber(1, 80); !errors.Is(err, ErrBadFileNumber) {
+		t.Fatalf("Width on unopened file error = %v, want ErrBadFileNumber", err)
+	}
+	if err := ctx.SetFileWidthNumber(0, 80); !errors.Is(err, ErrBadFileNumber) {
+		t.Fatalf("Width on invalid file number error = %v, want ErrBadFileNumber", err)
 	}
 }
 
