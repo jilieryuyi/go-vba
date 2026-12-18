@@ -1495,3 +1495,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test implementation commit: `25899396aad0718bfa68dc822d99e2380a638fe9`; plan/progress commit: `087294c22052084b9fd8524426235a87d156890b`.
 - Push Actions run #24813 (`50292498069`): Go 1.23 and Windows native Automation jobs both completed as failed, with `steps: null` and no log URLs. No executable test output was produced; no test pass or source-level failure is claimed.
 - CI remains non-blocking. Focused regression and full-suite execution remain pending a functioning runner.
+
+
+## 2026-12-18 implementation increment — malformed fixed UDT-array element atomicity
+
+- [x] Add one table-driven regression covering both Binary and Random Get for a fixed array of UDT values, in the existing `internal/interpreter/get_put_file_test.go` file.
+- [x] Arrange a valid first element and a malformed fixed-String byte in the later element, with the later element's trailing scalar field otherwise valid.
+- [x] Assert failure leaves every original element field and the non-zero-based array bounds unchanged; assert the stream consumes the complete 12-byte payload.
+- [x] No new test file and no production behavior changed in this test-only increment.
+- [ ] Execute the focused regression and full Go suite; pending an Actions runner that actually starts test steps.
+- LP-03/LP-06: extends fixed UDT-array failure-atomicity coverage across Binary and Random. Nested-array combinations, malformed scalar matrix per UDT field kind, MS-VBAL clause mapping, and 100% protocol coverage remain open.
