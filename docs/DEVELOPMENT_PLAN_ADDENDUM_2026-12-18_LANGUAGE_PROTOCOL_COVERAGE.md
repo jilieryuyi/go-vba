@@ -317,3 +317,14 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `b18ef377dadf4cbed90d2ccf94100d0a1ba6360d`.
 - Push workflow #24501 (run ID `50272206071`) was still in progress when checked: Go 1.23 test job queued; Windows native Automation job completed as failure with no steps/logs. No test pass or source failure is inferred. CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Windows ANSI codec byte-domain regressions
+
+- [x] Add focused normative-byte spot checks for Windows-1252, Windows-1251, and Windows-1250 representative mappings.
+- [x] Assert the documented undefined-byte sets are rejected for all three code pages.
+- [x] Exhaust all 256 byte values per codec: every defined byte must Decode then Encode to the identical byte; undefined bytes must fail Decode.
+- [x] Assert unrepresentable Unicode input is rejected for each codec.
+- [x] Keep tests in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused tests and the full Go suite on a functioning runner; source is committed but execution remains unverified.
+- LP-02/LP-06: strengthens code-page mapping and malformed-byte coverage. These codec adapters remain explicit opt-ins; this test does not claim automatic host ACP detection or complete MS-VBAL text-file conformance.
