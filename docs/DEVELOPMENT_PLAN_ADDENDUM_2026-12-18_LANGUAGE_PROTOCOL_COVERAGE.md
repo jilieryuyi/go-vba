@@ -2229,6 +2229,9 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Extend the complete-but-invalid Boolean payload regression to assert the cursor advances through all 10 bytes read before semantic payload rejection.
 - [x] Retain assertions that every destination element remains unchanged on both I/O truncation and semantic decode failure.
 - [x] Keep both cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+
+
+- [x] Also assert Binary Get stops immediately after the unknown second Variant descriptor (8 bytes consumed), without attempting to read a payload whose width cannot be determined.
 - [ ] Execute focused Binary Get tests and full Go suite on a functioning runner; no test pass is claimed.
 - Normative basis: MS-VBAL §5.4.5.12 Get specifies the file-position update and descriptor-driven read; tests distinguish stream-read progress from atomic destination assignment. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
 
