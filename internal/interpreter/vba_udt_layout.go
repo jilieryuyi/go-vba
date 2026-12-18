@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"encoding/binary"
 	"fmt"
 	"strings"
 
@@ -651,4 +652,165 @@ func validateVBAUDTEnumValue(value runtime.Variant, name, identity string) error
 		return fmt.Errorf("Enum value identity mismatch: got %q (%q), want %q (%q)", gotName, gotIdentity, name, identity)
 	}
 	return nil
+}
+
+
+// VBAUDTStreamField describes a UDT member in declaration order for the
+// sequential Random-record codec. Unlike VBAUDTFieldLayout, it has no Offset:
+// members are emitted back-to-back and therefore never acquire host-struct
+// alignment or implicit padding.
+type VBAUDTStreamField struct {
+	Name       string
+	Kind       runtime.Kind
+	Variant    bool
+	Nested     *VBAUDTStreamLayout
+	EnumName   string
+	EnumID     string
+}
+
+// VBAUDTStreamLayout is a declaration-ordered UDT codec. It is intentionally
+// separate from VBAUDTLayout: the latter models explicit fixed offsets and
+// remains the API for fixed-size records.
+type VBAUDTStreamLayout struct {
+	Name         string
+	TypeIdentity string
+	Fields       []VBAUDTStreamField
+}
+
+// NewVBAUDTStreamLayout validates and snapshots a sequential UDT declaration.
+// This first streaming subset supports scalar members, Variant members,
+// variable-length Strings, and nested UDTs.
+func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStreamLayout, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(fields) == 0 {
+		return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream: type name and at least one field are required")
+	}
+	out := VBAUDTStreamLayout{Name: name, Fields: make([]VBAUDTStreamField, len(fields))}
+	seen := make(map[string]bool, len(fields))
+	for i, field := range fields {
+		field.Name = strings.TrimSpace(field.Name)
+		key := strings.ToLower(field.Name)
+		if key == "" || seen[key] {
+			return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s: empty or duplicate field name %q", name, field.Name)
+		}
+		seen[key] = true
+		if field.Variant {
+			if field.Kind != runtime.EmptyKind || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant member has incompatible metadata", name, field.Name)
+			}
+		} else if field.Nested != nil {
+			if field.Kind != runtime.UserDefinedKind {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: nested member requires UserDefinedKind", name, field.Name)
+			}
+			child, err := cloneVBAUDTStreamLayout(field.Nested, make(map[*VBAUDTStreamLayout]bool))
+			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
+			field.Nested = &child
+		} else if field.Kind == runtime.StringKind {
+			if field.EnumName != "" || field.EnumID != "" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String cannot carry Enum metadata", name, field.Name) }
+		} else {
+			if (field.EnumName == "") != (field.EnumID == "") || (field.EnumName != "" && field.Kind != runtime.LongKind) {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Enum metadata requires Long storage and name plus identity", name, field.Name)
+			}
+			if _, err := vbaFileValueSize(field.Kind); err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
+		}
+		out.Fields[i] = field
+	}
+	return out, nil
+}
+
+func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStreamLayout]bool) (VBAUDTStreamLayout, error) {
+	if layout == nil || layout.Name == "" || len(layout.Fields) == 0 { return VBAUDTStreamLayout{}, fmt.Errorf("invalid nested stream layout") }
+	if visiting[layout] { return VBAUDTStreamLayout{}, fmt.Errorf("recursive UDT stream layout") }
+	visiting[layout] = true
+	defer delete(visiting, layout)
+	fields := make([]VBAUDTStreamField, len(layout.Fields))
+	for i, field := range layout.Fields {
+		fields[i] = field
+		if field.Nested != nil {
+			child, err := cloneVBAUDTStreamLayout(field.Nested, visiting)
+			if err != nil { return VBAUDTStreamLayout{}, err }
+			fields[i].Nested = &child
+		}
+	}
+	return VBAUDTStreamLayout{Name: layout.Name, TypeIdentity: layout.TypeIdentity, Fields: fields}, nil
+}
+
+// EncodeRandom serializes the UDT members in declaration order. Variable
+// Strings and Variant members use their Random Put descriptors.
+func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant) ([]byte, error) {
+	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
+	if err != nil { return nil, err }
+	validated.TypeIdentity = layout.TypeIdentity
+	byName := make(map[string]runtime.Variant, len(values))
+	for name, value := range values {
+		key := strings.ToLower(strings.TrimSpace(name))
+		if key == "" { return nil, fmt.Errorf("VBA UDT stream %s: empty value field name", layout.Name) }
+		if _, exists := byName[key]; exists { return nil, fmt.Errorf("VBA UDT stream %s: duplicate value for %q", layout.Name, name) }
+		byName[key] = value
+	}
+	if len(byName) != len(validated.Fields) { return nil, fmt.Errorf("VBA UDT stream %s: got %d values for %d fields", layout.Name, len(byName), len(validated.Fields)) }
+	encoded := make([]byte, 0)
+	for _, field := range validated.Fields {
+		value, ok := byName[strings.ToLower(field.Name)]
+		if !ok { return nil, fmt.Errorf("VBA UDT stream %s: missing field %q", layout.Name, field.Name) }
+		var part []byte
+		if field.Variant {
+			part, err = encodeVBAFileVariant(value, true)
+		} else if field.Nested != nil {
+			if value.Kind() != runtime.UserDefinedKind { return nil, fmt.Errorf("VBA UDT stream %s.%s: got %s, want UserDefined", layout.Name, field.Name, value.Kind()) }
+			if err = validateVBAUDTValueIdentity(value, VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}); err == nil {
+				childValues, fieldErr := value.Fields()
+				if fieldErr != nil { err = fieldErr } else { part, err = field.Nested.EncodeRandom(childValues) }
+			}
+		} else if value.Kind() != field.Kind {
+			err = fmt.Errorf("got %s, want %s", value.Kind(), field.Kind)
+		} else if field.Kind == runtime.StringKind {
+			part, err = encodeVBAFileString(value, true)
+		} else {
+			if field.EnumID != "" { err = validateVBAUDTEnumValue(value, field.EnumName, field.EnumID) }
+			if err == nil { part, err = encodeVBAFileValue(value) }
+		}
+		if err != nil { return nil, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err) }
+		encoded = append(encoded, part...)
+	}
+	return encoded, nil
+}
+
+// DecodeRandom decodes one sequential UDT value and returns the exact number
+// of bytes consumed, allowing the caller to retain following record data.
+func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.Variant, int, error) {
+	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
+	if err != nil { return nil, 0, err }
+	validated.TypeIdentity = layout.TypeIdentity
+	values := make(map[string]runtime.Variant, len(validated.Fields))
+	offset := 0
+	for _, field := range validated.Fields {
+		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
+		remaining := data[offset:]
+		var value runtime.Variant
+		var consumed int
+		if field.Variant {
+			value, consumed, err = decodeVBAFileVariant(runtime.Empty(), remaining, true)
+		} else if field.Nested != nil {
+			var child map[string]runtime.Variant
+			child, consumed, err = field.Nested.DecodeRandom(remaining)
+			if err == nil { value = newVBAUDTLayoutValue(VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}, child) }
+		} else if field.Kind == runtime.StringKind {
+			if len(remaining) < 2 { err = fmt.Errorf("short String length descriptor") } else {
+				length := int(binary.LittleEndian.Uint16(remaining[:2]))
+				if length == 0xffff { err = fmt.Errorf("extended-length String is not supported") } else if len(remaining) < 2+length { err = fmt.Errorf("short String payload: got %d bytes, need %d", len(remaining)-2, length) } else {
+					value = runtime.String(string(remaining[2:2+length]))
+					if textErr := validateVBAFileANSI(func() string { s, _ := value.Text(); return s }()); textErr != nil { err = textErr } else { consumed = 2+length }
+				}
+			}
+		} else {
+			value, consumed, err = decodeVBAFileValue(field.Kind, remaining)
+			if err == nil && field.EnumID != "" { value, err = value.WithEnumType(field.EnumName, field.EnumID) }
+		}
+		if err != nil { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err) }
+		if consumed < 1 || consumed > len(remaining) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid consumed length %d", layout.Name, field.Name, consumed) }
+		values[field.Name] = value
+		offset += consumed
+	}
+	return values, offset, nil
 }
