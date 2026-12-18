@@ -689,3 +689,9 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep all cases in the existing internal/interpreter/vba_udt_layout_test.go; no new test file.
 - [ ] Execute focused UDT layout tests and the full Go suite on a functioning Go runner; no passing test result is claimed.
 - LP-03/LP-06: complements the existing rank and aggregate cardinality matrix with both legal signed Long endpoints and a hostile full-width integer range. This validates the shared descriptor/layout bounds gate; it does not claim complete VBA array descriptor coverage.
+
+## Validation log — signed VBA Long array-bound endpoint tests
+
+- Test commit: `7f8d80ac4ca36a5be88fb79798d5868b8c32ea72`.
+- Push workflow #24588 (run ID `50277979448`) completed with both Go 1.23 and Windows native Automation jobs failed; both report `steps: null` and no log URL. No compiler or test output is available, so execution remains unverified. This is not evidence of a source-level test failure; CI remains non-blocking.
+- Plan update commit: `34e217a438d28ddb108433941446a71542d2b64e`.
