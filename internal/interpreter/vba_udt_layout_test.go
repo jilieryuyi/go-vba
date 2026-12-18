@@ -3164,3 +3164,62 @@ func TestVBAUDTStreamNestedVariantArrayComposesDescriptorsWithoutPadding(t *test
 		t.Fatalf("Tail = %v, want 0x11223344", decoded["Tail"])
 	}
 }
+
+
+func TestVBAUDTStreamDynamicStringArrayDescriptorBoundary(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("StringArrayRecord", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	maxValue := strings.Repeat("x", maxVBAFileStringLength)
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: -1}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{-1}, runtime.String(maxValue)); err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]runtime.Variant{"Values": values, "Tail": runtime.Long(0x12345678)}
+	encoded, err := layout.EncodeRandom(input)
+	if err != nil {
+		t.Fatalf("encode maximum ordinary Random String array element: %v", err)
+	}
+	// rank + (count, lower bound) + per-element 16-bit length + bytes + Tail.
+	if got, want := len(encoded), 2+8+2+maxVBAFileStringLength+4; got != want {
+		t.Fatalf("encoded length = %d, want %d", got, want)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[10:12]); got != uint16(maxVBAFileStringLength) {
+		t.Fatalf("String descriptor = %d, want %d", got, maxVBAFileStringLength)
+	}
+	decoded, consumed, err := layout.DecodeRandom(encoded)
+	if err != nil {
+		t.Fatalf("decode maximum ordinary Random String array element: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	gotValues, err := decoded["Values"].Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotText, err := gotValues[0].Text()
+	if err != nil || gotText != maxValue {
+		t.Fatalf("decoded String length = %d, err = %v; want %d", len(gotText), err, len(maxValue))
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Tail = %v, want 0x12345678", decoded["Tail"])
+	}
+
+	tooLong := runtime.String(strings.Repeat("y", maxVBAFileStringLength+1))
+	if err := values.SetArrayAt([]int64{-1}, tooLong); err != nil {
+		t.Fatal(err)
+	}
+	input["Values"] = values
+	if _, err := layout.EncodeRandom(input); err == nil {
+		t.Fatal("accepted dynamic UDT String array element beyond the ordinary 16-bit Random descriptor limit")
+	}
+}
