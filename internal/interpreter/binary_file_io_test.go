@@ -58,10 +58,16 @@ func TestRandomFileRecordsAreExplicitFixedLengthBytes(t *testing.T) {
 	if _, err := ctx.SeekFileRecord(3, 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.PutFileRecord(3, 1, []byte{1, 2}); err == nil {
-		t.Fatal("expected record length validation")
+	if err := ctx.PutFileRecord(3, 1, []byte{1, 2, 3, 4, 5}); err == nil {
+		t.Fatal("expected oversized record payload to be rejected")
 	}
-	if want := []byte{5, 6, 7, 8, 1, 2, 3, 4}; !bytes.Equal(fs.files["records.dat"].data, want) {
+	if err := ctx.PutFileRecord(3, 1, []byte{9, 10}); err != nil {
+		t.Fatalf("PutFileRecord short payload: %v", err)
+	}
+	if position, err := fs.files["records.dat"].Seek(0, io.SeekCurrent); err != nil || position != 4 {
+		t.Fatalf("stream position after short Put = %d, %v; want next record boundary 4", position, err)
+	}
+	if want := []byte{9, 10, 7, 8, 1, 2, 3, 4}; !bytes.Equal(fs.files["records.dat"].data, want) {
 		t.Fatalf("records = %v, want %v", fs.files["records.dat"].data, want)
 	}
 }
@@ -152,6 +158,12 @@ func TestRandomRecordOffsetRejectsOverflow(t *testing.T) {
 	}
 	if _, err := randomRecordOffset(math.MaxInt64, 2); err == nil {
 		t.Fatal("expected maximum record number to reject offset overflow")
+	}
+	if _, err := randomRecordOffset(math.MaxInt64/2+1, 2); err == nil {
+		t.Fatal("expected record whose start fits but end overflows to be rejected")
+	}
+	if got, err := randomRecordOffset(math.MaxInt64, 1); err != nil || got != math.MaxInt64-1 {
+		t.Fatalf("last representable one-byte record = %d, %v; want %d, nil", got, err, int64(math.MaxInt64-1))
 	}
 	if got, err := randomRecordOffset(2, 4); err != nil || got != 4 {
 		t.Fatalf("randomRecordOffset(2, 4) = %d, %v; want 4, nil", got, err)
