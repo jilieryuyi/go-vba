@@ -9,8 +9,8 @@ import (
 
 // vbaVariantTypeDescriptors are the MS-VBAL VarType descriptors used by Put
 // and Get when the variable's declared type is Variant. The first descriptor
-// byte uses the hexadecimal values specified by MS-VBAL (for example, Error
-// is 0x10 and Boolean is 0x11), followed by a zero high byte.
+// byte stores the numeric VARTYPE value in little-endian form (for example,
+// Error is 10 and Boolean is 11), followed by a zero high byte.
 var vbaVariantTypeDescriptors = map[runtime.Kind]uint16{
 	runtime.EmptyKind:    0x0000,
 	runtime.NullKind:     0x0001,
