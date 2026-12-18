@@ -1976,6 +1976,42 @@ func TestVBAUDTStreamVariantDynamicArrayRejectsMalformedElementDescriptors(t *te
 // A nested stream declaration is mutable through its exported fields. The
 // parent constructor must revalidate a child snapshot instead of trusting that
 // the child was valid when it was originally constructed.
+func TestVBAUDTStreamRejectsRecursiveNestedDeclarations(t *testing.T) {
+	// Public layout fields can be assembled or mutated directly, so reject
+	// recursive declarations even when they bypass the normal constructor.
+	recursive := VBAUDTStreamLayout{Name: "Recursive"}
+	recursive.Fields = []VBAUDTStreamField{
+		{Name: "Self", Kind: runtime.UserDefinedKind, Nested: &recursive},
+	}
+
+	t.Run("direct nested member", func(t *testing.T) {
+		if _, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+			{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &recursive},
+		}); err == nil {
+			t.Fatal("expected recursive nested UDT declaration to be rejected")
+		}
+	})
+
+	t.Run("dynamic UDT array element", func(t *testing.T) {
+		if _, err := NewVBAUDTStreamLayout("ArrayParent", []VBAUDTStreamField{
+			{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+				ElementKind: runtime.UserDefinedKind, ElementNested: &recursive},
+		}); err == nil {
+			t.Fatal("expected recursive dynamic UDT array element declaration to be rejected")
+		}
+	})
+
+	t.Run("fixed UDT array element", func(t *testing.T) {
+		if _, err := NewVBAUDTStreamLayout("FixedArrayParent", []VBAUDTStreamField{
+			{Name: "Children", Kind: runtime.ArrayKind, FixedArray: true,
+				ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+				ElementKind: runtime.UserDefinedKind, ElementNested: &recursive},
+		}); err == nil {
+			t.Fatal("expected recursive fixed UDT array element declaration to be rejected")
+		}
+	})
+}
+
 func TestVBAUDTStreamRejectsMutatedNestedDeclaration(t *testing.T) {
 	child, err := NewVBAUDTStreamLayout("MutableChild", []VBAUDTStreamField{
 		{Name: "Value", Kind: runtime.LongKind},
