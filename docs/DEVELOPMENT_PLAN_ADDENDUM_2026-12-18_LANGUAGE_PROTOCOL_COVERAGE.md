@@ -21,7 +21,7 @@
 | ID | Work item | Priority | Status | Completion evidence |
 |---|---|---:|---|---|
 | LP-01 | Build a clause-by-clause MS-VBAL coverage matrix, separating implemented, partially implemented, unsupported, and unverified clauses. | P0 | In progress | Matrix must cite normative clause, implementation entry point, tests, and validation state. |
-| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, UDT records, fixed String fields/arrays, nested UDTs, and dynamic UDT arrays. Remaining: supported host code-page adapters/reference-runtime validation and full executed test evidence. |
+| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, UDT records, fixed String fields/arrays, nested UDTs, and dynamic UDT arrays. Remaining: other host code-page adapters, host ACP detection/injection policy, reference-runtime validation, and full executed test evidence. |
 | LP-03 | Complete Put/Get type and shape coverage: fixed/dynamic arrays, Variant descriptors, UDT declaration-order members, and all legal combinations. | P0 | In progress | Wire-format tests and negative cases remain grouped in existing binary-codec and UDT-layout test files. |
 | LP-04 | Resolve Random String `FF FF` extended-length semantics only if normative or reference-runtime evidence defines the bytes following the sentinel. | P1 | Audited; implementation deferred | Current decoder rejects the sentinel instead of misreading it as an ordinary length. Revisit when evidence exists. |
 | LP-05 | Audit and implement record-length bounds, padding, file-pointer movement, Get/Put coercion, and error-code precedence (including error 59 and file-number errors). | P0 | In progress | Table-driven boundary and precedence tests in the existing file-I/O module test file. |
@@ -48,7 +48,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Route top-level UDT values, fixed UDT arrays, and dynamic UDT arrays in `Put`/`Get` through the context codec while preserving existing declaration-identity merge behavior.
 - [x] Measure Binary String destination widths and consumed String payloads in UTF-16 code units, consistent with VBA String length semantics and the single-byte file encoding contract.
 - [x] Add regressions to existing `vba_udt_layout_test.go`, `vba_binary_codec_test.go`, and `get_put_file_test.go`; no new test files.
-- [ ] Add/validate real host adapters for the platform-selected ANSI code page; the repository currently exposes the host codec contract rather than guessing a universal code page.
+- [x] Add an explicit Windows-1252 codec adapter with strict unmappable-character and undefined-byte rejection; it is opt-in and never auto-selected.
+- [ ] Add/validate adapters for other host-selected code pages and define the platform host's active-ACP discovery/injection policy; never assume Windows-1252 globally.
 - [ ] Run focused and full Go tests on a functioning runner; no successful execution evidence is available yet.
 
 ## Validation log
