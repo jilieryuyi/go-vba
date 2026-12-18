@@ -730,6 +730,66 @@ func TestRandomDynamicArrayEncoderRejectsInvalidBoundsAndElementTypes(t *testing
 }
 
 
+func TestBinaryFileStringArrayUsesDestinationLengthsWithoutDescriptors(t *testing.T) {
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"abc", "xy"} {
+		if err := source.SetElement(i, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileArray(source)
+	if err != nil {
+		t.Fatalf("encode Binary String array: %v", err)
+	}
+	if got, want := string(encoded), "abcxy"; got != want {
+		t.Fatalf("encoded bytes = %q, want %q (no per-element length descriptors)", got, want)
+	}
+
+	destination, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"   ", "  "} {
+		if err := destination.SetElement(i, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decoded, err := decodeVBAFileArray(destination, encoded)
+	if err != nil {
+		t.Fatalf("decode Binary String array: %v", err)
+	}
+	values, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"abc", "xy"} {
+		got, textErr := values[i].Text()
+		if textErr != nil || got != want {
+			t.Errorf("element %d = %q, err=%v; want %q", i, got, textErr, want)
+		}
+	}
+	bounds, err := decoded.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("decoded bounds = %#v, want [-1, 0]", bounds)
+	}
+}
+
+func TestBinaryFileStringArrayRejectsShortDestinationPayload(t *testing.T) {
+	destination, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.String("  "))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeVBAFileArray(destination, []byte("abc")); err == nil {
+		t.Fatal("expected short Binary String array payload to be rejected")
+	}
+}
+
 func TestRandomDynamicArrayEncoderValidatesDescriptorBeforePayload(t *testing.T) {
 	tests := []struct {
 		name   string
