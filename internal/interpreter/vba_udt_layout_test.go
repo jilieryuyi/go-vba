@@ -4953,3 +4953,63 @@ func TestVBAUDTStreamDynamicStringArrayRejectsExtendedAndTruncatedLengthsAtomica
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicStringArrayHostCodecErrorsAreAtomic(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("DynamicANSIStrings", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, Encoding: "ANSI"},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: -1}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{-1}, runtime.String("漢字")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := layout.EncodeRandomWithCodec(map[string]runtime.Variant{
+		"Values": values, "Tail": runtime.Long(0x12345678),
+	}, VBAWindows1252FileTextCodec{}); err == nil {
+		t.Fatal("expected unmappable dynamic String array element to fail encoding")
+	}
+
+	if err := values.SetArrayAt([]int64{-1}, runtime.String("A")); err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]runtime.Variant{"Values": values, "Tail": runtime.Long(0x12345678)}
+	encoded, err := layout.EncodeRandomWithCodec(input, testPaddedANSIFileTextCodec{})
+	if err != nil {
+		t.Fatalf("encode valid dynamic String array: %v", err)
+	}
+	// One-dimensional array descriptor (10 bytes), 16-bit String length,
+	// then one ANSI byte. Corrupt only that byte; the following Tail remains.
+	if len(encoded) < 13 {
+		t.Fatalf("encoded payload unexpectedly short: %x", encoded)
+	}
+	malformed := append([]byte(nil), encoded...)
+	malformed[12] = 0xff
+	for _, mode := range []struct {
+		name string
+		decode func([]byte, VBAFileTextCodec) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: layout.DecodeRandomWithCodec},
+		{name: "Binary", decode: layout.DecodeBinaryWithCodec},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			decoded, consumed, decodeErr := mode.decode(malformed, testPaddedANSIFileTextCodec{})
+			if decodeErr == nil {
+				t.Fatal("accepted invalid ANSI byte in dynamic String array")
+			}
+			if consumed != 0 {
+				t.Fatalf("consumed %d bytes on codec failure, want 0", consumed)
+			}
+			if decoded != nil {
+				t.Fatalf("returned partial field map on codec failure: %#v", decoded)
+			}
+		})
+	}
+}
