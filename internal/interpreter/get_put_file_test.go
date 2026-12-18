@@ -4090,3 +4090,111 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorPreservesDestinationAndAdvan
 		t.Fatalf("Random stream position after malformed descriptor = %d, want next record boundary 12", position)
 	}
 }
+
+
+func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t *testing.T) {
+	cases := []struct {
+		name       string
+		descriptor []byte
+	}{
+		{name: "truncated rank", descriptor: []byte{1}},
+		{name: "rank exceeds maximum", descriptor: []byte{61, 0}},
+		{name: "truncated dimension descriptor", descriptor: []byte{1, 0, 2, 0}},
+		{name: "zero dimension count", descriptor: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "upper bound overflows VBA Long", descriptor: []byte{1, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			layout, err := NewVBAUDTLayout("DescriptorMatrixPoint", []VBAUDTFieldLayout{
+				{Name: "Code", Kind: runtime.LongKind, Offset: 0},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+				t.Fatal(err)
+			}
+			identity := "project:matrix:DescriptorMatrixPoint"
+			defaultPoint := runtime.UserDefinedValueWithIdentity("DescriptorMatrixPoint", identity, map[string]runtime.Variant{
+				"Code": runtime.Long(0),
+			})
+			points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -3, Upper: -2}}, defaultPoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, code := range map[int64]int32{-3: 51, -2: 61} {
+				value := runtime.UserDefinedValueWithIdentity("DescriptorMatrixPoint", identity, map[string]runtime.Variant{
+					"Code": runtime.Long(code),
+				})
+				if err := points.SetArrayAt([]int64{index}, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ctx.Variables.Declare("points", points, false); err != nil {
+				t.Fatal(err)
+			}
+			cell, err := ctx.findVisibleVariable("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cell.arrayDeclared = true
+			cell.arrayFixed = false
+			cell.arrayElementDefault = defaultPoint
+
+			const recordLength = 16
+			record := make([]byte, recordLength)
+			copy(record, tt.descriptor)
+			filePath := "random-dynamic-udt-descriptor-matrix.dat"
+			fs.files[filePath] = &memoryVBAStream{data: record}
+			executeFileSource(t, ctx, `Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = 16`)
+			tokens, lexDiagnostics := lexer.New("Get #129, 1, points").Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("Get malformed descriptor error = nil, want an error")
+			}
+
+			got, err := ctx.Variables.Get("points")
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := got.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -3, Upper: -2}) {
+				t.Fatalf("bounds after malformed Get = %#v, want [-3 To -2]", bounds)
+			}
+			for index, wantCode := range map[int64]int64{-3: 51, -2: 61} {
+				item, getErr := got.ArrayAt([]int64{index})
+				if getErr != nil {
+					t.Fatal(getErr)
+				}
+				code, fieldErr := item.Field("Code")
+				if fieldErr != nil {
+					t.Fatal(fieldErr)
+				}
+				if value, _ := code.Int64(); value != wantCode {
+					t.Fatalf("points(%d).Code = %d, want unchanged %d", index, value, wantCode)
+				}
+				actualIdentity, identityErr := item.UserDefinedTypeIdentity()
+				if identityErr != nil || actualIdentity != identity {
+					t.Fatalf("points(%d) identity = %q, %v; want %q", index, actualIdentity, identityErr, identity)
+				}
+			}
+			position, err := ctx.openFiles[129].stream.Seek(0, io.SeekCurrent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if position != recordLength {
+				t.Fatalf("stream position after malformed Get = %d, want record boundary %d", position, recordLength)
+			}
+		})
+	}
+}
