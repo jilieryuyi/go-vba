@@ -1591,3 +1591,40 @@ func TestSequentialTextFileIORejectsUnmappableAndUndefinedHostText(t *testing.T)
 		t.Fatalf("Line Input = %q, %v; want atomic decode failure", got, err)
 	}
 }
+
+func TestSequentialTextStatementsRejectIncompatibleFileModes(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom, VBAFileInput} {
+		number := int(mode) + 80
+		if err := ctx.OpenFileNumber(number, fmt.Sprintf("print-mode-%d", mode), mode, map[VBAFileMode]VBAFileAccess{
+			VBAFileInput: VBAFileRead,
+			VBAFileBinary: VBAFileReadWrite,
+			VBAFileRandom: VBAFileReadWrite,
+		}[mode]); err != nil {
+			t.Fatalf("open mode %d: %v", mode, err)
+		}
+		if err := ctx.WriteLineFileNumber(number, "x", true); !errors.Is(err, ErrBadFileMode) {
+			t.Errorf("Print in mode %d error = %v, want ErrBadFileMode", mode, err)
+		}
+		if err := ctx.CloseFileNumber(number); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, mode := range []VBAFileMode{VBAFileOutput, VBAFileAppend, VBAFileBinary, VBAFileRandom} {
+		number := int(mode) + 90
+		access := VBAFileWrite
+		if mode == VBAFileBinary || mode == VBAFileRandom {
+			access = VBAFileReadWrite
+		}
+		if err := ctx.OpenFileNumber(number, fmt.Sprintf("line-input-mode-%d", mode), mode, access); err != nil {
+			t.Fatalf("open mode %d: %v", mode, err)
+		}
+		if _, err := ctx.ReadLineFileNumber(number); !errors.Is(err, ErrBadFileMode) {
+			t.Errorf("Line Input in mode %d error = %v, want ErrBadFileMode", mode, err)
+		}
+		if err := ctx.CloseFileNumber(number); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
