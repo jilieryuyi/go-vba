@@ -1488,3 +1488,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the test alongside existing Get/Put and UDT tests; no new test file.
 - [ ] Execute the focused Binary nested-UDT regression and full Go suite on a functioning runner; execution remains unverified.
 - LP-03/LP-06: closes the direct Binary-vs-Random nested UDT scalar failure-atomicity test gap. UDT fixed-array element failure combinations, protocol clause mapping, and complete coverage remain open.
+
+
+## Validation log — Binary nested UDT decode failure atomicity
+
+- Test implementation commit: `25899396aad0718bfa68dc822d99e2380a638fe9`; plan/progress commit: `087294c22052084b9fd8524426235a87d156890b`.
+- Push Actions run #24813 (`50292498069`): Go 1.23 and Windows native Automation jobs both completed as failed, with `steps: null` and no log URLs. No executable test output was produced; no test pass or source-level failure is claimed.
+- CI remains non-blocking. Focused regression and full-suite execution remain pending a functioning runner.
