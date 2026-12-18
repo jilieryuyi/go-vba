@@ -84,3 +84,10 @@ A task is complete only when implementation, same-module regression tests, norma
 - 2026-12-18: push run #24362 (commit `3be094cb`) and #24366 (plan commit `fd524ff8`) both reported Go and Windows native Automation jobs as failed with `steps: null`; no executable test output was available. Later commits have no associated successful run in the queried push-run results.
 - 2026-12-18: push runs #24391 (`50264853753`), #24393 (`50264923298`), and #24394 (`50265001314`) completed Go and Windows native Automation jobs as failed with `steps: null` and no logs. No test execution is claimed.
 - CI failures do not block implementation or plan progression. Re-run validation when a functioning runner is available and record each stage independently.
+
+## 2026-12-18 implementation increment — exhaustive Windows-1252 mapping
+
+- [x] Extend the existing `vba_binary_codec_test.go` module test file with a 256-byte Windows-1252 decoder/encoder matrix.
+- [x] Verify exact round-trip for every defined byte and explicit rejection of the five undefined C1 byte positions (`81`, `8D`, `8F`, `90`, `9D`).
+- [ ] Execute focused codec tests and the full Go suite on a functioning runner; this test has not been executed in this session.
+- Scope: validates the adapter's mapping table only. Host ACP detection/injection, other code pages, reference-runtime checks, and overall LP-02/LP-03 work remain open.
