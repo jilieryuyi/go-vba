@@ -1375,3 +1375,55 @@ func TestTypedNumericLetAssignmentUsesMSVBAL30Coercion(t *testing.T) {
 		t.Fatalf("assign +Inf to typed Double error = %v, want Overflow", err)
 	}
 }
+
+
+func TestTypedNumericLetAssignmentCoercesUDTField(t *testing.T) {
+	moduleSource := "Private Type Record\nCount As Long\nEnd Type\nPrivate record As Record"
+	tokens, lexDiagnostics := lexer.New(moduleSource).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("module lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule("NumericUDTField", ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("module parser diagnostics: %+v", parseDiagnostics)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule: %v", err)
+	}
+	moduleRuntime := ctx.modules[normalizeIdentifier(module.Name)]
+	if moduleRuntime == nil {
+		t.Fatal("module runtime missing")
+	}
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = moduleRuntime.variables, moduleRuntime
+	defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
+	if err := ctx.Execute(parseStatementsForContext("record.Count = 2.5")); err != nil {
+		t.Fatalf("assign numeric UDT field: %v", err)
+	}
+	record, err := moduleRuntime.variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("record.Count = %d, %v; want 2", got, valueErr)
+	}
+	if err := ctx.Execute(parseStatementsForContext("record.Count = 3.5")); err != nil {
+		t.Fatalf("assign second numeric UDT field: %v", err)
+	}
+	record, err = moduleRuntime.variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err = record.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 4 {
+		t.Fatalf("record.Count = %d, %v; want 4", got, valueErr)
+	}
+}
