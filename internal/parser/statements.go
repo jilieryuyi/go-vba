@@ -126,6 +126,9 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "reset") {
 		return p.parseResetFileStatement()
 	}
+	if strings.EqualFold(t.Lexeme, "width") && p.peekN(1).Kind == token.Hash {
+		return p.parseWidthFileStatement()
+	}
 	if strings.EqualFold(t.Lexeme, "print") && p.peekN(1).Kind == token.Hash {
 		return p.parsePrintFileStatement()
 	}
@@ -321,6 +324,27 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		LockSpecified: lockSpecified,
 		FileNumber:    number,
 		RecordLength:  recordLength,
+	}
+}
+
+func (p *Parser) parseWidthFileStatement() ast.Statement {
+	start := p.advance()
+	p.advance() // #
+	number := p.parse(0)
+	if number == nil || p.peek().Kind != token.Comma {
+		p.errorAt(p.peek(), diagPAR102, "expected marked file number followed by comma in Width #")
+		return nil
+	}
+	p.advance()
+	lineWidth := p.parse(0)
+	if lineWidth == nil {
+		p.errorAt(p.peek(), diagPAR102, "expected line width after Width # file number")
+		return nil
+	}
+	return &ast.WidthFileStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: lineWidth.GetSpan().End}},
+		FileNumber: number,
+		LineWidth: lineWidth,
 	}
 }
 
