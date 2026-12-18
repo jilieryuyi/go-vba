@@ -640,17 +640,38 @@ func TestErrStateClearsAfterResumeNextInsideHandler(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
 		"captured": runtime.Long(0),
-		"afterSuccess": runtime.Long(0),
+		"afterNumber": runtime.Long(-1),
+		"afterDescription": runtime.String("not cleared"),
+		"afterSource": runtime.String("not cleared"),
+		"afterHelpFile": runtime.String("not cleared"),
+		"afterHelpContext": runtime.Long(-1),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 777, \"Lifecycle.Test\", \"first failure\"\nGoTo Done\nHandler:\ncaptured = Err.Number\nResume Next\nDone:\nafterSuccess = Err.Number")
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 777, \"Lifecycle.Test\", \"first failure\", \"lifecycle-help.chm\", 7770\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"captured = Err.Number\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"afterNumber = Err.Number\n" +
+			"afterDescription = Err.Description\n" +
+			"afterSource = Err.Source\n" +
+			"afterHelpFile = Err.HelpFile\n" +
+			"afterHelpContext = Err.HelpContext",
+	)
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	for name, want := range map[string]int64{"captured": 777, "afterSuccess": 0} {
+	for name, want := range map[string]int64{
+		"captured": 777,
+		"afterNumber": 0,
+		"afterHelpContext": 0,
+	} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
 			t.Fatal(err)
@@ -663,7 +684,26 @@ func TestErrStateClearsAfterResumeNextInsideHandler(t *testing.T) {
 			t.Errorf("%s = %d, want %d", name, got, want)
 		}
 	}
-	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
+	for name, want := range map[string]string{
+		"afterDescription": "",
+		"afterSource": "",
+		"afterHelpFile": "",
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Text()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" ||
+		ctx.errState.source != "" || ctx.errState.helpFile != "" ||
+		ctx.errState.helpContext != 0 {
 		t.Fatalf("Err public properties were not cleared by Resume Next: %+v", ctx.errState)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
