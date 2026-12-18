@@ -2072,3 +2072,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6f427c3d-2471-4cd8-8cae-2e2951918b51.
 - Implementation commit: `1a9a11472297d5a9e06b66ed19e3cb700806830d`.
 - Regression commit: `596d27e4c0e18ef2c0807bb53df1692fd5f643fa`.
+
+
+## 2026-12-18 — MS-VBAL 3.0 Print output-value type matrix
+
+- [x] Re-read the current Microsoft Learn §5.4.5.8 text, not only the historical v2014 PDF: Boolean True/False are literal keywords; Empty emits no characters; Null emits `Null`; Error emits `Error ` plus its code; numeric non-Date values are surrounded by one space on each side; Date and other values use Let-coercion to String without numeric padding.
+- [x] Add a table-driven regression test for Boolean true/false, Empty, Null, Error, Double, String, and Date output formatting in the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Keep the test in the existing file-I/O module test file; no new test file.
+- [ ] Verify locale-dependent Date/number conversion against the host Automation behavior and ensure Print line-width counts follow protocol character-position semantics for UTF-16 strings.
+- [ ] Run `go test ./internal/interpreter -run 'TestFormatPrintFileValueMSVBAL30TypeMatrix|TestVBAPrint'` and `go test ./...` on a real runner; no pass is claimed without execution output.
+- Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6f427c3d-2471-4cd8-8cae-2e2951918b51.
+- Test commit: `21279e0e6056051da57b37d1e6f2aca71ee6465b`.
