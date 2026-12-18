@@ -48,6 +48,44 @@ func TestVBAFileScalarCodecRoundTripsFixedWidthTypes(t *testing.T) {
 	}
 }
 
+func TestVBAFileFloatingPointCodecPreservesIEEE754SpecialValues(t *testing.T) {
+	tests := []struct {
+		name  string
+		value runtime.Variant
+		check func(float64) bool
+	}{
+		{"Single positive infinity", runtime.Single(float64(math.Inf(1))), func(v float64) bool { return math.IsInf(v, 1) }},
+		{"Single negative infinity", runtime.Single(float64(math.Inf(-1))), func(v float64) bool { return math.IsInf(v, -1) }},
+		{"Single NaN", runtime.Single(math.NaN()), math.IsNaN},
+		{"Double positive infinity", runtime.Double(math.Inf(1)), func(v float64) bool { return math.IsInf(v, 1) }},
+		{"Double negative infinity", runtime.Double(math.Inf(-1)), func(v float64) bool { return math.IsInf(v, -1) }},
+		{"Double NaN", runtime.Double(math.NaN()), math.IsNaN},
+		{"Double negative zero", runtime.Double(math.Copysign(0, -1)), func(v float64) bool { return v == 0 && math.Signbit(v) }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileValue(test.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, consumed, err := decodeVBAFileValue(test.value.Kind(), encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+			}
+			got, err := decoded.Float64()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !test.check(got) {
+				t.Fatalf("decoded floating-point value %v does not satisfy its IEEE-754 check", got)
+			}
+		})
+	}
+}
+
 func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	if _, err := encodeVBAFileValue(runtime.String("not a fixed-width value")); err == nil {
 		t.Fatal("expected variable-length string rejection")
