@@ -244,6 +244,53 @@ func TestInputFileCoercesFieldsToDeclaredVariableTypes(t *testing.T) {
 	}
 }
 
+func TestInputFileBooleanAndDateDeclaredTypeRules(t *testing.T) {
+	t.Run("non-true text assigns false", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-bool-text.txt"] = &memoryVBAStream{data: []byte("not-true\r\n")}
+		executeFileSource(t, ctx, "Dim flag As Boolean\nOpen \"input-bool-text.txt\" For Input As #1\nInput #1, flag\nClose #1")
+		value, err := ctx.Variables.Get("flag")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Bool(); got {
+			t.Fatal("Boolean input = True, want False")
+		}
+	})
+	t.Run("numeric Boolean input overflows", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-bool-number.txt"] = &memoryVBAStream{data: []byte("1\r\n")}
+		source := "Dim flag As Boolean\nOpen \"input-bool-number.txt\" For Input As #1\nInput #1, flag"
+		tokens, diagnostics := lexer.New(source).Scan()
+		if len(diagnostics) != 0 {
+			t.Fatalf("lexer diagnostics: %+v", diagnostics)
+		}
+		statements, diagnostics := parser.New(tokens).ParseStatements()
+		if len(diagnostics) != 0 {
+			t.Fatalf("parser diagnostics: %+v", diagnostics)
+		}
+		if err := ctx.Execute(statements); !errors.Is(err, runtime.ErrOverflow) {
+			t.Fatalf("numeric Boolean Input # error = %v, want Overflow", err)
+		}
+	})
+	t.Run("Date input requires delimiters", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["input-date-plain.txt"] = &memoryVBAStream{data: []byte("20240305\r\n")}
+		source := "Dim day As Date\nOpen \"input-date-plain.txt\" For Input As #1\nInput #1, day"
+		tokens, diagnostics := lexer.New(source).Scan()
+		if len(diagnostics) != 0 {
+			t.Fatalf("lexer diagnostics: %+v", diagnostics)
+		}
+		statements, diagnostics := parser.New(tokens).ParseStatements()
+		if len(diagnostics) != 0 {
+			t.Fatalf("parser diagnostics: %+v", diagnostics)
+		}
+		if err := ctx.Execute(statements); !errors.Is(err, runtime.ErrOverflow) {
+			t.Fatalf("undelimited Date Input # error = %v, want Overflow", err)
+		}
+	})
+}
+
 func TestInputFileReadsFieldsAcrossPhysicalRecords(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["input-fields.txt"] = &memoryVBAStream{data: []byte("\"alpha,beta\", 42,\r\n#TRUE#,,\"tail\"\r\n")}
