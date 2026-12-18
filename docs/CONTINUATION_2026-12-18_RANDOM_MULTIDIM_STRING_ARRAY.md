@@ -199,3 +199,12 @@
 - [ ] ANSI/code-page mappings remain explicitly unsupported beyond ASCII; extended-length Random String sentinel grammar remains unresolved in the available normative source.
 
 - Protocol references: [VBA Type statement](https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/type-statement) and [String data type](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/string-data-type) document `String * length` UDT members and fixed-length assignment padding/truncation.
+
+
+## 2026-12-18 — unify fixed-length String assignment across UDT layouts
+
+- [x] Shared the fixed-length ASCII serializer between fixed-offset UDT fields, fixed String array elements, and declaration-order UDT stream members.
+- [x] Overlong ASCII values are truncated to the declared width; shorter values are space-padded. Non-ASCII bytes remain rejected until a host ANSI code-page mapping is implemented.
+- [x] Extended existing `vba_udt_layout_test.go` coverage for scalar and fixed-array truncation; no new test file added.
+- [ ] Execute Go tests locally or on a functioning CI runner. Previous GitHub Actions failures occurred with zero runner allocation and zero test steps; results are not treated as code failures or passes.
+- [ ] Protocol gap: MS-VBAL specifies `FFFF` as the Random String length marker above 64 KB but the accessible table does not define a follow-on length encoding. Keep this unresolved rather than inventing a wire format.
