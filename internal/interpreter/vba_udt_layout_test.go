@@ -5251,3 +5251,99 @@ func TestVBAUDTStreamNestedVariantArrayRejectsMalformedDescriptorsAtomically(t *
 		})
 	}
 }
+
+
+func TestVBAUDTStreamNestedMultidimensionalVariantArrayPreservesDimensionOrder(t *testing.T) {
+	child := mustVBAUDTStreamLayoutForTest(t, "NestedMultidimensionalVariantPayload", []VBAUDTStreamField{
+		{Name: "Marker", Kind: runtime.ByteKind},
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	parent := mustVBAUDTStreamLayoutForTest(t, "NestedMultidimensionalVariantEnvelope", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.IntegerKind},
+		{Name: "Payload", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 4}}
+	wantValues := []runtime.Variant{
+		runtime.Long(10), runtime.String("a"), runtime.Boolean(true),
+		runtime.Double(2.5), runtime.Integer(-3), runtime.ErrorValue(-2146828283),
+	}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range wantValues {
+		if err := values.SetElement(i, value); err != nil {
+			t.Fatalf("SetElement(%d): %v", i, err)
+		}
+	}
+	payload := runtime.UserDefinedValue("NestedMultidimensionalVariantPayload", map[string]runtime.Variant{
+		"Marker": runtime.Byte(0xa7), "Values": values,
+	})
+	input := map[string]runtime.Variant{
+		"Prefix": runtime.Integer(-1234), "Payload": payload, "Tail": runtime.Long(0x12345678),
+	}
+	randomBytes, err := parent.EncodeRandom(input)
+	if err != nil {
+		t.Fatalf("EncodeRandom: %v", err)
+	}
+	binaryBytes, err := parent.EncodeBinary(input)
+	if err != nil {
+		t.Fatalf("EncodeBinary: %v", err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary bytes %x differ from Random bytes %x", binaryBytes, randomBytes)
+	}
+	for _, mode := range []struct {
+		name string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: parent.DecodeRandom},
+		{name: "Binary", decode: parent.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			withSentinel := append(append([]byte(nil), randomBytes...), 0xfa, 0xfb)
+			decoded, consumed, decodeErr := mode.decode(withSentinel)
+			if decodeErr != nil {
+				t.Fatalf("decode: %v", decodeErr)
+			}
+			if consumed != len(randomBytes) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(randomBytes))
+			}
+			if !bytes.Equal(withSentinel[consumed:], []byte{0xfa, 0xfb}) {
+				t.Fatalf("sentinel = %x, want fa fb", withSentinel[consumed:])
+			}
+			gotPayload := decoded["Payload"]
+			gotValues, getErr := gotPayload.Field("Values")
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			gotBounds, boundsErr := gotValues.ArrayBounds()
+			if boundsErr != nil || len(gotBounds) != 2 || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+				t.Fatalf("bounds = %#v, err=%v; want %#v", gotBounds, boundsErr, bounds)
+			}
+			for i, want := range wantValues {
+				indices := fixedArrayIndices(i, bounds)
+				got, itemErr := gotValues.ArrayAt(indices)
+				if itemErr != nil {
+					t.Fatalf("ArrayAt(%v): %v", indices, itemErr)
+				}
+				if equal, equalErr := got.Equal(want); equalErr != nil || !equal {
+					t.Errorf("Values%v = %v, want %v (equal=%v, err=%v)", indices, got, want, equal, equalErr)
+				}
+			}
+			if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+				t.Errorf("Tail = %v, want 0x12345678", decoded["Tail"])
+			}
+			for cut := 0; cut < len(randomBytes); cut++ {
+				partial, partialConsumed, partialErr := mode.decode(randomBytes[:cut])
+				if partialErr == nil {
+					t.Fatalf("accepted truncated prefix %d/%d", cut, len(randomBytes))
+				}
+				if partialConsumed != 0 || partial != nil {
+					t.Fatalf("truncated prefix %d returned consumed=%d fields=%#v", cut, partialConsumed, partial)
+				}
+			}
+		})
+	}
+}
