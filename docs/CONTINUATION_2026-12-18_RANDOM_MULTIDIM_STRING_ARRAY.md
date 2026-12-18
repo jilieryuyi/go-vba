@@ -217,3 +217,5 @@
 - [x] Added regression tests to the existing `vba_udt_layout_test.go` for negative lower bounds, truncation/padding, following-member alignment, and invalid width/encoding metadata.
 - [ ] Full Go test execution remains pending a functioning GitHub Actions runner.
 - Protocol references: [MS-VBAL variable type declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d27d3dae-ac46-4113-8927-c7f60d844dbf), [MS-VBAL declared types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69), and [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
+
+- [x] Added malformed-payload coverage for truncated fixed-width String arrays and non-ASCII bytes/values; the decoder rejects insufficient aggregate payload before element decoding.
