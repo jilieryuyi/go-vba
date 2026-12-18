@@ -21,7 +21,7 @@
 | ID | Work item | Priority | Status | Completion evidence |
 |---|---|---:|---|---|
 | LP-01 | Build a clause-by-clause MS-VBAL coverage matrix, separating implemented, partially implemented, unsupported, and unverified clauses. | P0 | In progress | Matrix must cite normative clause, implementation entry point, tests, and validation state. |
-| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added exported single-byte codec contract and codec-aware variable String Binary/Random encode/decode; ASCII remains default. Tests cover a host mapping, malformed bytes, unmappable text, nil codec, and multi-byte codec rejection. Fixed String/array/UDT and file-context injection remain open. |
+| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, UDT records, fixed String fields/arrays, nested UDTs, and dynamic UDT arrays. Remaining: supported host code-page adapters/reference-runtime validation and full executed test evidence. |
 | LP-03 | Complete Put/Get type and shape coverage: fixed/dynamic arrays, Variant descriptors, UDT declaration-order members, and all legal combinations. | P0 | In progress | Wire-format tests and negative cases remain grouped in existing binary-codec and UDT-layout test files. |
 | LP-04 | Resolve Random String `FF FF` extended-length semantics only if normative or reference-runtime evidence defines the bytes following the sentinel. | P1 | Audited; implementation deferred | Current decoder rejects the sentinel instead of misreading it as an ordinary length. Revisit when evidence exists. |
 | LP-05 | Audit and implement record-length bounds, padding, file-pointer movement, Get/Put coercion, and error-code precedence (including error 59 and file-number errors). | P0 | In progress | Table-driven boundary and precedence tests in the existing file-I/O module test file. |
@@ -38,7 +38,21 @@
 
 A task is complete only when implementation, same-module regression tests, normative mapping, and available execution evidence are recorded. Adding a test without executing it is recorded as implemented/unverified, never as test-passing.
 
+## 2026-12-18 implementation increment — codec wired through Put/Get
+
+- [x] Add a context-scoped codec with `SetFileTextCodec`; nil codecs are rejected and reads use a synchronized snapshot.
+- [x] Route actual `Put`/`Get` String values through the configured codec for Binary and Random modes.
+- [x] Route scalar Variant String descriptors and Variant arrays through the configured codec.
+- [x] Route homogeneous String arrays and Random dynamic String arrays through the configured codec.
+- [x] Add `VBAUDTLayout.EncodeWithCodec` / `DecodeWithCodec`; apply the codec recursively to fixed String fields, fixed String arrays, nested UDTs, and nested UDT arrays.
+- [x] Route top-level UDT values, fixed UDT arrays, and dynamic UDT arrays in `Put`/`Get` through the context codec while preserving existing declaration-identity merge behavior.
+- [x] Measure Binary String destination widths and consumed String payloads in UTF-16 code units, consistent with VBA String length semantics and the single-byte file encoding contract.
+- [x] Add regressions to existing `vba_udt_layout_test.go`, `vba_binary_codec_test.go`, and `get_put_file_test.go`; no new test files.
+- [ ] Add/validate real host adapters for the platform-selected ANSI code page; the repository currently exposes the host codec contract rather than guessing a universal code page.
+- [ ] Run focused and full Go tests on a functioning runner; no successful execution evidence is available yet.
+
 ## Validation log
 
 - 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
+- 2026-12-18: push run #24362 (commit `3be094cb`) reported both Windows native Automation and Go test jobs as failed with `steps: null`; no executable test output was available. Later commits have no associated successful run in the queried push-run results.
 - CI failures do not block implementation or plan progression. Re-run validation when a functioning runner is available and record each stage independently.
