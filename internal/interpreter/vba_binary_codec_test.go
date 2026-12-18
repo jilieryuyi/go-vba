@@ -1537,3 +1537,66 @@ func TestVBAFileScalarDecoderReportsNoConsumptionForMalformedPayloads(t *testing
 		})
 	}
 }
+
+// A Random dynamic-array value is atomic at the decoder boundary: every
+// incomplete prefix of its descriptor or element payload must fail without
+// returning a partially decoded array or a non-zero consumed length.
+func TestRandomDynamicArrayDecoderRejectsEveryTruncatedPayloadPrefix(t *testing.T) {
+	tests := []struct {
+		name         string
+		defaultValue runtime.Variant
+		array        runtime.Variant
+	}{
+		{
+			name:         "fixed-width Long elements",
+			defaultValue: runtime.Long(0),
+			array: mustVBAFileTestArray(t, []runtime.ArrayBound{{Lower: -1, Upper: 1}}, runtime.Long(0), []runtime.Variant{
+				runtime.Long(11), runtime.Long(22), runtime.Long(33),
+			}),
+		},
+		{
+			name:         "length-prefixed String elements",
+			defaultValue: runtime.String(""),
+			array: mustVBAFileTestArray(t, []runtime.ArrayBound{{Lower: 2, Upper: 3}}, runtime.String(""), []runtime.Variant{
+				runtime.String("alpha"), runtime.String(""),
+			}),
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileDynamicArray(test.array, test.defaultValue.Kind())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for prefix := 0; prefix < len(encoded); prefix++ {
+				decoded, consumed, decodeErr := decodeVBAFileDynamicArrayWithConsumed(test.defaultValue, encoded[:prefix])
+				if decodeErr == nil {
+					t.Fatalf("accepted truncated prefix of %d/%d bytes: %#v", prefix, len(encoded), decoded)
+				}
+				if consumed != 0 {
+					t.Fatalf("truncated prefix of %d/%d bytes reported %d consumed bytes", prefix, len(encoded), consumed)
+				}
+			}
+			if _, consumed, err := decodeVBAFileDynamicArrayWithConsumed(test.defaultValue, encoded); err != nil {
+				t.Fatalf("complete payload rejected: %v", err)
+			} else if consumed != len(encoded) {
+				t.Fatalf("complete payload consumed %d bytes, want %d", consumed, len(encoded))
+			}
+		})
+	}
+}
+
+func mustVBAFileTestArray(t *testing.T, bounds []runtime.ArrayBound, defaultValue runtime.Variant, values []runtime.Variant) runtime.Variant {
+	t.Helper()
+	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range values {
+		if err := array.SetElement(index, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return array
+}
+
