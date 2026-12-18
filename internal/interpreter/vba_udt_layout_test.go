@@ -2582,3 +2582,36 @@ func TestVBAUDTStreamRejectsArrayMetadataOnScalarMembers(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsMutatedNestedScalarArrayMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*VBAUDTStreamField)
+	}{
+		{name: "element kind", mutate: func(field *VBAUDTStreamField) {
+			field.ElementKind = runtime.ByteKind
+		}},
+		{name: "element size", mutate: func(field *VBAUDTStreamField) {
+			field.ElementSize = 1
+		}},
+		{name: "array bounds", mutate: func(field *VBAUDTStreamField) {
+			field.ArrayBounds = []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			child, err := NewVBAUDTStreamLayout("MutatedScalarChild", []VBAUDTStreamField{
+				{Name: "Value", Kind: runtime.LongKind},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(&child.Fields[0])
+			if _, err := NewVBAUDTStreamLayout("MutatedScalarParent", []VBAUDTStreamField{
+				{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+			}); err == nil {
+				t.Fatal("accepted mutated array metadata on a nested scalar member")
+			}
+		})
+	}
+}
