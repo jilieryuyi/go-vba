@@ -209,6 +209,39 @@ func TestWriteFileFieldFormatting(t *testing.T) {
 	}
 }
 
+func TestInputFileDecodesErrorMarkerAndCVErrExpression(t *testing.T) {
+	fields, err := decodeWriteRecord("#ERROR 13#")
+	if err != nil {
+		t.Fatalf("decodeWriteRecord() error = %v", err)
+	}
+	if len(fields) != 1 || fields[0].Kind() != runtime.ErrorKind {
+		t.Fatalf("decoded Error field = %#v, want one Variant/Error", fields)
+	}
+	if code, err := fields[0].ErrorCode(); err != nil || code != 13 {
+		t.Fatalf("decoded Error code = %d, %v; want 13", code, err)
+	}
+
+	ctx, _ := newFileIOContext()
+	tokens, diagnostics := lexer.New("CVErr(13)").Scan()
+	if len(diagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", diagnostics)
+	}
+	expression, err := variantLiteralExpression(fields[0], tokens[0].Span)
+	if err != nil {
+		t.Fatalf("variantLiteralExpression() error = %v", err)
+	}
+	value, err := ctx.Evaluate(expression)
+	if err != nil {
+		t.Fatalf("Evaluate(CVErr(...)) error = %v", err)
+	}
+	if value.Kind() != runtime.ErrorKind {
+		t.Fatalf("Evaluate(CVErr(...)) kind = %s, want Error", value.Kind())
+	}
+	if code, err := value.ErrorCode(); err != nil || code != 13 {
+		t.Fatalf("Evaluate(CVErr(...)) code = %d, %v; want 13", code, err)
+	}
+}
+
 func TestWriteFileWithoutOutputListWritesEmptyRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["write-empty.txt"] = &memoryVBAStream{}
