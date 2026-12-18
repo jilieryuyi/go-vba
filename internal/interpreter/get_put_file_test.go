@@ -1929,3 +1929,17 @@ func TestInputFileRejectsMalformedFloatingPointLexemes(t *testing.T) {
 		})
 	}
 }
+
+
+func TestInputFileRejectsMalformedNumericFieldsForNumericTargets(t *testing.T) {
+	for _, input := range []string{"1e", "1e+", "1.2.3", "--1", "+-2", "1e309"} {
+		t.Run(input, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files["invalid-number.txt"] = &memoryVBAStream{data: []byte(input)}
+			executeFileSource(t, ctx, "Open \"invalid-number.txt\" For Input As #1")
+			if _, err := ctx.readInputFieldFileNumber(1, runtime.DoubleKind); err == nil {
+				t.Fatalf("reading malformed numeric field %q into Double should fail", input)
+			}
+		})
+	}
+}
