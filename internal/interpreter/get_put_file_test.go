@@ -2124,3 +2124,29 @@ Close #23`)
 		}
 	}
 }
+
+
+// TestBinaryPutDynamicVariantArrayOmitsArrayDescriptorButKeepsElementDescriptors
+// verifies the distinct Binary layout: no dynamic-array bounds descriptor,
+// but one Variant subtype descriptor per element.
+func TestBinaryPutDynamicVariantArrayOmitsArrayDescriptorButKeepsElementDescriptors(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["binary-dynamic-variant-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 1)
+values(-1) = 123456
+values(0) = "vba"
+values(1) = True
+Open "binary-dynamic-variant-array.dat" For Binary Access Write As #24
+Put #24,, values
+Close #24`)
+
+	want := []byte{
+		3, 0, 0x40, 0xe2, 0x01, 0x00, // Variant Long(123456)
+		8, 0, 'v', 'b', 'a', // Variant String: no Binary length prefix
+		0x11, 0, 0xff, 0xff, // Variant Boolean(True)
+	}
+	if got := fs.files["binary-dynamic-variant-array.dat"].data; string(got) != string(want) {
+		t.Fatalf("Binary Variant array bytes = %x, want %x", got, want)
+	}
+}
