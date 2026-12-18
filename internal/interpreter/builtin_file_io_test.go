@@ -2100,6 +2100,15 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	if got, err := ctx.SeekFileNumber(86, nil); err != nil || got != 2 {
 		t.Fatalf("Seek at byte offset 4 = %d, %v; want 2", got, err)
 	}
+	if partial, err := ctx.GetFileRecord(86, 2); !errors.Is(err, io.ErrUnexpectedEOF) || !bytes.Equal(partial, []byte("EF")) {
+		t.Fatalf("Get partial Random record 2 = %q, %v; want EF and io.ErrUnexpectedEOF", partial, err)
+	}
+	if got, err := ctx.Loc(86); err != nil || got != 1 {
+		t.Fatalf("Loc after incomplete Random Get of record 2 = %d, %v; want last complete record 1", got, err)
+	}
+	if got, err := ctx.EOF(86); err != nil || !got {
+		t.Fatalf("EOF after incomplete Random Get of record 2 = %v, %v; want true", got, err)
+	}
 
 	if _, err := ctx.SeekFileRecord(86, 3); err != nil {
 		t.Fatal(err)
