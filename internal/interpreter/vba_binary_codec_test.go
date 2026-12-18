@@ -2352,6 +2352,62 @@ func TestVBAFileDynamicArrayVariantDecoderRejectsTruncationAndPreservesSiblingBy
 }
 
 
+// TestVBAFileDynamicArrayVariantDecoderConsumesMixedSequentialSubtypes
+// verifies element-by-element framing when Variant subtypes have different
+// payload widths, including a length-prefixed String subtype.
+func TestVBAFileDynamicArrayVariantDecoderConsumesMixedSequentialSubtypes(t *testing.T) {
+	values := []runtime.Variant{
+		runtime.Long(0x12345678),
+		runtime.String("vba"),
+		runtime.Double(3.25),
+		runtime.Boolean(true),
+		runtime.Empty(),
+	}
+	descriptor := []byte{1, 0, byte(len(values)), 0, 0, 0, 0, 0, 0, 0}
+	payload := make([]byte, 0)
+	for i, value := range values {
+		encoded, err := encodeVBAFileVariant(value, true)
+		if err != nil {
+			t.Fatalf("encode Variant element %d (%s): %v", i, value.Kind(), err)
+		}
+		payload = append(payload, encoded...)
+	}
+	for cut := 0; cut < len(payload); cut++ {
+		data := append(append([]byte(nil), descriptor...), payload[:cut]...)
+		_, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), data)
+		if err == nil {
+			t.Errorf("mixed Variant payload prefix %d/%d accepted, consumed %d bytes", cut, len(payload), consumed)
+		}
+		if consumed != 0 {
+			t.Errorf("mixed Variant payload prefix %d/%d consumed %d bytes on failure, want 0", cut, len(payload), consumed)
+		}
+	}
+
+	data := append(append([]byte(nil), descriptor...), payload...)
+	data = append(data, 0xca, 0xfe)
+	array, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), data)
+	if err != nil {
+		t.Fatalf("decode mixed Variant array: %v", err)
+	}
+	if want := len(descriptor) + len(payload); consumed != want {
+		t.Fatalf("consumed %d bytes, want mixed Variant array extent %d", consumed, want)
+	}
+	if !bytes.Equal(data[consumed:], []byte{0xca, 0xfe}) {
+		t.Fatalf("sibling field = %x, want cafe", data[consumed:])
+	}
+	for i, want := range values {
+		got, err := array.ArrayAt([]int64{int64(i)})
+		if err != nil {
+			t.Fatalf("read Variant element %d: %v", i, err)
+		}
+		equal, err := got.Equal(want)
+		if err != nil || !equal {
+			t.Errorf("Variant element %d = %v, want %v (equal=%v, err=%v)", i, got, want, equal, err)
+		}
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
