@@ -778,8 +778,8 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 }
 
 // Loc returns VBA's mode-aware logical position: Random files report the
-// current record index (zero before the first record); other modes report the
-// zero-based byte offset.
+// current record index (zero before the first record); Binary files report the
+// current byte offset; sequential files report the byte offset in 128-byte units.
 func (c *EvaluationContext) Loc(number int) (int64, error) {
 	file := c.openFile(number, "Loc")
 	if file == nil {
@@ -789,13 +789,17 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
 	}
-	if file.mode == VBAFileRandom {
+	switch file.mode {
+	case VBAFileRandom:
 		if file.recordLen < 1 {
 			return 0, fmt.Errorf("Loc: Random mode requires a configured record length")
 		}
 		return position / file.recordLen, nil
+	case VBAFileBinary:
+		return position, nil
+	default:
+		return position / 128, nil
 	}
-	return position, nil
 }
 
 // SeekFileNumber gets the current 1-based logical position when position is
