@@ -2128,3 +2128,30 @@ func TestLineInputRejectsPersistentNoProgressDuringCRLookahead(t *testing.T) {
 		t.Fatalf("provider read calls = %d, want 101 (one CR plus 100 empty lookahead reads)", stream.reads)
 	}
 }
+
+
+type failingCRLookaheadPositionStream struct {
+	VBAFileStream
+}
+
+func (s failingCRLookaheadPositionStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekCurrent {
+		return 0, errInjectedSeekFailure
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func TestLineInputPropagatesCarriageReturnLookaheadPositionFailure(t *testing.T) {
+	ctx, base := newFileIOContext()
+	path := "cr-lookahead-position-failure.txt"
+	base.files[path] = &memoryVBAStream{data: []byte("\rnext")}
+	if err := ctx.OpenFileNumber(83, path, VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[83]
+	file.stream = failingCRLookaheadPositionStream{VBAFileStream: file.stream}
+	if got, err := ctx.ReadLineFileNumber(83); got != "" || !errors.Is(err, errInjectedSeekFailure) ||
+		!strings.Contains(err.Error(), "locate after carriage return") {
+		t.Fatalf("ReadLineFileNumber = %q, %v; want wrapped current-position failure", got, err)
+	}
+}
