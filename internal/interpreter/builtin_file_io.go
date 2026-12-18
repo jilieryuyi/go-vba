@@ -412,12 +412,12 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 			column = 0
 			continue
 		}
+		data = append(data, string(character)...)
+		column++
 		if file.lineWidth > 0 && file.mode != VBAFileBinary && file.mode != VBAFileRandom && column >= file.lineWidth {
 			data = append(data, '\\r', '\\n')
 			column = 0
 		}
-		data = append(data, string(character)...)
-		column++
 	}
 	if terminate {
 		data = append(data, '\\r', '\\n')
@@ -431,6 +431,18 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 	}
 	file.lineColumn = column
 	return nil
+}
+
+// AdvancePrintZoneFileNumber moves sequential Print # output to the next
+// fourteen-character print zone. A comma always advances, even when already
+// positioned at the beginning of a zone.
+func (c *EvaluationContext) AdvancePrintZoneFileNumber(number int) error {
+	file := c.openFile(number, "Print")
+	if file == nil {
+		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
+	}
+	spaces := 14 - (file.lineColumn % 14)
+	return c.WriteLineFileNumber(number, strings.Repeat(" ", spaces), false)
 }
 
 // ReadFileNumber reads raw bytes, the primitive used by Input # and Get.
