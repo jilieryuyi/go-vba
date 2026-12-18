@@ -119,3 +119,10 @@
 - Completes the precondition retry symmetry for `Do Until` nested in a `For Each`, complementing the existing `Do While` retry case.
 - The test repairs the divisor in the handler, executes `Resume`, verifies the original enumerator is acquired only once, and checks that loop/retry/continuation and procedure-frame state is released.
 - No additional test file was created. The latest GitHub Actions runs still fail at job level without retrievable job logs; this change is awaiting executable CI confirmation.
+
+## Do Until Resume Next skip inside For Each
+
+- Added `TestOnErrorResumeNextSkipsDoUntilPreConditionInsideForEach` to the existing `internal/interpreter/on_error_test.go`.
+- Covers a failing `Do Until` precondition nested in `For Each`: `Resume Next` skips the failed loop, continues at the next enumerated element, and does not reacquire the enumerator.
+- Asserts both elements are visited, the loop body is never entered, the handler runs once per element, and all continuation/execution-frame state is cleared.
+- No new test file or runtime change. GitHub Actions remains job-level failure with no retrievable logs, so CI execution is not confirmed.
