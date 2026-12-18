@@ -3522,9 +3522,9 @@ func (testPaddedANSIFileTextCodec) Decode(data []byte) (string, error) {
 func TestVBAUDTLayoutHostCodecCoversFixedStringsAndStringArrays(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
 	layout, err := NewVBAUDTLayout("Localized", []VBAUDTFieldLayout{
-		{Name: "Title", Kind: runtime.StringKind, Offset: 0, Size: 5, Encoding: "ASCII"},
+		{Name: "Title", Kind: runtime.StringKind, Offset: 0, Size: 5, Encoding: "ANSI"},
 		{Name: "Labels", Kind: runtime.ArrayKind, Offset: 5, ElementKind: runtime.StringKind,
-			ElementSize: 4, Encoding: "ASCII", ArrayBounds: bounds},
+			ElementSize: 4, Encoding: "ANSI", ArrayBounds: bounds},
 	})
 	if err != nil {
 		t.Fatal(err)
