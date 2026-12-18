@@ -792,6 +792,9 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			if field.FixedStringSize != 0 || field.Encoding != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed String metadata requires StringKind", name, field.Name)
 			}
+			if field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || len(field.ArrayBounds) != 0 {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: array element metadata requires an array member", name, field.Name)
+			}
 			if field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: ElementNested requires a fixed UDT array", name, field.Name) }
 			if (field.EnumName == "") != (field.EnumID == "") || (field.EnumName != "" && field.Kind != runtime.LongKind) {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Enum metadata requires Long storage and name plus identity", name, field.Name)
