@@ -2996,3 +2996,72 @@ func TestVBAUDTLayoutFixedArrayEnforcesVBADimensionAndLongBounds(t *testing.T) {
 		})
 	}
 }
+
+func TestVBAUDTLayoutFixedArrayAcceptsMaximumRankAndSnapshotsBounds(t *testing.T) {
+	// MS-VBAL permits up to 60 dimensions. A singleton extent in each
+	// dimension exercises the protocol rank limit without a large payload.
+	bounds := make([]runtime.ArrayBound, 60)
+	for i := range bounds {
+		bounds[i] = runtime.ArrayBound{Lower: int64(i - 30), Upper: int64(i - 30)}
+	}
+
+	layout, err := NewVBAUDTLayout("MaximumRank", []VBAUDTFieldLayout{{
+		Name: "Values", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: bounds, ElementKind: runtime.LongKind,
+	}})
+	if err != nil {
+		t.Fatalf("accept 60-dimensional fixed array: %v", err)
+	}
+
+	// The validated layout owns its bounds; later caller mutation must not
+	// change the declaration that will be used by the codec.
+	bounds[0] = runtime.ArrayBound{Lower: 0, Upper: 1}
+	layoutBounds := layout.Fields[0].ArrayBounds
+	if len(layoutBounds) != 60 {
+		t.Fatalf("layout rank = %d, want 60", len(layoutBounds))
+	}
+	if layoutBounds[0] != (runtime.ArrayBound{Lower: -30, Upper: -30}) {
+		t.Fatalf("layout first bound changed with caller input: %#v", layoutBounds[0])
+	}
+
+	array, err := runtime.ArrayWithBounds(layoutBounds, runtime.Long(0))
+	if err != nil {
+		t.Fatalf("create 60-dimensional value: %v", err)
+	}
+	if err := array.SetElement(0, runtime.Long(0x12345678)); err != nil {
+		t.Fatalf("set fixed-array element: %v", err)
+	}
+
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Values": array})
+	if err != nil {
+		t.Fatalf("encode 60-dimensional fixed array: %v", err)
+	}
+	if len(encoded) != 4 {
+		t.Fatalf("encoded byte length = %d, want 4", len(encoded))
+	}
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatalf("decode 60-dimensional fixed array: %v", err)
+	}
+	decodedBounds, err := decoded["Values"].ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decodedBounds) != 60 {
+		t.Fatalf("decoded rank = %d, want 60", len(decodedBounds))
+	}
+	for dimension, bound := range decodedBounds {
+		want := int64(dimension - 30)
+		if bound.Lower != want || bound.Upper != want {
+			t.Errorf("dimension %d bounds = %d To %d, want %d To %d",
+				dimension+1, bound.Lower, bound.Upper, want, want)
+		}
+	}
+	value, err := decoded["Values"].ArrayAt(make([]int64, 60))
+	if err != nil {
+		t.Fatalf("read decoded fixed-array element: %v", err)
+	}
+	if got, err := value.Int64(); err != nil || got != 0x12345678 {
+		t.Fatalf("decoded element = %d, err = %v; want 0x12345678", got, err)
+	}
+}
