@@ -474,3 +474,45 @@ func TestRandomTwoDimensionalDynamicStringArrayPreservesBoundsAndOrder(t *testin
 		}
 	}
 }
+
+
+func TestRandomDynamicArrayEncoderRejectsInvalidBoundsAndElementTypes(t *testing.T) {
+	tests := []struct {
+		name   string
+		bounds []runtime.ArrayBound
+		initial runtime.Variant
+		kind   runtime.Kind
+	}{
+		{
+			name: "lower bound below VBA Long",
+			bounds: []runtime.ArrayBound{{Lower: math.MinInt32 - 1, Upper: math.MinInt32 - 1}},
+			initial: runtime.Long(1), kind: runtime.LongKind,
+		},
+		{
+			name: "upper bound above VBA Long",
+			bounds: []runtime.ArrayBound{{Lower: math.MaxInt32 + 1, Upper: math.MaxInt32 + 1}},
+			initial: runtime.Long(1), kind: runtime.LongKind,
+		},
+		{
+			name: "unsupported object element type",
+			bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+			initial: runtime.ObjectValue(struct{}{}), kind: runtime.ObjectKind,
+		},
+		{
+			name: "element subtype differs from descriptor",
+			bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+			initial: runtime.Long(1), kind: runtime.IntegerKind,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			array, err := runtime.ArrayWithBounds(test.bounds, test.initial)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := encodeVBAFileDynamicArray(array, test.kind); err == nil {
+				t.Fatal("expected dynamic array encoder to reject invalid bounds or element type")
+			}
+		})
+	}
+}
