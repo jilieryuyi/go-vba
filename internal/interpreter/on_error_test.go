@@ -6892,6 +6892,3 @@ func TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
-
-// Err.Clear resets the read-only LastDllError value along with the other
-// public Err properties.
