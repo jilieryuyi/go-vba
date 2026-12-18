@@ -3916,6 +3916,12 @@ Open "invalid-random-variant-array-rank.dat" For Random Access Read As #124 Len 
 	if position != 20 {
 		t.Fatalf("Random stream position after descriptor decode failure = %d, want next record boundary 20", position)
 	}
+	if got, locErr := ctx.Loc(124); locErr != nil || got != 1 {
+		t.Fatalf("Loc after complete malformed Random record = %d, %v; want 1 completed record", got, locErr)
+	}
+	if got, seekErr := ctx.SeekFileNumber(124, nil); seekErr != nil || got != 2 {
+		t.Fatalf("Seek after complete malformed Random record = %d, %v; want next implicit record 2", got, seekErr)
+	}
 }
 
 
