@@ -9474,3 +9474,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused Binary/Random file I/O tests and `go test ./...` on a functioning runner. Current Actions failures remain runner-allocation failures (runner ID 0, no steps); they are not test results.
 - Protocol scope: distinguishes positioning from write-capable file extension; does not infer that a read-only Seek creates physical records.
 - Test commit: `05faf06f05e292c6332d31917b422e1e3a3b7b5c`.
+
+
+## 2026-12-19 — Binary partial-I/O Loc publication
+
+- [x] Extend the existing Binary partial-write test to assert `Loc` reflects the consumed prefix after a provider reports a partial write plus error.
+- [x] Extend the existing Binary partial-read test to assert `Loc` reflects the bytes actually consumed when Get ends with an incomplete read.
+- [x] Keep assertions in the existing Binary/Random file I/O test file; no new test file.
+- [ ] Run focused tests and `go test ./...` on a functioning runner. Latest Actions jobs have failed before runner allocation, so execution remains unverified.
+- Protocol intent: distinguish physical stream cursor from the Binary `Loc` value after partial I/O; an error does not erase bytes already consumed by the provider.
+- Test commit: `fcf756b04f0e4da645b6fc16620dc4a07542cafe`.
