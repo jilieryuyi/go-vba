@@ -417,3 +417,31 @@ func TestNormalizeFixedLengthStringPreservesUTF16Surrogates(t *testing.T) {
 		}
 	}
 }
+
+
+func TestStandardProcedureByRefFixedStringMultidimensionalArrayElementPreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByRefMultidimensionalArray",
+		"Private values(2 To 3, -1 To 0) As String * 5\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub",
+		"Assign values(3, 0)")
+	values, err := module.variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := values.ArrayAt([]int64{3, 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("values(3, 0) = %q, %v; want %q after ByRef RSet", actual, err, "  abc")
+	}
+	untouched, err := values.ArrayAt([]int64{2, -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	untouchedText, err := untouched.Text()
+	if err != nil || untouchedText != "     " {
+		t.Fatalf("values(2, -1) = %q, %v; want five spaces", untouchedText, err)
+	}
+}
