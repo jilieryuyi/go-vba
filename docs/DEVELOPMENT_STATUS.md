@@ -22955,3 +22955,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Commits: test `cb10ec8f4f14f59628e8d7c679bced50545617e7`; implementation `7fe9903bf33f6d893c1276f9a19405d6c6b8b8da`.
 - Validation: workflow lookup for the implementation commit returned no run. No local Go execution was performed; tests are committed but unverified. Do not treat this as a passing result.
 - Remaining gaps: computed `On...GoTo` into stateful owners, nested combinations where multiple stateful constructs own the target path, and full protocol-level verification.
+
+
+## 2026-12-18 — Fixed-length String aggregate ByRef Variant rejection
+
+- Extended the existing `internal/interpreter/procedure_byref_variant_storage_test.go`; no new test file was created.
+- Added source-level regressions for passing a fixed-length String array element and a fixed-length String UDT field to a `ByRef Variant` parameter.
+- Both cases require argument validation to reject the unsupported storage alias before the callee body executes, while preserving the caller's padded fixed-width value.
+- Test commit: `c05f112ea5395ebdaebc14c30f224433541d9de7`.
+- Validation: not yet executed. The predecessor commit `81f79f8b0fded8824312cc8c96ed8f25049d9589` Actions run #23922 (`50202129961`) failed both Go 1.23 jobs before exposing runner steps; the Jobs API returned `steps: null` and no log URLs. No local Go execution is available in this session. Do not claim these tests pass.
+- Scope: this expands ByRef Variant rejection coverage across scalar, array-element, and UDT-field fixed-width storage. It does not claim complete ByRef storage compatibility or 100% MS-VBAL protocol coverage.
