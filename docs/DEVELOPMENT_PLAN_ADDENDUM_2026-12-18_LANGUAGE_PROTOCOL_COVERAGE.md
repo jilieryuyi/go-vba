@@ -465,3 +465,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute the focused Get tests and full Go suite on a functioning Go 1.23 runner; no test pass is claimed.
 - LP-03/LP-05/LP-06: closes one complete-payload decoder-failure atomicity gap for top-level Binary dynamic Variant arrays. Remaining work includes malformed supported-descriptor payloads, destination-shape/bounds validation, and broader nested array/UDT commit-point audit.
+
+
+## 2026-12-18 implementation increment — Binary dynamic Variant array invalid supported payload
+
+- [x] Add a statement-level Binary Get case with a valid first Long element and a complete second Boolean Variant payload containing the invalid value `0x0001` (valid Boolean file encodings are `0x0000` and `0xffff`).
+- [x] Assert the decoder rejects the invalid payload and leaves every destination element unchanged.
+- [x] Keep the case in `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Run focused Get tests and the full Go suite on a functioning Go 1.23 runner; no pass is claimed before execution.
+- LP-03/LP-05/LP-06: adds semantic-payload validation coverage after a successfully decoded array element. Remaining audit: all supported Variant subtype payloads, Random-mode parity, and nested array/UDT destination commit points.
