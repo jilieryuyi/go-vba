@@ -900,3 +900,75 @@ func TestRandomDynamicArrayDecoderAcceptsMaximumProtocolRank(t *testing.T) {
 		}
 	}
 }
+
+
+func TestRandomDynamicStringArrayMaximumLengthElementKeepsFollowingElementAligned(t *testing.T) {
+	maximum := string(bytes.Repeat([]byte("m"), maxVBAFileStringLength))
+	array, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: -1, Upper: 0}},
+		runtime.String(""),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(0, runtime.String(maximum)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(1, runtime.String("tail")); err != nil {
+		t.Fatal(err)
+	}
+
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("encode maximum-length Random string array: %v", err)
+	}
+	descriptorSize := 2 + 8
+	firstLengthOffset := descriptorSize
+	if got := binary.LittleEndian.Uint16(encoded[firstLengthOffset : firstLengthOffset+2]); got != 0xfffe {
+		t.Fatalf("first element length = 0x%04x, want 0xfffe", got)
+	}
+	secondLengthOffset := firstLengthOffset + 2 + maxVBAFileStringLength
+	if got := binary.LittleEndian.Uint16(encoded[secondLengthOffset : secondLengthOffset+2]); got != 4 {
+		t.Fatalf("second element descriptor is misaligned: length = %d, want 4", got)
+	}
+
+	// Bytes after the encoded array belong to the enclosing Random record.
+	withPadding := append(append([]byte(nil), encoded...), 0xa5, 0x5a)
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.String(""), withPadding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed %d bytes, want encoded array length %d", consumed, len(encoded))
+	}
+	values, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(values) != 2 {
+		t.Fatalf("decoded %d elements, want 2", len(values))
+	}
+	if got, _ := values[0].Text(); got != maximum {
+		t.Fatalf("first element length = %d, want %d", len(got), len(maximum))
+	}
+	if got, _ := values[1].Text(); got != "tail" {
+		t.Fatalf("second element = %q, want tail", got)
+	}
+}
+
+func TestRandomDynamicStringArrayRejectsElementBeyondOrdinaryLengthDescriptor(t *testing.T) {
+	tooLong := string(bytes.Repeat([]byte("x"), maxVBAFileStringLength+1))
+	array, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.String(""),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(0, runtime.String(tooLong)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := encodeVBAFileDynamicArray(array, runtime.StringKind); err == nil {
+		t.Fatal("expected a 65,535-byte dynamic Random string element to be rejected")
+	}
+}
