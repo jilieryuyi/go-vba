@@ -2652,3 +2652,54 @@ func TestVBAUDTStreamNormalizesMutatedNestedLayoutName(t *testing.T) {
 		t.Fatalf("nested layout name = %q, want normalized name %q", got, "Child")
 	}
 }
+
+
+func TestVBAUDTStreamRejectsMutatedNestedArrayElementMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fixed  bool
+		mutate func(*VBAUDTStreamField)
+	}{
+		{name: "dynamic array element kind", mutate: func(field *VBAUDTStreamField) {
+			field.ElementKind = runtime.LongKind
+		}},
+		{name: "dynamic array missing nested layout", mutate: func(field *VBAUDTStreamField) {
+			field.ElementNested = nil
+		}},
+		{name: "fixed array element width", fixed: true, mutate: func(field *VBAUDTStreamField) {
+			field.ElementSize = 4
+		}},
+		{name: "fixed array missing nested layout", fixed: true, mutate: func(field *VBAUDTStreamField) {
+			field.ElementNested = nil
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			child, err := NewVBAUDTStreamLayout("ArrayElement", []VBAUDTStreamField{
+				{Name: "Value", Kind: runtime.LongKind},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			field := VBAUDTStreamField{
+				Name: "Items", Kind: runtime.ArrayKind, ElementKind: runtime.UserDefinedKind,
+				ElementNested: &child,
+			}
+			if tc.fixed {
+				field.FixedArray = true
+				field.ArrayBounds = []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			} else {
+				field.DynamicArray = true
+			}
+			middle, err := NewVBAUDTStreamLayout("ArrayContainer", []VBAUDTStreamField{field})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(&middle.Fields[0])
+			if _, err := NewVBAUDTStreamLayout("ArrayRoot", []VBAUDTStreamField{
+				{Name: "Middle", Kind: runtime.UserDefinedKind, Nested: &middle},
+			}); err == nil {
+				t.Fatal("accepted mutated nested array element metadata")
+			}
+		})
+	}
+}
