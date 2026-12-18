@@ -1233,3 +1233,29 @@ func TestInputFieldRejectsReaderWithoutProgress(t *testing.T) {
 		t.Fatalf("empty read count = %d, want 100", stream.reads)
 	}
 }
+
+
+func TestSeekFileNumberClearsPendingInputState(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-seek-state.txt"] = &memoryVBAStream{data: []byte("abc")}
+	if err := ctx.OpenFileNumber(42, "input-seek-state.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[42]
+	file.inputPendingEmpty = true
+	file.inputPendingReadErr = errInjectedSeekFailure
+
+	position := int64(1)
+	if got, err := ctx.SeekFileNumber(42, &position); err != nil || got != 1 {
+		t.Fatalf("Seek to 1 = %d, %v; want 1, nil", got, err)
+	}
+	if file.inputPendingEmpty || file.inputPendingReadErr != nil {
+		t.Fatalf("pending Input state not cleared after successful Seek: empty=%v err=%v",
+			file.inputPendingEmpty, file.inputPendingReadErr)
+	}
+	value, err := ctx.readInputFieldFileNumber(42, runtime.StringKind)
+	text, textErr := value.Text()
+	if err != nil || textErr != nil || text != "abc" {
+		t.Fatalf("Input field = %q, %v (text error %v); want abc, nil", text, err, textErr)
+	}
+}
