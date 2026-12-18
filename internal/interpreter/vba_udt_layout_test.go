@@ -2615,3 +2615,20 @@ func TestVBAUDTStreamRejectsMutatedNestedScalarArrayMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsDuplicateNamesAfterNestedLayoutMutation(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("MutableNames", []VBAUDTStreamField{
+		{Name: "First", Kind: runtime.LongKind},
+		{Name: "Second", Kind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.Fields[1].Name = " first "
+	if _, err := NewVBAUDTStreamLayout("NameMutationParent", []VBAUDTStreamField{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+	}); err == nil {
+		t.Fatal("accepted duplicate nested field names after layout mutation")
+	}
+}
