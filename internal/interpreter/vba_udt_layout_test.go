@@ -5065,6 +5065,31 @@ func TestVBAUDTStreamDynamicVariableStringArrayHostCodecRoundTrip(t *testing.T) 
 		t.Fatalf("Random Tail = %v, want 0x12345678", decoded["Tail"])
 	}
 
+	// Also exercise the production Windows-1252 codec rather than relying
+	// only on the deliberately small test codec above.
+	windows1252 := VBAWindows1252FileTextCodec{}
+	windowsBytes, err := layout.EncodeRandomWithCodec(input, windows1252)
+	if err != nil {
+		t.Fatalf("encode variable-width ANSI String array with Windows-1252: %v", err)
+	}
+	if got, want := windowsBytes[12:16], []byte{'c', 'a', 'f', 0xe9}; !bytes.Equal(got, want) {
+		t.Fatalf("Windows-1252 String payload = %x, want %x", got, want)
+	}
+	windowsDecoded, windowsConsumed, err := layout.DecodeRandomWithCodec(windowsBytes, windows1252)
+	if err != nil {
+		t.Fatalf("decode variable-width ANSI String array with Windows-1252: %v", err)
+	}
+	if windowsConsumed != len(windowsBytes) {
+		t.Fatalf("Windows-1252 consumed %d bytes, want %d", windowsConsumed, len(windowsBytes))
+	}
+	windowsFirst, err := windowsDecoded["Values"].ArrayAt([]int64{-1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, textErr := windowsFirst.Text(); textErr != nil || got != "café" {
+		t.Fatalf("Windows-1252 decoded first element = %q, err=%v; want café", got, textErr)
+	}
+
 	binaryBytes, err := layout.EncodeBinaryWithCodec(input, codec)
 	if err != nil {
 		t.Fatalf("encode Binary variable-width ANSI String array: %v", err)
