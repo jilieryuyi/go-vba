@@ -441,3 +441,10 @@
 - [x] Added fixed Variant array Put/Get round-trip coverage, including an unprefixed Binary String element.
 - [x] Added multidimensional dynamic Variant array Put/Get coverage with non-zero and negative lower bounds.
 - [ ] Random-mode fixed Variant arrays still require a separate audit: their array descriptor is omitted, but each element must retain Random-mode Variant encoding (including length-prefixed String payloads).
+
+## Random fixed Variant arrays
+
+- [x] Added per-element Variant descriptor encoding for fixed Variant arrays in Random mode.
+- [x] Random String elements retain the two-byte byte-length prefix; Binary String elements remain unprefixed.
+- [x] Added a fixed Variant array Random Put/Get round-trip test with mixed Long and String elements.
+- [ ] Validate against a functioning CI runner; previous Actions failures have not exposed downloadable job logs.
