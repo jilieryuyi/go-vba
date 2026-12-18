@@ -1647,4 +1647,34 @@ func TestVBACVErrAndErrorBuiltins(t *testing.T) {
 	if _, err := ctx.builtinError([]runtime.Variant{runtime.Long(1), runtime.Long(2)}); err == nil {
 		t.Fatal("Error with more than one argument should fail")
 	}
+
+	// Error accepts recognized Automation HRESULTs and translates them to
+	// their corresponding VBA runtime error descriptions.
+	for _, test := range []struct {
+		hresult int32
+		want    string
+	}{
+		{hresult: -2147352571, want: "Type mismatch"}, // DISP_E_TYPEMISMATCH
+		{hresult: -2147352566, want: "Overflow"},       // DISP_E_OVERFLOW
+		{hresult: -2147352567, want: "Automation error"}, // DISP_E_EXCEPTION
+	} {
+		value, err := ctx.builtinError([]runtime.Variant{runtime.Long(test.hresult)})
+		if err != nil {
+			t.Errorf("Error(HRESULT %d): %v", test.hresult, err)
+			continue
+		}
+		got, textErr := value.Text()
+		if textErr != nil || got != test.want {
+			t.Errorf("Error(HRESULT %d) = %q, %v; want %q", test.hresult, got, textErr, test.want)
+		}
+	}
+
+	for _, arguments := range [][]runtime.Variant{
+		nil,
+		{runtime.Long(1), runtime.Long(2)},
+	} {
+		if _, err := ctx.builtinCVErr(arguments); err == nil {
+			t.Errorf("CVErr with %d arguments should fail", len(arguments))
+		}
+	}
 }
