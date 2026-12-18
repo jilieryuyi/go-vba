@@ -31,6 +31,7 @@ var vbaBuiltinTypes = []string{
 var vbaBuiltinConstants = []string{
 	"Empty", "Null", "Nothing", "True", "False", "vbCr", "vbCrLf", "vbLf",
 	"vbTab", "vbNullString", "vbBinaryCompare", "vbTextCompare", "vbObjectError",
+	"vbDefaultButton4",
 }
 
 var vbaBuiltinFunctions = []string{
