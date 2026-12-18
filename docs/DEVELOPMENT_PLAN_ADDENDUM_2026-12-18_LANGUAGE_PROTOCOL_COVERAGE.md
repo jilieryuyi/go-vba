@@ -1014,3 +1014,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Protocol basis: MS-VBAL §5.4.5.11 specifies that UDT members are written in declaration order for Binary and Random, and the member values use the corresponding Binary File Data Formats / Variant Data File Type Descriptors. The Office VBA Put remarks explicitly state that Binary mode inherits the Random rules except for file positioning/padding and top-level array/string differences; UDT-contained dynamic arrays retain their descriptor.
 - References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement
 - Test commit: `94e47730867a4c16fcc5f18ccff60f2a9c844da8`.
+
+
+## 2026-12-18 implementation increment — malformed dynamic nested-UDT descriptors in both file modes
+
+- [x] Reuse the existing malformed dynamic nested-UDT descriptor matrix; run every case through both `DecodeRandom` and `DecodeBinary`.
+- [x] Cover missing/zero/excessive rank, truncated dimension metadata, zero dimension size, VBA Long upper-bound overflow, excessive dimension product, absent child payload, and truncated child payload.
+- [x] Keep all related cases in `internal/interpreter/vba_udt_layout_test.go`; no additional test file.
+- [ ] Runtime execution remains unverified because the current GitHub Actions jobs fail before runner allocation; no test pass is claimed.
+- Protocol basis: UDT member dynamic arrays carry a descriptor of `2 + 8 * NumberOfDimensions` bytes in both Random and Binary modes; Binary inherits Random UDT member rules. See MS-VBAL Put/Get and the VBA language specification.
+- References: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca ; https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement ; https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement
+- Test commit: `40a27cd662e35c69f3e48492238696b2a84410da`.
