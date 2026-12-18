@@ -2059,3 +2059,59 @@ func TestAppendOpenPropagatesSeekValidationFailures(t *testing.T) {
 		})
 	}
 }
+
+
+type invalidCRLookaheadCountVBAStream struct {
+	VBAFileStream
+	reads int
+	count int
+}
+
+func (s *invalidCRLookaheadCountVBAStream) Read(data []byte) (int, error) {
+	s.reads++
+	if s.reads == 2 {
+		return s.count, nil
+	}
+	return s.VBAFileStream.Read(data)
+}
+
+func TestLineInputRejectsInvalidCRLookaheadProviderCounts(t *testing.T) {
+	for _, count := range []int{-1, 2} {
+		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
+			ctx, base := newFileIOContext()
+			path := "line-input-invalid-cr-lookahead.txt"
+			base.files[path] = &memoryVBAStream{data: []byte("\\rnext")}
+			if err := ctx.OpenFileNumber(81, path, VBAFileInput, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[81]
+			stream := &invalidCRLookaheadCountVBAStream{VBAFileStream: file.stream, count: count}
+			file.stream = stream
+			if got, err := ctx.ReadLineFileNumber(81); got != "" || err == nil ||
+				!strings.Contains(err.Error(), fmt.Sprintf("inspect line terminator: invalid byte count %d", count)) {
+				t.Fatalf("ReadLineFileNumber = %q, %v; want invalid CR lookahead count error", got, err)
+			}
+			if stream.reads != 2 {
+				t.Fatalf("provider read calls = %d, want 2", stream.reads)
+			}
+		})
+	}
+}
+
+func TestLineInputRejectsPersistentNoProgressDuringCRLookahead(t *testing.T) {
+	ctx, base := newFileIOContext()
+	path := "line-input-cr-lookahead-no-progress.txt"
+	base.files[path] = &memoryVBAStream{data: []byte("\\rnext")}
+	if err := ctx.OpenFileNumber(82, path, VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[82]
+	stream := &inputEmptyReadAtStream{VBAFileStream: file.stream, emptyAt: 2, emptyCount: 100}
+	file.stream = stream
+	if got, err := ctx.ReadLineFileNumber(82); got != "" || !errors.Is(err, io.ErrNoProgress) {
+		t.Fatalf("ReadLineFileNumber = %q, %v; want CR lookahead no-progress error", got, err)
+	}
+	if stream.reads != 101 {
+		t.Fatalf("provider read calls = %d, want 101 (one CR plus 100 empty lookahead reads)", stream.reads)
+	}
+}
