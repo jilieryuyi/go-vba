@@ -831,15 +831,25 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 			validated.TypeIdentity = child.TypeIdentity
 			fields[i].ElementNested = &validated
 		}
-		// Revalidate the current field after cloning its nested declarations.
-		// This must also run for fields that themselves contain Nested or
-		// ElementNested: otherwise mutations to metadata on intermediate
-		// declarations can bypass the leaf-only validation.
-		validatedField, err := NewVBAUDTStreamLayout(layout.Name, []VBAUDTStreamField{fields[i]})
+		// Revalidate the current field after recursively validating its nested
+		// declarations. Use a shallow valid placeholder for nested references:
+		// the child has already been fully checked above, and cloning it again
+		// here would repeat the entire subtree at every nesting level.
+		validationLayout := VBAUDTStreamLayout{
+			Name: "__VBAUDTMetadataValidation",
+			Fields: []VBAUDTStreamField{{Name: "Value", Kind: runtime.LongKind}},
+		}
+		validationField := fields[i]
+		if validationField.Nested != nil {
+			validationField.Nested = &validationLayout
+		}
+		if validationField.ElementNested != nil {
+			validationField.ElementNested = &validationLayout
+		}
+		validatedField, err := NewVBAUDTStreamLayout(layout.Name, []VBAUDTStreamField{validationField})
 		if err != nil {
 			return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT %s.%s: %w", layout.Name, field.Name, err)
 		}
-		fields[i] = validatedField.Fields[0]
 		if len(fields[i].ArrayBounds) != 0 {
 			fields[i].ArrayBounds = append([]runtime.ArrayBound(nil), fields[i].ArrayBounds...)
 		}
