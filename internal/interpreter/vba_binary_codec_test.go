@@ -1314,3 +1314,65 @@ func TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
+	tests := []struct {
+		name  string
+		bound runtime.ArrayBound
+	}{
+		{"minimum Long lower bound", runtime.ArrayBound{Lower: math.MinInt32, Upper: math.MinInt32}},
+		{"maximum Long upper bound", runtime.ArrayBound{Lower: math.MaxInt32, Upper: math.MaxInt32}},
+		{"cross-zero Long endpoints", runtime.ArrayBound{Lower: math.MinInt32, Upper: math.MaxInt32}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{test.bound}, runtime.Long(0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := array.SetElement(0, runtime.Long(0x12345678)); err != nil {
+				t.Fatal(err)
+			}
+
+			encoded, err := encodeVBAFileDynamicArray(array, runtime.LongKind)
+			if err != nil {
+				t.Fatalf("encode descriptor: %v", err)
+			}
+			if len(encoded) < 10 {
+				t.Fatalf("encoded descriptor has %d bytes, want at least 10", len(encoded))
+			}
+			if got := binary.LittleEndian.Uint16(encoded[:2]); got != 1 {
+				t.Fatalf("rank = %d, want 1", got)
+			}
+			if got := binary.LittleEndian.Uint32(encoded[2:6]); got != uint32(1) && test.bound.Lower != math.MinInt32 {
+				t.Fatalf("element count = %d, want 1", got)
+			}
+			if got := int32(binary.LittleEndian.Uint32(encoded[6:10])); got != int32(test.bound.Lower) {
+				t.Fatalf("lower bound wire value = %d, want %d", got, test.bound.Lower)
+			}
+
+			decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), encoded)
+			if err != nil {
+				t.Fatalf("decode descriptor: %v", err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+			}
+			bounds, err := decoded.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != test.bound {
+				t.Fatalf("decoded bounds = %#v, want %#v", bounds, test.bound)
+			}
+			value, err := decoded.ArrayAt([]int64{test.bound.Lower})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := value.Int64(); err != nil || got != 0x12345678 {
+				t.Fatalf("decoded element = %d, err = %v", got, err)
+			}
+		})
+	}
+}
