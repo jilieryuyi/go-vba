@@ -501,3 +501,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep the regression in the existing consolidated `internal/interpreter/get_put_file_test.go`.
 - [ ] Run focused tests and full Go suite on a functioning Go 1.23 runner; latest Actions attempts are failing, so no pass is claimed.
 - LP-03/LP-05/LP-06: Random Variant dynamic-array failure matrix now covers unsupported descriptors, semantically invalid Boolean payloads, and truncated Boolean payloads. Remaining: invalid rank/bounds/count headers, additional subtype payload boundaries, and failure-position semantics.
+
+
+## 2026-12-18 implementation increment — Random dynamic Variant invalid rank and failure-position semantics
+
+- [x] Add statement-level Random `Get` coverage for a zero-rank dynamic Variant-array descriptor.
+- [x] Assert malformed rank rejects the record without modifying any pre-existing destination array element.
+- [x] Assert Random `Get` has consumed the fixed-length record before semantic descriptor validation, leaving the stream at the next record boundary.
+- [x] Reuse `internal/interpreter/get_put_file_test.go` for the related Get/Put protocol regressions.
+- [ ] Run focused and full Go tests on a functioning Go 1.23 runner; recent Actions workflows have failed, and this change has not yet been verified by CI.
+- LP-03/LP-05/LP-06: begins explicit coverage of malformed Random array header and post-read decode failure positioning. Remaining: zero/overflow dimension counts, upper-bound overflow, rank truncation, record read failures versus decode failures, and additional subtype payload boundaries.
