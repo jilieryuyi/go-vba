@@ -799,6 +799,11 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 			return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s: empty or duplicate field name %q", name, field.Name)
 		}
 		seen[key] = true
+		if field.ElementEnumName != "" || field.ElementEnumID != "" {
+			if !field.FixedArray || field.ElementKind != runtime.LongKind || (field.ElementEnumName == "") != (field.ElementEnumID == "") {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Enum element metadata requires a fixed Long array and name plus identity", name, field.Name)
+			}
+		}
 		if field.Variant {
 			if field.Kind != runtime.EmptyKind || field.DynamicArray || field.FixedArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.FixedStringSize != 0 || field.Encoding != "" || field.ElementNested != nil || field.Nested != nil || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant member has incompatible metadata", name, field.Name)
