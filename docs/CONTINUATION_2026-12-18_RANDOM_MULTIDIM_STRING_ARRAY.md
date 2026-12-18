@@ -111,3 +111,12 @@
 - [x] UDT stream fixed-array declarations now reject lower or upper bounds outside the signed VBA Long range, including scalar and nested-UDT fixed arrays through the shared validator.
 - [x] Added lower/upper boundary regressions to the existing `vba_udt_layout_test.go`; no new test file was introduced.
 - [ ] Execute focused and full Go tests on a functioning runner. The repository's recent Actions history had runner-allocation failures, so no test pass is claimed.
+
+
+## 2026-12-18 — Binary variable-length String descriptor limit
+
+- [x] Corrected `encodeVBAFileString`: the 16-bit Random-mode length limit is no longer applied to Binary-mode strings, which are emitted without a length prefix and use the destination's existing length when decoded.
+- [x] Added a regression using a 65,535-byte string: Binary encode/decode round-trips it, while Random mode continues to reject values beyond the supported non-sentinel 16-bit descriptor range.
+- [x] Kept the regression in the existing `vba_binary_codec_test.go` module test file.
+- [ ] The MS-VBAL Put table documents `FF FF` for Random strings over 64 KB but does not describe a subsequent extended-length field in the available normative text. Do not invent an extension grammar; keep this distinct from the Binary-mode no-prefix rule until further normative evidence is found.
+- Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
