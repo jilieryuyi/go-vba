@@ -104,7 +104,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			elementWidth := 0
 			if field.ElementKind == runtime.StringKind {
 				if field.ArrayElementNested != nil || field.ElementSize < 1 || field.ElementSize > maxVBAUDTFixedStringLength || field.Encoding != "ASCII" && field.Encoding != "ANSI" {
-					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String array elements require ElementSize 1..%d and Encoding \"ASCII\"", name, field.Name, maxVBAUDTFixedStringLength)
+					return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String array elements require ElementSize 1..%d and Encoding \"ASCII\" or \"ANSI\"", name, field.Name, maxVBAUDTFixedStringLength)
 				}
 				elementWidth = field.ElementSize
 			} else if field.ElementKind == runtime.UserDefinedKind {
@@ -174,7 +174,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String width %d exceeds the VBA limit of %d", name, field.Name, field.Size, maxVBAUDTFixedStringLength)
 			}
 			if field.Encoding != "ASCII" && field.Encoding != "ANSI" {
-				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires explicit Encoding \"ASCII\"", name, field.Name)
+				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String requires explicit Encoding \"ASCII\" or \"ANSI\"", name, field.Name)
 			}
 			width = field.Size
 		} else {
