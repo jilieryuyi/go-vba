@@ -808,31 +808,29 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 }
 
 func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStreamLayout]bool) (VBAUDTStreamLayout, error) {
-	if layout == nil || layout.Name == "" || len(layout.Fields) == 0 { return VBAUDTStreamLayout{}, fmt.Errorf("invalid nested stream layout") }
+	if layout == nil || strings.TrimSpace(layout.Name) == "" || len(layout.Fields) == 0 { return VBAUDTStreamLayout{}, fmt.Errorf("invalid nested stream layout") }
 	if visiting[layout] { return VBAUDTStreamLayout{}, fmt.Errorf("recursive UDT stream layout") }
 	visiting[layout] = true
 	defer delete(visiting, layout)
 	fields := make([]VBAUDTStreamField, len(layout.Fields))
+	seen := make(map[string]bool, len(layout.Fields))
 	for i, field := range layout.Fields {
+		field.Name = strings.TrimSpace(field.Name)
+		key := strings.ToLower(field.Name)
+		if key == "" || seen[key] {
+			return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s: empty or duplicate field name %q", layout.Name, field.Name)
+		}
+		seen[key] = true
 		fields[i] = field
 		if field.Nested != nil {
 			child, err := cloneVBAUDTStreamLayout(field.Nested, visiting)
 			if err != nil { return VBAUDTStreamLayout{}, err }
-			// Re-run the child declaration checks after snapshotting it. Stream
-			// layouts expose their fields, so a previously valid child may have
-			// been mutated before it is embedded in this parent.
-			validated, err := NewVBAUDTStreamLayout(child.Name, child.Fields)
-			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT %s: %w", child.Name, err) }
-			validated.TypeIdentity = child.TypeIdentity
-			fields[i].Nested = &validated
+			fields[i].Nested = &child
 		}
 		if field.ElementNested != nil {
 			child, err := cloneVBAUDTStreamLayout(field.ElementNested, visiting)
 			if err != nil { return VBAUDTStreamLayout{}, err }
-			validated, err := NewVBAUDTStreamLayout(child.Name, child.Fields)
-			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT array element %s: %w", child.Name, err) }
-			validated.TypeIdentity = child.TypeIdentity
-			fields[i].ElementNested = &validated
+			fields[i].ElementNested = &child
 		}
 		// Revalidate the current field after recursively validating its nested
 		// declarations. Use a shallow valid placeholder for nested references:
