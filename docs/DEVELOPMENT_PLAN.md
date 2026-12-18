@@ -8938,3 +8938,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused codec tests, `go test ./...`, race, `go vet ./...`, and gofmt on a functioning Go 1.23 runner; record actual CI evidence.
 - [ ] Continue auditing MS-VBAL §5.4.5.11–§5.4.5.12 dynamic-array descriptors, multidimensional ordering, UDT serialization, and Get/Put coercion/error paths.
 - Evidence: test commit `efd816adc874e015d88821c92d342eece9168947`; status commit `df3a507ac8b7fd3848b79d4eb935c9f138be8e7e`. No test pass is claimed.
+
+
+## 2026-12-18 — Random dynamic-array encoder rejection boundaries
+
+- [x] Extend the existing `internal/interpreter/vba_binary_codec_test.go` with negative cases for lower/upper bounds outside VBA Long, unsupported Object element subtype, and declared element subtype mismatch.
+- [ ] Run focused codec tests, `go test ./...`, race, `go vet ./...`, and gofmt on a functioning Go 1.23 runner.
+- [ ] Continue the MS-VBAL §5.4.5.11 Put / Get descriptor audit, including UDT-contained dynamic arrays and exact variable-length payload consumption.
+- Evidence: test commit `8c185e168f08ac2b28e1473fc4e458d568412bdf`. No test pass is claimed.
