@@ -224,6 +224,25 @@ func TestVBAFileRandomStringLengthDescriptorBoundary(t *testing.T) {
 	if _, err := encodeVBAFileString(runtime.String(tooLong), true); err == nil {
 		t.Fatal("expected 65,535-byte Random string to be rejected rather than encoded as the reserved 0xffff sentinel")
 	}
+
+	// A one-byte descriptor is malformed, while 0xffff is reserved for the
+	// extended-length representation and 65,527..65,534 exceed this
+	// implementation's protocol-safe String limit.
+	if _, err := decodeVBAFileString(runtime.String(""), []byte{0xff}, true); err == nil {
+		t.Fatal("accepted a truncated Random string length descriptor")
+	}
+	for _, descriptor := range []uint16{65527, 65534, 0xffff} {
+		data := make([]byte, 2)
+		binary.LittleEndian.PutUint16(data, descriptor)
+		if _, err := decodeVBAFileString(runtime.String(""), data, true); err == nil {
+			t.Errorf("accepted unsupported Random string descriptor 0x%04x", descriptor)
+		}
+	}
+	if decoded, err := decodeVBAFileString(runtime.String("stale"), []byte{0, 0}, true); err != nil {
+		t.Fatalf("zero-length Random string descriptor rejected: %v", err)
+	} else if got, textErr := decoded.Text(); textErr != nil || got != "" {
+		t.Errorf("zero-length Random string = %q, %v; want empty string", got, textErr)
+	}
 }
 
 func TestVBAFileStringLengthLimitAppliesToBinaryAndRandomModes(t *testing.T) {
