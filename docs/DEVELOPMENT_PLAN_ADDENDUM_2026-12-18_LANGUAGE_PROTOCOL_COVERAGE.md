@@ -746,3 +746,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push workflow #24597 (run ID `50278544467`) completed with `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. Both job records expose no step details or log URLs (`steps: null`, `logs_url: null`); no test-pass or source-failure diagnosis is claimed.
 - Plan update commit: `76c3558f01aa6f590b4b59284342d885cbbc3d26`.
 - CI remains non-blocking; next increment targets Variant-element truncation and consumption boundaries.
+
+
+## 2026-12-18 implementation increment — dynamic array Variant element boundaries
+
+- [x] Encode a valid Random Variant(Long) fixture and test every strict prefix, covering incomplete type descriptor and incomplete scalar payload.
+- [x] Require every truncated Variant element to fail without reporting consumed array bytes.
+- [x] Verify a complete Variant element retains its runtime subtype/value and that following sibling record bytes remain untouched.
+- [x] Keep the test in `internal/interpreter/vba_binary_codec_test.go` alongside the other dynamic-array protocol cases.
+- [ ] Execute focused dynamic-array tests and the complete Go suite on a functioning runner; no passing result is claimed.
+- LP-03/LP-06: adds Variant element descriptor/payload truncation and record-consumption boundaries. Multiple Variant elements with differing subtype widths and variable-length String Variant elements remain additional matrix cases.
