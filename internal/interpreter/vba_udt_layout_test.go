@@ -3400,6 +3400,33 @@ func TestVBAUDTStreamDynamicStringArrayDescriptorBoundary(t *testing.T) {
 		t.Fatalf("Tail = %v, want 0x12345678", decoded["Tail"])
 	}
 
+	binaryEncoded, binaryEncodeErr := layout.EncodeBinary(input)
+	if binaryEncodeErr != nil {
+		t.Fatalf("encode maximum Binary UDT String array element: %v", binaryEncodeErr)
+	}
+	if !bytes.Equal(binaryEncoded, encoded) {
+		t.Fatalf("maximum Binary UDT String array = %x, Random = %x", binaryEncoded, encoded)
+	}
+	binaryWithTail := append(append([]byte(nil), binaryEncoded...), 0xfa, 0xce)
+	binaryDecoded, binaryConsumed, binaryDecodeErr := layout.DecodeBinary(binaryWithTail)
+	if binaryDecodeErr != nil {
+		t.Fatalf("decode maximum Binary UDT String array element: %v", binaryDecodeErr)
+	}
+	if binaryConsumed != len(binaryEncoded) || !bytes.Equal(binaryWithTail[binaryConsumed:], []byte{0xfa, 0xce}) {
+		t.Fatalf("Binary consumed = %d/%d, trailing = %x", binaryConsumed, len(binaryEncoded), binaryWithTail[binaryConsumed:])
+	}
+	binaryValues, binaryValuesErr := binaryDecoded["Values"].Elements()
+	if binaryValuesErr != nil {
+		t.Fatal(binaryValuesErr)
+	}
+	binaryText, binaryTextErr := binaryValues[0].Text()
+	if binaryTextErr != nil || binaryText != maxValue {
+		t.Fatalf("Binary decoded String length = %d, err = %v; want %d", len(binaryText), binaryTextErr, len(maxValue))
+	}
+	if equal, _ := binaryDecoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Binary Tail = %v, want 0x12345678", binaryDecoded["Tail"])
+	}
+
 	tooLong := runtime.String(strings.Repeat("y", maxVBAFileStringLength+1))
 	if err := values.SetArrayAt([]int64{-1}, tooLong); err != nil {
 		t.Fatal(err)
@@ -3447,10 +3474,22 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 		t.Fatalf("Binary UDT bytes = %x, Random UDT bytes = %x; want identical member representation", binaryBytes, randomBytes)
 	}
 
-	for end := 0; end < len(binaryBytes); end++ {
-		if _, _, err := layout.DecodeBinary(binaryBytes[:end]); err == nil {
-			t.Errorf("DecodeBinary accepted truncated prefix %d/%d", end, len(binaryBytes))
-		}
+	for _, mode := range []struct {
+		name string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: layout.DecodeRandom},
+		{name: "Binary", decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name+"Truncation", func(t *testing.T) {
+			for end := 0; end < len(randomBytes); end++ {
+				if _, consumed, decodeErr := mode.decode(randomBytes[:end]); decodeErr == nil {
+					t.Errorf("%s accepted truncated prefix %d/%d", mode.name, end, len(randomBytes))
+				} else if consumed != 0 {
+					t.Errorf("%s consumed %d bytes for truncated prefix %d/%d", mode.name, consumed, end, len(randomBytes))
+				}
+			}
+		})
 	}
 	withTrailing := append(append([]byte(nil), binaryBytes...), 0xfa, 0xce)
 	decoded, consumed, err := layout.DecodeBinary(withTrailing)
@@ -3485,6 +3524,25 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 	}
 	if !bytes.Equal(withTrailing[consumed:], []byte{0xfa, 0xce}) {
 		t.Fatalf("following Binary record bytes = %x, want face", withTrailing[consumed:])
+	}
+
+	randomWithTrailing := append(append([]byte(nil), randomBytes...), 0xfa, 0xce)
+	randomDecoded, randomConsumed, randomErr := layout.DecodeRandom(randomWithTrailing)
+	if randomErr != nil {
+		t.Fatalf("DecodeRandom: %v", randomErr)
+	}
+	if randomConsumed != len(randomBytes) || !bytes.Equal(randomWithTrailing[randomConsumed:], []byte{0xfa, 0xce}) {
+		t.Fatalf("Random consumed = %d/%d, trailing = %x", randomConsumed, len(randomBytes), randomWithTrailing[randomConsumed:])
+	}
+	randomValues, randomValuesErr := randomDecoded["Values"].Elements()
+	if randomValuesErr != nil {
+		t.Fatal(randomValuesErr)
+	}
+	for i, want := range []string{"", "alpha", "omega"} {
+		got, textErr := randomValues[i].Text()
+		if textErr != nil || got != want {
+			t.Errorf("Random Values(%d) = %q, err=%v; want %q", i-2, got, textErr, want)
+		}
 	}
 }
 
