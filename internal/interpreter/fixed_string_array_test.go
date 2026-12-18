@@ -100,7 +100,6 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElementWidthBoundaries(t *testi
 	}
 }
 
-
 func TestExecuteLSetAndRSetFixedLengthStringMultidimensionalArrayBounds(t *testing.T) {
 	for _, tc := range []struct {
 		name, statement, want string
@@ -110,7 +109,7 @@ func TestExecuteLSetAndRSetFixedLengthStringMultidimensionalArrayBounds(t *testi
 		{name: "RSet nonzero lower bounds", statement: "RSet values(3, 0) = source", want: "  abc", index: []int64{3, 0}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			values := executeFixedStringArrayModule(t, "FixedStringArrayMultidimensional"+tc.name,
+			values := executeFixedStringArrayModule(t, "FixedStringArrayMultidimensional",
 				"Private values(2 To 3, -1 To 0) As String * 5", tc.statement, "abc")
 			got, err := values.ArrayAt(tc.index)
 			if err != nil {
