@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"bytes"
+	"fmt"
 	"encoding/binary"
 	"math"
 	"math/big"
