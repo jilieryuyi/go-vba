@@ -4605,9 +4605,19 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 					size = len(elements) * udtArrayLayout.Size
 				} else {
 					for _, element := range elements {
-						width, widthErr := vbaFileValueSize(element.Kind())
-						if widthErr != nil {
-							return widthErr
+						width := 0
+						if element.Kind() == runtime.StringKind {
+							text, textErr := element.Text()
+							if textErr != nil {
+								return textErr
+							}
+							width = len(utf16.Encode([]rune(text)))
+						} else {
+							var widthErr error
+							width, widthErr = vbaFileValueSize(element.Kind())
+							if widthErr != nil {
+								return widthErr
+							}
 						}
 						if size > int(^uint(0)>>1)-width {
 							return fmt.Errorf("Get: array byte length overflow")
