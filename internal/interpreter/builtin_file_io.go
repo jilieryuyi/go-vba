@@ -583,7 +583,7 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 				if readErr != nil && !errors.Is(readErr, io.EOF) {
 					return "", fmt.Errorf("Line Input %d: inspect line terminator: %w", number, readErr)
 				}
-				return string(line), nil
+				return decodeLine()
 			default:
 				line = append(line, one[0])
 			}
