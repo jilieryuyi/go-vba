@@ -18,8 +18,8 @@ func (c *EvaluationContext) SetRandomRecordLength(number int, length int) error 
 	if file.mode != VBAFileRandom {
 		return fmt.Errorf("%w: Open Len file number %d is not open in Random mode", ErrBadFileMode, number)
 	}
-	if length < 1 {
-		return fmt.Errorf("Open Len: record length must be positive")
+	if length < 1 || length > math.MaxInt16 {
+		return fmt.Errorf("Open Len: Random record length must be in the range 1 to %d", math.MaxInt16)
 	}
 	file.recordLen = int64(length)
 	return nil
