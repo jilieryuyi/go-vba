@@ -2778,10 +2778,10 @@ func TestInputFileStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 
 func TestInputStatementRejectsNonInputFileModes(t *testing.T) {
 	tests := []struct { name, open string }{
-		{name: "Output", open: "Open \\"input-mode-output.txt\\" For Output As #56"},
-		{name: "Append", open: "Open \\"input-mode-append.txt\\" For Append As #56"},
-		{name: "Binary", open: "Open \\"input-mode-binary.txt\\" For Binary Access Read Write As #56"},
-		{name: "Random", open: "Open \\"input-mode-random.txt\\" For Random As #56"},
+		{name: "Output", open: "Open \"input-mode-output.txt\" For Output As #56"},
+		{name: "Append", open: "Open \"input-mode-append.txt\" For Append As #56"},
+		{name: "Binary", open: "Open \"input-mode-binary.txt\" For Binary Access Read Write As #56"},
+		{name: "Random", open: "Open \"input-mode-random.txt\" For Random As #56"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
