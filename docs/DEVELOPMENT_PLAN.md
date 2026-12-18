@@ -9383,3 +9383,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute the focused Random Get/Put tests and full Go suite on a functioning runner; current Actions runner-startup failures remain non-blocking.
 - LP-03/LP-05: closes a statement-level explicit-Put → implicit-Put pointer progression case. It does not claim complete Random file protocol coverage; record padding, all coercion/type combinations, and reference-runtime validation remain open.
+
+
+## 2026-12-18 — Exhaustive Variant file descriptor domain
+
+- [x] Add an exhaustive test over all 65,536 possible 16-bit Variant file descriptors.
+- [x] Assert every descriptor in the implementation's MS-VBAL descriptor table is recognized, and every other bit pattern is classified as an unknown descriptor (including non-zero high bytes).
+- [x] Reuse `internal/interpreter/vba_variant_file_codec_test.go`; no new test file.
+- [ ] Execute the focused Variant file codec tests and full Go suite on a functioning runner; source is committed but execution remains unverified until real runner steps/logs are available.
+- LP-03/LP-06: closes exhaustive descriptor-domain recognition coverage. It does not independently validate every recognized subtype's payload layout or claim complete Variant serialization protocol coverage.
