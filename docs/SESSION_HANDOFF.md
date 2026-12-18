@@ -8100,3 +8100,11 @@ Date: 2026-12-11
 - Covers a failing expression in an active While body, correction in the handler, bare Resume retry, exactly-once side effects, loop completion, Err.Number, and recovery/frame cleanup.
 - Test has not been executed. Latest inspected Actions run for the preceding head failed before runner assignment; do not claim a pass.
 - Next: obtain actionable Go 1.23 runner execution, then continue the MS-VBAL §5.4.4.2 cross-product for Resume with nested loop and GoSub state.
+
+
+## 2026-12-18 — Resume Next in While/Wend body
+
+- Added `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile` to the existing `internal/interpreter/on_error_test.go`.
+- The test complements the bare Resume While-body retry regression: Resume Next must skip only the failed statement, continue the remaining body and subsequent iterations, and leave no recovery/loop frames behind.
+- Not executed; latest Actions runs fail before useful test steps, so no passing result is claimed.
+- Next: obtain a functioning Go 1.23 runner, then continue the MS-VBAL error-handler/loop interaction matrix.
