@@ -1569,52 +1569,10 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 }
 
 
-// TestVBAErrorAndCVErrBuiltins covers the VBA Error and CVErr function
-// contracts alongside the other built-in function tests.
-func TestVBAErrorAndCVErrBuiltins(t *testing.T) {
+// CVErr accepts the complete unsigned 16-bit error-number range and rejects
+// values outside that range or an invalid argument count.
+func TestVBACVErrBuiltinProtocolCases(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-
-	for _, test := range []struct {
-		number int64
-		want   string
-	}{
-		{number: 0, want: ""},
-		{number: 5, want: func() string {
-			definition, ok := runtime.ErrorDefinitionFor(5)
-			if !ok {
-				t.Fatal("missing standard VBA error definition 5")
-			}
-			return definition.Description
-		}()},
-		{number: 65535, want: "Application-defined or object-defined error"},
-	} {
-		value, err := ctx.builtinError([]runtime.Variant{runtime.Long(int32(test.number))})
-		if err != nil {
-			t.Fatalf("Error(%d): %v", test.number, err)
-		}
-		got, err := value.Text()
-		if err != nil || got != test.want {
-			t.Errorf("Error(%d) = %q, %v; want %q", test.number, got, err, test.want)
-		}
-	}
-
-	empty, err := ctx.builtinError(nil)
-	if err != nil {
-		t.Fatalf("Error(): %v", err)
-	}
-	if got, textErr := empty.Text(); textErr != nil || got != "" {
-		t.Errorf("Error() without a raised error = %q, %v; want empty string", got, textErr)
-	}
-
-	for _, args := range [][]runtime.Variant{
-		{runtime.Long(-1)},
-		{runtime.Long(65536)},
-		{runtime.Long(1), runtime.Long(2)},
-	} {
-		if _, err := ctx.builtinError(args); err == nil {
-			t.Errorf("Error(%v): expected argument validation error", args)
-		}
-	}
 
 	for _, number := range []int32{0, 1, 32767, 65535} {
 		if _, err := ctx.builtinCVErr([]runtime.Variant{runtime.Long(number)}); err != nil {
