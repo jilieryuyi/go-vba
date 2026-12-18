@@ -6,6 +6,25 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+// builtinCVErr constructs a Variant/Error value for the supplied VBA error number.
+func (c *EvaluationContext) builtinCVErr(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("CVErr", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	converted, err := runtime.CLng(arguments[0])
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("CVErr: %w", err)
+	}
+	number, err := converted.Int64()
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("CVErr: %w", err)
+	}
+	if number < 0 || number > 65535 {
+		return runtime.Variant{}, fmt.Errorf("CVErr: %w", runtime.ErrOverflow)
+	}
+	return runtime.ErrorValue(int32(number)), nil
+}
+
 // builtinError implements VBA's Error function. With no argument it reports
 // the most recently raised runtime error; with an argument it looks up the
 // corresponding standard VBA error description.
