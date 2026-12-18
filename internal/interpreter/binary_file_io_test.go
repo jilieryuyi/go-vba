@@ -1330,3 +1330,28 @@ func TestAbsoluteSeekDoesNotMoveWhenOriginalPositionCannotBeRead(t *testing.T) {
 		t.Fatalf("underlying cursor = %d, %v; want unchanged position 2", position, seekErr)
 	}
 }
+
+
+func TestBinaryPutPartialWriteAtExplicitPositionPreservesPrefixAndCursor(t *testing.T) {
+	providerErr := errors.New("partial positioned binary write")
+	ctx, fs := newFileIOContext()
+	path := "partial-positioned-prefix.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x10, 0x20, 0x30, 0x40, 0x50}}
+	if err := ctx.OpenFileNumber(90, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[90]
+	file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+	position := int64(3)
+
+	err := ctx.PutFileBytes(90, &position, []byte{0xaa, 0xbb, 0xcc})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileBytes error = %v, want provider error", err)
+	}
+	if got, want := fs.files[path].data, []byte{0x10, 0x20, 0xaa, 0xbb, 0x50}; !bytes.Equal(got, want) {
+		t.Fatalf("file bytes after partial positioned Put = %v, want %v", got, want)
+	}
+	if cursor, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || cursor != 4 {
+		t.Fatalf("cursor after partial positioned Put = %d, %v; want 4", cursor, seekErr)
+	}
+}
