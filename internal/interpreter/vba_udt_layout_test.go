@@ -1085,3 +1085,58 @@ func TestVBAUDTStreamRandomRejectsInvalidDynamicArrayMembers(t *testing.T) {
 		t.Fatal("expected truncated dynamic-array descriptor to be rejected")
 	}
 }
+
+
+func TestVBAUDTStreamRandomRoundTripFixedArrayMembers(t *testing.T) {
+	longBounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	longs, err := runtime.ArrayWithBounds(longBounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	for i, value := range []int32{101, 202, 303} {
+		if err := longs.SetElement(i, runtime.Long(value)); err != nil { t.Fatal(err) }
+	}
+	stringBounds := []runtime.ArrayBound{{Lower: 2, Upper: 3}}
+	stringsArray, err := runtime.ArrayWithBounds(stringBounds, runtime.String(""))
+	if err != nil { t.Fatal(err) }
+	if err := stringsArray.SetElement(0, runtime.String("A")); err != nil { t.Fatal(err) }
+	if err := stringsArray.SetElement(1, runtime.String("BC")); err != nil { t.Fatal(err) }
+	layout, err := NewVBAUDTStreamLayout("FixedArrayRecord", []VBAUDTStreamField{
+		{Name: "Numbers", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: longBounds, ElementKind: runtime.LongKind},
+		{Name: "Names", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: stringBounds, ElementKind: runtime.StringKind, ElementSize: 3},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil { t.Fatal(err) }
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Numbers": longs, "Names": stringsArray, "Tail": runtime.Integer(9),
+	})
+	if err != nil { t.Fatal(err) }
+	withTrailing := append(append([]byte(nil), encoded...), 0xaa)
+	decoded, consumed, err := layout.DecodeRandom(withTrailing)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	gotBounds, err := decoded["Numbers"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds) != 1 || gotBounds[0] != longBounds[0] { t.Fatalf("Numbers bounds = %#v", gotBounds) }
+	for i, want := range []int64{101, 202, 303} {
+		got, err := decoded["Numbers"].Element(i)
+		if err != nil { t.Fatal(err) }
+		if value, _ := got.Int64(); value != want { t.Errorf("Numbers[%d] = %d, want %d", i, value, want) }
+	}
+	first, err := decoded["Names"].Element(0)
+	if err != nil { t.Fatal(err) }
+	if value, _ := first.Text(); value != "A  " { t.Fatalf("Names[0] = %q, want fixed-width padding", value) }
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(9)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
+}
+
+func TestVBAUDTStreamRandomRejectsInvalidFixedArrayMembers(t *testing.T) {
+	if _, err := NewVBAUDTStreamLayout("MissingBounds", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ElementKind: runtime.LongKind},
+	}); err == nil { t.Fatal("expected fixed array without bounds to be rejected") }
+	if _, err := NewVBAUDTStreamLayout("VariantElements", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}, ElementKind: runtime.EmptyKind},
+	}); err == nil { t.Fatal("expected fixed Variant array to be rejected") }
+	layout, err := NewVBAUDTStreamLayout("Record", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}, ElementKind: runtime.LongKind},
+	})
+	if err != nil { t.Fatal(err) }
+	if _, _, err := layout.DecodeRandom([]byte{1, 2, 3}); err == nil { t.Fatal("expected truncated fixed array to be rejected") }
+}
