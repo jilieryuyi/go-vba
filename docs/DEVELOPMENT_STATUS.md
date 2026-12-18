@@ -23212,3 +23212,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Covers the same 13 supported scalar descriptors as Binary mode; additionally validates Random String's 16-bit byte-length prefix and exact consumed extent.
 - No new test file. Source committed; execution remains unverified pending a functioning Go 1.23 runner.
 - Plan: LP-03/LP-06 in `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`. Test commit: `f5bf4f1a9fff5d22712e07640aa4609f2d8872d6`.
+
+## 2026-12-18 — Malformed complete Variant array element atomicity
+
+- Added `TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- Exercises both Binary and Random array element streams: the first element is valid and complete, while the second has an undefined descriptor. The regression asserts that failure does not mutate any existing destination element.
+- Test commit: `f3782549ea0189950cf809f6f52556ef4fdfa6eb`.
+- Execution status: not run; no passing test claim. CI runner failures remain non-blocking.
+- Next protocol increment: extend array atomicity to recognized-but-malformed Boolean/Decimal/Date payloads and nested Variant arrays, then audit Get statement assignment commit boundaries.
