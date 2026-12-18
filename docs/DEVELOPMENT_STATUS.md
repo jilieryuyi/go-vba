@@ -23077,3 +23077,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - This closes a targeted test-matrix gap: While/Wend had Resume Next and condition-phase coverage, but lacked a direct bare-Resume body-retry case.
 - Validation: committed but not executed locally. GitHub Actions for the preceding head failed before runner assignment (`runner_id: 0`, `steps: []`); no compile/test pass is claimed.
 - Scope: one focused MS-VBAL error-handling regression; overall language-protocol coverage remains incomplete.
+
+
+## 2026-12-18 — Resume Next inside an active While/Wend body
+
+- Added `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile` to the existing `internal/interpreter/on_error_test.go`; no test file was added.
+- Verifies that Resume Next skips only the failed expression, executes the remaining body statement, and continues subsequent While iterations.
+- Checks prefix/tail side-effect counts, loop completion, Err.Number, and recovery/loop/execution-frame cleanup.
+- Validation remains pending: no local Go runner is available; do not treat the unexecuted regression as passing.
+- This complements the bare Resume While-body retry test and the existing While precondition/Resume Next tests; it does not establish complete error-handling or language-protocol conformance.
