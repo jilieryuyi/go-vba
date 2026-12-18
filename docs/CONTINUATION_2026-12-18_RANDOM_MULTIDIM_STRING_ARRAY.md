@@ -464,3 +464,12 @@
 - [x] Retained exact concatenated wire-byte assertions and negative-bound preservation in the existing `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Local/CI execution remains unverified; Actions jobs still fail before a runner executes Go tests.
 - Test commit: `52addc6e0a665c774a2ec4c54e0e6b79db7c8c72`.
+
+## 2026-12-18 — exhaustive scalar subtype coverage for top-level Binary Variant arrays
+
+- [x] Added a consolidated Binary-mode round-trip regression for all 13 supported scalar Variant subtypes in one fixed-size top-level Variant array.
+- [x] Verifies exact concatenated per-element wire bytes; the String payload is explicitly checked through the pre-sized destination contract because Binary Variant Strings have no length prefix.
+- [x] Checks exact decoded Variant values, subtype identity, negative lower bounds, and rejection of every truncated byte prefix.
+- [x] Reused `internal/interpreter/vba_binary_codec_test.go`; no additional test file was created.
+- [ ] Local/CI execution remains unverified; latest Actions jobs fail before runner assignment, so no passing test result is claimed.
+- Test commit: `b689d43297c0ce4659fb19d990e28bb920bbcaa2`.
