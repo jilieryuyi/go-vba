@@ -1375,3 +1375,37 @@ func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
 		})
 	}
 }
+
+func TestVBAFileStringCodecPreservesEmbeddedNULWithoutTerminator(t *testing.T) {
+	value := runtime.String("A\x00B")
+	for _, mode := range []struct {
+		name   string
+		random bool
+		want   []byte
+	}{
+		{name: "Random", random: true, want: []byte{3, 0, 'A', 0, 'B'}},
+		{name: "Binary", random: false, want: []byte{'A', 0, 'B'}},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileString(value, mode.random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(encoded, mode.want) {
+				t.Fatalf("encoded bytes = % x, want % x", encoded, mode.want)
+			}
+			destination := runtime.String("   ")
+			if mode.random {
+				destination = runtime.String("")
+			}
+			decoded, err := decodeVBAFileString(destination, encoded, mode.random)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := decoded.Text()
+			if err != nil || got != "A\x00B" {
+				t.Fatalf("decoded string = %q, err = %v; want embedded NUL preserved", got, err)
+			}
+		})
+	}
+}
