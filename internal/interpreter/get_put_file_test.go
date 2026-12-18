@@ -209,6 +209,57 @@ func TestWriteFileFieldFormatting(t *testing.T) {
 	}
 }
 
+func TestInputFileReadsFieldsAcrossPhysicalRecords(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["input-fields.txt"] = &memoryVBAStream{data: []byte("\"alpha,beta\", 42,\r\n#TRUE#,,\"tail\"\r\n")}
+	executeFileSource(t, ctx, "Open \"input-fields.txt\" For Input As #1")
+	want := []struct {
+		kind runtime.Kind
+		text string
+	}{
+		{kind: runtime.StringKind, text: "alpha,beta"},
+		{kind: runtime.LongKind, text: "42"},
+		{kind: runtime.BooleanKind, text: "True"},
+		{kind: runtime.EmptyKind, text: ""},
+		{kind: runtime.StringKind, text: "tail"},
+	}
+	for i, expected := range want {
+		value, err := ctx.readInputFieldFileNumber(1)
+		if err != nil {
+			t.Fatalf("read field %d: %v", i+1, err)
+		}
+		if value.Kind() != expected.kind {
+			t.Fatalf("field %d kind = %s, want %s", i+1, value.Kind(), expected.kind)
+		}
+		if expected.kind == runtime.StringKind {
+			got, _ := value.Text()
+			if got != expected.text {
+				t.Fatalf("field %d = %q, want %q", i+1, got, expected.text)
+			}
+		}
+	}
+}
+
+func TestInputFilePreservesTrailingEmptyField(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["input-trailing-empty.txt"] = &memoryVBAStream{data: []byte("\"value\",\r\n")}
+	executeFileSource(t, ctx, "Open \"input-trailing-empty.txt\" For Input As #1")
+	first, err := ctx.readInputFieldFileNumber(1)
+	if err != nil {
+		t.Fatalf("read first field: %v", err)
+	}
+	if got, _ := first.Text(); got != "value" {
+		t.Fatalf("first field = %q, want value", got)
+	}
+	second, err := ctx.readInputFieldFileNumber(1)
+	if err != nil {
+		t.Fatalf("read trailing empty field: %v", err)
+	}
+	if second.Kind() != runtime.EmptyKind {
+		t.Fatalf("trailing field kind = %s, want Empty", second.Kind())
+	}
+}
+
 func TestInputFileDecodesErrorMarkerAndCVErrExpression(t *testing.T) {
 	fields, err := decodeWriteRecord("#ERROR 13#")
 	if err != nil {
