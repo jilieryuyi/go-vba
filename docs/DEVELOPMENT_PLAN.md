@@ -8993,3 +8993,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Added coverage for multidimensional Long arrays, String arrays, Variant arrays, malformed descriptors, and wrong member values in the existing UDT layout test file.
 - [ ] Still outstanding: fixed arrays in stream layout, nested UDT array elements, arrays of fixed-length strings, Binary-mode UDT stream, extended-length String forms, and full protocol conformance.
 - [ ] CI jobs still require an available runner before test execution can be confirmed.
+
+
+## 2026-12-18 — fixed arrays in UDT stream layout
+
+- [x] Added explicit fixed-array metadata to the independent declaration-order UDT stream field.
+- [x] Fixed arrays encode/decode without a runtime descriptor; bounds are part of the declared layout, and values must match them.
+- [x] Supports fixed-width scalar elements and fixed-width ASCII String elements; uses the established fixed-array codec for row-major ordering and element validation.
+- [x] Added round-trip tests for non-zero/negative bounds, Long elements, fixed-width String padding, following fields, exact consumed bytes, and malformed/truncated layouts.
+- [x] Snapshot array-bound metadata when constructing the stream layout.
+- [ ] Still outstanding: nested UDT array elements, dynamic UDT arrays, Binary-mode stream codec, extended-length String representations, and broader protocol conformance.
+- [ ] CI runner is still unavailable; formatting, compilation, and tests need execution on a runner.
