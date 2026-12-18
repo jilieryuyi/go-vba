@@ -2012,7 +2012,7 @@ func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
 }
 
 func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
-	newContextWithData := func(path string, data []byte) (*EvaluationContext, *memoryVBAFileSystem) {
+	newContextWithData := func(path string, data []byte) (*EvaluationContext, *memoryIOFileSystem) {
 		ctx, fs := newFileIOContext()
 		fs.files[path] = &memoryVBAStream{data: append([]byte(nil), data...)}
 		return ctx, fs
