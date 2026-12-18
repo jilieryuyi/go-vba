@@ -8025,3 +8025,12 @@ Date: 2026-12-11
 - Validation is pending: the latest known predecessor Actions run #23922 failed both Go 1.23 jobs before runner steps were exposed (`steps: null`, no logs). No local Go execution was available. Query Actions for the current main head and only report test results if actual steps/logs show execution.
 - Next: run the focused interpreter tests and full `go test ./...`, `go vet ./...`, race, and Windows native Automation checks on functioning runners. If aggregate ByRef Variant cases expose distinct behavior, fix the shared argument-storage classification rather than adding special cases; preserve the current single-file test grouping.
 - Protocol coverage remains incomplete. This narrow test slice does not establish 100% MS-VBAL coverage; continue from P0 validation recovery and P4 semantic slices in `docs/DEVELOPMENT_PLAN.md`.
+
+
+## 2026-12-18 — Plain Resume retry regression
+
+- Test commit: `60516803082c1203575cbc2657c185aae549e63c`; status commit: `057ce2f9d084c567b98cff2e38762593f8ff9a48`.
+- `internal/interpreter/on_error_test.go` now includes `TestOnErrorResumeRetriesFaultingStatement`: a division-by-zero handler repairs the divisor and uses plain `Resume`, which must retry the original assignment rather than skip it.
+- Keep error-handling tests grouped in `on_error_test.go`.
+- Not executed. Check Actions for the latest main head and obtain actual step logs. Do not infer success from a completed run without test steps/logs.
+- Next: extend plain Resume coverage to nested blocks and procedure boundaries, then verify interaction with GoSub frames, For/For Each and With receiver stacks. Compare edge behavior with MS-VBAL before changing implementation.
