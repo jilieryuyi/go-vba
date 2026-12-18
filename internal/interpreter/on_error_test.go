@@ -5610,3 +5610,53 @@ func TestProcedureLabelsRejectZeroPaddedNumericAliasesBeforeExecution(t *testing
 		})
 	}
 }
+
+
+// Plain Resume retries the exact statement that raised the error. The handler
+// repairs the divisor before retrying, so the assignment succeeds once.
+func TestOnErrorResumeRetriesFaultingStatement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"result": runtime.Long(0),
+		"handlerRuns": runtime.Long(0),
+		"handlerError": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"result = 10 / divisor\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"handlerError = Err.Number\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the failed assignment after handler repair: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"result": 5, "handlerRuns": 1, "handlerError": 11, "divisor": 2,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.retryContinuation) != 0 ||
+		len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume left recovery state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
