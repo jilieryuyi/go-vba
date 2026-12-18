@@ -1093,3 +1093,27 @@ Lock #56, 8 To 12`)
 		t.Fatalf("Close left locks behind: %#v", stream.locks)
 	}
 }
+
+
+func TestInputFieldPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{name: "unquoted field", data: "first\\rsecond\\n"},
+		{name: "quoted field", data: "\\"first\\"\\rsecond\\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, base := newFileIOContext()
+			base.files["cr-input.txt"] = &memoryVBAStream{data: []byte(tt.data)}
+			ctx.SetFileSystem(&failingRewindFileSystem{memoryIOFileSystem: base})
+			if err := ctx.OpenFileNumber(37, "cr-input.txt", VBAFileInput, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ctx.readInputFieldFileNumber(37, runtime.StringKind); !errors.Is(err, errInjectedSeekFailure) {
+				t.Fatalf("readInputFieldFileNumber error = %v, want injected rewind failure", err)
+			}
+		})
+	}
+}
