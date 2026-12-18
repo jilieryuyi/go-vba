@@ -141,3 +141,11 @@
 - Covers a faulting `Loop Until` postcondition within a `For Each`; `Resume Next` skips the failed postcondition/loop and continues with the next collection element.
 - Asserts the completed body is not repeated, both elements are visited, the enumerator factory runs once, and recovery/execution-frame state is cleared.
 - Completes the explicit Do Until precondition/postcondition × Resume/Resume Next cases inside a single For Each. No runtime change or new test file.
+
+## Resume Label exits an active For Each
+
+- Added `TestOnErrorResumeLabelExitsForEachAndDiscardsEnumeratorContinuation` to `internal/interpreter/on_error_test.go`.
+- Exercises a runtime failure in the first `For Each` element followed by `Resume Done`, where the target is outside the collection loop.
+- Asserts execution does not advance to later elements, the target statement executes once, and loop/retry/GoSub continuation plus execution-frame state is cleared.
+- The fixture uses an assignment statement for the failing division, matching executable VBA statement syntax. No new test file or runtime change.
+- CI remains subject to the previously observed job-level failures; no successful execution is claimed.
