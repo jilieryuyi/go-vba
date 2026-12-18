@@ -5099,6 +5099,21 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		// Input # performs Let coercion into the declared type of each
 		// destination. Variant destinations retain the serialized subtype.
 		if cell.hasDeclaredKind {
+			switch cell.declaredKind {
+			case runtime.BooleanKind:
+				switch value.Kind() {
+				case runtime.ByteKind, runtime.IntegerKind, runtime.LongKind, runtime.LongLongKind, runtime.LongPtrKind, runtime.SingleKind, runtime.DoubleKind, runtime.CurrencyKind, runtime.DecimalKind:
+					return fmt.Errorf("Input #: numeric data cannot be read into Boolean variable %q: %w", cell.name, runtime.ErrOverflow)
+				case runtime.StringKind:
+					// MS-VBAL assigns False unless the input token is exactly
+					// #TRUE#; arbitrary non-numeric text is not CBool-coerced.
+					value = runtime.Boolean(false)
+				}
+			case runtime.DateKind:
+				if value.Kind() != runtime.DateKind && value.Kind() != runtime.NullKind && value.Kind() != runtime.ErrorKind {
+					return fmt.Errorf("Input #: Date variable %q requires a #delimited date field: %w", cell.name, runtime.ErrOverflow)
+				}
+			}
 			value, err = runtime.Convert(value, cell.declaredKind)
 			if err != nil {
 				return fmt.Errorf("Input #: cannot coerce field into %s variable %q: %w", cell.declaredKind, cell.name, err)
