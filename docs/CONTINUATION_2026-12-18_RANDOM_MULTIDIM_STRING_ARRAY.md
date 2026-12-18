@@ -22,3 +22,13 @@
 - [ ] Verify the normative UDT / dynamic-array legality and field grammar before adding a UDT integration path. Do not infer UDT-contained dynamic-array support from runtime data structures.
 - [ ] CI still needs a functioning runner; previous Actions failures had no runner assignment and no executed steps. No tests are reported as passing.
 - Evidence: `4e795dc6c6cf398a243d7f78e7aa783c66199e70`, `b973d52969a0c3dd88005252edec21a399fcb7a0`.
+
+
+## 2026-12-18 — Variant edge cases and confirmed UDT dynamic-array rule
+
+- [x] Added tests for Empty/Null Variant elements in Random dynamic arrays and malformed nested VarType descriptors.
+- [x] Normative MS-VBAL Put/Get text confirms dynamic array members are valid UDT payload members: UDT members are processed in declaration order without inter-member padding, and dynamic array members are prefixed by a 2 + 8 × rank descriptor.
+- [ ] Next implementation: a declaration-order streaming UDT codec alongside the current fixed-offset codec. Preserve the current fixed layout contract; do not force variable-width members into static offsets.
+- [ ] Add integrated UDT streaming tests and run Go/Windows Office validation when a runner is available.
+- References: MS-VBAL Put Statement https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca ; VBA Get/Put reference https://documentation.help/MS-VBA-Constants/vastmget.htm and https://documentation.help/MS-VBA-Constants/vastmput.htm.
+- Test commit: `c3628f279163fd55fc28a98706ab670c92d2a2c4`.
