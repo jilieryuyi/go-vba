@@ -1996,3 +1996,25 @@ func TestVBAWindows1252FileTextCodecRejectsMalformedAndUnmappableInput(t *testin
 		t.Errorf("Encode(invalid UTF-8) = %x, want a UTF-8 validation error", encoded)
 	}
 }
+
+func TestVBAWindows1251FileTextCodecRejectsMalformedAndUnmappableInput(t *testing.T) {
+	codec := VBAWindows1251FileTextCodec{}
+	decoded, err := codec.Decode([]byte{'A', 0x98})
+	if err == nil {
+		t.Fatal("Windows-1251 accepted undefined byte 0x98 after valid input")
+	}
+	if decoded != "" {
+		t.Fatalf("Decode returned partial text %q after an undefined byte", decoded)
+	}
+	if !strings.Contains(err.Error(), "offset 1") {
+		t.Fatalf("Decode error = %v, want byte offset 1", err)
+	}
+	for _, value := range []string{"😀", "漢", "Ā"} {
+		if encoded, err := codec.Encode(value); err == nil {
+			t.Errorf("Encode(%q) = %x, want an unmappable-character error", value, encoded)
+		}
+	}
+	if encoded, err := codec.Encode(string([]byte{0xff})); err == nil {
+		t.Errorf("Encode(invalid UTF-8) = %x, want a UTF-8 validation error", encoded)
+	}
+}
