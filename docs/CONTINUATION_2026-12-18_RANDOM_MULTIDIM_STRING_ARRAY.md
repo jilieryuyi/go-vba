@@ -255,3 +255,11 @@
 - [x] Corrected the expanded subtype matrix's declared bounds to contain all 13 elements (lower bound -3, upper bound 9); added an explicit test assertion so future subtype additions cannot silently exceed the test array bounds.
 - [x] The same integration case now checks Binary-mode UDT encoding produces the same sequential member bytes as Random mode, matching the current UDT stream contract.
 - [ ] CI execution is pending; the change has not yet been runtime-verified.
+
+
+## 2026-12-18 — full-width Decimal coefficient wire coverage
+
+- [x] Extended the existing Decimal wire-layout test matrix to cover the maximum unsigned 96-bit coefficient in both positive and negative forms.
+- [x] Asserted the high 32-bit and low 64-bit coefficient words independently, along with the sign flag and exact decode round trip.
+- [x] Kept the cases in `internal/interpreter/vba_binary_codec_test.go`; no new test file was added.
+- [ ] Runtime verification remains pending. The preceding GitHub Actions run completed with failure before usable job logs/step details were available; do not treat this as a test assertion failure or a passing run.
