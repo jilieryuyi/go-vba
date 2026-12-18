@@ -4841,9 +4841,9 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 					} else {
 						data, err = encodeVBAFileDynamicUDTArray(layout, value)
 					}
-				} else if dynamicElementKind == runtime.EmptyKind {
-					err = fmt.Errorf("Put: dynamic arrays with Variant elements are not yet supported")
 				} else {
+					// The dynamic-array codec emits a per-element Variant
+					// descriptor when the declared element type is Variant.
 					data, err = encodeVBAFileDynamicArray(value, dynamicElementKind)
 				}
 			} else {
