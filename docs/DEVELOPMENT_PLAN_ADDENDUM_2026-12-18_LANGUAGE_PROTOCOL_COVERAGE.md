@@ -350,3 +350,13 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `ee6d2d83711bcc39b79b3a43180b80689dce0dbe`.
 - Push workflow #24508 (run ID `50272572725`) completed with both Go 1.23 Linux and Windows native Automation jobs failed; both returned `steps: null` and no log URLs. This is consistent with the previously observed runner/job startup failure and supplies no test result. The regression remains execution-unverified; CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Random Put partial-write position
+
+- [x] Add a Random-mode Put regression whose provider physically accepts a prefix and then returns an error.
+- [x] Assert only the accepted prefix changes in the backing file.
+- [x] Assert a failed partial Put leaves the stream at the actual post-write position and does not perform the success-only seek to the next record boundary.
+- [x] Keep the scenario and stream fixture in the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [ ] Execute focused Put/Get tests and the full Go suite on a functioning runner; execution remains unverified until CI provides real steps/logs.
+- LP-03/LP-05/LP-06: distinguishes provider-accepted partial writes from successful record completion; no rollback guarantee is asserted.
