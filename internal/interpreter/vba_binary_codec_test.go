@@ -419,8 +419,21 @@ func TestVBAFileDecimalDecoderRejectsInvalidMetadata(t *testing.T) {
 			}
 		})
 	}
-	if _, err := decodeVBAFileDecimal(valid[:15]); err == nil {
-		t.Fatal("expected truncated Decimal payload to be rejected")
+	for length := 0; length < 16; length++ {
+		t.Run(fmt.Sprintf("truncated payload length %d", length), func(t *testing.T) {
+			if _, err := decodeVBAFileDecimal(valid[:length]); err == nil {
+				t.Fatalf("expected %d-byte Decimal payload to be rejected", length)
+			}
+		})
+	}
+	for _, offset := range []int{0, 1} {
+		t.Run(fmt.Sprintf("reserved byte %d", offset), func(t *testing.T) {
+			data := append([]byte(nil), valid...)
+			data[offset] = 0x80
+			if _, err := decodeVBAFileDecimal(data); err == nil {
+				t.Fatalf("expected non-zero reserved byte %d to be rejected", offset)
+			}
+		})
 	}
 }
 
