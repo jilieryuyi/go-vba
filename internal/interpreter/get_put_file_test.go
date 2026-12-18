@@ -4399,3 +4399,49 @@ func TestRandomGetPutDynamicUDTArrayWithNestedUDTFieldsFromSource(t *testing.T) 
 		}
 	}
 }
+
+
+func TestRandomGetPutOmittedRecordUsesAndAdvancesCurrentRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["implicit-records.dat"] = &memoryVBAStream{}
+	if err := ctx.Variables.Declare("value", runtime.Long(101), false); err != nil {
+		t.Fatal(err)
+	}
+
+	executeFileSource(t, ctx, "Open \"implicit-records.dat\" For Random As #132 Len = 4\nPut #132, 1, value\nvalue = 202\nPut #132,, value\nvalue = 303\nPut #132,, value")
+	if got := fs.files["implicit-records.dat"].data; !bytes.Equal(got, []byte{
+		101, 0, 0, 0,
+		202, 0, 0, 0,
+		47, 1, 0, 0,
+	}) {
+		t.Fatalf("Random records = %v, want three consecutive Long records", got)
+	}
+
+	executeFileSource(t, ctx, "value = 0\nSeek #132, 1\nGet #132,, value")
+	got, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 101 {
+		t.Fatalf("first implicit Get value = %v, want 101", number)
+	}
+	executeFileSource(t, ctx, "Get #132,, value")
+	got, err = ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 202 {
+		t.Fatalf("second implicit Get value = %v, want 202", number)
+	}
+	executeFileSource(t, ctx, "Get #132,, value")
+	got, err = ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 303 {
+		t.Fatalf("third implicit Get value = %v, want 303", number)
+	}
+	if position, err := ctx.openFiles[132].stream.Seek(0, io.SeekCurrent); err != nil || position != 12 {
+		t.Fatalf("stream position after implicit Gets = %d, %v; want 12", position, err)
+	}
+}
