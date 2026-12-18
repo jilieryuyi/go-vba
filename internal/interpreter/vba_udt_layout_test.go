@@ -1367,6 +1367,27 @@ func TestVBAUDTStreamDynamicNestedArrayAcceptsMaximumRank(t *testing.T) {
 		data[2+8*dimension] = 1 // element count = 1
 	}
 	data[len(data)-4] = 0x2a
+
+	arrayBounds := make([]runtime.ArrayBound, 60)
+	for i := range arrayBounds {
+		arrayBounds[i] = runtime.ArrayBound{Lower: 0, Upper: 0}
+	}
+	childValue := newVBAUDTLayoutValue(
+		VBAUDTLayout{Name: child.Name, TypeIdentity: child.TypeIdentity},
+		map[string]runtime.Variant{"Value": runtime.Long(42)},
+	)
+	arrayValue, err := runtime.ArrayWithBounds(arrayBounds, childValue)
+	if err != nil {
+		t.Fatalf("ArrayWithBounds(maximum rank): %v", err)
+	}
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Children": arrayValue})
+	if err != nil {
+		t.Fatalf("EncodeRandom(maximum-rank array): %v", err)
+	}
+	if !bytes.Equal(encoded, data) {
+		t.Fatalf("encoded maximum-rank array = %x, want %x", encoded, data)
+	}
+
 	decoded, consumed, err := layout.DecodeRandom(data)
 	if err != nil {
 		t.Fatalf("DecodeRandom(maximum-rank descriptor): %v", err)
