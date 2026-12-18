@@ -101,8 +101,10 @@ func randomRecordOffset(record, recordLength int64) (int64, error) {
 		return 0, fmt.Errorf("record length must be positive")
 	}
 	index := record - 1
-	if index > math.MaxInt64/recordLength {
-		return 0, fmt.Errorf("record %d offset overflows int64", record)
+	// A valid record must fit in the signed file-position range, not merely
+	// have a representable starting offset.
+	if index > (math.MaxInt64-recordLength)/recordLength {
+		return 0, fmt.Errorf("record %d range overflows int64", record)
 	}
 	return index * recordLength, nil
 }
@@ -132,8 +134,9 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	return data, nil
 }
 
-// PutFileRecord writes exactly one fixed-length Random-mode record. The caller
-// supplies an already serialized record buffer; no Go memory layout is used.
+// PutFileRecord writes the serialized data for one Random-mode record. Short
+// payloads preserve the existing remainder of the record, as VBA's file buffer
+// does, and successful writes leave the stream at the next record boundary.
 func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte) error {
 	file := c.openFile(number, "Put")
 	if file == nil {
@@ -149,7 +152,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if err != nil {
 		return fmt.Errorf("Put: %w", err)
 	}
-	if int64(len(data)) != file.recordLen {
+	if int64(len(data)) > file.recordLen {
 		return fmt.Errorf("Put: record has %d bytes; configured length is %d", len(data), file.recordLen)
 	}
 	if _, err := file.stream.Seek(offset, io.SeekStart); err != nil {
@@ -161,6 +164,11 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	}
 	if n != len(data) {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
+	}
+	// A variable-length value may occupy less than Len; the next implicit
+	// Random-mode operation still starts at the next fixed record boundary.
+	if _, err := file.stream.Seek(offset+file.recordLen, io.SeekStart); err != nil {
+		return fmt.Errorf("Put: advance past record %d: %w", record, err)
 	}
 	return nil
 }
