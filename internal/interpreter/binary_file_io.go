@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -133,10 +134,12 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		return data, nil
 	}
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
+		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 		// Preserve bytes actually consumed. The caller must still treat the
 		// error as authoritative and must not commit a partial VBA value.
 		return data[:n], fmt.Errorf("Get: read %d of %d bytes: %w", n, count, err)
 	}
+	file.lastGetIncomplete = false
 	return data, nil
 }
 
@@ -219,10 +222,12 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	}
 	data := make([]byte, int(file.recordLen))
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
+		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 		// Match Binary Get's partial-read contract while retaining the
 		// record-specific error context. No complete record is returned.
 		return data[:n], fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
 	}
+	file.lastGetIncomplete = false
 	return data, nil
 }
 
