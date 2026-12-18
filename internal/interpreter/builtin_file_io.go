@@ -642,6 +642,10 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		if _, err := file.stream.Seek(*position-1, io.SeekStart); err != nil {
 			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
 		}
+		// A successful explicit reposition starts a new Input # read
+		// sequence; deferred state belongs to the previous stream position.
+		file.inputPendingEmpty = false
+		file.inputPendingReadErr = nil
 	}
 	current, err := file.stream.Seek(0, io.SeekCurrent)
 	if err != nil {
