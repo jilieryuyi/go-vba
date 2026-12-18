@@ -1,3 +1,11 @@
+
+## 2026-12-18 — Exhaustive Windows-1252 byte-table regression
+
+- Extended the existing `internal/interpreter/vba_binary_codec_test.go` module test file with a complete 256-byte Windows-1252 round-trip matrix.
+- The regression verifies every defined byte round-trips exactly and rejects all five undefined C1 bytes: `81`, `8D`, `8F`, `90`, and `9D`.
+- No new test file was created. This is test coverage for the existing explicit adapter; it does not claim host ACP discovery or broader protocol completion.
+- Validation: not executed in this session. CI runner failures with empty step metadata are not interpreted as source/test failures or passes.
+- Test commit: 6a86bf7e7a0af1f141f313ae4b4a2af1766883a1.
 ## 2026-12-18 — Explicit Windows-1251 host ANSI codec
 
 - Added opt-in `VBAWindows1251FileTextCodec` beside ASCII and Windows-1252 adapters. The implementation does not infer a code page from the OS or locale.
