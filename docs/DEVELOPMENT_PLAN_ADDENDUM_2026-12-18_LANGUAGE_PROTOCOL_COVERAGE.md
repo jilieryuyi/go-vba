@@ -181,3 +181,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - Windows-1250 implementation commit: `eed41f3d181733ec0785c083e0796f4d7c284d03`.
 - Windows-1250 byte-table regression commit: `eaa419c9a7ed14cd6b9f995b75a2d9218415f343`; corrected Czech byte vector: `cdc057bf21b378676e3e62928fc288f07d55146d`.
 - Plan/status update commits: `c40cb828e3f0c3117a09141781cd000bd332386d`, `e83b5b0ea158a143399f0e406aea13e4737a330d`.
+
+## 2026-12-18 implementation increment — Windows-1250 Put/Get integration coverage
+
+- [x] Add end-to-end Binary scalar String Put/Get coverage using explicit Windows-1250, checking exact encoded bytes and decoded Unicode value.
+- [x] Add end-to-end Random Variant String Put/Get coverage using Windows-1250, checking the Variant String descriptor's byte length and exact payload bytes.
+- [x] Extend the existing `internal/interpreter/get_put_file_test.go` module test file; no additional test file created.
+- [ ] Execute focused Get/Put tests and full Go suite; this increment is implementation/test-authored but execution-unverified until a runner exposes real steps and logs.
+- LP-02 progress: Windows-1250 now has standalone exhaustive byte-table tests plus integration assertions through scalar and Variant Binary/Random serialization. Windows-1251/1252 remain covered by their existing paths; CP932 and other multibyte host encodings remain explicitly out of scope until a decoder-aware field parser and reference-runtime cases are specified.
