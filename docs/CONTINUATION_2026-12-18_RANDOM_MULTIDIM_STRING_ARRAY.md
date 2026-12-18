@@ -146,3 +146,12 @@
 - [x] Added equivalent Double subnormal and maximum-finite checks.
 - [x] These cases assert exact IEEE-754 bit properties after round-trip, in addition to the existing NaN and infinity classifications.
 - [x] Kept the cases in the existing `vba_binary_codec_test.go`.
+
+
+## 2026-12-18 — Boolean file representation strictness
+
+- [x] Added table-driven decoding coverage for the two canonical Boolean encodings: `0000` (False) and `FFFF` (True).
+- [x] Added rejection coverage for representative noncanonical 16-bit patterns, including low-bit, midpoint, and sign-boundary values.
+- [x] Asserted the decoder consumes exactly the two-byte Boolean value when trailing bytes belong to the following field.
+- [x] Kept the cases in the existing `vba_binary_codec_test.go`; no test file added.
+- Reference: [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca) specifies `FFFF` for True and `0000` for False.
