@@ -557,7 +557,24 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if count > int64(int(^uint(0)>>1)) {
 		return runtime.ErrOverflow
 	}
-	return c.WriteLineFileNumber(number, strings.Repeat(" ", int(count)), false)
+	// MS-VBAL §5.4.5.8 applies Spc's modulo rule before considering
+	// whether the requested spaces cross the current line boundary. This is
+	// intentionally different from writing count literal space characters.
+	spaces := count
+	if file.lineWidth > 0 {
+		width := int64(file.lineWidth)
+		if spaces > width {
+			spaces %= width
+		}
+		remaining := width - int64(file.lineColumn)
+		if spaces > remaining {
+			if err := c.WriteLineFileNumber(number, "", true); err != nil {
+				return err
+			}
+			spaces -= remaining
+		}
+	}
+	return c.WriteLineFileNumber(number, strings.Repeat(" ", int(spaces)), false)
 }
 
 // PositionPrintFileNumber implements Tab(n). Columns are one-based; a target
@@ -586,7 +603,7 @@ func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) er
 		return runtime.ErrOverflow
 	}
 	target := int(column - 1)
-	if target < file.lineColumn {
+	if target <= file.lineColumn {
 		if err := c.WriteLineFileNumber(number, "", true); err != nil {
 			return err
 		}
