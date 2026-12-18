@@ -2622,6 +2622,66 @@ func TestVBAFileFixedStringDecoderRejectsMalformedHostCodepageData(t *testing.T)
 }
 
 
+func TestVBAFileFixedArrayDecoderRejectsEveryTruncatedPrefixAtomically(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	destination, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []int64{11, 22, 33} {
+		if err := destination.SetArrayAt([]int64{int64(i - 1)}, runtime.Long(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileArray(destination)
+	if err != nil {
+		t.Fatalf("encode fixed Long array: %v", err)
+	}
+	if len(encoded) != 12 {
+		t.Fatalf("encoded size = %d, want 12", len(encoded))
+	}
+	for cut := 0; cut < len(encoded); cut++ {
+		decoded, err := decodeVBAFileArray(destination, encoded[:cut])
+		if err == nil {
+			t.Errorf("fixed Long array prefix %d/%d accepted as %v", cut, len(encoded), decoded)
+			continue
+		}
+		original, elementsErr := destination.Elements()
+		if elementsErr != nil {
+			t.Fatal(elementsErr)
+		}
+		for i, want := range []int64{11, 22, 33} {
+			got, _ := original[i].Int64()
+			if got != want {
+				t.Fatalf("destination mutated after failed decode at prefix %d: element %d = %d, want %d", cut, i, got, want)
+			}
+		}
+	}
+	withSibling := append(append([]byte(nil), encoded...), 0xca, 0xfe)
+	decoded, err := decodeVBAFileArray(destination, withSibling)
+	if err != nil {
+		t.Fatalf("decode complete fixed Long array with sibling: %v", err)
+	}
+	if !bytes.Equal(withSibling[len(encoded):], []byte{0xca, 0xfe}) {
+		t.Fatalf("sibling bytes = %x, want cafe", withSibling[len(encoded):])
+	}
+	gotBounds, err := decoded.ArrayBounds()
+	if err != nil || len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("decoded bounds = %+v, err = %v; want %+v", gotBounds, err, bounds)
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int64{11, 22, 33} {
+		value, _ := got[i].Int64()
+		if value != want {
+			t.Errorf("decoded element %d = %d, want %d", i, value, want)
+		}
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
