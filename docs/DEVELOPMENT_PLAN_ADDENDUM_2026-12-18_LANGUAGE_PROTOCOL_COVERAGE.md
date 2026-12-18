@@ -1058,3 +1058,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Runtime test execution remains unverified; CI runner failures do not block further protocol work.
 - Normative basis: Microsoft VBA Put/Get documentation states that Binary mode inherits Random rules for strings that are elements of UDTs; the no-length-prefix exception applies only to variable-length strings that are not UDT elements. The UDT string array's element-level 16-bit length prefixes therefore remain in Binary mode. See https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement.
 - Test commit: `dfca161bab641ed5ddf5c5ee8ef5919d16bc30ae`.
+
+
+## 2026-12-18 implementation increment — Binary Variant String length descriptor correction
+
+- [x] Correct Variant String serialization so the two-byte string-length descriptor is retained in both Random and Binary modes, after the two-byte VarType descriptor.
+- [x] Correct Variant String decoding to consume the length-prefixed payload in both modes; keep the no-length Binary exception scoped to standalone variable-length String variables.
+- [x] Add codec-level Binary/Random wire-format, round-trip, exact-consumption, and trailing-sentinel coverage.
+- [x] Update public source-level Binary Put/Get expectations, including a pre-sized destination and Windows-1252 payload; preserve the distinct top-level String Binary test that has no length prefix.
+- [x] Remove a duplicate Go test function declaration in the same public file while retaining both destination initialization scenarios under distinct test names.
+- [ ] Runtime validation remains unverified. GitHub Actions jobs have been failing before runner allocation; CI failure does not block continued implementation.
+- Normative basis: Microsoft VBA Put/Get documentation separately specifies the Variant VarType descriptor and the two-byte String length for a Variant of VarType 8. The Binary exception removes the length descriptor for a variable-length String variable that is not a UDT element; it does not remove the Variant String payload's own length field. References: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement.
+- Implementation commits: `d06f0f4b865efdc6e1d283a36a7ed065999ca2c7`, `41f636c741e45052ec46098177aad02af65681c4`, `878966b9769eb780a411ef47bcb5c759954a46f9`, `623ff6d94b3d4b7f7fe03f4814bde7e918d7f844`, `a31cfad24e98f4afe8e4243646c20f4aee3df87f`.
