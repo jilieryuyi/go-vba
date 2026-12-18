@@ -1886,3 +1886,43 @@ func TestWriteInputDateFieldRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+
+
+func TestInputFileFloatingPointLexemes(t *testing.T) {
+	tests := []struct {
+		input string
+		want  float64
+	}{
+		{input: "1e+3", want: 1000},
+		{input: "-1.25E-2", want: -0.0125},
+		{input: "+2E+4", want: 20000},
+		{input: ".5", want: 0.5},
+		{input: "5.", want: 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			fields, err := decodeWriteRecord(tt.input)
+			if err != nil {
+				t.Fatalf("decode %q: %v", tt.input, err)
+			}
+			if len(fields) != 1 || fields[0].Kind() != runtime.DoubleKind {
+				t.Fatalf("decoded %q = %#v, want one Double", tt.input, fields)
+			}
+			got, err := fields[0].Float64()
+			if err != nil || got != tt.want {
+				t.Fatalf("decoded %q = %v, %v; want %v", tt.input, got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestInputFileRejectsMalformedFloatingPointLexemes(t *testing.T) {
+	for _, input := range []string{"1e", "1e+", "1.2.3", "--1", "+-2"} {
+		t.Run(input, func(t *testing.T) {
+			if _, err := decodeWriteRecord(input); err == nil {
+				t.Fatalf("malformed numeric field %q should fail", input)
+			}
+		})
+	}
+}
