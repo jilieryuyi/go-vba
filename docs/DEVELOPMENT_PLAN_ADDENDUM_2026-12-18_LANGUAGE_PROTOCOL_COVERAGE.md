@@ -312,3 +312,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep the regression in `internal/interpreter/builtin_file_io_test.go`; no new test file.
 - [ ] Execute focused Line Input tests and the full Go suite on a functioning runner; execution remains unverified.
 - LP-05/LP-06: covers the remaining explicit seek failure immediately before CRLF look-ahead. Rewind failure, negative position, invalid read counts, and persistent no-progress have adjacent coverage. Full file-input protocol conformance remains in progress.
+
+## Validation log — Line Input CR position-query failure
+
+- Test commit: `b18ef377dadf4cbed90d2ccf94100d0a1ba6360d`.
+- Push workflow #24501 (run ID `50272206071`) was still in progress when checked: Go 1.23 test job queued; Windows native Automation job completed as failure with no steps/logs. No test pass or source failure is inferred. CI remains non-blocking.
