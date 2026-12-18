@@ -99,6 +99,7 @@ type vbaOpenFile struct {
 	recordLen int64
 	lineWidth int
 	lineColumn int
+	inputPendingEmpty bool
 	stream    VBAFileStream
 	locked    map[vbaFileRange]struct{}
 }
