@@ -4995,8 +4995,15 @@ func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) er
 }
 
 func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) error {
-	if statement == nil || statement.FileNumber == nil || len(statement.Values) == 0 {
+	if statement == nil || statement.FileNumber == nil {
 		return ErrUnsupportedStatement
+	}
+	if len(statement.Values) == 0 {
+		number, err := c.evaluateFileNumber(statement.FileNumber)
+		if err != nil {
+			return err
+		}
+		return c.WriteLineFileNumber(number, "", true)
 	}
 	number, err := c.evaluateFileNumber(statement.FileNumber)
 	if err != nil {
@@ -5033,9 +5040,29 @@ func encodeWriteField(value runtime.Variant) (string, error) {
 		s, _ := value.Text()
 		return "\"" + strings.ReplaceAll(s, "\"", "\"\"") + "\"", nil
 	case runtime.DateKind:
-		d, _ := value.Time()
-		return "#" + d.Format("2006-01-02 15:04:05") + "#", nil
-	case runtime.ObjectKind, runtime.ArrayKind, runtime.NothingKind, runtime.MissingKind, runtime.ErrorKind:
+		d, err := value.Time()
+		if err != nil {
+			return "", err
+		}
+		date := d.Format("2006-01-02")
+		clock := d.Format("15:04:05")
+		if date == "1899-12-30" {
+			if clock == "00:00:00" {
+				return "#" + date + "#", nil
+			}
+			return "#" + clock + "#", nil
+		}
+		if clock == "00:00:00" {
+			return "#" + date + "#", nil
+		}
+		return "#" + date + " " + clock + "#", nil
+	case runtime.ErrorKind:
+		code, err := value.ErrorCode()
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("#ERROR %d#", code), nil
+	case runtime.ObjectKind, runtime.ArrayKind, runtime.NothingKind, runtime.MissingKind:
 		return "", fmt.Errorf("Write #: unsupported Variant subtype %s", value.Kind())
 	default:
 		converted, err := runtime.CStr(value)
