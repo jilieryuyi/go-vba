@@ -679,3 +679,47 @@ func TestVBAFileDecimalRejectsEveryNonzeroReservedFieldByte(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAFileDecimalEncoderAcceptsMaximum96BitCoefficient(t *testing.T) {
+	maximum := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 96), big.NewInt(1))
+	value, err := runtime.Decimal(new(big.Rat).SetInt(maximum))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := encodeVBAFileDecimal(value)
+	if err != nil {
+		t.Fatalf("encode maximum 96-bit Decimal coefficient: %v", err)
+	}
+	if len(encoded) != 16 || encoded[2] != 0 || encoded[3] != 0 {
+		t.Fatalf("encoded Decimal header = %x, want 16 bytes, scale 0, positive sign", encoded)
+	}
+	decoded, err := decodeVBAFileDecimal(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decoded.DecimalValue()
+	if err != nil || got.Cmp(new(big.Rat).SetInt(maximum)) != 0 {
+		t.Fatalf("decoded maximum coefficient = %v, err %v", got, err)
+	}
+}
+
+func TestVBAFileDecimalEncoderRejectsCoefficientBeyond96BitsAndScaleBeyond28(t *testing.T) {
+	tooLarge := new(big.Int).Lsh(big.NewInt(1), 96)
+	largeValue, err := runtime.Decimal(new(big.Rat).SetInt(tooLarge))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := encodeVBAFileDecimal(largeValue); err == nil {
+		t.Fatal("96-bit coefficient overflow was accepted")
+	}
+
+	tooPrecise := new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Exp(big.NewInt(10), big.NewInt(29), nil))
+	preciseValue, err := runtime.Decimal(tooPrecise)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := encodeVBAFileDecimal(preciseValue); err == nil {
+		t.Fatal("Decimal requiring scale 29 was accepted")
+	}
+}
