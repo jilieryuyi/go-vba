@@ -1287,6 +1287,43 @@ func TestOnErrorGoToMinusOneClearsErrAndRetainsConfiguredHandler(t *testing.T) {
 	}
 }
 
+func TestOnErrorGoToMinusOneClearsLastDllErrorWithoutDisablingHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.errState = &errState{
+		number: 4605,
+		description: "native call failed",
+		source: "Native.Api",
+		helpFile: "native-help.chm",
+		helpContext: 88,
+		lastDllError: 1234,
+		erl: 42,
+		lastRaisedNumber: 4605,
+		lastRaisedDescription: "native call failed",
+	}
+	ctx.resumeState.errorLabel = "Handler"
+	ctx.resumeState.handlerActive = true
+
+	if err := ctx.Execute(parseStatementsForContext("On Error GoTo -1")); err != nil {
+		t.Fatalf("execute On Error GoTo -1: %v", err)
+	}
+	if got := ctx.errState.lastDllError; got != 0 {
+		t.Fatalf("Err.LastDllError after On Error GoTo -1 = %d, want 0", got)
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" ||
+		ctx.errState.source != "" || ctx.errState.helpFile != "" ||
+		ctx.errState.helpContext != 0 || ctx.errState.erl != 0 {
+		t.Fatalf("public Err state was not fully reset: %+v", ctx.errState)
+	}
+	if ctx.errState.lastRaisedNumber != 4605 ||
+		ctx.errState.lastRaisedDescription != "native call failed" {
+		t.Fatalf("Error() history changed after On Error GoTo -1: %+v", ctx.errState)
+	}
+	if ctx.resumeState.errorLabel != "Handler" ||
+		ctx.resumeState.handlerActive || ctx.resumeState.resumeNext {
+		t.Fatalf("On Error GoTo -1 changed handler policy unexpectedly: %+v", ctx.resumeState)
+	}
+}
+
 func TestOnErrorResumeRetriesNestedFaultWithoutRepeatingEarlierSideEffects(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, initial := range map[string]runtime.Variant{
