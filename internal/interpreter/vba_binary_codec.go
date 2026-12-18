@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -159,7 +160,7 @@ func encodeVBAFileStringWithCodec(value runtime.Variant, random bool, codec VBAF
 	if codec == nil { return nil, fmt.Errorf("VBA file I/O: text codec is nil") }
 	encoded, err := codec.Encode(text)
 	if err != nil { return nil, fmt.Errorf("VBA file I/O: ANSI encoding: %w", err) }
-	if len(encoded) != len([]rune(text)) {
+	if len(encoded) != len(utf16.Encode([]rune(text))) {
 		return nil, fmt.Errorf("VBA file I/O: ANSI codec must encode each VBA character as exactly one byte")
 	}
 	if len(encoded) > maxVBAFileStringLength {
@@ -182,7 +183,7 @@ func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) 
 func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, random bool, codec VBAFileTextCodec) (runtime.Variant, error) {
 	current, err := destination.Text()
 	if err != nil { return runtime.Variant{}, err }
-	length := len([]rune(current))
+	length := len(utf16.Encode([]rune(current)))
 	offset := 0
 	if random {
 		if len(data) < 2 { return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor") }
@@ -195,7 +196,7 @@ func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, rand
 	if codec == nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: text codec is nil") }
 	value, err := codec.Decode(data[offset:offset+length])
 	if err != nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI decoding: %w", err) }
-	if len([]rune(value)) != length { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec decoded %d characters from %d bytes", len([]rune(value)), length) }
+	if len(utf16.Encode([]rune(value))) != length { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec decoded %d characters from %d bytes", len(utf16.Encode([]rune(value))), length) }
 	return runtime.String(value), nil
 }
 
