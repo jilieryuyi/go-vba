@@ -380,3 +380,13 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `81e89281b467c712b6eef07da4e4b9167ef2d870`.
 - Push workflow #24514 (run ID `50272895039`) completed with Windows native Automation and Go 1.23 test jobs failed; both report `steps: null` and no log URLs. This provides no compiler or test assertion output. The new regression is execution-unverified; CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — failed Get destination atomicity
+
+- [x] Exercise the parsed/executed VBA `Get` statement in Binary and Random modes with a provider that returns a two-byte prefix followed by EOF for a four-byte `Long` destination.
+- [x] Assert both statements return `io.ErrUnexpectedEOF` and preserve the destination's pre-existing value rather than assigning a partial scalar.
+- [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [ ] Extend the same atomicity matrix to arrays, Variant, and UDT destinations; those cases remain open.
+- [ ] Execute focused tests and full suite on a functioning runner; no successful execution evidence yet.
+- LP-03/LP-06: statement-level regression for scalar destination commit behavior on truncated Binary/Random reads.
