@@ -1847,3 +1847,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: `5bf04dd2b1465670fc83405f60ef6d0d7aa8f3dd`.
 - CI status: pending inspection.
+
+
+## 2026-12-18 follow-up — malformed nested-array failure atomicity
+
+- [x] Strengthen malformed dynamic nested UDT array descriptor cases (missing/zero/excessive rank, truncated dimension, zero extent, upper-bound overflow, excessive dimension product, missing/truncated child payload).
+- [x] Assert both Random and Binary decoders return an error, consume zero bytes, and expose no partial field map for every malformed case.
+- [x] Keep the cases in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Focused/full test execution remains pending a functioning Actions runner.
+- LP-03/LP-06: descriptor rejection matrix now checks externally observable failure atomicity; broader descriptor cross-products and normative traceability remain open.
+
+### Validation log — runner status and atomicity assertions
+
+- Nested multidimensional Variant test commit: `5bf04dd2b1465670fc83405f60ef6d0d7aa8f3dd`.
+- Actions run #24875 completed with both Go 1.23 and Windows native Automation jobs marked failed; the jobs API returned `steps: null`, so no test execution or assertion failure can be established.
+- Atomicity assertion commit: `05015ec2bbc3a883bc1d776dff87560a0956c06a`; CI status pending inspection.
