@@ -6152,3 +6152,106 @@ func TestOnErrorResumeRetriesFaultingStatementInsideDoUntil(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// A pre-test Do Until condition is a retryable statement in its own right.
+// Plain Resume must reevaluate that condition before entering the body.
+func TestOnErrorResumeRetriesDoUntilPreConditionBeforeExecutingBody(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "counter": runtime.Long(0),
+		"result": runtime.Long(0), "handlerRuns": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"Do Until 10 / divisor > 5\n" +
+			"  counter = counter + 1\n" +
+			"  divisor = 1\n" +
+			"Loop\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"divisor = 10\n" +
+			"Resume\n" +
+			"Finished:\n" +
+			"result = counter",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the Do Until precondition: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 1, "result": 1, "divisor": 1, "handlerRuns": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.retryContinuation) != 0 || len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume left recovery/loop state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
+
+// A post-test Do While condition fault must be retried without re-running
+// the body that already completed before the condition was evaluated.
+func TestOnErrorResumeRetriesDoWhilePostConditionWithoutRepeatingBody(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "counter": runtime.Long(0),
+		"bodyCount": runtime.Long(0), "tailCount": runtime.Long(0),
+		"handlerRuns": runtime.Long(0), "result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"Do\n" +
+			"  counter = counter + 1\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"  tailCount = tailCount + 1\n" +
+			"  If counter = 2 Then divisor = -1\n" +
+			"Loop While 10 / divisor > 0\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Finished:\n" +
+			"result = counter",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the Do While postcondition: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 2, "bodyCount": 2, "tailCount": 2,
+		"handlerRuns": 1, "divisor": -1, "result": 2,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.retryContinuation) != 0 || len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume left recovery/loop state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
