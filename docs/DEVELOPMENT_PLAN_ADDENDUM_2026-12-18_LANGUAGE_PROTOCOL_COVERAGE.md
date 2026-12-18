@@ -1893,3 +1893,19 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Partial-Put Loc/Seek assertions: `05598ced646e1e2b27a42ff8d24532f2727363cc`.
 - Previous Random Put preflight CI run #24879 was queued when last checked; result not yet verified.
 - CI for the above assertion commits: pending inspection.
+
+
+## 2026-12-18 follow-up — Random LOF/EOF and cursor boundary matrix
+
+- [x] Add Random-mode coverage for LOF byte length with a partial final record.
+- [x] Verify EOF is false at an in-range record boundary and true after seeking beyond physical EOF.
+- [x] Cross-check Loc and implicit Seek at both positions, including that LOF/EOF/Loc/Seek queries do not mutate the stream cursor.
+- [x] Keep the test in the existing `internal/interpreter/builtin_file_io_test.go` module test file.
+- [ ] Test execution and Actions result remain pending/unverified.
+- LP-05/LP-06: this extends position-query boundary coverage; provider-specific seek failures and full normative clause audit remain open.
+
+### Validation log — Random LOF/EOF boundary test
+
+- Added `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF`.
+- Commit: `2f28dfa52302e118487436fef2e9e0f1c661025e`.
+- Earlier Actions run #24881 ended with failed jobs but no step data (`steps:null`); no test execution conclusion can be drawn.
