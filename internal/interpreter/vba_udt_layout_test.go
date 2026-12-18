@@ -4016,4 +4016,24 @@ func TestVBAUDTStreamDynamicVariantArrayPreservesMultidimensionalOrder(t *testin
 	if equal, _ := decoded["Tail"].Equal(runtime.Integer(321)); !equal {
 		t.Fatalf("Tail = %v, want Integer(321)", decoded["Tail"])
 	}
+
+	for _, mode := range []struct {
+		name string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{"Random", layout.DecodeRandom},
+		{"Binary", layout.DecodeBinary},
+	} {
+		t.Run(mode.name+"Truncation", func(t *testing.T) {
+			for cut := 0; cut < len(encoded); cut++ {
+				_, consumed, decodeErr := mode.decode(encoded[:cut])
+				if decodeErr == nil {
+					t.Errorf("accepted truncated multidimensional stream prefix %d/%d", cut, len(encoded))
+				}
+				if consumed != 0 {
+					t.Errorf("consumed %d bytes for truncated prefix %d/%d", consumed, cut, len(encoded))
+				}
+			}
+		})
+	}
 }
