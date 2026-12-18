@@ -763,3 +763,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Push workflow #24600 (run ID `50278708065`) completed with both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. The job records expose no step details or log URLs (`steps: null`, `logs_url: null`); compilation/test outcome cannot be diagnosed and no pass is claimed.
 - Plan update commit: `64f88dadf70d0b40c70b37aca88bc37837a4765e`.
 - CI remains non-blocking. Next work should expand Variant coverage to multiple sequential elements with different subtype widths and String subtypes, then examine fixed-length String dynamic arrays.
+
+
+## 2026-12-18 implementation increment — mixed sequential Variant array elements
+
+- [x] Add one declared-Variant dynamic array fixture containing Long, String, Double, Boolean, and Empty subtypes with different encoded widths.
+- [x] Test every strict prefix of the combined element stream; each incomplete array must fail atomically with zero consumed bytes.
+- [x] Verify subtype/value round-trips in sequence and exact consumption before a following sibling field.
+- [x] Keep coverage in `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Execute focused tests and the full Go suite on a functioning runner; no passing result is claimed.
+- LP-03/LP-06: mixed subtype sequencing now covered in addition to single Variant(Long) truncation. Non-ASCII/UTF-16 Variant String lengths, zero-length strings, and fixed-length String array edges remain open.
