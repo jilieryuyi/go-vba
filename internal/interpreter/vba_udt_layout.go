@@ -769,6 +769,8 @@ type VBAUDTStreamField struct {
 	Nested          *VBAUDTStreamLayout
 	EnumName        string
 	EnumID          string
+	ElementEnumName string
+	ElementEnumID   string
 }
 
 // VBAUDTStreamLayout is a declaration-ordered UDT codec. It is intentionally
@@ -846,12 +848,15 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				}
 			} else {
 				if field.ElementNested != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: ElementNested requires UserDefinedKind", name, field.Name) }
+				if (field.ElementEnumName == "") != (field.ElementEnumID == "") || (field.ElementEnumName != "" && field.ElementKind != runtime.LongKind) {
+					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Enum element metadata requires Long storage and name plus identity", name, field.Name)
+				}
 				if field.ElementKind == runtime.StringKind {
 					if field.Encoding != "ASCII" && field.Encoding != "ANSI" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed String array requires Encoding ASCII or ANSI", name, field.Name) }
 				} else if field.Encoding != "" {
 					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Encoding requires StringKind elements", name, field.Name)
 				}
-				fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}
+				fixed := VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding, ElementEnumTypeName: field.ElementEnumName, ElementEnumTypeIdentity: field.ElementEnumID}
 				checked, err := NewVBAUDTLayout(name, []VBAUDTFieldLayout{fixed})
 				if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) }
 				field.ArrayBounds = append([]runtime.ArrayBound(nil), checked.Fields[0].ArrayBounds...)
