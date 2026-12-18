@@ -9309,3 +9309,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Runtime validation is still pending; CI jobs fail before runner allocation. No passing test result is claimed.
 - Normative authority: MS-VBAL §5.4.5.11 explicitly tables the Variant String payload as length-prefixed in Random and unprefixed in Binary. The earlier increment's claim that Binary Variant String retains the length prefix is superseded and must not be used as protocol guidance. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
 - Corrective commits: `b13dc259c7d78836640324285c354be25c7aeb54`, `85ef5118ad2a4a0018353e9a85437dfbe09f168f`, `85d75a5cad3a4505b0aef72526f69c43dfa52a4a`, `e949e6a81461a7ef831311f742c805b82c4144d8`.
+
+
+## 2026-12-18 test refinement — Binary Variant String destination sizing
+
+- [x] Ensure the public Binary Variant String Get test initializes a String-valued Variant destination with the known payload width before reading, because Binary framing has no payload length descriptor.
+- [x] Preserve the separate Random Variant String case that can initialize from Empty because Random framing carries the 16-bit length.
+- [x] Keep the public test in `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Runtime execution remains pending a functioning CI runner.
+- Follow-up commit: `bb13111a3c9b031fd06c956743be5021a5c407b8`.
