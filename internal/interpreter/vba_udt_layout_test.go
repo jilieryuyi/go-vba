@@ -1138,6 +1138,46 @@ func TestVBAUDTStreamRandomRoundTripFixedArrayMembers(t *testing.T) {
 	if equal, _ := decoded["Tail"].Equal(runtime.Integer(9)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
 }
 
+func TestVBAUDTStreamArrayBoundsValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		bounds  []runtime.ArrayBound
+		wantErr bool
+	}{
+		{name: "zero dimensions", bounds: nil, wantErr: true},
+		{name: "maximum supported rank", bounds: func() []runtime.ArrayBound {
+			bounds := make([]runtime.ArrayBound, 60)
+			for i := range bounds {
+				bounds[i] = runtime.ArrayBound{Lower: 0, Upper: 0}
+			}
+			return bounds
+		}()},
+		{name: "rank above maximum", bounds: func() []runtime.ArrayBound {
+			bounds := make([]runtime.ArrayBound, 61)
+			for i := range bounds {
+				bounds[i] = runtime.ArrayBound{Lower: 0, Upper: 0}
+			}
+			return bounds
+		}(), wantErr: true},
+		{name: "lower bound below VBA Long", bounds: []runtime.ArrayBound{{Lower: math.MinInt32 - 1, Upper: math.MinInt32 - 1}}, wantErr: true},
+		{name: "upper bound above VBA Long", bounds: []runtime.ArrayBound{{Lower: math.MaxInt32 + 1, Upper: math.MaxInt32 + 1}}, wantErr: true},
+		{name: "empty dimension", bounds: []runtime.ArrayBound{{Lower: 1, Upper: 0}}, wantErr: true},
+		{name: "maximum supported element count", bounds: []runtime.ArrayBound{{Lower: 0, Upper: (1 << 24) - 1}}},
+		{name: "element count above maximum", bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1 << 24}}, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := validateVBAUDTStreamArrayBounds(test.bounds)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("validateVBAUDTStreamArrayBounds() error = %v, wantErr %v", err, test.wantErr)
+			}
+			if err == nil && len(got) != len(test.bounds) {
+				t.Fatalf("returned %d dimensions, want %d", len(got), len(test.bounds))
+			}
+		})
+	}
+}
+
 func TestVBAUDTStreamFixedArrayBoundsMustFitVBALong(t *testing.T) {
 	tests := []struct {
 		name   string
