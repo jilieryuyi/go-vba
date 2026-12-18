@@ -2308,3 +2308,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run focused file-I/O tests and full Go suite on a functioning runner.
 - Normative reference: Microsoft VBA Loc function remarks: https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/loc-function.
 - Protocol baseline reminder: published MS-VBAL revision 3.0 (2026-08-18 Major) remains the required complete audit target: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74.
+
+
+### Loc follow-up — Random record transitions
+- [x] Assert Loc after consecutive implicit Random Gets reports the last completed record.
+- [x] Assert Loc after explicit-then-implicit Random Gets reports the last completed record.
+- [x] Assert Loc after Seek followed by implicit Random Gets reports the last completed record.
+- [x] Assert Loc after explicit-then-implicit Random Puts reports the last written record.
+- [x] Keep all statement-level cases in the existing `internal/interpreter/get_put_file_test.go`.
+- [ ] Confirm Loc behavior after a partially consumed Random Get against MS-VBAL 3.0 and a reference VBA runtime; do not infer it solely from the current cursor.
