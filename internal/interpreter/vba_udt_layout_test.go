@@ -4916,3 +4916,40 @@ func TestVBAUDTStreamDynamicScalarArrayDescriptorBoundaryMatrix(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicStringArrayRejectsExtendedAndTruncatedLengthsAtomically(t *testing.T) {
+	layout := mustVBAUDTStreamLayoutForTest(t, "DynamicStringLengthFailures", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	arrayDescriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	tests := []struct {
+		name string
+		stringPayload []byte
+	}{
+		{name: "extended length sentinel", stringPayload: []byte{0xff, 0xff}},
+		{name: "declared payload truncated", stringPayload: []byte{3, 0, 'a', 'b'}},
+		{name: "maximum supported length truncated", stringPayload: []byte{0xe6, 0xff, 'x'}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			payload := append(append([]byte(nil), arrayDescriptor...), test.stringPayload...)
+			payload = append(payload, 0x78, 0x56, 0x34, 0x12)
+			for _, mode := range []struct {
+				name string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: layout.DecodeRandom},
+				{name: "Binary", decode: layout.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					values, consumed, err := mode.decode(payload)
+					if err == nil { t.Fatal("accepted unsupported or truncated dynamic String payload") }
+					if consumed != 0 { t.Fatalf("consumed %d bytes on failure, want 0", consumed) }
+					if values != nil { t.Fatalf("returned partial field map on failure: %#v", values) }
+				})
+			}
+		})
+	}
+}
