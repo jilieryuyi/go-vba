@@ -5273,7 +5273,7 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 		}
 		switch item.Separator {
 		case token.Comma:
-			if err := c.WriteLineFileNumber(number, "\t", false); err != nil {
+			if err := c.AdvancePrintZoneFileNumber(number); err != nil {
 				return err
 			}
 		case token.Semicolon:
