@@ -517,3 +517,39 @@ func TestVBAFileVariantBinaryStringUsesDestinationLength(t *testing.T) {
 		}
 	}
 }
+
+// A failed Get must leave the caller's file position unchanged. Keep this
+// contract at the Variant boundary, where a valid subtype descriptor may be
+// followed by a malformed subtype-specific payload.
+func TestVBAFileVariantDecoderNeverConsumesMalformedRecords(t *testing.T) {
+	tests := []struct {
+		name        string
+		destination runtime.Variant
+		data        []byte
+		random      bool
+	}{
+		{"short descriptor", runtime.Empty(), []byte{0x03}, true},
+		{"unknown descriptor", runtime.Empty(), []byte{0xff, 0x7f}, true},
+		{"truncated Long", runtime.Empty(), []byte{0x03, 0x00, 0x01, 0x02}, false},
+		{"noncanonical Boolean", runtime.Empty(), []byte{0x11, 0x00, 0x01, 0x00}, false},
+		{"invalid Date", runtime.Empty(), []byte{0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x7f}, false},
+		{"invalid Decimal", runtime.Empty(), []byte{0x14, 0x00, 0x00, 0x00, 0x1d, 0x00, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false},
+		{"Random String missing length", runtime.Empty(), []byte{0x08, 0x00, 0x01}, true},
+		{"Random String truncated payload", runtime.Empty(), []byte{0x08, 0x00, 0x03, 0x00, 'a', 'b'}, true},
+		{"Random String extended sentinel", runtime.Empty(), []byte{0x08, 0x00, 0xff, 0xff}, true},
+		{"Binary String missing destination", runtime.Empty(), []byte{0x08, 0x00}, false},
+		{"Binary String truncated payload", runtime.String("abc"), []byte{0x08, 0x00, 'a', 'b'}, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, consumed, err := decodeVBAFileVariant(test.destination, test.data, test.random)
+			if err == nil {
+				t.Fatal("malformed Variant record was accepted")
+			}
+			if consumed != 0 {
+				t.Fatalf("malformed Variant record consumed %d bytes, want 0", consumed)
+			}
+		})
+	}
+}
+
