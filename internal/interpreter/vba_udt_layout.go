@@ -44,7 +44,7 @@ type VBAUDTLayout struct {
 const maxVBAUDTFixedStringLength = 65526
 
 // NewVBAUDTLayout validates an explicit UDT layout. Gaps are zero-filled;
-// overlaps, duplicate names, and variable-width/host-dependent fields are rejected.
+// overlaps, duplicate names, and variable-width fields are rejected.
 // StringKind is accepted only with a positive Size and Encoding "ASCII" or "ANSI".
 func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, error) {
 	name = strings.TrimSpace(name)
