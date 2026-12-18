@@ -1811,3 +1811,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Push Actions run #24869 (`50295783153`) for test commit `65eb5635f2cd7f9dc6238d542b0aba531fec8d23`: Go 1.23 and Windows native Automation jobs both report failure; the jobs response again has `steps: null` and no logs.
 - No evidence that test commands ran. Keep this test set committed/unverified; LP-07 remains non-blocking and infrastructure-degraded.
+
+
+## 2026-12-18 follow-up — malformed Variant arrays inside nested UDTs
+
+- [x] Add malformed element-descriptor and payload cases inside a nested UDT's dynamic Variant array.
+- [x] Cover unassigned descriptor, reserved high byte, truncated Long payload, non-canonical Boolean, and truncated String payload.
+- [x] Verify both Random and Binary decoders reject each case atomically: error, zero consumed bytes, and no partially returned outer/nested field map.
+- [x] Keep all UDT stream protocol cases in `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Run focused and full test suites on a functioning runner; no test pass is claimed.
+- LP-03/LP-06: adds nested malformed-payload composition evidence; remaining descriptor types, payload classes, dimensions, and protocol clauses remain open.
+
+### Validation log — malformed nested Variant arrays
+
+- Test commit: `34b7f12c0aa7cdda379caa9e3759e206666210c5`.
+- CI status: pending inspection.
