@@ -232,3 +232,65 @@ func TestVBAFileDecimalCodecBoundaryValues(t *testing.T) {
 		})
 	}
 }
+
+func TestRandomDynamicArrayDescriptorRejectsInvalidDimensions(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{"missing rank", nil},
+		{"zero rank", []byte{0, 0}},
+		{"rank above VBA limit", []byte{61, 0}},
+		{"truncated dimension", []byte{1, 0, 1, 0, 0, 0}},
+		{"zero element count", []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{"upper bound overflow", []byte{1, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := decodeVBAFileDynamicArray(runtime.Long(0), test.data); err == nil {
+				t.Fatal("expected malformed dynamic array descriptor to be rejected")
+			}
+		})
+	}
+}
+
+func TestRandomTwoDimensionalDynamicArrayPreservesBoundsAndOrder(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 4}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Integer(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []runtime.Variant{runtime.Integer(11), runtime.Integer(12), runtime.Integer(21), runtime.Integer(22)}
+	for i, value := range values {
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.IntegerKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeVBAFileDynamicArray(runtime.Integer(0), encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBounds, err := decoded.ArrayBounds()
+	if err != nil || len(gotBounds) != len(bounds) {
+		t.Fatalf("decoded bounds = %+v, err = %v", gotBounds, err)
+	}
+	for i := range bounds {
+		if gotBounds[i] != bounds[i] {
+			t.Errorf("dimension %d bounds = %+v, want %+v", i+1, gotBounds[i], bounds[i])
+		}
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range values {
+		equal, equalErr := got[i].Equal(values[i])
+		if equalErr != nil || !equal {
+			t.Errorf("row-major element %d mismatch: equal=%v err=%v", i, equal, equalErr)
+		}
+	}
+}
