@@ -888,3 +888,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the case in `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Run focused test, full Go suite, race, vet, and gofmt on a functioning Go 1.23 runner; do not claim a pass without execution evidence.
 - LP-03/LP-05/LP-06: adds one dynamic UDT-array malformed-element atomicity and pointer case. Descriptor rank/bounds matrix and nested dynamic UDT array combinations remain open.
+
+
+## Validation log — Random dynamic UDT array decode failure
+
+- Test commit: `9efd8843127b289687c946378cc449d26bd5c8d7`.
+- Push workflow #24636 (run ID `50280938536`) completed with both Go 1.23 jobs failed. GitHub again returned `steps: null` and `logs_url: null`; the failure cause is unavailable and must not be attributed to the source change without logs.
+- Plan commits: `25c4485ed9088bca644f6576b06354b5938f558a` and `da2a20ef526db03470e169c31588dda23f40a11c`.
+- CI remains non-blocking; no test pass is claimed. Next: add malformed/truncated descriptor and multi-dimensional bounds cases for dynamic UDT arrays, then cover Binary UDT array behavior where supported.
