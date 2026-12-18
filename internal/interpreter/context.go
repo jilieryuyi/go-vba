@@ -4551,7 +4551,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	}
 	variantTarget := cell.declaredVariant
 	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
-	binaryVariantArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed && cell.arrayElementDefault.Kind() == runtime.EmptyKind
+	binaryVariantArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && cell.arrayElementDefault.Kind() == runtime.EmptyKind
 	var udtLayout *VBAUDTLayout
 	var udtArrayLayout *VBAUDTLayout
 	if current.Kind() == runtime.UserDefinedKind {
@@ -4895,7 +4895,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
-			if file.mode == VBAFileBinary && dynamicArray && dynamicElementKind == runtime.EmptyKind {
+			if file.mode == VBAFileBinary && arrayElementDefault.Kind() == runtime.EmptyKind {
 				data, err = encodeVBAFileVariantArrayElements(value)
 			} else if file.mode == VBAFileRandom && dynamicArray {
 				if arrayElementDefault.Kind() == runtime.UserDefinedKind {
