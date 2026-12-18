@@ -642,3 +642,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in `internal/interpreter/vba_udt_layout_test.go`, alongside fixed Variant array round-trip and truncation coverage.
 - [ ] Execute focused UDT tests and the full Go suite on a functioning Go 1.23 runner; execution remains unverified.
 - LP-03/LP-05/LP-06: extends scalar Variant truncation coverage to heterogeneous fixed-array members and verifies both file modes; dynamic Variant arrays remain tracked separately.
+
+
+## 2026-12-18 implementation increment — dynamic Variant array truncation matrix
+
+- [x] Cover all 13 supported scalar Variant subtypes in a one-dimensional dynamic Variant array with a non-zero negative lower bound.
+- [x] Exercise every strict prefix of the complete UDT member stream, including the array descriptor, all element descriptors/payloads, and the following Long member.
+- [x] Run the same truncation expectations through both Random and Binary UDT APIs; every prefix must fail and report zero consumed bytes.
+- [x] Keep the regression in `internal/interpreter/vba_udt_layout_test.go` beside dynamic Variant array descriptor and round-trip tests.
+- [ ] Execute focused UDT tests and the full Go suite on a functioning Go 1.23 runner; execution remains unverified.
+- LP-03/LP-05/LP-06: closes the exhaustive dynamic Variant-array stream truncation gap for the supported scalar subtype matrix; multidimensional dynamic Variant arrays and host compatibility remain subject to separate protocol/spec review.
