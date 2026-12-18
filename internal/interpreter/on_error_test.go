@@ -6720,6 +6720,7 @@ func TestOnErrorResumeLabelExitsForEachAndDiscardsEnumeratorContinuation(t *test
 		"counter": runtime.Long(0),
 		"finished": runtime.Long(0),
 		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatalf("declare %s: %v", name, err)
