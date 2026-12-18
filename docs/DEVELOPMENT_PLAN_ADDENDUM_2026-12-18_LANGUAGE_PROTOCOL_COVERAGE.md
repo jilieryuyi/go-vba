@@ -1832,3 +1832,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Push Actions run #24872 (`50295923806`) for test commit `34b7f12c0aa7cdda379caa9e3759e206666210c5`: Go 1.23 and Windows native Automation jobs both report failure; both job records have `steps: null` and no logs.
 - This provides no evidence that test commands ran. Tests remain committed but unverified; CI failure does not block the next protocol-coverage task.
+
+
+## 2026-12-18 follow-up — multidimensional Variant arrays nested in UDTs
+
+- [x] Add a nested UDT case with a two-dimensional dynamic Variant array, asymmetric extents (2 × 3), and mixed Variant subtypes.
+- [x] Exercise negative and positive lower bounds, declaration-order prefix/suffix fields, and row-major index reconstruction.
+- [x] Verify Random/Binary byte parity, both decode entry points, exact consumed length with trailing sentinels, and every strict truncated prefix.
+- [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Execute focused and full Go test suites on a functioning runner; result remains unverified.
+- LP-03/LP-06: strengthens nested multidimensional composition evidence; full rank/bounds/subtype cross-product and normative clause audit remain open.
+
+### Validation log — nested multidimensional Variant arrays
+
+- Test commit: `5bf04dd2b1465670fc83405f60ef6d0d7aa8f3dd`.
+- CI status: pending inspection.
