@@ -98,6 +98,66 @@ func TestWidthPrintSemicolonStillWrapsAtExactWidth(t *testing.T) {
 	}
 }
 
+func TestPrintTabPositionsAtAbsoluteColumn(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["tab-column.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"tab-column.txt\" For Output As #1\nPrint #1, \"Hello\"; Tab(10); \"World\"\nClose #1")
+	want := "Hello" + strings.Repeat(" ", 4) + "World\r\n"
+	if got := string(fs.files["tab-column.txt"].data); got != want {
+		t.Fatalf("Tab(10) output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintTabWithoutArgumentAdvancesPrintZone(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["tab-zone.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"tab-zone.txt\" For Output As #1\nPrint #1, \"Zone 1\"; Tab; \"Zone 2\"\nClose #1")
+	want := "Zone 1" + strings.Repeat(" ", 8) + "Zone 2\r\n"
+	if got := string(fs.files["tab-zone.txt"].data); got != want {
+		t.Fatalf("Tab without argument output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintTabBehindCurrentPositionStartsNewLine(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["tab-backward.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"tab-backward.txt\" For Output As #1\nPrint #1, \"Hello\"; Tab(3); \"World\"\nClose #1")
+	want := "Hello\r\n  World\r\n"
+	if got := string(fs.files["tab-backward.txt"].data); got != want {
+		t.Fatalf("backward Tab output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintTabColumnUsesWidthModulo(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["tab-width.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"tab-width.txt\" For Output As #1\nWidth #1, 80\nPrint #1, Tab(90); \"X\"\nClose #1")
+	want := strings.Repeat(" ", 9) + "X\r\n"
+	if got := string(fs.files["tab-width.txt"].data); got != want {
+		t.Fatalf("Tab(90) with Width 80 output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintSpcInsertsRequestedSpaces(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["spc.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"spc.txt\" For Output As #1\nPrint #1, Spc(5); \"X\"\nClose #1")
+	want := strings.Repeat(" ", 5) + "X\r\n"
+	if got := string(fs.files["spc.txt"].data); got != want {
+		t.Fatalf("Spc(5) output = %q, want %q", got, want)
+	}
+}
+
+func TestPrintSpcSpacesWrapAtWidthBoundary(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["spc-width.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"spc-width.txt\" For Output As #1\nWidth #1, 5\nPrint #1, Spc(7); \"X\"\nClose #1")
+	want := strings.Repeat(" ", 5) + "\r\n" + strings.Repeat(" ", 2) + "X\r\n"
+	if got := string(fs.files["spc-width.txt"].data); got != want {
+		t.Fatalf("Spc with Width output = %q, want %q", got, want)
+	}
+}
+
 func TestWidthStatementBinaryModeIsNoOp(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["width.bin"] = &memoryVBAStream{}
