@@ -219,3 +219,9 @@
 - Protocol references: [MS-VBAL variable type declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d27d3dae-ac46-4113-8927-c7f60d844dbf), [MS-VBAL declared types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69), and [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
 
 - [x] Added malformed-payload coverage for truncated fixed-width String arrays and non-ASCII bytes/values; the decoder rejects insufficient aggregate payload before element decoding.
+
+## 2026-12-18 — compose dynamic nested UDT arrays with fixed String members
+
+- [x] Added a focused regression test in the existing UDT layout test file for a two-dimensional dynamic UDT array whose child records contain fixed-width `String * 4` members.
+- [x] The test exercises fixed-string padding/truncation inside each nested record, preserves negative and non-zero array bounds, checks the following parent member boundary, and confirms Binary UDT encoding matches Random UDT member representation.
+- [ ] Runtime/CI execution remains pending; this is protocol coverage added, not a claimed passing test run.
