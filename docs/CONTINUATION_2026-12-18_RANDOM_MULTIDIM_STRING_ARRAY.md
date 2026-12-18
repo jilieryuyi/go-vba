@@ -434,3 +434,10 @@
 
 - [x] Added negative cases for unknown element descriptors, Binary String elements without a pre-sized destination, and truncated numeric payloads.
 - [ ] Confirm these cases on a functioning CI runner; the previous workflow run failed without downloadable job logs.
+
+## 2026-12-18 — Binary fixed and multidimensional Variant arrays
+
+- [x] Generalized Binary Variant array handling to fixed-size arrays as well as dynamic arrays. Both omit the top-level array descriptor; each Variant element retains its own type descriptor.
+- [x] Added fixed Variant array Put/Get round-trip coverage, including an unprefixed Binary String element.
+- [x] Added multidimensional dynamic Variant array Put/Get coverage with non-zero and negative lower bounds.
+- [ ] Random-mode fixed Variant arrays still require a separate audit: their array descriptor is omitted, but each element must retain Random-mode Variant encoding (including length-prefixed String payloads).
