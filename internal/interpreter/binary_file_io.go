@@ -282,6 +282,24 @@ func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, err
 	if err != nil {
 		return 0, fmt.Errorf("Seek: %w", err)
 	}
+	// MS-VBAL §5.4.5.3 extends writable Random files when Seek moves
+	// beyond the current record count. The new bytes are provider-defined.
+	if file.access != VBAFileRead {
+		size, sizeErr := vbaStreamSize(file.stream)
+		if sizeErr != nil {
+			return 0, fmt.Errorf("Seek: get file size: %w", sizeErr)
+		}
+		targetSize := offset + file.recordLen // randomRecordOffset validated this range.
+		if targetSize > size {
+			resizer, ok := file.stream.(VBAFileStreamResizer)
+			if !ok {
+				return 0, fmt.Errorf("Seek: writable Random stream cannot extend file to %d bytes", targetSize)
+			}
+			if err := resizer.Truncate(targetSize); err != nil {
+				return 0, fmt.Errorf("Seek: extend file to %d bytes: %w", targetSize, err)
+			}
+		}
+	}
 	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return 0, fmt.Errorf("Seek: %w", err)
 	}
