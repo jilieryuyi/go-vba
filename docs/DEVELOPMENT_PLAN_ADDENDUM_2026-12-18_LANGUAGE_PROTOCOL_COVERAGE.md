@@ -1983,3 +1983,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests; no passing test execution is claimed.
 - LP-05/LP-06: this distinguishes payload-write success from subsequent record-boundary positioning failure and characterizes the observable file/cursor state. Normative MS-VBAL behavior for this failure sequence still needs clause/reference-runtime confirmation.
 - Commit: f5db98fbef1261f45f83caabf86a575b068aab58.
+
+
+## 2026-12-18 follow-up — Random Put mismatched record-boundary seek
+
+- [x] Add TestRandomPutMismatchedBoundaryAdvanceRestoresPostWriteCursor in the existing internal/interpreter/binary_file_io_test.go module test file.
+- [x] Make the provider physically move to a different absolute position but report a mismatched successful position only for the post-write record-boundary seek.
+- [x] Verify Put reports the boundary-advance failure, keeps already-written record bytes, and restores the actual cursor to the post-payload position.
+- [ ] Execute focused and full Go tests; no passing test execution is claimed.
+- LP-05/LP-06: Random Put post-write boundary positioning now has both error-return and mismatched-success regression cases. These characterize defensive provider handling; normative VBA behavior under host stream seek failure remains unverified.
+- Commit: 0cc1753ba5028e4ecbe9391849ec924b016c1e47.
