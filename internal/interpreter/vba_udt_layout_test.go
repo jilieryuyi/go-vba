@@ -1005,6 +1005,70 @@ func TestVBAUDTStreamRandomRoundTripUsesDeclarationOrderWithoutPadding(t *testin
 	}
 }
 
+func TestVBAUDTStreamVariantScalarRoundTripsAllSupportedSubtypes(t *testing.T) {
+	decimal := mustVBAFileTestDecimal(t, "-123.45")
+	tests := []struct {
+		name       string
+		value      runtime.Variant
+		descriptor uint16
+	}{
+		{name: "Empty", value: runtime.Empty(), descriptor: 0x0000},
+		{name: "Null", value: runtime.Null(), descriptor: 0x0001},
+		{name: "Integer", value: runtime.Integer(-1234), descriptor: 0x0002},
+		{name: "Long", value: runtime.Long(-1234567), descriptor: 0x0003},
+		{name: "Single", value: runtime.Single(1.25), descriptor: 0x0004},
+		{name: "Double", value: runtime.Double(-9876.125), descriptor: 0x0005},
+		{name: "Currency", value: runtime.Currency(-123456), descriptor: 0x0006},
+		{name: "Date", value: runtime.Date(time.Date(2024, 3, 14, 15, 9, 26, 0, time.UTC)), descriptor: 0x0007},
+		{name: "String", value: runtime.String("vba"), descriptor: 0x0008},
+		{name: "Error", value: runtime.ErrorValue(-2146828283), descriptor: 0x0010},
+		{name: "Boolean", value: runtime.Boolean(true), descriptor: 0x0011},
+		{name: "Decimal", value: decimal, descriptor: 0x0014},
+		{name: "LongLong", value: runtime.LongLong(-1 << 40), descriptor: 0x0020},
+	}
+
+	layout, err := NewVBAUDTStreamLayout("VariantScalarRecord", []VBAUDTStreamField{
+		{Name: "Value", Variant: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Value": test.value})
+			if err != nil {
+				t.Fatalf("EncodeRandom: %v", err)
+			}
+			if len(encoded) < 2 {
+				t.Fatalf("encoded record has no complete Variant descriptor: %x", encoded)
+			}
+			if got := binary.LittleEndian.Uint16(encoded[:2]); got != test.descriptor {
+				t.Fatalf("Variant descriptor = 0x%04x, want 0x%04x", got, test.descriptor)
+			}
+
+			withFollowing := append(append([]byte(nil), encoded...), 0xfa, 0xce)
+			decoded, consumed, err := layout.DecodeRandom(withFollowing)
+			if err != nil {
+				t.Fatalf("DecodeRandom: %v", err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+			}
+			if !bytes.Equal(withFollowing[consumed:], []byte{0xfa, 0xce}) {
+				t.Fatalf("following record bytes = %x, want face", withFollowing[consumed:])
+			}
+			got := decoded["Value"]
+			if got.Kind() != test.value.Kind() {
+				t.Fatalf("decoded subtype = %s, want %s", got.Kind(), test.value.Kind())
+			}
+			equal, equalErr := got.Equal(test.value)
+			if equalErr != nil || !equal {
+				t.Fatalf("decoded value = %v, want %v (equal=%v, err=%v)", got, test.value, equal, equalErr)
+			}
+		})
+	}
+}
+
 func TestVBAUDTStreamRandomRejectsInvalidLayoutsAndValues(t *testing.T) {
 	if _, err := NewVBAUDTStreamLayout("Bad", []VBAUDTStreamField{{Name: "Value", Kind: runtime.LongPtrKind}}); err == nil {
 		t.Fatal("expected unsupported scalar kind to be rejected")
