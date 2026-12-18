@@ -125,7 +125,7 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 	}
 }
 
-const maxVBAFileStringLength = 65535
+const maxVBAFileStringLength = 65534
 
 // validateVBAFileANSI currently accepts the ASCII subset, which is invariant
 // across Windows ANSI code pages. Non-ASCII conversion requires an explicit
@@ -178,6 +178,9 @@ func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) 
 			return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor")
 		}
 		length = int(binary.LittleEndian.Uint16(data[:2]))
+		if length == 0xffff {
+			return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported")
+		}
 		offset = 2
 	}
 	if length > len(data)-offset {
