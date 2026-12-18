@@ -6324,17 +6324,17 @@ func TestOnErrorResumeNextSkipsDoUntilPostConditionAndLeavesLoop(t *testing.T) {
 		}
 	}
 	program := parseStatementsForContext(
-		"On Error GoTo Failed\\n" +
-			"Do\\n" +
-			"  counter = counter + 1\\n" +
-			"  bodyCount = bodyCount + 1\\n" +
-			"  tailCount = tailCount + 1\\n" +
-			"Loop Until 10 / divisor > 0\\n" +
-			"GoTo Finished\\n" +
-			"Failed:\\n" +
-			"handlerRuns = handlerRuns + 1\\n" +
-			"Resume Next\\n" +
-			"Finished:\\n" +
+		"On Error GoTo Failed\n" +
+			"Do\n" +
+			"  counter = counter + 1\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"  tailCount = tailCount + 1\n" +
+			"Loop Until 10 / divisor > 0\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"Resume Next\n" +
+			"Finished:\n" +
 			"result = counter",
 	)
 	if err := ctx.Execute(program); err != nil {
