@@ -1234,7 +1234,6 @@ func TestInputFieldRejectsReaderWithoutProgress(t *testing.T) {
 	}
 }
 
-
 func TestSeekFileNumberClearsPendingInputState(t *testing.T) {
 	ctx, base := newFileIOContext()
 	base.files["input-seek-state.txt"] = &memoryVBAStream{data: []byte("abc")}
