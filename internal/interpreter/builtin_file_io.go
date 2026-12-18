@@ -457,6 +457,9 @@ func (c *EvaluationContext) AdvancePrintZoneFileNumber(number int) error {
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
+	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
+		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
+	}
 	spaces := 14 - (file.lineColumn % 14)
 	return c.WriteLineFileNumber(number, strings.Repeat(" ", spaces), false)
 }
@@ -465,6 +468,13 @@ func (c *EvaluationContext) AdvancePrintZoneFileNumber(number int) error {
 // wrapping is deliberately delegated to WriteLineFileNumber so spaces obey
 // the same sequential-output line boundary as ordinary Print # characters.
 func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) error {
+	file := c.openFile(number, "Print")
+	if file == nil {
+		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
+	}
+	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
+		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
+	}
 	if count < 0 {
 		return runtime.ErrInvalidProcedureCall
 	}
@@ -481,6 +491,9 @@ func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) er
 	file := c.openFile(number, "Print")
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
+	}
+	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
+		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
 	}
 	if column < 1 {
 		column = 1
