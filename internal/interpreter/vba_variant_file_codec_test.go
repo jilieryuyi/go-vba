@@ -116,6 +116,59 @@ func TestVBAFileVariantStringArrayUsesModeSpecificLengthDescriptors(t *testing.T
 	}
 }
 
+
+func TestVBAFileVariantStringArrayMultidimensionalRoundTripAndFailureAtomicity(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}, {Lower: -1, Upper: 0}}
+	makeArray := func(values []string) runtime.Variant {
+		t.Helper()
+		array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+		if err != nil { t.Fatal(err) }
+		coordinates := [][]int64{{1, -1}, {1, 0}, {2, -1}, {2, 0}}
+		for i, value := range values {
+			if err := array.SetArrayAt(coordinates[i], runtime.String(value)); err != nil { t.Fatal(err) }
+		}
+		return array
+	}
+	values := []string{"a", "bc", "def", "ghij"}
+	for _, random := range []bool{false, true} {
+		name := "Binary"
+		if random { name = "Random" }
+		t.Run(name, func(t *testing.T) {
+			source := makeArray(values)
+			encoded, err := encodeVBAFileVariantArrayElements(source, random)
+			if err != nil { t.Fatal(err) }
+			destination := makeArray([]string{"x", "xx", "xxx", "xxxx"})
+			decoded, err := decodeVBAFileVariantArrayInto(destination, encoded, random)
+			if err != nil { t.Fatal(err) }
+			coordinates := [][]int64{{1, -1}, {1, 0}, {2, -1}, {2, 0}}
+			for i, coordinate := range coordinates {
+				got, getErr := decoded.ArrayAt(coordinate)
+				if getErr != nil { t.Fatal(getErr) }
+				text, textErr := got.Text()
+				if textErr != nil || text != values[i] {
+					t.Errorf("element %v = %q, err %v; want %q", coordinate, text, textErr, values[i])
+				}
+			}
+
+			// Fail while decoding the final element. The returned value must
+			// not expose the successfully decoded prefix as a partial array.
+			truncated := append([]byte(nil), encoded[:len(encoded)-1]...)
+			if _, err := decodeVBAFileVariantArrayInto(destination, truncated, random); err == nil {
+				t.Fatal("expected truncated final Variant array element to fail")
+			}
+			for i, coordinate := range coordinates {
+				got, getErr := destination.ArrayAt(coordinate)
+				if getErr != nil { t.Fatal(getErr) }
+				text, textErr := got.Text()
+				want := []string{"x", "xx", "xxx", "xxxx"}[i]
+				if textErr != nil || text != want {
+					t.Errorf("destination element %v mutated to %q, err %v; want original %q", coordinate, text, textErr, want)
+				}
+			}
+		})
+	}
+}
+
 func TestVBAFileVariantStringBinaryDescriptorHasNoLengthPrefix(t *testing.T) {
 	encoded, err := encodeVBAFileVariant(runtime.String("hello"), false)
 	if err != nil {
