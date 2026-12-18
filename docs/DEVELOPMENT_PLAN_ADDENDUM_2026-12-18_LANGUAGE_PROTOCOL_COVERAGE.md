@@ -1578,3 +1578,9 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: `0bb27d59a257ab9756044ef19eff6f7cab76640d`.
 - Source review only; no local Go execution environment is connected to this GitHub write operation. CI status will be recorded separately and does not block the next protocol-coverage increment.
+
+
+### CI status — malformed UDT numeric scalar matrix
+
+- Push Actions run #24829 (`50293406085`) for commit `1b369d9421d1486d7619b60c12fe2a0d0d5806d2`: both Windows native Automation and Go 1.23 jobs completed as failed with empty `steps` arrays and no runner allocation (`runner_id: 0`). No test command executed and no source-level test failure/pass can be inferred.
+- Treat this as CI infrastructure/runner startup failure. It does not block the next language-protocol coverage increment.
