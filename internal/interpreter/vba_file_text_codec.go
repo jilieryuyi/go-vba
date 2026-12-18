@@ -262,3 +262,138 @@ func (VBAWindows1250FileTextCodec) Decode(data []byte) (string, error) {
 	return decoded.String(), nil
 }
 
+
+
+// Windows single-byte code pages share the ASCII range and map bytes 0x80-0xff
+// through a host-selected 128-entry table. A zero table entry denotes an
+// undefined byte and is rejected rather than replaced.
+func encodeWindowsSingleByte(value, codePage string, high [128]rune) ([]byte, error) {
+	if !utf8.ValidString(value) {
+		return nil, fmt.Errorf("string is not valid UTF-8")
+	}
+	encoded := make([]byte, 0, len(value))
+	for _, r := range value {
+		if r <= 0x7f {
+			encoded = append(encoded, byte(r))
+			continue
+		}
+		found := false
+		for i, candidate := range high {
+			if candidate != 0 && candidate == r {
+				encoded = append(encoded, byte(0x80+i))
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("character %U is not representable in Windows-%s", r, codePage)
+		}
+	}
+	return encoded, nil
+}
+
+func decodeWindowsSingleByte(data []byte, codePage string, high [128]rune) (string, error) {
+	var decoded strings.Builder
+	for offset, value := range data {
+		if value >= 0x80 {
+			r := high[int(value-0x80)]
+			if r == 0 {
+				return "", fmt.Errorf("undefined Windows-%s byte 0x%02x at offset %d", codePage, value, offset)
+			}
+			decoded.WriteRune(r)
+			continue
+		}
+		decoded.WriteRune(rune(value))
+	}
+	return decoded.String(), nil
+}
+
+// VBAWindows1253FileTextCodec is an explicit Windows-1253 (Greek) adapter.
+// It is opt-in and is never inferred from the process locale.
+type VBAWindows1253FileTextCodec struct{}
+
+var windows1253HighRunes = [128]rune{
+	'€', 0, '‚', 'ƒ', '„', '…', '†', '‡',
+	0, '‰', 0, '‹', 0, 0, 0, 0,
+	0, '‘', '’', '“', '”', '•', '–', '—',
+	0, '™', 0, '›', 0, 0, 0, 0,
+	' ', '΅', 'Ά', '£', '¤', '¥', '¦', '§',
+	'¨', '©', 0, '«', '¬', '­', '®', '―',
+	'°', '±', '²', '³', '΄', 'µ', '¶', '·',
+	'Έ', 'Ή', 'Ί', '»', 'Ό', '½', 'Ύ', 'Ώ',
+	'ΐ', 'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η',
+	'Θ', 'Ι', 'Κ', 'Λ', 'Μ', 'Ν', 'Ξ', 'Ο',
+	'Π', 'Ρ', 0, 'Σ', 'Τ', 'Υ', 'Φ', 'Χ',
+	'Ψ', 'Ω', 'Ϊ', 'Ϋ', 'ά', 'έ', 'ή', 'ί',
+	'ΰ', 'α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η',
+	'θ', 'ι', 'κ', 'λ', 'μ', 'ν', 'ξ', 'ο',
+	'π', 'ρ', 'ς', 'σ', 'τ', 'υ', 'φ', 'χ',
+	'ψ', 'ω', 'ϊ', 'ϋ', 'ό', 'ύ', 'ώ', 0,
+}
+
+func (VBAWindows1253FileTextCodec) Encode(value string) ([]byte, error) {
+	return encodeWindowsSingleByte(value, "1253", windows1253HighRunes)
+}
+func (VBAWindows1253FileTextCodec) Decode(data []byte) (string, error) {
+	return decodeWindowsSingleByte(data, "1253", windows1253HighRunes)
+}
+
+// VBAWindows1254FileTextCodec is an explicit Windows-1254 (Turkish) adapter.
+// It is opt-in and is never inferred from the process locale.
+type VBAWindows1254FileTextCodec struct{}
+
+var windows1254HighRunes = [128]rune{
+	'€', 0, '‚', 'ƒ', '„', '…', '†', '‡',
+	'ˆ', '‰', 'Š', '‹', 'Œ', 0, 0, 0,
+	0, '‘', '’', '“', '”', '•', '–', '—',
+	'˜', '™', 'š', '›', 'œ', 0, 0, 'Ÿ',
+	' ', '¡', '¢', '£', '¤', '¥', '¦', '§',
+	'¨', '©', 'ª', '«', '¬', '­', '®', '¯',
+	'°', '±', '²', '³', '´', 'µ', '¶', '·',
+	'¸', '¹', 'º', '»', '¼', '½', '¾', '¿',
+	'À', 'Á', 'Â', 'Ã', 'Ä', 'Å', 'Æ', 'Ç',
+	'È', 'É', 'Ê', 'Ë', 'Ì', 'Í', 'Î', 'Ï',
+	'Ğ', 'Ñ', 'Ò', 'Ó', 'Ô', 'Õ', 'Ö', '×',
+	'Ø', 'Ù', 'Ú', 'Û', 'Ü', 'İ', 'Ş', 'ß',
+	'à', 'á', 'â', 'ã', 'ä', 'å', 'æ', 'ç',
+	'è', 'é', 'ê', 'ë', 'ì', 'í', 'î', 'ï',
+	'ğ', 'ñ', 'ò', 'ó', 'ô', 'õ', 'ö', '÷',
+	'ø', 'ù', 'ú', 'û', 'ü', 'ı', 'ş', 'ÿ',
+}
+
+func (VBAWindows1254FileTextCodec) Encode(value string) ([]byte, error) {
+	return encodeWindowsSingleByte(value, "1254", windows1254HighRunes)
+}
+func (VBAWindows1254FileTextCodec) Decode(data []byte) (string, error) {
+	return decodeWindowsSingleByte(data, "1254", windows1254HighRunes)
+}
+
+// VBAWindows1257FileTextCodec is an explicit Windows-1257 (Baltic) adapter.
+// It is opt-in and is never inferred from the process locale.
+type VBAWindows1257FileTextCodec struct{}
+
+var windows1257HighRunes = [128]rune{
+	'€', 0, '‚', 0, '„', '…', '†', '‡',
+	0, '‰', 0, '‹', 0, '¨', 'ˇ', '¸',
+	0, '‘', '’', '“', '”', '•', '–', '—',
+	0, '™', 0, '›', 0, '¯', '˛', 0,
+	' ', 0, '¢', '£', '¤', 0, '¦', '§',
+	'Ø', '©', 'Ŗ', '«', '¬', '­', '®', 'Æ',
+	'°', '±', '²', '³', '´', 'µ', '¶', '·',
+	'ø', '¹', 'ŗ', '»', '¼', '½', '¾', 'æ',
+	'Ą', 'Į', 'Ā', 'Ć', 'Ä', 'Å', 'Ę', 'Ē',
+	'Č', 'É', 'Ź', 'Ė', 'Ģ', 'Ķ', 'Ī', 'Ļ',
+	'Š', 'Ń', 'Ņ', 'Ó', 'Ō', 'Õ', 'Ö', '×',
+	'Ų', 'Ł', 'Ś', 'Ū', 'Ü', 'Ż', 'Ž', 'ß',
+	'ą', 'į', 'ā', 'ć', 'ä', 'å', 'ę', 'ē',
+	'č', 'é', 'ź', 'ė', 'ģ', 'ķ', 'ī', 'ļ',
+	'š', 'ń', 'ņ', 'ó', 'ō', 'õ', 'ö', '÷',
+	'ų', 'ł', 'ś', 'ū', 'ü', 'ż', 'ž', '˙',
+}
+
+func (VBAWindows1257FileTextCodec) Encode(value string) ([]byte, error) {
+	return encodeWindowsSingleByte(value, "1257", windows1257HighRunes)
+}
+func (VBAWindows1257FileTextCodec) Decode(data []byte) (string, error) {
+	return decodeWindowsSingleByte(data, "1257", windows1257HighRunes)
+}
