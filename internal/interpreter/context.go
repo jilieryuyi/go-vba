@@ -5569,8 +5569,15 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		}
 	}
 fieldDone:
+	// Input # delimiters are ASCII bytes, but the field payload uses the
+	// host's explicitly configured VBA text code page just like Line Input #.
+	// Decode only after locating the field boundary so multibyte payload bytes
+	// cannot be mistaken for commas, quotes, or line terminators.
+	fieldText, decodeErr := c.currentFileTextCodec().Decode([]byte(raw.String()))
+	if decodeErr != nil {
+		return runtime.Variant{}, fmt.Errorf("Input %d: decode field text: %w", number, decodeErr)
+	}
 	if len(targetKinds) > 0 && targetKinds[0] == runtime.StringKind {
-		fieldText := raw.String()
 		if strings.HasPrefix(fieldText, "\"") {
 			fields, err := decodeWriteRecord(fieldText)
 			if err != nil {
@@ -5583,17 +5590,17 @@ fieldDone:
 		}
 		return runtime.String(fieldText), nil
 	}
-	fields, err := decodeWriteRecord(raw.String())
+	fields, err := decodeWriteRecord(fieldText)
 	if err != nil {
-		if strings.HasPrefix(raw.String(), "\"") {
+		if strings.HasPrefix(fieldText, "\"") {
 			return runtime.Variant{}, err
 		}
 		// Input # permits unquoted String fields. Numeric and special-value
 		// spellings are decoded above; remaining text is a String value.
-		return runtime.String(raw.String()), nil
+		return runtime.String(fieldText), nil
 	}
 	if len(fields) != 1 {
-		return runtime.Variant{}, fmt.Errorf("Input #: malformed field %q", raw.String())
+		return runtime.Variant{}, fmt.Errorf("Input #: malformed field %q", fieldText)
 	}
 	return fields[0], nil
 }
