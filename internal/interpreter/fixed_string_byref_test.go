@@ -444,3 +444,22 @@ func TestStandardProcedureByRefFixedStringMultidimensionalArrayElementPreservesW
 		t.Fatalf("values(2, -1) = %q, %v; want five spaces", untouchedText, err)
 	}
 }
+
+
+// Parentheses around an argument expression force a value argument in VBA,
+// even when the receiving parameter is declared ByRef. Mutations inside the
+// procedure must therefore not write through to fixed-width caller storage.
+func TestStandardProcedureParenthesizedByRefFixedStringDoesNotWriteBack(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "ParenthesizedFixedStringByRef",
+		"Private value As String * 5\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub",
+		"value = \"keep\": Assign (value)")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "keep " {
+		t.Fatalf("caller value = %q, %v; want unchanged fixed-width value %q after parenthesized ByRef argument", actual, err, "keep ")
+	}
+}
