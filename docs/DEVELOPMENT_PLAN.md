@@ -9496,3 +9496,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Semantics: distinguish an error returned by the provider from the number of bytes it actually accepted. A full byte count is a committed write even when the call reports an ancillary error; a short count remains an incomplete write and does not publish a completed Random record.
 - Implementation commit: `cd8fa7cfd8ca2e04cc9673097fca6f8cc505122e`.
 - Test commits: `9979490d27d1e9e6f1247aceffb7df015663d56a`, `ba052d429777114d27e049ec402d4d291020e9ea`.
+
+
+## 2026-12-19 — Binary zero-byte Get and EOF state
+
+- [x] Correct Binary `Get` with a zero-byte request to clear the prior incomplete-Get EOF flag. The operation succeeds without consuming bytes; `Loc` and the stream cursor remain unchanged.
+- [x] Add a regression that first establishes EOF with an incomplete Binary Get, then performs a zero-byte Get and verifies EOF becomes False while Loc/cursor remain unchanged.
+- [x] Keep the case in the existing `internal/interpreter/binary_file_io_test.go`; no new test file.
+- [ ] Run focused file I/O tests and `go test ./...` on a functioning runner. Actions jobs have repeatedly failed before allocating runners, so execution remains unverified.
+- Normative basis: MS-VBAL §6.1.2.5.1.3 states that for Binary/Random, EOF remains False until the last executed Get is unable to read an entire record; a zero-byte request completes without attempting to consume a record. Reference: https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf (EOF function, p. 197).
+- Implementation commit: `e064c6079aeafed7cbe50b7a4ecb24966eed435d`.
+- Test commit: `4d6b060d2d26de7bc9124a41d6101e42a7e8eb90`.
