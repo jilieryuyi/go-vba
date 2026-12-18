@@ -695,3 +695,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `7f8d80ac4ca36a5be88fb79798d5868b8c32ea72`.
 - Push workflow #24588 (run ID `50277979448`) completed with both Go 1.23 and Windows native Automation jobs failed; both report `steps: null` and no log URL. No compiler or test output is available, so execution remains unverified. This is not evidence of a source-level test failure; CI remains non-blocking.
 - Plan update commit: `34e217a438d28ddb108433941446a71542d2b64e`.
+
+
+## 2026-12-18 implementation increment — dynamic array descriptor rank endpoints
+
+- [x] Reject a zero-rank Random dynamic-array descriptor explicitly.
+- [x] Exercise the maximum supported 60-dimensional descriptor with a minimal valid one-element payload and verify all decoded bounds and element access.
+- [x] Test every strict prefix of the maximum-rank descriptor; all incomplete descriptors must fail before consuming bytes.
+- [x] Keep the cases in the existing `internal/interpreter/vba_binary_codec_test.go` module test file.
+- [ ] Run focused `TestVBAFileDynamicArrayDecoder*` tests and the full Go suite on a functioning runner; no passing result is claimed yet.
+- LP-03/LP-06: closes the missing zero-rank and exact maximum-rank descriptor endpoint cases, plus exhaustive descriptor truncation at rank 60. It does not close the full malformed dynamic-array payload/spec matrix.
