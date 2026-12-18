@@ -2001,7 +2001,7 @@ func TestErrLastDllErrorResetByOnErrorAndResume(t *testing.T) {
 	}
 
 	ctx.RecordLastDllError(1234)
-	if err := ctx.Execute(parseStatementsForContext("On Error GoTo Handler\nErr.Raise 777\nHandler:\nResume Next")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("On Error GoTo Handler\nErr.Raise 777\nGoTo Done\nHandler:\nResume Next\nDone:")); err != nil {
 		t.Fatalf("execute On Error GoTo / Resume Next: %v", err)
 	}
 	assertLastDllError(0, "after Resume Next")
