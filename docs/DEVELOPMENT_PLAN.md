@@ -9136,3 +9136,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Keep descriptor and Random Get regressions consolidated in `internal/interpreter/get_put_file_test.go`.
 - [ ] Execute focused tests, full Go suite, race, vet, and gofmt on a functioning Go 1.23 runner; no pass is claimed until observed.
 - LP-03/LP-05: strengthens descriptor validation and multidimensional dynamic UDT array evidence. It does not close Binary UDT array parity or the complete VBA protocol matrix.
+
+
+## Validation log — dynamic UDT array descriptor matrix
+
+- Test commit: `826cf68b2b36d9ceda5d1c9b4d542e47b1d5ff58`.
+- Push workflow #24641 (run ID `50281106009`) completed with both Go 1.23 jobs failed; GitHub returned `steps: null` and `logs_url: null` for both jobs. The cause remains unavailable. No test pass is claimed.
+- Plan commits: `75ce428ce31bed7eb6f54ebbc5f0fa0b90eb0efd` and `de1ca28dd8e52cd770d1252e7ead585f95b91f31`.
+- CI remains non-blocking. Next: audit Binary-mode UDT arrays and test malformed descriptor behavior through the public Get path, then revisit whether the current descriptor representation is a documented compatibility behavior or an implementation-specific extension.
