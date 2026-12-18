@@ -15,12 +15,12 @@ type VBAUDTFieldLayout struct {
 	Kind        runtime.Kind
 	Offset      int
 	Size        int
-	Encoding    string // currently "ASCII" for fixed-width String fields
+	Encoding    string // currently "ASCII" for fixed-width String fields and String*n array elements
 	Nested      *VBAUDTLayout
 	ArrayElementNested *VBAUDTLayout
 	ArrayBounds []runtime.ArrayBound
 	ElementKind runtime.Kind
-	ElementSize int
+	ElementSize int // required for StringKind array elements; zero for other fields
 	EnumTypeName string
 	EnumTypeIdentity string
 	ElementEnumTypeName string
@@ -82,7 +82,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			if field.Size != 0 && field.Size != field.Nested.Size {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested layout size %d does not match declared size %d", name, field.Name, field.Nested.Size, field.Size)
 			}
-			if field.Encoding != "" || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ArrayElementNested != nil {
+			if field.Encoding != "" || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ArrayElementNested != nil || field.ElementSize != 0 {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: nested field has incompatible metadata", name, field.Name)
 			}
 			width = field.Nested.Size
@@ -149,7 +149,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 			field.Size = width
 			field.ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...)
 		} else if field.Kind == runtime.StringKind {
-			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind {
+			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: fixed String has incompatible composite metadata", name, field.Name)
 			}
 			if field.Size < 1 {
@@ -167,7 +167,7 @@ func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, err
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: Enum metadata requires Long storage and both name and identity", name, field.Name)
 			}
 			if field.ElementEnumTypeName != "" || field.ElementEnumTypeIdentity != "" { return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: array Enum metadata cannot be used on a scalar", name, field.Name) }
-			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind {
+			if field.Nested != nil || field.ArrayElementNested != nil || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 {
 				return VBAUDTLayout{}, fmt.Errorf("VBA UDT %s.%s: scalar field has incompatible composite metadata", name, field.Name)
 			}
 			if field.Encoding != "" {
