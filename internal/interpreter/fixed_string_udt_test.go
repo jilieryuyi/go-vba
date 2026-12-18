@@ -102,3 +102,15 @@ func TestNormalizeFixedLengthStringUsesUTF16CodeUnits(t *testing.T) {
 		})
 	}
 }
+
+
+// A Variant receives the value of a fixed-width UDT field without inheriting
+// the field's declared width. Writing it back must normalize against the
+// destination field declaration again.
+func TestExecuteFixedLengthUDTFieldVariantRoundTripReappliesWidth(t *testing.T) {
+	record := executeFixedStringUDTModule(t, "FixedStringUDTFieldVariantRoundTrip",
+		"Private Type Record\nName As String * 5\nEnd Type\n"+
+			"Private record As Record\nPrivate source As String\nPrivate snapshot As Variant",
+		"record.Name = source\nsnapshot = record.Name\nsnapshot = \"xy\"\nrecord.Name = snapshot")
+	assertFixedStringField(t, record, "Name", "xy   ")
+}
