@@ -1923,3 +1923,37 @@ func TestVBAWindows1251FileTextCodecRoundTripsCompleteByteTable(t *testing.T) {
 		t.Fatal("Windows-1251 accepted undefined byte 0x98")
 	}
 }
+
+
+// TestVBAWindows1252FileTextCodecRoundTripsCompleteByteTable checks every
+// defined Windows-1252 byte and rejects each of the five undefined C1 slots.
+// This guards the complete mapping rather than only a handful of common glyphs.
+func TestVBAWindows1252FileTextCodecRoundTripsCompleteByteTable(t *testing.T) {
+	codec := VBAWindows1252FileTextCodec{}
+	undefined := map[byte]bool{0x81: true, 0x8d: true, 0x8f: true, 0x90: true, 0x9d: true}
+	for value := 0; value <= 0xff; value++ {
+		encoded := []byte{byte(value)}
+		decoded, err := codec.Decode(encoded)
+		if undefined[byte(value)] {
+			if err == nil {
+				t.Errorf("Windows-1252 undefined byte 0x%02x was accepted", value)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("decode byte 0x%02x: %v", value, err)
+		}
+		reencoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("encode decoded byte 0x%02x (%q): %v", value, decoded, err)
+		}
+		if !bytes.Equal(reencoded, encoded) {
+			t.Errorf("byte 0x%02x round-tripped as %x", value, reencoded)
+		}
+	}
+	for value := range undefined {
+		if _, err := codec.Decode([]byte{value}); err == nil {
+			t.Errorf("Windows-1252 accepted undefined byte 0x%02x", value)
+		}
+	}
+}
