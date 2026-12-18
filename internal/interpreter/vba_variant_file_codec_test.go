@@ -1026,3 +1026,58 @@ func TestVBAFileVariantBinaryDescriptorRoundTripCoversEveryScalarSubtype(t *test
 		})
 	}
 }
+
+// TestVBAFileVariantRandomDescriptorRoundTripCoversEveryScalarSubtype checks
+// every supported scalar Variant descriptor in Random mode, including the
+// mode-specific length-prefixed String payload.
+func TestVBAFileVariantRandomDescriptorRoundTripCoversEveryScalarSubtype(t *testing.T) {
+	decimal := mustVBAFileTestDecimal(t, "-123.45")
+	tests := []struct {
+		name  string
+		value runtime.Variant
+		want  uint16
+	}{
+		{"Empty", runtime.Empty(), 0x0000},
+		{"Null", runtime.Null(), 0x0001},
+		{"Integer", runtime.Integer(-7), 0x0002},
+		{"Long", runtime.Long(123456), 0x0003},
+		{"Single", runtime.Single(1.5), 0x0004},
+		{"Double", runtime.Double(1.5), 0x0005},
+		{"Currency", runtime.Currency(15000), 0x0006},
+		{"Date", runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)), 0x0007},
+		{"String", runtime.String("protocol"), 0x0008},
+		{"Error", runtime.ErrorValue(13), 0x0010},
+		{"Boolean", runtime.Boolean(true), 0x0011},
+		{"Decimal", decimal, 0x0014},
+		{"LongLong", runtime.LongLong(7), 0x0020},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileVariant(test.value, true)
+			if err != nil {
+				t.Fatalf("encode Random Variant: %v", err)
+			}
+			if len(encoded) < 2 || binary.LittleEndian.Uint16(encoded[:2]) != test.want {
+				t.Fatalf("descriptor bytes = %x, want 0x%04x", encoded[:min(len(encoded), 2)], test.want)
+			}
+			stream := append(append([]byte(nil), encoded...), 0xfa, 0xce)
+			decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), stream, true)
+			if err != nil {
+				t.Fatalf("decode Random Variant: %v", err)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+			}
+			if decoded.Kind() != test.value.Kind() {
+				t.Fatalf("decoded kind = %s, want %s", decoded.Kind(), test.value.Kind())
+			}
+			equal, equalErr := decoded.Equal(test.value)
+			if equalErr != nil || !equal {
+				t.Fatalf("decoded value = %v, want %v (equal=%v, err=%v)", decoded, test.value, equal, equalErr)
+			}
+			if !bytes.Equal(stream[consumed:], []byte{0xfa, 0xce}) {
+				t.Fatalf("trailing bytes = %x, want face", stream[consumed:])
+			}
+		})
+	}
+}
