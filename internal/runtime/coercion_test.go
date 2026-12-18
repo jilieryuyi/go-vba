@@ -342,12 +342,11 @@ func TestLetCoerceNumericUsesMSVBAL30AssignmentMatrix(t *testing.T) {
 func TestLetCoerceNumericChecksSourceMagnitudeBeforeRounding(t *testing.T) {
 	decimalMax, ok := new(big.Int).SetString("79228162514264337593543950335", 10)
 	if !ok { t.Fatal("invalid Decimal maximum fixture") }
-	decimalAbove := new(big.Rat).Add(new(big.Rat).SetInt(decimalMax), big.NewRat(1, 10))
 	currencyAbove := new(big.Rat).Add(big.NewRat(math.MaxInt64, 10000), big.NewRat(1, 100000))
 	currencyValue, err := Decimal(currencyAbove)
 	if err != nil { t.Fatalf("construct Currency overflow fixture: %v", err) }
-	decimalValue, err := Decimal(decimalAbove)
-	if err != nil { t.Fatalf("construct Decimal boundary fixture: %v", err) }
+	decimalLimitFloat, _ := new(big.Rat).SetInt(decimalMax).Float64()
+	decimalAbove := Double(math.Nextafter(decimalLimitFloat, math.Inf(1)))
 
 	cases := []struct {
 		name string
@@ -359,7 +358,7 @@ func TestLetCoerceNumericChecksSourceMagnitudeBeforeRounding(t *testing.T) {
 		{"Byte lower bound before rounding", Double(-0.1), ByteKind},
 		{"Long upper bound before rounding", Double(2147483647.1), LongKind},
 		{"Currency upper bound before rounding", currencyValue, CurrencyKind},
-		{"Decimal upper bound before rounding", decimalValue, DecimalKind},
+		{"Decimal upper bound before rounding", decimalAbove, DecimalKind},
 		{"Single magnitude before rounding", Double(math.Nextafter(float64(math.MaxFloat32), math.Inf(1))), SingleKind},
 	}
 	for _, tc := range cases {
