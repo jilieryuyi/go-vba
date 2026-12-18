@@ -669,3 +669,41 @@ func TestRandomGetPartialRecordReadLeavesCursorAtActualEOF(t *testing.T) {
 		t.Fatalf("stream position after partial Get record 2 = %d, %v; want actual EOF 6", position, seekErr)
 	}
 }
+
+
+func TestRandomPutAfterSeekBeyondEOFExtendsWithZeroFilledGap(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-sparse-extension.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{11, 0, 0, 0}}
+	if err := ctx.OpenFileNumber(75, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(75, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.SeekFileRecord(75, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.PutFileRecord(75, 4, []byte{44, 0, 0, 0}); err != nil {
+		t.Fatalf("PutFileRecord at record 4 after seeking beyond EOF: %v", err)
+	}
+	want := []byte{
+		11, 0, 0, 0,
+		0, 0, 0, 0,
+		0, 0, 0, 0,
+		44, 0, 0, 0,
+	}
+	if got := fs.files[path].data; !bytes.Equal(got, want) {
+		t.Fatalf("extended Random file = %v, want %v", got, want)
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 16 {
+		t.Fatalf("stream position after sparse Put = %d, %v; want 16", position, err)
+	}
+
+	if _, err := ctx.GetFileRecord(75, 5); !errors.Is(err, io.EOF) {
+		t.Fatalf("Get record immediately after EOF = %v, want io.EOF", err)
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 16 {
+		t.Fatalf("stream position after EOF Get = %d, %v; want 16", position, err)
+	}
+}
