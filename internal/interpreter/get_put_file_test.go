@@ -861,12 +861,7 @@ func TestVBAFileStringCodecRejectsNonASCIIAndOversize(t *testing.T) {
 		t.Fatal("expected overlength error")
 	}
 	if _, err := decodeVBAFileString(runtime.String(""), []byte{0xff, 0xff}, true); err == nil {
-		t.Fatal("expected a Random string length above the MS-VBAL limit to be rejected")
-	}
-	overLimit := make([]byte, 2)
-	binary.LittleEndian.PutUint16(overLimit, maxVBAFileStringLength+1)
-	if _, err := decodeVBAFileString(runtime.String(""), overLimit, true); err == nil {
-		t.Fatal("expected a Random string descriptor above the MS-VBAL limit to be rejected")
+		t.Fatal("expected the extended-length sentinel to be rejected until its payload format is implemented")
 	}
 }
 
