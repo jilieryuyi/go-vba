@@ -1688,3 +1688,98 @@ func TestRandomVariantDynamicArrayRejectsEveryTruncatedDescriptorAndPayloadPrefi
 	}
 }
 
+
+
+type testSingleByteTextCodec struct{}
+
+func (testSingleByteTextCodec) Encode(value string) ([]byte, error) {
+	switch value {
+	case "café":
+		return []byte{'c', 'a', 'f', 0xe9}, nil
+	case "A":
+		return []byte{'A'}, nil
+	default:
+		return nil, fmt.Errorf("unmapped test character sequence %q", value)
+	}
+}
+
+func (testSingleByteTextCodec) Decode(data []byte) (string, error) {
+	if bytes.Equal(data, []byte{'c', 'a', 'f', 0xe9}) {
+		return "café", nil
+	}
+	if bytes.Equal(data, []byte{'A'}) {
+		return "A", nil
+	}
+	return "", fmt.Errorf("invalid test byte sequence %x", data)
+}
+
+func TestVBAFileStringCodecUsesHostSingleByteEncoding(t *testing.T) {
+	codec := testSingleByteTextCodec{}
+	for _, random := range []bool{false, true} {
+		encoded, err := encodeVBAFileStringWithCodec(runtime.String("café"), random, codec)
+		if err != nil {
+			t.Fatalf("random=%t encode: %v", random, err)
+		}
+		want := []byte{'c', 'a', 'f', 0xe9}
+		if random {
+			want = append([]byte{4, 0}, want...)
+		}
+		if !bytes.Equal(encoded, want) {
+			t.Fatalf("random=%t bytes = %x, want %x", random, encoded, want)
+		}
+		decoded, err := decodeVBAFileStringWithCodec(runtime.String(""), encoded, random, codec)
+		if err != nil {
+			t.Fatalf("random=%t decode: %v", random, err)
+		}
+		if got, _ := decoded.Text(); got != "café" {
+			t.Fatalf("random=%t decoded = %q, want café", random, got)
+		}
+	}
+}
+
+func TestVBAFileStringCodecRejectsInvalidCodecBehavior(t *testing.T) {
+	tests := []struct {
+		name string
+		codec VBAFileTextCodec
+		value string
+	}{
+		{name: "nil codec", codec: nil, value: "A"},
+		{name: "multi-byte mapping", codec: testMultiByteTextCodec{}, value: "A"},
+		{name: "unmappable character", codec: testSingleByteTextCodec{}, value: "中"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := encodeVBAFileStringWithCodec(runtime.String(test.value), false, test.codec); err == nil {
+				t.Fatal("expected codec failure")
+			}
+		})
+	}
+	if _, err := decodeVBAFileStringWithCodec(runtime.String(""), []byte{'?'}, false, testSingleByteTextCodec{}); err == nil {
+		t.Fatal("expected malformed encoded bytes to be rejected")
+	}
+}
+
+type testMultiByteTextCodec struct{}
+
+func (testMultiByteTextCodec) Encode(string) ([]byte, error) { return []byte{0x41, 0x42}, nil }
+func (testMultiByteTextCodec) Decode([]byte) (string, error) { return "A", nil }
+
+func TestVBAASCIIFileTextCodecPreservesASCIIAndRejectsNonASCII(t *testing.T) {
+	codec := VBAASCIIFileTextCodec{}
+	encoded, err := codec.Encode("ASCII\x00 text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(encoded), "ASCII\x00 text"; got != want {
+		t.Fatalf("ASCII encoded = %q, want %q", got, want)
+	}
+	if got, err := codec.Decode(encoded); err != nil || got != "ASCII\x00 text" {
+		t.Fatalf("ASCII decoded = %q, err=%v", got, err)
+	}
+	if _, err := codec.Encode("café"); err == nil {
+		t.Fatal("expected ASCII codec to reject non-ASCII text")
+	}
+	if _, err := codec.Decode([]byte{0x80}); err == nil {
+		t.Fatal("expected ASCII codec to reject non-ASCII bytes")
+	}
+}
