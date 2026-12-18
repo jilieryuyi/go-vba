@@ -3095,3 +3095,47 @@ values(1) = 222`); err != nil {
 		})
 	}
 }
+
+
+func TestRandomGetPartialDynamicArrayPayloadPreservesDestinationBoundsAndValues(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// One-dimensional descriptor: two elements with lower bound zero,
+	// followed by two Integer payloads. The provider stops after element zero.
+	data := []byte{
+		1, 0,
+		2, 0, 0, 0,
+		0, 0, 0, 0,
+		1, 0,
+		2, 0,
+	}
+	fs.files["partial-dynamic-array.dat"] = &memoryVBAStream{data: data}
+	executeFileSource(t, ctx, `Dim values() As Integer
+ReDim values(5 To 5)
+values(5) = 777
+Open "partial-dynamic-array.dat" For Random As #121 Len = 14`)
+	file := ctx.openFiles[121]
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 12, err: io.EOF}
+	err := executeFileSourceError(t, ctx, "Get #121, 1, values")
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("Get error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := values.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 5, Upper: 5}) {
+		t.Fatalf("dynamic array bounds after failed Get = %#v, want [5 To 5]", bounds)
+	}
+	value, err := values.ArrayAt([]int64{5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 777 {
+		t.Fatalf("values(5) after failed Get = %d, %v; want unchanged 777", got, err)
+	}
+}
