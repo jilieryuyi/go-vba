@@ -2251,3 +2251,35 @@ func TestWindowsCodePageCodecsRoundTripEveryDefinedByte(t *testing.T) {
 		})
 	}
 }
+
+
+type writeResultVBAStream struct {
+	VBAFileStream
+	count int
+	err   error
+}
+
+func (s writeResultVBAStream) Write(data []byte) (int, error) {
+	return s.count, s.err
+}
+
+func TestWriteFileNumberPreservesPartialCountAndProviderError(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(116, "partial-write-error.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	providerErr := fs.ErrPermission
+	file := ctx.openFiles[116]
+	file.stream = writeResultVBAStream{VBAFileStream: file.stream, count: 2, err: providerErr}
+
+	n, err := ctx.WriteFileNumber(116, []byte{1, 2, 3, 4})
+	if n != 2 {
+		t.Fatalf("WriteFileNumber count = %d, want provider-reported partial count 2", n)
+	}
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("WriteFileNumber error = %v, want wrapped provider error %v", err, providerErr)
+	}
+	if errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("WriteFileNumber error = %v; provider error must take precedence over synthetic short-write", err)
+	}
+}
