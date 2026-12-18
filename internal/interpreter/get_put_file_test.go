@@ -860,6 +860,9 @@ func TestVBAFileStringCodecRejectsNonASCIIAndOversize(t *testing.T) {
 	if _, err := encodeVBAFileString(runtime.String(string(tooLong)), true); err == nil {
 		t.Fatal("expected overlength error")
 	}
+	if _, err := decodeVBAFileString(runtime.String(""), []byte{0xff, 0xff}, true); err == nil {
+		t.Fatal("expected extended-length sentinel to be rejected until its payload format is implemented")
+	}
 }
 
 func TestRandomGetPutDeclaredVariantNumericFromSource(t *testing.T) {
