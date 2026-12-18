@@ -251,3 +251,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add negative-position regressions for all four paths in the existing `builtin_file_io_test.go`; no new test files.
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: prevents negative provider offsets from being treated as valid VBA file positions. Append `SeekEnd`/size consistency and remaining error/state semantics remain to be audited.
+
+## 2026-12-18 implementation increment — append position and stream size validation
+
+- [x] Validate `SeekEnd`'s returned append position and require it to match the provider's logical `Size()`.
+- [x] Centralize non-negative stream-size validation and apply it to `EOF` and `LOF`.
+- [x] Add append seek mismatch, negative append size, and negative `EOF`/`LOF` size regressions in the existing `builtin_file_io_test.go`.
+- [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-05: rejects invalid negative lengths and providers that report a successful append seek to a position inconsistent with the logical file size. Additional `Size`/position race and host-provider semantics remain to be audited.
