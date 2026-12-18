@@ -242,3 +242,4 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add regressions for mismatched-successful seeks in Binary Get/Put and Random Get/Put in the existing `binary_file_io_test.go`.
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: prevents a provider that returns nil error but reports the wrong absolute position from silently redirecting VBA file operations. Relative/current-position query semantics and the complete Seek/Loc/EOF contract remain under audit.
+- [x] Extend the mismatched-seek regression to sequential `SeekFileNumber` in the existing `builtin_file_io_test.go`; all absolute `SeekStart` calls in the interpreter file-I/O paths now go through the shared validator.
