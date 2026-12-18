@@ -9065,3 +9065,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; do not infer a pass from a queued/missing workflow run.
 - [ ] Continue the Get shape matrix with Binary dynamic arrays and complete-record malformed Variant/UDT payloads; preserve same-module test consolidation.
 - Evidence: test commit `29db45da69049d20ff18c7a6d13dd718c5b40250`; no push workflow run was returned immediately after the code commit.
+
+
+## 2026-12-18 — Binary dynamic Variant array partial-Get atomicity
+
+- [x] Add a Binary dynamic Variant-array regression with a complete first element and truncated second element payload; assert `io.ErrUnexpectedEOF` and verify all destination elements remain unchanged.
+- [x] Keep the test in the existing `internal/interpreter/get_put_file_test.go`; do not create another test file for the same module.
+- [ ] Run focused Get tests, `go test ./...`, race, vet, and gofmt on a functioning Go 1.23 runner; no passing result is claimed before execution.
+- [ ] Continue with malformed complete-element Variant descriptors/payloads, homogeneous dynamic array shapes, and nested UDT/array commit-boundary audit.
+- Evidence: test commit `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
