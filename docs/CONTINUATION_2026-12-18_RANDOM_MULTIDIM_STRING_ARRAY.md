@@ -225,3 +225,9 @@
 - [x] Added a focused regression test in the existing UDT layout test file for a two-dimensional dynamic UDT array whose child records contain fixed-width `String * 4` members.
 - [x] The test exercises fixed-string padding/truncation inside each nested record, preserves negative and non-zero array bounds, checks the following parent member boundary, and confirms Binary UDT encoding matches Random UDT member representation.
 - [ ] Runtime/CI execution remains pending; this is protocol coverage added, not a claimed passing test run.
+
+## 2026-12-18 — Variant subtypes inside UDT dynamic arrays
+
+- [x] Added a regression test in the existing UDT layout test file for a dynamic `Variant()` member containing Empty, Null, Long, String, Boolean, Error, and Double values.
+- [x] The test checks that subtype descriptors survive round-trip, array bounds are retained, and the following UDT member is decoded at the exact byte boundary with trailing bytes preserved.
+- [ ] Runtime/CI execution remains pending; no passing test result is claimed.
