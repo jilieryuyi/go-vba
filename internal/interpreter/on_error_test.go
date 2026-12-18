@@ -7162,3 +7162,61 @@ func TestErrClearDoesNotRearmActiveErrorHandler(t *testing.T) {
 		t.Fatalf("configured handler label = %q, want Handler", ctx.resumeState.errorLabel)
 	}
 }
+
+
+// Err.Clear only resets Err's public fields; Resume Next must still consume
+// the saved fault location and continue the suspended nested statement stream.
+func TestErrClearPreservesActiveResumeNextContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"before": runtime.Long(0),
+		"after": runtime.Long(0),
+		"finished": runtime.Long(0),
+		"capturedNumber": runtime.Long(-1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"before = before + 1\n" +
+			"If True Then\n" +
+			"missingInsideBlock = 1\n" +
+			"after = after + 1\n" +
+			"End If\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"capturedNumber = Err.Number\n" +
+			"Err.Clear\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"finished = finished + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Err.Clear must not destroy the pending Resume Next continuation: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"before": 1, "after": 1, "finished": 1, "capturedNumber": 0,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" ||
+		ctx.errState.source != "" {
+		t.Fatalf("Err.Clear/Resume Next should leave public Err fields clear: %+v", ctx.errState)
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("Resume Next left stale recovery state after Err.Clear: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
