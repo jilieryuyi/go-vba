@@ -584,11 +584,14 @@ func TestGetRejectsInvalidProviderReadCounts(t *testing.T) {
 type failingAbsoluteSeekVBAStream struct {
 	VBAFileStream
 	err error
+	failed bool
 }
 
-func (s failingAbsoluteSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
-	if whence == io.SeekStart {
-		return 0, s.err
+func (s *failingAbsoluteSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && !s.failed {
+		s.failed = true
+		position, _ := s.VBAFileStream.Seek(offset, whence)
+		return position, s.err
 	}
 	return s.VBAFileStream.Seek(offset, whence)
 }
@@ -608,7 +611,7 @@ func TestRandomSeekFileRecordFailurePreservesCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[87]
-	file.stream = failingAbsoluteSeekVBAStream{VBAFileStream: file.stream, err: errInjectedSeekFailure}
+	file.stream = &failingAbsoluteSeekVBAStream{VBAFileStream: file.stream, err: errInjectedSeekFailure}
 
 	if _, err := ctx.SeekFileRecord(87, 2); !errors.Is(err, errInjectedSeekFailure) {
 		t.Fatalf("SeekFileRecord error = %v; want injected provider error", err)
