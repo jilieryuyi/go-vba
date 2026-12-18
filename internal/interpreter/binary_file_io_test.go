@@ -1079,3 +1079,44 @@ func TestRandomPutRecordLengthMismatchMatrix(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomLocAndSeekUseDocumentedRecordPositions(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-loc-seek-record-position.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
+	if err := ctx.OpenFileNumber(85, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(85, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := ctx.Loc(85); err != nil || got != 0 {
+		t.Fatalf("initial Loc = %d, %v; want 0", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(85, nil); err != nil || got != 1 {
+		t.Fatalf("initial Seek = %d, %v; want next record 1", got, err)
+	}
+
+	if got, err := ctx.SeekFileRecord(85, 2); err != nil || got != 2 {
+		t.Fatalf("SeekFileRecord(2) = %d, %v; want 2", got, err)
+	}
+	if got, err := ctx.Loc(85); err != nil || got != 1 {
+		t.Fatalf("Loc at start of record 2 = %d, %v; want last completed record 1", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(85, nil); err != nil || got != 2 {
+		t.Fatalf("Seek at start of record 2 = %d, %v; want next record 2", got, err)
+	}
+
+	data, err := ctx.GetFileRecord(85, 2)
+	if err != nil || !bytes.Equal(data, []byte("BBBB")) {
+		t.Fatalf("GetFileRecord(2) = %q, %v; want BBBB", data, err)
+	}
+	if got, err := ctx.Loc(85); err != nil || got != 2 {
+		t.Fatalf("Loc after reading record 2 = %d, %v; want last completed record 2", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(85, nil); err != nil || got != 3 {
+		t.Fatalf("Seek after reading record 2 = %d, %v; want next record 3", got, err)
+	}
+}
