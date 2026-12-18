@@ -2088,6 +2088,44 @@ func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t
 	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
 		t.Fatalf("Tail = %v, want 0x12345678", decoded["Tail"])
 	}
+
+	// Binary UDT members follow the Random member representation, including
+	// the dynamic-array descriptor and each Variant element's subtype framing.
+	binaryWithFollowing := append(append([]byte(nil), binaryEncoded...), 0xbe, 0xef)
+	binaryDecoded, binaryConsumed, binaryErr := layout.DecodeBinary(binaryWithFollowing)
+	if binaryErr != nil {
+		t.Fatalf("DecodeBinary: %v", binaryErr)
+	}
+	if binaryConsumed != len(binaryEncoded) {
+		t.Fatalf("Binary consumed = %d, want %d", binaryConsumed, len(binaryEncoded))
+	}
+	if !bytes.Equal(binaryWithFollowing[binaryConsumed:], []byte{0xbe, 0xef}) {
+		t.Fatalf("Binary following bytes = %x, want beef", binaryWithFollowing[binaryConsumed:])
+	}
+	binaryBounds, binaryBoundsErr := binaryDecoded["Values"].ArrayBounds()
+	if binaryBoundsErr != nil || len(binaryBounds) != 1 || binaryBounds[0] != bounds[0] {
+		t.Fatalf("Binary Variant bounds = %#v, err=%v; want %#v", binaryBounds, binaryBoundsErr, bounds)
+	}
+	binaryValues, binaryValuesErr := binaryDecoded["Values"].Elements()
+	if binaryValuesErr != nil {
+		t.Fatal(binaryValuesErr)
+	}
+	if len(binaryValues) != len(values) {
+		t.Fatalf("Binary decoded %d Variant elements, want %d", len(binaryValues), len(values))
+	}
+	for i, want := range values {
+		if binaryValues[i].Kind() != want.Kind() {
+			t.Errorf("Binary Values[%d] subtype = %s, want %s", i, binaryValues[i].Kind(), want.Kind())
+			continue
+		}
+		equal, equalErr := binaryValues[i].Equal(want)
+		if equalErr != nil || !equal {
+			t.Errorf("Binary Values[%d] = %v, want %v (equal=%v, err=%v)", i, binaryValues[i], want, equal, equalErr)
+		}
+	}
+	if equal, _ := binaryDecoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Binary Tail = %v, want 0x12345678", binaryDecoded["Tail"])
+	}
 }
 
 
@@ -2115,8 +2153,18 @@ func TestVBAUDTStreamVariantDynamicArrayRejectsMalformedElementDescriptors(t *te
 		t.Run(test.name, func(t *testing.T) {
 			payload := append(append([]byte(nil), arrayDescriptor...), test.element...)
 			payload = append(payload, 0x78, 0x56, 0x34, 0x12)
-			if _, _, err := layout.DecodeRandom(payload); err == nil {
-				t.Fatal("expected malformed Variant array element descriptor to be rejected")
+			for _, mode := range []struct {
+				name   string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: layout.DecodeRandom},
+				{name: "Binary", decode: layout.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					if _, _, err := mode.decode(payload); err == nil {
+						t.Fatal("expected malformed Variant array element descriptor to be rejected")
+					}
+				})
 			}
 		})
 	}
