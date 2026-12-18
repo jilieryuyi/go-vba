@@ -3436,3 +3436,49 @@ Open "invalid-random-variant-array-payload.dat" For Random Access Read As #124 L
 		}
 	}
 }
+
+
+func TestRandomGetMalformedVariantArrayDescriptorPreservesAllDestinationElements(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// The Random dynamic-array header declares one dimension with two
+	// elements and lower bound zero. The first element is valid; the second
+	// has an unsupported complete 16-bit Variant descriptor.
+	fs.files["malformed-random-variant-array-descriptor.dat"] = &memoryVBAStream{data: []byte{
+		1, 0, // rank
+		2, 0, 0, 0, // dimension element count
+		0, 0, 0, 0, // lower bound
+		3, 0, 0x40, 0xe2, 0x01, 0x00, // Long Variant(123456)
+		0xff, 0xff, 0x12, 0x34, // unsupported descriptor and trailing bytes
+	}}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(0 To 1)
+values(0) = 111
+values(1) = False
+Open "malformed-random-variant-array-descriptor.dat" For Random Access Read As #124 Len = 20`)
+
+	tokens, lexDiagnostics := lexer.New("Get #124, 1, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random dynamic Variant array Get error = nil, want unknown descriptor error")
+	}
+
+	values, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []runtime.Variant{runtime.Long(111), runtime.Boolean(false)} {
+		got, getErr := values.ArrayAt([]int64{int64(index)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if equal, _ := got.Equal(want); !equal {
+			t.Fatalf("values(%d) after malformed Random Variant descriptor = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
+		}
+	}
+}
