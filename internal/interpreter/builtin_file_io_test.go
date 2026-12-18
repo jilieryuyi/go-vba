@@ -2090,7 +2090,7 @@ func TestEOFForOutputModeIsAlwaysTrue(t *testing.T) {
 
 func TestEOFRejectsNegativeProviderSize(t *testing.T) {
 	ctx, _ := newFileIOContext()
-	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileOutput, VBAFileWrite); err != nil {
+	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileBinary, VBAFileReadWrite); err != nil {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[78]
