@@ -9399,3 +9399,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Extend atomicity coverage to recognized-but-malformed Boolean/Decimal/Date payloads and nested Variant arrays; verify Get assignment boundaries.
 - [ ] Execute focused codec tests and `go test ./...` on an actionable Go runner; CI failures with no steps/logs do not block implementation and do not count as test results.
 - Evidence: test commit `f3782549ea0189950cf809f6f52556ef4fdfa6eb`; plan detail in `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md` (LP-03/LP-06).
+
+## 2026-12-18 — Recognized malformed Variant payload atomicity
+
+- [x] Add Boolean/Decimal/Date malformed payload atomicity coverage for Binary and Random Variant arrays, grouped in the existing `vba_variant_file_codec_test.go`.
+- [ ] Inspect nested Variant array staging and add failure-atomicity regression.
+- [ ] Verify Get statement destination and file cursor commit boundaries on malformed later elements.
+- [ ] Run focused codec tests and `go test ./...` when a functioning runner is available; no pass claimed.
+- Test commit: `0adf5504fa2c745becf2e5958af24d93be7458b0`.
