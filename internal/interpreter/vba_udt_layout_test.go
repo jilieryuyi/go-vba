@@ -1507,8 +1507,12 @@ func TestVBAUDTStreamFixedStringMemberRejectsInvalidMetadataAndValues(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Text": runtime.String("long")}); err == nil {
-		t.Fatal("expected overlong fixed String value to be rejected rather than truncated")
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Text": runtime.String("long")})
+	if err != nil {
+		t.Fatalf("overlong fixed String should be truncated according to VBA assignment semantics: %v", err)
+	}
+	if got, want := string(encoded), "lon"; got != want {
+		t.Fatalf("overlong fixed String bytes = %q, want truncated value %q", got, want)
 	}
 	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Text": runtime.String("é")}); err == nil {
 		t.Fatal("expected non-ASCII fixed String value to be rejected without a code-page mapping")
