@@ -4248,8 +4248,13 @@ func TestRandomGetPutMultidimensionalDynamicUDTArrayFromSource(t *testing.T) {
 	cell.arrayElementDefault = defaultPoint
 
 	executeFileSource(t, ctx, "Open \"dynamic-matrix-points.dat\" For Random As #130 Len = 40\nPut #130, 1, points")
-	if got := fs.files["dynamic-matrix-points.dat"].data[:34]; !bytes.Equal(got[:2], []byte{2, 0}) {
-		t.Fatalf("dynamic UDT matrix rank bytes = %x, want 0200", got[:2])
+	encoded := fs.files["dynamic-matrix-points.dat"].data
+	wantDescriptor := []byte{2, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 2, 0, 0, 0, 2, 0, 0, 0}
+	if len(encoded) < 34 {
+		t.Fatalf("dynamic UDT matrix record has %d bytes, want at least 34", len(encoded))
+	}
+	if !bytes.Equal(encoded[:len(wantDescriptor)], wantDescriptor) {
+		t.Fatalf("dynamic UDT matrix descriptor = %x, want %x", encoded[:len(wantDescriptor)], wantDescriptor)
 	}
 	if err := ctx.assign("points", runtime.UnallocatedArrayWithDefault(defaultPoint), ast.LetAssignment); err != nil {
 		t.Fatal(err)
