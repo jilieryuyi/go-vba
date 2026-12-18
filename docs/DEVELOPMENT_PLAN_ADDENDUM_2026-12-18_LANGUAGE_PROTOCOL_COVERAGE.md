@@ -2286,3 +2286,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the test in the existing `internal/interpreter/builtin_file_io_test.go` file.
 - [ ] Run focused file-I/O tests and full Go suite on a functioning runner.
 - Normative reference: Microsoft VBA EOF function remarks state that EOF always returns True for files opened For Output: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/eof-function.
+
+
+## 2026-12-18 — Random/Binary EOF follows Get completion state
+- [x] Cross-check EOF semantics against Microsoft VBA EOF remarks: Random/Binary EOF remains False until a Get cannot read a complete record; seeking beyond EOF alone does not set EOF.
+- [x] Track whether the most recent Random/Binary Get ended at EOF or unexpected EOF.
+- [x] Clear the incomplete-Get state after a subsequent complete Get.
+- [x] Preserve sequential-mode position/size behavior and Output-mode always-True behavior.
+- [x] Add Random and Binary regressions to the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Run focused file-I/O tests and the full Go suite on a functioning runner.
+- Normative reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/eof-function.
