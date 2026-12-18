@@ -8946,3 +8946,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Run focused codec tests, `go test ./...`, race, `go vet ./...`, and gofmt on a functioning Go 1.23 runner.
 - [ ] Continue the MS-VBAL §5.4.5.11 Put / Get descriptor audit, including UDT-contained dynamic arrays and exact variable-length payload consumption.
 - Evidence: test commit `8c185e168f08ac2b28e1473fc4e458d568412bdf`. No test pass is claimed.
+
+
+## 2026-12-18 — consumed-byte-aware Random dynamic-array decoding
+
+- [x] Added `decodeVBAFileDynamicArrayWithConsumed`, preserving the existing padding-tolerant decoder wrapper while exposing the exact end offset of the descriptor and variable-length element payload.
+- [x] Added focused tests for fixed-width Long, variable-width String, and variable-width Variant elements, with a sentinel following field to prove that the returned offset does not consume subsequent bytes.
+- [ ] Integrate the consumed-byte API into a containing-record decoder only after the actual MS-VBAL UDT/Put record grammar is verified; do not assume dynamic arrays are legal UDT members.
+- [ ] Run focused codec tests, full Go tests, race, vet, and Windows Office differential checks on an available runner. No test pass is claimed while Actions has no assigned runner.
+- Evidence commits: `4e795dc6c6cf398a243d7f78e7aa783c66199e70`, `b973d52969a0c3dd88005252edec21a399fcb7a0`.
