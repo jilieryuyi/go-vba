@@ -148,14 +148,14 @@ func (p *Parser) parseUserTypeDeclaration(start token.Token, access ast.AccessMo
 		} else {
 			field.Type = p.parseTypeReference()
 		}
-		end := fieldName.Span.End
-		if field.Type != nil {
-			end = field.Type.GetSpan().End
-		}
+		fieldSpan := source.Span{Start: fieldStart.Span.Start, End: fieldName.Span.End}
 		if len(field.Dimensions) > 0 {
-			end = field.Dimensions[len(field.Dimensions)-1].GetSpan().End
+			fieldSpan = fieldSpan.Merge(field.Dimensions[len(field.Dimensions)-1].GetSpan())
 		}
-		field.NodeBase = ast.NodeBase{Span: source.Span{Start: fieldStart.Span.Start, End: end}}
+		if field.Type != nil {
+			fieldSpan = fieldSpan.Merge(field.Type.GetSpan())
+		}
+		field.NodeBase = ast.NodeBase{Span: fieldSpan}
 		decl.Fields = append(decl.Fields, field)
 		if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.Comment && p.peek().Kind != token.EOF {
 			p.errorAt(p.peek(), diagPAR253, "unexpected token after user-defined type field")
