@@ -364,3 +364,22 @@ func TestWriteFileNumberPartialProviderErrorPreservesCauseAndByteCount(t *testin
 		t.Fatalf("WriteFileNumber error = %v, want byte-count context", err)
 	}
 }
+
+
+func TestRandomRecordLengthUsesVBAIntegerRange(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(50, "record-length.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	for _, length := range []int{-1, 0, 32768} {
+		if err := ctx.SetRandomRecordLength(50, length); err == nil {
+			t.Errorf("SetRandomRecordLength(%d) succeeded; want VBA Integer range error", length)
+		}
+	}
+	if err := ctx.SetRandomRecordLength(50, 32767); err != nil {
+		t.Fatalf("SetRandomRecordLength(32767) = %v; want success", err)
+	}
+	if got := ctx.openFiles[50].recordLen; got != 32767 {
+		t.Fatalf("record length = %d, want 32767", got)
+	}
+}
