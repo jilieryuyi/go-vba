@@ -243,3 +243,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
 - LP-05: prevents a provider that returns nil error but reports the wrong absolute position from silently redirecting VBA file operations. Relative/current-position query semantics and the complete Seek/Loc/EOF contract remain under audit.
 - [x] Extend the mismatched-seek regression to sequential `SeekFileNumber` in the existing `builtin_file_io_test.go`; all absolute `SeekStart` calls in the interpreter file-I/O paths now go through the shared validator.
+
+## 2026-12-18 implementation increment — current-position validation
+
+- [x] Add a shared `SeekCurrent` helper that rejects negative absolute positions returned by a stream provider.
+- [x] Apply it to `EOF`, `Loc`, implicit/current `Seek`, and `Line Input` carriage-return look-ahead positioning.
+- [x] Add negative-position regressions for all four paths in the existing `builtin_file_io_test.go`; no new test files.
+- [ ] Execute focused file-I/O tests and the full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-05: prevents negative provider offsets from being treated as valid VBA file positions. Append `SeekEnd`/size consistency and remaining error/state semantics remain to be audited.
