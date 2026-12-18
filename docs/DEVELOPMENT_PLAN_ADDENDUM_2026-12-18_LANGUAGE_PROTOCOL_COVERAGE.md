@@ -1973,3 +1973,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests; no passing test execution is claimed.
 - LP-05/LP-06: partial provider-error mapping now has explicit parity coverage across Binary and Random modes. This verifies the interpreter's error mapping contract; normative clause mapping and reference-runtime validation remain outstanding.
 - Commit: fbea772c122813e7b2a9eadc759a2ba841613283.
+
+
+## 2026-12-18 follow-up — Random Put record-boundary advance failure
+
+- [x] Add TestRandomPutAdvanceFailureKeepsWrittenPayloadAndRestoresPostWriteCursor in the existing internal/interpreter/binary_file_io_test.go module test file.
+- [x] Inject a failure only when Random Put seeks from the just-written payload end to the next fixed record boundary; verify the operation reports the record-advance context and preserves the provider cause.
+- [x] Assert already-written payload bytes are not rolled back and the failed absolute seek restores the actual post-write cursor, rather than the pre-Put cursor.
+- [ ] Execute focused and full Go tests; no passing test execution is claimed.
+- LP-05/LP-06: this distinguishes payload-write success from subsequent record-boundary positioning failure and characterizes the observable file/cursor state. Normative MS-VBAL behavior for this failure sequence still needs clause/reference-runtime confirmation.
+- Commit: f5db98fbef1261f45f83caabf86a575b068aab58.
