@@ -2132,3 +2132,43 @@ func TestVBAFileDynamicArrayDecoderRejectsMalformedDimensionHeaders(t *testing.T
 		})
 	}
 }
+
+
+func TestVBAFileDynamicArrayDecoderRankAndLowerBoundBoundaries(t *testing.T) {
+	t.Run("rank exceeds VBA SAFEARRAY limit", func(t *testing.T) {
+		data := []byte{61, 0}
+		if _, _, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), data); err == nil || !strings.Contains(err.Error(), "invalid dynamic array rank 61") {
+			t.Fatalf("decode error = %v, want rank-61 validation error", err)
+		}
+	})
+
+	for _, test := range []struct {
+		name  string
+		lower int32
+	}{
+		{name: "minimum signed lower bound", lower: math.MinInt32},
+		{name: "maximum signed lower bound", lower: math.MaxInt32},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := make([]byte, 14)
+			binary.LittleEndian.PutUint16(data[:2], 1)
+			binary.LittleEndian.PutUint32(data[2:6], 1)
+			binary.LittleEndian.PutUint32(data[6:10], uint32(test.lower))
+			binary.LittleEndian.PutUint32(data[10:14], 42)
+			array, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), data)
+			if err != nil {
+				t.Fatalf("decode valid boundary lower bound %d: %v", test.lower, err)
+			}
+			if consumed != len(data) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(data))
+			}
+			got, err := array.ArrayAt([]int64{int64(test.lower)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value, _ := got.Int64(); value != 42 {
+				t.Fatalf("array(%d) = %d, want 42", test.lower, value)
+			}
+		})
+	}
+}
