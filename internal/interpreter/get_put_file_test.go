@@ -3115,7 +3115,15 @@ values(5) = 777
 Open "partial-dynamic-array.dat" For Random As #121 Len = 14`)
 	file := ctx.openFiles[121]
 	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 12, err: io.EOF}
-	err := executeFileSourceError(t, ctx, "Get #121, 1, values")
+	tokens, lexDiagnostics := lexer.New("Get #121, 1, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+	}
+	err := ctx.Execute(statements)
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("Get error = %v, want io.ErrUnexpectedEOF", err)
 	}
