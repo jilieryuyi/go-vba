@@ -22993,3 +22993,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `60516803082c1203575cbc2657c185aae549e63c`.
 - Validation pending; this test has not been executed in this session. Earlier Actions runs failed before exposing runner steps (`steps: null`), so no pass is inferred.
 - Scope: one focused plain-Resume retry scenario. It does not establish full MS-VBAL error-handling conformance or 100% protocol coverage.
+
+
+## 2026-12-18 — Consecutive Variant file-record positioning
+
+- Extended the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file with `TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength`.
+- The regression concatenates a Variant String and a Variant Long, decodes them in sequence, and asserts the first decode consumes exactly its encoded record before the next type descriptor is read.
+- Covers both Binary String layout (no string-length prefix; destination-sized read) and Random String layout (16-bit string-length prefix).
+- Test commit: `810693e1b2bb7aca34b59b11cf1cd1f465bbc89f`.
+- Validation: no workflow run or combined status was reported for this commit at inspection time; no Go test, race, vet, or formatting pass is claimed.
+- Normative basis: MS-VBAL §5.4.5.11–§5.4.5.12, especially the Variant type descriptor table and Binary/Random String record layouts. This is a focused regression, not evidence of complete Put/Get or 100% MS-VBAL coverage.
