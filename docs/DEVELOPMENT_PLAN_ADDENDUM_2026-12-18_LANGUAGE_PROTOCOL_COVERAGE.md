@@ -1680,3 +1680,19 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Test commit: `f6e4f6a86adeb73b69475097f237d0c3f17b7cb0`.
 - Normative descriptor table: [MS-VBAL Put Statement, Variant Kind / Type Descriptor table](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca). Only the listed descriptor values are recognized; the tests exercise unassigned values and malformed high-byte/order forms.
+
+
+## 2026-12-18 implementation increment — malformed recognized Variant payloads in UDT arrays
+
+- [x] Add one shared malformed-payload matrix for all supported fixed-width Variant subtypes except Empty/Null, which have no payload.
+- [x] Cover truncated Integer, Long, Single, Double, Currency, Error, and LongLong payloads; invalid Date, noncanonical Boolean, invalid Decimal scale, and truncated Random String payload.
+- [x] Run each malformed element through fixed and dynamic Variant arrays embedded in sequential UDT streams.
+- [x] Assert Random and Binary UDT decoders reject the malformed value, consume zero bytes, and return no partial field map.
+- [x] Keep tests in `internal/interpreter/vba_udt_layout_test.go`.
+- [ ] Execute focused UDT tests and full Go suite on an allocated runner.
+- LP-03/LP-06: UDT Variant array tests now cover both unassigned descriptors and malformed payloads behind recognized descriptors, in fixed and dynamic array layouts. Remaining protocol audit includes exact payload validation for all supported subtypes, string codec/code-page edge cases, dynamic array descriptor overflow and bounds, and nested array/UDT composition. 100% protocol coverage remains unclaimed.
+
+### Validation log — recognized Variant payload failures
+
+- Test commit: `c7d8d4e288e5a518858898b39ad17187b1e34bdd`.
+- Coverage matrix is based on the subtype payload grammar already centralized in `vba_variant_file_codec.go` and the scalar decoders; no new wire representation or permissive fallback was introduced.
