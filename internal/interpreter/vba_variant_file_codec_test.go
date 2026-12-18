@@ -1195,3 +1195,30 @@ func TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement(t *testin
 		}
 	}
 }
+
+
+// TestVBAFileRandomStringEncoderRespectsRecommendedLimitAndNeverEmitsExtendedSentinel
+// keeps the implementation's documented MS-VBAL recommended character limit
+// explicit. 65526 is below the 64-KiB threshold, so the FF FF extended marker
+// is intentionally unreachable for strings accepted by this implementation.
+func TestVBAFileRandomStringEncoderRespectsRecommendedLimitAndNeverEmitsExtendedSentinel(t *testing.T) {
+	maxText := strings.Repeat("x", maxVBAFileStringLength)
+	encoded, err := encodeVBAFileStringWithCodec(runtime.String(maxText), true, VBAASCIIFileTextCodec{})
+	if err != nil {
+		t.Fatalf("encode maximum supported Random String: %v", err)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != uint16(maxVBAFileStringLength) {
+		t.Fatalf("maximum descriptor = 0x%04x, want %d", got, maxVBAFileStringLength)
+	}
+	if len(encoded) != 2+maxVBAFileStringLength {
+		t.Fatalf("maximum encoded length = %d, want %d", len(encoded), 2+maxVBAFileStringLength)
+	}
+	if binary.LittleEndian.Uint16(encoded[:2]) == 0xffff {
+		t.Fatal("accepted string must not emit the reserved extended-length sentinel")
+	}
+
+	tooLong := runtime.String(strings.Repeat("x", maxVBAFileStringLength+1))
+	if _, err := encodeVBAFileStringWithCodec(tooLong, true, VBAASCIIFileTextCodec{}); err == nil {
+		t.Fatal("string beyond the configured MS-VBAL recommended limit must be rejected")
+	}
+}
