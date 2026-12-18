@@ -3223,3 +3223,80 @@ func TestVBAUDTStreamDynamicStringArrayDescriptorBoundary(t *testing.T) {
 		t.Fatal("accepted dynamic UDT String array element beyond the ordinary 16-bit Random descriptor limit")
 	}
 }
+
+
+func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("StringArrayModes", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.ByteKind},
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"", "alpha", "omega"} {
+		if err := values.SetArrayAt([]int64{int64(i - 2)}, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := map[string]runtime.Variant{
+		"Prefix": runtime.Byte(0xa5),
+		"Values": values,
+		"Tail": runtime.Long(0x12345678),
+	}
+	randomBytes, err := layout.EncodeRandom(input)
+	if err != nil {
+		t.Fatalf("EncodeRandom: %v", err)
+	}
+	binaryBytes, err := layout.EncodeBinary(input)
+	if err != nil {
+		t.Fatalf("EncodeBinary: %v", err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary UDT bytes = %x, Random UDT bytes = %x; want identical member representation", binaryBytes, randomBytes)
+	}
+
+	for end := 0; end < len(binaryBytes); end++ {
+		if _, _, err := layout.DecodeBinary(binaryBytes[:end]); err == nil {
+			t.Errorf("DecodeBinary accepted truncated prefix %d/%d", end, len(binaryBytes))
+		}
+	}
+	decoded, consumed, err := layout.DecodeBinary(append(append([]byte(nil), binaryBytes...), 0xfa, 0xce))
+	if err != nil {
+		t.Fatalf("DecodeBinary: %v", err)
+	}
+	if consumed != len(binaryBytes) {
+		t.Fatalf("DecodeBinary consumed %d, want %d", consumed, len(binaryBytes))
+	}
+	if equal, _ := decoded["Prefix"].Equal(runtime.Byte(0xa5)); !equal {
+		t.Fatalf("Prefix = %v, want 0xa5", decoded["Prefix"])
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x12345678)); !equal {
+		t.Fatalf("Tail = %v, want 0x12345678", decoded["Tail"])
+	}
+	gotBounds, err := decoded["Values"].ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("decoded String array bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	gotValues, err := decoded["Values"].Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"", "alpha", "omega"} {
+		got, err := gotValues[i].Text()
+		if err != nil || got != want {
+			t.Errorf("Values(%d) = %q, err=%v; want %q", i-2, got, err, want)
+		}
+	}
+	if !bytes.Equal(binaryBytes[consumed:], []byte{0xfa, 0xce}) {
+		t.Fatalf("following Binary record bytes = %x, want face", binaryBytes[consumed:])
+	}
+}
