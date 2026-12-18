@@ -1640,3 +1640,89 @@ func TestVBAUDTStreamDynamicFixedStringArrayRejectsTruncatedAndNonASCIIPayload(t
 		t.Fatalf("encoding non-ASCII fixed String element error = %v, want encoding error", err)
 	}
 }
+
+
+func TestVBAUDTStreamDynamicNestedArrayComposesFixedStringMembers(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("FixedTextChild", []VBAUDTStreamField{
+		{Name: "ID", Kind: runtime.LongKind},
+		{Name: "Tag", Kind: runtime.StringKind, FixedStringSize: 4, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 3}}
+	placeholder := runtime.UserDefinedValue("FixedTextChild", map[string]runtime.Variant{
+		"ID": runtime.Long(0), "Tag": runtime.String(""),
+	})
+	children, err := runtime.ArrayWithBounds(bounds, placeholder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, item := range []struct {
+		id  int32
+		tag string
+	}{{id: 101, tag: "A"}, {id: 202, tag: "LONGER"}} {
+		value := runtime.UserDefinedValue("FixedTextChild", map[string]runtime.Variant{
+			"ID": runtime.Long(item.id), "Tag": runtime.String(item.tag),
+		})
+		if err := children.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parent, err := NewVBAUDTStreamLayout("FixedTextParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]runtime.Variant{"Children": children, "Tail": runtime.Integer(23)}
+	randomBytes, err := parent.EncodeRandom(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binaryBytes, err := parent.EncodeBinary(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(binaryBytes, randomBytes) {
+		t.Fatalf("Binary nested fixed-String UDT bytes = %x, Random bytes = %x", binaryBytes, randomBytes)
+	}
+	decoded, consumed, err := parent.DecodeRandom(append(append([]byte(nil), randomBytes...), 0xfa))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(randomBytes) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(randomBytes))
+	}
+	gotBounds, err := decoded["Children"].ArrayBounds()
+	if err != nil || len(gotBounds) != 2 || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("nested dynamic bounds = %#v, err=%v; want %#v", gotBounds, err, bounds)
+	}
+	for i, want := range []struct {
+		id  int64
+		tag string
+	}{{id: 101, tag: "A   "}, {id: 202, tag: "LONG"}} {
+		got, err := decoded["Children"].Element(i)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := got.Field("ID")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if actual, _ := id.Int64(); actual != want.id {
+			t.Errorf("Children[%d].ID = %d, want %d", i, actual, want.id)
+		}
+		tag, err := got.Field("Tag")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if actual, _ := tag.Text(); actual != want.tag {
+			t.Errorf("Children[%d].Tag = %q, want %q", i, actual, want.tag)
+		}
+	}
+	if equal, _ := decoded["Tail"].Equal(runtime.Integer(23)); !equal {
+		t.Fatalf("Tail = %v, want 23", decoded["Tail"])
+	}
+}
