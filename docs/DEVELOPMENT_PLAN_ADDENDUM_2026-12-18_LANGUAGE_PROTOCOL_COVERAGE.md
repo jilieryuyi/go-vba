@@ -1423,3 +1423,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test implementation commit: `c275b9ce6bf402643fd34cf2743131e85571675d`; plan/progress commit: `5bd4c1a9e0aa4b363a31e6866fd466e980e32cac`.
 - Push Actions run #24801 (`50291848345`) completed both Windows native Automation and Go 1.23 test jobs as failed; both expose `steps: null` and no log URLs. No executable test output was produced. Record this as runner/job-startup evidence, not a source-level test failure or pass.
 - CI remains non-blocking. Re-run the focused test and full suite when a runner provides executable steps/logs; no pass is claimed.
+
+
+## 2026-12-18 implementation increment — Binary Get dynamic Variant array failure atomicity
+
+- [x] Add a statement-level Binary Get regression to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Supply a valid first Variant Long element followed by a recognized Boolean descriptor with an invalid payload.
+- [x] Assert failed Get preserves both pre-existing destination elements and original array bounds.
+- [x] Assert the Binary stream position after failure reflects the bytes consumed by the malformed array payload.
+- [x] Keep the regression in the existing Get/Put statement test file.
+- [ ] Execute focused Binary Get regression and full Go suite on a functioning runner; no executable result is available yet.
+- LP-03/LP-06: adds public-statement Binary counterpart to the Random Get atomicity test. Multi-dimensional malformed arrays, UDT combinations, and full protocol mapping remain open.
