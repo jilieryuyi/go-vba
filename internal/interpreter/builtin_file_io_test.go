@@ -1654,3 +1654,43 @@ func TestPrintControlHelpersRejectNonSequentialOutputModes(t *testing.T) {
 		t.Fatalf("PositionPrintFileNumber on Random = %v, want ErrBadFileMode", err)
 	}
 }
+
+func TestPositionPrintFileNumberRejectsUnrepresentableColumnWithoutMutation(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["tab-overflow.txt"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(58, "tab-overflow.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[58]
+	file.lineColumn = 7
+	if err := ctx.PositionPrintFileNumber(58, int64(^uint64(0)>>1)); !errors.Is(err, runtime.ErrOverflow) {
+		t.Fatalf("Tab overflow error = %v, want runtime.ErrOverflow", err)
+	}
+	if file.lineColumn != 7 {
+		t.Fatalf("line column after rejected Tab = %d, want 7", file.lineColumn)
+	}
+	if len(fs.files["tab-overflow.txt"].data) != 0 {
+		t.Fatalf("Tab overflow wrote bytes: %v", fs.files["tab-overflow.txt"].data)
+	}
+	if position := fs.files["tab-overflow.txt"].pos; position != 0 {
+		t.Fatalf("stream position after rejected Tab = %d, want 0", position)
+	}
+}
+
+func TestPositionPrintFileNumberAppliesWidthBeforeColumnRangeCheck(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["tab-width-overflow.txt"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(59, "tab-width-overflow.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetFileWidthNumber(59, 80); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.PositionPrintFileNumber(59, int64(^uint64(0)>>1)); err != nil {
+		t.Fatalf("Tab with Width # modulo should be representable: %v", err)
+	}
+	if got := ctx.openFiles[59].lineColumn; got < 0 || got >= 80 {
+		t.Fatalf("line column after width-limited Tab = %d, want 0..79", got)
+	}
+}
+
