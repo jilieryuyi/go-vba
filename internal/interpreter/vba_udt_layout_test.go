@@ -2469,8 +2469,18 @@ func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T)
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if _, _, err := layout.DecodeRandom(test.data); err == nil {
-				t.Fatal("expected malformed dynamic nested UDT array to be rejected")
+			for _, mode := range []struct {
+				name string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: layout.DecodeRandom},
+					{name: "Binary", decode: layout.DecodeBinary},
+				} {
+				t.Run(mode.name, func(t *testing.T) {
+					if _, _, err := mode.decode(test.data); err == nil {
+						t.Fatal("expected malformed dynamic nested UDT array to be rejected")
+					}
+				})
 			}
 		})
 	}
