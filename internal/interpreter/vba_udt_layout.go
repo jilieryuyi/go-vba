@@ -748,7 +748,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				if field.ElementKind != runtime.EmptyKind && field.ElementKind != runtime.StringKind { if _, err := vbaFileValueSize(field.ElementKind); err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", name, field.Name, err) } }
 			}
 		} else if field.FixedArray {
-			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.EmptyKind || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.FixedStringSize != 0 || field.Encoding != "" || field.EnumName != "" || field.EnumID != "" {
+			if field.Kind != runtime.ArrayKind || field.DynamicArray || len(field.ArrayBounds) == 0 || field.ElementKind == runtime.ArrayKind || field.Nested != nil || field.FixedStringSize != 0 || field.Encoding != "" || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed array requires ArrayKind, bounds, and a supported non-Variant element kind", name, field.Name)
 			}
 			checkedBounds, boundsErr := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
@@ -899,6 +899,8 @@ func (layout VBAUDTStreamLayout) EncodeRandom(values map[string]runtime.Variant)
 		} else if field.FixedArray {
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
+			} else if field.ElementKind == runtime.EmptyKind {
+				part, err = encodeVBAUDTStreamFixedVariantArray(value, field)
 			} else {
 				fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: func() string { if field.ElementKind == runtime.StringKind { return "ASCII" }; return "" }()}})
 				if layoutErr != nil { err = layoutErr } else { part, err = encodeVBAUDTFixedArray(value, fixed.Fields[0]) }
@@ -952,6 +954,8 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 			if err == nil { value = newVBAUDTLayoutValue(VBAUDTLayout{Name: field.Nested.Name, TypeIdentity: field.Nested.TypeIdentity}, child) }
 		} else if field.FixedArray && field.ElementNested != nil {
 			value, consumed, err = decodeVBAUDTStreamNestedArray(remaining, field)
+		} else if field.FixedArray && field.ElementKind == runtime.EmptyKind {
+			value, consumed, err = decodeVBAUDTStreamFixedVariantArray(remaining, field)
 		} else if field.FixedArray {
 			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: func() string { if field.ElementKind == runtime.StringKind { return "ASCII" }; return "" }()}})
 			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArray(remaining[:fixed.Fields[0].Size], fixed.Fields[0]); consumed = fixed.Fields[0].Size }
@@ -1037,6 +1041,55 @@ func validateVBAUDTStreamArrayBounds(bounds []runtime.ArrayBound) ([]runtime.Arr
 		count *= int(span+1)
 	}
 	return copyBounds, nil
+}
+
+// encodeVBAUDTStreamFixedVariantArray serializes a fixed-bound Variant array.
+// Each element carries its own Random Put type descriptor.
+func encodeVBAUDTStreamFixedVariantArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
+	if !value.IsArrayAllocated() { return nil, fmt.Errorf("fixed Variant array requires an allocated Array value") }
+	bounds, err := value.ArrayBounds()
+	if err != nil { return nil, err }
+	if len(bounds) != len(field.ArrayBounds) { return nil, fmt.Errorf("array dimension count %d does not match layout dimension count %d", len(bounds), len(field.ArrayBounds)) }
+	count := 1
+	for i, bound := range bounds {
+		if bound != field.ArrayBounds[i] { return nil, fmt.Errorf("array bound at dimension %d does not match layout", i+1) }
+		count *= int(bound.Upper-bound.Lower+1)
+	}
+	out := make([]byte, 0)
+	for flat := 0; flat < count; flat++ {
+		element, elementErr := value.ArrayAt(fixedArrayIndices(flat, bounds))
+		if elementErr != nil { return nil, elementErr }
+		part, encodeErr := encodeVBAFileVariant(element, true)
+		if encodeErr != nil { return nil, fmt.Errorf("array element %d: %w", flat, encodeErr) }
+		out = append(out, part...)
+	}
+	return out, nil
+}
+
+// decodeVBAUDTStreamFixedVariantArray consumes exactly the declared number of
+// Variant elements; each element's descriptor determines its payload width.
+func decodeVBAUDTStreamFixedVariantArray(data []byte, field VBAUDTStreamField) (runtime.Variant, int, error) {
+	bounds, err := validateVBAUDTStreamArrayBounds(field.ArrayBounds)
+	if err != nil { return runtime.Variant{}, 0, err }
+	count := 1
+	for _, bound := range bounds { count *= int(bound.Upper-bound.Lower+1) }
+	if count > len(data)/2 { return runtime.Variant{}, 0, fmt.Errorf("fixed Variant array payload too short for %d descriptors", count) }
+	values := make([]runtime.Variant, 0, count)
+	offset := 0
+	for i := 0; i < count; i++ {
+		value, consumed, decodeErr := decodeVBAFileVariant(runtime.Empty(), data[offset:], true)
+		if decodeErr != nil { return runtime.Variant{}, 0, fmt.Errorf("array element %d: %w", i, decodeErr) }
+		if consumed < 2 || consumed > len(data)-offset { return runtime.Variant{}, 0, fmt.Errorf("array element %d has invalid consumed length %d", i, consumed) }
+		values = append(values, value)
+		offset += consumed
+	}
+	if len(values) == 0 { return runtime.Variant{}, 0, fmt.Errorf("fixed Variant array contains no elements") }
+	array, err := runtime.ArrayWithBounds(bounds, values[0])
+	if err != nil { return runtime.Variant{}, 0, err }
+	for i, value := range values {
+		if err := array.SetArrayAt(fixedArrayIndices(i, bounds), value); err != nil { return runtime.Variant{}, 0, err }
+	}
+	return array, offset, nil
 }
 
 func encodeVBAUDTStreamNestedArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
