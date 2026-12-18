@@ -2352,3 +2352,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Verify a subsequent Seek does not overwrite the previous Binary Loc value.
 - [x] Reuse the existing Get/Put integration test file for the partial-write case.
 - [ ] Run focused and full Go tests when CI provides an assigned runner.
+
+## 2026-12-19 — FileDateTime filesystem capability and missing-path coverage
+
+- [x] Verify the public FileDateTime built-in rejects use when no filesystem capability is configured.
+- [x] Verify a missing path is reported as an error rather than returning a zero Date value.
+- [x] Keep both regressions in the existing internal/interpreter/builtin_filesystem_test.go filesystem-module test file; no new test file.
+- [ ] Execute the focused filesystem tests and full Go suite on a functioning runner. The latest main Actions run (HEAD before this test-only commit) failed at workflow level with no job steps reported; no test pass is claimed.
+- Normative basis: MS-VBAL §6.1.2.5.1.5 FileDateTime specifies a file pathname and an error when the pathname is not found. The published MS-VBAL revision 3.0 audit remains separately open; this regression does not imply full 3.0 coverage.
