@@ -2703,3 +2703,85 @@ func TestVBAUDTStreamRejectsMutatedNestedArrayElementMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamDynamicNestedArrayExhaustsDescriptorAndPayloadTruncation(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("BoundaryChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("BoundaryParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := layout.Fields[0]
+
+	// One dimension, one element, lower bound zero. The descriptor is exactly
+	// ten bytes; each child UDT contributes a four-byte Long payload.
+	descriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	valid := append(append([]byte(nil), descriptor...), 0x78, 0x56, 0x34, 0x12)
+	for length := 0; length < len(valid); length++ {
+		_, consumed, decodeErr := decodeVBAUDTStreamDynamicNestedArray(valid[:length], field)
+		if decodeErr == nil {
+			t.Errorf("accepted truncated record prefix length %d (consumed %d)", length, consumed)
+		}
+	}
+	decoded, consumed, err := decodeVBAUDTStreamDynamicNestedArray(valid, field)
+	if err != nil {
+		t.Fatalf("valid boundary record rejected: %v", err)
+	}
+	if consumed != len(valid) {
+		t.Fatalf("consumed %d bytes, want %d", consumed, len(valid))
+	}
+	bounds, err := decoded.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 0}) {
+		t.Fatalf("decoded bounds = %#v, want [0 To 0]", bounds)
+	}
+}
+
+func TestVBAUDTStreamDynamicNestedArrayAcceptsVBAIntegerBoundEndpoints(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("EndpointChild", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("EndpointParent", []VBAUDTStreamField{
+		{Name: "Children", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := layout.Fields[0]
+	for _, lower := range []int32{-1 << 31, 1<<31 - 1} {
+		data := []byte{
+			1, 0, // rank
+			1, 0, 0, 0, // element count
+			byte(lower), byte(uint32(lower) >> 8), byte(uint32(lower) >> 16), byte(uint32(lower) >> 24),
+			0x01, 0x00, 0x00, 0x00, // child Long
+		}
+		value, consumed, err := decodeVBAUDTStreamDynamicNestedArray(data, field)
+		if err != nil {
+			t.Fatalf("lower bound %d rejected: %v", lower, err)
+		}
+		if consumed != len(data) {
+			t.Fatalf("lower bound %d consumed %d, want %d", lower, consumed, len(data))
+		}
+		bounds, err := value.ArrayBounds()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(bounds) != 1 || bounds[0].Lower != int64(lower) || bounds[0].Upper != int64(lower) {
+			t.Fatalf("lower bound %d decoded as %#v", lower, bounds)
+		}
+	}
+}
