@@ -706,3 +706,32 @@ func TestRandomPutAfterSeekBeyondEOFExtendsWithZeroFilledGap(t *testing.T) {
 		t.Fatalf("stream position after EOF Get = %d, %v; want 16", position, err)
 	}
 }
+
+
+func TestRandomGetPutRespectOpenAccessMode(t *testing.T) {
+	t.Run("Get rejects write-only access", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(76, "random-write-only.dat", VBAFileRandom, VBAFileWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(76, 4); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.GetFileRecord(76, 1); !errors.Is(err, ErrBadFileMode) {
+			t.Fatalf("GetFileRecord error = %v, want ErrBadFileMode", err)
+		}
+	})
+
+	t.Run("Put rejects read-only access", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(77, "random-read-only.dat", VBAFileRandom, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(77, 4); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.PutFileRecord(77, 1, []byte{1, 2, 3, 4}); !errors.Is(err, ErrBadFileMode) {
+			t.Fatalf("PutFileRecord error = %v, want ErrBadFileMode", err)
+		}
+	})
+}
