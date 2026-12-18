@@ -9233,3 +9233,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Verify nested child values, parent scalar values, and parent UDT identity for every element.
 - [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
 - LP-03/LP-05/LP-06: extends dynamic UDT record coverage to nested UDT fields. Nested dynamic-array fields and authoritative clause mapping remain open.
+
+
+## 2026-12-18 implementation increment — Binary dynamic nested-UDT array member parity
+
+- [x] Extend the existing nested dynamic UDT array stream-layout test to cover Binary as well as Random mode.
+- [x] Assert Binary/Random member-byte parity, multidimensional bounds, nested values, exact consumption, trailing-byte preservation, and every truncated Binary prefix.
+- [x] Keep the test in `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Runtime validation pending an assigned Go 1.23 runner; no test pass is claimed.
+- Evidence: test commit `94e47730867a4c16fcc5f18ccff60f2a9c844da8`; plan/addendum commit `80101dd72646a5c82d2e320000834b5a7da31877`.
+- Protocol basis: MS-VBAL §5.4.5.11 UDT declaration-order member serialization; see the linked normative references in `DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`.
