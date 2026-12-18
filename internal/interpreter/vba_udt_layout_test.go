@@ -1014,3 +1014,65 @@ func TestVBAUDTStreamRandomRejectsInvalidLayoutsAndValues(t *testing.T) {
 		t.Fatal("expected unsupported Variant subtype to be rejected")
 	}
 }
+
+
+func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}, {Lower: 4, Upper: 4}}
+	longArray, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	for i, value := range []int32{11, 22, 33} {
+		if err := longArray.SetElement(i, runtime.Long(value)); err != nil { t.Fatal(err) }
+	}
+	variantBounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
+	variantArray, err := runtime.ArrayWithBounds(variantBounds, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	if err := variantArray.SetElement(0, runtime.String("first")); err != nil { t.Fatal(err) }
+	if err := variantArray.SetElement(1, runtime.Long(99)); err != nil { t.Fatal(err) }
+	layout, err := NewVBAUDTStreamLayout("ArrayRecord", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+		{Name: "End", Kind: runtime.IntegerKind},
+	})
+	if err != nil { t.Fatal(err) }
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Values": longArray, "Items": variantArray, "End": runtime.Integer(7),
+	})
+	if err != nil { t.Fatal(err) }
+	withTrailing := append(append([]byte(nil), encoded...), 0xaa, 0xbb)
+	decoded, consumed, err := layout.DecodeRandom(withTrailing)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	gotBounds, err := decoded["Values"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("dynamic Long bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for i, want := range []int32{11, 22, 33} {
+		got, err := decoded["Values"].Element(i)
+		if err != nil { t.Fatal(err) }
+		if n, _ := got.Int64(); n != int64(want) { t.Errorf("Values[%d] = %d, want %d", i, n, want) }
+	}
+	first, err := decoded["Items"].Element(0)
+	if err != nil { t.Fatal(err) }
+	if equal, _ := first.Equal(runtime.String("first")); !equal { t.Fatalf("Items[0] = %v", first) }
+	second, err := decoded["Items"].Element(1)
+	if err != nil { t.Fatal(err) }
+	if n, _ := second.Int64(); n != 99 { t.Fatalf("Items[1] = %d, want 99", n) }
+	if equal, _ := decoded["End"].Equal(runtime.Integer(7)); !equal { t.Fatalf("End = %v", decoded["End"]) }
+}
+
+func TestVBAUDTStreamRandomRejectsInvalidDynamicArrayMembers(t *testing.T) {
+	if _, err := NewVBAUDTStreamLayout("Bad", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.ArrayKind},
+	}); err == nil { t.Fatal("expected unsupported nested array element kind to be rejected") }
+	layout, err := NewVBAUDTStreamLayout("Record", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind},
+	})
+	if err != nil { t.Fatal(err) }
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Values": runtime.Long(1)}); err == nil {
+		t.Fatal("expected non-array dynamic member to be rejected")
+	}
+	if _, _, err := layout.DecodeRandom([]byte{1, 0, 0, 0}); err == nil {
+		t.Fatal("expected truncated dynamic-array descriptor to be rejected")
+	}
+}
