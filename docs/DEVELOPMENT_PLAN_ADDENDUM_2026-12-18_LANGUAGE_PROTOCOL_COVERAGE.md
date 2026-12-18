@@ -1189,3 +1189,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Runtime execution remains unverified pending a functioning CI runner.
 - Test commit: `66ce43ad2b9597c1b5734fa70bd9b14f1f99fc8f`.
+
+
+## 2026-12-18 implementation increment — Random sparse extension and EOF boundary
+
+- [x] Add a source-level regression that seeks beyond the current end of a Random file and performs an omitted-record Put at record 4.
+- [x] Verify the file extends to the full fixed-record boundary and the intervening unwritten records read as zero-filled bytes.
+- [x] Verify a Get of the immediately following record returns `io.EOF` without moving the stream beyond the actual EOF.
+- [x] Consolidate the regression in `internal/interpreter/binary_file_io_test.go`; no additional test file.
+- [ ] Runtime execution remains unverified pending a functioning CI runner.
+- Test commits: `2aa5c53d637d2add824d57981c7b926c96f38835`, `0cfb05223a3ce7f4a42d439a7f3f67d4cf156ee3`.
