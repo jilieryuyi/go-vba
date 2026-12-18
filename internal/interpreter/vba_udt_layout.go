@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"time"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -310,6 +311,12 @@ func validateVBAUDTLayoutSnapshot(layout VBAUDTLayout, active map[*VBAUDTLayout]
 // lookup is case-insensitive; omitted fields are rejected rather than silently
 // emitting a zero value. Explicit gaps remain zero-filled.
 func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, error) {
+	return layout.EncodeWithCodec(values, VBAASCIIFileTextCodec{})
+}
+
+// EncodeWithCodec serializes a UDT using the host-selected single-byte ANSI
+// codec for fixed String fields and String array elements.
+func (layout VBAUDTLayout) EncodeWithCodec(values map[string]runtime.Variant, codec VBAFileTextCodec) ([]byte, error) {
 	var err error
 	layout, err = validateVBAUDTLayoutSnapshot(layout, make(map[*VBAUDTLayout]bool))
 	if err != nil {
@@ -366,15 +373,15 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 				}
 				childValues[childField.Name] = childValue
 			}
-			encoded, err = field.Nested.Encode(childValues)
+			encoded, err = field.Nested.EncodeWithCodec(childValues, codec)
 		} else if field.Kind == runtime.ArrayKind {
-			encoded, err = encodeVBAUDTFixedArray(value, field)
+			encoded, err = encodeVBAUDTFixedArrayWithCodec(value, field, codec)
 		} else if field.Kind == runtime.StringKind {
 			textValue, textErr := value.Text()
 			if textErr != nil {
 				return nil, fmt.Errorf("VBA UDT %s.%s: %w", layout.Name, field.Name, textErr)
 			}
-			encoded, err = encodeVBAUDTFixedString(textValue, field.Size)
+			encoded, err = encodeVBAUDTFixedStringWithCodec(textValue, field.Size, codec)
 		} else {
 			encoded, err = encodeVBAFileValue(value)
 		}
@@ -392,6 +399,12 @@ func (layout VBAUDTLayout) Encode(values map[string]runtime.Variant) ([]byte, er
 // Decode reads the supported scalar fields from one UDT byte record. Extra
 // trailing bytes are ignored so callers can pass a larger Random record.
 func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, error) {
+	return layout.DecodeWithCodec(data, VBAASCIIFileTextCodec{})
+}
+
+// DecodeWithCodec deserializes a UDT using the host-selected single-byte ANSI
+// codec for fixed String fields and String array elements.
+func (layout VBAUDTLayout) DecodeWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, error) {
 	var err error
 	layout, err = validateVBAUDTLayoutSnapshot(layout, make(map[*VBAUDTLayout]bool))
 	if err != nil {
@@ -411,18 +424,18 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 		var err error
 		if field.Nested != nil {
 			var child map[string]runtime.Variant
-			child, err = field.Nested.Decode(data[field.Offset:end])
+			child, err = field.Nested.DecodeWithCodec(data[field.Offset:end], codec)
 			if err == nil {
 				value = newVBAUDTLayoutValue(*field.Nested, child)
 				consumed = field.Size
 			}
 		} else if field.Kind == runtime.ArrayKind {
-			value, err = decodeVBAUDTFixedArray(data[field.Offset:end], field)
+			value, err = decodeVBAUDTFixedArrayWithCodec(data[field.Offset:end], field, codec)
 			consumed = field.Size
 		} else if field.Kind == runtime.StringKind {
 			// A fixed-length VBA String retains its full declared width.
 			// Padding bytes are part of the value (Len(field) reports the fixed length).
-			value, err = decodeVBAUDTFixedString(data[field.Offset:end])
+			value, err = decodeVBAUDTFixedStringWithCodec(data[field.Offset:end], codec)
 			consumed = field.Size
 		} else {
 			value, consumed, err = decodeVBAFileValue(field.Kind, data[field.Offset:end])
@@ -444,34 +457,64 @@ func (layout VBAUDTLayout) Decode(data []byte) (map[string]runtime.Variant, erro
 // decodeVBAUDTFixedString decodes the explicitly supported ASCII subset.
 // Other bytes require an implementation-specific ANSI code-page mapping.
 func decodeVBAUDTFixedString(data []byte) (runtime.Variant, error) {
-	for i, value := range data {
-		if value > 0x7f {
-			return runtime.Variant{}, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
-		}
+	return decodeVBAUDTFixedStringWithCodec(data, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTFixedStringWithCodec(data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
+	if codec == nil {
+		return runtime.Variant{}, fmt.Errorf("fixed String: text codec is nil")
 	}
-	return runtime.String(string(data)), nil
+	value, err := codec.Decode(data)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("fixed String ANSI decoding: %w", err)
+	}
+	if len(utf16.Encode([]rune(value))) != len(data) {
+		return runtime.Variant{}, fmt.Errorf("fixed String ANSI codec decoded %d UTF-16 code units from %d bytes", len(utf16.Encode([]rune(value))), len(data))
+	}
+	return runtime.String(value), nil
 }
 
 // encodeVBAUDTFixedString implements fixed-length VBA String assignment for
 // the supported ASCII file-encoding subset. Values are truncated to the
 // declared byte width or space-padded when shorter.
 func encodeVBAUDTFixedString(value string, width int) ([]byte, error) {
+	return encodeVBAUDTFixedStringWithCodec(value, width, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAUDTFixedStringWithCodec(value string, width int, codec VBAFileTextCodec) ([]byte, error) {
 	if width < 1 {
 		return nil, fmt.Errorf("fixed String width must be positive")
 	}
-	for i := 0; i < len(value); i++ {
-		if value[i] > 0x7f {
-			return nil, fmt.Errorf("fixed String contains non-ASCII byte at offset %d", i)
-		}
+	if codec == nil {
+		return nil, fmt.Errorf("fixed String: text codec is nil")
 	}
-	if len(value) > width {
-		value = value[:width]
+	// Fixed String width is measured in VBA characters (UTF-16 code units),
+	// not UTF-8 bytes. Truncate only at complete Unicode scalar boundaries.
+	var bounded strings.Builder
+	units := 0
+	for _, r := range value {
+		n := len(utf16.Encode([]rune{r}))
+		if units+n > width {
+			break
+		}
+		bounded.WriteRune(r)
+		units += n
+	}
+	encodedValue, err := codec.Encode(bounded.String())
+	if err != nil {
+		return nil, fmt.Errorf("fixed String ANSI encoding: %w", err)
+	}
+	if len(encodedValue) != units {
+		return nil, fmt.Errorf("fixed String ANSI codec emitted %d bytes for %d UTF-16 code units", len(encodedValue), units)
+	}
+	if len(encodedValue) > width {
+		return nil, fmt.Errorf("fixed String ANSI payload exceeds declared width %d", width)
 	}
 	encoded := make([]byte, width)
 	for i := range encoded {
 		encoded[i] = ' '
 	}
-	copy(encoded, value)
+	copy(encoded, encodedValue)
 	return encoded, nil
 }
 
@@ -487,6 +530,10 @@ func encodeVBAUDTStreamFixedString(value string, width int) ([]byte, error) {
 // encodeVBAUDTFixedArray serializes an allocated fixed-bound array in the
 // runtime's row-major order. Dynamic/unallocated arrays are not file records.
 func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]byte, error) {
+	return encodeVBAUDTFixedArrayWithCodec(value, field, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAUDTFixedArrayWithCodec(value runtime.Variant, field VBAUDTFieldLayout, codec VBAFileTextCodec) ([]byte, error) {
 	if !value.IsArrayAllocated() {
 		return nil, fmt.Errorf("dynamic or unallocated arrays have no supported fixed-record representation")
 	}
@@ -543,12 +590,12 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 				}
 				childValues[childField.Name] = childValue
 			}
-			part, err = field.ArrayElementNested.Encode(childValues)
+			part, err = field.ArrayElementNested.EncodeWithCodec(childValues, codec)
 		} else if field.ElementKind == runtime.StringKind {
 			var textValue string
 			textValue, err = element.Text()
 			if err == nil {
-				part, err = encodeVBAUDTFixedString(textValue, field.ElementSize)
+				part, err = encodeVBAUDTFixedStringWithCodec(textValue, field.ElementSize, codec)
 			}
 		} else {
 			part, err = encodeVBAFileValue(element)
@@ -562,6 +609,10 @@ func encodeVBAUDTFixedArray(value runtime.Variant, field VBAUDTFieldLayout) ([]b
 }
 
 func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Variant, error) {
+	return decodeVBAUDTFixedArrayWithCodec(data, field, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTFixedArrayWithCodec(data []byte, field VBAUDTFieldLayout, codec VBAFileTextCodec) (runtime.Variant, error) {
 	width := 0
 	if field.ArrayElementNested != nil {
 		width = field.ArrayElementNested.Size
@@ -581,14 +632,14 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 	for offset := 0; offset < len(data); offset += width {
 		var value runtime.Variant
 		if field.ArrayElementNested != nil {
-			child, decodeErr := field.ArrayElementNested.Decode(data[offset : offset+width])
+			child, decodeErr := field.ArrayElementNested.DecodeWithCodec(data[offset : offset+width], codec)
 			if decodeErr != nil {
 				return runtime.Variant{}, decodeErr
 			}
 			value = newVBAUDTLayoutValue(*field.ArrayElementNested, child)
 		} else if field.ElementKind == runtime.StringKind {
 			var decodeErr error
-			value, decodeErr = decodeVBAUDTFixedString(data[offset : offset+width])
+			value, decodeErr = decodeVBAUDTFixedStringWithCodec(data[offset : offset+width], codec)
 			if decodeErr != nil {
 				return runtime.Variant{}, fmt.Errorf("array element %d: %w", offset/width, decodeErr)
 			}
