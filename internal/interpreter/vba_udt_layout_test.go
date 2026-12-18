@@ -2346,3 +2346,73 @@ func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T)
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("StreamAddress", []VBAUDTStreamField{
+		{Name: "Zip", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.TypeIdentity = "project:moduleA:StreamAddress"
+	parent, err := NewVBAUDTStreamLayout("StreamPerson", []VBAUDTStreamField{
+		{Name: "Home", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Homes", Kind: runtime.ArrayKind, DynamicArray: true,
+			ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	local := runtime.UserDefinedValueWithIdentity("StreamAddress", child.TypeIdentity,
+		map[string]runtime.Variant{"Zip": runtime.Long(10001)})
+	foreign := runtime.UserDefinedValueWithIdentity("StreamAddress", "project:moduleB:StreamAddress",
+		map[string]runtime.Variant{"Zip": runtime.Long(10002)})
+	localHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := localHomes.SetArrayAt([]int64{0}, local); err != nil {
+		t.Fatal(err)
+	}
+	foreignHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := foreignHomes.SetArrayAt([]int64{0}, foreign); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := parent.EncodeRandom(map[string]runtime.Variant{"Home": foreign, "Homes": localHomes}); err == nil {
+		t.Fatal("encoder accepted a same-named scalar nested UDT from another declaration")
+	}
+	if _, err := parent.EncodeRandom(map[string]runtime.Variant{"Home": local, "Homes": foreignHomes}); err == nil {
+		t.Fatal("encoder accepted a same-named dynamic-array UDT element from another declaration")
+	}
+
+	encoded, err := parent.EncodeRandom(map[string]runtime.Variant{"Home": local, "Homes": localHomes})
+	if err != nil {
+		t.Fatalf("EncodeRandom rejected matching nested UDT identities: %v", err)
+	}
+	decoded, consumed, err := parent.DecodeRandom(encoded)
+	if err != nil {
+		t.Fatalf("DecodeRandom: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("DecodeRandom consumed = %d, want %d", consumed, len(encoded))
+	}
+	for _, field := range []string{"Home", "Homes"} {
+		value := decoded[field]
+		if field == "Homes" {
+			value, err = value.ArrayAt([]int64{-1})
+			if err != nil {
+				t.Fatalf("Homes(-1): %v", err)
+			}
+		}
+		identity, identityErr := value.UserDefinedTypeIdentity()
+		if identityErr != nil || identity != child.TypeIdentity {
+			t.Errorf("%s identity = %q, err=%v; want %q", field, identity, identityErr, child.TypeIdentity)
+		}
+	}
+}
