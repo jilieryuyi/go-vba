@@ -9049,3 +9049,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused interpreter tests, `go test ./...`, `go vet ./...`, race tests, and gofmt on a functioning Go 1.23 runner.
 - [ ] Differentially verify While/Wend Resume behavior against MS-VBAL §5.4.4.2 and extend the matrix to nested loop/GoSub interactions where normative behavior requires it.
 - This is a targeted coverage addition, not a claim of complete On Error or 100% VBA protocol conformance.
+
+
+## 2026-12-18 — Resume Next in While/Wend body
+
+- [x] Added a consolidated interpreter regression for Resume Next after a fault inside an active While body; asserts exact statement skipping, subsequent body execution, retained loop continuation, per-iteration side effects, Err.Number, and frame cleanup.
+- [ ] Run focused interpreter tests and the full Go 1.23 suite, vet, race, and gofmt on a functioning runner.
+- [ ] Continue cross-product checks for Resume/Resume Next with nested loops, GoSub, and handler re-entry, based on MS-VBAL normative behavior.
+- This is a targeted test-matrix increment, not a claim of 100% VBA protocol coverage.
