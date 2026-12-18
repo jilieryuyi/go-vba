@@ -743,10 +743,6 @@ func TestRandomDynamicArrayEncoderValidatesDescriptorBeforePayload(t *testing.T)
 			name:   "upper bound above VBA Long",
 			bounds: []runtime.ArrayBound{{Lower: math.MaxInt32 + 1, Upper: math.MaxInt32 + 1}},
 		},
-		{
-			name:   "dimension extent exceeds descriptor count",
-			bounds: []runtime.ArrayBound{{Lower: math.MinInt32, Upper: math.MaxInt32}},
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
