@@ -180,3 +180,10 @@
 - [x] Verifies Date decoding rejects NaN, positive/negative infinity, a serial below the supported OLE Automation date range, and the exclusive upper bound.
 - [x] This complements valid minimum/maximum civil-date and pre-/post-epoch round trips; no new test file was added.
 - Reference: [MS-VBAL Data Values](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2) defines Date as an eight-byte IEEE 754 value representing dates from year 100 through year 9999.
+
+
+## 2026-12-18 — Correct the exclusive lower Date boundary test
+
+- [x] Corrected the invalid-serial test to use `-657436.0`, strictly below the supported OLE Automation lower bound `-657435.0`.
+- [x] The lower bound itself is valid (year 0100-01-01); the prior test accidentally classified the inclusive minimum as invalid. This correction prevents a false failure and preserves the actual inclusive/exclusive range contract.
+- [x] Kept the correction in the existing `vba_binary_codec_test.go`.
