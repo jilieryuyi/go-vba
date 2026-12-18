@@ -1,7 +1,8 @@
 package interpreter
 
 import (
-	"bytes"\n\t"encoding/binary"
+	"bytes"
+	"encoding/binary"
 	"math/big"
 	"testing"
 	"time"
