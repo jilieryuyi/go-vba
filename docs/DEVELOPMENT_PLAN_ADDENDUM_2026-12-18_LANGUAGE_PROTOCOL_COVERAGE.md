@@ -1199,3 +1199,6 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Consolidate the regression in `internal/interpreter/binary_file_io_test.go`; no additional test file.
 - [ ] Runtime execution remains unverified pending a functioning CI runner.
 - Test commits: `2aa5c53d637d2add824d57981c7b926c96f38835`, `0cfb05223a3ce7f4a42d439a7f3f67d4cf156ee3`.
+
+
+- Fixture correction: source-level implicit Put and required runtime import were finalized in `ec611a443d41c0d39b1b3bd5774116cb86b25860`; this supersedes the intermediate direct-API fixture in the earlier test commits.
