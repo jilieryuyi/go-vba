@@ -2475,7 +2475,7 @@ func TestVBAFileDynamicArrayFixedStringDecoderBoundaries(t *testing.T) {
 			t.Fatalf("set element %d: %v", i, err)
 		}
 	}
-	codec := testSingleByteTextCodec{}
+	codec := VBAASCIIFileTextCodec{}
 	encoded, err := encodeVBAFileDynamicArrayWithCodec(array, runtime.StringKind, width, codec)
 	if err != nil {
 		t.Fatalf("encode fixed String dynamic array: %v", err)
@@ -2562,7 +2562,7 @@ func TestVBAFileDynamicArrayMultidimensionalFixedStringBoundaries(t *testing.T) 
 			t.Fatalf("set element at %v: %v", item.index, err)
 		}
 	}
-	codec := testSingleByteTextCodec{}
+	codec := VBAASCIIFileTextCodec{}
 	encoded, err := encodeVBAFileDynamicArrayWithCodec(array, runtime.StringKind, width, codec)
 	if err != nil {
 		t.Fatalf("encode two-dimensional fixed String array: %v", err)
