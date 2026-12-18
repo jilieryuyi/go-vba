@@ -2032,3 +2032,17 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - **Protocol baseline correction:** Microsoft Learn now lists MS-VBAL protocol revision 3.0, published 2026-08-18, as the current published version. The earlier Seek analysis cited the 2014 v1.02 PDF; it is evidence for that historical revision only and must not be treated as a complete audit of the current protocol. LP-01 is expanded to inventory revision 3.0 clauses first, record revision deltas, and explicitly label any clause only checked against v1.02 as historical/unverified for v3.0. The current revision's downloadable PDF/DOCX links were surfaced but could not be fetched in this environment, so no claim is made that §5.4.5.3 is unchanged in revision 3.0.
 - Normative revision index: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74 (Published Version table, revision 3.0 dated 2026-08-18).
 - Commits: `b75b21f9c2458e79bb24a8cfcd62cb37c09c4c59` (mode/access and resize-failure tests), `c5e938cdfc2a6e0cee717b7e330fb081e8fbe297` (verify resulting file size), `ee00fc5e6ae16585727eb1c001d2d3f906f799f0` (nonconforming provider regression).
+
+
+## 2026-12-18 implementation increment — additional Windows ANSI code pages
+
+- [x] Add explicit opt-in Windows-1253 (Greek), Windows-1254 (Turkish), and Windows-1257 (Baltic) VBAFileTextCodec adapters.
+- [x] Share strict single-byte encode/decode logic: ASCII remains invariant, unmappable Unicode and malformed UTF-8 are rejected, and undefined byte positions fail without returning partial text.
+- [x] Add exhaustive 0x00-0xFF round-trip/rejection coverage plus representative language-specific mapping assertions for all three code pages.
+- [x] Keep codec regressions in the existing internal/interpreter/vba_binary_codec_test.go; no new test file was created.
+- [ ] Validate the tables against an independent Windows code-page implementation and run focused/full Go tests on an executable runner.
+- [ ] LP-02 remains open: automatic host ACP discovery/injection and multibyte code pages (especially CP932) are not implemented; do not infer an ACP from locale or OS without an explicit host policy.
+- [ ] LP-01/LP-03/LP-05/LP-06 remain open: current MS-VBAL revision 3.0 clause inventory, complete type/shape matrix, record/error semantics, and execution evidence still require closure.
+- Implementation commit: 95c6e09962139801ae8cd4b800bcf7e1a9056302.
+- Regression commit: ef7d7bc5c722ecb93cd5c2e2fa294439ecb46a8c.
+- Validation: not yet executed; do not report these tests as passing.
