@@ -2777,7 +2777,10 @@ func TestInputFileStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 }
 
 func TestInputStatementRejectsNonInputFileModes(t *testing.T) {
-	tests := []struct { name, open string }{
+	tests := []struct {
+		name string
+		open string
+	}{
 		{name: "Output", open: "Open \"input-mode-output.txt\" For Output As #56"},
 		{name: "Append", open: "Open \"input-mode-append.txt\" For Append As #56"},
 		{name: "Binary", open: "Open \"input-mode-binary.txt\" For Binary Access Read Write As #56"},
@@ -2786,7 +2789,9 @@ func TestInputStatementRejectsNonInputFileModes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
-			for _, name := range []string{"input-mode-output.txt", "input-mode-append.txt", "input-mode-binary.txt", "input-mode-random.txt"} { fs.files[name] = &memoryVBAStream{data: []byte("x")} }
+			for _, name := range []string{"input-mode-output.txt", "input-mode-append.txt", "input-mode-binary.txt", "input-mode-random.txt"} {
+				fs.files[name] = &memoryVBAStream{data: []byte("x")}
+			}
 			executeFileSource(t, ctx, tt.open)
 			if _, err := ctx.readInputFieldFileNumber(56, runtime.StringKind); !errors.Is(err, ErrBadFileMode) {
 				t.Fatalf("Input field read error = %v, want ErrBadFileMode", err)
