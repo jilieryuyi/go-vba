@@ -3057,7 +3057,11 @@ func TestVBAUDTLayoutFixedArrayAcceptsMaximumRankAndSnapshotsBounds(t *testing.T
 				dimension+1, bound.Lower, bound.Upper, want, want)
 		}
 	}
-	value, err := decoded["Values"].ArrayAt(make([]int64, 60))
+	indices := make([]int64, 60)
+	for dimension := range indices {
+		indices[dimension] = int64(dimension - 30)
+	}
+	value, err := decoded["Values"].ArrayAt(indices)
 	if err != nil {
 		t.Fatalf("read decoded fixed-array element: %v", err)
 	}
