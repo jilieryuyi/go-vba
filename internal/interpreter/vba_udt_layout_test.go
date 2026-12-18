@@ -1532,3 +1532,77 @@ func TestVBAUDTStreamFixedStringMemberRejectsInvalidMetadataAndValues(t *testing
 		t.Fatal("expected truncated fixed String payload to be rejected")
 	}
 }
+
+
+func TestVBAUDTStreamDynamicFixedStringArrayRoundTripAndBoundary(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("DynamicFixedText", []VBAUDTStreamField{
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 3, Encoding: "ASCII"},
+		{Name: "Count", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []string{"A", "LONG", "XYZ"} {
+		if err := array.SetArrayAt([]int64{int64(i - 1)}, runtime.String(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	values := map[string]runtime.Variant{"Items": array, "Count": runtime.Long(17)}
+	encoded, err := layout.EncodeRandom(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{1, 0, 3, 0, 0, 0, 0xff, 0xff, 0xff, 0xff}
+	want = append(want, []byte("A  LONXYZ")...)
+	want = append(want, 17, 0, 0, 0)
+	if !bytes.Equal(encoded, want) {
+		t.Fatalf("dynamic fixed String UDT bytes = %x, want %x", encoded, want)
+	}
+	withTail := append(append([]byte(nil), encoded...), 0xaa, 0xbb)
+	decoded, consumed, err := layout.DecodeRandom(withTail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("decoded %d bytes, want %d; following sentinel must remain", consumed, len(encoded))
+	}
+	gotArray := decoded["Items"]
+	for i, wantValue := range []string{"A  ", "LON", "XYZ"} {
+		got, getErr := gotArray.ArrayAt([]int64{int64(i - 1)})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		actual, textErr := got.Text()
+		if textErr != nil || actual != wantValue {
+			t.Errorf("element %d = %q, %v; want %q", i, actual, textErr, wantValue)
+		}
+	}
+	count, err := decoded["Count"].Int64()
+	if err != nil || count != 17 {
+		t.Fatalf("following Count = %d, %v; want 17", count, err)
+	}
+}
+
+func TestVBAUDTStreamDynamicFixedStringArrayValidatesMetadata(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		field VBAUDTStreamField
+	}{
+		{name: "missing encoding", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 3}},
+		{name: "encoding without width", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, Encoding: "ASCII"}},
+		{name: "unsupported encoding", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 3, Encoding: "UTF-8"}},
+		{name: "width over declaration limit", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: maxVBAUDTFixedStringLength + 1, Encoding: "ASCII"}},
+		{name: "metadata on numeric array", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind, ElementSize: 4, Encoding: "ASCII"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := NewVBAUDTStreamLayout("InvalidDynamicFixedText", []VBAUDTStreamField{test.field}); err == nil {
+				t.Fatal("expected invalid dynamic fixed String metadata to be rejected")
+			}
+		})
+	}
+}
