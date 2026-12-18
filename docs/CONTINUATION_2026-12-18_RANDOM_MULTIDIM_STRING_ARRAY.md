@@ -313,3 +313,11 @@
 - [x] Verified signed-zero bits and infinity sign are retained; NaNs remain NaN after decoding.
 - [x] Kept tests in the existing `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Runtime/CI verification remains pending.
+
+
+## 2026-12-18 — OLE Automation Date negative fractions and endpoints
+
+- [x] Added decoder checks for negative fractional serials (-1.25, -1.75, -0.75, -0.5), asserting the absolute-fraction time-of-day interpretation.
+- [x] Added exact lower/upper civil-date endpoint checks for 0100-01-01 and 9999-12-31.
+- [x] Kept these Date protocol cases in the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Runtime/CI verification remains pending.
