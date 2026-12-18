@@ -2257,4 +2257,4 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Extend the same Get/Put integration test to cover explicit Binary byte positions as well as Random record numbers.
 - [x] Verify both Binary Get and Put use the same Long Let-coercion path for fractional positions (`2.5` → `2`).
 - [x] Keep all cases in `internal/interpreter/get_put_file_test.go`.
-- [ ] Focused and full test execution remains pending a functioning Actions runner. As of the latest check, runs #24982 and #24983 each have a Linux Go 1.23 job queued and a Windows native Automation job failed before runner assignment (`runner_id=0`, empty runner name, no steps); no test result is available yet.
+- [ ] Focused and full test execution remains pending a functioning Actions runner. Runs #24982 and #24983 have now both failed before runner assignment on both Linux and Windows (`runner_id=0`, empty runner name, no steps); no test step executed and no Go test result is available.
