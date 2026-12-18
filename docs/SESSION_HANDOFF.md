@@ -8063,3 +8063,13 @@ Date: 2026-12-11
 
 
 - Fixture follow-up: `b3e4ce5fbb13fc71185c6103337d56646e3fe756` explicitly declares the For counter under `Option Explicit`; use this commit as the complete test state.
+
+
+## 2026-12-18 — Plain Resume inside For Each
+
+- Regression commit: `e7a634459c3089397f762dab100387a49b86ef77`.
+- Added `TestOnErrorResumeRetriesFaultingStatementInsideForEach` to the consolidated `internal/interpreter/on_error_test.go`.
+- The failing division is in a For Each body. The handler repairs the divisor and executes bare `Resume`; assertions cover exact-statement retry, no replay of earlier body work, one tail execution per element, handler/Err.Number values, and recovery/loop/frame cleanup.
+- This supplements, but does not replace, the existing For Each control-variable writeback retry tests in `foreach_assignment_resume_test.go`.
+- Validation is pending; prior Actions jobs have reported failure without exposing steps or logs. Do not claim tests passed.
+- Next: cover plain Resume inside Do/While bodies, then inspect procedure and GoSub boundaries. Keep On Error tests in `on_error_test.go`.
