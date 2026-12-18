@@ -680,3 +680,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep cases in `internal/interpreter/vba_udt_layout_test.go`; no test-file proliferation.
 - [ ] Execute focused and full Go tests on a functioning runner; not verified in this environment.
 - LP-03/LP-06: multidimensional cardinality boundary coverage added; wire descriptor malformed-input matrix and specification rationale remain under review.
+
+
+## 2026-12-18 implementation increment — signed VBA Long array-bound endpoints
+
+- [x] Extend the existing shared TestVBAUDTStreamArrayBoundsValidation table with the minimum signed VBA Long lower bound and maximum signed VBA Long upper bound as legal one-element dimensions.
+- [x] Add a full signed 64-bit range case to prove invalid external bounds are rejected before unsigned span arithmetic can wrap.
+- [x] Keep all cases in the existing internal/interpreter/vba_udt_layout_test.go; no new test file.
+- [ ] Execute focused UDT layout tests and the full Go suite on a functioning Go runner; no passing test result is claimed.
+- LP-03/LP-06: complements the existing rank and aggregate cardinality matrix with both legal signed Long endpoints and a hostile full-width integer range. This validates the shared descriptor/layout bounds gate; it does not claim complete VBA array descriptor coverage.
