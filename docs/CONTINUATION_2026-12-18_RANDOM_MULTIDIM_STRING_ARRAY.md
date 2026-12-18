@@ -354,3 +354,10 @@
 - [x] Verifies each descriptor byte value, decoded subtype, exact consumed length, and preservation of the next record marker.
 - [x] Reuses the existing `internal/interpreter/vba_variant_file_codec_test.go`; no additional test file was created.
 - [ ] CI remains unverified because the workflow jobs fail before publishing readable logs or diagnostic artifacts.
+
+## 2026-12-18 — Random Variant dynamic-array subtype round trips
+
+- [x] Expanded the existing mixed Variant dynamic-array round trip to cover all 13 supported scalar subtypes, including Decimal, Date, Currency, Boolean, and LongLong.
+- [x] Retained a non-zero lower bound and exact per-element value equality checks after decoding.
+- [x] Kept the coverage in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file was added.
+- [ ] Runtime/CI verification remains pending; current GitHub Actions failures have no retrievable job logs or diagnostic artifacts.
