@@ -23121,3 +23121,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file created. This adds Binary dynamic Variant-array coverage to the existing scalar, fixed-array, Random dynamic-array, Variant, and UDT partial-read checks.
 - Validation is pending; no local test execution is available and no pass is claimed.
 - Test commit: `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
+
+
+## 2026-12-18 — Random file record-number VBA Long boundary
+
+- Implemented shared validation so Random Get, Put, and Seek accept only positive VBA Long record numbers (1 through 2,147,483,647), independent of the int64 byte offsets used internally by Go streams.
+- Added max/min/overflow boundary tests and public API tests confirming out-of-range requests do not move the cursor or mutate file data; tests remain grouped in `internal/interpreter/binary_file_io_test.go`.
+- Plan: `DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`, item “Random Get/Put/Seek record-number Long range” — implementation and tests committed; execution/validation pending a functioning Go 1.23 runner.
+- Commits: `853cc2e908e35ed778a3c57819f6fb5b528e37bc`, `3a429fb00712c4596a1f2fc745bc6aefff45fc9e`.
