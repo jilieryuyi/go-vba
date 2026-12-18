@@ -5245,6 +5245,66 @@ func (c *EvaluationContext) executeWidthFile(statement *ast.WidthFileStatement) 
 	return c.SetFileWidthNumber(number, int(width))
 }
 
+func (c *EvaluationContext) executePrintControl(number int, expression ast.Expression) (bool, error) {
+	name := ""
+	var arguments []*ast.Argument
+	switch node := expression.(type) {
+	case *ast.IdentifierExpression:
+		if strings.EqualFold(node.Name, "Tab") {
+			name = "Tab"
+		}
+	case *ast.CallExpression:
+		identifier, ok := node.Callee.(*ast.IdentifierExpression)
+		if !ok {
+			return false, nil
+		}
+		if strings.EqualFold(identifier.Name, "Tab") || strings.EqualFold(identifier.Name, "Spc") {
+			name = identifier.Name
+			arguments = node.Arguments
+		}
+	}
+	if name == "" {
+		return false, nil
+	}
+	if strings.EqualFold(name, "Tab") {
+		if len(arguments) == 0 {
+			return true, c.AdvancePrintZoneFileNumber(number)
+		}
+		if len(arguments) != 1 || arguments[0] == nil || arguments[0].Value == nil || arguments[0].Name != "" {
+			return true, fmt.Errorf("%w: Tab expects zero or one positional argument", ErrUnsupportedArgument)
+		}
+		value, err := c.Evaluate(arguments[0].Value)
+		if err != nil {
+			return true, err
+		}
+		converted, err := runtime.CInt(value)
+		if err != nil {
+			return true, err
+		}
+		column, err := converted.Int64()
+		if err != nil {
+			return true, err
+		}
+		return true, c.PositionPrintFileNumber(number, column)
+	}
+	if len(arguments) != 1 || arguments[0] == nil || arguments[0].Value == nil || arguments[0].Name != "" {
+		return true, fmt.Errorf("%w: Spc expects one positional argument", ErrUnsupportedArgument)
+	}
+	value, err := c.Evaluate(arguments[0].Value)
+	if err != nil {
+		return true, err
+	}
+	converted, err := runtime.CInt(value)
+	if err != nil {
+		return true, err
+	}
+	count, err := converted.Int64()
+	if err != nil {
+		return true, err
+	}
+	return true, c.WritePrintSpacesFileNumber(number, count)
+}
+
 func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) error {
 	if statement == nil || statement.FileNumber == nil {
 		return ErrUnsupportedStatement
@@ -5255,6 +5315,12 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 	}
 	for _, item := range statement.Items {
 		if item.Expression != nil {
+			if handled, err := c.executePrintControl(number, item.Expression); handled {
+				if err != nil {
+					return err
+				}
+				continue
+			}
 			value, err := c.Evaluate(item.Expression)
 			if err != nil {
 				return err
