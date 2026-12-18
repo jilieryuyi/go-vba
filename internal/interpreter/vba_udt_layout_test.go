@@ -3370,117 +3370,20 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
  // TestVBAUDTStreamFixedVariantArrayAllScalarSubtypes checks every scalar
  // subtype admitted by the MS-VBAL Variant file descriptor table when used
  // as an element of a declared fixed-size Variant array.
-func TestVBAUDTStreamFixedVariantArrayAllScalarSubtypes(t *testing.T) {
-	values := []runtime.Variant{
-		runtime.Empty(),
-		runtime.Null(),
-		runtime.Integer(-1234),
-		runtime.Long(123456),
-		runtime.Single(1.25),
-		runtime.Double(-3.5),
-		runtime.Currency(1234567),
-		runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)),
-		runtime.String("variant"),
-		runtime.ErrorValue(-2146828283),
-		runtime.Boolean(true),
-		mustVBAFileTestDecimal(t, "123.45"),
-		runtime.LongLong(0x102030405060708),
-	}
-	bounds := []runtime.ArrayBound{{Lower: -6, Upper: 6}}
-	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
-	if err != nil { t.Fatal(err) }
-	for i, value := range values {
-		if err := array.SetArrayAt([]int64{int64(i-6)}, value); err != nil {
-			t.Fatalf("set element %d (%s): %v", i, value.Kind(), err)
-		}
-	}
-	layout, err := NewVBAUDTStreamLayout("AllVariantSubtypes", []VBAUDTStreamField{
-		{Name: "Before", Kind: runtime.IntegerKind},
-		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
-		{Name: "After", Kind: runtime.StringKind},
-	})
-	if err != nil { t.Fatalf("NewVBAUDTStreamLayout: %v", err) }
-	input := map[string]runtime.Variant{
-		"Before": runtime.Integer(17), "Values": array, "After": runtime.String("tail"),
-	}
-	for _, mode := range []struct {
-		name string
-		encode func(map[string]runtime.Variant) ([]byte, error)
-		decode func([]byte) (map[string]runtime.Variant, int, error)
-	}{
-		{"Random", layout.EncodeRandom, layout.DecodeRandom},
-		{"Binary", layout.EncodeBinary, layout.DecodeBinary},
-	} {
-		t.Run(mode.name, func(t *testing.T) {
-			encoded, err := mode.encode(input)
-			if err != nil { t.Fatalf("encode: %v", err) }
-			decoded, consumed, err := mode.decode(encoded)
-			if err != nil { t.Fatalf("decode: %v", err) }
-			if consumed != len(encoded) { t.Fatalf("consumed %d, want %d", consumed, len(encoded)) }
-			for i, want := range values {
-				got, err := decoded["Values"].ArrayAt([]int64{int64(i-6)})
-				if err != nil { t.Fatalf("element %d: %v", i, err) }
-				if equal, _ := got.Equal(want); !equal {
-					t.Errorf("element %d decoded as %v (%s), want %v (%s)", i, got, got.Kind(), want, want.Kind())
-				}
-			}
-			if got, _ := decoded["After"].Text(); got != "tail" {
-				t.Errorf("following member = %q, want tail", got)
-			}
-		})
-	}
-}
 
-// TestVBAUDTStreamFixedVariantArrayRoundTrip covers fixed-size Variant arrays,
-// whose elements are independently tagged and may therefore be heterogeneous.
-func TestVBAUDTStreamFixedVariantArrayRoundTrip(t *testing.T) {
-	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
-	values, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
-	if err != nil { t.Fatal(err) }
-	for index, value := range []runtime.Variant{
-		runtime.Empty(),
-		runtime.Long(0x12345678),
-		runtime.String("mixed"),
-		runtime.Boolean(true),
-	} {
-		if err := values.SetArrayAt([]int64{int64(index - 1)}, value); err != nil { t.Fatal(err) }
-	}
-	if _, err := NewVBAUDTStreamLayout("InvalidFixedVariantArray", []VBAUDTStreamField{{
-		Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds,
-		ElementKind: runtime.EmptyKind, ElementSize: 1,
-	}}); err == nil {
-		t.Fatal("accepted an element width on a fixed Variant array")
-	}
-	layout, err := NewVBAUDTStreamLayout("FixedVariantArrayRecord", []VBAUDTStreamField{
-		{Name: "Prefix", Kind: runtime.ByteKind},
-		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
-		{Name: "Tail", Kind: runtime.LongKind},
+
+// TestVBAUDTStreamFixedArrayRejectsVariantElementType follows the declared
+// type restrictions in MS-VBAL §2.2: fixed-size arrays do not admit Variant
+// as their declared element type.
+func TestVBAUDTStreamFixedArrayRejectsVariantElementType(t *testing.T) {
+	_, err := NewVBAUDTStreamLayout("InvalidVariantFixedArray", []VBAUDTStreamField{
+		{
+			Name: "Values", Kind: runtime.ArrayKind, FixedArray: true,
+			ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			ElementKind: runtime.EmptyKind,
+		},
 	})
-	if err != nil { t.Fatalf("NewVBAUDTStreamLayout: %v", err) }
-	input := map[string]runtime.Variant{"Prefix": runtime.Byte(0xa5), "Values": values, "Tail": runtime.Long(0x10203040)}
-	randomBytes, err := layout.EncodeRandom(input)
-	if err != nil { t.Fatalf("EncodeRandom: %v", err) }
-	binaryBytes, err := layout.EncodeBinary(input)
-	if err != nil { t.Fatalf("EncodeBinary: %v", err) }
-	if !bytes.Equal(binaryBytes, randomBytes) { t.Fatalf("Binary bytes %x differ from Random bytes %x", binaryBytes, randomBytes) }
-	for end := 0; end < len(randomBytes); end++ {
-		if _, _, err := layout.DecodeRandom(randomBytes[:end]); err == nil {
-			t.Errorf("DecodeRandom accepted truncated prefix %d/%d", end, len(randomBytes))
-		}
-	}
-	withTrailing := append(append([]byte(nil), randomBytes...), 0xfa, 0xce)
-	decoded, consumed, err := layout.DecodeRandom(withTrailing)
-	if err != nil { t.Fatalf("DecodeRandom: %v", err) }
-	if consumed != len(randomBytes) { t.Fatalf("consumed %d, want %d", consumed, len(randomBytes)) }
-	if !bytes.Equal(withTrailing[consumed:], []byte{0xfa, 0xce}) { t.Fatalf("trailing bytes = %x", withTrailing[consumed:]) }
-	if equal, _ := decoded["Prefix"].Equal(runtime.Byte(0xa5)); !equal { t.Fatalf("Prefix = %v", decoded["Prefix"]) }
-	if equal, _ := decoded["Tail"].Equal(runtime.Long(0x10203040)); !equal { t.Fatalf("Tail = %v", decoded["Tail"]) }
-	gotBounds, err := decoded["Values"].ArrayBounds()
-	if err != nil { t.Fatal(err) }
-	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] { t.Fatalf("bounds = %#v, want %#v", gotBounds, bounds) }
-	for index, want := range []runtime.Variant{runtime.Empty(), runtime.Long(0x12345678), runtime.String("mixed"), runtime.Boolean(true)} {
-		got, err := decoded["Values"].ArrayAt([]int64{int64(index - 1)})
-		if err != nil { t.Fatal(err) }
-		if equal, _ := got.Equal(want); !equal { t.Errorf("Values(%d) = %v, want %v", index-1, got, want) }
+	if err == nil {
+		t.Fatal("accepted a fixed-size array whose declared element type is Variant")
 	}
 }
