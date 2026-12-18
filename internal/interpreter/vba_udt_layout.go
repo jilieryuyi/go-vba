@@ -994,7 +994,7 @@ func (layout VBAUDTStreamLayout) EncodeRandomWithCodec(values map[string]runtime
 			} else if field.ElementKind == runtime.EmptyKind {
 				part, err = encodeVBAUDTStreamFixedVariantArrayWithCodec(value, field, codec)
 			} else {
-				fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}})
+				fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding, ElementEnumTypeName: field.ElementEnumName, ElementEnumTypeIdentity: field.ElementEnumID}})
 				if layoutErr != nil { err = layoutErr } else { part, err = encodeVBAUDTFixedArrayWithCodec(value, fixed.Fields[0], streamFieldCodec(field.Encoding, codec)) }
 			}
 		} else if field.DynamicArray && field.ElementNested != nil {
@@ -1053,7 +1053,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		} else if field.FixedArray && field.ElementKind == runtime.EmptyKind {
 			value, consumed, err = decodeVBAUDTStreamFixedVariantArrayWithCodec(remaining, field, codec)
 		} else if field.FixedArray {
-			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding}})
+			fixed, layoutErr := NewVBAUDTLayout(layout.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: runtime.ArrayKind, ArrayBounds: field.ArrayBounds, ElementKind: field.ElementKind, ElementSize: field.ElementSize, Encoding: field.Encoding, ElementEnumTypeName: field.ElementEnumName, ElementEnumTypeIdentity: field.ElementEnumID}})
 			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArrayWithCodec(remaining[:fixed.Fields[0].Size], fixed.Fields[0], streamFieldCodec(field.Encoding, codec)); consumed = fixed.Fields[0].Size }
 		} else if field.DynamicArray && field.ElementNested != nil {
 			value, consumed, err = decodeVBAUDTStreamDynamicNestedArrayWithCodec(remaining, field, codec)
