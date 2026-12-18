@@ -208,3 +208,12 @@
 - [x] Extended existing `vba_udt_layout_test.go` coverage for scalar and fixed-array truncation; no new test file added.
 - [ ] Execute Go tests locally or on a functioning CI runner. Previous GitHub Actions failures occurred with zero runner allocation and zero test steps; results are not treated as code failures or passes.
 - [ ] Protocol gap: MS-VBAL specifies `FFFF` as the Random String length marker above 64 KB but the accessible table does not define a follow-on length encoding. Keep this unresolved rather than inventing a wire format.
+
+
+## 2026-12-18 — fixed-length String elements in dynamic UDT arrays
+
+- [x] Extended the UDT stream dynamic-array metadata to represent `String*n` elements using `ElementSize` plus explicit `Encoding: "ASCII"`; variable-length String elements retain the existing per-element Random length descriptors.
+- [x] Dynamic UDT array encoding writes the normal rank/bounds descriptor followed by fixed-width String payloads without per-element length descriptors; decoding uses the declared width and reports exact bytes consumed so subsequent UDT members remain aligned.
+- [x] Added regression tests to the existing `vba_udt_layout_test.go` for negative lower bounds, truncation/padding, following-member alignment, and invalid width/encoding metadata.
+- [ ] Full Go test execution remains pending a functioning GitHub Actions runner.
+- Protocol references: [MS-VBAL variable type declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d27d3dae-ac46-4113-8927-c7f60d844dbf), [MS-VBAL declared types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69), and [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
