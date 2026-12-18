@@ -1641,3 +1641,23 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Actions runs #24840 (`50294026453`) and #24841 (`50294057881`) both failed before runner allocation. The Go 1.23 and Windows native Automation jobs each report `steps: []` and `runner_id: 0`; neither run executed a test command.
 - This is the recurring Actions runner startup/infrastructure failure, not evidence of a source-level test failure or pass. Continue development as directed; rerun validation when a runner executes the jobs.
+
+
+## 2026-12-18 protocol audit — Enum values inside Variant arrays
+
+- [x] Cross-check Enum value semantics against MS-VBAL §2.1: there is no Enum-specific value type; Enum members are represented as Long data values.
+- [x] Cross-check declared-type semantics: Enum declarations are considered declared type Long, with no additional data-value restriction (MS-VBAL §2.1, "Entities and Declared Types").
+- [x] Cross-check Random Put/Get Variant type descriptors: Long uses descriptor bytes `03 00`; the descriptor table has no Enum-specific entry (MS-VBAL §6.3.2.4/§6.3.2.5 Variant file I/O rules; see also the published MS-VBAL table).
+- [x] Add fixed and dynamic Variant-array tests proving Enum-tagged Long values serialize with the Long Variant descriptor and decode as ordinary Long values without a static Enum declaration identity.
+- [x] Reject static Enum element metadata on Variant arrays: a Variant array's individual elements are runtime values, not an array declared `As EnumName`; Enum declarations are Long declarations under the specification.
+- [ ] Execute focused UDT tests and full Go suite on a runner; GitHub Actions jobs have repeatedly failed before runner allocation.
+- LP-03/LP-08: This is an intentional protocol boundary, not a missing Enum wire tag. Static Enum declaration identity remains appropriate for statically declared Long/Enum fields and typed Long arrays, but must not be synthesized into Variant element descriptors. MS-VBAL coverage is still incomplete; overall 100% remains open.
+
+### Validation log — Enum values in Variant arrays
+
+- Test commit: `d51c5ba26135cd27861f602bb5ac8a03b09a5335`.
+- Normative references:
+  - [MS-VBAL §2.1 Data Values and Value Types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2): no Enum-specific value type; Enum members are Long values.
+  - [MS-VBAL Entities and Declared Types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/aaee9b48-168f-4cfe-95d1-14c5cc427b69): Enum declarations are treated as Long.
+  - [MS-VBAL Enum Declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/da1d4885-946f-4937-9487-488143b97f08): Enum members have declared type Long.
+  - [MS-VBAL Random Put/Get Variant descriptor table](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=113): Long descriptor is `03 00`; no Enum descriptor exists.
