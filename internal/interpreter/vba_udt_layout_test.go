@@ -4006,6 +4006,58 @@ func TestVBAUDTDecodeIntoRejectsMalformedLaterFieldWithoutChangingDestination(t 
 }
 
 
+// TestVBAUDTStreamScalarFieldMalformedPayloadMatrix verifies malformed
+// primitive UDT members are rejected consistently by Random and Binary codecs.
+func TestVBAUDTStreamScalarFieldMalformedPayloadMatrix(t *testing.T) {
+	tests := []struct {
+		name   string
+		field  VBAUDTStreamField
+		data   []byte
+	}{
+		{
+			name: "truncated Long after valid member",
+			field: VBAUDTStreamField{Name: "Broken", Kind: runtime.LongKind},
+			data: []byte{0x2a, 0, 0, 0, 0x01, 0x02},
+		},
+		{
+			name: "noncanonical Boolean after valid member",
+			field: VBAUDTStreamField{Name: "Broken", Kind: runtime.BooleanKind},
+			data: []byte{0x2a, 0, 0, 0, 0x01, 0x00},
+		},
+		{
+			name: "invalid ASCII fixed String after valid member",
+			field: VBAUDTStreamField{Name: "Broken", Kind: runtime.StringKind, FixedStringSize: 2, Encoding: "ASCII"},
+			data: []byte{0x2a, 0, 0, 0, 0xff, 'x'},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			layout, err := NewVBAUDTStreamLayout("MalformedScalarMembers", []VBAUDTStreamField{
+				{Name: "Prefix", Kind: runtime.LongKind},
+				test.field,
+			})
+			if err != nil { t.Fatal(err) }
+			for _, mode := range []struct {
+				name string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: layout.DecodeRandom},
+				{name: "Binary", decode: layout.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					decoded, consumed, decodeErr := mode.decode(test.data)
+					if decodeErr == nil {
+						t.Fatalf("decoder accepted malformed %s payload: %#v", test.name, decoded)
+					}
+					if consumed != 0 {
+						t.Fatalf("decoder consumed %d bytes on failure, want 0", consumed)
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestVBAUDTStreamVariantScalarRejectsEveryTruncatedPrefix(t *testing.T) {
 	decimal := mustVBAFileTestDecimal(t, "-123.45")
 	values := []struct {
