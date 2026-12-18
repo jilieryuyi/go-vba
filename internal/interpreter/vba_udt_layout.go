@@ -812,12 +812,21 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 		if field.Nested != nil {
 			child, err := cloneVBAUDTStreamLayout(field.Nested, visiting)
 			if err != nil { return VBAUDTStreamLayout{}, err }
-			fields[i].Nested = &child
+			// Re-run the child declaration checks after snapshotting it. Stream
+			// layouts expose their fields, so a previously valid child may have
+			// been mutated before it is embedded in this parent.
+			validated, err := NewVBAUDTStreamLayout(child.Name, child.Fields)
+			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT %s: %w", child.Name, err) }
+			validated.TypeIdentity = child.TypeIdentity
+			fields[i].Nested = &validated
 		}
 		if field.ElementNested != nil {
 			child, err := cloneVBAUDTStreamLayout(field.ElementNested, visiting)
 			if err != nil { return VBAUDTStreamLayout{}, err }
-			fields[i].ElementNested = &child
+			validated, err := NewVBAUDTStreamLayout(child.Name, child.Fields)
+			if err != nil { return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT array element %s: %w", child.Name, err) }
+			validated.TypeIdentity = child.TypeIdentity
+			fields[i].ElementNested = &validated
 		}
 		if len(field.ArrayBounds) != 0 { fields[i].ArrayBounds = append([]runtime.ArrayBound(nil), field.ArrayBounds...) }
 	}
