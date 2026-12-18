@@ -2458,6 +2458,10 @@ func (s *failingVBAStreamResizer) Truncate(int64) error { return s.err }
 
 type noResizeVBAStream struct{ VBAFileStream }
 
+type noOpVBAStreamResizer struct{ *memoryVBAStream }
+
+func (s *noOpVBAStreamResizer) Truncate(int64) error { return nil }
+
 func TestSeekPastEOFRespectsModeAccessMatrix(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -2540,5 +2544,27 @@ func TestSeekPastEOFRejectsWritableProviderWithoutResizeCapability(t *testing.T)
 	}
 	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 1 {
 		t.Fatalf("cursor after unsupported resize = %d, %v; want unchanged 1", got, err)
+	}
+}
+
+
+func TestSeekPastEOFRejectsProviderThatDoesNotActuallyExtend(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "seek-noop-resize.dat"
+	stream := &memoryVBAStream{data: []byte("abc"), pos: 1}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(122, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	ctx.openFiles[122].stream = &noOpVBAStreamResizer{memoryVBAStream: stream}
+	position := int64(8)
+	if _, err := ctx.SeekFileNumber(122, &position); err == nil || !strings.Contains(err.Error(), "reported successful resize") {
+		t.Fatalf("SeekFileNumber error = %v; want verified-size mismatch", err)
+	}
+	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 1 {
+		t.Fatalf("cursor after no-op resize = %d, %v; want unchanged 1", got, err)
+	}
+	if got, err := ctx.LOF(122); err != nil || got != 3 {
+		t.Fatalf("LOF after no-op resize = %d, %v; want unchanged 3", got, err)
 	}
 }
