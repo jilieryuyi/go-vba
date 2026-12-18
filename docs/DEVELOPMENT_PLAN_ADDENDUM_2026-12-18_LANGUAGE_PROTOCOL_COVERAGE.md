@@ -1148,3 +1148,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Reuse `internal/interpreter/binary_file_io_test.go`; no new test file and no runtime behavior change.
 - [ ] Runtime execution remains unverified until a GitHub Actions runner executes the test jobs.
 - Test commit: `52c52a82bf57b807e24586357a1841df1de9576b`.
+
+
+## 2026-12-18 implementation increment — partial Random Get cursor boundary
+
+- [x] Extend the existing `internal/interpreter/binary_file_io_test.go` with a truncated second-record read (record 2 of a 4-byte Random stream).
+- [x] Assert the returned partial payload contains only bytes actually read and the stream cursor remains at the actual EOF position, rather than being reset to the record start or advanced to a synthetic next-record boundary.
+- [x] Keep the regression alongside the existing Random Get cursor and short-read tests; no new test file.
+- [ ] Execute the focused test and full Go suite on a functioning runner. No test pass is claimed until executable output is available.
+- Protocol scope: this verifies provider-consumed stream position for a failed Random Get. It does not claim that an incomplete record is successfully decoded or assigned.
