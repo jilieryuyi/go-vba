@@ -456,3 +456,11 @@
 - [x] Reused `internal/interpreter/vba_binary_codec_test.go`; no new test file was created.
 - [ ] Local and CI execution remain unverified; this commit is test coverage only and must not be reported as passing.
 - Implementation/test commit: `917d3d606494292a55b81d41bcf397ff32f49a47`.
+
+## 2026-12-18 — strengthen top-level Random Variant array conformance assertions
+
+- [x] Upgraded the 13-subtype test from subtype-only checks to exact runtime Variant equality for every decoded element.
+- [x] Added rejection checks for every truncated byte prefix of the complete Random Variant array stream.
+- [x] Retained exact concatenated wire-byte assertions and negative-bound preservation in the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Local/CI execution remains unverified; Actions jobs still fail before a runner executes Go tests.
+- Test commit: `52addc6e0a665c774a2ec4c54e0e6b79db7c8c72`.
