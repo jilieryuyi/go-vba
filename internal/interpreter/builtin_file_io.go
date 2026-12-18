@@ -702,7 +702,11 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		if err != nil {
 			return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
 		}
-		return current/file.recordLen + 1, nil
+		record := current / file.recordLen
+		if record == int64(^uint64(0)>>1) {
+			return 0, runtime.ErrOverflow
+		}
+		return record + 1, nil
 	}
 	if position != nil {
 		if *position < 1 {
@@ -719,6 +723,9 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 	current, err := file.stream.Seek(0, io.SeekCurrent)
 	if err != nil {
 		return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
+	}
+	if current == int64(^uint64(0)>>1) {
+		return 0, runtime.ErrOverflow
 	}
 	return current + 1, nil
 }
