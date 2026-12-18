@@ -1938,3 +1938,7 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Focused and full Go test execution remains unverified; CI failures without step logs do not block subsequent work.
 - LP-05/LP-06: this closes the cursor-rollback hole for failed/mismatched absolute positioning across callers of the shared helper. Still audit rollback when the provider also fails restoration, current-position query failures, partial writes, and normative clause mapping.
 - Commits: 9e432b290caf3488b2ca470f7e2c3478518f6f6f (implementation); ed1a54a2c0076dea8ee58e6562d7db4e40ebfac3 (regression test).
+
+
+- [x] Extended TestRandomSeekFileRecordFailurePreservesCursor: the provider now moves the underlying cursor before returning its injected absolute-seek error; the shared helper must roll back and preserve the original error.
+- Commit: e3ea1afef883aa75c5f3a1402907bb8be6a13049.
