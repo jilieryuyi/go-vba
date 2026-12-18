@@ -2094,3 +2094,30 @@ func TestErrClearResetsPublicPropertiesButPreservesLastRaisedError(t *testing.T)
 		t.Fatalf("last raised record changed after Err.Clear: %+v", ctx.errState)
 	}
 }
+
+func TestErrReadOnlyPropertiesRejectAssignment(t *testing.T) {
+	state := &errState{number: 17, description: "failure", source: "Module.Procedure", lastDllError: 1234, erl: 42}
+	object := &errObject{state: state}
+	for _, member := range []string{"LastDllError", "Erl", "LASTDLLERROR", "ERL"} {
+		t.Run(member, func(t *testing.T) {
+			err := object.LetMember(member, runtime.Long(99))
+			if !errors.Is(err, ErrUnsupportedMember) {
+				t.Fatalf("assign Err.%s error = %v, want ErrUnsupportedMember", member, err)
+			}
+			if state.lastDllError != 1234 || state.erl != 42 {
+				t.Fatalf("read-only property assignment mutated state: LastDllError=%d Erl=%d",
+					state.lastDllError, state.erl)
+			}
+		})
+	}
+	for member, want := range map[string]int64{"lastdllerror": 1234, "eRl": 42} {
+		value, err := object.ReadMember(member)
+		if err != nil {
+			t.Fatalf("read Err.%s: %v", member, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("Err.%s = %v, %v; want %d", member, value, valueErr, want)
+		}
+	}
+}
+
