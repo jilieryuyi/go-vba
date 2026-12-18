@@ -1137,13 +1137,23 @@ func TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement(t *testing.
 // whose payloads violate the scalar wire contract. A valid first element must
 // not leak into the destination when the second element fails validation.
 func TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement(t *testing.T) {
+	// Every recognized descriptor must validate its own payload before an
+	// earlier successfully decoded array element can become observable.
 	tests := []struct {
 		name    string
 		payload []byte
 	}{
-		{name: "Boolean", payload: []byte{0x11, 0x00, 0x01, 0x00}},
-		{name: "Decimal", payload: []byte{0x14, 0x00, 0x1d, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
-		{name: "Date", payload: []byte{0x07, 0x00, 0, 0, 0, 0, 0, 0, 0xf8, 0x7f}},
+		{name: "Integer truncated", payload: []byte{0x02, 0x00, 0x01}},
+		{name: "Long truncated", payload: []byte{0x03, 0x00, 1, 2, 3}},
+		{name: "Single truncated", payload: []byte{0x04, 0x00, 1, 2, 3}},
+		{name: "Double truncated", payload: []byte{0x05, 0x00, 1, 2, 3, 4, 5, 6, 7}},
+		{name: "Currency truncated", payload: []byte{0x06, 0x00, 1, 2, 3, 4, 5, 6, 7}},
+		{name: "Date invalid", payload: []byte{0x07, 0x00, 0, 0, 0, 0, 0, 0, 0xf8, 0x7f}},
+		{name: "String truncated", payload: []byte{0x08, 0x00, 0x03, 0x00, 'a'}},
+		{name: "Error truncated", payload: []byte{0x10, 0x00, 0x01}},
+		{name: "Boolean invalid", payload: []byte{0x11, 0x00, 0x01, 0x00}},
+		{name: "Decimal invalid scale", payload: []byte{0x14, 0x00, 0x1d, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+		{name: "LongLong truncated", payload: []byte{0x20, 0x00, 1, 2, 3, 4, 5, 6, 7}},
 	}
 	for _, test := range tests {
 		for _, random := range []bool{false, true} {
