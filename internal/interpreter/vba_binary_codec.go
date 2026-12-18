@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"unicode/utf8"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -144,74 +143,59 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 // per character, so this limit applies consistently to Binary and Random mode.
 const maxVBAFileStringLength = 65526
 
-// validateVBAFileANSI currently accepts the ASCII subset, which is invariant
-// across Windows ANSI code pages. Non-ASCII conversion requires an explicit
-// host code-page policy and is intentionally rejected rather than guessed.
-func validateVBAFileANSI(value string) error {
-	if !utf8.ValidString(value) {
-		return fmt.Errorf("VBA file I/O: string is not valid UTF-8")
-	}
-	for i := 0; i < len(value); i++ {
-		if value[i] > 0x7f {
-			return fmt.Errorf("VBA file I/O: non-ASCII string requires an explicit Windows ANSI code page")
-		}
-	}
-	return nil
+// encodeVBAFileString is the compatibility wrapper for the invariant ASCII
+// subset. Hosts that know their external ANSI encoding can use the codec-aware
+// form without changing the wire-format implementation.
+func encodeVBAFileString(value runtime.Variant, random bool) ([]byte, error) {
+	return encodeVBAFileStringWithCodec(value, random, VBAASCIIFileTextCodec{})
 }
 
-// encodeVBAFileString follows Put's variable-length String rules for the
-// supported ASCII subset: Binary has no prefix; Random has a 16-bit length.
-func encodeVBAFileString(value runtime.Variant, random bool) ([]byte, error) {
+// encodeVBAFileStringWithCodec follows Put's variable-length String rules.
+// The codec must use a single byte per VBA character; this is required by the
+// MS-VBAL file format's byte-length descriptors.
+func encodeVBAFileStringWithCodec(value runtime.Variant, random bool, codec VBAFileTextCodec) ([]byte, error) {
 	text, err := value.Text()
-	if err != nil {
-		return nil, err
+	if err != nil { return nil, err }
+	if codec == nil { return nil, fmt.Errorf("VBA file I/O: text codec is nil") }
+	encoded, err := codec.Encode(text)
+	if err != nil { return nil, fmt.Errorf("VBA file I/O: ANSI encoding: %w", err) }
+	if len(encoded) != len([]rune(text)) {
+		return nil, fmt.Errorf("VBA file I/O: ANSI codec must encode each VBA character as exactly one byte")
 	}
-	if err := validateVBAFileANSI(text); err != nil {
-		return nil, err
+	if len(encoded) > maxVBAFileStringLength {
+		return nil, fmt.Errorf("VBA file I/O: encoded string length %d exceeds supported maximum %d", len(encoded), maxVBAFileStringLength)
 	}
-	if len(text) > maxVBAFileStringLength {
-		return nil, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", len(text), maxVBAFileStringLength)
-	}
-	// Binary mode omits the length descriptor, but the implementation's
-	// String value limit is independent of the file mode.
-	if !random {
-		return []byte(text), nil
-	}
-	data := make([]byte, 2+len(text))
-	binary.LittleEndian.PutUint16(data[:2], uint16(len(text)))
-	copy(data[2:], text)
+	if !random { return encoded, nil }
+	data := make([]byte, 2+len(encoded))
+	binary.LittleEndian.PutUint16(data[:2], uint16(len(encoded)))
+	copy(data[2:], encoded)
 	return data, nil
 }
 
 // decodeVBAFileString reads a Random length-prefixed string, or a Binary
 // string whose byte count is determined by the existing destination length.
 func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) (runtime.Variant, error) {
+	return decodeVBAFileStringWithCodec(destination, data, random, VBAASCIIFileTextCodec{})
+}
+
+// decodeVBAFileStringWithCodec decodes a byte-counted ANSI String payload.
+func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, random bool, codec VBAFileTextCodec) (runtime.Variant, error) {
 	current, err := destination.Text()
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	length := len(current)
+	if err != nil { return runtime.Variant{}, err }
+	length := len([]rune(current))
 	offset := 0
 	if random {
-		if len(data) < 2 {
-			return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor")
-		}
+		if len(data) < 2 { return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor") }
 		length = int(binary.LittleEndian.Uint16(data[:2]))
-		if length == 0xffff {
-			return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported")
-		}
+		if length == 0xffff { return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported") }
 		offset = 2
 	}
-	if length > maxVBAFileStringLength {
-		return runtime.Variant{}, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", length, maxVBAFileStringLength)
-	}
-	if length > len(data)-offset {
-		return runtime.Variant{}, fmt.Errorf("VBA file I/O: short string data: got %d bytes, need %d", len(data)-offset, length)
-	}
-	value := string(data[offset : offset+length])
-	if err := validateVBAFileANSI(value); err != nil {
-		return runtime.Variant{}, err
-	}
+	if length > maxVBAFileStringLength { return runtime.Variant{}, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", length, maxVBAFileStringLength) }
+	if length > len(data)-offset { return runtime.Variant{}, fmt.Errorf("VBA file I/O: short string data: got %d bytes, need %d", len(data)-offset, length) }
+	if codec == nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: text codec is nil") }
+	value, err := codec.Decode(data[offset:offset+length])
+	if err != nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI decoding: %w", err) }
+	if len([]rune(value)) != length { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec decoded %d characters from %d bytes", len([]rune(value)), length) }
 	return runtime.String(value), nil
 }
 
