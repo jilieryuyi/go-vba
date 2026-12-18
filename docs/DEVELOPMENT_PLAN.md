@@ -8973,3 +8973,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Added a positive boundary test for the protocol maximum of 60 dimensions, including non-zero/negative lower bounds and exact consumed-byte accounting.
 - [ ] Next: implement a separate declaration-order UDT stream codec. Preserve the fixed-offset API; support dynamic-array members with descriptors, variable-length strings/Variant members, nested UDTs, and exact consumed lengths.
 - [ ] Run focused/full Go tests and Windows Office differential tests on a runner. No CI pass is claimed.
+
+
+## 2026-12-18 — declaration-order UDT streaming codec (initial subset)
+
+- [x] Added independent `VBAUDTStreamLayout` / `VBAUDTStreamField`; fixed-offset `VBAUDTLayout` remains unchanged.
+- [x] Added Random-mode sequential encoding/decoding for scalar fields, variable-length String fields, Variant fields, and nested UDT fields.
+- [x] Decoder reports exact consumed bytes; sequential members are emitted without alignment gaps.
+- [x] Added focused tests in the existing `vba_udt_layout_test.go` for exact wire bytes, declaration order, nested declaration identity, trailing bytes, and malformed values.
+- [ ] Remaining stream protocol surface: dynamic/fixed array members, full UDT field matrix, Binary-mode behavior, extended-length strings, and broader Microsoft conformance fixtures.
+- [ ] Validate with `gofmt`, focused/full Go tests, and Windows Office differential tests when a runner is available.
