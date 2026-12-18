@@ -50,6 +50,20 @@ func TestWidthStatementWrapsSequentialPrintOutput(t *testing.T) {
 	}
 }
 
+func TestSetFileWidthNumberRejectsOutOfRangeWidth(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["width-range.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"width-range.txt\" For Output As #1")
+	for _, width := range []int{-1, 256} {
+		if err := ctx.SetFileWidthNumber(1, width); !errors.Is(err, runtime.ErrInvalidProcedureCall) {
+			t.Errorf("Width %d error = %v, want Invalid procedure call", width, err)
+		}
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWidthStatementBinaryModeIsNoOp(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["width.bin"] = &memoryVBAStream{}
