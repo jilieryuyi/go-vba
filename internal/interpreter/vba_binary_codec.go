@@ -304,6 +304,30 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 	return updated, nil
 }
 
+
+// encodeVBAFileVariantArrayElements writes a top-level Variant array for
+// Binary mode. Unlike a dynamic array embedded in a UDT, a top-level array
+// has no dimension descriptor; each element retains its Variant type
+// descriptor. Binary Variant strings have no length prefix.
+func encodeVBAFileVariantArrayElements(value runtime.Variant) ([]byte, error) {
+	elements, err := value.Elements()
+	if err != nil {
+		return nil, err
+	}
+	if len(elements) == 0 {
+		return nil, fmt.Errorf("VBA file I/O: empty arrays cannot be serialized")
+	}
+	data := make([]byte, 0)
+	for index, element := range elements {
+		part, encodeErr := encodeVBAFileVariant(element, false)
+		if encodeErr != nil {
+			return nil, fmt.Errorf("VBA file I/O: Variant array element %d: %w", index, encodeErr)
+		}
+		data = append(data, part...)
+	}
+	return data, nil
+}
+
 // encodeVBAFileDecimal writes the 16-byte MS-OAUT DECIMAL structure used by
 // the MS-VBAL Put statement: reserved, scale, sign, Hi32, and Lo64.
 // encodeVBAFileDynamicArray writes the Random-mode dynamic-array descriptor
