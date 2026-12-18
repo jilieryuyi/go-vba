@@ -176,7 +176,56 @@ func LetCoerceNumeric(value Variant, target Kind) (Variant, error) {
 			return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
 		}
 	}
+	// MS-VBAL requires the source value to be within the destination's
+	// magnitude range before rounding. Checking only the rounded result would
+	// incorrectly accept (for example) 32767.4 as an Integer or a value just
+	// above MaxSingle when it rounds back to MaxSingle.
+	r, err := numericRat(value)
+	if err != nil {
+		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+	}
+	if err := checkNumericLetRange(r, target); err != nil {
+		return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+	}
 	return Convert(value, target)
+}
+
+func checkNumericLetRange(value *big.Rat, target Kind) error {
+	if value == nil {
+		return ErrTypeMismatch
+	}
+	var min, max *big.Rat
+	intRange := func(low, high int64) {
+		min, max = new(big.Rat).SetInt64(low), new(big.Rat).SetInt64(high)
+	}
+	switch target {
+	case ByteKind:
+		intRange(0, math.MaxUint8)
+	case IntegerKind:
+		intRange(math.MinInt16, math.MaxInt16)
+	case LongKind:
+		intRange(math.MinInt32, math.MaxInt32)
+	case LongLongKind, LongPtrKind:
+		intRange(math.MinInt64, math.MaxInt64)
+	case SingleKind:
+		limit := new(big.Rat).SetFloat64(float64(math.MaxFloat32))
+		min, max = new(big.Rat).Neg(new(big.Rat).Set(limit)), limit
+	case DoubleKind:
+		limit := new(big.Rat).SetFloat64(math.MaxFloat64)
+		min, max = new(big.Rat).Neg(new(big.Rat).Set(limit)), limit
+	case CurrencyKind:
+		min = big.NewRat(math.MinInt64, 10000)
+		max = big.NewRat(math.MaxInt64, 10000)
+	case DecimalKind:
+		limit := new(big.Rat).SetInt(maxDecimalCoefficient)
+		min, max = new(big.Rat).Neg(new(big.Rat).Set(limit)), limit
+	default:
+		return ErrTypeMismatch
+	}
+	if value.Cmp(min) < 0 || value.Cmp(max) > 0 {
+		return ErrOverflow
+	}
+	return nil
 }
 
 // stringForCoercion converts a BSTR to a Go string only when its UTF-16
