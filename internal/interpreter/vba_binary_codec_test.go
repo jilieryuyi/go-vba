@@ -1600,3 +1600,60 @@ func mustVBAFileTestArray(t *testing.T, bounds []runtime.ArrayBound, defaultValu
 	return array
 }
 
+// Variant elements carry per-element VarType descriptors and may have
+// variable-sized payloads. Exercise every truncation boundary across both
+// descriptor and payload bytes, not only the fixed-width array element path.
+func TestRandomVariantDynamicArrayRejectsEveryTruncatedDescriptorAndPayloadPrefix(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 4}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []runtime.Variant{
+		runtime.Empty(),
+		runtime.Null(),
+		runtime.Boolean(true),
+		runtime.Long(-123456),
+		runtime.String("variant payload"),
+		runtime.ErrorValue(-2146828283),
+		runtime.Double(3.25),
+	}
+	for i, value := range values {
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.EmptyKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for prefix := 0; prefix < len(encoded); prefix++ {
+		decoded, consumed, decodeErr := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), encoded[:prefix])
+		if decodeErr == nil {
+			t.Fatalf("accepted truncated Variant array prefix %d/%d: %#v", prefix, len(encoded), decoded)
+		}
+		if consumed != 0 {
+			t.Fatalf("truncated Variant array prefix %d/%d reported %d consumed bytes", prefix, len(encoded), consumed)
+		}
+	}
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), encoded)
+	if err != nil {
+		t.Fatalf("complete Variant array rejected: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("complete Variant array consumed %d bytes, want %d", consumed, len(encoded))
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(values) {
+		t.Fatalf("decoded %d elements, want %d", len(got), len(values))
+	}
+	for i := range values {
+		equal, equalErr := got[i].Equal(values[i])
+		if equalErr != nil || !equal {
+			t.Errorf("element %d mismatch: equal=%v err=%v", i, equal, equalErr)
+		}
+	}
+}
+
