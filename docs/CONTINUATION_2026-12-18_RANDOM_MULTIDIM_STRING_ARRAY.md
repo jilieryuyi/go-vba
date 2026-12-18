@@ -125,7 +125,7 @@
 ## 2026-12-18 — Random String descriptor boundary regression
 
 - [x] Added an explicit boundary test for the largest ordinary 16-bit Random String descriptor: 65,526 bytes must encode as `FE FF` (little-endian `0xFFFE`) and round-trip.
-- [x] Added the adjacent 65,535-byte rejection case. The all-ones `0xFFFF` descriptor is reserved by the Put specification for the over-64-KB sentinel and must not be emitted as an ordinary length.
+- [x] Added the adjacent 65,527-byte rejection case. The all-ones `0xFFFF` descriptor is reserved by the Put specification for the over-64-KB sentinel and must not be emitted as an ordinary length.
 - [x] Kept the regression in the existing `vba_binary_codec_test.go`.
 - [ ] The normative Put table specifies the `FF FF` sentinel for values over 64 KB but does not define an extended-length payload grammar. Decoding/encoding that extension remains unimplemented pending normative details; do not interpret the sentinel as an ordinary length.
 - Protocol source: MS-VBAL §5.4.5.11, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
@@ -335,6 +335,14 @@
 ## 2026-12-18 — Random String descriptor boundary inside UDT dynamic arrays
 
 - [x] Added an integration regression to the existing `internal/interpreter/vba_udt_layout_test.go` for the maximum supported Random String length (65,526 bytes) inside a dynamic String array UDT member.
-- [x] Verifies the per-element descriptor, exact record consumption, and alignment of the following UDT member; the adjacent 65,535-byte value is rejected rather than emitted with the reserved `0xFFFF` sentinel.
+- [x] Verifies the per-element descriptor, exact record consumption, and alignment of the following UDT member; the adjacent 65,527-byte value is rejected rather than emitted with the reserved `0xFFFF` sentinel.
 - [x] Kept the case in the existing UDT layout test file; no new test file was created.
 - [ ] Runtime/CI verification remains pending a functioning runner; no passing test result is claimed.
+
+
+## 2026-12-18 — UDT dynamic String array Binary/Random parity
+
+- [x] Added an integration test proving Binary-mode UDT members use the same dynamic String array descriptor and payload representation as Random mode.
+- [x] Exercises empty and non-empty String elements, non-zero lower bounds, exact decode consumption, trailing-record preservation, and every truncated input prefix.
+- [x] Kept coverage in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file was created.
+- [ ] Runtime/CI verification remains pending; no passing test result is claimed.
