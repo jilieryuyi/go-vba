@@ -1998,6 +1998,58 @@ func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
 	})
 }
 
+func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-lof-eof-position.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("ABCDEF")}
+	if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(86, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := ctx.LOF(86); err != nil || got != 6 {
+		t.Fatalf("LOF = %d, %v; want byte length 6", got, err)
+	}
+	if err := func() error {
+		_, err := ctx.SeekFileRecord(86, 2)
+		return err
+	}(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.EOF(86); err != nil || got {
+		t.Fatalf("EOF at byte offset 4 of 6 = %v, %v; want false", got, err)
+	}
+	if got, err := ctx.Loc(86); err != nil || got != 1 {
+		t.Fatalf("Loc at byte offset 4 = %d, %v; want 1", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(86, nil); err != nil || got != 2 {
+		t.Fatalf("Seek at byte offset 4 = %d, %v; want 2", got, err)
+	}
+
+	if _, err := ctx.SeekFileRecord(86, 3); err != nil {
+		t.Fatal(err)
+	}
+	position, err := fs.files[path].Seek(0, io.SeekCurrent)
+	if err != nil || position != 8 {
+		t.Fatalf("stream position after Seek record 3 = %d, %v; want 8", position, err)
+	}
+	if got, err := ctx.EOF(86); err != nil || !got {
+		t.Fatalf("EOF beyond byte length = %v, %v; want true", got, err)
+	}
+	if got, err := ctx.Loc(86); err != nil || got != 2 {
+		t.Fatalf("Loc beyond EOF = %d, %v; want 2 complete records", got, err)
+	}
+	if got, err := ctx.SeekFileNumber(86, nil); err != nil || got != 3 {
+		t.Fatalf("Seek beyond EOF = %d, %v; want 3", got, err)
+	}
+	position, err = fs.files[path].Seek(0, io.SeekCurrent)
+	if err != nil || position != 8 {
+		t.Fatalf("EOF/Loc/Seek queries changed stream position to %d, %v; want 8", position, err)
+	}
+}
+
 func TestEOFRejectsNegativeProviderSize(t *testing.T) {
 	ctx, _ := newFileIOContext()
 	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileOutput, VBAFileWrite); err != nil {
