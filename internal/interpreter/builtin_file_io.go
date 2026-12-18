@@ -407,20 +407,20 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
-	var data []byte
+	var output strings.Builder
 	column := file.lineColumn
 	wrappedAtEnd := false
 	for _, character := range text {
 		wrappedAtEnd = false
 		if character == '\n' || character == '\r' {
-			data = append(data, string(character)...)
+			output.WriteRune(character)
 			column = 0
 			continue
 		}
 		data = append(data, string(character)...)
 		column++
 		if file.lineWidth > 0 && file.mode != VBAFileBinary && file.mode != VBAFileRandom && column >= file.lineWidth {
-			data = append(data, '\r', '\n')
+			output.WriteString("\r\n")
 			column = 0
 			wrappedAtEnd = true
 		}
@@ -431,8 +431,12 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 		data = append(data, '\r', '\n')
 		column = 0
 	}
-	if len(data) == 0 {
+	if output.Len() == 0 {
 		return nil
+	}
+	data, err := c.currentFileTextCodec().Encode(output.String())
+	if err != nil {
+		return fmt.Errorf("Print %d: encode text: %w", number, err)
 	}
 	if _, err := c.WriteFileNumber(number, data); err != nil {
 		return err
