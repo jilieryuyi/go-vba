@@ -3786,3 +3786,98 @@ func TestRandomGetDynamicUDTArrayDecodeFailurePreservesDestinationAndAdvancesRec
 		t.Fatalf("Random stream position after dynamic UDT array decode failure = %d, want next record boundary 22", position)
 	}
 }
+
+
+func TestDynamicUDTArrayDescriptorValidationAndMultidimensionalBounds(t *testing.T) {
+	layout, err := NewVBAUDTLayout("DescriptorPoint", []VBAUDTFieldLayout{
+		{Name: "Code", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultPoint := runtime.UserDefinedValue("DescriptorPoint", map[string]runtime.Variant{
+		"Code": runtime.Long(0),
+	})
+
+	makeDescriptor := func(dimensions ...runtime.ArrayBound) []byte {
+		data := make([]byte, 2+8*len(dimensions))
+		binary.LittleEndian.PutUint16(data[:2], uint16(len(dimensions)))
+		for i, bound := range dimensions {
+			count := uint32(bound.Upper-bound.Lower) + 1
+			offset := 2 + i*8
+			binary.LittleEndian.PutUint32(data[offset:offset+4], count)
+			binary.LittleEndian.PutUint32(data[offset+4:offset+8], uint32(int32(bound.Lower)))
+		}
+		return data
+	}
+
+	t.Run("multidimensional bounds", func(t *testing.T) {
+		descriptor := makeDescriptor(
+			runtime.ArrayBound{Lower: -1, Upper: 0},
+			runtime.ArrayBound{Lower: 3, Upper: 4},
+		)
+		payload := make([]byte, 4*layout.Size)
+		for i, code := range []int32{11, 12, 21, 22} {
+			binary.LittleEndian.PutUint32(payload[i*4:(i+1)*4], uint32(code))
+		}
+		got, decodeErr := decodeVBAFileDynamicUDTArray(layout, defaultPoint, append(descriptor, payload...))
+		if decodeErr != nil {
+			t.Fatal(decodeErr)
+		}
+		bounds, boundsErr := got.ArrayBounds()
+		if boundsErr != nil {
+			t.Fatal(boundsErr)
+		}
+		wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 4}}
+		if len(bounds) != len(wantBounds) || bounds[0] != wantBounds[0] || bounds[1] != wantBounds[1] {
+			t.Fatalf("multidimensional bounds = %#v, want %#v", bounds, wantBounds)
+		}
+		for i, indices := range [][]int64{{-1, 3}, {-1, 4}, {0, 3}, {0, 4}} {
+			item, getErr := got.ArrayAt(indices)
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			field, fieldErr := item.Field("Code")
+			if fieldErr != nil {
+				t.Fatal(fieldErr)
+			}
+			value, valueErr := field.Int64()
+			if valueErr != nil {
+				t.Fatal(valueErr)
+			}
+			want := []int64{11, 12, 21, 22}[i]
+			if value != want {
+				t.Fatalf("element %v Code = %d, want %d", indices, value, want)
+			}
+		}
+	})
+
+	validOneDimension := makeDescriptor(runtime.ArrayBound{Lower: 0, Upper: 1})
+	truncatedDimension := append([]byte(nil), validOneDimension[:9]...)
+	zeroCount := make([]byte, 10)
+	binary.LittleEndian.PutUint16(zeroCount[:2], 1)
+	upperOverflow := make([]byte, 10)
+	binary.LittleEndian.PutUint16(upperOverflow[:2], 1)
+	binary.LittleEndian.PutUint32(upperOverflow[2:6], 2)
+	binary.LittleEndian.PutUint32(upperOverflow[6:10], uint32(int32(1<<31-1)))
+	shortPayload := append(append([]byte(nil), validOneDimension...), make([]byte, layout.Size)...)
+	cases := []struct {
+		name string
+		data []byte
+	}{
+		{name: "short rank", data: []byte{1}},
+		{name: "zero rank", data: []byte{0, 0}},
+		{name: "rank exceeds limit", data: []byte{61, 0}},
+		{name: "truncated dimension descriptor", data: truncatedDimension},
+		{name: "zero element dimension", data: zeroCount},
+		{name: "upper bound overflows VBA Long", data: upperOverflow},
+		{name: "truncated element payload", data: shortPayload},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, decodeErr := decodeVBAFileDynamicUDTArray(layout, defaultPoint, tc.data); decodeErr == nil {
+				t.Fatal("dynamic UDT array decode error = nil, want malformed descriptor/payload error")
+			}
+		})
+	}
+}
