@@ -2005,3 +2005,17 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Audit Binary/Sequential Seek beyond EOF against the same §5.4.5.3 rule and define provider capability behavior consistently across modes.
 - LP-05/LP-06: this is a normative behavior implementation, not merely a provider-failure characterization. Providers that cannot resize now receive an explicit error instead of silently violating writable Random Seek semantics. Extension content remains provider-defined as required by the spec.
 - Commits: `feccf0acdf8b4f7aa0bacf5ba1f86b95cd2a5f38` (capability), `a3b9a253f185b0e9179d4b5a4591454a2a6bc7e2` (implementation), `893735a330ca0ec4625f36cad36ccb7c9f0f054f` (tests).
+
+
+## 2026-12-18 follow-up — complete MS-VBAL §5.4.5.3 Seek extension across modes
+
+- [x] Rechecked the normative text: extension is required for every file mode when the new file position exceeds current size, measured in bytes for Binary/sequential modes and records for Random; no extension occurs for Read access. Extension content is implementation-defined.
+- [x] Extracted the size-extension rule into `extendVBAFileForSeek`, shared by Random `SeekFileRecord` and byte-based `SeekFileNumber`.
+- [x] Binary, Output, and Append/other writable byte-position modes now extend to the requested 1-based byte position before moving the stream cursor; Random extends to the requested record's byte extent.
+- [x] Read-only byte-position files retain their original size while allowing the file pointer to move beyond EOF.
+- [x] Added `TestSeekPastEOFExtendsWritableByteModeFiles` and `TestSeekPastEOFDoesNotExtendReadOnlyByteModeFile` to the existing `internal/interpreter/builtin_file_io_test.go` module test file.
+- [ ] Execute focused and full Go tests; no passing test execution is claimed.
+- [ ] Verify each permitted mode/access combination and provider-resizer failure semantics against reference runtime behavior.
+- LP-05/LP-06: §5.4.5.3 is now implemented through a shared rule for byte-position and record-position modes. This corrects the narrower Random-only implementation recorded in the preceding entry; do not treat the earlier entry as complete coverage by itself.
+- Normative source: MS-VBAL v20140424 §5.4.5.3, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ (Seek Statement; PDF page 102).
+- Commits: `2b5b36cf35f78dfbfa125357e988847f2ef27aed` (shared byte-mode extension), `23dcd849b5c3f4be5741abdb5552db0ebddf5881` (shared Random/byte helper), `259b8f7a1a8f9a7ef4aa9b69748d796f00e4fec1` (byte-mode tests).
