@@ -1233,3 +1233,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Consolidate cases in `internal/interpreter/binary_file_io_test.go`; no new test file.
 - [ ] Runtime execution remains unverified because no Actions runner result is available.
 - Test commit: `6995217d2f6fc1115b17e55ba94963a4e8020590`.
+
+
+## 2026-12-18 implementation increment — Binary/Random error-mapping parity
+
+- [x] Add a shared matrix proving Binary Get and Random Get both classify a read beginning at EOF as `io.EOF` and a truncated read as `io.ErrUnexpectedEOF`.
+- [x] Assert both read modes map both EOF forms to VBA error 62 (Input past end of file).
+- [x] Add a shared short-write matrix proving Binary Put and Random Put both preserve `io.ErrShortWrite` and map it to VBA error 61 (Disk full).
+- [x] Keep parity coverage in `internal/interpreter/binary_file_io_test.go`; no new test file.
+- [ ] Runtime execution remains unverified; no Actions run is attached to the current main commits.
+- Test commits: `9bf6c7f6dcef89cac6cbb71787c926632ef2a1ed`, `66495e0ca4b9418c7fb9e1fa7c563fc9f6f95575`.
