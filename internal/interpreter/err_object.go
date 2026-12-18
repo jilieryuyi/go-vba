@@ -29,27 +29,21 @@ type errObject struct {
 	state *errState
 }
 
-// clear resets the public Err properties that describe the current error
-// condition. VBA keeps Err.LastDllError out of that condition: it mirrors the
-// last host DLL error independently and is only reset by Err.Clear, so an
-// On Error statement or Resume must not discard it.
+// clear resets the public Err properties. MS-VBAL specifies that On Error
+// and Resume reset the Err object, and Err.Clear clears all of its properties,
+// including the read-only LastDllError value.
 func (s *errState) clear() {
 	if s == nil {
 		return
 	}
 	s.number, s.description, s.source = 0, "", ""
 	s.helpFile, s.helpContext = "", 0
-	s.erl = 0
+	s.lastDllError, s.erl = 0, 0
 }
 
-// clearAll performs the explicit Err.Clear reset, which also discards the
-// recorded LastDllError.
+// clearAll is retained as the explicit Err.Clear entry point.
 func (s *errState) clearAll() {
-	if s == nil {
-		return
-	}
 	s.clear()
-	s.lastDllError = 0
 }
 
 func checkedErrLong(value int64, member string) (int32, error) {
