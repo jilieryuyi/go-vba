@@ -9444,3 +9444,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute the focused UDT layout tests and `go test ./...` on an assigned runner. The previous head's Actions jobs failed before runner allocation (runner ID 0, empty runner name, zero steps); this is infrastructure failure and is not counted as a test result.
 - Protocol note: this closes an encoder/decoder boundary regression for the currently supported UDT String array format; it does not claim support for the underspecified `0xFFFF` extended-length representation or establish Office runtime interoperability.
 - Test commit: `cebe8fac7473d5a91c1fb612879442a9f2bcbbe0`.
+
+
+## 2026-12-19 — UDT decode failure publication boundary
+
+- [x] Add a focused regression for a dynamic String array followed by a scalar member in the same UDT record.
+- [x] Truncate the trailing scalar after the array has decoded successfully; assert both Random and Binary decoders return an error with zero committed bytes and a nil field map.
+- [x] Keep the case in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file and no runtime behavior change.
+- [ ] Execute the focused UDT tests and full `go test ./...` on a functioning runner. The latest observed Actions jobs continue to fail before runner allocation (runner ID 0, no steps); this is not evidence of a code test failure or pass.
+- Protocol scope: validates record-level publication atomicity for a late scalar truncation after a dynamic String array. It does not replace the broader per-kind malformed-payload matrix or Office runtime interoperability.
+- Test commit: `38a0ef597219ec0d15696a6ccab7ed81c9b95d0f`.
