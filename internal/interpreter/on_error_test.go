@@ -6765,3 +6765,70 @@ func TestOnErrorResumeLabelExitsForEachAndDiscardsEnumeratorContinuation(t *test
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Label from a nested For Each body exits every active collection
+// loop and discards both suspended enumerator continuations.
+func TestOnErrorResumeLabelExitsNestedForEachLoops(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	outer := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	inner := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}}
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerCount": runtime.Long(0),
+		"innerCount": runtime.Long(0),
+		"finished": runtime.Long(0),
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"outerItem", "innerItem"} {
+		if err := ctx.DeclareVariable(name, runtime.Empty()); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each outerItem In outerItems\n" +
+			"outerCount = outerCount + 1\n" +
+			"For Each innerItem In innerItems\n" +
+			"innerCount = innerCount + 1\n" +
+			"quotient = 10 / divisor\n" +
+			"Next innerItem\n" +
+			"Next outerItem\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Done\n" +
+			"Done:\n" +
+			"finished = finished + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume label should exit both nested For Each loops: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"outerCount": 1, "innerCount": 1, "finished": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if outer.calls != 1 || inner.calls != 1 {
+		t.Fatalf("enumerator factories called outer=%d inner=%d; want 1 each", outer.calls, inner.calls)
+	}
+	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.retryContinuation) != 0 ||
+		len(ctx.resumeState.continuation) != 0 || len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatalf("Resume label left stale continuation state: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
