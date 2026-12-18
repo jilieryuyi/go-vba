@@ -1763,6 +1763,15 @@ func TestVBAFileStringCodecRejectsInvalidCodecBehavior(t *testing.T) {
 	if _, err := decodeVBAFileStringWithCodec(runtime.String("?"), []byte{'?'}, false, testSingleByteTextCodec{}); err == nil {
 		t.Fatal("expected malformed encoded bytes to be rejected")
 	}
+	if _, err := decodeVBAFileStringWithCodec(runtime.String(""), []byte{'A'}, false, testInvalidUTF8DecodeTextCodec{}); err == nil || !strings.Contains(err.Error(), "invalid UTF-8") {
+		t.Fatalf("codec returning invalid UTF-8 produced error %v; want invalid UTF-8 rejection", err)
+	}
+}
+
+type testInvalidUTF8DecodeTextCodec struct{}
+
+func (testInvalidUTF8DecodeTextCodec) Encode(string) ([]byte, error) { return []byte{'A'}, nil }
+func (testInvalidUTF8DecodeTextCodec) Decode([]byte) (string, error) { return string([]byte{0xff}), nil }
 }
 
 type testMultiByteTextCodec struct{}
