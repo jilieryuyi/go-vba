@@ -163,3 +163,12 @@
 - [x] Exhaustively tested all 65,536 possible 16-bit patterns: only `0x0000` and `0xFFFF` decode as False and True; every other pattern must fail without consuming bytes.
 - [x] Kept the test in the existing binary codec test file; no new test file.
 - Reference: MS-VBAL specifies Boolean file values as `FF FF` for True and `00 00` for False ([specification PDF, Get Statement](https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/%5Bms-vbal%5D.pdf#page=114)).
+
+
+## 2026-12-18 — Currency and Date scalar wire boundaries
+
+- [x] Added Currency tests for the full signed 64-bit boundary neighborhood (MinInt64, MinInt64+1, -1, 0, MaxInt64-1, MaxInt64), asserting exact little-endian wire bits and decoded values.
+- [x] Added Date tests spanning the supported OLE Automation date range: year 0100 lower boundary, pre-epoch fractional date, OLE epoch, post-epoch fractional date, and year 9999 upper boundary.
+- [x] Date checks assert the exact IEEE-754 OLE Automation serial stored on disk and a byte-identical encode/decode/re-encode round trip.
+- [x] Tests remain grouped in `internal/interpreter/vba_binary_codec_test.go`.
+- References: [MS-VBAL Data Values](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2) and [Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca), which define Currency and Date file representations through MS-OAUT.
