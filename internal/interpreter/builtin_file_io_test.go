@@ -1903,6 +1903,17 @@ func (s mismatchedEndSeekVBAStream) Seek(offset int64, whence int) (int64, error
 	return position, nil
 }
 
+type nonMovingEndSeekVBAStream struct {
+	VBAFileStream
+}
+
+func (s nonMovingEndSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekEnd {
+		return s.VBAFileStream.Size()
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
 type appendValidationFileSystem struct {
 	*memoryIOFileSystem
 	wrap func(VBAFileStream) VBAFileStream
@@ -1946,6 +1957,24 @@ func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
 			t.Fatalf("Open append error = %v; want mismatched end-position error", err)
 		}
 		if base.files["append-mismatch.txt"].closed != true {
+			t.Fatal("stream should be closed after invalid append positioning")
+		}
+	})
+
+	t.Run("SeekEnd reports end without moving current position", func(t *testing.T) {
+		ctx, base := newFileIOContext()
+		base.files["append-nonmoving.txt"] = &memoryVBAStream{data: []byte("content")}
+		ctx.SetFileSystem(&appendValidationFileSystem{
+			memoryIOFileSystem: base,
+			wrap: func(stream VBAFileStream) VBAFileStream {
+				return nonMovingEndSeekVBAStream{VBAFileStream: stream}
+			},
+		})
+		if err := ctx.OpenFileNumber(79, "append-nonmoving.txt", VBAFileAppend, VBAFileWrite); err == nil ||
+			!strings.Contains(err.Error(), "current position") {
+			t.Fatalf("Open append error = %v; want current-position mismatch error", err)
+		}
+		if !base.files["append-nonmoving.txt"].closed {
 			t.Fatal("stream should be closed after invalid append positioning")
 		}
 	})
