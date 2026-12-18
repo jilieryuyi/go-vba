@@ -1532,3 +1532,61 @@ func TestVBAWidthExactBoundaryDoesNotEmitDuplicateRecordTerminator(t *testing.T)
 		t.Fatal(err)
 	}
 }
+
+func TestSequentialTextFileIOUsesConfiguredHostCodec(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["ansi-print.txt"] = &memoryVBAStream{}
+	if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(71, "ansi-print.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WriteLineFileNumber(71, "Price: €", true); err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{'P', 'r', 'i', 'c', 'e', ':', ' ', 0x80, '\r', '\n'}
+	if got := fs.files["ansi-print.txt"].data; !bytes.Equal(got, want) {
+		t.Fatalf("Print bytes = %x, want %x", got, want)
+	}
+	if err := ctx.CloseFileNumber(71); err != nil {
+		t.Fatal(err)
+	}
+
+	fs.files["ansi-input.txt"] = &memoryVBAStream{data: []byte{'P', 'r', 'i', 'c', 'e', ':', ' ', 0x80, '\r', '\n'}}
+	if err := ctx.OpenFileNumber(72, "ansi-input.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ctx.ReadLineFileNumber(72)
+	if err != nil || got != "Price: €" {
+		t.Fatalf("Line Input = %q, %v; want %q", got, err, "Price: €")
+	}
+}
+
+func TestSequentialTextFileIORejectsUnmappableAndUndefinedHostText(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["ascii-output.txt"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(73, "ascii-output.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WriteLineFileNumber(73, "€", true); err == nil {
+		t.Fatal("Print accepted text that the default ASCII codec cannot represent")
+	}
+	if got := fs.files["ascii-output.txt"].data; len(got) != 0 {
+		t.Fatalf("Print wrote partial bytes %x after codec rejection", got)
+	}
+	if got := ctx.openFiles[73].lineColumn; got != 0 {
+		t.Fatalf("Print column = %d after codec rejection, want unchanged 0", got)
+	}
+
+	fs.files["undefined-input.txt"] = &memoryVBAStream{data: []byte{'A', 0x81, '\r', '\n'}}
+	if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(74, "undefined-input.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.ReadLineFileNumber(74); err == nil || got != "" {
+		t.Fatalf("Line Input = %q, %v; want atomic decode failure", got, err)
+	}
+}
