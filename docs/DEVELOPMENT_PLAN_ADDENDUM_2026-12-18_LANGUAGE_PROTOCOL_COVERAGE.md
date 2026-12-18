@@ -511,3 +511,14 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Reuse `internal/interpreter/get_put_file_test.go` for the related Get/Put protocol regressions.
 - [ ] Run focused and full Go tests on a functioning Go 1.23 runner; recent Actions workflows have failed, and this change has not yet been verified by CI.
 - LP-03/LP-05/LP-06: begins explicit coverage of malformed Random array header and post-read decode failure positioning. Remaining: zero/overflow dimension counts, upper-bound overflow, rank truncation, record read failures versus decode failures, and additional subtype payload boundaries.
+
+
+## 2026-12-18 implementation increment — malformed Random dynamic-array dimension headers
+
+- [x] Add focused codec tests for a zero dimension element count.
+- [x] Add focused codec tests for an upper bound exceeding signed VBA Long.
+- [x] Add focused codec tests for a truncated rank-two descriptor.
+- [x] Add a three-dimensional descriptor test that reaches and rejects uint64 element-count multiplication overflow.
+- [x] Keep codec-level dimension tests in the existing `vba_binary_codec_test.go` module test file.
+- [ ] Execute focused interpreter tests and the full Go suite on a functioning runner; no local test result or CI pass is claimed in this increment.
+- LP-03/LP-05: decoder validation branches for zero counts, upper-bound overflow, truncated dimension metadata, and product overflow now have direct regression cases. Continue with malformed Random record-read boundaries, destination-shape compatibility, and scalar subtype payload matrix.
