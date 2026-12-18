@@ -597,3 +597,8 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep the regression beside Currency and other scalar Binary codec tests in `internal/interpreter/vba_binary_codec_test.go`.
 - [ ] Execute focused and full Go tests on a functioning Go 1.23 runner; no test pass is claimed.
 - LP-03/LP-05/LP-06: strengthens LongLong scalar boundary evidence. This is separate from Currency coverage because the two VBA types have distinct semantics despite sharing an eight-byte wire width.
+
+
+### Normative review note — LongLong file representation
+
+The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Variant descriptor (`20 00`), while the published Binary File Data Formats value-width table enumerates Integer, Long, Single, Double, Currency, Date, String, Fixed-length String, Error, Boolean, and Decimal without a separate LongLong row. MS-VBAL §2.1 defines LongLong itself as a signed 64-bit two's-complement value and limits its declared-type availability to 64-bit VBA environments. The new test therefore records the repository's eight-byte LongLong codec behavior and bit-preservation boundary; it does NOT by itself establish that every host's Binary/Random LongLong persistence semantics are fully specified. Keep this discrepancy explicit in LP-01 until the specification's Put/Get semantics and target compatibility are resolved.
