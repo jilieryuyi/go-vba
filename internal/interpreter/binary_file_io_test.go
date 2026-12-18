@@ -809,3 +809,98 @@ func TestRandomGetDistinguishesRecordAtEOFFromTruncatedRecord(t *testing.T) {
 		})
 	}
 }
+
+
+func TestBinaryAndRandomGetShareEOFErrorMapping(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		mode VBAFileMode
+		read func(*EvaluationContext) error
+	}{
+		{
+			name: "Binary",
+			mode: VBAFileBinary,
+			read: func(ctx *EvaluationContext) error {
+				_, err := ctx.GetFileBytes(80, nil, 4)
+				return err
+			},
+		},
+		{
+			name: "Random",
+			mode: VBAFileRandom,
+			read: func(ctx *EvaluationContext) error {
+				_, err := ctx.GetFileRecord(80, 1)
+				return err
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, data := range [][]byte{nil, {1, 2}} {
+				ctx, fs := newFileIOContext()
+				path := "mode-get-eof-mapping.dat"
+				fs.files[path] = &memoryVBAStream{data: append([]byte(nil), data...)}
+				if err := ctx.OpenFileNumber(80, path, test.mode, VBAFileRead); err != nil {
+					t.Fatal(err)
+				}
+				if test.mode == VBAFileRandom {
+					if err := ctx.SetRandomRecordLength(80, 4); err != nil {
+						t.Fatal(err)
+					}
+				}
+
+				err := test.read(ctx)
+				if err == nil {
+					t.Fatal("Get succeeded; want EOF or truncated-record error")
+				}
+				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
+					t.Fatalf("Get error %v mapped to %#v; want VBA 62", err, mapped)
+				}
+			}
+		})
+	}
+}
+
+func TestBinaryAndRandomPutShareShortWriteErrorMapping(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		mode VBAFileMode
+		put  func(*EvaluationContext) error
+	}{
+		{
+			name: "Binary",
+			mode: VBAFileBinary,
+			put: func(ctx *EvaluationContext) error {
+				return ctx.PutFileBytes(81, nil, []byte{1, 2, 3})
+			},
+		},
+		{
+			name: "Random",
+			mode: VBAFileRandom,
+			put: func(ctx *EvaluationContext) error {
+				return ctx.PutFileRecord(81, 1, []byte{1, 2, 3})
+			},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := ctx.OpenFileNumber(81, "mode-put-short-write.dat", test.mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if test.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(81, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[81]
+			file.stream = shortWriteVBAStream{VBAFileStream: file.stream}
+
+			err := test.put(ctx)
+			if !errors.Is(err, io.ErrShortWrite) {
+				t.Fatalf("Put error = %v, want io.ErrShortWrite", err)
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+				t.Fatalf("Put error %v mapped to %#v; want VBA 61", err, mapped)
+			}
+		})
+	}
+}
