@@ -587,3 +587,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Run focused and full Go tests on a functioning Go 1.23 runner; execution remains unverified.
 - Normative basis: MS-VBAL §5.4.5.11 Binary File Data Formats specifies Error as the error-code value and references HRESULT; its scalar width is four bytes in the existing implementation contract. See Microsoft [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf) and the specification's Binary File Data Formats table.
 - LP-03/LP-05/LP-06: strengthens Error scalar wire-format evidence at signed boundaries; this does not claim complete HRESULT semantic validation, which is a separate question from preserving the wire payload.
+
+
+## 2026-12-18 implementation increment — LongLong signed 64-bit wire boundaries
+
+- [x] Verify LongLong minimum/maximum signed 64-bit values and their adjacent values, plus -1, 0, and 1.
+- [x] Assert exact eight-byte little-endian two's-complement payloads.
+- [x] Verify decoded signed value, exact eight-byte consumption, and byte-for-byte re-encoding.
+- [x] Keep the regression beside Currency and other scalar Binary codec tests in `internal/interpreter/vba_binary_codec_test.go`.
+- [ ] Execute focused and full Go tests on a functioning Go 1.23 runner; no test pass is claimed.
+- LP-03/LP-05/LP-06: strengthens LongLong scalar boundary evidence. This is separate from Currency coverage because the two VBA types have distinct semantics despite sharing an eight-byte wire width.
