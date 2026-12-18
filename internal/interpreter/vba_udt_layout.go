@@ -846,8 +846,7 @@ func cloneVBAUDTStreamLayout(layout *VBAUDTStreamLayout, visiting map[*VBAUDTStr
 		if validationField.ElementNested != nil {
 			validationField.ElementNested = &validationLayout
 		}
-		validatedField, err := NewVBAUDTStreamLayout(layout.Name, []VBAUDTStreamField{validationField})
-		if err != nil {
+		if _, err := NewVBAUDTStreamLayout(layout.Name, []VBAUDTStreamField{validationField}); err != nil {
 			return VBAUDTStreamLayout{}, fmt.Errorf("nested UDT %s.%s: %w", layout.Name, field.Name, err)
 		}
 		if len(fields[i].ArrayBounds) != 0 {
