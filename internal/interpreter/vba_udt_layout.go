@@ -35,10 +35,12 @@ type VBAUDTLayout struct {
 	Size         int
 }
 
+// maxVBAUDTFixedStringLength is the MS-VBAL upper bound for String * n.
+const maxVBAUDTFixedStringLength = 65526
+
 // NewVBAUDTLayout validates an explicit UDT layout. Gaps are zero-filled;
 // overlaps, duplicate names, and variable-width/host-dependent fields are rejected.
 // StringKind is accepted only with a positive Size and Encoding == "ASCII".
-const maxVBAUDTFixedStringLength = 65526
 func NewVBAUDTLayout(name string, fields []VBAUDTFieldLayout) (VBAUDTLayout, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
