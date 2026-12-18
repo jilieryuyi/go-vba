@@ -176,6 +176,83 @@ func TestBuildVBAUDTLayoutSupportsFixedArraysAndASCIIStrings(t *testing.T) {
 	}
 }
 
+func TestBuildVBAUDTLayoutSupportsFixedStringArrays(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{Name: "FixedStringArrays", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{
+				Name: "Labels",
+				Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")},
+				IsArray: true,
+				Dimensions: []*ast.ArrayBound{
+					{Lower: resolverInteger("-1"), Upper: resolverInteger("1")},
+					{Lower: resolverInteger("2"), Upper: resolverInteger("3")},
+				},
+			},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTLayout("FixedStringArrays", "Record", VBAUDTLayoutProfile{
+		StructAlignment: 2,
+		FixedStringEncoding: "ASCII",
+		FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := layout.Fields[0]
+	if field.Kind != runtime.ArrayKind || field.ElementKind != runtime.StringKind ||
+		field.ElementSize != 4 || field.Encoding != "ASCII" || field.Size != 24 {
+		t.Fatalf("fixed String array layout = %#v; want six 4-byte String elements", field)
+	}
+	if len(field.ArrayBounds) != 2 ||
+		field.ArrayBounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) ||
+		field.ArrayBounds[1] != (runtime.ArrayBound{Lower: 2, Upper: 3}) {
+		t.Fatalf("fixed String array bounds = %#v", field.ArrayBounds)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatalf("register resolved fixed String array layout: %v", err)
+	}
+}
+
+func TestBuildVBAUDTLayoutRejectsInvalidFixedStringArrayDeclarations(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		field *ast.VariableDeclarator
+		profile VBAUDTLayoutProfile
+	}{
+		{
+			name: "missing dimensions",
+			field: &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")}, IsArray: true},
+			profile: VBAUDTLayoutProfile{StructAlignment: 1, FixedStringEncoding: "ASCII", FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
+		},
+		{
+			name: "nonliteral upper bound",
+			field: &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("4")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "COUNT"}}}},
+			profile: VBAUDTLayoutProfile{StructAlignment: 1, FixedStringEncoding: "ASCII", FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
+		},
+		{
+			name: "length exceeds VBA limit",
+			field: &ast.VariableDeclarator{Name: "Labels", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("65527")}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: resolverInteger("1")}}},
+			profile: VBAUDTLayoutProfile{StructAlignment: 1, FixedStringEncoding: "ASCII", FieldAlignment: map[runtime.Kind]int{runtime.StringKind: 1}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.RegisterModule(&ast.Module{Name: "InvalidFixedStringArray", Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{tc.field}},
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ctx.BuildVBAUDTLayout("InvalidFixedStringArray", "Record", tc.profile); err == nil {
+				t.Fatal("expected invalid fixed String array declaration to be rejected")
+			}
+		})
+	}
+}
+
 func TestBuildVBAUDTLayoutSupportsFixedArraysOfNestedUDTs(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	module := &ast.Module{
