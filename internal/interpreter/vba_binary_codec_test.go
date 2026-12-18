@@ -1064,3 +1064,56 @@ func TestRandomDynamicStringArrayRejectsElementBeyondOrdinaryLengthDescriptor(t 
 		t.Fatal("expected a 65,535-byte dynamic Random string element to be rejected")
 	}
 }
+
+
+func TestVBAFileDecimalWireDescriptorUsesCanonicalScaleAndSign(t *testing.T) {
+	tests := []struct {
+		name       string
+		value      string
+		wantScale  byte
+		wantSign   byte
+		wantCoeff  uint64
+	}{
+		{name: "positive integer", value: "123", wantScale: 0, wantCoeff: 123},
+		{name: "positive fraction", value: "123.45", wantScale: 2, wantCoeff: 12345},
+		{name: "negative fraction", value: "-123.45", wantScale: 2, wantSign: 0x80, wantCoeff: 12345},
+		{name: "smallest scale", value: "0.0000000000000000000000000001", wantScale: 28, wantCoeff: 1},
+		{name: "zero", value: "0", wantScale: 0, wantCoeff: 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileDecimal(mustVBAFileTestDecimal(t, test.value))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(encoded) != 16 {
+				t.Fatalf("encoded Decimal length = %d, want 16", len(encoded))
+			}
+			if got := binary.LittleEndian.Uint16(encoded[:2]); got != 0 {
+				t.Errorf("reserved field = 0x%04x, want zero", got)
+			}
+			if encoded[2] != test.wantScale {
+				t.Errorf("scale = %d, want %d", encoded[2], test.wantScale)
+			}
+			if encoded[3] != test.wantSign {
+				t.Errorf("sign = 0x%02x, want 0x%02x", encoded[3], test.wantSign)
+			}
+			if got := binary.LittleEndian.Uint32(encoded[4:8]); got != 0 {
+				t.Errorf("Hi32 = 0x%08x, want zero for this coefficient", got)
+			}
+			if got := binary.LittleEndian.Uint64(encoded[8:16]); got != test.wantCoeff {
+				t.Errorf("Lo64 = %d, want %d", got, test.wantCoeff)
+			}
+
+			decoded, err := decodeVBAFileDecimal(encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := mustVBAFileTestDecimal(t, test.value)
+			equal, err := decoded.Equal(want)
+			if err != nil || !equal {
+				t.Fatalf("decoded Decimal = %v, err = %v; want %v", decoded, err, want)
+			}
+		})
+	}
+}
