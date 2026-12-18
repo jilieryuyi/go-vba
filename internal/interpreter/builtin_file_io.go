@@ -223,6 +223,15 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 			_ = stream.Close()
 			return fmt.Errorf("Open %q: append seek position %d does not match file size %d", path, position, size)
 		}
+		current, currentErr := seekVBAStreamCurrent(stream)
+		if currentErr != nil {
+			_ = stream.Close()
+			return fmt.Errorf("Open %q: verify append position: %w", path, currentErr)
+		}
+		if current != position {
+			_ = stream.Close()
+			return fmt.Errorf("Open %q: append seek reported position %d but current position is %d", path, position, current)
+		}
 	}
 	recordLen := int64(0)
 	if mode == VBAFileRandom {
