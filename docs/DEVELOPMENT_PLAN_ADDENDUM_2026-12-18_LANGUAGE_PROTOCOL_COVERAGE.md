@@ -2200,5 +2200,6 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Cover fractional values just beyond integral bounds, Currency and Decimal maxima, and the first representable Float64 value above MaxSingle that would otherwise round back to MaxSingle.
 - [x] Verify exact integral endpoints remain accepted and finite Single underflow rounds to zero as the protocol permits.
 - [x] Keep all numeric conversion tests in the existing `internal/runtime/coercion_test.go`; no new test file.
-- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner. Latest push Actions run #24960 failed in under ten seconds; runner/job-step diagnostics still need inspection. No test pass is claimed.
+- [x] Correct the Decimal overflow test fixture to use the first representable Float64 value above the Decimal maximum; a Decimal value cannot itself represent an out-of-domain source value.
+- [ ] Execute focused runtime coercion tests and the full Go suite on a functioning runner. Push Actions runs #24961–#24963 all failed before runner assignment (`runner_id: 0`, empty runner name, `steps: []`); this is infrastructure evidence, not a test failure or pass. No test pass is claimed.
 - Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/56fb78c3-a0ea-4bf0-8ee4-eb5f89bda4f7.
