@@ -131,3 +131,29 @@ func TestExecuteLSetAndRSetFixedLengthStringMultidimensionalArrayBounds(t *testi
 		})
 	}
 }
+
+
+func TestExecuteLSetAndRSetFixedLengthStringArrayElementsUseUTF16Width(t *testing.T) {
+	for _, tc := range []struct {
+		name, statement, source, want string
+		index int64
+	}{
+		{name: "LSet supplementary character pads by UTF16 units", statement: "LSet values(0) = source", source: "😀", want: "😀 ", index: 0},
+		{name: "RSet supplementary character pads by UTF16 units", statement: "RSet values(1) = source", source: "😀", want: " 😀", index: 1},
+		{name: "LSet truncates after complete supplementary character", statement: "LSet values(0) = source", source: "A😀B", want: "A😀", index: 0},
+		{name: "RSet truncates before complete supplementary character", statement: "RSet values(1) = source", source: "XA😀", want: "A😀", index: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			values := executeFixedStringArrayModule(t, "FixedStringArrayUTF16",
+				"Private values(0 To 1) As String * 3", tc.statement, tc.source)
+			got, err := values.ArrayAt([]int64{tc.index})
+			if err != nil {
+				t.Fatalf("read array element: %v", err)
+			}
+			actual, err := got.Text()
+			if err != nil || actual != tc.want {
+				t.Fatalf("array element = %q, %v; want %q", actual, err, tc.want)
+			}
+		})
+	}
+}
