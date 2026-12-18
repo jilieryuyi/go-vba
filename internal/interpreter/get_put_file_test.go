@@ -4102,6 +4102,7 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 		{name: "truncated dimension descriptor", descriptor: []byte{1, 0, 2, 0}},
 		{name: "zero dimension count", descriptor: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
 		{name: "upper bound overflows VBA Long", descriptor: []byte{1, 0, 2, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f}},
+		{name: "multidimensional element count overflows", descriptor: []byte{2, 0, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0x80, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0x80}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -4142,12 +4143,12 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 			cell.arrayFixed = false
 			cell.arrayElementDefault = defaultPoint
 
-			const recordLength = 16
+			const recordLength = 24
 			record := make([]byte, recordLength)
 			copy(record, tt.descriptor)
 			filePath := "random-dynamic-udt-descriptor-matrix.dat"
 			fs.files[filePath] = &memoryVBAStream{data: record}
-			executeFileSource(t, ctx, `Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = 16`)
+			executeFileSource(t, ctx, `Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = 24`)
 			tokens, lexDiagnostics := lexer.New("Get #129, 1, points").Scan()
 			if len(lexDiagnostics) != 0 {
 				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
