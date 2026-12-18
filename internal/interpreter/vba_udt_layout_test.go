@@ -3366,6 +3366,71 @@ func TestVBAUDTStreamDynamicStringArrayBinaryRandomParityAndTruncation(t *testin
 	}
 }
 
+
+ // TestVBAUDTStreamFixedVariantArrayAllScalarSubtypes checks every scalar
+ // subtype admitted by the MS-VBAL Variant file descriptor table when used
+ // as an element of a declared fixed-size Variant array.
+func TestVBAUDTStreamFixedVariantArrayAllScalarSubtypes(t *testing.T) {
+	values := []runtime.Variant{
+		runtime.Empty(),
+		runtime.Null(),
+		runtime.Integer(-1234),
+		runtime.Long(123456),
+		runtime.Single(1.25),
+		runtime.Double(-3.5),
+		runtime.Currency(1234567),
+		runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)),
+		runtime.String("variant"),
+		runtime.ErrorValue(-2146828283),
+		runtime.Boolean(true),
+		mustVBAFileTestDecimal(t, "123.45"),
+		runtime.LongLong(0x102030405060708),
+	}
+	bounds := []runtime.ArrayBound{{Lower: -6, Upper: 6}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	for i, value := range values {
+		if err := array.SetArrayAt([]int64{int64(i-6)}, value); err != nil {
+			t.Fatalf("set element %d (%s): %v", i, value.Kind(), err)
+		}
+	}
+	layout, err := NewVBAUDTStreamLayout("AllVariantSubtypes", []VBAUDTStreamField{
+		{Name: "Before", Kind: runtime.IntegerKind},
+		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
+		{Name: "After", Kind: runtime.StringKind},
+	})
+	if err != nil { t.Fatalf("NewVBAUDTStreamLayout: %v", err) }
+	input := map[string]runtime.Variant{
+		"Before": runtime.Integer(17), "Values": array, "After": runtime.String("tail"),
+	}
+	for _, mode := range []struct {
+		name string
+		encode func(map[string]runtime.Variant) ([]byte, error)
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{"Random", layout.EncodeRandom, layout.DecodeRandom},
+		{"Binary", layout.EncodeBinary, layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			encoded, err := mode.encode(input)
+			if err != nil { t.Fatalf("encode: %v", err) }
+			decoded, consumed, err := mode.decode(encoded)
+			if err != nil { t.Fatalf("decode: %v", err) }
+			if consumed != len(encoded) { t.Fatalf("consumed %d, want %d", consumed, len(encoded)) }
+			for i, want := range values {
+				got, err := decoded["Values"].ArrayAt([]int64{int64(i-6)})
+				if err != nil { t.Fatalf("element %d: %v", i, err) }
+				if equal, _ := got.Equal(want); !equal {
+					t.Errorf("element %d decoded as %v (%s), want %v (%s)", i, got, got.Kind(), want, want.Kind())
+				}
+			}
+			if got, _ := decoded["After"].Text(); got != "tail" {
+				t.Errorf("following member = %q, want tail", got)
+			}
+		})
+	}
+}
+
 // TestVBAUDTStreamFixedVariantArrayRoundTrip covers fixed-size Variant arrays,
 // whose elements are independently tagged and may therefore be heterogeneous.
 func TestVBAUDTStreamFixedVariantArrayRoundTrip(t *testing.T) {
