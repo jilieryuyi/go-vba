@@ -622,3 +622,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the case in the existing `internal/interpreter/vba_udt_layout_test.go` UDT layout test file.
 - [ ] Execute focused UDT layout tests and the full Go suite on a functioning Go 1.23 runner; execution remains unverified.
 - LP-03/LP-05/LP-06: covers transactional destination preservation for malformed UDT member payloads, complementing scalar malformed-payload and Get/Put array preservation tests.
+
+- CI follow-up for commit `48e8c929c8765bb28bce2eb0783334cc48cc89a5`: GitHub Actions run `50276768371` completed with failure for both the Go 1.23 Linux test job and Windows native Automation job. The job log endpoint returned BlobNotFound, so the failure cause could not be diagnosed from logs in this pass. Per project direction, this CI failure does not block further protocol work; local test execution remains unverified.
