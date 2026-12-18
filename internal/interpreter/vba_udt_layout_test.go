@@ -3818,3 +3818,47 @@ func TestVBAUDTDecodeIntoRejectsMalformedLaterFieldWithoutChangingDestination(t 
 		t.Fatal("destination Enabled changed after failed decode; want true")
 	}
 }
+
+
+func TestVBAUDTStreamVariantScalarRejectsEveryTruncatedPrefix(t *testing.T) {
+	decimal := mustVBAFileTestDecimal(t, "-123.45")
+	values := []struct {
+		name  string
+		value runtime.Variant
+	}{
+		{"Empty", runtime.Empty()},
+		{"Null", runtime.Null()},
+		{"Integer", runtime.Integer(-1234)},
+		{"Long", runtime.Long(-1234567)},
+		{"Single", runtime.Single(1.25)},
+		{"Double", runtime.Double(-9876.125)},
+		{"Currency", runtime.Currency(-123456)},
+		{"Date", runtime.Date(time.Date(2024, 3, 14, 15, 9, 26, 0, time.UTC))},
+		{"String", runtime.String("vba\x00protocol")},
+		{"Error", runtime.ErrorValue(-2146828283)},
+		{"Boolean", runtime.Boolean(true)},
+		{"Decimal", decimal},
+		{"LongLong", runtime.LongLong(-1 << 40)},
+	}
+	layout, err := NewVBAUDTStreamLayout("VariantScalarRecord", []VBAUDTStreamField{{Name: "Value", Variant: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range values {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, encodeErr := layout.EncodeRandom(map[string]runtime.Variant{"Value": test.value})
+			if encodeErr != nil {
+				t.Fatalf("EncodeRandom: %v", encodeErr)
+			}
+			for cut := 0; cut < len(encoded); cut++ {
+				decoded, consumed, decodeErr := layout.DecodeRandom(encoded[:cut])
+				if decodeErr == nil {
+					t.Errorf("DecodeRandom accepted truncated prefix %d/%d: %#v", cut, len(encoded), decoded)
+				}
+				if consumed != 0 {
+					t.Errorf("DecodeRandom consumed %d bytes for truncated prefix %d/%d", consumed, cut, len(encoded))
+				}
+			}
+		})
+	}
+}
