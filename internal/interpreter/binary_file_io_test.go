@@ -472,3 +472,35 @@ func TestRandomRecordLengthUsesVBAIntegerRange(t *testing.T) {
 		t.Fatalf("record length = %d, want 32767", got)
 	}
 }
+
+func TestPutRejectsInvalidProviderWriteCounts(t *testing.T) {
+	t.Run("Binary", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(66, "invalid-binary-put-count.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[66]
+		file.stream = invalidCountWriteVBAStream{VBAFileStream: file.stream, count: 4}
+		err := ctx.PutFileBytes(66, nil, []byte{1, 2, 3})
+		if err == nil || !strings.Contains(err.Error(), "invalid byte count 4") {
+			t.Fatalf("PutFileBytes error = %v; want invalid provider count", err)
+		}
+	})
+
+	t.Run("Random", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(67, "invalid-random-put-count.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(67, 4); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[67]
+		file.stream = invalidCountWriteVBAStream{VBAFileStream: file.stream, count: -1}
+		err := ctx.PutFileRecord(67, 1, []byte{1, 2, 3})
+		if err == nil || !strings.Contains(err.Error(), "invalid byte count -1") {
+			t.Fatalf("PutFileRecord error = %v; want invalid provider count", err)
+		}
+	})
+}
+
