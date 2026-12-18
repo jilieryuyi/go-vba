@@ -21,7 +21,7 @@
 | ID | Work item | Priority | Status | Completion evidence |
 |---|---|---:|---|---|
 | LP-01 | Build a clause-by-clause MS-VBAL coverage matrix, separating implemented, partially implemented, unsupported, and unverified clauses. | P0 | In progress | Matrix must cite normative clause, implementation entry point, tests, and validation state. |
-| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec and opt-in VBAWindows1252FileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, UDT records, fixed String fields/arrays, nested UDTs, and dynamic UDT arrays. Remaining: other host code-page adapters, host ACP detection/injection policy, reference-runtime validation, and full executed test evidence. |
+| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec and opt-in VBAWindows1252FileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, fixed-layout UDTs, and their nested/array fields. Added codec-aware VBAUDTStreamLayout Random/Binary APIs for variable/fixed Strings, fixed/dynamic String arrays, Variant arrays, and nested UDT arrays. Remaining: other host code-page adapters, host ACP detection/injection policy, context integration for sequential stream layouts, reference-runtime validation, and full executed test evidence. |
 | LP-03 | Complete Put/Get type and shape coverage: fixed/dynamic arrays, Variant descriptors, UDT declaration-order members, and all legal combinations. | P0 | In progress | Wire-format tests and negative cases remain grouped in existing binary-codec and UDT-layout test files. |
 | LP-04 | Resolve Random String `FF FF` extended-length semantics only if normative or reference-runtime evidence defines the bytes following the sentinel. | P1 | Audited; implementation deferred | Current decoder rejects the sentinel instead of misreading it as an ordinary length. Revisit when evidence exists. |
 | LP-05 | Audit and implement record-length bounds, padding, file-pointer movement, Get/Put coercion, and error-code precedence (including error 59 and file-number errors). | P0 | In progress | Table-driven boundary and precedence tests in the existing file-I/O module test file. |
@@ -52,8 +52,19 @@ A task is complete only when implementation, same-module regression tests, norma
 - [ ] Add/validate adapters for other host-selected code pages and define the platform host's active-ACP discovery/injection policy; never assume Windows-1252 globally.
 - [ ] Run focused and full Go tests on a functioning runner; no successful execution evidence is available yet.
 
+## 2026-12-18 implementation increment — sequential UDT stream codec policy
+
+- [x] Added `EncodeRandomWithCodec` / `DecodeRandomWithCodec` to `VBAUDTStreamLayout`; existing methods preserve the ASCII default.
+- [x] Added `EncodeBinaryWithCodec` / `DecodeBinaryWithCodec` and kept Binary member representation aligned with the Random UDT member grammar.
+- [x] Accept explicit `Encoding: "ANSI"` for fixed-length String members, fixed String array elements, and fixed-width dynamic String array elements; `ASCII` remains code-page invariant.
+- [x] Propagate the codec through variable Strings, fixed Strings, Variant descriptors/arrays, fixed and dynamic String arrays, nested UDT members, fixed nested UDT arrays, and dynamic nested UDT arrays.
+- [x] Extend the existing `vba_udt_layout_test.go` with host-codepage round-trip tests for fixed/variable Strings, fixed/dynamic String arrays, Binary/Random APIs, and nested UDTs/arrays.
+- [ ] Connect the sequential stream layout API to the evaluation-context file I/O entry points if/when that layout becomes the selected runtime UDT representation; currently context Put/Get uses registered fixed-offset `VBAUDTLayout`.
+- [ ] Validate all new paths on an executable Go runner and against a VBA-compatible reference runtime.
+
 ## Validation log
 
 - 2026-12-18 baseline: Actions run #24337, both jobs failed before publishing any steps or logs. No test execution is claimed. The new commits have no associated push workflow run yet.
 - 2026-12-18: push run #24362 (commit `3be094cb`) and #24366 (plan commit `fd524ff8`) both reported Go and Windows native Automation jobs as failed with `steps: null`; no executable test output was available. Later commits have no associated successful run in the queried push-run results.
+- 2026-12-18: push run #24391 (`50264853753`) and #24393 (`50264923298`) both completed Go and Windows native Automation jobs as failed with `steps: null` and no logs. No test execution is claimed.
 - CI failures do not block implementation or plan progression. Re-run validation when a functioning runner is available and record each stage independently.
