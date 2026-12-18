@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"fmt"
 	"bytes"
 	"encoding/binary"
 	"math"
@@ -97,6 +98,44 @@ func TestVBAFileScalarCodecRejectsUnsupportedAndShortValues(t *testing.T) {
 	}
 	if _, _, err := decodeVBAFileValue(runtime.LongKind, []byte{1, 2}); err == nil {
 		t.Fatal("expected short buffer error")
+	}
+}
+
+func TestVBAFileBooleanCodecAcceptsOnlyCanonicalValues(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		data []byte
+		want bool
+	}{
+		{"false", []byte{0x00, 0x00}, false},
+		{"true", []byte{0xff, 0xff}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			value, consumed, err := decodeVBAFileValue(runtime.BooleanKind, append(test.data, 0xaa))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if consumed != 2 {
+				t.Fatalf("consumed %d bytes, want 2", consumed)
+			}
+			got, err := value.Bool()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != test.want {
+				t.Fatalf("decoded Boolean = %t, want %t", got, test.want)
+			}
+		})
+	}
+
+	for _, encoded := range []uint16{0x0001, 0x0002, 0x7fff, 0x8000, 0xfffe} {
+		t.Run(fmt.Sprintf("reject_%04x", encoded), func(t *testing.T) {
+			data := make([]byte, 2)
+			binary.LittleEndian.PutUint16(data, encoded)
+			if _, _, err := decodeVBAFileValue(runtime.BooleanKind, data); err == nil {
+				t.Fatalf("accepted noncanonical Boolean encoding 0x%04x", encoded)
+			}
+		})
 	}
 }
 
