@@ -1553,3 +1553,67 @@ func TestRandomSeekBeyondEOFRespectsFileAccess(t *testing.T) {
 		}
 	})
 }
+
+
+type fullWriteErrorVBAStream struct {
+	VBAFileStream
+	writeErr error
+}
+
+func (s fullWriteErrorVBAStream) Write(data []byte) (int, error) {
+	n, err := s.VBAFileStream.Write(data)
+	if err != nil {
+		return n, err
+	}
+	return n, s.writeErr
+}
+
+func TestPutFullWriteWithProviderErrorStillPublishesLoc(t *testing.T) {
+	providerErr := errors.New("provider reported an error after accepting all bytes")
+	t.Run("Binary", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-full-write-with-error.bin"
+		fs.files[path] = &memoryVBAStream{data: []byte{0, 0, 0, 0}}
+		if err := ctx.OpenFileNumber(152, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[152]
+		file.stream = fullWriteErrorVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+		err := ctx.PutFileBytes(152, nil, []byte{1, 2, 3, 4})
+		if !errors.Is(err, providerErr) {
+			t.Fatalf("PutFileBytes error = %v, want provider error", err)
+		}
+		if got, locErr := ctx.Loc(152); locErr != nil || got != 4 {
+			t.Fatalf("Binary Loc after full write plus error = %d, %v; want 4", got, locErr)
+		}
+		if got, want := fs.files[path].data, []byte{1, 2, 3, 4}; !bytes.Equal(got, want) {
+			t.Fatalf("Binary data = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("Random", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-full-write-with-error.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{0, 0, 0, 0}}
+		if err := ctx.OpenFileNumber(153, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(153, 4); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[153]
+		file.stream = fullWriteErrorVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+		err := ctx.PutFileRecord(153, 1, []byte{5, 6, 7, 8})
+		if !errors.Is(err, providerErr) {
+			t.Fatalf("PutFileRecord error = %v, want provider error", err)
+		}
+		if got, locErr := ctx.Loc(153); locErr != nil || got != 1 {
+			t.Fatalf("Random Loc after full record write plus error = %d, %v; want 1", got, locErr)
+		}
+		if got, want := fs.files[path].data, []byte{5, 6, 7, 8}; !bytes.Equal(got, want) {
+			t.Fatalf("Random data = %v, want %v", got, want)
+		}
+	})
+}
