@@ -1877,3 +1877,19 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `392520bf1a3da490aa7fa77bd6083543d81a3775`.
 - Prior Actions run #24877 for the preceding nested-array test change failed both jobs with `steps: null`; this does not establish a test assertion failure.
 - CI for this commit: pending inspection.
+
+
+## 2026-12-18 follow-up — Random partial-I/O Loc/Seek boundary semantics
+
+- [x] Extend partial Random Get coverage: after a short second-record read, assert Loc reports the last complete record while Seek reports the current record containing the cursor.
+- [x] Extend partial Random Put coverage: after a short failed first-record write, assert Loc reports zero completed records while Seek reports the current first record.
+- [x] Keep tests in existing module files: `internal/interpreter/binary_file_io_test.go` and `internal/interpreter/get_put_file_test.go`.
+- [ ] Focused/full test execution remains unverified pending a functioning Actions runner.
+- LP-05/LP-06: adds cross-checks between byte cursor, completed-record Loc, and next/current-record Seek under partial I/O; other failure classes and provider seek failures remain open.
+
+### Validation log — partial Random I/O position queries
+
+- Partial-Get Loc/Seek assertions: `fab873771852a3563b0c99dcb5997cc6463df2e8`.
+- Partial-Put Loc/Seek assertions: `05598ced646e1e2b27a42ff8d24532f2727363cc`.
+- Previous Random Put preflight CI run #24879 was queued when last checked; result not yet verified.
+- CI for the above assertion commits: pending inspection.
