@@ -1902,16 +1902,19 @@ func TestInputFileFloatingPointLexemes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			fields, err := decodeWriteRecord(tt.input)
+			ctx, fs := newFileIOContext()
+			fs.files["input-float.txt"] = &memoryVBAStream{data: []byte(tt.input)}
+			executeFileSource(t, ctx, "Open \\"input-float.txt\\" For Input As #1")
+			value, err := ctx.readInputFieldFileNumber(1, runtime.DoubleKind)
 			if err != nil {
-				t.Fatalf("decode %q: %v", tt.input, err)
+				t.Fatalf("read %q: %v", tt.input, err)
 			}
-			if len(fields) != 1 || fields[0].Kind() != runtime.DoubleKind {
-				t.Fatalf("decoded %q = %#v, want one Double", tt.input, fields)
+			if value.Kind() != runtime.DoubleKind {
+				t.Fatalf("read %q = %s, want Double", tt.input, value.Kind())
 			}
-			got, err := fields[0].Float64()
+			got, err := value.Float64()
 			if err != nil || got != tt.want {
-				t.Fatalf("decoded %q = %v, %v; want %v", tt.input, got, err, tt.want)
+				t.Fatalf("read %q = %v, %v; want %v", tt.input, got, err, tt.want)
 			}
 		})
 	}
