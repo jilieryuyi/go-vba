@@ -2558,3 +2558,27 @@ func TestVBAUDTStreamRejectsMutatedIntermediateNestedFieldMetadata(t *testing.T)
 		})
 	}
 }
+
+
+func TestVBAUDTStreamRejectsArrayMetadataOnScalarMembers(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		elementKind runtime.Kind
+		elementSize int
+		bounds      []runtime.ArrayBound
+	}{
+		{name: "element kind", elementKind: runtime.ByteKind},
+		{name: "element size", elementSize: 1},
+		{name: "array bounds", bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}},
+		{name: "all array metadata", elementKind: runtime.ByteKind, elementSize: 1, bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewVBAUDTStreamLayout("ScalarMetadata", []VBAUDTStreamField{
+				{Name: "Value", Kind: runtime.LongKind, ElementKind: tc.elementKind, ElementSize: tc.elementSize, ArrayBounds: tc.bounds},
+			})
+			if err == nil {
+				t.Fatal("accepted array element metadata on a scalar member")
+			}
+		})
+	}
+}
