@@ -1373,3 +1373,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused codec tests and full Go 1.23 suite on a functioning runner; source committed, execution not verified.
 - LP-03/LP-06: closes successful scalar descriptor round-trip coverage in both Binary and Random modes. Does not establish all array/UDT combinations, malformed payload coverage, or 100% protocol conformance.
 - Test commit: `f5bf4f1a9fff5d22712e07640aa4609f2d8872d6`.
+
+## 2026-12-18 implementation increment — malformed complete Variant array element atomicity
+
+- [x] Add `TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- [x] Cover Binary and Random arrays where the first Variant element is fully valid and the second element has an undefined 16-bit descriptor.
+- [x] Assert a failed decode leaves every pre-existing destination element unchanged; no new test file.
+- [ ] Execute the focused Variant codec test and full Go suite on a functioning runner; this regression is committed but not execution-verified.
+- Next: extend the same destination-atomicity matrix to malformed but recognized descriptors (invalid Boolean/Decimal/Date payloads) and nested Variant arrays, then verify Get statement commit boundaries.
