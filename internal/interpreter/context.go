@@ -4374,6 +4374,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		return c.executeRenameFile(node)
 	case *ast.CloseFileStatement:
 		return c.executeCloseFile(node)
+	case *ast.ResetFileStatement:
+		return c.CloseAllFiles()
 	case *ast.PrintFileStatement:
 		return c.executePrintFile(node)
 	case *ast.LineInputFileStatement:
