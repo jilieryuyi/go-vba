@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -1970,5 +1971,23 @@ func TestInputFileDateFieldRequiresRecordDelimiter(t *testing.T) {
 				t.Fatalf("Date field %q without a record delimiter should fail", input)
 			}
 		})
+	}
+}
+
+func TestVBAFileRandomStringLengthPrefixBoundary(t *testing.T) {
+	maximum := strings.Repeat("x", maxVBAFileStringLength)
+	encoded, err := encodeVBAFileString(runtime.String(maximum), true)
+	if err != nil {
+		t.Fatalf("encode maximum supported Random string: %v", err)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != maxVBAFileStringLength {
+		t.Fatalf("Random string length prefix = %d, want %d", got, maxVBAFileStringLength)
+	}
+	decoded, err := decodeVBAFileString(runtime.String(""), encoded, true)
+	if err != nil {
+		t.Fatalf("decode maximum supported Random string: %v", err)
+	}
+	if got, _ := decoded.Text(); got != maximum {
+		t.Fatalf("decoded maximum Random string length = %d, want %d", len(got), len(maximum))
 	}
 }
