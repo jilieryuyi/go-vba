@@ -1132,6 +1132,9 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if strings.EqualFold(name, "vbObjectError") && errors.Is(err, ErrUnknownVariable) {
 		return runtime.Long(int32(runtime.VBObjectError)), nil
 	}
+	if strings.EqualFold(name, "vbDefaultButton4") && errors.Is(err, ErrUnknownVariable) {
+		return runtime.Long(768), nil
+	}
 	if errors.Is(err, ErrAmbiguousIdentifier) {
 		return runtime.Variant{}, err
 	}
