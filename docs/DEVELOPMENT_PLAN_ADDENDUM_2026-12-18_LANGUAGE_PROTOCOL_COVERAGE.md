@@ -552,3 +552,14 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Keep encoder boundary tests alongside Decimal decoder tests in `vba_variant_file_codec_test.go`.
 - [ ] Run focused and full Go tests; no execution result is available yet. CI failures remain non-blocking.
 - LP-05/LP-06: adds encoder-side limits complementary to the decoder's reserved-field, scale, and sign validation.
+
+
+## 2026-12-18 implementation increment — IEEE-754 payload preservation
+
+- [x] Verify Single and Double Binary scalar decoders preserve negative-zero bit patterns.
+- [x] Verify Single and Double decoders preserve positive-infinity encodings.
+- [x] Verify Single and Double decoders preserve noncanonical NaN payload bits through decode/re-encode.
+- [x] Assert exact byte-for-byte payload round trips, not floating-point equality (which is unsuitable for NaN and signed zero).
+- [x] Keep scalar codec cases in the existing `vba_binary_codec_test.go` module test file.
+- [ ] Run focused and full Go tests; execution is pending, and CI failures remain non-blocking.
+- LP-05/LP-06: adds IEEE-754 special representation preservation coverage for the floating scalar branches; Date remains separately validated through OLE Automation date conversion.
