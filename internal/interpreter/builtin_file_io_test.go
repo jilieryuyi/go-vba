@@ -2163,6 +2163,9 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	if got, err := ctx.EOF(86); err != nil || got {
 		t.Fatalf("EOF after Seek beyond byte length = %v, %v; want false until an incomplete Get", got, err)
 	}
+	if got, err := ctx.Loc(86); err != nil || got != 1 {
+		t.Fatalf("Loc after Seek to record 3 = %d, %v; want last I/O record 1", got, err)
+	}
 	if _, err := ctx.GetFileRecord(86, 3); !errors.Is(err, io.EOF) {
 		t.Fatalf("Get record beyond EOF error = %v; want io.EOF", err)
 	}
