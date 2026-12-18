@@ -569,6 +569,9 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	}
 	for {
 		n, err := file.stream.Read(one[:])
+		if n < 0 || n > len(one) {
+			return "", fmt.Errorf("Line Input %d: invalid byte count %d for %d-byte buffer", number, n, len(one))
+		}
 		if n == 1 {
 			if err != nil && !errors.Is(err, io.EOF) {
 				if one[0] != '\n' && one[0] != '\r' {
@@ -595,6 +598,9 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 				read, readErr := 0, error(nil)
 				for emptyReads := 0; ; emptyReads++ {
 					read, readErr = file.stream.Read(next[:])
+					if read < 0 || read > len(next) {
+						return "", fmt.Errorf("Line Input %d: inspect line terminator: invalid byte count %d for %d-byte buffer", number, read, len(next))
+					}
 					if read != 0 || readErr != nil {
 						break
 					}
