@@ -766,7 +766,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 				field.ElementSize = checked.Fields[0].ElementSize
 			}
 		} else if field.Nested != nil {
-			if field.Kind != runtime.UserDefinedKind || field.ElementNested != nil || field.FixedArray || field.DynamicArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.FixedStringSize != 0 || field.Encoding != "" {
+			if field.Kind != runtime.UserDefinedKind || field.ElementNested != nil || field.FixedArray || field.DynamicArray || len(field.ArrayBounds) != 0 || field.ElementKind != runtime.EmptyKind || field.ElementSize != 0 || field.FixedStringSize != 0 || field.Encoding != "" || field.EnumName != "" || field.EnumID != "" {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: nested member requires UserDefinedKind", name, field.Name)
 			}
 			child, err := cloneVBAUDTStreamLayout(field.Nested, make(map[*VBAUDTStreamLayout]bool))
