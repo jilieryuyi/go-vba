@@ -5353,23 +5353,23 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 	}
 	for _, item := range statement.Items {
 		if item.Expression != nil {
-			if handled, err := c.executePrintControl(number, item.Expression); handled {
+			handled, controlErr := c.executePrintControl(number, item.Expression)
+			if controlErr != nil {
+				return controlErr
+			}
+			if !handled {
+				value, err := c.Evaluate(item.Expression)
 				if err != nil {
 					return err
 				}
-				continue
-			}
-			value, err := c.Evaluate(item.Expression)
-			if err != nil {
-				return err
-			}
-			text, emit, err := formatPrintFileValue(value)
-			if err != nil {
-				return err
-			}
-			if emit {
-				if err := c.WriteLineFileNumber(number, text, false); err != nil {
+				text, emit, err := formatPrintFileValue(value)
+				if err != nil {
 					return err
+				}
+				if emit {
+					if err := c.WriteLineFileNumber(number, text, false); err != nil {
+						return err
+					}
 				}
 			}
 		}
