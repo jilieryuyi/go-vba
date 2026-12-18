@@ -97,3 +97,11 @@
 - Asserts body/tail execution counts, handler count, continuation cleanup, and execution-frame cleanup.
 - No new test file was created and no runtime change was needed for this coverage increment.
 - Validation: commit creation is not evidence that Go tests passed; await an Actions run that actually executes the test job.
+
+## Do Until precondition Resume Next symmetry and fixture correction
+
+- Added `TestOnErrorResumeNextSkipsDoUntilPreConditionAndLeavesLoop` to the existing `internal/interpreter/on_error_test.go`.
+- Covers a fault in the pre-test `Do Until` condition: `Resume Next` skips the failed condition, does not enter the body, and continues after the loop.
+- Asserts zero body executions, one handler execution, continuation cleanup, and execution-frame cleanup.
+- Corrected the post-test Do Until fixture to use actual Go newline escapes rather than literal backslash-n text.
+- No new test file was added. GitHub Actions continues to report job-level failure without accessible step/log details; successful execution remains unverified.
