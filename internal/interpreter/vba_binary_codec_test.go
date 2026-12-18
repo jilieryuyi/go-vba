@@ -1416,7 +1416,7 @@ func TestBinaryFileStringArrayPreservesEmbeddedNULAndZeroLengthElements(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, value := range []string{"A\\x00B", "", "Z"} {
+	for i, value := range []string{"A\x00B", "", "Z"} {
 		if err := source.SetElement(i, runtime.String(value)); err != nil {
 			t.Fatal(err)
 		}
@@ -1446,7 +1446,7 @@ func TestBinaryFileStringArrayPreservesEmbeddedNULAndZeroLengthElements(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []string{"A\\x00B", "", "Z"} {
+	for i, want := range []string{"A\x00B", "", "Z"} {
 		got, textErr := values[i].Text()
 		if textErr != nil || got != want {
 			t.Errorf("element %d = %q, err = %v; want %q", i, got, textErr, want)
