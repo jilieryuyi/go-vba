@@ -3388,6 +3388,16 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 					return runtime.Variant{}, err
 				}
 				cell, _ := frame.findVariable(parameter.Name)
+				if parameter.Type != nil {
+					_, declaredKind, typed, typeErr := c.variableDefault(parameter.Type)
+					if typeErr != nil {
+						return runtime.Variant{}, fmt.Errorf("parameter %s type: %w", parameter.Name, typeErr)
+					}
+					if typed && isVBANumericKind(declaredKind) {
+						cell.declaredKind = declaredKind
+						cell.hasDeclaredKind = true
+					}
+				}
 				if isVariantParameter(parameter) {
 					cell.declaredVariant = true
 				}
