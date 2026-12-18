@@ -1181,10 +1181,40 @@ func TestInputFieldRetainsReadErrorAfterFieldDelimiter(t *testing.T) {
 
 type inputNoProgressStream struct {
 	VBAFileStream
+	reads int
 }
 
 func (s *inputNoProgressStream) Read([]byte) (int, error) {
+	s.reads++
 	return 0, nil
+}
+
+type inputTransientEmptyReadStream struct {
+	VBAFileStream
+	emptyReads int
+}
+
+func (s *inputTransientEmptyReadStream) Read(data []byte) (int, error) {
+	if s.emptyReads > 0 {
+		s.emptyReads--
+		return 0, nil
+	}
+	return s.VBAFileStream.Read(data)
+}
+
+func TestInputFieldRetriesTransientEmptyRead(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-transient-empty.txt"] = &memoryVBAStream{data: []byte("ok")}
+	if err := ctx.OpenFileNumber(41, "input-transient-empty.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[41]
+	file.stream = &inputTransientEmptyReadStream{VBAFileStream: file.stream, emptyReads: 2}
+	value, err := ctx.readInputFieldFileNumber(41, runtime.StringKind)
+	text, textErr := value.Text()
+	if err != nil || textErr != nil || text != "ok" {
+		t.Fatalf("field = %q, %v (text error %v); want ok, nil", text, err, textErr)
+	}
 }
 
 func TestInputFieldRejectsReaderWithoutProgress(t *testing.T) {
@@ -1194,8 +1224,12 @@ func TestInputFieldRejectsReaderWithoutProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[40]
-	file.stream = &inputNoProgressStream{VBAFileStream: file.stream}
+	stream := &inputNoProgressStream{VBAFileStream: file.stream}
+	file.stream = stream
 	if _, err := ctx.readInputFieldFileNumber(40, runtime.StringKind); !errors.Is(err, io.ErrNoProgress) {
 		t.Fatalf("readInputFieldFileNumber error = %v, want io.ErrNoProgress", err)
+	}
+	if stream.reads != 100 {
+		t.Fatalf("empty read count = %d, want 100", stream.reads)
 	}
 }
