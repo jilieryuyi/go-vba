@@ -266,8 +266,8 @@ func TestInputFileBooleanAndDateDeclaredTypeRules(t *testing.T) {
 	})
 	t.Run("numeric prefix in Boolean field overflows", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
-		fs.files["input-bool-prefix.txt"] = &memoryVBAStream{data: []byte("1suffix,7\\r\\n")}
-		source := "Dim flag As Boolean\\nOpen \\"input-bool-prefix.txt\\" For Input As #1\\nInput #1, flag"
+		fs.files["input-bool-prefix.txt"] = &memoryVBAStream{data: []byte("1suffix,7\r\n")}
+		source := "Dim flag As Boolean\nOpen \"input-bool-prefix.txt\" For Input As #1\nInput #1, flag"
 		tokens, diagnostics := lexer.New(source).Scan()
 		if len(diagnostics) != 0 {
 			t.Fatalf("lexer diagnostics: %+v", diagnostics)
