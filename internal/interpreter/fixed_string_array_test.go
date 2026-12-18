@@ -99,3 +99,36 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElementWidthBoundaries(t *testi
 		})
 	}
 }
+
+
+func TestExecuteLSetAndRSetFixedLengthStringMultidimensionalArrayBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name, statement, want string
+		index                 []int64
+	}{
+		{name: "LSet nonzero lower bounds", statement: "LSet values(2, -1) = source", want: "abc  ", index: []int64{2, -1}},
+		{name: "RSet nonzero lower bounds", statement: "RSet values(3, 0) = source", want: "  abc", index: []int64{3, 0}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			values := executeFixedStringArrayModule(t, "FixedStringArrayMultidimensional"+tc.name,
+				"Private values(2 To 3, -1 To 0) As String * 5", tc.statement, "abc")
+			got, err := values.ArrayAt(tc.index)
+			if err != nil {
+				t.Fatalf("read target element at %v: %v", tc.index, err)
+			}
+			actual, err := got.Text()
+			if err != nil || actual != tc.want {
+				t.Fatalf("target element = %q, %v; want %q", actual, err, tc.want)
+			}
+
+			untouched, err := values.ArrayAt([]int64{2, 0})
+			if err != nil {
+				t.Fatalf("read untouched element: %v", err)
+			}
+			untouchedText, err := untouched.Text()
+			if err != nil || untouchedText != "     " {
+				t.Fatalf("untouched element = %q, %v; want five spaces", untouchedText, err)
+			}
+		})
+	}
+}
