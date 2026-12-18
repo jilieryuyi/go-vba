@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -50,6 +51,18 @@ func TestParseFunctionParametersAndReturnType(t *testing.T) {
 	}
 	if proc.ReturnType == nil || proc.ReturnType.Name != "Long" {
 		t.Fatalf("unexpected return type: %#v", proc.ReturnType)
+	}
+}
+
+func TestParameterArraySuffixIsIncludedInSourceSpan(t *testing.T) {
+	src := "Sub Run(items())\nEnd Sub"
+	procedure := parseProcedure(t, src)
+	if len(procedure.Parameters) != 1 {
+		t.Fatalf("got %d parameters", len(procedure.Parameters))
+	}
+	wantEnd := strings.Index(src, "items()") + len("items()")
+	if got := procedure.Parameters[0].GetSpan().End.Offset; got != wantEnd {
+		t.Errorf("array parameter span ends at byte %d, want %d (after empty array suffix)", got, wantEnd)
 	}
 }
 
