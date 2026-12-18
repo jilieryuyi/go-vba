@@ -339,6 +339,64 @@ func TestLetCoerceNumericUsesMSVBAL30AssignmentMatrix(t *testing.T) {
 	}
 }
 
+func TestLetCoerceNumericChecksSourceMagnitudeBeforeRounding(t *testing.T) {
+	decimalMax, ok := new(big.Int).SetString("79228162514264337593543950335", 10)
+	if !ok { t.Fatal("invalid Decimal maximum fixture") }
+	decimalAbove := new(big.Rat).Add(new(big.Rat).SetInt(decimalMax), big.NewRat(1, 10))
+	currencyAbove := new(big.Rat).Add(big.NewRat(math.MaxInt64, 10000), big.NewRat(1, 100000))
+	currencyValue, err := Decimal(currencyAbove)
+	if err != nil { t.Fatalf("construct Currency overflow fixture: %v", err) }
+	decimalValue, err := Decimal(decimalAbove)
+	if err != nil { t.Fatalf("construct Decimal boundary fixture: %v", err) }
+
+	cases := []struct {
+		name string
+		value Variant
+		target Kind
+	}{
+		{"Integer upper bound before rounding", Double(32767.4), IntegerKind},
+		{"Integer lower bound before rounding", Double(-32768.4), IntegerKind},
+		{"Byte lower bound before rounding", Double(-0.1), ByteKind},
+		{"Long upper bound before rounding", Double(2147483647.1), LongKind},
+		{"Currency upper bound before rounding", currencyValue, CurrencyKind},
+		{"Decimal upper bound before rounding", decimalValue, DecimalKind},
+		{"Single magnitude before rounding", Double(math.Nextafter(float64(math.MaxFloat32), math.Inf(1))), SingleKind},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := LetCoerceNumeric(tc.value, tc.target); !errors.Is(err, ErrOverflow) {
+				t.Fatalf("LetCoerceNumeric(%v -> %v) error = %v, want Overflow", tc.value.Kind(), tc.target, err)
+			}
+		})
+	}
+}
+
+func TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		value Variant
+		target Kind
+		want int64
+	}{
+		{"Integer minimum", Long(math.MinInt16), IntegerKind, math.MinInt16},
+		{"Integer maximum", Long(math.MaxInt16), IntegerKind, math.MaxInt16},
+		{"Byte maximum", Long(math.MaxUint8), ByteKind, math.MaxUint8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := LetCoerceNumeric(tc.value, tc.target)
+			if err != nil { t.Fatal(err) }
+			if n, err := got.Int64(); err != nil || n != tc.want {
+				t.Fatalf("result = %d, %v; want %d", n, err, tc.want)
+			}
+		})
+	}
+	got, err := LetCoerceNumeric(Double(math.SmallestNonzeroFloat64), SingleKind)
+	if err != nil { t.Fatalf("finite Single underflow must round to zero: %v", err) }
+	if value, err := got.Float64(); err != nil || value != 0 {
+		t.Fatalf("Single underflow result = %v, %v; want zero", value, err)
+	}
+}
+
 func TestLetCoerceNumericRejectsNonFiniteValuesIncludingSameType(t *testing.T) {
 	for _, value := range []Variant{Double(math.NaN()), Double(math.Inf(1)), Double(math.Inf(-1)), Single(float32(math.NaN()))} {
 		if _, err := LetCoerceNumeric(value, value.Kind()); !errors.Is(err, ErrOverflow) {
