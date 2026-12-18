@@ -169,6 +169,52 @@ func TestVBAFileVariantStringArrayMultidimensionalRoundTripAndFailureAtomicity(t
 	}
 }
 
+
+func TestVBAFileVariantStringArraysRemainAdjacentRecords(t *testing.T) {
+	makeArray := func(values ...string) runtime.Variant {
+		t.Helper()
+		array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: int64(len(values)-3)}}, runtime.Empty())
+		if err != nil { t.Fatal(err) }
+		for i, value := range values {
+			if err := array.SetArrayAt([]int64{int64(i-2)}, runtime.String(value)); err != nil { t.Fatal(err) }
+		}
+		return array
+	}
+	first := makeArray("first", "record")
+	second := makeArray("next", "record", "payload")
+	for _, random := range []bool{false, true} {
+		name := "Binary"
+		if random { name = "Random" }
+		t.Run(name, func(t *testing.T) {
+			firstBytes, err := encodeVBAFileVariantArrayElements(first, random)
+			if err != nil { t.Fatal(err) }
+			secondBytes, err := encodeVBAFileVariantArrayElements(second, random)
+			if err != nil { t.Fatal(err) }
+			stream := append(append([]byte(nil), firstBytes...), secondBytes...)
+			gotFirst, err := decodeVBAFileVariantArrayInto(makeArray("x", "y"), stream[:len(firstBytes)], random)
+			if err != nil { t.Fatalf("decode first adjacent record: %v", err) }
+			gotSecond, err := decodeVBAFileVariantArrayInto(makeArray("a", "b", "c"), stream[len(firstBytes):], random)
+			if err != nil { t.Fatalf("decode second adjacent record: %v", err) }
+			for _, check := range []struct{ value runtime.Variant; want []string }{
+				{gotFirst, []string{"first", "record"}},
+				{gotSecond, []string{"next", "record", "payload"}},
+			} {
+				for i, want := range check.want {
+					item, getErr := check.value.ArrayAt([]int64{int64(i-2)})
+					if getErr != nil { t.Fatal(getErr) }
+					text, textErr := item.Text()
+					if textErr != nil || text != want {
+						t.Errorf("array element %d = %q, err %v; want %q", i, text, textErr, want)
+					}
+				}
+			}
+			if !bytes.Equal(stream[:len(firstBytes)], firstBytes) || !bytes.Equal(stream[len(firstBytes):], secondBytes) {
+				t.Fatal("decoding adjacent array records must not alter their encoded byte ranges")
+			}
+		})
+	}
+}
+
 func TestVBAFileVariantStringBinaryDescriptorHasNoLengthPrefix(t *testing.T) {
 	encoded, err := encodeVBAFileVariant(runtime.String("hello"), false)
 	if err != nil {
