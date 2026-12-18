@@ -1714,3 +1714,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Tests validate decoder behavior at the UDT stream boundary; they do not change descriptor encoding or claim that CI ran successfully.
 
 - Follow-up test correction: a signed Long tail expectation was changed to its explicit negative decimal value to avoid a compile-time overflowing constant conversion. Commit: a2d595f3471bc974fc13641b4add2a53f727ccf3.
+
+
+## 2026-12-18 implementation increment — dynamic String array length failures
+
+- [x] Add one shared UDT dynamic String-array malformed-length matrix for Random and Binary decoding.
+- [x] Cover the reserved 0xFFFF extended-length sentinel, declared payload truncation, and maximum supported ordinary length with insufficient bytes.
+- [x] Assert failure atomicity: zero consumed bytes and no partial field map, including when a following field's bytes are present.
+- [x] Keep tests consolidated in internal/interpreter/vba_udt_layout_test.go.
+- [ ] Execute focused UDT tests and full Go suite on an allocated runner.
+- LP-02/LP-04/LP-06: ordinary dynamic String arrays now explicitly exercise extended-length rejection and truncation at both small and maximum descriptor values. Still required: valid boundary matrices across all String codecs and declaration forms, fixed String code-page behavior, nested composition, and clause-by-clause MS-VBAL mapping. 100% protocol coverage remains unclaimed.
+
+### Validation log — dynamic String array lengths
+
+- Test commit: 160a9f8f7f7460999a742c213a00aa724228c287.
+- This increment adds negative-path tests only; it does not alter the String wire representation or claim successful test execution.
