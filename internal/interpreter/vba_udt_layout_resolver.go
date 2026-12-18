@@ -14,14 +14,15 @@ import (
 // no defaults: callers must provide the alignment for every field kind used.
 // This prevents the interpreter from presenting a guessed host ABI as VBA ABI.
 type VBAUDTLayoutProfile struct {
-	FieldAlignment map[runtime.Kind]int
-	StructAlignment int
-	FixedStringEncoding string
+	FieldAlignment       map[runtime.Kind]int
+	StructAlignment      int
+	FixedStringEncoding  string
 }
 
 // BuildVBAUDTLayout resolves a declared UDT in a module and calculates an
-// explicit layout using the supplied ABI profile. The resolver supports fixed-width scalars, literal-bound fixed arrays,
-// explicitly ASCII fixed Strings, and nested UDTs. It rejects expressions
+// explicit layout using the supplied ABI profile. The resolver supports fixed-width scalars,
+// literal-bound fixed arrays (including String*n elements), explicitly ASCII fixed Strings,
+// and nested UDTs. It rejects expressions
 // that require evaluating module constants or target-specific ABI guesses.
 func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profile VBAUDTLayoutProfile) (VBAUDTLayout, error) {
 	if c == nil {
