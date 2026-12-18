@@ -1540,3 +1540,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] No production code changes and no new test files.
 - [ ] Focused and full Go test execution pending a functioning Actions runner; do not infer test success from queued CI.
 - LP-03/LP-06: adds multidimensional UDT-contained nested-array failure-atomicity coverage for Binary and Random. Higher-dimensional combinations, other malformed field kinds, normative clause traceability, and 100% language-protocol coverage remain open.
+
+
+## Validation log — multidimensional nested UDT array field
+
+- Test commit: `8a8b6cc49760c6cb1cea6dc4472381dd5039fb63`; progress commit: `f62226714a4340c560d9319c4d5e6f700bcb2f77`.
+- Push Actions run #24822 (`50292978768`): Go 1.23 test job was queued at inspection; Windows native Automation job reported failure with no step details/log URL. No executable Go test output is available, so the regression is committed but not verified as passing.
+- CI is non-blocking per project direction. Retry focused and full Go tests when an Actions runner executes the test steps.
