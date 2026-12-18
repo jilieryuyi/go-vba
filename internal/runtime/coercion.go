@@ -156,6 +156,29 @@ func Convert(value Variant, target Kind) (Variant, error) {
 	}
 }
 
+// LetCoerceNumeric applies the MS-VBAL numeric Let-assignment conversion
+// table. It is intentionally separate from Convert: Convert models explicit
+// conversion functions, while this entry point validates the source value
+// category and the finite-value requirement of floating/fixed-point Let coercion.
+func LetCoerceNumeric(value Variant, target Kind) (Variant, error) {
+	switch value.kind {
+	case ByteKind, IntegerKind, LongKind, LongLongKind, SingleKind, DoubleKind, CurrencyKind, DecimalKind:
+	default:
+		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+	}
+	switch target {
+	case ByteKind, IntegerKind, LongKind, LongLongKind, SingleKind, DoubleKind, CurrencyKind, DecimalKind:
+	default:
+		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+	}
+	if value.kind == SingleKind || value.kind == DoubleKind {
+		if math.IsNaN(value.real) || math.IsInf(value.real, 0) {
+			return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
+		}
+	}
+	return Convert(value, target)
+}
+
 // stringForCoercion converts a BSTR to a Go string only when its UTF-16
  // payload contains valid surrogate pairs. Parsing invalid UTF-16 through
  // utf16.Decode would silently replace isolated surrogates with U+FFFD.
