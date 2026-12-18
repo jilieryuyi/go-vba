@@ -1169,3 +1169,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Runtime execution remains unverified until a functioning Go runner is available.
 - Normative basis: MS-VBAL §5.4.5.12 specifies that an omitted Get record number behaves as the current file-pointer-position; §5.4.5 defines Random files as fixed-size numbered records. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf.
 - Test commit: `c998e4744ab7852d7b9d04d3c12c603a5012f84d`.
+
+
+## 2026-12-18 implementation increment — explicit-to-implicit Random Get progression
+
+- [x] Add a source-level test that writes three numbered Random records, explicitly Gets record 2, then omits the record number on the next Get.
+- [x] Verify the omitted Get selects record 3 (the record following the explicit selection), not record 1 or record 2.
+- [x] Verify the stream ends at the byte boundary after record 3.
+- [x] Consolidate in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Runtime execution remains unverified pending a working CI runner.
+- Test commit: `65253e99f010bb75a0108a21d1be2cc0cb2ac2cb`.
