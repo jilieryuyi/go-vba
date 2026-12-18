@@ -5,3 +5,11 @@
 - The change is test-only. It does not broaden the codec's claimed support beyond the currently implemented ASCII String subset.
 - Validation is not claimed: the latest push workflow for the preceding HEAD (`9e838e7de2ede63f6193ba0a20ea3a0969c3d5f4`) failed before any job step ran. Both Linux and Windows jobs reported an empty runner name and no steps. The new commit must be validated on a functioning Go 1.23 runner.
 - Next protocol audit: verify the dynamic-array descriptor against MS-VBAL §5.4.5.11–§5.4.5.12 and Office reference behavior; then continue UDT array payloads, record-length overflow/padding, and Get/Put coercion/error precedence. Do not infer conformance from round-trip tests alone.
+
+
+## 2026-12-18 — Dynamic-array encoder rejection boundaries
+
+- [x] Added negative coverage to the existing `vba_binary_codec_test.go` for array bounds outside the VBA Long range, unsupported Object elements, and element subtype/descriptor mismatches.
+- [ ] Validation remains blocked until GitHub Actions assigns a functioning Go 1.23 runner. The prior workflow attempts failed before any job step ran; no test pass is claimed.
+- [ ] Protocol follow-up: implement or explicitly scope UDT-contained dynamic arrays and a consumed-byte-aware dynamic-array decoder so sequential UDT members can be decoded without confusing payload bytes and Random record padding.
+- Evidence: `8c185e168f08ac2b28e1473fc4e458d568412bdf`.
