@@ -10,6 +10,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestBinaryGetPutUsesOneBasedBytePositions(t *testing.T) {
@@ -684,7 +685,7 @@ func TestRandomPutAfterSeekBeyondEOFExtendsWithZeroFilledGap(t *testing.T) {
 	if err := ctx.Variables.Declare("value", runtime.Long(44), false); err != nil {
 		t.Fatal(err)
 	}
-	executeFileSource(t, ctx, "Seek #75, 4\\nPut #75,, value")
+	executeFileSource(t, ctx, "Seek #75, 4\nPut #75,, value")
 	want := []byte{
 		11, 0, 0, 0,
 		0, 0, 0, 0,
