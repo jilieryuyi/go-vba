@@ -4138,6 +4138,36 @@ func TestVBAUDTStreamDynamicVariantArrayPreservesMultidimensionalOrder(t *testin
 		t.Fatalf("Tail = %v, want Integer(321)", decoded["Tail"])
 	}
 
+	binaryWithSentinel := append(append([]byte(nil), binaryEncoded...), 0xfc, 0xfd)
+	binaryDecoded, binaryConsumed, binaryErr := layout.DecodeBinary(binaryWithSentinel)
+	if binaryErr != nil {
+		t.Fatalf("DecodeBinary: %v", binaryErr)
+	}
+	if binaryConsumed != len(binaryEncoded) {
+		t.Fatalf("Binary consumed = %d, want %d", binaryConsumed, len(binaryEncoded))
+	}
+	if !bytes.Equal(binaryWithSentinel[binaryConsumed:], []byte{0xfc, 0xfd}) {
+		t.Fatalf("Binary sentinel = %x, want fc fd", binaryWithSentinel[binaryConsumed:])
+	}
+	binaryBounds, binaryBoundsErr := binaryDecoded["Values"].ArrayBounds()
+	if binaryBoundsErr != nil || len(binaryBounds) != len(bounds) || binaryBounds[0] != bounds[0] || binaryBounds[1] != bounds[1] {
+		t.Fatalf("Binary bounds = %#v, err = %v; want %#v", binaryBounds, binaryBoundsErr, bounds)
+	}
+	for i, want := range values {
+		indices := fixedArrayIndices(i, bounds)
+		got, getErr := binaryDecoded["Values"].ArrayAt(indices)
+		if getErr != nil {
+			t.Fatalf("Binary ArrayAt(%v): %v", indices, getErr)
+		}
+		equal, equalErr := got.Equal(want)
+		if equalErr != nil || !equal {
+			t.Errorf("Binary Values%v = %v, want %v (equal=%v, err=%v)", indices, got, want, equal, equalErr)
+		}
+	}
+	if equal, _ := binaryDecoded["Tail"].Equal(runtime.Integer(321)); !equal {
+		t.Fatalf("Binary Tail = %v, want Integer(321)", binaryDecoded["Tail"])
+	}
+
 	for _, mode := range []struct {
 		name string
 		decode func([]byte) (map[string]runtime.Variant, int, error)
