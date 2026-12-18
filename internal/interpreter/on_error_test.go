@@ -5784,3 +5784,57 @@ func TestOnErrorResumeRetriesFaultingStatementInsideWith(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// A plain Resume from a handler must retry the failed statement in the
+// current For body without restarting or skipping the active iteration.
+func TestOnErrorResumeRetriesFaultingStatementInsideFor(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "result": runtime.Long(0),
+		"bodyCount": runtime.Long(0), "tailCount": runtime.Long(0),
+		"handlerRuns": runtime.Long(0), "handlerError": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n" +
+			"For i = 1 To 2\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"  result = result + 10 / divisor\n" +
+			"  tailCount = tailCount + 1\n" +
+			"Next i\n" +
+			"GoTo Finished\n" +
+			"Failed:\n" +
+			"handlerRuns = handlerRuns + 1\n" +
+			"handlerError = Err.Number\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the failed statement in the active For body: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"divisor": 2, "result": 10, "bodyCount": 2, "tailCount": 2,
+		"handlerRuns": 1, "handlerError": 11, "i": 3,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.loopContinuation != nil ||
+		len(ctx.resumeState.retryContinuation) != 0 || len(ctx.resumeState.continuation) != 0 {
+		t.Fatalf("Resume left recovery/loop state active: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
