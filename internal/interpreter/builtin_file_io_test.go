@@ -1136,17 +1136,12 @@ func (s *inputReadErrorWithDataStream) Read(data []byte) (int, error) {
 }
 
 func TestInputFieldPreservesReadErrorReturnedWithByte(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, base := newFileIOContext()
+	base.files["input-read-error.txt"] = &memoryVBAStream{data: []byte("abc")}
 	if err := ctx.OpenFileNumber(38, "input-read-error.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[38]
-	if _, err := file.stream.Write([]byte("abc")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.stream.Seek(0, io.SeekStart); err != nil {
-		t.Fatal(err)
-	}
 	file.stream = &inputReadErrorWithDataStream{
 		VBAFileStream: file.stream,
 		err:           errInjectedSeekFailure,
