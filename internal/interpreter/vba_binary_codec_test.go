@@ -581,3 +581,60 @@ func TestRandomDynamicArrayDecoderReportsExactConsumedBytes(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomVariantDynamicArrayConsumesEmptyAndNullDescriptors(t *testing.T) {
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 4, Upper: 5}}, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := []runtime.Variant{runtime.Empty(), runtime.Null()}
+	for i, value := range values {
+		if err := array.SetElement(i, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.EmptyKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each Empty/Null element consists solely of its two-byte VarType
+	// descriptor; no scalar payload follows either descriptor.
+	if got, want := len(encoded), 2+8+2*2; got != want {
+		t.Fatalf("encoded length = %d, want %d", got, want)
+	}
+	padding := []byte{0xCA, 0xFE}
+	combined := append(append([]byte(nil), encoded...), padding...)
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), combined)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed = %d, want %d", consumed, len(encoded))
+	}
+	if !bytes.Equal(combined[consumed:], padding) {
+		t.Fatalf("remaining bytes = %x, want padding %x", combined[consumed:], padding)
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range values {
+		if got[i].Kind() != want.Kind() {
+			t.Errorf("element %d kind = %s, want %s", i, got[i].Kind(), want.Kind())
+		}
+	}
+}
+
+func TestRandomVariantDynamicArrayRejectsUnsupportedElementDescriptor(t *testing.T) {
+	// One-dimensional, one-element array followed by an unsupported VarType.
+	data := []byte{
+		1, 0,
+		1, 0, 0, 0,
+		0, 0, 0, 0,
+		0x09, 0x00,
+	}
+	if _, _, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Empty(), data); err == nil {
+		t.Fatal("expected unsupported Variant element descriptor to be rejected")
+	}
+}
