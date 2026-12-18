@@ -3481,6 +3481,14 @@ Open "malformed-random-variant-array-descriptor.dat" For Random Access Read As #
 			t.Fatalf("values(%d) after malformed Random Variant descriptor = %v (%s), want unchanged %v (%s)", index, got, got.Kind(), want, want.Kind())
 		}
 	}
+
+	position, seekErr := ctx.openFiles[124].stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 20 {
+		t.Fatalf("Random stream position after malformed Variant descriptor = %d, want next record boundary 20", position)
+	}
 }
 
 
