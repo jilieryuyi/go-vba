@@ -217,6 +217,36 @@ func TestVBAUDTLayoutNestedUDTRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVBAUDTLayoutFixedStringDecodeRejectsNonASCII(t *testing.T) {
+	scalar, err := NewVBAUDTLayout("Scalar", []VBAUDTFieldLayout{
+		{Name: "Text", Kind: runtime.StringKind, Offset: 0, Size: 3, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scalar.Decode([]byte{'A', 0x80, ' '}); err == nil {
+		t.Fatal("expected scalar fixed String decoder to reject non-ASCII bytes")
+	}
+	decoded, err := scalar.Decode([]byte{'A', 0x00, ' '})
+	if err != nil {
+		t.Fatalf("ASCII fixed String containing NUL: %v", err)
+	}
+	if got, _ := decoded["Text"].Text(); got != "A\x00 " {
+		t.Fatalf("decoded fixed String = %q, want embedded NUL preserved", got)
+	}
+
+	array, err := NewVBAUDTLayout("Array", []VBAUDTFieldLayout{
+		{Name: "Items", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.StringKind,
+			ElementSize: 2, Encoding: "ASCII", ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := array.Decode([]byte{0x80, ' '}); err == nil {
+		t.Fatal("expected fixed String array decoder to reject non-ASCII bytes")
+	}
+}
+
 func TestVBAUDTLayoutFixedStringArrayRoundTrip(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
 	layout, err := NewVBAUDTLayout("Labels", []VBAUDTFieldLayout{
