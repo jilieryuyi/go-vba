@@ -106,3 +106,13 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Verify Windows-1251 rejects unmappable Unicode and malformed UTF-8 input.
 - [x] Keep the tests in the existing binary-codec test file.
 - [ ] Execute focused codec tests and the full Go suite on a functioning runner; no passing test result is claimed.
+
+## 2026-12-18 implementation increment — sequential text statements use the host codec
+
+- [x] Route sequential `Print #` text and generated line terminators through the evaluation context's configured `VBAFileTextCodec`; width accounting remains in VBA characters, not encoded byte count.
+- [x] Route `Line Input #` byte records through the configured codec for CR, LF, CRLF, and EOF-terminated lines.
+- [x] Make Print encoding failure atomic: no partial bytes are written and the line-column state is unchanged.
+- [x] Reject undefined host-code-page bytes during Line Input without returning partial decoded text.
+- [x] Add Windows-1252 round-trip and strict-failure regressions in the existing `builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused sequential file-I/O tests and the full Go suite on a functioning runner; code changes are committed but remain execution-unverified.
+- Scope: the default remains strict ASCII until the host explicitly selects a codec. This increment does not implement automatic ACP detection or multi-byte code-page adapters.
