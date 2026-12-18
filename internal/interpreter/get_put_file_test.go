@@ -2395,3 +2395,23 @@ Close #29`)
 		}
 	}
 }
+
+
+func TestPutGetRandomStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.SetFileTextCodec(testPaddedANSIFileTextCodec{}); err != nil {
+		t.Fatalf("SetFileTextCodec: %v", err)
+	}
+	fs.files["ansi-random.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Dim payload As String\nOpen \"ansi-random.dat\" For Random As #48 Len = 8\npayload = \"café\"\nPut #48, 1, payload\npayload = \"\"\nGet #48, 1, payload\nClose #48")
+	if got, want := fs.files["ansi-random.dat"].data[:6], []byte{4, 0, 'c', 'a', 'f', 0xe9}; !bytes.Equal(got, want) {
+		t.Fatalf("Random ANSI record prefix = %x, want %x", got, want)
+	}
+	value, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "café" {
+		t.Fatalf("Random ANSI round-trip = %q, want café", got)
+	}
+}
