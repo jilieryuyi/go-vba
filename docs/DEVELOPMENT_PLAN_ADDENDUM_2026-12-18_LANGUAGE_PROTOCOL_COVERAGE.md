@@ -722,3 +722,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the cases in the existing `internal/interpreter/vba_binary_codec_test.go` module test file.
 - [ ] Execute focused dynamic-array decoder tests and the complete Go suite on a functioning runner; no passing result is claimed.
 - LP-03/LP-06: adds payload-boundary and containing-record consumption coverage to the existing rank/dimension descriptor matrix. Variable-length String and Variant element truncation remain open.
+
+## Validation log — dynamic array payload truncation and record boundary
+
+- Test commit: `6933ece59a5a30dfacdcf7a8d0d2bb2a7a416c15`.
+- Push workflow #24594 (run ID `50278404681`) completed with both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. GitHub exposes no step details or log URLs (`steps: null`, `logs_url: null`), so no source-level diagnosis or passing test claim is possible.
+- Plan update commit: `7967a6e07d6ca3db8ec16c85b84ea4022429f36e`.
+- CI remains non-blocking; variable-length String and Variant payload boundary coverage remains the next dynamic-array task.
