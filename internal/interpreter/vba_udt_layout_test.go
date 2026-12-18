@@ -1038,7 +1038,7 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	stringArray, err := runtime.ArrayWithBounds(stringBounds, runtime.String(""))
 	if err != nil { t.Fatal(err) }
 	if err := stringArray.SetElement(0, runtime.String("alpha")); err != nil { t.Fatal(err) }
-	if err := stringArray.SetElement(1, runtime.String("beta")); err != nil { t.Fatal(err) }
+	if err := stringArray.SetElement(1, runtime.String("be\\x00ta")); err != nil { t.Fatal(err) }
 	variantBounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
 	variantArray, err := runtime.ArrayWithBounds(variantBounds, runtime.Empty())
 	if err != nil { t.Fatal(err) }
@@ -1077,7 +1077,7 @@ func TestVBAUDTStreamRandomRoundTripDynamicArrayMembers(t *testing.T) {
 	if n, _ := second.Int64(); n != 99 { t.Fatalf("Items[1] = %d, want 99", n) }
 	name, err := decoded["Names"].Element(1)
 	if err != nil { t.Fatal(err) }
-	if equal, _ := name.Equal(runtime.String("beta")); !equal { t.Fatalf("Names[1] = %v", name) }
+	if equal, _ := name.Equal(runtime.String("be\\x00ta")); !equal { t.Fatalf("Names[1] = %v", name) }
 	if equal, _ := decoded["End"].Equal(runtime.Integer(7)); !equal { t.Fatalf("End = %v", decoded["End"]) }
 }
 
