@@ -189,3 +189,9 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Extend the existing `internal/interpreter/get_put_file_test.go` module test file; no additional test file created.
 - [ ] Execute focused Get/Put tests and full Go suite; this increment is implementation/test-authored but execution-unverified until a runner exposes real steps and logs.
 - LP-02 progress: Windows-1250 now has standalone exhaustive byte-table tests plus integration assertions through scalar and Variant Binary/Random serialization. Windows-1251/1252 remain covered by their existing paths; CP932 and other multibyte host encodings remain explicitly out of scope until a decoder-aware field parser and reference-runtime cases are specified.
+
+## Validation log — Windows-1250 Put/Get integration increment
+
+- Push run #24450 (`50269517042`) for the integration test commit and run #24451 (`50269549964`) for the follow-up test-source commit both failed before exposing executable job steps; both Linux and Windows jobs have `steps: null` and no log URLs.
+- No source-level test result is inferred from these runner failures. The new integration cases remain execution-unverified.
+- Integration test commit: `c02b6915d0cda9c1bf5655da644aa3196f6f8a76`; plan update commit: `4f4d13b591b1331cf6e8d99921e7f74201f86870`.
