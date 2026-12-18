@@ -1389,3 +1389,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Assert failed array decode preserves all pre-existing destination elements; no new test file.
 - [ ] Execute focused and full Go 1.23 tests on a functioning runner; source is committed but execution is unverified.
 - Next: inspect array decoder staging/commit behavior for nested Variant arrays and add nested failure atomicity coverage; then verify Get statement assignment and cursor boundaries.
+
+
+## 2026-12-18 implementation increment — complete recognized Variant payload atomicity matrix
+
+- [x] Expand the existing `TestVBAFileVariantArrayDecodeIsAtomicOnMalformedRecognizedElement` in `internal/interpreter/vba_variant_file_codec_test.go` to cover truncated Integer, Long, Single, Double, Currency, String, Error, and LongLong payloads, plus invalid Date, Boolean, and Decimal payloads.
+- [x] Exercise each malformed recognized payload in both Binary and Random Variant arrays after a valid first element.
+- [x] Assert every pre-existing destination element remains unchanged after decode failure; keep all cases in the existing Variant codec test file.
+- [ ] Execute focused Variant codec tests and the full Go suite on a functioning runner; this commit's source-level tests remain unverified until executable output is available.
+- LP-03/LP-06: this closes a broad recognized-scalar malformed-payload atomicity matrix, not nested UDT/array coverage or overall protocol conformance.
