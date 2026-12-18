@@ -3,14 +3,14 @@
 ## Baseline and accounting
 
 - Repository: `jilieryuyi/go-vba`; development branch: `main`.
-- Baseline HEAD reviewed: `6a397ee2bd924854c99a4a4d6670517cfcf16f79` (`docs: record Random fixed Variant array support`).
+- Baseline HEAD reviewed before this increment: `1e103c192cf1dc7ad4707aa8fb4feececd6f14da` (`docs: track partial Put stream state semantics`). Subsequent implementation commits are recorded below.
 - The existing `docs/DEVELOPMENT_PLAN.md` contains 4,356 registered checkbox tasks: 2,722 complete (62.49%). This is a task-delivery ratio only. It is **not** VBA language-protocol coverage or Office compatibility.
 - The protocol-coverage target remains 100%. No overall protocol percentage is claimed until every applicable normative clause is mapped to an implementation, tests, and validation evidence.
 - Test ownership rule: extend the existing module test file; do not create another file when the same module already has a test file.
 
 ## Completed in this update
 
-- [x] Reviewed the latest `main` commits through `6a397ee2`.
+- [x] Reviewed the latest `main` commits through `1e103c19` before starting this increment.
 - [x] Confirmed the recent Binary/Random array work includes dynamic Variant arrays and fixed Variant arrays, with their tests consolidated in `internal/interpreter/vba_binary_codec_test.go`.
 - [x] Audited the MS-VBAL §5.4.5.11 Put table for Random variable-length Strings: ordinary lengths use a two-byte descriptor; values over 64 KB use the reserved `FF FF` marker. The normative text reviewed does not define a subsequent extended-length payload grammar. Keep the sentinel distinct from an ordinary 65,535-byte length; do not invent an extension format.
 - [x] Confirmed the specification describes external file character encoding as host-defined, while Put's String representation is ANSI form. Therefore a universal hard-coded Windows code page would be an unsupported compatibility assumption.
@@ -21,7 +21,7 @@
 | ID | Work item | Priority | Status | Completion evidence |
 |---|---|---:|---|---|
 | LP-01 | Build a clause-by-clause MS-VBAL coverage matrix, separating implemented, partially implemented, unsupported, and unverified clauses. | P0 | In progress | Matrix must cite normative clause, implementation entry point, tests, and validation state. |
-| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec and opt-in VBAWindows1252FileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, fixed-layout UDTs, and their nested/array fields. Added codec-aware VBAUDTStreamLayout Random/Binary APIs for variable/fixed Strings, fixed/dynamic String arrays, Variant arrays, and nested UDT arrays. Remaining: other host code-page adapters, host ACP detection/injection policy, context integration for sequential stream layouts, reference-runtime validation, and full executed test evidence. |
+| LP-02 | Add an explicit host-configured ANSI/code-page conversion policy for variable Strings, fixed Strings, arrays, and UDT fields. Preserve ASCII as the code-page-independent subset; never silently guess a code page. | P0 | In progress | Added EvaluationContext.SetFileTextCodec and opt-in VBAWindows1250FileTextCodec, VBAWindows1251FileTextCodec, and VBAWindows1252FileTextCodec; threaded codec through actual Put/Get scalar String, Variant String, homogeneous arrays, dynamic arrays, fixed-layout UDTs, and their nested/array fields. Added codec-aware VBAUDTStreamLayout Random/Binary APIs for variable/fixed Strings, fixed/dynamic String arrays, Variant arrays, and nested UDT arrays. Remaining: host ACP detection/injection policy, additional code pages (including multibyte encodings), context integration for sequential stream layouts, reference-runtime validation, and full executed test evidence. |
 | LP-03 | Complete Put/Get type and shape coverage: fixed/dynamic arrays, Variant descriptors, UDT declaration-order members, and all legal combinations. | P0 | In progress | Wire-format tests and negative cases remain grouped in existing binary-codec and UDT-layout test files. |
 | LP-04 | Resolve Random String `FF FF` extended-length semantics only if normative or reference-runtime evidence defines the bytes following the sentinel. | P1 | Audited; implementation deferred | Current decoder rejects the sentinel instead of misreading it as an ordinary length. Revisit when evidence exists. |
 | LP-05 | Audit and implement record-length bounds, padding, file-pointer movement, Get/Put coercion, and error-code precedence (including error 59 and file-number errors). | P0 | In progress | Table-driven boundary and precedence tests in the existing file-I/O module test file. |
