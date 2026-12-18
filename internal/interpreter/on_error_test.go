@@ -6892,3 +6892,63 @@ func TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+// Err.LastDllError is independent of the active VBA error condition. On Error
+// and Resume clear the current Err fields, but only Err.Clear resets the last
+// native DLL error value.
+func TestErrLastDllErrorSurvivesErrorHandlerTransitionsUntilErrClear(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"afterResume":     runtime.Long(0),
+		"afterResumeNext": runtime.Long(0),
+		"afterDisable":    runtime.Long(0),
+		"afterClear":      runtime.Long(-1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	ctx.RecordLastDllError(1234)
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 777, \"LastDllError.Test\", \"handler transition\"\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"afterResume = Err.LastDllError\n" +
+			"On Error Resume Next\n" +
+			"missingForLastDllError = 1\n" +
+			"afterResumeNext = Err.LastDllError\n" +
+			"On Error GoTo 0\n" +
+			"afterDisable = Err.LastDllError\n" +
+			"Err.Clear\n" +
+			"afterClear = Err.LastDllError",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Err.LastDllError lifecycle: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"afterResume":     1234,
+		"afterResumeNext": 1234,
+		"afterDisable":    1234,
+		"afterClear":      0,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.errState.lastDllError != 0 {
+		t.Errorf("Err.LastDllError state = %d after Err.Clear, want 0", ctx.errState.lastDllError)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Errorf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
