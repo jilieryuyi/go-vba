@@ -5437,3 +5437,47 @@ func TestVBAUDTStreamDynamicStringArrayMaximumLengthBoundary(t *testing.T) {
 		t.Fatal("accepted UDT String array element beyond the implementation limit")
 	}
 }
+
+
+func TestVBAUDTStreamDynamicStringArrayTruncationDoesNotPublishFields(t *testing.T) {
+	layout := mustVBAUDTStreamLayoutForTest(t, "DynamicStringTruncation", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 2, Upper: 2}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{2}, runtime.String("payload")); err != nil {
+		t.Fatal(err)
+	}
+	wire, err := layout.EncodeRandom(map[string]runtime.Variant{
+		"Values": values,
+		"Tail":   runtime.Long(0x12345678),
+	})
+	if err != nil {
+		t.Fatalf("encode fixture: %v", err)
+	}
+
+	for _, mode := range []struct {
+		name   string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: layout.DecodeRandom},
+		{name: "Binary", decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			// Remove the final byte of the trailing Long. The complete dynamic
+			// array has already decoded, but the record must not publish a
+			// partial field map or report a committed byte count.
+			partial := append([]byte(nil), wire[:len(wire)-1]...)
+			decoded, consumed, decodeErr := mode.decode(partial)
+			if decodeErr == nil {
+				t.Fatal("accepted record with truncated trailing Long")
+			}
+			if consumed != 0 || decoded != nil {
+				t.Fatalf("truncated record returned consumed=%d fields=%#v; want 0 and nil", consumed, decoded)
+			}
+		})
+	}
+}
