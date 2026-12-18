@@ -195,3 +195,11 @@ A task is complete only when implementation, same-module regression tests, norma
 - Push run #24450 (`50269517042`) for the integration test commit and run #24451 (`50269549964`) for the follow-up test-source commit both failed before exposing executable job steps; both Linux and Windows jobs have `steps: null` and no log URLs.
 - No source-level test result is inferred from these runner failures. The new integration cases remain execution-unverified.
 - Integration test commit: `c02b6915d0cda9c1bf5655da644aa3196f6f8a76`; plan update commit: `4f4d13b591b1331cf6e8d99921e7f74201f86870`.
+
+## 2026-12-18 implementation increment — Print Tab column overflow safety
+
+- [x] Guard `PositionPrintFileNumber` against converting an unrepresentable 64-bit Tab column to Go `int` when no Width # modulus applies; return VBA overflow classification instead of allowing wraparound or architecture-dependent behavior.
+- [x] Preserve the existing Width # modulo behavior before checking representability, so large valid Tab targets remain reduced by the configured width.
+- [x] Add regressions to the existing `builtin_file_io_test.go`: unrepresentable target returns overflow without writing or changing line-column/stream position; width-limited large target remains valid.
+- [ ] Execute focused Print/Tab tests and full Go suite on a functioning runner; implementation and tests remain execution-unverified.
+- LP-05: this closes an integer-boundary hole in Print positioning. It does not alter ordinary Tab semantics or claim complete Print grammar coverage.
