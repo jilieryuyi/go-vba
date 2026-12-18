@@ -1212,3 +1212,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep both subtests in `internal/interpreter/binary_file_io_test.go`; no new test file.
 - [ ] Runtime execution remains unverified because no Actions runner has executed the commit.
 - Test commit: `1b42c322061fa3c712eed8a1e194faa254d2b561`.
+
+
+## 2026-12-18 implementation increment — Random record-length bounds
+
+- [x] Cover zero and negative record lengths as invalid values.
+- [x] Cover the minimum supported length (1).
+- [x] Cover the maximum signed 16-bit length (`math.MaxInt16`).
+- [x] Cover rejection immediately above the maximum.
+- [x] Consolidate boundary cases in `internal/interpreter/binary_file_io_test.go`; no new test file.
+- [ ] Runtime execution remains unverified; no Actions runner result is available.
+- Test commit: `b05b37befc6c808fe09c9ff55f18fb813fec26d0`.
