@@ -27,6 +27,7 @@
 | LP-05 | Audit and implement record-length bounds, padding, file-pointer movement, Get/Put coercion, and error-code precedence (including error 59 and file-number errors). | P0 | In progress | Table-driven boundary and precedence tests in the existing file-I/O module test file. |
 | LP-06 | Expand protocol tests across UDT field types, nested UDTs, array element kinds, String encoding, malformed descriptors, truncation, and exact consumed-byte accounting. | P0 | In progress | No new test files for already-tested modules. |
 | LP-07 | Obtain actionable Linux and Windows runner execution for focused tests, `go test ./...`, race, vet, formatting, and native Automation. | P1 | CI infrastructure degraded; non-blocking | A job counts as validation only when executable steps and outcomes are available. Continue development despite runner-allocation failures. |
+| LP-08 | Audit the MS-VBAL revision 3.0 major-change list against existing implementations/tests, then close each affected clause and record revision-specific evidence. | P0 | In progress | Revision 3.0 change tracking identifies Print, numeric Let-coercion, and relational comparison changes; each requires a focused conformance audit. |
 
 ## Execution order and exit criteria
 
@@ -2046,3 +2047,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Implementation commit: 95c6e09962139801ae8cd4b800bcf7e1a9056302.
 - Regression commit: ef7d7bc5c722ecb93cd5c2e2fa294439ecb46a8c.
 - Validation: not yet executed; do not report these tests as passing.
+
+
+## 2026-12-18 — MS-VBAL revision 3.0 delta inventory
+
+- [x] Confirm the current published MS-VBAL revision is 3.0 (published 2026-08-18), a Major revision; revision 1.02 and older clause audits are historical evidence only.
+- [x] Read the revision 3.0 Change Tracking entry. The listed changes include a major correction to §5.4.5.8 Print, a major numeric Let-coercion source-type expansion in §5.5.1.2.1, and major relational comparison changes in §5.6.9.5, plus the vbDefaultButton4 addition to MsgBox.
+- [ ] Audit Print implementation and tests against revision 3.0 clauses, especially expression output formatting, Width wrapping, Spc/Tab modulo behavior, and print-zone advancement.
+- [ ] Audit numeric Let-coercion callers and shared conversion helpers against the revised floating/fixed-point source-type rule; preserve exact overflow and rounding semantics.
+- [ ] Audit both relational-comparison additions and String/Variant comparison table changes; add cases to existing semantic/interpreter test modules.
+- [ ] Audit MsgBox constant registration and value tables for vbDefaultButton4 = 768.
+- [ ] Build a revision-3.0 clause-to-code-to-test matrix; distinguish unchanged clauses from clauses only verified against historical revisions.
+- Normative sources: Microsoft Learn [MS-VBAL published versions](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74) and [revision 3.0 Change Tracking](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ce7ca04a-f873-423c-9dc7-1b7dda2983ea).
