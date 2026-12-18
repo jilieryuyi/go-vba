@@ -9170,3 +9170,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Assert the complete fixed-length Random record is consumed and the stream reaches the next record boundary despite decode failure.
 - [ ] Run focused and broader Go validation on a functioning Go 1.23 runner; no pass is claimed until observed.
 - LP-03/LP-05/LP-06: closes one public Random malformed-descriptor case. Binary dynamic UDT-array support/semantics and the remaining malformed descriptor matrix through public Get remain open.
+
+
+## Validation log — public Random malformed dynamic UDT descriptor
+
+- Test commit: `34162966c8a692412e09d0fa23c2dfe20903436b`.
+- Push workflow #24651 (run ID `50281602811`) completed with both Go 1.23 jobs failed. GitHub returned `steps: null` and `logs_url: null`; failure cause unavailable and no test pass is claimed.
+- Plan commits: `6b27b9806f9874a2d7a481fe7e594514f18ba30c` and `50bb915d4983a8ddf1f139d3475f41cccdb03401`.
+- CI remains non-blocking. Next: public Get coverage for additional descriptor corruption (rank truncation, excessive rank, dimension overflow/truncation), then investigate Binary dynamic-array protocol semantics before asserting parity.
