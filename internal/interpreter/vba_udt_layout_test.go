@@ -1619,8 +1619,8 @@ func TestVBAUDTStreamDynamicFixedStringArrayRejectsTruncatedAndNonASCIIPayload(t
 	// element and an incomplete second element.
 	descriptor := []byte{1, 0, 2, 0, 0, 0, 0, 0, 0, 0}
 	truncated := append(append([]byte(nil), descriptor...), []byte("A  B")...)
-	if _, _, err := layout.DecodeRandom(truncated); err == nil || !strings.Contains(err.Error(), "short fixed String array element") {
-		t.Fatalf("truncated fixed String array error = %v, want element-width error", err)
+	if _, _, err := layout.DecodeRandom(truncated); err == nil || !strings.Contains(err.Error(), "dynamic array payload is too short for 2 elements") {
+		t.Fatalf("truncated fixed String array error = %v, want descriptor payload-size error", err)
 	}
 
 	nonASCII := append(append([]byte(nil), descriptor...), []byte("A  ")...)
