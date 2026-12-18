@@ -735,3 +735,38 @@ func TestRandomGetPutRespectOpenAccessMode(t *testing.T) {
 		}
 	})
 }
+
+
+func TestSetRandomRecordLengthEnforcesProtocolBounds(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		length  int
+		wantErr bool
+	}{
+		{name: "zero below minimum", length: 0, wantErr: true},
+		{name: "negative below minimum", length: -1, wantErr: true},
+		{name: "minimum", length: 1},
+		{name: "maximum signed 16-bit length", length: math.MaxInt16},
+		{name: "above maximum", length: math.MaxInt16 + 1, wantErr: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			if err := ctx.OpenFileNumber(78, "record-length-boundary.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.SetRandomRecordLength(78, test.length)
+			if test.wantErr {
+				if err == nil {
+					t.Fatalf("SetRandomRecordLength(%d) succeeded; want range error", test.length)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("SetRandomRecordLength(%d): %v", test.length, err)
+			}
+			if got := ctx.openFiles[78].recordLen; got != int64(test.length) {
+				t.Fatalf("record length = %d, want %d", got, test.length)
+			}
+		})
+	}
+}
