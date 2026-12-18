@@ -1039,3 +1039,20 @@ func decodeVBAUDTStreamDynamicNestedArray(data []byte, field VBAUDTStreamField) 
 	for i,v:=range values{if err:=array.SetArrayAt(fixedArrayIndices(i,bounds),v);err!=nil{return runtime.Variant{},0,err}}
 	return array,offset,nil
 }
+
+
+// EncodeBinary serializes a UDT for Binary-mode Put. MS-VBAL specifies that
+// Binary mode inherits the Random UDT member representation: member values
+// are emitted individually without inter-member padding, and UDT-contained
+// variable Strings and dynamic arrays retain their Random descriptors. The
+// Binary-mode exceptions apply to top-level Strings and arrays, not UDT members.
+func (layout VBAUDTStreamLayout) EncodeBinary(values map[string]runtime.Variant) ([]byte, error) {
+	return layout.EncodeRandom(values)
+}
+
+// DecodeBinary decodes one Binary-mode UDT value and reports its exact length.
+// The UDT member grammar is identical to Random mode; callers manage the
+// enclosing file's byte position and do not apply Random record padding here.
+func (layout VBAUDTStreamLayout) DecodeBinary(data []byte) (map[string]runtime.Variant, int, error) {
+	return layout.DecodeRandom(data)
+}
