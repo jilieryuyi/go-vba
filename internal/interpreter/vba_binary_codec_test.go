@@ -1460,3 +1460,45 @@ func TestBinaryFileStringArrayPreservesEmbeddedNULAndZeroLengthElements(t *testi
 		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
 	}
 }
+
+// Every fixed-width scalar decoder must reject every incomplete prefix without
+// reporting partial consumption. This protects callers that advance a record
+// cursor only after a complete value has been decoded.
+func TestVBAFileScalarDecoderRejectsEveryTruncatedPrefix(t *testing.T) {
+	tests := []struct {
+		name string
+		kind runtime.Kind
+		size int
+	}{
+		{name: "Byte", kind: runtime.ByteKind, size: 1},
+		{name: "Boolean", kind: runtime.BooleanKind, size: 2},
+		{name: "Integer", kind: runtime.IntegerKind, size: 2},
+		{name: "Long", kind: runtime.LongKind, size: 4},
+		{name: "Error", kind: runtime.ErrorKind, size: 4},
+		{name: "Single", kind: runtime.SingleKind, size: 4},
+		{name: "Currency", kind: runtime.CurrencyKind, size: 8},
+		{name: "LongLong", kind: runtime.LongLongKind, size: 8},
+		{name: "Double", kind: runtime.DoubleKind, size: 8},
+		{name: "Date", kind: runtime.DateKind, size: 8},
+		{name: "Decimal", kind: runtime.DecimalKind, size: 16},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			full := make([]byte, test.size)
+			for prefix := 0; prefix < test.size; prefix++ {
+				_, consumed, err := decodeVBAFileValue(test.kind, full[:prefix])
+				if err == nil {
+					t.Fatalf("accepted truncated prefix of %d/%d bytes", prefix, test.size)
+				}
+				if consumed != 0 {
+					t.Fatalf("truncated prefix of %d/%d bytes reported %d consumed bytes", prefix, test.size, consumed)
+				}
+			}
+			_, consumed, err := decodeVBAFileValue(test.kind, full)
+			if err == nil && consumed != test.size {
+				t.Fatalf("complete %d-byte value reported %d consumed bytes", test.size, consumed)
+			}
+		})
+	}
+}
+
