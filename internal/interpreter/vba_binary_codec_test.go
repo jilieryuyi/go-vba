@@ -1843,3 +1843,29 @@ func TestVBAFileStringArraysUseConfiguredHostCodec(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAWindows1252FileTextCodecRoundTripAndRejectsUndefinedMappings(t *testing.T) {
+	codec := VBAWindows1252FileTextCodec{}
+	value := "€ café — ™"
+	encoded, err := codec.Encode(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []byte{0x80, ' ', 'c', 'a', 'f', 0xe9, ' ', 0x97, ' ', 0x99}; !bytes.Equal(encoded, want) {
+		t.Fatalf("Windows-1252 bytes = %x, want %x", encoded, want)
+	}
+	decoded, err := codec.Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded != value {
+		t.Fatalf("Windows-1252 decoded = %q, want %q", decoded, value)
+	}
+	if _, err := codec.Encode("emoji 😀"); err == nil {
+		t.Fatal("expected Windows-1252 to reject an unmappable supplementary character")
+	}
+	if _, err := codec.Decode([]byte{0x81}); err == nil {
+		t.Fatal("expected Windows-1252 decoder to reject an undefined byte")
+	}
+}
