@@ -304,3 +304,45 @@ func TestMutatedInvalidParameterModeIsRejectedBeforeArgumentEvaluation(t *testin
 		t.Fatalf("argument side effect ran before invalid signature was rejected: sequence = %d, want 0", got)
 	}
 }
+
+
+func TestTypedNumericByValAndOptionalParameterCellsUseLetCoercion(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("AssignRequired", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Type: longType},
+		}, nil, "value = 2.5\nobserved = value"),
+		procedure("AssignOptional", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("1.5"), Type: longType},
+		}, nil, "value = 3.5\nobserved = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("AssignRequired(1)")); err != nil {
+		t.Fatalf("call required ByVal procedure: %v", err)
+	}
+	value, err := ctx.Resolve("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("required ByVal assignment result = %v, %v; want 2", value, valueErr)
+	}
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("AssignOptional()")); err != nil {
+		t.Fatalf("call omitted Optional ByVal procedure: %v", err)
+	}
+	value, err = ctx.Resolve("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 4 {
+		t.Fatalf("Optional ByVal assignment result = %v, %v; want 4", value, valueErr)
+	}
+}
