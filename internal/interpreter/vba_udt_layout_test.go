@@ -1730,7 +1730,7 @@ func TestVBAUDTStreamDynamicNestedArrayComposesFixedStringMembers(t *testing.T) 
 
 
 func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t *testing.T) {
-	bounds := []runtime.ArrayBound{{Lower: -3, Upper: 3}}
+	bounds := []runtime.ArrayBound{{Lower: -3, Upper: 9}}
 	values := []runtime.Variant{
 		runtime.Empty(),
 		runtime.Null(),
@@ -1745,6 +1745,9 @@ func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t
 		runtime.LongLong(1<<40 + 17),
 		runtime.Date(time.Date(2025, 6, 7, 8, 9, 10, 0, time.UTC)),
 		mustVBAFileTestDecimal(t, "123.456"),
+	}
+	if bounds[0].Upper-bounds[0].Lower+1 != int64(len(values)) {
+		t.Fatalf("test bounds describe %d elements, want %d", bounds[0].Upper-bounds[0].Lower+1, len(values))
 	}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
 	if err != nil {
@@ -1762,12 +1765,20 @@ func TestVBAUDTStreamVariantDynamicArrayPreservesSubtypeDescriptorsAndBoundary(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{
+	fields := map[string]runtime.Variant{
 		"Values": array,
 		"Tail":   runtime.Long(0x12345678),
-	})
+	}
+	encoded, err := layout.EncodeRandom(fields)
 	if err != nil {
 		t.Fatal(err)
+	}
+	binaryEncoded, err := layout.EncodeBinary(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(binaryEncoded, encoded) {
+		t.Fatalf("Binary UDT bytes = %x, Random bytes = %x; want identical member streams", binaryEncoded, encoded)
 	}
 	withFollowing := append(append([]byte(nil), encoded...), 0xde, 0xad)
 	decoded, consumed, err := layout.DecodeRandom(withFollowing)
