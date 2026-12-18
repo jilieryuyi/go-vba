@@ -8127,3 +8127,11 @@ Date: 2026-12-11
 - Test not executed locally; check Actions status before reporting validation. CI failures do not block the next implementation increment.
 - Next: add complete-read malformed Variant element descriptor/payload tests that assert destination atomicity, then inspect Binary dynamic homogeneous array paths and UDT nested-array Get staging. Keep all Get/Put cases in `get_put_file_test.go`.
 - Continue tracking exact normative coverage separately; task checkbox completion is not protocol coverage percentage.
+
+## 2026-12-18 — Variant array malformed-element atomicity continuation
+
+- Current `main` head at handoff update: `c2399b74d6cf319b1dc435523ad1b8e621d75fb5`.
+- Added `TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement` in the existing `internal/interpreter/vba_variant_file_codec_test.go`. It covers Binary and Random decoding with a valid first element and an undefined second descriptor, and asserts no pre-existing destination element is mutated.
+- Test commit: `f3782549ea0189950cf809f6f52556ef4fdfa6eb`; plan/status commits: `55143f1f02ba096673100e651089af9b36065d97`, `477691a1e5ad6e10cf866ccc4250d5f9363e2715`, and `c2399b74d6cf319b1dc435523ad1b8e621d75fb5`.
+- Validation: no local Go execution is available in this workflow; push-run lookup for the latest plan commit returned no runs. Do not claim compilation or test success.
+- Next: extend destination atomicity to recognized-but-malformed Boolean, Decimal, and Date payloads, then nested Variant arrays and actual Get statement assignment boundaries. Keep tests in `vba_variant_file_codec_test.go` / `get_put_file_test.go` as appropriate; do not create sibling test files.
