@@ -600,6 +600,10 @@ func TestVBAFileVariantRandomDescriptorRoundTripAndRecordConsumption(t *testing.
 			if decoded.Kind() != test.value.Kind() {
 				t.Fatalf("decoded kind = %s, want %s", decoded.Kind(), test.value.Kind())
 			}
+			equal, equalErr := decoded.Equal(test.value)
+			if equalErr != nil || !equal {
+				t.Fatalf("decoded value = %v, want %v (equal=%v, err=%v)", decoded, test.value, equal, equalErr)
+			}
 			if !bytes.Equal(stream[consumed:], []byte{0xfa, 0xce}) {
 				t.Fatalf("next record marker = %x, want face", stream[consumed:])
 			}
