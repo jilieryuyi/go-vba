@@ -3862,3 +3862,49 @@ func TestVBAUDTStreamVariantScalarRejectsEveryTruncatedPrefix(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAUDTStreamFixedVariantArrayAllSubtypesRejectEveryTruncatedPrefix(t *testing.T) {
+	values := []runtime.Variant{
+		runtime.Empty(), runtime.Null(), runtime.Integer(-1234), runtime.Long(-1234567),
+		runtime.Single(1.25), runtime.Double(-9876.125), runtime.Currency(-123456),
+		runtime.Date(time.Date(2024, 3, 14, 15, 9, 26, 0, time.UTC)),
+		runtime.String("variant\\x00array"), runtime.ErrorValue(-2146828283),
+		runtime.Boolean(true), mustVBAFileTestDecimal(t, "-123.45"),
+		runtime.LongLong(-1 << 40),
+	}
+	bounds := []runtime.ArrayBound{{Lower: -6, Upper: 6}}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	for i, value := range values {
+		if err := array.SetArrayAt([]int64{int64(i - 6)}, value); err != nil {
+			t.Fatalf("set element %d (%s): %v", i, value.Kind(), err)
+		}
+	}
+	layout, err := NewVBAUDTStreamLayout("FixedVariantArrayTruncation", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.EmptyKind},
+	})
+	if err != nil { t.Fatal(err) }
+	for _, mode := range []struct {
+		name string
+		encode func(map[string]runtime.Variant) ([]byte, error)
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{"Random", layout.EncodeRandom, layout.DecodeRandom},
+		{"Binary", layout.EncodeBinary, layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			encoded, encodeErr := mode.encode(map[string]runtime.Variant{"Values": array})
+			if encodeErr != nil { t.Fatalf("encode: %v", encodeErr) }
+			for cut := 0; cut < len(encoded); cut++ {
+				decoded, consumed, decodeErr := mode.decode(encoded[:cut])
+				if decodeErr == nil {
+					t.Errorf("decoder accepted truncated prefix %d/%d: %#v", cut, len(encoded), decoded)
+				}
+				if consumed != 0 {
+					t.Errorf("decoder consumed %d bytes for truncated prefix %d/%d", consumed, cut, len(encoded))
+				}
+			}
+		})
+	}
+}
