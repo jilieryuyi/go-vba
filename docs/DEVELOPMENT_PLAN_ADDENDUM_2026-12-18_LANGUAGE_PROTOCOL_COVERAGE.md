@@ -1158,3 +1158,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused test and full Go suite on a functioning runner. No test pass is claimed until executable output is available.
 - Protocol scope: this verifies provider-consumed stream position for a failed Random Get. It does not claim that an incomplete record is successfully decoded or assigned.
 - Test commit: `efcc5603052f41e85b03e9a7039f2920ef8e6f5e`.
+
+
+## 2026-12-18 implementation increment — implicit Random record progression
+
+- [x] Add a source-level regression proving Random Put with an omitted record number uses the current record and advances to the following record.
+- [x] Verify a mixed explicit/implicit three-record write produces the exact little-endian Long payloads at consecutive fixed-length boundaries.
+- [x] Rewind with Random Seek and perform three omitted-record Gets; verify values are read in order and the underlying byte cursor finishes at the third record boundary.
+- [x] Consolidate the test in `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Runtime execution remains unverified until a functioning Go runner is available.
+- Normative basis: MS-VBAL §5.4.5.12 specifies that an omitted Get record number behaves as the current file-pointer-position; §5.4.5 defines Random files as fixed-size numbered records. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf.
+- Test commit: `c998e4744ab7852d7b9d04d3c12c603a5012f84d`.
