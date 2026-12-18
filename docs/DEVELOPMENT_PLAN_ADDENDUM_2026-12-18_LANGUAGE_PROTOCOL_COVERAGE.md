@@ -1918,3 +1918,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Test execution remains unverified; Actions runner failures currently expose no step logs.
 - LP-05/LP-06: explicit Random Seek provider-error path now has cursor-preservation coverage. Mismatched-successful-seek providers and remaining specification clauses still require audit.
 - Commit: `8b1addcb127a0be1e9d6798756414c113b391d08`.
+
+
+## 2026-12-18 follow-up — successful-but-mismatched Random seek providers
+
+- [x] Add mismatchedSuccessfulSeekVBAStream, a provider double that returns success with an incorrect absolute position while leaving the underlying cursor untouched.
+- [x] Add TestRandomOperationsRejectMismatchedSuccessfulAbsoluteSeek for Random Seek, Get, and Put; each operation must reject the provider's false success, preserve the underlying cursor, and avoid mutating file bytes.
+- [x] Keep all cases in the existing internal/interpreter/binary_file_io_test.go module test file.
+- [ ] Execute focused Binary/Random file-I/O tests and the full Go suite; execution remains unverified until a runner publishes actual step output.
+- LP-05/LP-06: explicit provider error and mismatched-success responses now both have regression coverage for Random absolute-seek operations. Remaining provider edge cases and the clause-by-clause MS-VBAL audit remain open.
+- Commit: 9facfba0e83dac45f4f83e3c14e44c2c35ccd487.
