@@ -451,6 +451,11 @@ func decodeVBAFileDynamicArray(elementDefault runtime.Variant, data []byte) (run
 	return value, err
 }
 
+func decodeVBAFileDynamicArrayWithCodec(elementDefault runtime.Variant, data []byte, codec VBAFileTextCodec) (runtime.Variant, error) {
+	value, _, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(elementDefault, data, 0, codec)
+	return value, err
+}
+
 func decodeVBAFileDynamicArrayWithConsumed(elementDefault runtime.Variant, data []byte) (runtime.Variant, int, error) {
 	return decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(elementDefault, data, 0)
 }
