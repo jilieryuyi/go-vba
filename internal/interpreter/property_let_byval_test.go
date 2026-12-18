@@ -130,3 +130,48 @@ func TestPropertyLetByValValueExpressionEvaluatedOnce(t *testing.T) {
 		t.Fatalf("item.Value = %v, %v; want 11 after mutating the ByVal parameter", stored, intErr)
 	}
 }
+
+
+func TestClassPropertyLetByValNumericParameterUsesLetCoercion(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "ByValNumericPropertyLetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Value = stored"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("newValue = 2.5\nstored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register numeric ByVal Property Let: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ByValNumericPropertyLetHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("item.Value = 1")); err != nil {
+		t.Fatalf("assign numeric ByVal Property Let: %v", err)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := stored.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("item.Value = %v, %v; want 2 after Long Let-coercion in ByVal parameter cell", stored, valueErr)
+	}
+}
