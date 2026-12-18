@@ -2276,6 +2276,74 @@ Close #25`)
 }
 
 
+// TestBinaryGetDynamicVariantArrayMalformedElementPreservesDestination verifies
+// that Binary Get stages every decoded Variant array element before publishing
+// any value to the caller's existing array.
+func TestBinaryGetDynamicVariantArrayMalformedElementPreservesDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	// A valid Long(1234) is followed by a recognized Boolean descriptor with
+	// an invalid payload. Binary has no array bounds header.
+	wire := []byte{3, 0, 0xd2, 0x04, 0, 0, 0x11, 0, 1, 0}
+	const consumedLength = 10
+	fs.files["binary-variant-array-malformed.dat"] = &memoryVBAStream{data: wire}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 0)
+values(-1) = "keep-a"
+values(0) = 77
+Open "binary-variant-array-malformed.dat" For Binary Access Read As #137
+Seek #137, 1`)
+
+	before, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens, lexDiagnostics := lexer.New("Get #137,, values").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Get accepted malformed recognized Variant array element payload")
+	}
+
+	after, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, index := range []int64{-1, 0} {
+		want, getErr := before.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		got, getErr := after.ArrayAt([]int64{index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		equal, equalErr := got.Equal(want)
+		if equalErr != nil || !equal {
+			t.Fatalf("values(%d) changed to %v; want %v (equal=%v, err=%v)", index, got, want, equal, equalErr)
+		}
+	}
+	bounds, err := after.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("array bounds after failed Get = %#v, want -1 To 0", bounds)
+	}
+	position, err := ctx.openFiles[137].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != consumedLength {
+		t.Fatalf("stream position after malformed Binary Get = %d, %v; want %d", position, err, consumedLength)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+
 func TestBinaryGetDynamicVariantArrayRejectsUndecodableElementLayouts(t *testing.T) {
 	tests := []struct {
 		name string
