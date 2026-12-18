@@ -309,23 +309,39 @@ func decodeVBAFileArray(destination runtime.Variant, data []byte) (runtime.Varia
 // Binary mode. Unlike a dynamic array embedded in a UDT, a top-level array
 // has no dimension descriptor; each element retains its Variant type
 // descriptor. Binary Variant strings have no length prefix.
-func encodeVBAFileVariantArrayElements(value runtime.Variant) ([]byte, error) {
+// encodeVBAFileVariantArrayElements writes a top-level Variant array. The
+// array has no dimension descriptor; each element retains its own descriptor.
+// Random-mode String payloads carry a two-byte length prefix, Binary strings do not.
+func encodeVBAFileVariantArrayElements(value runtime.Variant, random bool) ([]byte, error) {
 	elements, err := value.Elements()
-	if err != nil {
-		return nil, err
-	}
-	if len(elements) == 0 {
-		return nil, fmt.Errorf("VBA file I/O: empty arrays cannot be serialized")
-	}
+	if err != nil { return nil, err }
+	if len(elements) == 0 { return nil, fmt.Errorf("VBA file I/O: empty arrays cannot be serialized") }
 	data := make([]byte, 0)
 	for index, element := range elements {
-		part, encodeErr := encodeVBAFileVariant(element, false)
-		if encodeErr != nil {
-			return nil, fmt.Errorf("VBA file I/O: Variant array element %d: %w", index, encodeErr)
-		}
+		part, encodeErr := encodeVBAFileVariant(element, random)
+		if encodeErr != nil { return nil, fmt.Errorf("VBA file I/O: Variant array element %d: %w", index, encodeErr) }
 		data = append(data, part...)
 	}
 	return data, nil
+}
+
+// decodeVBAFileVariantArrayInto decodes sequential Variant descriptors and
+// payloads while preserving the destination array's bounds.
+func decodeVBAFileVariantArrayInto(destination runtime.Variant, data []byte, random bool) (runtime.Variant, error) {
+	elements, err := destination.Elements()
+	if err != nil { return runtime.Variant{}, err }
+	if len(elements) == 0 { return runtime.Variant{}, fmt.Errorf("VBA file I/O: empty arrays cannot be deserialized") }
+	updated := destination.Clone()
+	offset := 0
+	for index, element := range elements {
+		if offset >= len(data) { return runtime.Variant{}, fmt.Errorf("VBA file I/O: missing Variant array element %d", index) }
+		value, consumed, decodeErr := decodeVBAFileVariant(element, data[offset:], random)
+		if decodeErr != nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: Variant array element %d: %w", index, decodeErr) }
+		if consumed <= 0 || consumed > len(data)-offset { return runtime.Variant{}, fmt.Errorf("VBA file I/O: invalid Variant array element %d width %d", index, consumed) }
+		if setErr := updated.SetElement(index, value); setErr != nil { return runtime.Variant{}, setErr }
+		offset += consumed
+	}
+	return updated, nil
 }
 
 // encodeVBAFileDecimal writes the 16-byte MS-OAUT DECIMAL structure used by
