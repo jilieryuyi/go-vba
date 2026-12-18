@@ -9491,7 +9491,8 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Align Random `Put` with Binary `Put`: when the stream accepts the complete payload (`n == len(data)`) but also returns an error, preserve the operation error while publishing the physically completed Random record to `Loc`.
 - [x] Add one consolidated Binary/Random regression in the existing `internal/interpreter/binary_file_io_test.go`, asserting the provider error is preserved, written bytes remain committed, and `Loc` reflects the fully accepted write.
 - [x] Keep tests grouped in the existing Binary/Random file I/O test file.
+- [x] Assert complementary short-write and truncated-read cases do not publish a completed Random record to `Loc`.
 - [ ] Run focused tests and `go test ./...` on a functioning runner; current Actions jobs fail before runner allocation, so execution remains unverified.
 - Semantics: distinguish an error returned by the provider from the number of bytes it actually accepted. A full byte count is a committed write even when the call reports an ancillary error; a short count remains an incomplete write and does not publish a completed Random record.
 - Implementation commit: `cd8fa7cfd8ca2e04cc9673097fca6f8cc505122e`.
-- Test commit: `9979490d27d1e9e6f1247aceffb7df015663d56a`.
+- Test commits: `9979490d27d1e9e6f1247aceffb7df015663d56a`, `ba052d429777114d27e049ec402d4d291020e9ea`.
