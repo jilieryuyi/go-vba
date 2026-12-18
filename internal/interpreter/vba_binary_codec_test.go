@@ -146,9 +146,8 @@ func TestFixedArrayDecoderRejectsTruncatedPayload(t *testing.T) {
 	}
 }
 
-
 func TestVBAFileDecimalDecoderRejectsReservedField(t *testing.T) {
-	data, err := encodeVBAFileDecimal(runtime.DecimalFromInt64(123))
+	data, err := encodeVBAFileDecimal(mustVBAFileTestDecimal(t, "123"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,4 +155,13 @@ func TestVBAFileDecimalDecoderRejectsReservedField(t *testing.T) {
 	if _, err := decodeVBAFileDecimal(data); err == nil {
 		t.Fatal("expected non-zero Decimal reserved field to be rejected")
 	}
+}
+
+func mustVBAFileTestDecimal(t *testing.T, value string) runtime.Variant {
+	t.Helper()
+	decimal, err := runtime.CDec(runtime.String(value))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return decimal
 }
