@@ -9422,3 +9422,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused tests and `go test ./...` on a functioning runner. Latest push workflow for this head failed before runner allocation: both jobs had empty runner names and zero executed steps; this is infrastructure failure, not a test result, and does not block implementation.
 - Test organization: add cases to the existing module files (`vba_udt_layout_test.go`, `vba_binary_codec_test.go`, `vba_variant_file_codec_test.go`, and `get_put_file_test.go`); do not create one-off test files.
 - No 100% coverage claim is made. Protocol conformance remains the release gate, with Office/VBA reference validation required for behavior not fully specified by the available tests.
+
+
+## 2026-12-19 — Random String extended-length sentinel audit
+
+- [x] Verified MS-VBAL §5.4.5.11: Random String uses a two-byte length; values over 64 KiB use the `FF FF` marker. Binary String has no two-byte prefix. The normative table does not define an additional extended-length payload grammar.
+- [x] Applied the MS-VBAL data-value recommendation that an implementation-defined variable String limit SHOULD be no more than `2^16 - 10 = 65526` characters. The current implementation's `maxVBAFileStringLength=65526` is below the extended-marker threshold, so accepted strings cannot emit `FF FF`.
+- [x] Added an encoder boundary regression for exactly 65526 bytes and rejection at 65527, in the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- [x] Retained explicit rejection of incoming `FF FF` extended-length payloads: the published table identifies the sentinel but does not specify a portable follow-on length encoding. Do not invent one.
+- [ ] Confirm interoperability of over-64-KiB Random Strings against a reference VBA runtime before considering a higher implementation limit or extended-length support.
+- [ ] Run focused codec tests and `go test ./...` on an assigned runner; no local/CI pass claimed in this checkpoint.
+- This supersedes the earlier open item phrased as unconditional implementation of extended-length Strings. Protocol correctness takes precedence over implementing an undocumented wire grammar.
