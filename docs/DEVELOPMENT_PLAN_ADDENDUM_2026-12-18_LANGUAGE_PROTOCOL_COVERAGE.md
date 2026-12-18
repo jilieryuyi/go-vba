@@ -443,3 +443,16 @@ A task is complete only when implementation, same-module regression tests, norma
 
 - Test commit: `29db45da69049d20ff18c7a6d13dd718c5b40250`.
 - No push workflow run was returned when queried immediately after the commit. The new regressions are unexecuted and must not be described as passing; CI remains non-blocking.
+
+
+## 2026-12-18 implementation increment — Binary dynamic Variant array partial Get
+
+- [x] Add a Binary dynamic Variant-array regression with a complete first element and truncated second element payload; assert `io.ErrUnexpectedEOF` and preserve every original destination element.
+- [x] Keep the regression in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Get tests and full Go suite on a functioning Go 1.23 runner; no pass is claimed until an actual result is available.
+- LP-03/LP-05/LP-06: extends incomplete-Get atomicity to top-level Binary dynamic Variant arrays. Remaining gaps include malformed complete-element descriptors/payloads, homogeneous dynamic arrays where supported, and complete audit of nested destination commit points.
+
+## Validation log — Binary dynamic Variant array partial Get
+
+- Test commit: `a0dd49dc178d3677fc04dffa2fa0acfadf0e55e9`.
+- Workflow result pending at the time of documentation update; test remains unexecuted locally and must not be reported as passing.
