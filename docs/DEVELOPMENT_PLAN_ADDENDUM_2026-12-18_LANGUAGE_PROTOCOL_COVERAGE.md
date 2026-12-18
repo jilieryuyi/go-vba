@@ -116,3 +116,12 @@ A task is complete only when implementation, same-module regression tests, norma
 - [x] Add Windows-1252 round-trip and strict-failure regressions in the existing `builtin_file_io_test.go`; no new test file.
 - [ ] Execute focused sequential file-I/O tests and the full Go suite on a functioning runner; code changes are committed but remain execution-unverified.
 - Scope: the default remains strict ASCII until the host explicitly selects a codec. This increment does not implement automatic ACP detection or multi-byte code-page adapters.
+
+## 2026-12-18 implementation increment — sequential text statement mode validation
+
+- [x] Restrict `Print #` output to files opened in Output or Append mode; reject Input, Binary, and Random modes with the file-mode error.
+- [x] Restrict `Line Input #` to readable Input-mode files; reject Output, Append, Binary, and Random modes.
+- [x] Add mode-matrix regressions to the existing `builtin_file_io_test.go` module test file.
+- [x] Correct the Print API comment: text is encoded through the explicitly configured host file codec, not UTF-8.
+- [ ] Execute focused tests and the full Go suite on a functioning runner; current push CI jobs have repeatedly failed before publishing executable steps/logs.
+- Rationale: these are sequential text statements; Binary/Random streams use byte-oriented Get/Put and must not silently pass through line-oriented text handling.
