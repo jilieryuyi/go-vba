@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/lexer"
@@ -1875,6 +1876,99 @@ func TestLineInputRejectsNegativePositionAfterCarriageReturn(t *testing.T) {
 	file.stream = negativeCurrentPositionVBAStream{VBAFileStream: file.stream}
 	if got, err := ctx.ReadLineFileNumber(75); got != "" || err == nil || !strings.Contains(err.Error(), "invalid current seek position -1") {
 		t.Fatalf("ReadLineFileNumber = %q, %v; want negative-position error", got, err)
+	}
+}
+
+type invalidSizeVBAStream struct {
+	VBAFileStream
+	size int64
+}
+
+func (s invalidSizeVBAStream) Size() (int64, error) {
+	return s.size, nil
+}
+
+type mismatchedEndSeekVBAStream struct {
+	VBAFileStream
+}
+
+func (s mismatchedEndSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	position, err := s.VBAFileStream.Seek(offset, whence)
+	if err != nil {
+		return position, err
+	}
+	if whence == io.SeekEnd {
+		return position + 1, nil
+	}
+	return position, nil
+}
+
+type appendValidationFileSystem struct {
+	*memoryIOFileSystem
+	wrap func(VBAFileStream) VBAFileStream
+}
+
+func (fsys *appendValidationFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fsys.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fsys.wrap != nil {
+		stream = fsys.wrap(stream)
+	}
+	return stream, nil
+}
+
+func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
+	t.Run("mismatched SeekEnd position", func(t *testing.T) {
+		ctx, base := newFileIOContext()
+		base.files["append-mismatch.txt"] = &memoryVBAStream{data: []byte("content")}
+		ctx.SetFileSystem(&appendValidationFileSystem{
+			memoryIOFileSystem: base,
+			wrap: func(stream VBAFileStream) VBAFileStream {
+				return mismatchedEndSeekVBAStream{VBAFileStream: stream}
+			},
+		})
+		if err := ctx.OpenFileNumber(76, "append-mismatch.txt", VBAFileAppend, VBAFileWrite); err == nil ||
+			!strings.Contains(err.Error(), "append seek position") {
+			t.Fatalf("Open append error = %v; want mismatched end-position error", err)
+		}
+		if base.files["append-mismatch.txt"].closed != true {
+			t.Fatal("stream should be closed after invalid append positioning")
+		}
+	})
+
+	t.Run("negative provider size", func(t *testing.T) {
+		ctx, base := newFileIOContext()
+		base.files["append-negative-size.txt"] = &memoryVBAStream{data: []byte("content")}
+		ctx.SetFileSystem(&appendValidationFileSystem{
+			memoryIOFileSystem: base,
+			wrap: func(stream VBAFileStream) VBAFileStream {
+				return invalidSizeVBAStream{VBAFileStream: stream, size: -1}
+			},
+		})
+		if err := ctx.OpenFileNumber(77, "append-negative-size.txt", VBAFileAppend, VBAFileWrite); err == nil ||
+			!strings.Contains(err.Error(), "invalid file size -1") {
+			t.Fatalf("Open append error = %v; want negative-size error", err)
+		}
+		if base.files["append-negative-size.txt"].closed != true {
+			t.Fatal("stream should be closed after invalid append size")
+		}
+	})
+}
+
+func TestEOFRejectsNegativeProviderSize(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[78]
+	file.stream = invalidSizeVBAStream{VBAFileStream: file.stream, size: -1}
+	if got, err := ctx.EOF(78); err == nil || got || !strings.Contains(err.Error(), "invalid file size -1") {
+		t.Fatalf("EOF = %v, %v; want negative-size error", got, err)
+	}
+	if got, err := ctx.LOF(78); err == nil || got != 0 || !strings.Contains(err.Error(), "invalid file size -1") {
+		t.Fatalf("LOF = %d, %v; want negative-size error", got, err)
 	}
 }
 
