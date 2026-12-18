@@ -3603,3 +3603,105 @@ func TestVBAUDTASCIIFieldDoesNotSilentlyUseHostANSIOverride(t *testing.T) {
 		t.Fatal("ASCII field must not silently switch to the host ANSI code page")
 	}
 }
+
+
+func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
+	codec := VBAWindows1252FileTextCodec{}
+	layout, err := NewVBAUDTStreamLayout("ANSIStream", []VBAUDTStreamField{
+		{Name: "Fixed", Kind: runtime.StringKind, FixedStringSize: 5, Encoding: "ANSI"},
+		{Name: "Variable", Kind: runtime.StringKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 4, Encoding: "ANSI"},
+	})
+	if err != nil {
+		t.Fatalf("NewVBAUDTStreamLayout: %v", err)
+	}
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.String(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetArrayAt([]int64{-1}, runtime.String("café")); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetArrayAt([]int64{0}, runtime.String("€")); err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]runtime.Variant{
+		"Fixed": runtime.String("€"),
+		"Variable": runtime.String("café"),
+		"Items": items,
+	}
+	encoded, err := layout.EncodeRandomWithCodec(values, codec)
+	if err != nil {
+		t.Fatalf("EncodeRandomWithCodec: %v", err)
+	}
+	decoded, consumed, err := layout.DecodeRandomWithCodec(encoded, codec)
+	if err != nil {
+		t.Fatalf("DecodeRandomWithCodec: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+	}
+	for field, want := range map[string]string{"Fixed": "€    ", "Variable": "café"} {
+		value, getErr := decoded[field].Text()
+		if getErr != nil || value != want {
+			t.Errorf("%s = %q, %v; want %q", field, value, getErr, want)
+		}
+	}
+	gotItems := decoded["Items"]
+	for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "€  "}} {
+		value, getErr := gotItems.ArrayAt([]int64{item.index})
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if got, _ := value.Text(); got != item.want {
+			t.Errorf("Items(%d) = %q, want %q", item.index, got, item.want)
+		}
+	}
+
+	binaryEncoded, err := layout.EncodeBinaryWithCodec(values, codec)
+	if err != nil {
+		t.Fatalf("EncodeBinaryWithCodec: %v", err)
+	}
+	binaryDecoded, binaryConsumed, err := layout.DecodeBinaryWithCodec(binaryEncoded, codec)
+	if err != nil {
+		t.Fatalf("DecodeBinaryWithCodec: %v", err)
+	}
+	if binaryConsumed != len(binaryEncoded) || binaryDecoded["Variable"].Kind() != runtime.StringKind {
+		t.Fatalf("Binary UDT consumed %d/%d bytes or lost String member", binaryConsumed, len(binaryEncoded))
+	}
+}
+
+func TestVBAUDTStreamLayoutPropagatesHostCodecIntoNestedUDT(t *testing.T) {
+	codec := VBAWindows1252FileTextCodec{}
+	child, err := NewVBAUDTStreamLayout("ANSIChild", []VBAUDTStreamField{
+		{Name: "Name", Kind: runtime.StringKind, FixedStringSize: 4, Encoding: "ANSI"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTStreamLayout("ANSIParent", []VBAUDTStreamField{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	childValue := runtime.UserDefinedValue("ANSIChild", map[string]runtime.Variant{"Name": runtime.String("café")})
+	encoded, err := parent.EncodeRandomWithCodec(map[string]runtime.Variant{"Child": childValue}, codec)
+	if err != nil {
+		t.Fatalf("EncodeRandomWithCodec: %v", err)
+	}
+	decoded, consumed, err := parent.DecodeRandomWithCodec(encoded, codec)
+	if err != nil {
+		t.Fatalf("DecodeRandomWithCodec: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+	}
+	name, err := decoded["Child"].Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := name.Text(); got != "café" {
+		t.Fatalf("nested ANSI String = %q, want café", got)
+	}
+}
