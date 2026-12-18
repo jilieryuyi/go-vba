@@ -421,3 +421,11 @@
 - [ ] Binary Get for heterogeneous Variant arrays remains a follow-up: the current Get path sizes arrays from their destination elements and needs descriptor-driven streaming reads, particularly because Binary Variant Strings carry no length prefix.
 - [ ] GitHub Actions validation pending.
 - Protocol reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+
+## 2026-12-18 — Binary Get for dynamic Variant arrays
+
+- [x] Added descriptor-driven Binary Get for allocated dynamic Variant arrays.
+- [x] The destination array's existing bounds determine element count; Binary stream has no dynamic-array bounds descriptor.
+- [x] Each element's Variant descriptor selects its payload decoder. Binary String elements use the corresponding destination String length because the stream carries no String length prefix.
+- [x] Added end-to-end heterogeneous Long/String/Boolean Put/Get coverage with a negative lower bound in the existing `internal/interpreter/get_put_file_test.go`.
+- [ ] GitHub Actions validation pending. Binary String reads into Empty/non-String destination slots are rejected because no length can be inferred from the Binary stream.
