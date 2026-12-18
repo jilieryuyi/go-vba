@@ -4358,3 +4358,81 @@ func TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAUDTStreamScalarEnumRoundTripAndDeclarationIdentity exercises the
+// sequential Random/Binary scalar Enum descriptor contract: storage remains
+// Long, while declaration identity is restored on decode and enforced on encode.
+func TestVBAUDTStreamScalarEnumRoundTripAndDeclarationIdentity(t *testing.T) {
+	const enumName = "Priority"
+	const enumID = "project:module:Priority"
+	value, err := runtime.Long(3).WithEnumType(enumName, enumID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := runtime.Long(3).WithEnumType("Status", "project:module:Status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("TaskRecord", []VBAUDTStreamField{
+		{Name: "Level", Kind: runtime.LongKind, EnumName: enumName, EnumID: enumID},
+		{Name: "Tail", Kind: runtime.IntegerKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []struct {
+		name   string
+		encode func(map[string]runtime.Variant) ([]byte, error)
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", encode: layout.EncodeRandom, decode: layout.DecodeRandom},
+		{name: "Binary", encode: layout.EncodeBinary, decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			input := map[string]runtime.Variant{"Level": value, "Tail": runtime.Integer(17)}
+			encoded, encodeErr := mode.encode(input)
+			if encodeErr != nil {
+				t.Fatalf("encode matching Enum: %v", encodeErr)
+			}
+			decoded, consumed, decodeErr := mode.decode(encoded)
+			if decodeErr != nil {
+				t.Fatalf("decode matching Enum: %v", decodeErr)
+			}
+			if consumed != len(encoded) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(encoded))
+			}
+			gotName, gotID, tagged := decoded["Level"].EnumType()
+			if !tagged || gotName != enumName || gotID != enumID {
+				t.Fatalf("decoded Enum identity = %q (%q), tagged=%v", gotName, gotID, tagged)
+			}
+			if _, encodeErr := mode.encode(map[string]runtime.Variant{"Level": foreign, "Tail": runtime.Integer(17)}); encodeErr == nil {
+				t.Fatal("encoder accepted a same-valued Long from a different Enum declaration")
+			}
+			if _, encodeErr := mode.encode(map[string]runtime.Variant{"Level": runtime.Long(3), "Tail": runtime.Integer(17)}); encodeErr == nil {
+				t.Fatal("encoder accepted an untagged Long for an Enum member")
+			}
+		})
+	}
+}
+
+func TestVBAUDTStreamRejectsMalformedScalarEnumMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		kind    runtime.Kind
+		enumName string
+		enumID   string
+	}{
+		{name: "name only", kind: runtime.LongKind, enumName: "State"},
+		{name: "identity only", kind: runtime.LongKind, enumID: "project:State"},
+		{name: "Enum on Integer", kind: runtime.IntegerKind, enumName: "State", enumID: "project:State"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := NewVBAUDTStreamLayout("InvalidEnumMetadata", []VBAUDTStreamField{
+				{Name: "Value", Kind: tc.kind, EnumName: tc.enumName, EnumID: tc.enumID},
+			}); err == nil {
+				t.Fatal("accepted malformed scalar Enum metadata")
+			}
+		})
+	}
+}
