@@ -2408,6 +2408,60 @@ func TestVBAFileDynamicArrayVariantDecoderConsumesMixedSequentialSubtypes(t *tes
 }
 
 
+func TestVBAFileDynamicArrayVariantStringCodecBoundaries(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		codec VBAFileTextCodec
+		want  []byte
+	}{
+		{name: "zero length", value: "", codec: VBAASCIIFileTextCodec{}, want: []byte{0, 0}},
+		{name: "single byte non ASCII", value: "café", codec: testSingleByteTextCodec{}, want: []byte{4, 0, 'c', 'a', 'f', 0xe9}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := encodeVBAFileVariantWithCodec(runtime.String(test.value), true, test.codec)
+			if err != nil {
+				t.Fatalf("encode Variant String: %v", err)
+			}
+			if !bytes.Equal(encoded[2:], test.want) {
+				t.Fatalf("String payload = %x, want %x", encoded[2:], test.want)
+			}
+			descriptor := []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+			for cut := 0; cut < len(encoded); cut++ {
+				data := append(append([]byte(nil), descriptor...), encoded[:cut]...)
+				_, consumed, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(runtime.Empty(), data, 0, test.codec)
+				if err == nil {
+					t.Errorf("Variant String prefix %d/%d accepted, consumed %d", cut, len(encoded), consumed)
+				}
+				if consumed != 0 {
+					t.Errorf("Variant String prefix %d/%d consumed %d on failure, want 0", cut, len(encoded), consumed)
+				}
+			}
+			data := append(append([]byte(nil), descriptor...), encoded...)
+			data = append(data, 0xca, 0xfe)
+			array, consumed, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSizeWithCodec(runtime.Empty(), data, 0, test.codec)
+			if err != nil {
+				t.Fatalf("decode Variant String array: %v", err)
+			}
+			if want := len(descriptor) + len(encoded); consumed != want {
+				t.Fatalf("consumed %d, want %d", consumed, want)
+			}
+			if !bytes.Equal(data[consumed:], []byte{0xca, 0xfe}) {
+				t.Fatalf("sibling bytes = %x, want cafe", data[consumed:])
+			}
+			got, err := array.ArrayAt([]int64{0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if text, _ := got.Text(); text != test.value {
+				t.Fatalf("decoded String = %q, want %q", text, test.value)
+			}
+		})
+	}
+}
+
+
 func TestVBAFileFloatingPointCodecsPreserveIEEE754SpecialBitPatterns(t *testing.T) {
 	tests := []struct {
 		name string
