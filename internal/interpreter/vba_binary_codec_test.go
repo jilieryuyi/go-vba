@@ -2985,9 +2985,6 @@ func TestVBAWindows1250FileTextCodecExhaustsByteDomain(t *testing.T) {
 	for raw := 0; raw <= 0xff; raw++ {
 		input := []byte{byte(raw)}
 		decoded, err := codec.Decode(input)
-		if windows1250HighRunes[0] == 0 && raw == 0x80 {
-			// The common loop below handles this and all other undefined slots.
-		}
 		if raw < 0x80 || windows1250HighRunes[raw-0x80] != 0 {
 			if err != nil {
 				t.Errorf("decode byte 0x%02x: %v", raw, err)
