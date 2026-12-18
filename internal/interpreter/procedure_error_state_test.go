@@ -829,3 +829,68 @@ func TestExitFunctionFromActiveErrorHandlerPreservesAssignedReturnValue(t *testi
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Clearing Err in a caller's handler must not lose the suspended failed-call
+// continuation or the callee's original error metadata retained by Error().
+func TestCallerGoToHandlerClearsErrAfterNestedCalleeFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "CallerClearsNestedFailure", Declarations: []ast.Declaration{
+		procedure("DeepLeafRaises", ast.SubProcedure, nil, nil,
+			"Err.Raise 723, \"deep.clear.leaf\", \"deep failure before clear\""),
+		procedure("MiddleForwardsFailure", ast.SubProcedure, nil, nil,
+			"DeepLeafRaises"),
+		procedure("CallerClearsAndContinues", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\nMiddleForwardsFailure\nafterCall = afterCall + 1\nExit Sub\nFailed:\ncapturedNumber = Err.Number\ncapturedSource = Err.Source\ncapturedDescription = Err.Description\nErr.Clear\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"afterCall": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"capturedSource": runtime.String(""),
+		"capturedDescription": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerClearsAndContinues")); err != nil {
+		t.Fatalf("caller should Resume Next after clearing nested callee error: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"afterCall": 1,
+		"capturedNumber": 723,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedSource": "deep.clear.leaf",
+		"capturedDescription": "deep failure before clear",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
+		t.Errorf("Err.Clear/Resume Next left public Err properties populated: %+v", ctx.errState)
+	}
+	if got := ctx.errState.lastRaisedNumber; got != 723 {
+		t.Errorf("last raised error number = %d, want 723 after Err.Clear", got)
+	}
+	if got := ctx.errState.lastRaisedDescription; got != "deep failure before clear" {
+		t.Errorf("last raised description = %q, want original nested error", got)
+	}
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+}
