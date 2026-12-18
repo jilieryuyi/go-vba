@@ -90,7 +90,7 @@ func TestVBAFileVariantRejectsUnknownAndTruncatedDescriptors(t *testing.T) {
 	if _, _, err := decodeVBAFileVariant(runtime.Empty(), []byte{0xff, 0x7f}, true); err == nil {
 		t.Fatal("expected unknown descriptor error")
 	}
-	for _, descriptor := range []uint16{0x000a, 0x000b, 0x000e} {
+	for _, descriptor := range []uint16{0x0009, 0x000c, 0x000d, 0x000f} {
 		encoded := []byte{byte(descriptor), byte(descriptor >> 8)}
 		if _, _, err := decodeVBAFileVariant(runtime.Empty(), encoded, true); err == nil {
 			t.Errorf("descriptor 0x%04x is not a supported MS-VBAL descriptor", descriptor)
@@ -181,10 +181,10 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 		{"Currency", runtime.Currency(15000), 0x0006},
 		{"Date", runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)), 0x0007},
 		{"String", runtime.String("x"), 0x0008},
-		{"Error", runtime.ErrorValue(13), 0x0010},
-		{"Boolean", runtime.Boolean(true), 0x0011},
-		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x0014},
-		{"LongLong", runtime.LongLong(7), 0x0020},
+		{"Error", runtime.ErrorValue(13), 0x000a},
+		{"Boolean", runtime.Boolean(true), 0x000b},
+		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x000e},
+		{"LongLong", runtime.LongLong(7), 0x0014},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -219,6 +219,25 @@ func TestVBAFileVariantRejectsByteAndUnsupportedValueKinds(t *testing.T) {
 	} {
 		if _, err := encodeVBAFileVariant(value, true); err == nil {
 			t.Errorf("encodeVBAFileVariant(%s) succeeded; want unsupported subtype error", value.Kind())
+		}
+	}
+}
+
+
+func TestVBAFileVariantDescriptorValuesMatchVARTYPEConstants(t *testing.T) {
+	tests := []struct {
+		kind runtime.Kind
+		want uint16
+	}{
+		{runtime.ErrorKind, 10},
+		{runtime.BooleanKind, 11},
+		{runtime.DecimalKind, 14},
+		{runtime.LongLongKind, 20},
+	}
+	for _, test := range tests {
+		if got := vbaVariantTypeDescriptors[test.kind]; got != test.want {
+			t.Errorf("%s descriptor = %d (0x%04x), want VARTYPE %d (0x%04x)",
+				test.kind, got, got, test.want, test.want)
 		}
 	}
 }
