@@ -181,6 +181,43 @@ func TestPrintSpcSpacesWrapAtWidthBoundary(t *testing.T) {
 	}
 }
 
+func TestWriteFileFieldFormatting(t *testing.T) {
+	dateOnly := runtime.Date(time.Date(2024, 3, 5, 0, 0, 0, 0, time.UTC))
+	timeOnly := runtime.Date(time.Date(1899, 12, 30, 9, 8, 7, 0, time.UTC))
+	dateTime := runtime.Date(time.Date(2024, 3, 5, 9, 8, 7, 0, time.UTC))
+	tests := []struct {
+		name string
+		value runtime.Variant
+		want string
+	}{
+		{name: "Error marker", value: runtime.ErrorValue(13), want: "#ERROR 13#"},
+		{name: "date only", value: dateOnly, want: "#2024-03-05#"},
+		{name: "time only", value: timeOnly, want: "#09:08:07#"},
+		{name: "date and time", value: dateTime, want: "#2024-03-05 09:08:07#"},
+		{name: "zero date and time", value: runtime.Date(time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)), want: "#1899-12-30#"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := encodeWriteField(tt.value)
+			if err != nil {
+				t.Fatalf("encodeWriteField() error = %v", err)
+			}
+			if got != tt.want {
+				t.Fatalf("encodeWriteField() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWriteFileWithoutOutputListWritesEmptyRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["write-empty.txt"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, "Open \"write-empty.txt\" For Output As #1\nWrite #1,\nClose #1")
+	if got, want := string(fs.files["write-empty.txt"].data), "\r\n"; got != want {
+		t.Fatalf("Write # with no output list = %q, want %q", got, want)
+	}
+}
+
 func TestPrintFileValueFormattingByVariantKind(t *testing.T) {
 	tests := []struct {
 		name string
