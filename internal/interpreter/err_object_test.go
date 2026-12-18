@@ -48,7 +48,7 @@ func TestErrRaiseExposesNumberDescriptionAndSource(t *testing.T) {
 
 func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	program := parseStatementsForContext("Err.Number = 77\nErr.Description = \"manual\"\nErr.Source = \"test\"")
+	program := parseStatementsForContext("Err.Number = 77\nErr.Description = \"manual\"\nErr.Source = \"test\"\nErr.HelpFile = \"help.chm\"\nErr.HelpContext = 42")
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("assign Err properties: %v", err)
 	}
@@ -56,15 +56,21 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 		"Number":      "77",
 		"Description": "manual",
 		"Source":      "test",
+		"HelpFile":    "help.chm",
+		"HelpContext": "42",
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if name == "Number" {
+		if name == "Number" || name == "HelpContext" {
 			n, _ := value.Int64()
-			if n != 77 {
-				t.Fatalf("Err.Number = %d, want 77", n)
+			expected := int64(77)
+			if name == "HelpContext" {
+				expected = 42
+			}
+			if n != expected {
+				t.Fatalf("Err.%s = %d, want %d", name, n, expected)
 			}
 		} else {
 			text, _ := value.Text()
@@ -76,15 +82,15 @@ func TestErrClearResetsStateAndErrPropertiesAreWritable(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
 		t.Fatalf("Err.Clear: %v", err)
 	}
-	for _, name := range []string{"Number", "Description", "Source"} {
+	for _, name := range []string{"Number", "Description", "Source", "HelpFile", "HelpContext"} {
 		value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if name == "Number" {
+		if name == "Number" || name == "HelpContext" {
 			n, _ := value.Int64()
 			if n != 0 {
-				t.Fatalf("Err.Number = %d after Clear, want 0", n)
+				t.Fatalf("Err.%s = %d after Clear, want 0", name, n)
 			}
 		} else {
 			text, _ := value.Text()
