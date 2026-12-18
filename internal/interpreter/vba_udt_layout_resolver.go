@@ -75,12 +75,9 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 			var fieldLayout VBAUDTFieldLayout
 			var alignment int
 			if strings.EqualFold(fieldType, "String") {
-				if len(field.Dimensions) != 0 || field.IsArray {
-					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: fixed String cannot also be an array", declaration.Name, field.Name)
-				}
 				length, ok := literalInteger(field.Type.FixedLength)
-				if !ok || length < 1 || length > 1<<24 {
-					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: fixed String length must be a positive integer literal", declaration.Name, field.Name)
+				if !ok || length < 1 || length > maxVBAUDTFixedStringLength {
+					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: fixed String length must be an integer literal from 1 through %d", declaration.Name, field.Name, maxVBAUDTFixedStringLength)
 				}
 				if profile.FixedStringEncoding != "ASCII" {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: fixed String requires explicit supported encoding ASCII")
@@ -89,7 +86,35 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 				if alignment == 0 {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT layout profile: missing alignment for String field %s.%s", declaration.Name, field.Name)
 				}
-				fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.StringKind, Size: int(length), Encoding: "ASCII"}
+				if field.IsArray || len(field.Dimensions) != 0 {
+					bounds := make([]runtime.ArrayBound, 0, len(field.Dimensions))
+					for _, dimension := range field.Dimensions {
+						if dimension == nil {
+							return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: nil array bound", declaration.Name, field.Name)
+						}
+						upper, valid := literalInteger(dimension.Upper)
+						if !valid {
+							return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array upper bound must be an integer literal", declaration.Name, field.Name)
+						}
+						lower := int64(0)
+						if dimension.Lower != nil {
+							lower, valid = literalInteger(dimension.Lower)
+							if !valid {
+								return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array lower bound must be an integer literal", declaration.Name, field.Name)
+							}
+						}
+						bounds = append(bounds, runtime.ArrayBound{Lower: lower, Upper: upper})
+					}
+					if len(bounds) == 0 {
+						return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array declaration has no dimensions", declaration.Name, field.Name)
+					}
+					fieldLayout = VBAUDTFieldLayout{
+						Name: field.Name, Kind: runtime.ArrayKind, ElementKind: runtime.StringKind,
+						ElementSize: int(length), Encoding: "ASCII", ArrayBounds: bounds,
+					}
+				} else {
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.StringKind, Size: int(length), Encoding: "ASCII"}
+				}
 			} else if kind, intrinsic := vbaUDTIntrinsicKind(fieldType); intrinsic || moduleDeclaresEnum(module.module, fieldType) {
 				enumName, enumIdentity := "", ""
 				if !intrinsic {
@@ -174,7 +199,11 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 			if fieldLayout.Nested != nil {
 				fieldLayout.Size = fieldLayout.Nested.Size
 			} else if fieldLayout.Kind == runtime.ArrayKind {
-				temporary, err := NewVBAUDTLayout(declaration.Name, []VBAUDTFieldLayout{{Name: field.Name, Kind: fieldLayout.Kind, ElementKind: fieldLayout.ElementKind, ArrayElementNested: fieldLayout.ArrayElementNested, ArrayBounds: fieldLayout.ArrayBounds}})
+				temporary, err := NewVBAUDTLayout(declaration.Name, []VBAUDTFieldLayout{{
+					Name: field.Name, Kind: fieldLayout.Kind, ElementKind: fieldLayout.ElementKind,
+					ElementSize: fieldLayout.ElementSize, Encoding: fieldLayout.Encoding,
+					ArrayElementNested: fieldLayout.ArrayElementNested, ArrayBounds: fieldLayout.ArrayBounds,
+				}})
 				if err != nil {
 					return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: %w", declaration.Name, field.Name, err)
 				}
