@@ -514,6 +514,16 @@ func (v *variable) currentOwnedValue() (runtime.Variant, error) {
 // VBA assignment validation and coercion. Proxy writes and object ownership
 // changes remain in assignValue so callers can preflight a value without
 // invoking host callbacks or mutating caller storage.
+func isVBANumericKind(kind runtime.Kind) bool {
+	switch kind {
+	case runtime.ByteKind, runtime.IntegerKind, runtime.LongKind, runtime.LongLongKind,
+		runtime.LongPtrKind, runtime.SingleKind, runtime.DoubleKind, runtime.CurrencyKind, runtime.DecimalKind:
+		return true
+	default:
+		return false
+	}
+}
+
 func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentKind) (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
@@ -576,7 +586,13 @@ func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentK
 		}
 		value = normalized
 	} else if v.hasDeclaredKind {
-		converted, err := runtime.Convert(value, v.declaredKind)
+		var converted runtime.Variant
+		var err error
+		if kind == ast.LetAssignment && isVBANumericKind(value.Kind()) && isVBANumericKind(v.declaredKind) {
+			converted, err = runtime.LetCoerceNumeric(value, v.declaredKind)
+		} else {
+			converted, err = runtime.Convert(value, v.declaredKind)
+		}
 		if err != nil {
 			return runtime.Variant{}, err
 		}
