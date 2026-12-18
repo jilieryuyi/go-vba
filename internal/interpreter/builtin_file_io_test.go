@@ -2447,3 +2447,98 @@ func TestSeekPastEOFDoesNotExtendReadOnlyByteModeFile(t *testing.T) {
 		t.Fatalf("EOF beyond read-only file = %v, %v; want true", got, err)
 	}
 }
+
+
+type failingVBAStreamResizer struct {
+	*memoryVBAStream
+	err error
+}
+
+func (s *failingVBAStreamResizer) Truncate(int64) error { return s.err }
+
+type noResizeVBAStream struct{ VBAFileStream }
+
+func TestSeekPastEOFRespectsModeAccessMatrix(t *testing.T) {
+	tests := []struct {
+		name       string
+		mode       VBAFileMode
+		access     VBAFileAccess
+		recordLen  int64
+		wantSize   int64
+	}{
+		{name: "Append ReadWrite", mode: VBAFileAppend, access: VBAFileReadWrite, wantSize: 5},
+		{name: "Append Write", mode: VBAFileAppend, access: VBAFileWrite, wantSize: 5},
+		{name: "Binary Read", mode: VBAFileBinary, access: VBAFileRead, wantSize: 2},
+		{name: "Binary ReadWrite", mode: VBAFileBinary, access: VBAFileReadWrite, wantSize: 5},
+		{name: "Binary Write", mode: VBAFileBinary, access: VBAFileWrite, wantSize: 5},
+		{name: "Input Read", mode: VBAFileInput, access: VBAFileRead, wantSize: 2},
+		{name: "Output Write", mode: VBAFileOutput, access: VBAFileWrite, wantSize: 5},
+		{name: "Random Read", mode: VBAFileRandom, access: VBAFileRead, recordLen: 2, wantSize: 2},
+		{name: "Random ReadWrite", mode: VBAFileRandom, access: VBAFileReadWrite, recordLen: 2, wantSize: 10},
+		{name: "Random Write", mode: VBAFileRandom, access: VBAFileWrite, recordLen: 2, wantSize: 10},
+	}
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := fmt.Sprintf("seek-access-matrix-%d.dat", i)
+			fs.files[path] = &memoryVBAStream{data: []byte("ab")}
+			number := 100 + i
+			if err := ctx.OpenFileNumber(number, path, tt.mode, tt.access); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(number, tt.recordLen); err != nil {
+					t.Fatal(err)
+				}
+			}
+			position := int64(5)
+			if got, err := ctx.SeekFileNumber(number, &position); err != nil || got != 5 {
+				t.Fatalf("SeekFileNumber(5) = %d, %v; want 5", got, err)
+			}
+			if got, err := ctx.LOF(number); err != nil || got != tt.wantSize {
+				t.Fatalf("LOF = %d, %v; want %d", got, err, tt.wantSize)
+			}
+		})
+	}
+}
+
+func TestSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "seek-resize-failure.dat"
+	stream := &memoryVBAStream{data: []byte("abc"), pos: 1}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(120, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	resizeErr := errors.New("provider resize failed")
+	ctx.openFiles[120].stream = &failingVBAStreamResizer{memoryVBAStream: stream, err: resizeErr}
+
+	position := int64(8)
+	if _, err := ctx.SeekFileNumber(120, &position); !errors.Is(err, resizeErr) {
+		t.Fatalf("SeekFileNumber error = %v; want wrapped resize error", err)
+	}
+	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 1 {
+		t.Fatalf("cursor after resize failure = %d, %v; want unchanged 1", got, err)
+	}
+	if got, err := ctx.LOF(120); err != nil || got != 3 {
+		t.Fatalf("LOF after resize failure = %d, %v; want unchanged 3", got, err)
+	}
+}
+
+func TestSeekPastEOFRejectsWritableProviderWithoutResizeCapability(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "seek-no-resize-capability.dat"
+	stream := &memoryVBAStream{data: []byte("abc"), pos: 1}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(121, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	ctx.openFiles[121].stream = noResizeVBAStream{VBAFileStream: stream}
+	position := int64(8)
+	if _, err := ctx.SeekFileNumber(121, &position); err == nil || !strings.Contains(err.Error(), "cannot extend") {
+		t.Fatalf("SeekFileNumber error = %v; want missing-resizer error", err)
+	}
+	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 1 {
+		t.Fatalf("cursor after unsupported resize = %d, %v; want unchanged 1", got, err)
+	}
+}
