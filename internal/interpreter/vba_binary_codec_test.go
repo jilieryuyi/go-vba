@@ -1505,3 +1505,35 @@ func TestVBAFileScalarDecoderRejectsEveryTruncatedPrefix(t *testing.T) {
 	}
 }
 
+// Malformed fixed-width values must not advance a caller's record cursor.
+// Length alone is insufficient: Date and Decimal payloads have semantic
+// constraints that can fail after all bytes have been read.
+func TestVBAFileScalarDecoderReportsNoConsumptionForMalformedPayloads(t *testing.T) {
+	date := make([]byte, 8)
+	binary.LittleEndian.PutUint64(date, math.Float64bits(math.NaN()))
+
+	decimalReserved := make([]byte, 16)
+	binary.LittleEndian.PutUint16(decimalReserved[:2], 1)
+
+	decimalScale := make([]byte, 16)
+	decimalScale[2] = 29
+
+	tests := []struct {
+		name string
+		kind runtime.Kind
+		data []byte
+	}{
+		{name: "Date NaN", kind: runtime.DateKind, data: date},
+		{name: "Decimal reserved field", kind: runtime.DecimalKind, data: decimalReserved},
+		{name: "Decimal scale above 28", kind: runtime.DecimalKind, data: decimalScale},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, consumed, err := decodeVBAFileValue(test.kind, test.data); err == nil {
+				t.Fatal("expected malformed scalar payload to be rejected")
+			} else if consumed != 0 {
+				t.Fatalf("malformed payload reported %d consumed bytes, want 0", consumed)
+			}
+		})
+	}
+}
