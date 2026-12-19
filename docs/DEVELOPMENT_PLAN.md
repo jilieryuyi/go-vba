@@ -10479,3 +10479,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused codec tests and full `go test ./...`; runtime verification remains pending.
 - Status: encoder rank rejection regression committed; implementation unchanged; no test pass is claimed.
 - Test commit: `1a1acb310481cd5cafc3cb8199145708bb6d55fe`.
+
+
+## 2026-12-19 — MS-VBAL Variant descriptor-domain audit
+
+- [x] Audit all 13 declared-Variant type descriptors against MS-VBAL §5.4.5.11 and reconcile the exact 16-bit accepted domain with existing exhaustive decoder tests.
+- [x] Confirm Binary and Random round-trip coverage for every supported scalar subtype; unsupported Object/UDT/unknown kinds remain rejected.
+- [x] Record the detailed normative audit in `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md`.
+- [ ] Execute focused Variant codec tests and full `go test ./...`; runtime verification remains pending.
+- Status: descriptor table/domain audit complete at source/test level; broader LP-05/LP-06 coverage remains **In progress**.
+- Documentation commit: `15efd586592ccebd4655ee644d063e02a2fd46e0`.
+- Normative source: [MS-VBAL §5.4.5.11](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
