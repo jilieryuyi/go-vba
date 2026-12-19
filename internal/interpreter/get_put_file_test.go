@@ -5393,6 +5393,8 @@ func TestRandomGetPutDynamicUDTArrayWithNestedUDTFieldsFromSource(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	childIdentity := "project:nested-dynamic:Coordinate"
+	childLayout.TypeIdentity = childIdentity
 	parentLayout, err := NewVBAUDTLayout("NestedPoint", []VBAUDTFieldLayout{
 		{Name: "Position", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &childLayout},
 		{Name: "Code", Kind: runtime.LongKind, Offset: 4},
@@ -5405,7 +5407,7 @@ func TestRandomGetPutDynamicUDTArrayWithNestedUDTFieldsFromSource(t *testing.T) 
 	}
 	identity := "project:nested-dynamic:NestedPoint"
 	newPoint := func(position, code int32) runtime.Variant {
-		child := runtime.UserDefinedValue("Coordinate", map[string]runtime.Variant{
+		child := runtime.UserDefinedValueWithIdentity("Coordinate", childIdentity, map[string]runtime.Variant{
 			"Value": runtime.Long(position),
 		})
 		return runtime.UserDefinedValueWithIdentity("NestedPoint", identity, map[string]runtime.Variant{
@@ -5467,6 +5469,10 @@ func TestRandomGetPutDynamicUDTArrayWithNestedUDTFieldsFromSource(t *testing.T) 
 		position, fieldErr := point.Field("Position")
 		if fieldErr != nil {
 			t.Fatal(fieldErr)
+		}
+		positionIdentity, identityErr := position.UserDefinedTypeIdentity()
+		if identityErr != nil || positionIdentity != childIdentity {
+			t.Fatalf("points(%d).Position identity = %q, %v; want %q", index, positionIdentity, identityErr, childIdentity)
 		}
 		positionValue, fieldErr := position.Field("Value")
 		if fieldErr != nil {
