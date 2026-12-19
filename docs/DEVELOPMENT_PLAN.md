@@ -1,3 +1,14 @@
+## 2026-12-20 — Qualified module Get target visibility matrix
+
+- [x] Extend the qualified standard-module Get-target regression with a Private Object variable.
+- [x] Assert inaccessible Private members are not incorrectly resolved as externally visible module variables; existing exact diagnostic counts ensure only the public Object member is rejected and the public Long control is accepted.
+- [x] Keep the expanded matrix in internal/semantic/project_test.go.
+- [ ] Execute focused/full tests and inspect the implementation/test Actions runs; current runner queue remains the validation blocker.
+- [ ] Continue with ambiguous module member names, local receiver shadowing, and property/default-member target semantics.
+- Status: regression added; execution pending. This extends one targeted MS-VBAL §5.4.5.12 matrix, not full clause closure.
+
+---
+
 ## 2026-12-20 — Qualified standard-module Get targets
 
 - [x] Add MS-VBAL §5.4.5.12 coverage for qualified standard-module variable lvalues (ModuleName.Variable).
