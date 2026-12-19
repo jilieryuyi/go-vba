@@ -106,6 +106,10 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 			addExpression(node.Target)
 		case *ast.ExpressionStatement:
 			addExpression(node.Expression)
+		case *ast.BlockStatement:
+			for _, child := range node.Statements {
+				visit(child)
+			}
 		case *ast.IfStatement:
 			for _, branch := range node.Branches {
 				if branch == nil {
