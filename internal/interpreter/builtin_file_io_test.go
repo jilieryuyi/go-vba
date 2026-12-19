@@ -8932,3 +8932,28 @@ func TestOpenOutputAndAppendRejectAlreadyAssociatedPath(t *testing.T) {
 		})
 	}
 }
+
+
+func TestResetClosesAllFilesAndReleasesLocks(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	source := `Open "reset-first.dat" For Binary As #61
+Open "reset-second.dat" For Random As #62
+Lock #61, 3 To 7
+Lock #62, 2 To 4
+Reset`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute Reset: %v", err)
+	}
+	if len(ctx.openFiles) != 0 {
+		t.Fatalf("Reset left file associations open: %#v", ctx.openFiles)
+	}
+	for _, path := range []string{"reset-first.dat", "reset-second.dat"} {
+		stream := fs.files[path]
+		if stream == nil || !stream.closed {
+			t.Fatalf("Reset did not close %q: %#v", path, stream)
+		}
+		if len(stream.locks) != 0 {
+			t.Fatalf("Reset left provider locks on %q: %#v", path, stream.locks)
+		}
+	}
+}
