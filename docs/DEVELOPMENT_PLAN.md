@@ -10582,3 +10582,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused and full tests; CI is still queued and no pass is claimed.
 - Test commit: `5092baa1fb78027e3616cd92858d6a0ff7f3f3ae`.
 
+## 2026-12-19 — Random Put provider seek failure before write
+
+- [x] Add `TestRandomPutSeekFailureDoesNotModifyFileOrAdvanceLoc` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a provider seek failure before the write and verify file bytes remain unchanged.
+- [x] Verify Loc and the underlying stream cursor remain at their prior values.
+- [x] Restore the provider and retry the same record; verify bytes, next-record cursor, and Loc.
+- [x] Keep all Random/Binary Get/Put provider-boundary tests together; no new test file and no runtime implementation change.
+- [ ] Execute focused Put tests and full `go test ./...`; no pass is claimed until runner output is available.
+- Test commit: `787277f05007cde469a88534f50f81dbe080ca73`.
+- Protocol boundary: this is a host stream-provider failure regression, not a standalone MS-VBAL conformance claim.
+
