@@ -491,7 +491,7 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 	}
 	validated.TypeIdentity = identity
 	var declaration *ast.UserTypeDeclaration
-	var declarationModule *ModuleContext
+	var declarationModule *moduleRuntime
 	for _, module := range c.modules {
 		if module == nil {
 			continue
@@ -517,9 +517,6 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 	if !strings.EqualFold(declaration.Name, validated.Name) || len(declaration.Fields) != len(validated.Fields) ||
 		!reflect.DeepEqual(validated.Fields, expected.Fields) {
 		return fmt.Errorf("VBA UDT stream layout %s does not match declaration-derived field shape for %s", validated.Name, declaration.Name)
-	}
-	if !strings.EqualFold(declaration.Name, validated.Name) || len(declaration.Fields) != len(validated.Fields) {
-		return fmt.Errorf("VBA UDT stream layout %s does not match declaration %s", validated.Name, declaration.Name)
 	}
 	for i, field := range validated.Fields {
 		declared := declaration.Fields[i]
