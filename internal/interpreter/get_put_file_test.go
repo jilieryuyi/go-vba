@@ -1978,6 +1978,98 @@ func TestPutRejectsThreeLevelNestedUDTIdentityMismatchAtomically(t *testing.T) {
 }
 
 
+
+func TestBinaryAndRandomGetThreeLevelNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{{"Binary", VBAFileBinary}, {"Random", VBAFileRandom}} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			leafLayout, err := NewVBAUDTLayout("GetDeepLeaf", []VBAUDTFieldLayout{
+				{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ASCII"},
+				{Name: "Code", Kind: runtime.LongKind, Offset: 2},
+			})
+			if err != nil { t.Fatal(err) }
+			leafLayout.TypeIdentity = "project:get:DeepLeaf"
+			middleLayout, err := NewVBAUDTLayout("GetDeepMiddle", []VBAUDTFieldLayout{
+				{Name: "Leaf", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &leafLayout},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 6},
+			})
+			if err != nil { t.Fatal(err) }
+			middleLayout.TypeIdentity = "project:get:DeepMiddle"
+			rootLayout, err := NewVBAUDTLayout("GetDeepRoot", []VBAUDTFieldLayout{
+				{Name: "Middle", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &middleLayout},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 10},
+			})
+			if err != nil { t.Fatal(err) }
+			if err := ctx.RegisterVBAUDTLayout(rootLayout); err != nil { t.Fatal(err) }
+
+			leaf := runtime.UserDefinedValueWithIdentity("GetDeepLeaf", leafLayout.TypeIdentity, map[string]runtime.Variant{
+				"Label": runtime.String("ok"), "Code": runtime.Long(11),
+			})
+			middle := runtime.UserDefinedValueWithIdentity("GetDeepMiddle", middleLayout.TypeIdentity, map[string]runtime.Variant{
+				"Leaf": leaf, "Tail": runtime.Long(22),
+			})
+			root := runtime.UserDefinedValue("GetDeepRoot", map[string]runtime.Variant{
+				"Middle": middle, "Tail": runtime.Long(33),
+			})
+			if err := ctx.Variables.Declare("record", root, false); err != nil { t.Fatal(err) }
+
+			data := []byte{0xff, 'x', 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0}
+			path := "get-three-level-nested-invalid.bin"
+			if tt.mode == VBAFileRandom { path = "get-three-level-nested-invalid.dat" }
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), data...)}
+			if err := ctx.OpenFileNumber(49, path, tt.mode, VBAFileRead); err != nil { t.Fatal(err) }
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(49, len(data)); err != nil { t.Fatal(err) }
+			}
+			tokens, lexDiagnostics := lexer.New("Get #49, 1, record").Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("Get unexpectedly accepted malformed fixed String at third nesting level")
+			}
+
+			got, err := ctx.Variables.Get("record")
+			if err != nil { t.Fatal(err) }
+			gotMiddle, err := got.Field("Middle")
+			if err != nil { t.Fatal(err) }
+			gotLeaf, err := gotMiddle.Field("Leaf")
+			if err != nil { t.Fatal(err) }
+			gotLabel, err := gotLeaf.Field("Label")
+			if err != nil { t.Fatal(err) }
+			if value, _ := gotLabel.Text(); value != "ok" {
+				t.Fatalf("deep Label after failed Get = %q, want unchanged %q", value, "ok")
+			}
+			gotCode, err := gotLeaf.Field("Code")
+			if err != nil { t.Fatal(err) }
+			if value, _ := gotCode.Int64(); value != 11 {
+				t.Fatalf("deep Code after failed Get = %d, want unchanged 11", value)
+			}
+			gotMiddleTail, err := gotMiddle.Field("Tail")
+			if err != nil { t.Fatal(err) }
+			if value, _ := gotMiddleTail.Int64(); value != 22 {
+				t.Fatalf("middle Tail after failed Get = %d, want unchanged 22", value)
+			}
+			gotTail, err := got.Field("Tail")
+			if err != nil { t.Fatal(err) }
+			if value, _ := gotTail.Int64(); value != 33 {
+				t.Fatalf("root Tail after failed Get = %d, want unchanged 33", value)
+			}
+			position, err := ctx.openFiles[49].stream.Seek(0, io.SeekCurrent)
+			if err != nil { t.Fatal(err) }
+			if position != int64(len(data)) {
+				t.Fatalf("%s stream position after malformed deep Get = %d, want %d", tt.name, position, len(data))
+			}
+			if !ctx.IsFileNumberOpen(49) { t.Fatal("file was closed after failed Get") }
+			if !bytes.Equal(fs.files[path].data, data) { t.Fatal("failed Get modified source bytes") }
+		})
+	}
+}
+
+
 func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["identity-get.bin"] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
