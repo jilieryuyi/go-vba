@@ -2436,3 +2436,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Add regression tests in the existing `builtin_filesystem_test.go` for Integer return kind, directory-bit synthesis, open-file rejection, and provider rejection of unsupported vbAlias.
 - [ ] Run focused filesystem tests and `go test ./...` when a runner is available; no passing test result is claimed without execution output.
 - Normative references: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/getattr-function, https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/setattr-statement, and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-getattr-and-setattr-constants.
+
+
+## 2026-12-19 — SetAttr open-file identity regression
+
+- [x] Extend the existing filesystem open-file guard table to verify `SetAttr` returns the established VBA file-already-open error (number 55) before mutation.
+- [x] Verify `SetAttr` uses provider-defined path identity, including case-insensitive Windows-style paths, just like `FileCopy` and `Kill`.
+- [x] Keep these cases in the existing `builtin_filesystem_open_file_guard_test.go` rather than creating another test file.
+- [ ] Run focused filesystem guard tests and the full Go suite when a runner is available.
+- Normative basis: Microsoft VBA documents a run-time error when `SetAttr` targets an open file: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/setattr-statement.
