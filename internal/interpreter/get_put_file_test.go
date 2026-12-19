@@ -8624,3 +8624,52 @@ func TestBinaryAndRandomGetRejectInconsistentSuccessfulSeek(t *testing.T) {
 		})
 	}
 }
+
+// TestBinaryPutPartialWriteTracksAcceptedBytesAndCanRetry verifies that a
+// failed Binary Put publishes only the byte position actually accepted by the
+// provider. A short nil-error Write is normalized to io.ErrShortWrite; retrying
+// the same explicit position must not duplicate or skip bytes.
+func TestBinaryPutPartialWriteTracksAcceptedBytesAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-partial-put-retry.dat"
+	original := []byte("........")
+	base := &memoryVBAStream{data: append([]byte(nil), original...)}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(146, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[146]
+	file.lastLoc = 6
+	position := int64(3)
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: base, limit: 2}
+
+	if err := ctx.PutFileBytes(146, &position, []byte("ABCD")); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("partial Binary Put error = %v; want io.ErrShortWrite", err)
+	}
+	if got, want := string(fs.files[path].data), "..AB...."; got != want {
+		t.Fatalf("file after partial Binary Put = %q; want %q", got, want)
+	}
+	if loc, err := ctx.Loc(146); err != nil || loc != 4 {
+		t.Fatalf("Loc after partial Binary Put = %d, %v; want accepted-byte end position 4", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+		t.Fatalf("cursor after partial Binary Put = %d, %v; want 4", cursor, err)
+	}
+
+	file.stream = base
+	if err := ctx.PutFileBytes(146, &position, []byte("ABCD")); err != nil {
+		t.Fatalf("retry Binary Put: %v", err)
+	}
+	if got, want := string(fs.files[path].data), "..ABCD.."; got != want {
+		t.Fatalf("file after successful Binary retry = %q; want %q", got, want)
+	}
+	if loc, err := ctx.Loc(146); err != nil || loc != 6 {
+		t.Fatalf("Loc after successful Binary retry = %d, %v; want 6", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after successful Binary retry = %d, %v; want 6", cursor, err)
+	}
+	if err := ctx.CloseFileNumber(146); err != nil {
+		t.Fatal(err)
+	}
+}
