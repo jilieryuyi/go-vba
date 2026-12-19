@@ -1,3 +1,14 @@
+
+## 2026-12-19 — Random EOF describes the last Get across Seek
+
+- [x] Extend the existing `TestRandomGetValidationPreservesPriorEOFStateAndSuccessfulGetClearsIt` in `internal/interpreter/binary_file_io_test.go`.
+- [x] After a physically incomplete Get, verify a successful Random Seek changes the next record position but does not clear EOF=True, because Seek is not a Get statement.
+- [x] Verify Seek does not publish a completed Loc record and positions the cursor at the requested record; a subsequent complete Get clears EOF and updates Loc.
+- [x] Keep all related Random file-pointer tests in the existing `binary_file_io_test.go`; remove the duplicate standalone test previously added to `get_put_file_test.go`.
+- [ ] Execute focused Random Get/Seek/EOF tests and full `go test ./...` on a runner with actionable logs.
+- [ ] Continue protocol audit for EOF transitions after Put, Lock/Unlock, failed Seek, and other non-Get operations.
+- Test commit: `4533a6f5bc912ce06a684be60507d16a521ea346`; duplicate-test cleanup commit: `4e67009abb5ae60ab4e97bc65994a88c3d3cdf89`. Runtime execution is pending; no test pass is claimed.
+- Protocol basis: MS-VBAL §6.1.2.5.1.3 says Random/Binary EOF remains False until the last executed Get cannot read an entire record; §5.4.5.3 defines Seek as a file-pointer repositioning operation. This test validates that Seek does not replace the last-Get result.
 ## 2026-12-19 — Rejected Random Get preserves prior physical-EOF state
 
 - [x] Add direct file-I/O regression for a physically incomplete Random Get followed by invalid record-number Get requests (record zero and beyond the VBA Long range).
