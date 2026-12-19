@@ -7252,3 +7252,88 @@ func TestLOFEnforcesVBALongLengthBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestLocAndSeekEnforceVBALongResultBoundary(t *testing.T) {
+	t.Run("Loc", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(1, "loc-boundary.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[1]
+		for _, test := range []struct {
+			name    string
+			lastLoc int64
+			want    int64
+			wantErr bool
+		}{
+			{name: "maximum VBA Long", lastLoc: math.MaxInt32, want: math.MaxInt32},
+			{name: "one above maximum", lastLoc: int64(math.MaxInt32) + 1, wantErr: true},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				file.lastLoc = test.lastLoc
+				got, err := ctx.Loc(1)
+				if err != nil || got != test.lastLoc {
+					t.Fatalf("Loc primitive = %d, %v; want %d", got, err, test.lastLoc)
+				}
+				value, builtinErr := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Loc(1)"))
+				if test.wantErr {
+					if builtinErr == nil {
+						t.Fatal("Loc builtin accepted a result above VBA Long maximum")
+					}
+					return
+				}
+				if builtinErr != nil {
+					t.Fatal(builtinErr)
+				}
+				if got, err := value.Int64(); err != nil || got != test.want {
+					t.Fatalf("Loc builtin = %d, %v; want %d", got, err, test.want)
+				}
+			})
+		}
+		if err := ctx.CloseFileNumber(1); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("Seek current position", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := ctx.OpenFileNumber(1, "seek-boundary.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		stream := ctx.openFiles[1].stream.(*memoryVBAStream)
+		for _, test := range []struct {
+			name    string
+			current int64
+			want    int64
+			wantErr bool
+		}{
+			{name: "maximum VBA Long", current: math.MaxInt32 - 1, want: math.MaxInt32},
+			{name: "one above maximum", current: math.MaxInt32, wantErr: true},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				stream.pos = test.current
+				got, err := ctx.SeekFileNumber(1, nil)
+				if err != nil || got != test.current+1 {
+					t.Fatalf("Seek primitive = %d, %v; want %d", got, err, test.current+1)
+				}
+				value, builtinErr := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Seek(1)"))
+				if test.wantErr {
+					if builtinErr == nil {
+						t.Fatal("Seek builtin accepted a result above VBA Long maximum")
+					}
+					return
+				}
+				if builtinErr != nil {
+					t.Fatal(builtinErr)
+				}
+				if got, err := value.Int64(); err != nil || got != test.want {
+					t.Fatalf("Seek builtin = %d, %v; want %d", got, err, test.want)
+				}
+			})
+		}
+		if err := ctx.CloseFileNumber(1); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
