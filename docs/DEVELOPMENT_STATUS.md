@@ -23684,5 +23684,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Extended `TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit` in the existing `internal/interpreter/builtin_file_io_test.go` with a VBA source-level `Open ... Lock Read` case against a legacy provider lacking `FileSystemIOLocking`.
 - The test asserts the restrictive request fails before provider stream creation and file-number registration. The direct API case also asserts no stale file handle is registered.
 - No test file added. Test commit: `2ceeba56`.
-- Validation pending; source committed does not imply test pass. Latest observed Actions run #25880 was queued with both Go 1.23 and Windows native Automation jobs lacking steps/logs. Check the test commit's push run.
+- Validation pending; source committed does not imply test pass. Test commit `2ceeba56` triggered Actions run #25881 (ID `50516293621`); Go 1.23 and Windows native Automation are both queued with no steps/logs. No test pass is claimed.
 - Remaining: validate exact provider failure-to-VBA error mapping and continue LP-05 FileLen/LOF/EOF/Loc/FreeFile/Close boundaries. Overall protocol coverage remains unmeasured; 100% is not claimed.
