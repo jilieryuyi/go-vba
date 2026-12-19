@@ -11721,3 +11721,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `80fe0bc651d81aaee05f95303763d825e1d4047a` (recursive expression traversal), `b034280565139afd32c0b5ee0db1be04526bde25` (regression test).
 - Status: recursive expression substitution is implemented for the current AST expression variants; runtime validation remains blocked by queued CI. Protocol coverage remains unmeasured.
 - Follow-up: formatted the recursive binder to standard Go layout in `ed69c48a87fd6938e7a4031f53feb2a4fe8c2ecc`; test execution is still pending CI.
+
+## 2026-12-20 — Apply With-relative binding to lexical reference collection
+
+- [x] Extend `ResolveStatements` to maintain a lexical With-receiver stack while traversing nested statement bodies.
+- [x] Bind each nested With receiver against its enclosing receiver before entering the nested body.
+- [x] Resolve leading-dot references in ordinary statement expressions through the same non-mutating expression binder used by Get target classification.
+- [x] Add a regression to the existing `internal/semantic/project_test.go` covering outer With members, nested With receiver paths, nested members, and source-AST immutability.
+- [ ] Audit other semantic consumers that walk expressions independently; this change covers lexical reference collection, not every semantic subsystem or runtime evaluation.
+- [ ] Execute focused/full Go tests when Actions runners become available.
+- Commits: `f062ed36a7c1bd3da6ec33fd8e0e904df6d08635` (With-aware lexical resolution), `82d536dca9317b89df327312f68eff8b4a36ee63` (regression test), `f814f4096079d5e72ead2e1bfc1f43ab73945a17` and `fb0939578fe23b07fab1c88bba761438d5ec18bc` (test fixture corrections).
+- Status: lexical reference collection now resolves With-relative member paths across nested statement bodies; CI validation remains blocked by queued runners. Protocol coverage remains unmeasured.
