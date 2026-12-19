@@ -73,3 +73,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [x] Together with the preceding midpoint and overflow cases, coverage now exercises numeric rounding, Integer overflow, Empty, numeric String, invalid String, and Binary's ignored Len clause.
 - Protocol basis: MS-VBAL §5.4.5.1 requires Let-coercion to Integer; §5.5.1.2.4 defines String-to-numeric parsing and error 13/6; §5.5.1.2.11 defines Empty-to-numeric as zero.
 - [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
+
+
+## Invalid provider Write byte-count contract
+
+- [x] Added invalidWriteCountVBAStream and TestWriteFileNumberRejectsInvalidProviderByteCountsWithoutStateChanges to the existing internal/interpreter/builtin_file_io_test.go.
+- [x] Cover negative byte count (-1) and count larger than the supplied buffer (5 for 4 bytes).
+- [x] Assert the API reports zero accepted bytes, returns an invalid-count error, and leaves file contents, underlying cursor, and Loc unchanged.
+- [x] Keep this provider-contract test in the existing file-I/O module test file; no new test file.
+- [ ] Execute focused/full Go tests on a functioning runner; source edit alone is not passing evidence.
+- Test commit: 1116f56c681a63000a8968627f62b5379cadfafc.
+- Classification: host-provider contract hardening, not an MS-VBAL language feature and not counted toward protocol coverage.
+- Next: return to normative LP-05 Random Put serialization/error-precedence audit, especially the interaction among record-number coercion, overlong record error 59, and stream/Loc state on rejected operations.
