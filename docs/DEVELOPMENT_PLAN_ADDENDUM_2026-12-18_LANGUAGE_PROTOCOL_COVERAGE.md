@@ -2954,3 +2954,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Continue AST-variant audit for declaration initializers and ensure every newly introduced statement type remains covered as the AST evolves.
 - Commits: `1605cbc241a1c32038d31c6500adf0d1d09e3fcb` (implementation), `d96954578172315dbb28b3ff206499beb7ab834b` (tests).
 - Status: file/control statement operands now included in lexical collection at source/test level; runtime verification remains open.
+
+
+## 2026-12-20 — Local declaration and option expression traversal
+
+- [x] Extend lexical statement resolution to visit OptionStatement.Value and expressions embedded in procedure-local VariableDeclaration array bounds and ConstantDeclaration initializers.
+- [x] Add regression coverage to the existing `internal/semantic/statement_resolution_test.go`; no new test file.
+- [ ] Audit module-level declarations, procedure parameter defaults/dimensions, enum member values, and type fixed-length expressions through their actual semantic entry points; this change is intentionally limited to statement-local declarations.
+- [ ] Execute focused semantic tests and full Go suite; CI runner execution is still pending.
+- Commits: `08b08e4e920539ec7594f9b13be78c9b69ba1d24` (implementation), `fa5822a4a7e4c9579c60d5eb6c7067b7026298f7` (regression).
+- Status: local declaration expression traversal implemented and regression committed; runtime verification remains open.
