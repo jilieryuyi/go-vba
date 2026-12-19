@@ -23,3 +23,7 @@
 - Normative reference: MS-VBAL 3.0 §5.3.1.7, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d19bfeaa-cca6-43d8-9188-27355b8ee025
 - Latest implementation/test commits: `07afe8c`, `06469ed`, `482c737`, `27ec4c2`, `66726a8`, `1883e76`.
 - CI run #25684 (`50506917913`) for current HEAD was queued; no steps/logs or pass/fail conclusion available.
+
+
+## Additional remaining gap
+- Host `AssignPropertyWithNamedArguments` dispatch still uses the generic Host procedure binder for its final setter value argument. It has not yet been corrected or validated against §5.3.1.7; the source-level setter and simple Host setter paths are corrected, but Host named-argument dispatch remains open.
