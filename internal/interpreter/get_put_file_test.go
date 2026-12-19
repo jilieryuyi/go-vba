@@ -8881,6 +8881,62 @@ func TestBinarySeekExtentFailurePreservesStateAndCanRetry(t *testing.T) {
 	}
 }
 
+// TestBinarySeekPositionFailureRetainsExtendedFileAndCanRetry verifies that
+// a successful extension is retained when the subsequent Binary positioning
+// seek fails, while the prior cursor and logical state remain intact.
+func TestBinarySeekPositionFailureRetainsExtendedFileAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-seek-position-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("....")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(152, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := base.Seek(1, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[152]
+	file.lastLoc = 3
+	file.lastGetIncomplete = true
+	seekErr := errors.New("injected Binary Seek positioning failure")
+	provider := &failOnceAtSeekVBAStream{VBAFileStream: base, offset: 8, err: seekErr}
+	file.stream = provider
+
+	position := int64(9)
+	if _, err := ctx.SeekFileNumber(152, &position); !errors.Is(err, seekErr) {
+		t.Fatalf("Binary Seek positioning error = %v; want injected error", err)
+	}
+	if got, want := string(fs.files[path].data), "....\x00\x00\x00\x00\x00"; got != want {
+		t.Fatalf("file after positioning failure = %q; want retained extension %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+		t.Fatalf("cursor after positioning failure = %d, %v; want unchanged 1", cursor, err)
+	}
+	if loc, err := ctx.Loc(152); err != nil || loc != 3 {
+		t.Fatalf("Loc after positioning failure = %d, %v; want prior value 3", loc, err)
+	}
+	if eof, err := ctx.EOF(152); err != nil || !eof {
+		t.Fatalf("EOF after positioning failure = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+
+	gotPosition, err := ctx.SeekFileNumber(152, &position)
+	if err != nil || gotPosition != 9 {
+		t.Fatalf("retry Binary Seek = %d, %v; want position 9", gotPosition, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful retry = %d, %v; want offset 8", cursor, err)
+	}
+	if loc, err := ctx.Loc(152); err != nil || loc != 3 {
+		t.Fatalf("Loc after successful retry = %d, %v; want prior value 3", loc, err)
+	}
+	if eof, err := ctx.EOF(152); err != nil || !eof {
+		t.Fatalf("EOF after successful retry = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if err := ctx.CloseFileNumber(152); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestRandomPutExtentFailureRetainsWrittenPrefixAndCanRetry covers a short
 // Random record whose payload is accepted before the provider fails to extend
 // the record extent to its configured length.
