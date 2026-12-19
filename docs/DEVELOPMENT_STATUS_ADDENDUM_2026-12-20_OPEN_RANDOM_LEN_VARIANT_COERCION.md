@@ -20,3 +20,5 @@
 - [x] Corrected the Go-quoted scientific-notation String fixture before CI validation; correction commit: `a097c8796a6d967e3e119f277966f3150cdbc85a`.
 
 - [x] Follow-up audit found Boolean, Null, and Error Variant cases were already covered in the existing file-I/O suite; narrowed the new matrix to the previously unrepresented Date/scientific-notation cases. Commit: `4a08ce97b5b97e0ff6f5d764d8b2707422a2df17`.
+
+- [x] Corrected the Date serial test fixture from 2 January 1900 to 1 January 1900 for serial 2. Commit: `da71f69b4d7bfa755f4c177518ef852199d7cd1c`.
