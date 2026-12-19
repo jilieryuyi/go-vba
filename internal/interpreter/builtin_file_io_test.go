@@ -8898,3 +8898,37 @@ func TestCloseSingleUnopenedFileNumberIsNoOp(t *testing.T) {
 		t.Fatalf("Err.Number = %d, %v; Close of an unopened file number is a no-op, want no error", got, err)
 	}
 }
+
+
+func TestOpenOutputAndAppendRejectAlreadyAssociatedPath(t *testing.T) {
+	for _, mode := range []string{"Output", "Append"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			before := append([]byte(nil), fs.files["input.txt"].data...)
+			source := "Open \"input.txt\" For Binary As #1\nOn Error Resume Next\nOpen \"input.txt\" For " + mode + " As #2"
+			if err := executeFileSourceResultForTest(ctx, source); err != nil {
+				t.Fatalf("execute duplicate-path Open: %v", err)
+			}
+			value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+			if err != nil {
+				t.Fatalf("read Err.Number: %v", err)
+			}
+			got, err := value.Int64()
+			if err != nil || got != 55 {
+				t.Fatalf("Err.Number = %d, %v; want 55 for %s on an associated path", got, err, mode)
+			}
+			if ctx.openFiles[1] == nil || ctx.openFiles[1].path != "input.txt" {
+				t.Fatalf("original file association was lost: %#v", ctx.openFiles[1])
+			}
+			if ctx.openFiles[2] != nil {
+				t.Fatalf("second file number unexpectedly opened: %#v", ctx.openFiles[2])
+			}
+			if got := fs.files["input.txt"].data; !bytes.Equal(got, before) {
+				t.Fatalf("rejected %s changed existing file contents: got %q, want %q", mode, got, before)
+			}
+			if err := ctx.CloseFileNumber(1); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
