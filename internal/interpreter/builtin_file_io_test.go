@@ -2613,7 +2613,7 @@ func TestFileIOQueryBuiltinsMapHandleFailuresToErrNumber(t *testing.T) {
 				t.Fatalf("execute %q: %v", test.source, err)
 			}
 
-			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 			if err != nil {
 				t.Fatalf("read Err.Number: %v", err)
 			}
@@ -2649,7 +2649,7 @@ func TestFileIOStatementsMapHandleFailuresToErrNumber(t *testing.T) {
 				t.Fatalf("execute %q: %v", test.source, err)
 			}
 
-			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 			if err != nil {
 				t.Fatalf("read Err.Number: %v", err)
 			}
@@ -2675,7 +2675,7 @@ Get #1,, value`
 		if err := executeFileSourceResultForTest(ctx, source); err != nil {
 			t.Fatalf("execute Get: %v", err)
 		}
-		value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+		value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -2696,7 +2696,7 @@ Put #1,, value`
 		if err := executeFileSourceResultForTest(ctx, source); err != nil {
 			t.Fatalf("execute Put: %v", err)
 		}
-		value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+		value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -2738,7 +2738,7 @@ func TestGetPutShortWriteErrorsReachVBAErrNumber(t *testing.T) {
 			if err := executeFileSourceResultForTest(ctx, "On Error Resume Next\n"+test.put); err != nil {
 				t.Fatalf("execute Put: %v", err)
 			}
-			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 			if err != nil {
 				t.Fatalf("read Err.Number: %v", err)
 			}
@@ -2773,7 +2773,7 @@ func TestSequentialPrintWriteShortWritesReachVBAErrNumber(t *testing.T) {
 			if err := executeFileSourceResultForTest(ctx, source); err != nil {
 				t.Fatalf("execute %s: %v", test.name, err)
 			}
-			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 			if err != nil {
 				t.Fatalf("read Err.Number: %v", err)
 			}
@@ -2796,7 +2796,7 @@ Put #1, 1, value`
 	if err := executeFileSourceResultForTest(ctx, source); err != nil {
 		t.Fatalf("execute oversized Random Put: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 	if err != nil {
 		t.Fatalf("read Err.Number: %v", err)
 	}
@@ -2817,7 +2817,7 @@ Put #1, 1, value`
 	if err := executeFileSourceResultForTest(ctx, source); err != nil {
 		t.Fatalf("execute oversized Random Variant Put: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 	if err != nil {
 		t.Fatalf("read Err.Number: %v", err)
 	}
@@ -2842,7 +2842,7 @@ Put #1, 1, matrix`
 	if err := executeFileSourceResultForTest(ctx, source); err != nil {
 		t.Fatalf("execute oversized Random dynamic-array Put: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 	if err != nil {
 		t.Fatalf("read Err.Number: %v", err)
 	}
@@ -8741,7 +8741,7 @@ Put #1,, 1 / 0`
 	if err := executeFileSourceResultForTest(ctx, source); err != nil {
 		t.Fatalf("execute Put against unopened file: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 	if err != nil {
 		t.Fatalf("read Err.Number: %v", err)
 	}
@@ -8760,7 +8760,7 @@ Get #1,, values`
 	if err := executeFileSourceResultForTest(ctx, source); err != nil {
 		t.Fatalf("execute Get against unopened file: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
 	if err != nil {
 		t.Fatalf("read Err.Number: %v", err)
 	}
