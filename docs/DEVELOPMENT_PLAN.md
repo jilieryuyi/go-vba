@@ -10103,3 +10103,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused tests and full suite on a runner with actionable logs.
 - Normative references: MS-VBAL §5.4.5.3 (Seek statement) and §6.1.2.5.1.8–§6.1.2.5.1.10 (Loc, LOF, Seek function); Microsoft's public VBA reference also distinguishes the next-operation position returned by Seek from Loc's last-read/written position. Current accessible MS-VBAL PDF is Release 2014-04-30; no unsupported claim is made here that this is a newly published 2026 revision.
 - Test commit: `3dea8beb8686fae8399f295f2fd8e0385d69e55b`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Random Open default record length
+
+- [x] Add `TestRandomOpenDefaultsRecordLengthTo128` to the existing `internal/interpreter/binary_file_io_test.go` module test file.
+- [x] Verify Random Open without an explicit Len clause selects the protocol default record length of 128 bytes.
+- [x] Verify the initial Random file-pointer position reports record 1.
+- [x] Verify seeking to record 2 uses a 128-byte boundary and extends a writable file to the complete 256-byte target record.
+- [x] Confirmed against MS-VBAL §5.4.5.1 Open Statement: absent Random Len defaults to 128; Random file-pointer-position initially points at the first record.
+- [ ] Execute focused tests and full suite with actionable runner logs.
+- Test commit: `708c23bf79156a84d786055eb2b7fc64a157916b`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
