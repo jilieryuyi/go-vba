@@ -7023,4 +7023,7 @@ Put #224, 3, value`)
 	if position != 5 {
 		t.Fatalf("Binary cursor after positioned String Put = %d, want 5", position)
 	}
+	if err := ctx.CloseFileNumber(224); err != nil {
+		t.Fatal(err)
+	}
 }
