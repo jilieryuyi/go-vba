@@ -1,3 +1,15 @@
+## 2026-12-19 — CI #25507 diagnosis and immediate source repairs
+
+- [x] Inspect the failed Linux and Windows jobs for the main-branch file-I/O/lock test head (`6a1b6cacb720504faba8184558ba06cdc3f0a891`).
+- [x] Restore the missing `math` import in `internal/interpreter/vba_udt_layout.go` (commit `18a2934539f26cd23b7c16c1b5fb655fe1c96b77`).
+- [x] Remove leading UTF-8 BOMs from `internal/runtime/variant.go` and `internal/typelib/provider.go` (commits `642254211f5257c084dd334545b13f5af4da66ee`, `cbd1202eb6c8966c40713277692754c5e297859c`).
+- [ ] Repair remaining interpreter compile errors in `context.go` around stateful GoTo/Resume targets and the missing For-loop-not-initialized error value.
+- [ ] Resolve parser/semantic regressions reported by #25507: numeric statement-label diagnostic code, `#` file-number lexing for Width/Reset/Write, and Property accessor name conflicts.
+- [ ] Resolve Windows native Automation test failures and Windows `go vet` unsafe.Pointer diagnostics; distinguish intentional COM pointer tests from real misuse rather than suppressing checks wholesale.
+- [ ] Re-run focused tests, full Linux tests/race/vet, Windows native Automation, and Windows cross-compilation; no passing result is claimed for the repair commits until a fresh Actions run completes.
+- CI evidence: run #25507 executed real jobs. Linux reported missing imports/identifiers, misplaced BOMs, and parser/semantic test failures. Windows reported native Automation failures and vet unsafe.Pointer diagnostics. Formatting passed in both jobs; validation gates failed.
+- Protocol progress: LP-05 Close/Lock test coverage is present but execution remains unverified. Keep all file-I/O regressions in the consolidated interpreter file(s); do not create one-test files.
+
 ## 2026-12-19 — Close retry preserves multiple logical and provider locks
 
 - [x] Add a table-driven Close failure/retry regression for Binary, Input, Output, and Append modes.
