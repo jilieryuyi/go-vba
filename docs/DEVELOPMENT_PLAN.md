@@ -10549,3 +10549,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: source-level recovery coverage committed; runtime verification pending. LP-05/LP-06 remain **In progress**.
 - Test commit: `3b684bc506d8f526cb51e959942730b079ed3fdb`.
 - Status addendum commit: `a6e69a5aaad400d0960bb65a0d63d5a9395d4459`.
+
+## 2026-12-19 — Random Get provider I/O failure remains distinct from physical EOF
+
+- [x] Add a direct Random Get regression for a provider that returns a partial record together with a non-EOF I/O error.
+- [x] Verify the provider error is not classified as `io.EOF`/`io.ErrUnexpectedEOF` and does not overwrite the previous EOF state.
+- [x] Verify Loc remains the last completed record after the failed read.
+- [x] Restore the provider and retry the same explicit record; verify the complete payload, Loc, EOF, and byte cursor.
+- [x] Cover both prior EOF states (false and true) to prove a non-EOF provider error preserves the previous last-Get state.
+- [x] Keep coverage in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Random Get tests and `go test ./...` with actionable Linux/Windows runner output.
+- [ ] Extend the provider-failure matrix to seek failures before read, zero-progress reads, and provider errors after a full byte count; keep host-provider behavior separate from MS-VBAL EOF semantics.
+- Test commit: `5bf4230fcb50aa08a96ae5df5376b1ed40d0efc2`. Execution is pending; no test pass is claimed.
+- Protocol scope: distinguishes non-EOF provider failure from physically incomplete Random Get; does not claim complete Random Get or file-I/O conformance.
+
