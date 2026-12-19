@@ -6436,6 +6436,11 @@ func TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource(t *testing.T) {
 	}
 	gotNested, err := got.Field("Nested")
 	if err != nil { t.Fatal(err) }
+	gotNestedIdentity, err := gotNested.UserDefinedTypeIdentity()
+	if err != nil { t.Fatal(err) }
+	if gotNestedIdentity != childLayout.TypeIdentity {
+		t.Fatalf("Nested UDT declaration identity = %q, want %q", gotNestedIdentity, childLayout.TypeIdentity)
+	}
 	code, err := gotNested.Field("Code")
 	if err != nil { t.Fatal(err) }
 	if equal, err := code.Equal(runtime.Long(0x10203040)); err != nil || !equal { t.Fatalf("Nested.Code = %v, equal=%v, err=%v", code, equal, err) }
