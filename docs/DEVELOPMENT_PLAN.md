@@ -9540,3 +9540,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Add representative TEXT/OBIN/XLS8 signatures and malformed arity/length cases to the existing `internal/interpreter/builtin_functions_test.go`; no new test file.
 - [ ] Confirm the exact byte/code-page mapping and error behavior against a Macintosh VBA reference runtime; current implementation covers four-byte constants and does not claim non-ASCII MacRoman conversion.
 - [ ] Execute focused built-in tests and `go test ./...` on a functioning runner. Latest observed Actions run #25086 failed at workflow level; this is non-blocking and is not a test result.
+
+
+## 2026-12-19 — MacID byte-domain and signed Long boundaries
+
+- [x] Extend the existing MacID test module with four-byte values containing NUL, DEL, and high-bit bytes; verify byte-preserving big-endian packing.
+- [x] Verify signatures with the high bit set are returned as signed VBA Long values (two's-complement interpretation), not widened unsigned integers.
+- [x] Keep all cases in `internal/interpreter/builtin_functions_test.go`; no new test file.
+- [ ] Execute focused MacID and built-in tests on a functioning Go runner. CI remains non-blocking; no pass is claimed before execution.
+- Remaining MacID protocol work: verify Macintosh-specific character/code-page mapping against a reference runtime rather than assuming UTF-8 or Windows ANSI.
+- Test commits: `1b409fdc`, `6148f7d0`.
