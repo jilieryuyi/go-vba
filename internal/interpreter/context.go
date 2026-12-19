@@ -5875,6 +5875,9 @@ func (c *EvaluationContext) executeWidthFile(statement *ast.WidthFileStatement) 
 	if err != nil {
 		return err
 	}
+	if c.openFile(number, "Width") == nil {
+		return fmt.Errorf("%w: Width file number %d is not open", ErrBadFileNumber, number)
+	}
 	value, err := c.Evaluate(statement.LineWidth)
 	if err != nil {
 		return err
