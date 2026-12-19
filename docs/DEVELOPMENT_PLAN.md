@@ -1,3 +1,13 @@
+## 2026-12-19 — Rejected Random Get preserves prior physical-EOF state
+
+- [x] Add direct file-I/O regression for a physically incomplete Random Get followed by invalid record-number Get requests (record zero and beyond the VBA Long range).
+- [x] Verify rejected requests do not seek/read, do not publish a completed Loc record, and do not erase the prior incomplete-Get state observed by EOF.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute the focused regression and full Go suite on a runner that exposes actionable logs.
+- [ ] Continue the Random/Binary file-pointer audit for seek failures, physical truncation, complete-but-malformed payloads, and subsequent successful Gets.
+- Test commit: `411b2049c6fb605783c78d39ffd5cbd4eda612e7`. Runtime execution is pending; no test pass is claimed.
+- Protocol scope: isolates the state transition for rejected Random Get arguments from physical EOF detection; does not claim full EOF/Loc/Seek conformance.
+
 ## 2026-12-19 — Empty and malformed Variant String boundaries
 
 - [x] Add adjacent empty/non-empty String and Long Variant cases for Binary and Random wire formats.
