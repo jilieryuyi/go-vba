@@ -1,3 +1,13 @@
+## 2026-12-20 — Seek non-numeric String coercion failure boundaries
+
+- [x] Extend the existing Binary/Random Seek Variant-to-Long coercion matrix with a non-numeric String operand (\`"not-a-number"\`).
+- [x] Assert the operand maps to VBA error 13 (Type mismatch) in both Binary and Random modes.
+- [x] Reuse the existing state-preservation assertions for stream cursor, LOF, Loc, and prior incomplete-Get EOF state.
+- [x] Keep all Seek coercion cases in \`internal/interpreter/get_put_file_test.go\`; no new test file.
+- [ ] Execute focused file-I/O tests, full \`go test ./...\`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; invalid String failure-path coverage only, not complete Seek or language-protocol coverage.
+- Test commit: \`e826ff386b306dbca960d6703b934f093c4347fc\`.
+
 ## 2026-12-20 — Random Seek numeric-String coercion success path
 
 - [x] Extend the existing numeric-String Seek regression to source-level Random mode, reusing `internal/interpreter/get_put_file_test.go`.
