@@ -4265,3 +4265,57 @@ func TestAnalyzeProjectSemanticsPrefersShadowingReceiverForQualifiedGetTarget(t 
 		t.Fatalf("diagnostic span = %#v, want Get target span %#v", forbidden[0].Span, testSpan())
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsRejectsPropertyAccessorsAsGetFileTargets(t *testing.T) {
+	model, err := project.New("GetPropertyAccessorTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	classModule := &ast.Module{
+		Name: "Record", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "Long"}},
+			&ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{{Name: "rhs", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.ProcedureDeclaration{Name: "ObjectValue", Kind: ast.PropertySetProcedure, Parameters: []*ast.Parameter{{Name: "rhs", Type: &ast.TypeReference{Name: "Object"}}}},
+		},
+	}
+	mainModule := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "record", Type: &ast.TypeReference{Name: "Record"},
+			}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"},
+					Name: "Value",
+				}},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"},
+					Name: "ObjectValue",
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{classModule, mainModule} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonVariable := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable {
+			nonVariable++
+		}
+	}
+	if nonVariable != 2 {
+		t.Fatalf("non-variable Get target diagnostics = %d, want 2 for Property Get and Property Set; diagnostics=%+v", nonVariable, analysis.Diagnostics)
+	}
+}
