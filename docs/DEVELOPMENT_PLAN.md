@@ -11552,3 +11552,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.12 dynamic UDT array record decode and nested UDT declaration identity preservation. Other malformed descriptor and recursive compatibility cases remain separately tracked.
 - Test commit: `00cbe28f289c9f9000e40941612ed28df2dc9f9e`.
 
+## 2026-12-20 — Nested UDT identity mismatch rejects dynamic-array Put atomically
+
+- [x] Added `TestPutRejectsDynamicUDTArrayWithNestedDeclarationIdentityMismatchAtomically` to the existing Get/Put test file.
+- [x] The test supplies a valid outer dynamic UDT array declaration but a foreign declaration identity in a nested UDT field.
+- [x] Verifies Put rejects the value before modifying existing file bytes, moving the file cursor, or closing the file.
+- [x] Keeps all related file-I/O coverage consolidated in `internal/interpreter/get_put_file_test.go`.
+- [ ] CI execution pending; do not treat this regression as verified until Actions runs.
+- Protocol mapping: MS-VBAL §5.4.5.11 Put statement; recursive UDT member compatibility and failure side effects. Broader clause coverage remains in progress.
+- Test commit: `32612d21e4eeb190a23aae1d9718f9bdaaf49b4c`.
+
