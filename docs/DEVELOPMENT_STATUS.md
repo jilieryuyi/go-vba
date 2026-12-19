@@ -1,3 +1,13 @@
+## 2026-12-20 — Follow-up CI observation (runs #26011 and #26015)
+
+- [x] Trace the latest source test increment `3a50ea0c62779f1f298c9055f0e516b810190641` (mixed nested UDT array identity) to push run #26011, ID `50522742206`.
+- [x] Inspect run #26011 jobs: Linux `Test (Go 1.23)` and Windows native Automation are both `queued`; both have `steps=null` and no logs.
+- [x] Inspect the subsequent documentation push run #26015, ID `50522917943`: both jobs are also queued with no steps.
+- [ ] Do not stack speculative runtime edits on top of unexecuted interpreter/file-I/O tests. First obtain runner execution and use its diagnostics to select the next code repair or protocol gap.
+- [ ] When Actions runs, inspect formatting, full tests/coverage, race, vet, Windows cross-compilation and native Automation outcomes; fix concrete failures and record run IDs/results.
+- [ ] Continue clause-by-clause MS-VBAL inventory and implementation after the validation gate; overall protocol coverage remains unmeasured and the 100% target is open.
+- Status: CI infrastructure queue remains the immediate blocker. No local test run or successful CI result is claimed in this update.
+
 ## 2026-12-20 — CI queue audit and validation gate
 
 - [x] Reconcile the current main-branch file-I/O work against the existing plan; retain the consolidated module test files `internal/interpreter/builtin_file_io_test.go` and `internal/interpreter/get_put_file_test.go`.
