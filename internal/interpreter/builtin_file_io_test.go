@@ -7410,3 +7410,50 @@ func TestOpenRandomLenAcceptsBothVBAIntegerBoundaries(t *testing.T) {
 		t.Fatal("invalid Random Len should be rejected before opening the stream")
 	}
 }
+
+
+// TestLockUnlockOptionalRangeBounds follows MS-VBAL §5.4.5.4/§5.4.5.5:
+// an omitted start defaults to 1, while an omitted end defaults to start.
+func TestLockUnlockOptionalRangeBounds(t *testing.T) {
+	tests := []struct {
+		name string
+		open string
+	}{
+		{name: "Binary", open: `Open "optional-lock-binary.dat" For Binary As #187`},
+		{name: "Random", open: `Open "optional-lock-random.dat" For Random As #187 Len = 8`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			executeFileSource(t, ctx, test.open+"\nLock #187, To 5")
+			stream := fs.files[map[bool]string{true: "optional-lock-binary.dat", false: "optional-lock-random.dat"}[test.name == "Binary"]]
+			firstRange := vbaFileRange{start: 1, end: 5}
+			if len(stream.locks) != 1 {
+				t.Fatalf("end-only Lock provider state = %#v, want one range", stream.locks)
+			}
+			if _, ok := stream.locks[firstRange]; !ok {
+				t.Fatalf("end-only Lock range = %#v, want %#v", stream.locks, firstRange)
+			}
+			executeFileSource(t, ctx, "Unlock #187, To 5")
+			if len(stream.locks) != 0 {
+				t.Fatalf("end-only Unlock retained provider locks: %#v", stream.locks)
+			}
+
+			executeFileSource(t, ctx, "Lock #187, 8")
+			singlePosition := vbaFileRange{start: 8, end: 8}
+			if len(stream.locks) != 1 {
+				t.Fatalf("single-position Lock provider state = %#v, want one range", stream.locks)
+			}
+			if _, ok := stream.locks[singlePosition]; !ok {
+				t.Fatalf("single-position Lock range = %#v, want %#v", stream.locks, singlePosition)
+			}
+			executeFileSource(t, ctx, "Unlock #187, 8")
+			if len(stream.locks) != 0 {
+				t.Fatalf("single-position Unlock retained provider locks: %#v", stream.locks)
+			}
+			if err := ctx.CloseFileNumber(187); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
