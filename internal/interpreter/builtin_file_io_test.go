@@ -1083,9 +1083,12 @@ func TestLockRangeOmittedStartDefaultsToOne(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	executeFileSource(t, ctx, `Open "default-start.dat" For Binary As #55
 Lock #55, To 6
-Unlock #55, 1 To 6`)
+Unlock #55, To 6`)
 	if len(fs.files["default-start.dat"].locks) != 0 {
-		t.Fatalf("default-start range was not unlocked: %#v", fs.files["default-start.dat"].locks)
+		t.Fatalf("matching omitted-start range was not unlocked: %#v", fs.files["default-start.dat"].locks)
+	}
+	if len(ctx.openFiles[55].locked) != 0 {
+		t.Fatalf("interpreter retained omitted-start lock bookkeeping: %#v", ctx.openFiles[55].locked)
 	}
 	if err := ctx.CloseFileNumber(55); err != nil {
 		t.Fatal(err)
