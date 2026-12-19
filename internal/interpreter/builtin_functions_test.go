@@ -1735,4 +1735,16 @@ func TestVBAMacIDPreservesAllFourByteValues(t *testing.T) {
 	if got != want {
 		t.Fatalf("MacID packed value = %#x, want %#x", got, want)
 	}
+
+	negative, err := builtinMacID([]runtime.Variant{runtime.String(string([]byte{0xff, 'A', 'B', 'C'}))})
+	if err != nil {
+		t.Fatalf("MacID high-bit signature: %v", err)
+	}
+	negativeValue, err := negative.Int64()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if negativeValue != int64(int32(0xff414243)) {
+		t.Fatalf("MacID high-bit signature = %d, want signed Long %d", negativeValue, int64(int32(0xff414243)))
+	}
 }
