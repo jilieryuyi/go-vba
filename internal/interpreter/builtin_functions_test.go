@@ -1714,3 +1714,25 @@ func TestVBAMacIDBuiltin(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAMacIDPreservesAllFourByteValues(t *testing.T) {
+	// MacID packs the four input bytes directly; it must not impose a
+	// printable-ASCII restriction or reinterpret the high bit as a rune.
+	input := runtime.String(string([]byte{0x00, 0x7f, 0x80, 0xff}))
+	value, err := builtinMacID([]runtime.Variant{input})
+	if err != nil {
+		t.Fatalf("MacID four-byte value: %v", err)
+	}
+	if value.Kind() != runtime.LongKind {
+		t.Fatalf("MacID kind = %s, want Long", value.Kind())
+	}
+	got, err := value.Int64()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want int64 = 0x007f80ff
+	if got != want {
+		t.Fatalf("MacID packed value = %#x, want %#x", got, want)
+	}
+}
