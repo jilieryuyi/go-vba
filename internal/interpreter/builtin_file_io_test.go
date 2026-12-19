@@ -8345,3 +8345,32 @@ func TestFileLenDoesNotReplaceFailedPreOpenSnapshotWithLiveSize(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestFileLenRetainsPreOpenSizeAfterAppendWrites(t *testing.T) {
+	ctx, base := newFileIOContext()
+	const path = "filelen-preopen-append-snapshot.dat"
+	const original = "before"
+	base.files[path] = &memoryVBAStream{data: []byte(original)}
+	base.entries[path] = VBAFileInfo{Size: int64(len(original))}
+
+	if err := ctx.OpenFileNumber(182, path, VBAFileAppend, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.WriteFileNumber(182, []byte("-after")); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, fmt.Sprintf("FileLen(%q)", path)))
+	if err != nil {
+		t.Fatalf("FileLen after append: %v", err)
+	}
+	if got, err := value.Int64(); err != nil || got != int64(len(original)) {
+		t.Fatalf("FileLen = %d, %v; want pre-Open size %d", got, err, len(original))
+	}
+	if got, err := ctx.LOF(182); err != nil || got != int32(len("before-after")) {
+		t.Fatalf("LOF = %d, %v; want live size %d", got, err, len("before-after"))
+	}
+	if err := ctx.CloseFileNumber(182); err != nil {
+		t.Fatal(err)
+	}
+}
