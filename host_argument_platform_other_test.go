@@ -10,7 +10,6 @@ import (
 )
 
 // Source: host_argument_transaction_mutation_batch_recovery_gate_open_other_race_test.go
-package govba
 
 func TestRecoveryGatePortableConcurrentFirstOpenSharesCreatedFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "recovery.gate")
@@ -124,7 +123,6 @@ func TestRecoveryGatePortableOpensExistingRegularFile(t *testing.T) {
 }
 
 // Source: host_argument_transaction_mutation_batch_recovery_gate_open_other_test.go
-package govba
 
 func TestRecoveryGateOpenPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
