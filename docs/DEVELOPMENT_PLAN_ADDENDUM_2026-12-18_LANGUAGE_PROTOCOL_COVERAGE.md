@@ -2696,3 +2696,10 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Extend Binary coverage to Variant members, fixed/dynamic arrays, nested UDTs, malformed descriptors, and nonzero current positions.
 - [ ] Run and inspect Go and Windows CI results; do not block subsequent protocol work on CI failures.
 - Status: Binary UDT Get now has an initial transactional implementation and focused regression tests. It is not yet fully protocol-audited; LP-05/LP-06 remain **In progress** and 100% coverage is not claimed.
+
+
+### Binary UDT Get follow-up — position evaluation
+
+- [x] Retain the staged zero-based Binary offset and use it for the eventual cursor commit.
+- [x] Evaluate an explicit Get position expression exactly once; avoid repeating potentially side-effecting VBA expressions during commit.
+- [ ] Extend transactional coverage to complex field shapes and run focused tests when an actionable runner is available.
