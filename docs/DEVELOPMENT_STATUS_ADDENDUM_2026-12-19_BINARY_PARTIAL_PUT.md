@@ -146,3 +146,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Width implementation commit: a989c133ca13a01357ec3911842bfd6c8e15c077.
 - Width regression-test commit: 6393e26539f196f96760fd86c51092fcde622cf2.
 - Classification: language-level Width error precedence; protocol coverage pending executable verification.
+
+
+## Open duplicate file-number error precedence
+
+- [x] After evaluating/coercing the pathname and file number, executeOpenFile now checks whether the number is already associated before evaluating Len.
+- [x] Added TestOpenRejectsDuplicateFileNumberBeforeEvaluatingLen. The second Open uses the already-open number with Len = 1 / 0; Err.Number must be 55, the original association must remain intact, and the second path must not be created.
+- [x] Kept the regression in internal/interpreter/builtin_file_io_test.go with the other file-I/O protocol tests.
+- [ ] Run focused and full Go tests; CI results must be checked before marking executable verification complete.
+- Protocol basis: MS-VBAL §5.4.5.1 Runtime Semantics (duplicate in-use file number raises Error 55; Len clause is separately validated and ignored in Binary mode).
+- Implementation commit: 3e88fcb1d3c47c805cb2aa07150d0e046c95e31b.
+- Regression-test commit: 29477e74a3da6eeb5ce2d64ac3ed1a0bd177893b.
+- Classification: language-level Open runtime error precedence; protocol coverage pending executable verification.
