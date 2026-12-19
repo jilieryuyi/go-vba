@@ -1,3 +1,14 @@
+## 2026-12-20 — Open duplicate-conflict error precedence
+
+- [x] Add a collision case where the requested file number is already occupied and the requested path is associated with a different open file number.
+- [x] Verify duplicate file-number validation wins before duplicate Output/Append path validation.
+- [x] Verify both pre-existing associations and target file contents remain unchanged after rejection.
+- [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.4.5.1 Open validation ordering and file-number/path association errors; this test pins implementation error precedence where both constraints are violated.
+- Test commit: `79d40cf449439ad86bfbb99501dc8f04d9dec225`.
+- CI: prior runs #25949–#25950 were queued; this test commit's workflow status is pending observation.
+
 ## 2026-12-20 — Open path-conflict existing-mode matrix
 
 - [x] Expand the existing Output/Append duplicate-path test across pre-existing Input, Binary, and Random associations.
