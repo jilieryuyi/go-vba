@@ -74,7 +74,11 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 // unresolved for later Option Explicit and assignment-semantics checks.
 func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBinding {
 	var bindings []IdentifierBinding
+	var withReceivers []ast.Expression
 	addExpression := func(expression ast.Expression) {
+		if len(withReceivers) > 0 {
+			expression = bindWithRelativeGetTarget(expression, withReceivers[len(withReceivers)-1])
+		}
 		bindings = append(bindings, ResolveExpression(expression, scope)...)
 	}
 	addName := func(name string, node ast.Node) {
@@ -154,10 +158,16 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 				}
 			}
 		case *ast.WithStatement:
-			addExpression(node.Receiver)
+			receiver := node.Receiver
+			if len(withReceivers) > 0 {
+				receiver = bindWithRelativeGetTarget(receiver, withReceivers[len(withReceivers)-1])
+			}
+			addExpression(receiver)
+			withReceivers = append(withReceivers, receiver)
 			for _, child := range node.Body {
 				visit(child)
 			}
+			withReceivers = withReceivers[:len(withReceivers)-1]
 		case *ast.RaiseEventStatement:
 			for _, argument := range node.Arguments {
 				if argument != nil {
