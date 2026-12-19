@@ -7672,3 +7672,29 @@ func TestRandomGetRecordNumberBoundsAndBeyondEOFState(t *testing.T) {
 	if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 8 { t.Fatalf("cursor after record beyond physical EOF = %d, %v; want 8", cursor, err) }
 	if err := ctx.CloseFileNumber(131); err != nil { t.Fatal(err) }
 }
+
+
+func TestBinaryGetExplicitPositionAtAndBeyondEOF(t *testing.T) {
+	tests := []struct { name string; position int64; wantCursor int64 }{
+		{name: "exact EOF", position: 5, wantCursor: 4},
+		{name: "beyond EOF", position: 7, wantCursor: 6},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "binary-get-position-" + strings.ReplaceAll(tt.name, " ", "-") + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCD")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(132, path, VBAFileBinary, VBAFileRead); err != nil { t.Fatal(err) }
+			file := ctx.openFiles[132]
+			file.lastLoc = 2
+			position := tt.position
+			data, err := ctx.GetFileBytes(132, &position, 1)
+			if !errors.Is(err, io.EOF) || len(data) != 0 { t.Fatalf("Get at position %d = %v, %v; want empty payload and io.EOF", position, data, err) }
+			if eof, err := ctx.EOF(132); err != nil || !eof { t.Fatalf("EOF at position %d = %v, %v; want true", position, eof, err) }
+			if loc, err := ctx.Loc(132); err != nil || loc != 2 { t.Fatalf("Loc at position %d = %d, %v; want retained 2", position, loc, err) }
+			if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != tt.wantCursor { t.Fatalf("cursor at position %d = %d, %v; want %d", position, cursor, err, tt.wantCursor) }
+			if err := ctx.CloseFileNumber(132); err != nil { t.Fatal(err) }
+		})
+	}
+}

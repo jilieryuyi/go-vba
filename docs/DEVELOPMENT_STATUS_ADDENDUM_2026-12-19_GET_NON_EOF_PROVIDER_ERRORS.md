@@ -22,6 +22,7 @@
 - [x] Cover zero-byte Binary Get in implicit and explicit-position forms: EOF is cleared without consuming bytes, and the prior Loc is retained.
 - [x] Cover Random Get after an incomplete explicit record: Loc remains at the last complete record, and a subsequent omitted-record Get retries that record, clears EOF, and advances only after success.
 - [x] Cover invalid Random record numbers (zero, negative, and beyond VBA Long range) without changing EOF, Loc, or stream cursor; a valid record starting at physical EOF sets EOF while retaining the last completed Loc.
+- [x] Cover Binary Get at exact physical EOF and beyond EOF using explicit 1-based positions; both return an empty payload with EOF=true, retain the last Loc, and expose the actual seek position.
 - [ ] Run the focused test and `go test ./...` on a functioning runner; runtime execution is not yet verified.
 
 ## Contract distinction
