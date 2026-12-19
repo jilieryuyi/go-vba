@@ -98,7 +98,7 @@ func TestRandomRecordAPIRejectsBinaryMode(t *testing.T) {
 }
 
 func TestRandomLocTracksLastRecordReadOrWrittenNotSeekPosition(t *testing.T) {
-	ctx, fs := newFileIOContext()
+	ctx, _ := newFileIOContext()
 	fs.files["records.dat"] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6, 7, 8}}
 	if err := ctx.OpenFileNumber(5, "records.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
 		t.Fatal(err)
