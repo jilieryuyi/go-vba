@@ -7846,3 +7846,64 @@ func TestBinaryAndRandomGetCompleteReadWinsOverDeferredProviderError(t *testing.
 	}
 }
 
+// seekFailureVBAStream injects a provider Seek failure without moving the
+// underlying stream cursor.
+type seekFailureVBAStream struct {
+	VBAFileStream
+	err error
+}
+
+func (s seekFailureVBAStream) Seek(offset int64, whence int) (int64, error) {
+	return 0, s.err
+}
+
+// TestRandomGetSeekFailurePreservesLastGetState verifies that a failed seek
+// does not read bytes, change Loc, or overwrite the previous EOF state.
+func TestRandomGetSeekFailurePreservesLastGetState(t *testing.T) {
+	for _, priorEOF := range []bool{false, true} {
+		name := "prior EOF false"
+		if priorEOF { name = "prior EOF true" }
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-get-seek-failure-preserves-state.dat"
+			base := &memoryVBAStream{data: []byte{11, 0, 0, 0, 22, 0, 0, 0}}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(136, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+			if err := ctx.SetRandomRecordLength(136, 4); err != nil { t.Fatal(err) }
+
+			file := ctx.openFiles[136]
+			file.lastLoc = 1
+			file.lastGetIncomplete = priorEOF
+			seekErr := errors.New("injected provider seek failure")
+			file.stream = seekFailureVBAStream{VBAFileStream: base, err: seekErr}
+
+			if got, err := ctx.GetFileRecord(136, 2); !errors.Is(err, seekErr) || len(got) != 0 {
+				t.Fatalf("Random Get after seek failure = %v, %v; want empty payload and injected error", got, err)
+			}
+			if eof, err := ctx.EOF(136); err != nil || eof != priorEOF {
+				t.Fatalf("EOF after failed seek = %v, %v; want preserved %v", eof, err, priorEOF)
+			}
+			if loc, err := ctx.Loc(136); err != nil || loc != 1 {
+				t.Fatalf("Loc after failed seek = %d, %v; want prior completed record 1", loc, err)
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 0 {
+				t.Fatalf("underlying cursor after failed seek = %d, %v; want 0 (no read)", cursor, err)
+			}
+
+			// Recovery must permit the same requested record to be read.
+			file.stream = base
+			got, err := ctx.GetFileRecord(136, 2)
+			if err != nil || !bytes.Equal(got, []byte{22, 0, 0, 0}) {
+				t.Fatalf("Random Get after seek recovery = %v, %v; want record 2", got, err)
+			}
+			if eof, err := ctx.EOF(136); err != nil || eof {
+				t.Fatalf("EOF after recovered Get = %v, %v; want false", eof, err)
+			}
+			if loc, err := ctx.Loc(136); err != nil || loc != 2 {
+				t.Fatalf("Loc after recovered Get = %d, %v; want 2", loc, err)
+			}
+			if err := ctx.CloseFileNumber(136); err != nil { t.Fatal(err) }
+		})
+	}
+}
+
