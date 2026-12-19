@@ -3,7 +3,7 @@
 - [x] Implement qualified ModuleName.Variable resolution for statically classifiable standard-module lvalues in internal/semantic/file_statement_diagnostics.go.
 - [x] Add one forbidden Object and one allowed Long regression to the consolidated internal/semantic/project_test.go.
 - [x] Preserve local receiver shadowing by trying qualified module resolution only when the receiver identifier is not in the current scope.
-- [ ] Execute focused/full tests and inspect CI run #26109; both Linux and Windows jobs were queued with runner_id=0 and no steps at the last observation.
+- [ ] Execute focused/full tests. Source commit `e4465dcefa734129a8bc18424d6f57b2dfb2da94` is run #26110 (ID `50555870800`); test commit `dedc5310f0a552b35c19f3802dc1e1732955b61c` is run #26111 (ID `50555875852`). Both runs have Linux and Windows jobs queued with no runner assigned and no steps; no test result is available.
 - Protocol scope: MS-VBAL §5.4.5.12 qualified module-member target classification. This is a targeted gap closure, not clause closure; total protocol coverage remains unmeasured.
 - Implementation commit: source and test commits immediately precede this status update.
 
