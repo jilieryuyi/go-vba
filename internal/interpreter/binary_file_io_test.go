@@ -2049,3 +2049,63 @@ func TestFailedRandomSeekExtensionPreservesLastGetState(t *testing.T) {
 		t.Fatalf("failed Random Seek extension changed file bytes: %v, want %v", got, original)
 	}
 }
+
+
+// failOnceAbsoluteSeekVBAFileStream injects one absolute-position failure,
+// then permits seekVBAStreamStart to restore and verify the original cursor.
+type failOnceAbsoluteSeekVBAFileStream struct {
+	VBAFileStream
+	target int64
+	seekErr error
+	failed bool
+}
+
+func (s *failOnceAbsoluteSeekVBAFileStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && offset == s.target && !s.failed {
+		s.failed = true
+		return 0, s.seekErr
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+// TestRandomPutRecordAdvanceFailureKeepsCommittedRecordState verifies that a
+// fully written Random record remains committed when positioning at the next
+// implicit record boundary fails.
+func TestRandomPutRecordAdvanceFailureKeepsCommittedRecordState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-record-advance-provider-failure.dat"
+	original := []byte{1, 2, 3, 4, 5, 6}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	if err := ctx.OpenFileNumber(163, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(163, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileRecord(163, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+	file := ctx.openFiles[163]
+	providerErr := errors.New("provider refused next-record positioning")
+	stream := &failOnceAbsoluteSeekVBAFileStream{VBAFileStream: file.stream, target: 4, seekErr: providerErr}
+	file.stream = stream
+
+	if err := ctx.PutFileRecord(163, 1, []byte{0xaa, 0xbb, 0xcc, 0xdd}); !errors.Is(err, providerErr) {
+		t.Fatalf("Random Put advance error = %v, want provider error", err)
+	}
+	if !stream.failed {
+		t.Fatal("provider did not reject the post-write record advance")
+	}
+	if eof, err := ctx.EOF(163); err != nil || !eof {
+		t.Fatalf("EOF after failed post-write advance = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(163); err != nil || loc != 1 {
+		t.Fatalf("Loc after fully committed Put = %d, %v; want record 1", loc, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+		t.Fatalf("cursor after failed post-write advance = %d, %v; want committed record boundary 4", cursor, err)
+	}
+	if got, want := fs.files[path].data, []byte{0xaa, 0xbb, 0xcc, 0xdd, 5, 6}; !bytes.Equal(got, want) {
+		t.Fatalf("bytes after failed post-write advance = %v, want committed record %v", got, want)
+	}
+}
