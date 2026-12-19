@@ -23352,3 +23352,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `c2c842ea6e064e7f6089b9a565746067126740fe`.
 - Validation: test source committed, but focused/full Go test execution is unverified because available Actions jobs have failed without actionable steps/logs. No pass is claimed.
 - Next: continue LP-05 provider-failure audit for positioning, extension, and close/lock paths.
+
+
+## 2026-12-19 — Binary Seek extension provider-failure state preservation
+
+- Added `TestFailedSeekExtensionPreservesLastGetState` to the existing `internal/interpreter/binary_file_io_test.go`.
+- Injected a writable-stream resize failure after an incomplete Binary Get; asserted the failed Seek preserves the prior EOF=True and Loc=2 state, leaves the underlying cursor at byte 2, and does not change file bytes.
+- Added a small stream wrapper in the same module test file; no new test file created.
+- Implementation commit: `cc5308e149c682bcbf1a261e4bc0e5c88e57df95`.
+- Validation: not executed in this session. CI is currently failing at workflow level without usable step logs; this is not treated as a source-level test failure or a pass.
+- Next: extend LP-05 provider-failure coverage to Random Seek extension and post-write record advancement; then audit Lock/Unlock failure-state preservation. Continue MS-VBAL clause mapping and avoid claiming 100% until each clause has implementation/test/reference evidence.
