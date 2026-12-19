@@ -188,6 +188,7 @@ type vbaOpenFile struct {
 	recordLen           int64
 	fileLenAtOpen       int64
 	fileLenAtOpenValid  bool
+	fileLenAtOpenErr    error
 	lineWidth           int
 	lineColumn          int
 	inputPendingEmpty   bool
@@ -340,7 +341,7 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 	}
 	c.openFiles[number] = &vbaOpenFile{
 		path: path, mode: mode, access: access, lock: lock, recordLen: recordLen,
-		fileLenAtOpen: preOpenInfo.Size, fileLenAtOpenValid: fileLenAtOpenValid, stream: stream,
+		fileLenAtOpen: preOpenInfo.Size, fileLenAtOpenValid: fileLenAtOpenValid, fileLenAtOpenErr: preOpenStatErr, stream: stream,
 	}
 	return nil
 }
