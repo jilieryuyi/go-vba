@@ -2532,3 +2532,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the integration case in the existing `internal/interpreter/get_put_file_test.go` file alongside related Get/Put tests.
 - [ ] Execute the focused Get/Put test and `go test ./...` on a functioning Go runner; no test pass is claimed without execution output.
 - [ ] Continue auditing UDT-contained Variant arrays, malformed dynamic descriptors, and cursor behavior at record boundaries; this single round trip does not close LP-03/LP-06.
+
+
+## 2026-12-19 — UDT Variant-member protocol boundary
+
+- [x] Audit explicit UDT layout validation against the scalar file-value codec: Variant has no fixed scalar width and cannot be represented as an ordinary UDT member.
+- [x] Add a regression that rejects a scalar Variant UDT member.
+- [x] Add a regression that rejects a fixed UDT array whose element kind is Variant; do not silently treat a Variant array as a fixed-width UDT member.
+- [x] Keep both cases together in the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [ ] Execute the focused UDT layout tests and `go test ./...` on a functioning Go runner; no test pass is claimed without execution output.
+- [ ] Continue LP-06 with supported nested UDT/fixed-array combinations, field offsets, and malformed-record atomicity. Variant-array-in-UDT is tracked as a protocol rejection boundary, not an implementation feature.
