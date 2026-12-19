@@ -1,3 +1,12 @@
+## 2026-12-19 — Random String reserved-length marker clarification
+
+- [x] Align decoder diagnostics with MS-VBAL wording: `0xFFFF` is the special marker specified when a Random String value exceeds 64 KiB, not an implemented or specified generic extended-length header.
+- [x] Clarify boundary-test comments so they do not imply an undocumented follow-on length field.
+- [ ] Implement handling only after a VBA-compatible reference-runtime capture establishes the complete byte layout and length unit; the current decoder rejects the marker explicitly.
+- [ ] Validate whether the threshold is based on ANSI payload bytes or VBA String character count, especially for DBCS host encodings.
+- Normative source: MS-VBAL §5.4.5.11 says the first two bytes are the String length and are `FF FF` when the value is more than 64 KiB; it does not specify a subsequent extended-length field. https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+- Implementation commit: `a746fd8190bd3fb43683806cd8978d174c9a88c2`; test commit: `2b9a1817dbccf3d8e286067e0c438ccdd44e2e21`.
+
 ## 2026-12-19 — Random String DBCS malformed-input boundaries
 
 - [x] Add regression coverage for a truncated two-byte Random String descriptor, a descriptor whose DBCS payload is truncated, and an invalid DBCS byte sequence.
