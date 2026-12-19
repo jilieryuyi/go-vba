@@ -10297,3 +10297,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: audit confirms the implementation already uses `runtime.CLng`; this increment locks down rounding, overflow, positive lower bound, and no-state-publication behavior with regression tests.
 - Test commit: `dc106dc71d96a7b343c815e95b0d25c306f01143`.
 - Specification: MS-VBAL §5.4.5.4–§5.4.5.5 and §5.5.1.2.1 (numeric Let-coercion); Long is signed 32-bit.
+
+
+## 2026-12-19 — Failure-atomic VBA file stream Close contract
+
+- [x] Make the `VBAFileStream.Close` provider contract explicit: an error must leave the stream open and provider resources/locks intact; success releases them.
+- [x] Reuse existing fail-once Close and CloseAllFiles retry regressions in `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Add source-level `Close #` retry coverage with an injected fail-once provider.
+- [ ] Run focused Close/Lock/Unlock tests and `go test ./...` with actionable runner output.
+- [ ] Audit concrete providers for the failure-atomic Close guarantee.
+- Status: **In progress**; interface contract committed in `d96000d5006f6c95ea48941ebb1e4f8a2be8d910`; detailed progress: [Close failure-atomicity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_CLOSE_FAILURE_ATOMICITY.md). No test pass is claimed.
