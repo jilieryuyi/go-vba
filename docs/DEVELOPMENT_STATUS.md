@@ -23411,3 +23411,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push workflow run 50477059486 for test commit 8e56b969d858e08948c8fa6605a1165ad4aa77ea concluded failure in both Test (Go 1.23) and Windows native Automation (Go 1.23).
 - Both jobs returned steps=null; there is no actionable test output, so this run proves neither source-test failure nor success.
 - CI remains non-blocking for implementation. Focused tests and the full suite remain execution-unverified.
+
+
+## 2026-12-19 — CloseAllFiles aggregates every provider failure
+
+- Added TestCloseAllFilesJoinsEveryProviderCloseFailure to the existing internal/interpreter/builtin_file_io_test.go.
+- The test opens two handles whose providers both fail Close, then checks numeric close order, preservation of both registrations, and inclusion of both failures in the joined error.
+- Reuses the existing closeTrackingFileSystem; no new test file.
+- Test commit: 38ee28b9f0ff6af753b8fd6752c2ebfa4ce9945d; plan commit: b525d827bcd55772e546ebb6bf902eae2aa9e04f.
+- Validation: committed, but focused and full Go test execution remain unverified. No passing result is claimed.
