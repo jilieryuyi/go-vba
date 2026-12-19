@@ -10233,3 +10233,47 @@ func TestBinaryGetOutOfRangeArrayElementTargetPreservesStreamAndValue(t *testing
 		t.Fatalf("values(0) = %d, %v; want unchanged value 7", value, err)
 	}
 }
+
+
+// TestBinaryGetIntoNestedUDTFieldVariableExpression verifies that Get resolves
+// a nested UDT member as a writable variable-expression and updates only the
+// selected leaf field.
+func TestBinaryGetIntoNestedUDTFieldVariableExpression(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-nested-udt-field.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+	leaf := runtime.UserDefinedValue("GetLeaf", map[string]runtime.Variant{
+		"Value": runtime.Long(7),
+	})
+	record := runtime.UserDefinedValue("GetRecord", map[string]runtime.Variant{
+		"Payload": leaf,
+		"Other":   runtime.Long(99),
+	})
+	if err := ctx.Variables.Declare("record", record, false); err != nil {
+		t.Fatal(err)
+	}
+
+	executeFileSource(t, ctx, "Open \""+path+"\" For Binary Access Read Write As #150\nGet #150,, record.Payload.Value\nClose #150")
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := got.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := payload.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, valueErr := value.Int64(); valueErr != nil || number != 0x1234 {
+		t.Fatalf("record.Payload.Value = %d, %v; want %d", number, valueErr, 0x1234)
+	}
+	other, err := got.Field("Other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, valueErr := other.Int64(); valueErr != nil || number != 99 {
+		t.Fatalf("record.Other = %d, %v; want unchanged 99", number, valueErr)
+	}
+}
