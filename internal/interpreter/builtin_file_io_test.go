@@ -7201,3 +7201,54 @@ func TestCloseFailureAndRetryPreserveMultipleVBAAndProviderLocks(t *testing.T) {
 		})
 	}
 }
+
+
+type fixedSizeVBAFileStream struct {
+	VBAFileStream
+	size int64
+}
+
+func (s *fixedSizeVBAFileStream) Size() (int64, error) {
+	return s.size, nil
+}
+
+func TestLOFEnforcesVBALongLengthBoundary(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(1, "large.bin", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	original := ctx.openFiles[1].stream
+	for _, test := range []struct {
+		name    string
+		size    int64
+		want    int64
+		wantErr bool
+	}{
+		{name: "maximum VBA Long", size: math.MaxInt32, want: math.MaxInt32},
+		{name: "one byte above maximum", size: int64(math.MaxInt32) + 1, wantErr: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx.openFiles[1].stream = &fixedSizeVBAFileStream{VBAFileStream: original, size: test.size}
+			value, err := ctx.LOF(1)
+			if test.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "exceeds VBA Long range") {
+					t.Fatalf("LOF error = %v, want VBA Long range error", err)
+				}
+				if _, builtinErr := evalFileIOBuiltin(t, ctx, "LOF(1)"); builtinErr == nil {
+					t.Fatal("LOF builtin accepted a file length above VBA Long maximum")
+				}
+				return
+			}
+			if err != nil || int64(value) != test.want {
+				t.Fatalf("LOF = %d, %v; want %d", value, err, test.want)
+			}
+			if got, builtinErr := evalFileIOBuiltin(t, ctx, "LOF(1)").Int64(); builtinErr != nil || got != test.want {
+				t.Fatalf("LOF builtin = %d, %v; want %d", got, builtinErr, test.want)
+			}
+		})
+	}
+	ctx.openFiles[1].stream = original
+	if err := ctx.CloseFileNumber(1); err != nil {
+		t.Fatal(err)
+	}
+}
