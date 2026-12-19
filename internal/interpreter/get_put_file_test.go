@@ -7126,3 +7126,53 @@ func TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonze
 		t.Fatalf("Get changed nonzero-offset prefix: %x", fs.files["stream-binary-nested-truncated.dat"].data[:2])
 	}
 }
+
+
+// TestRandomPutShortWriteWithoutProviderErrorCanBeRetried verifies that a
+// provider short write with a nil error is normalized to io.ErrShortWrite.
+// The accepted prefix remains visible, Loc is not advanced for an incomplete
+// record, and retrying the same record replaces that prefix and completes it.
+func TestRandomPutShortWriteWithoutProviderErrorCanBeRetried(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-short-put-retry.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("........")}
+	if err := ctx.OpenFileNumber(118, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(118, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	file := ctx.openFiles[118]
+	base := file.stream
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: base, limit: 2}
+	if err := ctx.PutFileRecord(118, 1, []byte("ABCD")); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("short Put error = %v, want io.ErrShortWrite", err)
+	}
+	if got, want := string(fs.files[path].data), "AB......"; got != want {
+		t.Fatalf("file bytes after short Put = %q, want %q", got, want)
+	}
+	if position, err := file.stream.Seek(0, io.SeekCurrent); err != nil || position != 2 {
+		t.Fatalf("cursor after short Put = %d, %v; want 2", position, err)
+	}
+	if got, err := ctx.Loc(118); err != nil || got != 0 {
+		t.Fatalf("Loc after incomplete Put = %d, %v; want 0", got, err)
+	}
+
+	file.stream = base
+	if err := ctx.PutFileRecord(118, 1, []byte("WXYZ")); err != nil {
+		t.Fatalf("retry Put: %v", err)
+	}
+	if got, want := string(fs.files[path].data), "WXYZ...."; got != want {
+		t.Fatalf("file bytes after successful retry = %q, want %q", got, want)
+	}
+	if position, err := file.stream.Seek(0, io.SeekCurrent); err != nil || position != 4 {
+		t.Fatalf("cursor after successful retry = %d, %v; want 4", position, err)
+	}
+	if got, err := ctx.Loc(118); err != nil || got != 1 {
+		t.Fatalf("Loc after successful retry = %d, %v; want 1", got, err)
+	}
+	if err := ctx.CloseFileNumber(118); err != nil {
+		t.Fatal(err)
+	}
+}
