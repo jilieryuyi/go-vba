@@ -4588,6 +4588,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	var udtLayout *VBAUDTLayout
 	var udtStreamLayout *VBAUDTStreamLayout
 	var udtArrayLayout *VBAUDTLayout
+	var udtBinaryStart int64
+	var udtBinaryStartValid bool
 	if current.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := current.UserDefinedTypeName()
 		if typeErr != nil {
@@ -4705,9 +4707,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			if evalErr != nil { return evalErr }
 			position = &value
 		}
-		var binaryStart int64
-		data, binaryStart, err = c.PeekFileBytes(number, position)
-		_ = binaryStart // The cursor is restored by PeekFileBytes until decode commits.
+		data, udtBinaryStart, err = c.PeekFileBytes(number, position)
+		udtBinaryStartValid = err == nil
 	} else if file.mode == VBAFileBinary && binaryVariantArray {
 		var position *int64
 		if statement.RecordNumber != nil {
@@ -4859,16 +4860,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		}
 		value = newVBAUDTLayoutValue(VBAUDTLayout{Name: udtStreamLayout.Name, TypeIdentity: udtStreamLayout.TypeIdentity}, fields)
 		if file.mode == VBAFileBinary {
-			var start int64
-			if statement.RecordNumber != nil {
-				position, posErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
-				if posErr != nil { return posErr }
-				start = position - 1
-			} else {
-				start, err = seekVBAStreamCurrent(file.stream)
-				if err != nil { return err }
-			}
-			if err = c.CommitPeekedFileBytes(number, start, consumed); err != nil { return err }
+			if !udtBinaryStartValid { return fmt.Errorf("Get: missing staged Binary UDT position") }
+			if err = c.CommitPeekedFileBytes(number, udtBinaryStart, consumed); err != nil { return err }
 		}
 	} else if udtLayout != nil {
 		// Decode into the existing declaration value so UDT identity (including
