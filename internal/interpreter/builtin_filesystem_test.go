@@ -737,54 +737,34 @@ func TestDirProviderPathResolverErrorsAreReportedAndClearCursor(t *testing.T) {
 	}
 }
 
-func TestDirVBAWildcardOperators(t *testing.T) {
+func TestDirSupportsOnlyAsteriskAndQuestionWildcards(t *testing.T) {
 	tests := []struct {
 		pattern string
-		want    []string
+		name    string
+		want    bool
 	}{
-		{pattern: `file#.txt`, want: []string{"file1.txt"}},
-		{pattern: `[a-c]file.txt`, want: []string{"afile.txt", "bfile.txt", "cfile.txt"}},
-		{pattern: `[!a]file.txt`, want: []string{"bfile.txt", "cfile.txt"}},
-		{pattern: `[b-c]FILE.TXT`, want: []string{"bfile.txt", "cfile.txt"}},
+		{pattern: "*.txt", name: "report.txt", want: true},
+		{pattern: "file?.txt", name: "file1.txt", want: true},
+		{pattern: "file?.txt", name: "file10.txt", want: false},
+		{pattern: "file#.txt", name: "file#.txt", want: true},
+		{pattern: "file#.txt", name: "file1.txt", want: false},
+		{pattern: "[a-c]file.txt", name: "[a-c]file.txt", want: true},
+		{pattern: "[a-c]file.txt", name: "afile.txt", want: false},
+		{pattern: "[abc", name: "[abc", want: true},
+		{pattern: "REPORT.TXT", name: "report.txt", want: true},
 	}
 	for _, test := range tests {
-		t.Run(test.pattern, func(t *testing.T) {
-			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			ctx.SetFileSystem(&testFileSystem{})
-			value, err := ctx.Evaluate(parseExpressionForContext(`Dir("` + test.pattern + `")`))
+		t.Run(test.pattern+"/"+test.name, func(t *testing.T) {
+			got, err := matchVBADirPattern(test.pattern, test.name)
 			if err != nil {
-				t.Fatalf("Dir(%q): %v", test.pattern, err)
+				t.Fatalf("matchVBADirPattern(%q, %q): %v", test.pattern, test.name, err)
 			}
-			var got []string
-			name, _ := value.Text()
-			for name != "" {
-				got = append(got, name)
-				value, err = ctx.Evaluate(parseExpressionForContext("Dir()"))
-				if err != nil {
-					t.Fatalf("Dir continuation: %v", err)
-				}
-				name, _ = value.Text()
-			}
-			if len(got) != len(test.want) {
-				t.Fatalf("Dir(%q) = %#v, want %#v", test.pattern, got, test.want)
-			}
-			for i := range got {
-				if got[i] != test.want[i] {
-					t.Fatalf("Dir(%q) = %#v, want %#v", test.pattern, got, test.want)
-				}
+			if got != test.want {
+				t.Fatalf("matchVBADirPattern(%q, %q) = %v, want %v", test.pattern, test.name, got, test.want)
 			}
 		})
 	}
 }
-
-func TestDirRejectsMalformedCharacterClass(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.SetFileSystem(&testFileSystem{})
-	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("[abc")`)); err == nil {
-		t.Fatal("Dir must reject an unterminated character class")
-	}
-}
-
 
 func TestSetAttrUsesOptionalProviderAndValidatesVBAAttributeMask(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
