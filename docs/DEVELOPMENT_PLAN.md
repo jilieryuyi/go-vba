@@ -10225,3 +10225,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `8da1e2a3ebdb278d06ddbf668798193e219f041c`. Runtime verification remains pending.
 - Normative source: [MS-VBAL §5.4.5.4 Lock Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ff8a0e5-4e44-45a3-92a6-3c77cea3e3c5).
 - Protocol scope: validates interpreter delegation and bookkeeping under one provider conflict policy; it does not claim that all providers must reject overlapping ranges.
+
+
+## 2026-12-19 — Omitted-range whole-file Lock in Binary and Random modes
+
+- [x] Add source-level VBA statement coverage for `Lock #n` / `Unlock #n` with no range in Binary mode.
+- [x] Add the same omitted-range coverage in Random mode, separately from the one-record `Lock #n, record` form.
+- [x] Assert provider state and interpreter bookkeeping both publish the explicit whole-file key `(0, 0)`, then both clear after Unlock.
+- [x] Keep the cases alongside the existing file lock module tests in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Run focused and full Go tests; runtime verification remains pending.
+- [ ] Continue LP-05: clarify provider lock method error atomicity and test the exact VBA grammar/semantics for omitted range, single position, and inclusive ranges.
+- Test commit: `e042cabfa95286ebbf79007fc4e985e201ab756a`.
+- Status: explicit whole-file Lock/Unlock source-level cases now cover Binary and Random; protocol and runtime verification remain in progress.
