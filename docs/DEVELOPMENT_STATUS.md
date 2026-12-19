@@ -1,3 +1,15 @@
+## 2026-12-20 — Property accessor Get target classification
+
+- [x] Added a class-instance regression covering a Property Get/Let accessor group and a separate Property Set accessor as Get destinations.
+- [x] Asserted both property members are classified as non-variable targets (SEM030).
+- [x] Kept tests consolidated in `internal/semantic/project_test.go`.
+- [ ] Focused/full tests and CI remain pending; fixture correctness and pass status are not yet confirmed.
+- Test commit: `bc29123d3dee71fa284a0f1ac1692d520ee2a08b`.
+- Plan: [Property accessor Get targets](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_GET_PROPERTY_ACCESSOR_TARGETS.md).
+- Next: default/indexed properties and late-bound receivers.
+
+---
+
 ## 2026-12-20 — Qualified Get receiver shadowing
 
 - [x] Added `TestAnalyzeProjectSemanticsPrefersShadowingReceiverForQualifiedGetTarget` to the existing `internal/semantic/project_test.go`.
