@@ -52,10 +52,10 @@ This closes scalar source-level setter value semantics only. Array-valued setter
 
 ## Follow-up audit — Host named-argument property dispatch
 
-- [ ] `classInstance.invokeNamedProcedure` still binds HostCallArgument references according to the declared final setter parameter. For Property Let/Set, this path must also ignore a final scalar value Reference and create a local ByVal argument.
-- [ ] Preserve declared ByRef behavior for setter index parameters.
+- [x] `classInstance.invokeNamedProcedure` ignores the final scalar setter value Reference and creates a local ByVal argument for Property Let/Set.
+- [x] Preserves declared ByRef behavior for setter index parameters.
+- [x] Added consolidated Property Let and Property Set Host named-argument regressions in `internal/interpreter/property_test.go`.
 - [ ] Keep array-valued final setter parameters isolated for their dedicated array semantics review.
-- [ ] Add regression coverage to the existing consolidated Host/property test module files, not a new one.
 
 ## 2026-12-19 — Host named Property Let/Set value binding
 
