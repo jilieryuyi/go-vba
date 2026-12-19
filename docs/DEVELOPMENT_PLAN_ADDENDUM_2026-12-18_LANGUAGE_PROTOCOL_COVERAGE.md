@@ -2369,3 +2369,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Reuse internal/interpreter/builtin_filesystem_test.go; no new test file.
 - [ ] Execute focused filesystem tests and go test ./... on a functioning runner. The latest push Actions run #25051 failed before exposing job steps/logs (steps: null); no test pass is claimed and CI remains non-blocking.
 - Normative basis: MS-VBAL §6.1.2.5.1.5 requires a PathName specifying a file name and raises an error when the pathname is not found; an empty string cannot identify a file. Microsoft reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filedatetime-function.
+
+
+## 2026-12-19 — FileLen empty-path validation
+
+- [x] Reject an empty required PathName before filesystem capability lookup or Stat; the built-in must not accept a provider-specific empty-string entry as a file.
+- [x] Add a regression with an explicit empty-string entry in the fake filesystem to prove validation happens before lookup.
+- [x] Reuse `internal/interpreter/builtin_filesystem_test.go`; no new test file.
+- [ ] Execute focused filesystem tests and `go test ./...` on a functioning runner. CI remains non-blocking; no test pass is claimed without executable output.
+- Normative basis: Microsoft VBA FileLen documents `pathname` as a required string expression specifying a file and returns the file length in bytes. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function.
