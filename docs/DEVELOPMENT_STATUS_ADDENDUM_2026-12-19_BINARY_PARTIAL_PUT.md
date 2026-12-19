@@ -42,3 +42,10 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [x] Verify rejected arguments leave file bytes, stream cursor, and Loc unchanged.
 - Classification: language-level argument coercion/range validation coverage, not provider-contract testing.
 - [ ] CI execution pending; this GitHub edit path has not run local Go tests.
+
+## Random Seek to implicit Put continuation
+
+- [x] Extended `TestRandomPutExplicitRecordSetsNextImplicitRecord` to cover `Seek #` followed by `Put #` with an omitted record number.
+- [x] Assert the seek-selected record is written, the following physical record boundary is reached, and `Loc` reports the completed record.
+- Coverage classification: Random file-pointer / implicit record selection behavior. The complementary Seek-to-implicit-Get path was already covered by `TestRandomSeekSetsCurrentRecordForImplicitGet`.
+- [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
