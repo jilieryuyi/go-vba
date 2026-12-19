@@ -1,11 +1,10 @@
-## 2026-12-20 — Declaration-expression ambiguity matrix and CI gate
+## 2026-12-20 — Cross-project recursive UDT Get-target coverage
 
-- Extended the consolidated internal/semantic/project_test.go suite with a table-driven SEM013 matrix for parameter defaults, Enum member values, array upper bounds, and fixed-length String expressions.
-- Every case uses two referenced Public declarations with the same name and asserts exactly one SEM013 diagnostic at the source identifier span. Existing project semantic tests remain the home for module/local declaration expressions and qualified-reference behavior.
-- No one-off test file was created.
-- Test commit: 66d8c91afd2c17755e5874e7a70d0b3a3e85e964.
-- Validation: no push run was returned for this exact test commit at checkpoint time; no local test execution is claimed. The latest previously observed Actions run #26098 (ID 50554834015) still had both Linux Go 1.23 and Windows native Automation jobs queued, with steps=null and no logs. This is runner allocation blockage, not a source failure or a pass.
-- Overall MS-VBAL clause coverage remains unmeasured. The 100% target is open; do not report the semantic regression matrix as overall protocol completion.
+- Added TestAnalyzeProjectSemanticsDiagnosesGetTargetWithCrossProjectNestedObjectUDT to internal/semantic/project_test.go.
+- The consumer references a library Public UDT whose nested UDT contains Object; Get into that imported outer UDT must produce exactly one SEM031. A safe imported scalar UDT is included as a no-false-positive control.
+- Test commit: 577fdcb08c88710e1ae91970bdb912c200dad129.
+- CI push run #26102 (ID 50555270018) exists for the commit and is queued. No focused test execution or CI pass is claimed.
+- Remaining §5.4.5.12 gaps include qualified module-member lvalues, property/default-member and late-bound targets. Overall protocol coverage remains unmeasured; 100% is not claimed.
 
 
 ---
