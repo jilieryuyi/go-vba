@@ -3113,3 +3113,34 @@ func TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks(t *testing.T) {
 		t.Fatal("successful bulk-close retry did not close the provider stream")
 	}
 }
+
+
+func TestCloseAllFilesJoinsEveryProviderCloseFailure(t *testing.T) {
+	ctx, base := newFileIOContext()
+	var order []int
+	ctx.SetFileSystem(&closeTrackingFileSystem{
+		memoryIOFileSystem: base,
+		order: &order,
+		fail: map[string]bool{"first": true, "second": true},
+	})
+	if err := ctx.OpenFileNumber(10, "second", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(2, "first", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.CloseAllFiles()
+	if err == nil {
+		t.Fatal("expected joined provider close failures")
+	}
+	if got := strings.Count(err.Error(), "provider close failure"); got != 2 {
+		t.Fatalf("joined error contains %d provider failures, want 2: %v", got, err)
+	}
+	if len(order) != 2 || order[0] != 2 || order[1] != 10 {
+		t.Fatalf("close order = %v, want [2 10]", order)
+	}
+	if ctx.openFiles[2] == nil || ctx.openFiles[10] == nil {
+		t.Fatalf("both failed handles must remain registered: %#v", ctx.openFiles)
+	}
+}
