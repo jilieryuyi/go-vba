@@ -156,3 +156,28 @@ func TestResolveStatementsCollectsOptionAndLocalDeclarationExpressions(t *testin
 		t.Errorf("collected %d bindings, want 4", len(bindings))
 	}
 }
+
+
+func TestResolveStatementsCollectsGetFileOperands(t *testing.T) {
+	id := func(name string) ast.Expression { return &ast.IdentifierExpression{Name: name} }
+	statements := []ast.Statement{
+		&ast.GetFileStatement{
+			FileNumber: id("getFileNumber"),
+			RecordNumber: id("getRecordNumber"),
+			Target: id("getTarget"),
+		},
+	}
+	bindings := ResolveStatements(statements, NewScope("Run", ProcedureScope, nil))
+	got := make(map[string]int)
+	for _, binding := range bindings {
+		got[binding.Name]++
+	}
+	for _, name := range []string{"getFileNumber", "getRecordNumber", "getTarget"} {
+		if got[name] != 1 {
+			t.Errorf("reference %q count = %d, bindings = %#v", name, got[name], bindings)
+		}
+	}
+	if len(bindings) != 3 {
+		t.Errorf("collected %d bindings, want 3", len(bindings))
+	}
+}
