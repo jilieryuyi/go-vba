@@ -1961,3 +1961,52 @@ func TestPartialPutFailurePreservesLastGetEOF(t *testing.T) {
 		}
 	})
 }
+
+
+// failingTruncateVBAFileStream injects a provider failure while a writable
+// Seek attempts to extend the underlying file.
+type failingTruncateVBAFileStream struct {
+	VBAFileStream
+	truncateErr error
+}
+
+func (s failingTruncateVBAFileStream) Truncate(int64) error {
+	return s.truncateErr
+}
+
+// TestFailedSeekExtensionPreservesLastGetState verifies that a provider
+// failure during the file-extension phase does not publish a new position or
+// replace EOF/Loc state from the preceding Get.
+func TestFailedSeekExtensionPreservesLastGetState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-seek-extension-provider-failure.dat"
+	original := []byte{0x10, 0x20}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	if err := ctx.OpenFileNumber(161, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.GetFileBytes(161, nil, 4); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+	file := ctx.openFiles[161]
+	providerErr := errors.New("provider refused file extension")
+	file.stream = failingTruncateVBAFileStream{VBAFileStream: file.stream, truncateErr: providerErr}
+
+	position := int64(9)
+	if _, err := ctx.SeekFileNumber(161, &position); !errors.Is(err, providerErr) {
+		t.Fatalf("Seek extension error = %v, want provider error", err)
+	}
+	if eof, err := ctx.EOF(161); err != nil || !eof {
+		t.Fatalf("EOF after failed Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(161); err != nil || loc != 2 {
+		t.Fatalf("Loc after failed Seek = %d, %v; want last consumed Get byte 2", loc, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 2 {
+		t.Fatalf("cursor after failed Seek = %d, %v; want unchanged 2", cursor, err)
+	}
+	if got := fs.files[path].data; !bytes.Equal(got, original) {
+		t.Fatalf("failed Seek extension changed file bytes: %v, want %v", got, original)
+	}
+}
