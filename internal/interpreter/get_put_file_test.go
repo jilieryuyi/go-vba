@@ -7291,3 +7291,74 @@ func TestBinaryPutFullPayloadWithProviderErrorRetainsAcceptedByteState(t *testin
 		t.Fatal(err)
 	}
 }
+
+
+type invalidCountVBAStream struct {
+	VBAFileStream
+	count int
+}
+
+func (s invalidCountVBAStream) Write([]byte) (int, error) {
+	return s.count, nil
+}
+
+func TestBinaryAndRandomPutRejectInvalidProviderWriteCounts(t *testing.T) {
+	tests := []struct {
+		name  string
+		count int
+	}{
+		{name: "negative", count: -1},
+		{name: "greater than payload", count: 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Run("Binary", func(t *testing.T) {
+				ctx, fs := newFileIOContext()
+				path := "binary-invalid-write-count.dat"
+				fs.files[path] = &memoryVBAStream{data: []byte("........")}
+				if err := ctx.OpenFileNumber(122, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+					t.Fatal(err)
+				}
+				file := ctx.openFiles[122]
+				file.stream = invalidCountVBAStream{VBAFileStream: file.stream, count: tt.count}
+				if err := ctx.PutFileBytes(122, nil, []byte("ABCD")); err == nil {
+					t.Fatalf("PutFileBytes with provider count %d succeeded", tt.count)
+				}
+				if got, want := string(fs.files[path].data), "........"; got != want {
+					t.Fatalf("file bytes after invalid provider count = %q, want %q", got, want)
+				}
+				if got, err := ctx.Loc(122); err != nil || got != 0 {
+					t.Fatalf("Loc after invalid provider count = %d, %v; want 0", got, err)
+				}
+				if err := ctx.CloseFileNumber(122); err != nil {
+					t.Fatal(err)
+				}
+			})
+			t.Run("Random", func(t *testing.T) {
+				ctx, fs := newFileIOContext()
+				path := "random-invalid-write-count.dat"
+				fs.files[path] = &memoryVBAStream{data: []byte("........")}
+				if err := ctx.OpenFileNumber(123, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+					t.Fatal(err)
+				}
+				if err := ctx.SetRandomRecordLength(123, 4); err != nil {
+					t.Fatal(err)
+				}
+				file := ctx.openFiles[123]
+				file.stream = invalidCountVBAStream{VBAFileStream: file.stream, count: tt.count}
+				if err := ctx.PutFileRecord(123, 1, []byte("ABCD")); err == nil {
+					t.Fatalf("PutFileRecord with provider count %d succeeded", tt.count)
+				}
+				if got, want := string(fs.files[path].data), "........"; got != want {
+					t.Fatalf("file bytes after invalid provider count = %q, want %q", got, want)
+				}
+				if got, err := ctx.Loc(123); err != nil || got != 0 {
+					t.Fatalf("Loc after invalid provider count = %d, %v; want 0", got, err)
+				}
+				if err := ctx.CloseFileNumber(123); err != nil {
+					t.Fatal(err)
+				}
+			})
+		})
+	}
+}
