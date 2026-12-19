@@ -1,3 +1,12 @@
+## 2026-12-20 — Partial Binary/Random Get with non-EOF provider error
+
+- [x] Exercise the legal `Read` result combination `(n > 0, err != nil)` with a non-EOF sentinel error.
+- [x] Verify Binary Get returns the consumed prefix and advances Loc to the actual byte position.
+- [x] Verify Random Get returns the consumed prefix but keeps Loc at the last completed record.
+- [x] Verify non-EOF provider errors do not set EOF and the underlying stream cursor reflects consumed bytes.
+- [ ] Execute focused tests, full suite, race, vet, and Windows native Automation when CI runners become available.
+- Status: regression coverage committed; execution pending.
+
 ## 2026-12-20 — Partial Binary/Random Get followed by zero-progress reads
 
 - [x] Add a provider that returns two valid bytes once, then repeatedly returns `(0, nil)`.

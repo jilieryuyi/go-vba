@@ -6888,6 +6888,63 @@ func TestRandomGetTruncatedRecordSetsEOFWithoutCommittingDestination(t *testing.
 }
 
 
+func TestBinaryAndRandomGetPartialReadNonEOFErrorPreservesState(t *testing.T) {
+	providerErr := errors.New("provider read failure")
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom {
+			name = "Random"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "partial-provider-error-" + name + ".dat"
+			base := &memoryVBAStream{data: []byte("ABCDEFGH")}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(144, path, mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(144, 4); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.GetFileRecord(144, 1); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[144]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: base, limit: 2, err: providerErr}
+			var got []byte
+			var err error
+			if mode == VBAFileBinary {
+				got, err = ctx.GetFileBytes(144, nil, 4)
+			} else {
+				got, err = ctx.GetFileRecord(144, 2)
+			}
+			if !errors.Is(err, providerErr) || !bytes.Equal(got, []byte("CD")) && mode == VBAFileBinary || !bytes.Equal(got, []byte("EF")) && mode == VBAFileRandom {
+				t.Fatalf("%s partial Get = %q, %v; want two bytes and provider error", name, got, err)
+			}
+			wantLoc := int64(1)
+			wantCursor := int64(6)
+			if mode == VBAFileBinary {
+				wantLoc = 3
+				wantCursor = 3
+			}
+			if loc, err := ctx.Loc(144); err != nil || loc != wantLoc {
+				t.Fatalf("Loc after partial provider error = %d, %v; want %d", loc, err, wantLoc)
+			}
+			if eof, err := ctx.EOF(144); err != nil || eof {
+				t.Fatalf("EOF after non-EOF provider error = %v, %v; want false", eof, err)
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != wantCursor {
+				t.Fatalf("stream cursor after partial provider error = %d, %v; want %d", cursor, err, wantCursor)
+			}
+			if err := ctx.CloseFileNumber(144); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestBinaryAndRandomGetPartialReadEOFAndLocRecovery(t *testing.T) {
 	tests := []struct {
 		name string
