@@ -82,3 +82,14 @@
 - Normative reference: https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/loc-function
 - Implementation commits: `d46062ca09dd610226e0718cf969b167d2a443f3`, `4ecb0b5d86d30d2f6df68fa96b9e410f9e43a57d`.
 - Status: regression correction committed; runtime/CI execution remains unverified.
+
+
+## 2026-12-20 — Align Random EOF regression with the last-Get contract
+
+- [x] Verify the authoritative MS-VBAL/VBA wording: for Random and Binary files, EOF remains False until the last executed Get cannot read an entire record; seeking beyond EOF alone does not set EOF.
+- [x] Correct the contradictory read-only Random seek regression that previously expected EOF=True immediately after Seek beyond the file.
+- [x] Extend the regression to assert EOF=False after Seek, EOF=True only after an incomplete Get, and unchanged LOF throughout.
+- [ ] Run focused Random/Binary EOF tests and the full Go suite; GitHub Actions runner availability still needs verification.
+- Normative references: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ (EOF function semantics, §6.1.2.5.1.3); https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/eof-function
+- Implementation commit: `257cd7f48e3dbe6cffa25853bc16087ceb9e0e69`.
+- Status: regression corrected and committed; runtime/CI execution remains unverified.
