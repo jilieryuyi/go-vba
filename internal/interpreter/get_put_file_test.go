@@ -5947,8 +5947,24 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 		t.Fatalf("truncated source unexpectedly changed: %v", fs.files["stream-truncated.dat"].data)
 	}
 
-	// A Put is not a Get: it updates Loc to the written record but must not
-	// clear EOF's state for the previous physically incomplete Get.
+	// A rejected oversized Put must not publish a new Loc or disturb the
+	// incomplete-Get state. The record-length check occurs before seeking.
+	if err := ctx.PutFileRecord(203, 2, make([]byte, 17)); !errors.Is(err, ErrBadRecordLength) {
+		t.Fatalf("oversized Random Put error = %v, want ErrBadRecordLength", err)
+	}
+	if eof, err := ctx.EOF(203); err != nil || !eof {
+		t.Fatalf("EOF after rejected Random Put = %v, err=%v; want true", eof, err)
+	}
+	if loc, err := ctx.Loc(203); err != nil || loc != 1 {
+		t.Fatalf("Loc after rejected Random Put = %d, err=%v; want prior Get record 1", loc, err)
+	}
+	position, err = ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != 3 {
+		t.Fatalf("cursor after rejected Random Put = %d, err=%v; want unchanged position 3", position, err)
+	}
+
+	// A successful Put is not a Get: it updates Loc to the written record but
+	// must not clear EOF's state for the previous physically incomplete Get.
 	executeFileSource(t, ctx, "record.First = 0\nrecord.Second = 0\nPut #203, 2, record")
 	eof, err = ctx.EOF(203)
 	if err != nil || !eof {
