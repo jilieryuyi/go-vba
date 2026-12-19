@@ -10249,3 +10249,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused and full Go tests; runtime verification remains pending.
 - Status: interface contract clarified; implementation behavior unchanged. A provider that cannot guarantee failure atomicity is not conformant to this interface.
 - Contract commit: `73de34f73f71e31bccd71e22cee16a248955f8f2`.
+
+
+## 2026-12-19 — Random record and Binary byte Lock range boundaries
+
+- [x] Add source-level VBA tests for single-position `Lock #n, value` and inclusive `Lock #n, start To end` in Random mode.
+- [x] Add the same forms in Binary mode.
+- [x] Assert the provider and interpreter bookkeeping preserve the exact 1-based inclusive endpoints: single value becomes `value..value`, and ranges remain `start..end`.
+- [x] Verify exact matching Unlock clears both states.
+- [x] Keep all cases in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Run focused and full Go tests; runtime verification remains pending.
+- [ ] Continue protocol audit for Lock/Unlock error conditions, omitted-start grammar, and provider conformance.
+- Status: source-level endpoint/unit regression coverage added; this asserts the interpreter passes Random record indices and Binary byte positions unchanged to the provider.
+- Test commit: `ec50c1ac8f537b55d8f5aa68ec104936a972d57a`.
