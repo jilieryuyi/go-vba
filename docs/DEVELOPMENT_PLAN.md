@@ -11412,3 +11412,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Overall status: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 remain in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% protocol coverage remains unachieved.
 
 - CI follow-up after the implementation/test commits: push run #25957 (ID `50520000199`) for the consolidated regression commit is also queued; Go 1.23 Test job `155883003265` and Windows native Automation job `155883003510` have no steps/logs yet. No validation result is inferred.
+
+## 2026-12-20 — Open statement normative cross-check and CI recheck
+
+- [x] Cross-check Open semantics against MS-VBAL §5.4.5.1: omitted mode defaults to Random; omitted access is mode-dependent; Output requires Write, Input requires Read, Append permits Write or Read Write; omitted lock defaults Shared.
+- [x] Verify path-name requires String Let-coercion and Len requires Integer Let-coercion in 1..32767; Binary ignores the Len value; Random defaults to record length 128 when Len is omitted.
+- [x] Map these rules against the consolidated tests: mode/access validation, default Random record length, sequential and Random Len coercion/range boundaries, Binary Len expression ignoring, and pre-provider failure atomicity already have focused coverage. Avoid duplicate tests.
+- [ ] Continue source-level audit of Open statement evaluation order: path String coercion, file-number Integer coercion, Len evaluation, duplicate file-number precedence, and provider side effects must match the normative order; add a regression only for a proven mismatch.
+- [ ] Extend the same clause-to-code audit to Close/Reset and Seek statement argument/error precedence, then to Lock/Unlock and Get/Put.
+- [ ] CI run #25959 (ID `50520051375`) remains queued: Go 1.23 Test job `155883166691` and Windows native Automation job `155883166404` both have no steps/logs. Run #25957 is also still queued; no validation result is claimed.
+- Validation status: normative source/test cross-check only; no local execution. The file-number Integer coercion implementation and regression are committed, but their CI result remains pending.
+- Overall status unchanged: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% language protocol coverage remains unachieved.
