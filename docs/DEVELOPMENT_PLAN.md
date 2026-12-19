@@ -6,7 +6,7 @@
 - [x] Keep the regression in `internal/interpreter/get_put_file_test.go`.
 - [ ] Execute focused test and full Go suite on a runner with actionable logs.
 - [ ] Expand the matrix to a valid first element followed by recognized-but-truncated payloads, and review string subtype framing.
-- Test commit: pending.
+- Test commit: `67a74f09d51843f606a12382ca2076dad815d34d`. Push workflow: #25202 (queued/pending); execution remains unverified.
 - Protocol scope: validates late-element failure atomicity and mode-specific cursor handling for this UDT Variant-array path; not complete MS-VBAL Variant coverage.
 
 ## 2026-12-19 — Source-level Random UDT dynamic Variant-array malformed elements
