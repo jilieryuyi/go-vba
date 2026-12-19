@@ -5638,6 +5638,7 @@ func TestPutUDTUsesRegisteredDeclarationStreamLayout(t *testing.T) {
 			open = strings.ReplaceAll(open, "stream-udt-binary.dat", path)
 			executeFileSource(t, ctx, open+"\nPut #201, 1, value")
 			want := []byte{4, 3, 2, 1, 5}
+			if mode.name == "Random" { want = append(want, make([]byte, 11)...) }
 			if got := fs.files[path].data; !bytes.Equal(got, want) { t.Fatalf("UDT Put bytes = %v, want %v", got, want) }
 		})
 	}
