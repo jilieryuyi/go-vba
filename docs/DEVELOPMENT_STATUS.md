@@ -23247,3 +23247,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file created. Commits: `1b409fdc` and `6148f7d0`; plan update `a0b7f198`.
 - Validation: tests are committed but have not been executed locally. CI status must be checked separately; no pass is claimed.
 - Remaining: Macintosh-specific character/code-page mapping needs reference-runtime evidence.
+
+
+## 2026-12-19 — Main-branch language protocol continuation checkpoint
+
+- Reviewed `main` at `ebf39b37948e6f527cb67f22c1dd4648f604503c` and refreshed the execution plan in commit `3853dfe23d433958fd97eaeed0d985d9c1f61a4c`.
+- Confirmed the latest MacID work is limited to four-byte OSType packing, byte-domain preservation, and signed VBA Long behavior. Macintosh character/code-page mapping remains explicitly unverified and is not guessed.
+- Latest observed push Actions run #25096 (`50466208508`): Go 1.23 and Windows native Automation jobs both failed with `steps: null` and no job logs. No source-level test result is available; no test pass is claimed. CI failure does not block the next development increment.
+- Next protocol work is LP-03/LP-06 Variant array and Get assignment/cursor atomicity, followed by LP-05 file I/O boundary/error-precedence coverage and the revision-specific MS-VBAL 3.0 audit (LP-08).
+- Test ownership remains consolidated: Variant file codec cases in `internal/interpreter/vba_variant_file_codec_test.go`; Binary/Random file-state cases in `internal/interpreter/binary_file_io_test.go`; MacID cases in `internal/interpreter/builtin_functions_test.go`. No new test files were introduced in this checkpoint.
