@@ -4410,3 +4410,76 @@ func TestAnalyzeProjectSemanticsChecksGetArrayElementDeclaredTypes(t *testing.T)
 		t.Fatalf("forbidden Get array-element diagnostics = %d, want 2 (recursive Object UDT element and Object element); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksNestedUDTGetTargetFieldTypes(t *testing.T) {
+	model, err := project.New("NestedUDTGetTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addUDTModule(t, model, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "InnerRecord",
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "OuterRecord",
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: &ast.TypeReference{Name: "InnerRecord"}},
+			},
+		},
+	)
+	member := func(receiver ast.Expression, name string) ast.Expression {
+		return &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: receiver,
+			Name: name,
+		}
+	}
+	outer := &ast.IdentifierExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name: "record",
+	}
+	main := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "record",
+				Type: &ast.TypeReference{Name: "OuterRecord"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Name: "Read",
+				Kind: ast.SubProcedure,
+				Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: member(member(outer, "Inner"), "Payload")},
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: member(member(outer, "Inner"), "Count")},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, testSpan())
+			}
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden nested UDT Get target diagnostics = %d, want 1 (Object field only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
