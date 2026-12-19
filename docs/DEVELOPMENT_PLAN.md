@@ -10262,3 +10262,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue protocol audit for Lock/Unlock error conditions, omitted-start grammar, and provider conformance.
 - Status: source-level endpoint/unit regression coverage added; this asserts the interpreter passes Random record indices and Binary byte positions unchanged to the provider.
 - Test commit: `ec50c1ac8f537b55d8f5aa68ec104936a972d57a`.
+
+
+## 2026-12-19 — Omitted start in Unlock record-range
+
+- [x] Extend the existing omitted-start range test to use `Unlock #55, To 6` after `Lock #55, To 6`.
+- [x] Assert both provider lock state and interpreter bookkeeping are cleared.
+- [x] Keep the regression case in the existing file-I/O lock test module.
+- [ ] Run focused and full Go tests; runtime verification remains pending.
+- Status: verifies the MS-VBAL static semantic default (omitted start is integer 1) symmetrically for Lock and Unlock, and ensures their evaluated inclusive ranges match.
+- Test commit: `6bbd45306666d2b7fa656ab5f7a7f9b91dc37b3a`.
+- Specification: MS-VBAL §5.4.5.4–§5.4.5.5; Microsoft Learn Lock/Unlock reference.
