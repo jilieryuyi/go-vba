@@ -33,3 +33,11 @@ This is host-provider contract/error-path coverage. The partial physical write c
   - [VBA Put statement documentation](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement): describes the gap as padded with existing file-buffer contents.
 - Classification: the implementation preserves existing bytes, but this test is a compatibility/implementation-behavior regression, not proof of an MS-VBAL-mandated padding value.
 - [ ] Continue auditing source-level Random Put serialization and error precedence against the MS-VBAL static/runtime semantics, including the `record-number` Let-coercion and record-length boundary.
+
+## Random Put record-number Long coercion boundary
+
+- [x] Audited the existing `TestFileRecordNumberUsesLongLetCoercion`: midpoint-to-even coercion is already exercised for Random Put/Get and Binary Put/Get; Seek has separate coercion and range coverage.
+- [x] Added source-level Random Put rejection coverage for `0.4` (coerces to zero, invalid 1-based record) and `2147483648` (outside positive VBA Long range).
+- [x] Verify rejected arguments leave file bytes, stream cursor, and Loc unchanged.
+- Classification: language-level argument coercion/range validation coverage, not provider-contract testing.
+- [ ] CI execution pending; this GitHub edit path has not run local Go tests.
