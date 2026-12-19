@@ -165,11 +165,11 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	if file == nil {
 		return nil, fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number)
 	}
+	if err := validateVBAFileOperation(file, "Get"); err != nil {
+		return nil, fmt.Errorf("Get file number %d: %w", number, err)
+	}
 	if file.mode != VBAFileBinary {
 		return nil, fmt.Errorf("%w: Get requires Binary mode", ErrBadFileMode)
-	}
-	if file.access == VBAFileWrite {
-		return nil, fmt.Errorf("%w: Get file number %d is not readable", ErrBadFileMode, number)
 	}
 	if count < 0 {
 		return nil, fmt.Errorf("Get: byte count cannot be negative")
@@ -218,11 +218,11 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 	if file == nil {
 		return fmt.Errorf("%w: Put file number %d is not open", ErrBadFileNumber, number)
 	}
+	if err := validateVBAFileOperation(file, "Put"); err != nil {
+		return fmt.Errorf("Put file number %d: %w", number, err)
+	}
 	if file.mode != VBAFileBinary {
 		return fmt.Errorf("%w: Put requires Binary mode", ErrBadFileMode)
-	}
-	if file.access == VBAFileRead {
-		return fmt.Errorf("%w: Put file number %d is not writable", ErrBadFileMode, number)
 	}
 	start, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
@@ -285,11 +285,11 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if file == nil {
 		return nil, fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number)
 	}
+	if err := validateVBAFileOperation(file, "Get"); err != nil {
+		return nil, fmt.Errorf("Get file number %d: %w", number, err)
+	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return nil, fmt.Errorf("%w: Get requires Random mode and a record length", ErrBadFileMode)
-	}
-	if file.access == VBAFileWrite {
-		return nil, fmt.Errorf("%w: Get file number %d is not readable", ErrBadFileMode, number)
 	}
 	offset, err := randomRecordOffset(record, file.recordLen)
 	if err != nil {
@@ -321,11 +321,11 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if file == nil {
 		return fmt.Errorf("%w: Put file number %d is not open", ErrBadFileNumber, number)
 	}
+	if err := validateVBAFileOperation(file, "Put"); err != nil {
+		return fmt.Errorf("Put file number %d: %w", number, err)
+	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return fmt.Errorf("%w: Put requires Random mode and a record length", ErrBadFileMode)
-	}
-	if file.access == VBAFileRead {
-		return fmt.Errorf("%w: Put file number %d is not writable", ErrBadFileMode, number)
 	}
 	offset, err := randomRecordOffset(record, file.recordLen)
 	if err != nil {
@@ -377,6 +377,9 @@ func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, err
 	file := c.openFile(number, "Seek")
 	if file == nil {
 		return 0, fmt.Errorf("%w: Seek file number %d is not open", ErrBadFileNumber, number)
+	}
+	if err := validateVBAFileOperation(file, "Seek"); err != nil {
+		return 0, fmt.Errorf("Seek file number %d: %w", number, err)
 	}
 	if file.mode != VBAFileRandom || file.recordLen < 1 {
 		return 0, fmt.Errorf("%w: Seek requires Random mode and a record length", ErrBadFileMode)
