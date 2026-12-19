@@ -2582,3 +2582,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep coverage in `internal/interpreter/vba_udt_layout_test.go`; no new test file added.
 - [ ] Execute the focused UDT test and full Go suite on a functioning runner; no local or CI pass is claimed.
 - [ ] Investigate zero-element dynamic-array representation and verify its wire descriptor against MS-VBAL before adding protocol assertions; do not infer a representation from runtime allocation semantics alone.
+
+
+## 2026-12-19 — Dynamic UDT array allocation-state audit
+
+- [x] Cross-check the dynamic-array descriptor shape against the VBA Put/Get documentation: the descriptor is `2 + 8 * NumberOfDimensions` bytes and accompanies dynamic arrays written as UDT members.
+- [x] Cross-check MS-VBAL array declaration semantics: array dimensions are bounded by 60, and each dimension requires lower bound <= upper bound; the runtime's allocated-array constructor enforces at least one dimension and non-empty inclusive bounds.
+- [x] Add a regression in the existing UDT stream test file proving an unallocated dynamic-array value (zero dimensions) cannot be serialized as an allocated UDT dynamic-array member.
+- [x] Retain malformed zero-rank/zero-size descriptor rejection coverage in the existing Random/Binary descriptor matrix.
+- [ ] Do not infer that a zero-rank dynamic-array descriptor is a valid Put representation merely from the MS-VBAL abstract Array value domain's empty/no-dimension case; obtain a normative Put rule or interoperability evidence before changing the wire format.
+- [ ] Continue LP-05 by auditing record-length/cursor handling when a dynamic-array UDT member is followed by another member and when the record boundary truncates the descriptor or payload.
