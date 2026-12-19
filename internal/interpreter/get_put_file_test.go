@@ -3807,6 +3807,45 @@ Open "invalid-binary-variant-payload.dat" For Binary Access Read As #124`)
 }
 
 
+// TestBinaryGetVariantDescriptorAndPayloadFailuresAreAtomic distinguishes
+// a truncated descriptor, an unknown complete descriptor, and a truncated
+// payload through the language-level Get statement.
+func TestBinaryGetVariantDescriptorAndPayloadFailuresAreAtomic(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+		wantEOF bool
+	}{
+		{name: "truncated descriptor", data: []byte{0x03}, wantEOF: true},
+		{name: "unknown complete descriptor", data: []byte{0xff, 0xff}, wantEOF: false},
+		{name: "truncated Long payload", data: []byte{0x03, 0x00, 0x2a}, wantEOF: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fs.files["binary-variant-descriptor-boundary.dat"] = &memoryVBAStream{data: append([]byte(nil), tc.data...)}
+			executeFileSource(t, ctx, `Dim value As Variant
+value = 77
+Open "binary-variant-descriptor-boundary.dat" For Binary Access Read As #142`)
+			tokens, lexDiagnostics := lexer.New("Get #142,, value").Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil { t.Fatal("malformed Variant Get unexpectedly succeeded") }
+			got, err := ctx.Variables.Get("value")
+			if err != nil { t.Fatal(err) }
+			if equal, equalErr := got.Equal(runtime.Long(77)); equalErr != nil || !equal {
+				t.Fatalf("destination after failed Get = %v (%s), want unchanged Long(77), equal=%v err=%v", got, got.Kind(), equal, equalErr)
+			}
+			eof, err := ctx.EOF(142)
+			if err != nil || eof != tc.wantEOF { t.Fatalf("EOF after %s = %v, %v; want %v", tc.name, eof, err, tc.wantEOF) }
+			if !bytes.Equal(fs.files["binary-variant-descriptor-boundary.dat"].data, tc.data) { t.Fatal("Get modified source bytes") }
+			if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+		})
+	}
+}
+
+
 func TestRandomGetInvalidVariantArrayPayloadPreservesAllDestinationElements(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	// Random dynamic arrays start with rank and per-dimension bounds. The
