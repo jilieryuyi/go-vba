@@ -7533,3 +7533,34 @@ func TestBinaryAndRandomGetProviderFailurePreservesLastCompletedLoc(t *testing.T
 		})
 	}
 }
+
+
+// TestBinaryGetPartialReadAtExplicitPositionTracksActualPosition verifies that
+// an explicit 1-based Position is honored for a partial read and that Loc and
+// the stream cursor describe the bytes actually consumed, not the requested end.
+func TestBinaryGetPartialReadAtExplicitPositionTracksActualPosition(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-get-explicit-position-partial.dat"
+	stream := &memoryVBAStream{data: []byte("0123456789")}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(127, path, VBAFileBinary, VBAFileRead); err != nil { t.Fatal(err) }
+	position := int64(4) // VBA positions are 1-based; this starts at byte offset 3.
+	file := ctx.openFiles[127]
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: stream, limit: 2, err: io.EOF}
+	got, err := ctx.GetFileBytes(127, &position, 4)
+	if !errors.Is(err, io.ErrUnexpectedEOF) || string(got) != "34" { t.Fatalf("explicit-position partial Get = %q, %v; want 34 and io.ErrUnexpectedEOF", got, err) }
+	if loc, err := ctx.Loc(127); err != nil || loc != 5 { t.Fatalf("Loc after explicit-position partial Get = %d, %v; want 5", loc, err) }
+	if eof, err := ctx.EOF(127); err != nil || !eof { t.Fatalf("EOF after explicit-position partial Get = %v, %v; want true", eof, err) }
+	if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 5 { t.Fatalf("cursor after explicit-position partial Get = %d, %v; want 5", cursor, err) }
+
+	// A complete retry at another explicit position supersedes the incomplete
+	// Get state and publishes the new consumed end position.
+	file.stream = stream
+	position = 7
+	got, err = ctx.GetFileBytes(127, &position, 2)
+	if err != nil || string(got) != "67" { t.Fatalf("complete explicit-position retry = %q, %v; want 67", got, err) }
+	if loc, err := ctx.Loc(127); err != nil || loc != 8 { t.Fatalf("Loc after explicit-position retry = %d, %v; want 8", loc, err) }
+	if eof, err := ctx.EOF(127); err != nil || eof { t.Fatalf("EOF after explicit-position retry = %v, %v; want false", eof, err) }
+	if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 8 { t.Fatalf("cursor after explicit-position retry = %d, %v; want 8", cursor, err) }
+	if err := ctx.CloseFileNumber(127); err != nil { t.Fatal(err) }
+}
