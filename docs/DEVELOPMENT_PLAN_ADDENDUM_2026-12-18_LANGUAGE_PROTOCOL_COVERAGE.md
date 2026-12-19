@@ -2985,3 +2985,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused semantic tests and full Go suite; CI runner evidence remains pending.
 - Commits: `05314a4f9fd68e8e3b216b279412122e20c0ceb9` (centralize local declaration traversal), `251ef9be52daafff9bec0435f3b544ba5984e18a` (fixed-length declaration resolution), `42d5c8b26ea5e7a20291b0b8c101cbb95341a9f9` (resolver test alignment), `4386e823b28b266ab6c7a326dbb23b3b5f51d4da` (project regression).
 - Status: fixed-length expression references now use the dedicated declaration traversal; test execution is unverified until CI runners start.
+
+
+## 2026-12-20 — Get statement lexical operand coverage
+
+- [x] Re-audit AST file statement variants against `ResolveStatements`; `GetFileStatement` was the remaining file-I/O statement omitted from lexical reference collection (Put was already covered).
+- [x] Collect Get file number, optional record number, and target expression through the common expression resolver.
+- [x] Add a focused regression to existing `internal/semantic/statement_resolution_test.go`; keep file-I/O tests consolidated.
+- [ ] Run focused semantic tests and full Go suite; GitHub Actions runner availability remains the verification gate.
+- Commits: `0722c299709292e8e76c17998ea2aceaca8ab1a1` (implementation), `d61aedf743acaecc9fcb25249600de6545c08307` (test).
+- Status: Get statement operand traversal implemented and regression added; execution evidence pending.
