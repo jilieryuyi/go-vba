@@ -7353,6 +7353,21 @@ func TestRandomPutImplicitRetryAfterPartialProviderErrorRetriesSameRecord(t *tes
 	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
 		t.Fatalf("cursor after implicit Get following Seek = %d, %v; want 8", cursor, err)
 	}
+	// The next omitted-record Get resumes sequentially at record 3.
+	executeFileSource(t, ctx, "Get #146,, observed")
+	observed, err = ctx.Variables.Get("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, err := observed.Equal(runtime.Long(404)); err != nil || !equal {
+		t.Fatalf("second implicit Get after Seek = %v, equal=%v err=%v; want 404", observed, equal, err)
+	}
+	if loc, err := ctx.Loc(146); err != nil || loc != 3 {
+		t.Fatalf("Loc after sequential implicit Get = %d, %v; want 3", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 12 {
+		t.Fatalf("cursor after sequential implicit Get = %d, %v; want 12", cursor, err)
+	}
 	if err := ctx.CloseFileNumber(146); err != nil {
 		t.Fatal(err)
 	}
