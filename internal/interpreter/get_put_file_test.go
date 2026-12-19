@@ -6901,3 +6901,46 @@ func TestBinaryAndRandomGetPartialReadEOFAndLocRecovery(t *testing.T) {
 		})
 	}
 }
+
+
+// TestRandomFileRecordPutPreservesExistingBufferRemainder verifies that a
+// short Random-mode Put overwrites only the supplied prefix. The remainder of
+// an existing record belongs to the file buffer and must not be zero-filled.
+func TestRandomFileRecordPutPreservesExistingBufferRemainder(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["record-buffer.dat"] = &memoryVBAStream{data: []byte{
+		0x10, 0x11, 0x12, 0x13,
+		0x20, 0x21, 0x22, 0x23,
+	}}
+	if err := ctx.OpenFileNumber(221, "record-buffer.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(221, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.PutFileRecord(221, 1, []byte{0xA0, 0xA1}); err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{0xA0, 0xA1, 0x12, 0x13, 0x20, 0x21, 0x22, 0x23}
+	if got := fs.files["record-buffer.dat"].data; !bytes.Equal(got, want) {
+		t.Fatalf("first short Put bytes = %x, want %x", got, want)
+	}
+	if position, err := ctx.openFiles[221].stream.Seek(0, io.SeekCurrent); err != nil || position != 4 {
+		t.Fatalf("position after first short Put = %d, %v; want 4", position, err)
+	}
+
+	if err := ctx.PutFileRecord(221, 2, []byte{0xB0}); err != nil {
+		t.Fatal(err)
+	}
+	want = []byte{0xA0, 0xA1, 0x12, 0x13, 0xB0, 0x21, 0x22, 0x23}
+	if got := fs.files["record-buffer.dat"].data; !bytes.Equal(got, want) {
+		t.Fatalf("second short Put bytes = %x, want %x", got, want)
+	}
+	if position, err := ctx.openFiles[221].stream.Seek(0, io.SeekCurrent); err != nil || position != 8 {
+		t.Fatalf("position after second short Put = %d, %v; want 8", position, err)
+	}
+	if err := ctx.CloseFileNumber(221); err != nil {
+		t.Fatal(err)
+	}
+}
