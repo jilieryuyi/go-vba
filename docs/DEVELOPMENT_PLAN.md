@@ -11572,3 +11572,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.11 Put; recursive validation of fixed UDT array members and failure side effects in Binary/Random modes.
 - Test commit: `de0deb8dcd90fcf61651da03afcfedae65efdabf`.
 
+## 2026-12-20 — Three-level nested UDT Put identity validation
+
+- [x] Added `TestPutRejectsThreeLevelNestedUDTIdentityMismatchAtomically` for Binary and Random file modes.
+- [x] Exercises a valid root and middle declaration identity with a foreign identity at the third-level nested UDT.
+- [x] Verifies rejection preserves original file bytes, initial stream position, and open-file association.
+- [x] Keeps related coverage in `internal/interpreter/get_put_file_test.go`.
+- [ ] CI/test execution pending; no pass claimed.
+- Protocol mapping: MS-VBAL §5.4.5.11 Put; recursive UDT value compatibility and Binary/Random failure atomicity.
+- Test commits: `5e0a7e4b8e7c5dbead601382789cff525bb659b2`, `fbd57499ff4018bbac8a22f00e52226c25ed2476`.
+
