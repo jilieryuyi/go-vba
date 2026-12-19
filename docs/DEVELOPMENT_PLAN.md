@@ -1,3 +1,13 @@
+## 2026-12-20 — Append Open failure recovery
+
+- [x] Verify an Append Open initialization failure does not leave its file number registered.
+- [x] Verify the same file number can be reused by a subsequent valid Input Open.
+- [ ] Expand source-level Open statement coverage for Len setup failures and confirm whether VBA semantics require rollback or preserve the opened file.
+- [ ] Continue auditing Random record-length initialization and provider error cleanup.
+- [ ] Validate focused/full/race/vet and CI once runners execute.
+- Test commit: `47743831da178047d0ebe574581217c1079ddc19`.
+- Scope: covers Append SeekEnd initialization failure and file-number reuse; does not assert every Open failure category.
+
 ## 2026-12-20 — Open mode/access/lock validation side effects
 
 - [x] Cover out-of-range mode and lock enum values.
