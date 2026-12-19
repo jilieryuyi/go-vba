@@ -9817,3 +9817,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - MS-VBAL §5.4.5.11 specifies `FF FF` as the Random String length prefix when the value exceeds 64 kilobytes. §5.4.5.12 describes the subsequent read width as type/format-dependent but does not define an unambiguous continuation length for this sentinel in the accessible text.
 - The implementation deliberately caps variable-length strings at 65,526 characters, consistent with the MS-VBAL data-value recommendation; consequently it does not emit the sentinel. Do not label `FF FF` an invalid descriptor in normative terms, and do not invent a continuation format. Keep support status explicit as an implementation-limit/interop question pending authoritative clarification or reference-runtime evidence.
 - The prior language-level test verifies deterministic rejection under the current implementation cap, not that the sentinel is universally malformed.
+
+
+## 2026-12-19 — Random UDT Put record-length preflight regression
+
+- [x] Add source-level Random Put coverage for a registered UDT whose encoded fixed layout is larger than the Open Len value.
+- [x] Assert VBA error 59 (Bad record length).
+- [x] Assert existing destination bytes remain unchanged and the Random stream cursor remains at its original position.
+- [x] Keep coverage in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused and full Go tests when CI provides an actual runner.
+- Status: regression added; execution unverified. LP-05/LP-06 remain **In progress**.
+- Normative cross-check: MS-VBAL §5.4.5.11 says Random Put emits error 59 when written data exceeds `rec-length`; Microsoft VBA Error 59 guidance also identifies a UDT whose fixed member sizes do not match the Open Len clause.
