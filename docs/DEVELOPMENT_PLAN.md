@@ -1,3 +1,12 @@
+## 2026-12-20 — Recovery after partial Get provider error
+
+- [x] Extend Binary/Random partial non-EOF provider-error coverage with a successful retry.
+- [x] Assert Binary resumes from the actual consumed byte cursor and advances Loc after completion.
+- [x] Assert Random retries the same incomplete record and advances Loc only after completion.
+- [x] Assert a successful retry clears the previous Get EOF/error state.
+- [ ] Focused tests, full suite, race, vet, and Windows native Automation remain pending Actions runner availability.
+- Status: regression coverage committed; CI execution pending.
+
 ## 2026-12-20 — Partial Binary/Random Get with non-EOF provider error
 
 - [x] Exercise the legal `Read` result combination `(n > 0, err != nil)` with a non-EOF sentinel error.

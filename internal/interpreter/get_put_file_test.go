@@ -6944,6 +6944,29 @@ func TestBinaryAndRandomGetPartialReadNonEOFErrorPreservesState(t *testing.T) {
 			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != wantCursor {
 				t.Fatalf("stream cursor after partial provider error = %d, %v; want %d", cursor, err, wantCursor)
 			}
+			// Restore the provider and retry the incomplete operation. Binary
+			// resumes at its consumed byte cursor; Random retries the same record.
+			file.stream = base
+			if mode == VBAFileBinary {
+				got, err = ctx.GetFileBytes(144, nil, 4)
+				if err != nil || !bytes.Equal(got, []byte("EFGH")) {
+					t.Fatalf("Binary retry = %q, %v; want EFGH", got, err)
+				}
+				if loc, err := ctx.Loc(144); err != nil || loc != 8 {
+					t.Fatalf("Binary Loc after retry = %d, %v; want 8", loc, err)
+				}
+			} else {
+				got, err = ctx.GetFileRecord(144, 2)
+				if err != nil || !bytes.Equal(got, []byte("EFGH")) {
+					t.Fatalf("Random retry = %q, %v; want EFGH", got, err)
+				}
+				if loc, err := ctx.Loc(144); err != nil || loc != 2 {
+					t.Fatalf("Random Loc after retry = %d, %v; want 2", loc, err)
+				}
+			}
+			if eof, err := ctx.EOF(144); err != nil || eof {
+				t.Fatalf("EOF after successful retry = %v, %v; want false", eof, err)
+			}
 			if err := ctx.CloseFileNumber(144); err != nil {
 				t.Fatal(err)
 			}
