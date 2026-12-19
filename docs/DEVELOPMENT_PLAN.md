@@ -10144,8 +10144,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add `TestRandomGetTruncatedRecordSetsEOFWithoutCommittingDestination` to the existing `internal/interpreter/get_put_file_test.go` file-I/O statement test module.
 - [x] Verify a complete first record leaves EOF False and updates the destination.
 - [x] Verify a partial second record makes Get fail, sets EOF True, preserves the previous destination value, and leaves Loc at the last fully completed record.
-- [x] Verify the partial bytes are consumed and an explicit Seek clears the incomplete-Get EOF condition.
+- [x] Verify the partial bytes are consumed; explicit Seek does not erase the last-Get EOF condition, while a subsequent complete Get clears it.
 - [x] Cross-check Microsoft VBA EOF documentation: for Random/Binary, EOF remains False until the last executed Get cannot read a whole record. Cross-check MS-VBAL §5.4.5.12 for Get's record selection and whole-record read semantics.
 - [ ] Execute focused tests and full suite with actionable runner logs.
 - Normative references: Microsoft Learn EOF Function; MS-VBAL §5.4.5.12 Get Statement.
 - Test commit: `c6f7ae68df3b0f09adb1c082858cf28c4084d1c5`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+- Correction commit: `097b275a75b871c71fc89397fa7d0b165b769c1d`. The EOF condition tracks the last executed Get, not the current cursor position; Seek alone must not clear it.
