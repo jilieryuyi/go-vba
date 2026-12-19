@@ -39,7 +39,7 @@ func (p *Parser) parseEventDeclaration() ast.Declaration {
 	decl := &ast.EventDeclaration{Access: access, Name: name.Lexeme}
 	decl.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: name.Span.End}}
 	if p.peek().Kind == token.LeftParen {
-		decl.Parameters = p.parseParameterList()
+		decl.Parameters = p.parseParameterList(false)
 		if len(decl.Parameters) > 0 {
 			decl.NodeBase.Span.End = decl.Parameters[len(decl.Parameters)-1].GetSpan().End
 		}
