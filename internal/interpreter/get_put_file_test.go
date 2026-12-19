@@ -1238,32 +1238,33 @@ func TestRandomGetPutExplicitUDTLayoutFromSource(t *testing.T) {
 	}
 }
 
-// TestVBAUDTLayoutRejectsVariantFieldsAndArrays guards the VBA UDT restriction that Variant is not a legal
-// UDT member type, including as the element type of a fixed member array.
-func TestVBAUDTLayoutRejectsVariantFieldsAndArrays(t *testing.T) {
+// TestVBAUDTLayoutRejectsDynamicAndNestedArrayMembers verifies that UDT
+// layouts reject dynamic array members and arrays nested inside fixed arrays.
+// The runtime Kind model intentionally has no VariantKind: Variant is a
+// container whose actual value subtype is carried separately.
+func TestVBAUDTLayoutRejectsDynamicAndNestedArrayMembers(t *testing.T) {
 	tests := []struct {
 		name   string
 		fields []VBAUDTFieldLayout
 	}{
 		{
-			name: "scalar Variant member",
-			fields: []VBAUDTFieldLayout{{Name: "Value", Kind: runtime.VariantKind, Offset: 0}},
+			name: "dynamic array member",
+			fields: []VBAUDTFieldLayout{{Name: "Values", Kind: runtime.ArrayKind, Offset: 0}},
 		},
 		{
-			name: "fixed Variant array member",
-			fields: []VBAUDTFieldLayout{{Name: "Values", Kind: runtime.ArrayKind, ElementKind: runtime.VariantKind, Offset: 0,
+			name: "nested array element",
+			fields: []VBAUDTFieldLayout{{Name: "Values", Kind: runtime.ArrayKind, ElementKind: runtime.ArrayKind, Offset: 0,
 				ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}}},
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			if _, err := NewVBAUDTLayout("InvalidRecord", test.fields); err == nil {
-				t.Fatal("NewVBAUDTLayout accepted a Variant UDT member")
+				t.Fatal("NewVBAUDTLayout accepted a dynamic or nested array member")
 			}
 		})
 	}
 }
-
 
 func TestUDTGetPutRequiresRegisteredExplicitLayout(t *testing.T) {
 	ctx, _ := newFileIOContext()
