@@ -10433,3 +10433,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `9fe1cc2d6d41e7e50eb7136d91c5924853d2b8bf`.
 - Comment commit: `8233190e77f7f87304ac97864c6cbf4246d21929`.
 - Specification: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement), Random-mode short-record padding and variable-length String descriptor.
+
+
+## 2026-12-19 — Random Put Variant String existing-buffer suffix
+
+- [x] Add a source-level Random Put Variant String regression to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Assert the two-byte VarType 8 descriptor, two-byte string-length descriptor, payload, and exact preservation of the three unused bytes in a pre-existing 8-byte record.
+- [x] Verify the same value can be read back by Random Get.
+- [x] Keep ordinary String and Variant String serialization cases together in the existing Get/Put module test file.
+- [ ] Execute focused Get/Put tests and `go test ./...`; runtime verification remains pending.
+- Status: regression committed; implementation behavior unchanged; no test pass is claimed.
+- Test commit: `c9dc466506fd12695247a5c5815760ccd86a55a5`.
+- Specification: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement) and [Get statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement).
