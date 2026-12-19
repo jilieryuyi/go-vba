@@ -9531,3 +9531,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Normative basis: Microsoft VBA FileLen documentation explicitly says that for an open file it returns the size immediately before the file was opened; LOF is the current size of an open file. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/lof-function
 - Implementation commits: `9d7c5b5c716416f99fe0361aa1f53ff1fc41edff`, `0bc2ce67cdba71ebdae54a4364711b2c542d0329`.
 - Test commit: `085980b12a834dc7acc1d6c1dcb39eeb7bbfbb75`.
+
+
+## 2026-12-19 — MacID intrinsic coverage
+
+- [x] Register the VBA `MacID(constant)` intrinsic and return the four-byte Macintosh OSType as a VBA Long using big-endian byte order.
+- [x] Validate required arity and the four-single-byte-character boundary; preserve the full byte range rather than imposing an undocumented printable-character restriction.
+- [x] Add representative TEXT/OBIN/XLS8 signatures and malformed arity/length cases to the existing `internal/interpreter/builtin_functions_test.go`; no new test file.
+- [ ] Confirm the exact byte/code-page mapping and error behavior against a Macintosh VBA reference runtime; current implementation covers four-byte constants and does not claim non-ASCII MacRoman conversion.
+- [ ] Execute focused built-in tests and `go test ./...` on a functioning runner. Latest observed Actions run #25086 failed at workflow level; this is non-blocking and is not a test result.
