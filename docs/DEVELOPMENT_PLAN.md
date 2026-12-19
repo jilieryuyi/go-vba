@@ -1,3 +1,14 @@
+## 2026-12-20 — Seek decimal-to-Long banker's rounding boundaries
+
+- [x] Add source-level Binary Seek coverage for halfway decimal operands 2.5 and 3.5.
+- [x] Assert VBA Long conversion rounds ties to even (2.5 -> 2; 3.5 -> 4), rather than truncating or rounding away from zero.
+- [x] Verify resulting zero-based stream offsets and 1-based logical Seek positions, with unchanged file length.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; halfway rounding boundary only, not complete Seek or language-protocol coverage.
+- Test commits: `4026ca076fa934c18fe4227cb3ac1bb4c7413464`, `a7f9d7ee18dd4cb01b902c7c3d6e80ad71c657c6`.
+- CI: push run #25934 (`50518672771`) is queued; validation has not executed yet.
+
 ## 2026-12-20 — Seek non-numeric String coercion failure boundaries
 
 - [x] Extend the existing Binary/Random Seek Variant-to-Long coercion matrix with a non-numeric String operand (\`"not-a-number"\`).
