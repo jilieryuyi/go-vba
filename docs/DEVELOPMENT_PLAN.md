@@ -1,3 +1,13 @@
+## 2026-12-20 — Sequential Open Len Boolean source coercion
+
+- [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` module test file with Input-mode `Len = True` and `Len = False` source cases.
+- [x] Assert Boolean numeric Let-coercion precedes the sequential Len 1..32767 range check: True becomes -1 and False becomes 0; both map to VBA error 5.
+- [x] Assert invalid values fail before opening a provider stream or registering the file number.
+- [ ] Execute focused file-I/O tests, full Go suite, race, vet, formatting, and Windows native Automation when Actions supplies completed runner logs.
+- Protocol mapping: MS-VBAL §5.5.1.2.1 numeric Let-coercion and §5.4.5.1 Open Len.
+- Test commit: `a45dd2ea66bcb10591fe43957026ba6056f68892`.
+- This closes the Boolean source-expression test matrix for both Random and sequential Open Len paths; it does not claim the complete Open Len type matrix or overall protocol conformance.
+
 ## 2026-12-20 — Open Len Boolean source coercion
 
 - [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` module test file with `True` and `False` Open Random Len expressions.
