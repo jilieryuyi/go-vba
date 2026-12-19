@@ -9937,3 +9937,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue LP-05 audit for provider failures during positioning, file extension, and close/lock operations.
 - Test commit: `c2c842ea6e064e7f6089b9a565746067126740fe`. Runtime execution remains unverified; no passing test is claimed.
 - Protocol scope: checks state publication for partial Binary/Random writes after incomplete Get; does not establish all Put error or file I/O clause coverage.
+
+
+## 2026-12-19 — LP-05 Binary Seek extension failure
+
+- [x] Add provider-failure regression for writable Binary Seek when extending beyond current EOF.
+- [x] Establish prior incomplete-Get state, inject a Truncate failure, and assert EOF/Loc/cursor/file bytes remain unchanged by the rejected Seek.
+- [x] Keep the case in the existing `internal/interpreter/binary_file_io_test.go` module test file.
+- [ ] Execute focused Binary Seek tests and the full Go suite on a runner with actionable logs.
+- [ ] Add equivalent Random Seek extension failure coverage and post-write Random record-advance failure coverage.
+- [ ] Audit Lock/Unlock provider errors for lock-map consistency and retry semantics.
+- Status: regression committed in `cc5308e149c682bcbf1a261e4bc0e5c88e57df95`; runtime execution unverified. LP-05 remains **In progress**; CI failure is non-blocking.
