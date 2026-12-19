@@ -1,3 +1,15 @@
+## 2026-12-20 — Get array-element declared-type coverage
+
+- [x] Extend the consolidated semantic Get-target matrix with indexed array-element destinations.
+- [x] Cover an array of a UDT recursively containing Object, a safe scalar-only UDT array, and an Object array; assert exactly the two forbidden element types are diagnosed.
+- [x] Preserve the existing `internal/semantic/project_test.go`; no new test file and no speculative runtime change.
+- [x] Correct the index fixture to use the repository's actual AST `MissingExpression` node shape.
+- [ ] Obtain execution evidence for focused semantic tests and the full Linux/Windows Actions jobs; no run for this test commit has been returned yet.
+- [ ] Continue §5.4.5.12 matrix with multidimensional indices, nested UDT field paths, and unresolved/default-member late-bound boundaries; only implement behavior supported by normative semantics.
+- Status: regression committed; execution pending. This closes test coverage for direct array element declared types, not the whole §5.4.5.12 clause. Overall MS-VBAL coverage remains unmeasured; 100% is still the target.
+
+---
+
 ## 2026-12-20 — Main HEAD #26124 CI gate and next semantic coverage slice
 
 - [x] Confirm the active development branch is `main`; latest observed HEAD before this plan update is `7f3bcb515ac5ede4241595367c425d7e8230b9ba` (`docs(status): record Property accessor Get target coverage`).
