@@ -1693,3 +1693,63 @@ func TestCommitPeekedFileBytesRejectsInvalidOffsets(t *testing.T) {
 		if err := ctx.CommitPeekedFileBytes(32, tc.start, tc.count); err == nil { t.Errorf("commit (%d, %d) unexpectedly succeeded", tc.start, tc.count) }
 	}
 }
+
+
+func TestRejectedRandomPutPreservesLastGetStateAndStreamPosition(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-rejected-put-preserves-get-state.dat"
+	original := []byte{1, 2, 3, 4, 5, 6}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	if err := ctx.OpenFileNumber(155, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(155, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.GetFileRecord(155, 1); err != nil {
+		t.Fatalf("complete first Get = %v", err)
+	}
+	if _, err := ctx.GetFileRecord(155, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete second Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+	file := ctx.openFiles[155]
+	if !file.lastGetIncomplete {
+		t.Fatal("fixture must begin with an incomplete last Get")
+	}
+	if file.lastLoc != 1 {
+		t.Fatalf("Loc after incomplete second Get = %d, want prior completed record 1", file.lastLoc)
+	}
+	if cursor, err := file.stream.Seek(0, io.SeekCurrent); err != nil || cursor != int64(len(original)) {
+		t.Fatalf("cursor after incomplete Get = %d, %v; want %d", cursor, err, len(original))
+	}
+
+	rejected := []struct {
+		name   string
+		record int64
+		data   []byte
+	}{
+		{name: "zero record number", record: 0, data: []byte{9}},
+		{name: "record number beyond VBA Long", record: int64(math.MaxInt32) + 1, data: []byte{9}},
+		{name: "payload exceeds record length", record: 1, data: []byte{9, 8, 7, 6, 5}},
+	}
+	for _, tc := range rejected {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := ctx.PutFileRecord(155, tc.record, tc.data); err == nil {
+				t.Fatal("PutFileRecord unexpectedly accepted invalid request")
+			}
+			if !file.lastGetIncomplete {
+				t.Fatal("rejected Put changed EOF state from the last incomplete Get")
+			}
+			if file.lastLoc != 1 {
+				t.Fatalf("Loc after rejected Put = %d, want 1", file.lastLoc)
+			}
+			if cursor, err := file.stream.Seek(0, io.SeekCurrent); err != nil || cursor != int64(len(original)) {
+				t.Fatalf("cursor after rejected Put = %d, %v; want %d", cursor, err, len(original))
+			}
+			if got := fs.files[path].data; !bytes.Equal(got, original) {
+				t.Fatalf("rejected Put changed file bytes: %v, want %v", got, original)
+			}
+		})
+	}
+}
