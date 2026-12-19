@@ -23659,3 +23659,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `c7308e26f1f1337e893114e4781a574b8fcb65cc`.
 - Focused/full test execution remains pending; the latest CI status must be checked independently. No pass is claimed.
 - MS-VBAL reference: 5.4.5.1 Open Statement, Static Semantics (Input requires Read; Output requires Write; Append permits Write or Read Write).
+
+
+## 2026-12-20 — Open static-semantics audit and CI recheck
+
+- Re-audited current `main`: the consolidated `builtin_file_io_test.go` already covers all ten explicit valid Open mode/access pairs, the five mode-specific implicit access defaults, and omitted-mode Random/Read Write. Invalid Input/Output/Append combinations are exercised through source execution and assert VBA error 54 before provider creation or file-number registration.
+- The centralized file-operation policy and table-driven test cover Get/Put/Input/Line Input/Print/Write/Seek/Width/Lock/Unlock across five modes and three access modes; Binary Input and Line Input integration cases are also present.
+- No additional test file was created. These source-level checks are committed, but no runtime pass is claimed.
+- CI recheck: push run #25778 (ID `50510468834`), HEAD `cba4f8b03273f872fec023ac35a2dc91373613af`, remains queued. Both Go 1.23 and Windows native Automation jobs have no steps/logs assigned.
+- Next: audit Open Lock defaults/capability/error precedence, then FileLen/LOF/EOF/Loc/FreeFile/Close. LP-05 remains in progress; overall MS-VBAL protocol coverage is not yet measured at 100%.
