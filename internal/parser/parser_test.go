@@ -905,8 +905,8 @@ func TestProcedureLabelsAreUniqueAcrossNestedBlocks(t *testing.T) {
 
 func TestProcedureNumericStatementLabelRange(t *testing.T) {
 	for _, tc := range []struct {
-		name          string
-		label         string
+		name           string
+		label          string
 		wantDiagnostic bool
 	}{
 		{name: "zero", label: "0"},
@@ -918,7 +918,7 @@ func TestProcedureNumericStatementLabelRange(t *testing.T) {
 		{name: "very large decimal", label: "999999999999999999999999999999", wantDiagnostic: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			source := "Sub Broken()\\n" + tc.label + "\\nEnd Sub"
+			source := "Sub Broken()\n" + tc.label + "\nEnd Sub"
 			tokens, lexDiags := lexer.New(source).Scan()
 			if len(lexDiags) != 0 {
 				t.Fatalf("lexer diagnostics: %+v", lexDiags)
