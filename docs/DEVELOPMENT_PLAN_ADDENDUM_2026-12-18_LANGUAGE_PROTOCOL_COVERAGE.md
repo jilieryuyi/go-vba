@@ -2739,3 +2739,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Assert failed staged Get preserves the Binary cursor and source bytes.
 - [ ] Confirm test compilation/execution with an actionable runner; remote CI has historically failed without exposing useful step logs.
 - Status: malformed descriptor rollback coverage added to the existing file-I/O integration test file; protocol conformance for all descriptor forms remains under audit.
+
+
+## 2026-12-19 — Binary UDT explicit nonzero byte-position regression
+
+- [x] Extend `TestBinaryGetPutUDTStreamLayoutFromSource` in the existing `internal/interpreter/get_put_file_test.go` to round-trip a simple declaration-identity UDT at Binary byte position 3.
+- [x] Assert the prefix bytes and trailing sentinel remain intact around the encoded five-byte UDT; this detects incorrect zero-based/one-based position conversion and over-wide writes.
+- [x] Preserve the test-file consolidation rule; no new file was added.
+- [ ] Run the focused test and full suite on an available Go runner; current CI infrastructure failures remain non-blocking and are not passing test evidence.
+- [ ] Add nonzero-offset coverage for variable-width members and malformed/truncated UDT payloads, including success/failure cursor commit behavior.
+- Normative basis: MS-VBAL §§5.4.5.11–5.4.5.12 (Binary Put/Get byte-position semantics): https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+- Test commit: `15cadb2a668993d8fecd2ed1bfaa018e8e0e7475`.
+- Status: LP-05/LP-06 remain **In progress**; no 100% protocol-coverage or test-pass claim.
