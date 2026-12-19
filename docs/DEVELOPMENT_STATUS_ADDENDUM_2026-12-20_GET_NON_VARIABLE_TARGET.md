@@ -75,3 +75,11 @@
 - [ ] CI pending; execution has not been confirmed.
 - Test commit: `de0deb8dcd90fcf61651da03afcfedae65efdabf`.
 
+## 2026-12-20 — Three-level nested UDT Put coverage
+
+- [x] Added Binary and Random cases where the root and intermediate UDT identities match, but the third-level nested value identity differs.
+- [x] Confirmed test assertions cover unchanged bytes, cursor position zero, and open-file state on rejection.
+- [x] Reused the existing consolidated Get/Put test file.
+- [ ] CI/test execution pending.
+- Test commits: `5e0a7e4b8e7c5dbead601382789cff525bb659b2`, `fbd57499ff4018bbac8a22f00e52226c25ed2476`.
+
