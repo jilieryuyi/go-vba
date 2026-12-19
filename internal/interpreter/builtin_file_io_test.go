@@ -4522,7 +4522,7 @@ func TestInputFieldRewindClearsDeferredEOFFromLookahead(t *testing.T) {
 
 func TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines(t *testing.T) {
 	ctx, base := newFileIOContext()
-	base.files["input-unquoted-multiline.txt"] = &memoryVBAStream{data: []byte("first\\r\\nsecond,tail,")}
+	base.files["input-unquoted-multiline.txt"] = &memoryVBAStream{data: []byte("first\r\nsecond,tail,")}
 	if err := ctx.OpenFileNumber(47, "input-unquoted-multiline.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
@@ -4530,7 +4530,7 @@ func TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines(t *testing.T
 	if err != nil {
 		t.Fatalf("first unquoted field = %v; want no error", err)
 	}
-	if got, _ := first.Text(); got != "first\\r\\nsecond" {
+	if got, _ := first.Text(); got != "first\r\nsecond" {
 		t.Fatalf("first unquoted field = %q; want physical line ending preserved through comma", got)
 	}
 	second, err := ctx.readInputFieldFileNumber(47, runtime.StringKind)
