@@ -3,10 +3,11 @@
 - [x] Extend the existing Random partial-provider-error Put recovery scenario through a later source-level Random `Seek`.
 - [x] After the Seek, execute an omitted-record source-level `Get` and verify it reads the Seek-selected record rather than stale retry state.
 - [x] Assert the decoded destination, Random `Loc`, and underlying byte cursor after the implicit Get.
+- [x] Execute a second omitted-record Get and verify sequential advancement to the following record.
 - [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no additional test file and no runtime change.
 - [ ] Execute the focused test, full `go test ./...`, race, vet, formatting, and Windows native Automation; the Actions runners remain queued and no pass is claimed.
 - Protocol scope: cross-operation state regression around MS-VBAL Random `Seek` and omitted-record `Get`; this is not evidence of complete file-I/O or language-protocol coverage.
-- Test commit: `904eceaec9ea8a03a0988adb8ee9aafc1a8f7745`.
+- Test commits: `904eceaec9ea8a03a0988adb8ee9aafc1a8f7745`, `b08a190eb65e5292a63932857cefb56985bd6ca5`.
 
 ## 2026-12-20 — Random Put Seek after implicit retry
 
