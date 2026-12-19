@@ -1119,23 +1119,23 @@ func TestDirMacintoshAliasAttributeRequiresProviderAndFiltersAliases(t *testing.
 func TestDirMacIDUsesProviderCapability(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.SetFileSystem(&dirAttributeTestFileSystem{testFileSystem: &testFileSystem{}})
-	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", 0x54455854)`)); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", &H54455854)`)); err == nil {
 		t.Fatal("MacID must fail when provider does not support Macintosh file-type lookup")
 	}
 	provider := &macDirTestFileSystem{
 		dirAttributeTestFileSystem: &dirAttributeTestFileSystem{testFileSystem: &testFileSystem{}},
-		macID: 0x54455854,
+		macID: &H54455854,
 		entries: []VBAFileEntry{{Name: "readme.txt"}},
 	}
 	ctx.SetFileSystem(provider)
-	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", 0x54455854)`))
+	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", &H54455854)`))
 	if err != nil {
 		t.Fatalf("Dir with MacID: %v", err)
 	}
 	if got, _ := value.Text(); got != "readme.txt" {
 		t.Fatalf("Dir with MacID = %q, want readme.txt", got)
 	}
-	if provider.pathname != "SomePath" || provider.requested != 0x54455854 {
+	if provider.pathname != "SomePath" || provider.requested != &H54455854 {
 		t.Fatalf("MacID provider received pathname=%q value=%#x", provider.pathname, provider.requested)
 	}
 }
