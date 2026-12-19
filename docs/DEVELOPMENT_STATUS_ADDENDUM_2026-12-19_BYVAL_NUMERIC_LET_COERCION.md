@@ -36,7 +36,7 @@
 - [x] Rebound the final value as a local forced-ByVal argument; numeric typed parameters use the existing frame-entry Let-coercion correction.
 - [x] Preserved the declared ByRef transaction for preceding index parameters.
 - [x] Added consolidated regression in `internal/interpreter/property_test.go`: no callback is made to the final value reference, the index reference is read/written, and the setter's local mutation is observed through Property Get.
-- [ ] Property Set Host named regression remains open.
+- [x] Property Set Host named regression added in `TestHostNamedPropertySetTreatsFinalByRefValueAsByVal`.
 - [ ] Optional/missing/named argument permutations and alias collision cases remain open.
 - [ ] Array-valued setter value semantics remain open.
 - [ ] CI/test execution pending; no pass is claimed.
@@ -60,3 +60,5 @@
 - [ ] Reordered named arguments, Optional ByRef index references, duplicate alias collisions, and Property Set Optional permutations remain open.
 - [ ] Test execution pending CI runner availability; no pass is claimed.
 
+
+- [x] Host named Property Let now covers omitted and explicit `Missing` Optional index layouts with a final ByRef scalar value reference; see `TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal`.
