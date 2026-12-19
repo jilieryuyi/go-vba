@@ -106,6 +106,71 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 			addExpression(node.Target)
 		case *ast.ExpressionStatement:
 			addExpression(node.Expression)
+		case *ast.RandomizeStatement:
+			addExpression(node.Seed)
+		case *ast.OpenFileStatement:
+			addExpression(node.Path)
+			addExpression(node.FileNumber)
+			addExpression(node.RecordLength)
+		case *ast.CloseFileStatement:
+			for _, fileNumber := range node.FileNumbers {
+				addExpression(fileNumber)
+			}
+		case *ast.RenameFileStatement:
+			addExpression(node.OldPath)
+			addExpression(node.NewPath)
+		case *ast.PrintFileStatement:
+			addExpression(node.FileNumber)
+			for _, item := range node.Items {
+				if item != nil {
+					addExpression(item.Expression)
+				}
+			}
+		case *ast.WidthFileStatement:
+			addExpression(node.FileNumber)
+			addExpression(node.LineWidth)
+		case *ast.LineInputFileStatement:
+			addExpression(node.FileNumber)
+			addExpression(node.Target)
+		case *ast.WriteFileStatement:
+			addExpression(node.FileNumber)
+			for _, value := range node.Values {
+				addExpression(value)
+			}
+		case *ast.InputFileStatement:
+			addExpression(node.FileNumber)
+			for _, target := range node.Targets {
+				addExpression(target)
+			}
+		case *ast.PutFileStatement:
+			addExpression(node.FileNumber)
+			addExpression(node.RecordNumber)
+			addExpression(node.Value)
+		case *ast.SeekFileStatement:
+			addExpression(node.FileNumber)
+			addExpression(node.Position)
+		case *ast.LockFileStatement:
+			addExpression(node.FileNumber)
+			if node.Range != nil {
+				addExpression(node.Range.Start)
+				addExpression(node.Range.End)
+			}
+		case *ast.UnlockFileStatement:
+			addExpression(node.FileNumber)
+			if node.Range != nil {
+				addExpression(node.Range.Start)
+				addExpression(node.Range.End)
+			}
+		case *ast.ErrorStatement:
+			addExpression(node.Number)
+		case *ast.OnBranchStatement:
+			addExpression(node.Expression)
+		case *ast.LSetStatement:
+			addExpression(node.Target)
+			addExpression(node.Value)
+		case *ast.RSetStatement:
+			addExpression(node.Target)
+			addExpression(node.Value)
 		case *ast.BlockStatement:
 			for _, child := range node.Statements {
 				visit(child)
@@ -173,6 +238,7 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 			}
 			withReceivers = withReceivers[:len(withReceivers)-1]
 		case *ast.RaiseEventStatement:
+			addName(node.Name, node)
 			for _, argument := range node.Arguments {
 				if argument != nil {
 					addExpression(argument.Value)
@@ -184,6 +250,7 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 					continue
 				}
 				addName(target.Name, target)
+				addExpression(target.Target)
 				for _, bound := range target.Dimensions {
 					if bound != nil {
 						addExpression(bound.Lower)
@@ -194,6 +261,9 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 		case *ast.EraseStatement:
 			for _, name := range node.Names {
 				addName(name, node)
+			}
+			for _, target := range node.Targets {
+				addExpression(target)
 			}
 		}
 	}
