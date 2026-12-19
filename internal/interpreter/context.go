@@ -29,6 +29,7 @@ var (
 	ErrUnsupportedStatement           = errors.New("unsupported VBA statement")
 	ErrUnsupportedMember              = errors.New("unsupported VBA host member")
 	ErrInvalidForStep                 = errors.New("VBA For loop step cannot be zero")
+	ErrForLoopNotInitialized          = errors.New("VBA For loop was entered without initialization")
 	ErrInvalidExitTarget              = errors.New("VBA Exit statement has no matching construct in the current procedure")
 	ErrDuplicateProcedure             = errors.New("VBA procedure already registered")
 	ErrAmbiguousProcedure             = errors.New("ambiguous VBA procedure reference")
@@ -7357,7 +7358,8 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.pc = target
 				continue
 			}
-			if statefulTarget, found := findStatefulBranchTarget(frame.statements, jump.label); found {
+			statefulTarget, statefulTargetFound := findStatefulBranchTarget(frame.statements, jump.label)
+			if statefulTargetFound {
 				// A GoTo from outside a For/For Each body bypasses the loop's
 				// initialization. Execute the remaining lexical body, then raise
 				// error 92 at the implicit Next boundary. Do not flatten the loop
@@ -7391,7 +7393,6 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 						err = ErrForLoopNotInitialized
 					}
 				}
-			}
 				// Do/While/With are stateful owners too. Rebuild the owner
 				// around the target tail so the skipped pre-test condition and
 				// With receiver lifetime retain their normal execution semantics.
@@ -7413,6 +7414,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 						}
 					}
 				}
+			}
 			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
 				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
 				frame.labels = make(map[string]int)
