@@ -10198,3 +10198,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the focused test and full Go suite on an available runner; no test pass is claimed without execution output.
 - [ ] Extend LP-05 with lock conflict semantics, provider partial-side-effect behavior, and sequential-mode whole-file locking against the normative contract.
 - Test commit: `25228bc33b64b9afa6e8dbb409cb9b2e361554f7`. Runtime verification remains pending.
+
+
+## 2026-12-19 — Sequential Input/Output/Append whole-file lock normalization
+
+- [x] Add table-driven coverage for Input, Output, and Append in the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Verify supplied range arguments normalize to provider whole-file range `(0, 0)` for all sequential modes.
+- [x] Verify interpreter bookkeeping records the same whole-file key.
+- [x] Verify Unlock with different valid range arguments releases the sequential whole-file lock, matching the mode's whole-file normalization.
+- [x] Keep the cases in the existing file-I/O module test file; no new test file.
+- [ ] Execute focused and full Go tests on a runner with actionable logs; commit creation is not a test pass.
+- [ ] Continue LP-05 protocol audit for Random/Binary range lock boundaries, overlapping ranges, provider partial-side-effect failures, and the normative VBA distinction between Lock/Unlock forms.
+- Test commit: `04599ef419aefe3dcb8fea4ea64bbc1b190c51b3`. Runtime verification remains pending.
+- Protocol scope: verifies interpreter/provider normalization for sequential modes; does not establish OS-level inter-process lock enforcement.
