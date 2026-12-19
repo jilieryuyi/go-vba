@@ -1,3 +1,16 @@
+## 2026-12-20 — Get target recursive class-member UDT regression
+
+- [x] Extend MS-VBAL §5.4.5.12 Get-target coverage from direct class Object members to a public class data member whose declared UDT recursively contains Object.
+- [x] Add a safe sibling class UDT member and assert it does not produce a forbidden-target diagnostic.
+- [x] Assert exactly one SEM031 diagnostic and preserve the Get target source span.
+- [x] Keep all cases in the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Execute the focused semantic test and full Go/Windows CI; implementation is committed but test execution is not yet evidenced.
+- Test commit: `54263d34ee498baf037be26e97022c47e52a69bf`.
+- [ ] Inspect the Actions run for this commit when the workflow appears; queued/no-runner states do not count as validation.
+- Status: closes one recursive class-instance member target test gap only. Qualified module-member lvalues, dynamic/default-member binding, and remaining normative §5.4.5.12 cases remain open. Overall MS-VBAL coverage is unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Main HEAD #26104 CI queue gate and Get-target continuation
 
 - [x] Re-read the latest main HEAD `90f69aa3d853c0da4cd388e272f1c3c21541dcd3` and reconcile the newest semantic Get-target increment.
