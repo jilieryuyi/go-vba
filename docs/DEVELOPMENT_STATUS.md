@@ -23238,3 +23238,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Commits: implementation `d7ca3bd2`, byte-range correction `be209024`, tests `b3effea0` and `df1c3559`, plan `133ab410`.
 - Validation: source and tests are committed, but no local Go test output is available. The last observed Actions run (#25086) failed at workflow level; no pass is claimed. Continue development regardless of this infrastructure failure.
 - Remaining: validate non-ASCII MacRoman mapping and platform-specific behavior against a Macintosh VBA reference runtime.
+
+
+## 2026-12-19 — MacID byte-domain and signed Long regression coverage
+
+- Extended `TestVBAMacIDPreservesAllFourByteValues` in the existing `internal/interpreter/builtin_functions_test.go`.
+- Covers NUL, DEL, 0x80, and 0xFF bytes in the four-byte OSType payload, plus a high-bit-leading signature whose result must be a signed VBA Long.
+- No new test file created. Commits: `1b409fdc` and `6148f7d0`; plan update `a0b7f198`.
+- Validation: tests are committed but have not been executed locally. CI status must be checked separately; no pass is claimed.
+- Remaining: Macintosh-specific character/code-page mapping needs reference-runtime evidence.
