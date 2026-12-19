@@ -697,6 +697,12 @@ func TestRegisterVBAUDTStreamLayoutScopesByDeclarationIdentity(t *testing.T) {
 	if err := ctx.RegisterVBAUDTStreamLayout(wrongOrder); err == nil {
 		t.Fatal("registration accepted fields in a different declaration order")
 	}
+	wrongShape := stored
+	wrongShape.Fields = append([]VBAUDTStreamField(nil), stored.Fields...)
+	wrongShape.Fields[0].Kind = runtime.IntegerKind
+	if err := ctx.RegisterVBAUDTStreamLayout(wrongShape); err == nil {
+		t.Fatal("registration accepted a field with a different declared type")
+	}
 	if err := ctx.RegisterVBAUDTStreamLayout(VBAUDTStreamLayout{Name: "Record", Fields: stored.Fields}); err == nil {
 		t.Fatal("registration accepted a layout without declaration identity")
 	}
