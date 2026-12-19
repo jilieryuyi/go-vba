@@ -4557,16 +4557,19 @@ func (c *EvaluationContext) evaluateFileNumber(expression ast.Expression) (int, 
 	if err != nil {
 		return 0, err
 	}
-	converted, err := runtime.CLng(value)
+	// MS-VBAL §5.4.5.1.1 requires file-number expressions to be Let-coerced
+	// to Integer before applying the supported 1..511 file-number range.
+	// Conversion failures and out-of-range values are VBA error 52.
+	converted, err := runtime.Convert(value, runtime.IntegerKind)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("%w: file number: %v", ErrBadFileNumber, err)
 	}
 	number, err := converted.Int64()
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("%w: file number: %v", ErrBadFileNumber, err)
 	}
 	if number < 1 || number > 511 {
-		return 0, fmt.Errorf("file number %d is outside the supported range 1..511", number)
+		return 0, fmt.Errorf("%w: file number %d is outside the supported range 1..511", ErrBadFileNumber, number)
 	}
 	return int(number), nil
 }
