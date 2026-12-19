@@ -8246,3 +8246,57 @@ func TestVBAFileOperationModeAccessMatrix(t *testing.T) {
 		}
 	}
 }
+
+
+// TestFileInputStatementsFollowBinaryAndSequentialModeMatrix exercises the
+// actual Input # and Line Input # entry points in addition to the policy table.
+func TestFileInputStatementsFollowBinaryAndSequentialModeMatrix(t *testing.T) {
+	t.Run("Input primitive accepts Binary Read", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["binary-input.dat"] = &memoryVBAStream{data: []byte("abc")}
+		if err := ctx.OpenFileNumber(301, "binary-input.dat", VBAFileBinary, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		buffer := make([]byte, 3)
+		n, err := ctx.ReadFileNumber(301, buffer)
+		if err != nil || n != 3 || string(buffer) != "abc" {
+			t.Fatalf("ReadFileNumber = %d, %q, %v; want 3, abc, nil", n, buffer, err)
+		}
+		if err := ctx.CloseFileNumber(301); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("Line Input accepts Binary Read Write", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["binary-line-input.dat"] = &memoryVBAStream{data: []byte("binary line\r\n")}
+		if err := ctx.OpenFileNumber(302, "binary-line-input.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		line, err := ctx.ReadLineFileNumber(302)
+		if err != nil || line != "binary line" {
+			t.Fatalf("ReadLineFileNumber = %q, %v; want binary line, nil", line, err)
+		}
+		if err := ctx.CloseFileNumber(302); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("Input rejects Append Read Write", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		fs.files["append-input.dat"] = &memoryVBAStream{data: []byte("keep")}
+		if err := ctx.OpenFileNumber(303, "append-input.dat", VBAFileAppend, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		buffer := make([]byte, 1)
+		if _, err := ctx.ReadFileNumber(303, buffer); !errors.Is(err, ErrBadFileMode) {
+			t.Fatalf("ReadFileNumber on Append returned %v; want ErrBadFileMode", err)
+		}
+		if position, err := seekVBAStreamCurrent(ctx.openFiles[303].stream); err != nil || position != 0 {
+			t.Fatalf("rejected Input advanced stream to %d, err=%v; want position 0", position, err)
+		}
+		if err := ctx.CloseFileNumber(303); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
