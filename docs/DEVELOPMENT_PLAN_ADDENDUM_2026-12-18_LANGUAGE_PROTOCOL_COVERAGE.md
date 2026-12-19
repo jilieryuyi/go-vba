@@ -2703,3 +2703,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Retain the staged zero-based Binary offset and use it for the eventual cursor commit.
 - [x] Evaluate an explicit Get position expression exactly once; avoid repeating potentially side-effecting VBA expressions during commit.
 - [ ] Extend transactional coverage to complex field shapes and run focused tests when an actionable runner is available.
+
+
+### Binary UDT staging primitive hardening
+
+- [x] Add focused primitive tests for cursor-preserving peek at current and explicit positions.
+- [x] Verify commit advances only by the decoder-consumed byte count.
+- [x] Reject negative staged offsets/counts and integer-overflowing commits.
+- [ ] Bound memory usage for very large Binary streams without imposing an undocumented protocol payload limit; investigate incremental field-by-field decoding as the long-term approach.
