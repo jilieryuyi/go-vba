@@ -11644,3 +11644,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add named-class destination rejection and recursive UDT compatibility tests only after the normative/static type rule and existing resolver path are confirmed; keep tests in `get_put_file_test.go`.
 - [ ] Await executable CI evidence for the already accumulated file-I/O changes; queued jobs are not passing tests. Then run focused tests, `go test ./...`, race, vet, formatting and Windows native Automation, fixing any concrete failures.
 - Status: no runtime edit in this checkpoint because CI still has not executed and the class-vs-Object static classification path needs a targeted audit. Overall MS-VBAL clause coverage and the 100% goal remain open and unmeasured.
+
+## 2026-12-20 — Named Class Get destination regression
+
+- [x] Added `TestBinaryGetRejectsNamedClassDestinationBeforeReading` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Test registers a named class module, declares a variable with that class type, assigns a live instance, and attempts Binary Get into it.
+- [x] Verifies the file association remains open, stream position remains unchanged, and source bytes remain unchanged after rejection.
+- [x] Keeps the test in the consolidated Get/Put module suite; no new test file.
+- [ ] Test execution and CI result pending. The most recently visible main runs (#26017 and the follow-up documentation runs) remain queued; the workflow for this new test commit has not yet appeared in the runs listing.
+- [ ] Confirm whether the normative MS-VBAL Get target rule requires additional declaration-level rejection beyond the runtime Object-kind rejection; extend only with clause-backed tests for Object, named Class, Variant-contained Object, and UDT distinctions.
+- Test commit: `d7242f939aff8b69be4f9228a959c588ac9caded`.
+- Status: regression test authored, not yet executed. No pass or protocol coverage percentage is claimed.
