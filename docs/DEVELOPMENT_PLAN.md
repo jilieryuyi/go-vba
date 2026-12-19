@@ -1,3 +1,12 @@
+## 2026-12-20 — Random implicit Get after non-EOF provider failure
+
+- [x] Exercise a source-level explicit Random Get that fails after consuming a partial record with a non-EOF provider error.
+- [x] Restore the provider and execute an omitted-record `Get #fileNumber,, variable` statement.
+- [x] Assert the implicit Get retries the incomplete record rather than skipping to the next record.
+- [x] Assert destination value, Loc, EOF, and underlying stream cursor after the successful retry.
+- [ ] Focused tests and full CI execution remain pending because Actions runners are queued.
+- Status: source-level regression coverage committed; runtime verification pending.
+
 ## 2026-12-20 — Recovery after partial Get provider error
 
 - [x] Extend Binary/Random partial non-EOF provider-error coverage with a successful retry.

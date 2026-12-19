@@ -8002,6 +8002,51 @@ func TestBinaryGetZeroByteCountClearsEOFWithoutConsumingBytes(t *testing.T) {
 }
 
 
+func TestRandomGetImplicitRetryAfterNonEOFProviderErrorRetriesSameRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-provider-error-implicit-retry.dat"
+	base := &memoryVBAStream{data: []byte{101, 0, 0, 0, 202, 0, 0, 0, 47, 1, 0, 0}}
+	fs.files[path] = base
+	if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read Write As #145 Len = 4\nGet #145, 1, value")
+	file := ctx.openFiles[145]
+	providerErr := errors.New("temporary provider failure")
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: base, limit: 2, err: providerErr}
+	partial, err := ctx.GetFileRecord(145, 2)
+	if !errors.Is(err, providerErr) || !bytes.Equal(partial, []byte{202, 0}) {
+		t.Fatalf("explicit record 2 partial Get = %v, %v; want prefix and provider error", partial, err)
+	}
+	if loc, err := ctx.Loc(145); err != nil || loc != 1 {
+		t.Fatalf("Loc after incomplete record 2 = %d, %v; want 1", loc, err)
+	}
+	if eof, err := ctx.EOF(145); err != nil || eof {
+		t.Fatalf("EOF after non-EOF provider failure = %v, %v; want false", eof, err)
+	}
+	file.stream = base
+	executeFileSource(t, ctx, "Get #145,, value")
+	got, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 202 {
+		t.Fatalf("implicit Get after provider failure = %v, want record 2 value 202", got)
+	}
+	if loc, err := ctx.Loc(145); err != nil || loc != 2 {
+		t.Fatalf("Loc after implicit retry = %d, %v; want 2", loc, err)
+	}
+	if eof, err := ctx.EOF(145); err != nil || eof {
+		t.Fatalf("EOF after successful implicit retry = %v, %v; want false", eof, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after implicit retry = %d, %v; want 8", cursor, err)
+	}
+	if err := ctx.CloseFileNumber(145); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRandomGetImplicitRetryAfterExplicitRecordEOFReadsNextUncompletedRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "random-get-explicit-eof-implicit-retry.dat"
