@@ -5794,3 +5794,56 @@ func TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAUDTStreamDynamicVariantArrayRejectsMalformedElementDescriptors checks
+// that an invalid Variant element never publishes a partial UDT field map.
+func TestVBAUDTStreamDynamicVariantArrayRejectsMalformedElementDescriptors(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("MalformedDynamicVariantElement", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.IntegerKind},
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor := []byte{
+		1, 0, // one dimension
+		1, 0, 0, 0, // one element
+		0, 0, 0, 0, // lower bound zero
+	}
+	prefix := []byte{0x34, 0x12}
+	cases := []struct {
+		name string
+		element []byte
+	}{
+		{name: "unknown Variant descriptor", element: []byte{0xff, 0xff}},
+		{name: "truncated Long payload", element: []byte{0x03, 0x00, 0x12, 0x34}},
+		{name: "truncated Currency payload", element: []byte{0x06, 0x00, 0x01, 0x02, 0x03}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wire := append(append(append([]byte(nil), prefix...), descriptor...), tc.element...)
+			for _, mode := range []struct {
+				name string
+				decode func([]byte) (map[string]runtime.Variant, int, error)
+			}{
+				{name: "Random", decode: layout.DecodeRandom},
+				{name: "Binary", decode: layout.DecodeBinary},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					values, consumed, decodeErr := mode.decode(wire)
+					if decodeErr == nil {
+						t.Fatalf("accepted malformed Variant element %x: %#v", tc.element, values)
+					}
+					if consumed != 0 {
+						t.Fatalf("consumed %d bytes on malformed Variant element, want 0", consumed)
+					}
+					if values != nil {
+						t.Fatalf("returned partial UDT field map on malformed Variant element: %#v", values)
+					}
+				})
+			}
+		})
+	}
+}

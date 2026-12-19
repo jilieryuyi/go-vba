@@ -1,3 +1,14 @@
+## 2026-12-19 — Dynamic Variant-array malformed element descriptors and payloads
+
+- [x] Add a consolidated Random/Binary stream-layout UDT test for malformed Variant elements inside a dynamic Variant array.
+- [x] Cover an unknown 16-bit Variant descriptor, a known Long descriptor with truncated payload, and a known Currency descriptor with truncated payload.
+- [x] Verify malformed elements return an error, zero committed bytes, and no partially published UDT field map, including when a valid prefix member and array descriptor have already decoded.
+- [x] Reuse `internal/interpreter/vba_udt_layout_test.go`; no additional test file.
+- [ ] Execute focused Variant-array and UDT boundary tests plus the full Go suite on a runner with actionable logs.
+- [ ] Add source-level Random Get coverage for malformed Variant elements and verify complete-record cursor advancement and destination atomicity.
+- Test commit: pending.
+- Protocol scope: tests known/unknown Variant descriptor rejection and fixed-width payload truncation when Variant values occur as dynamic UDT-array elements; not a claim that all MS-VBAL Variant storage cases are complete.
+
 ## 2026-12-19 — Random stream UDT Variant prefix plus malformed dynamic-array descriptor
 
 - [x] Add a source-level malformed-record matrix where a valid Currency Variant member precedes a malformed dynamic Long-array descriptor and a trailing Byte member.
