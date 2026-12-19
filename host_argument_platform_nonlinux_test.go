@@ -11,7 +11,6 @@ import (
 )
 
 // Source: host_argument_transaction_mutation_receipt_read_other_test.go
-package govba
 
 func TestReceiptJournalReadPortableRegularFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "00000000000000000001.receipt")
@@ -31,7 +30,6 @@ func TestReceiptJournalReadPortableRejectsSymlink(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_epoch_read_other_test.go
-package govba
 
 func TestRecoveryEpochReaderPortableRegularCounter(t *testing.T) {
 	root := t.TempDir()
@@ -67,7 +65,6 @@ func TestRecoveryEpochReaderPortableRejectsSymlink(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_lease_marker_read_other_test.go
-package govba
 
 func TestRecoveryLeaseMarkerReaderPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
@@ -87,7 +84,6 @@ func TestRecoveryLeaseMarkerReaderPortableRejectsSymlink(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_lease_temp_other_test.go
-package govba
 
 func TestRecoveryLeaseOrphanTempCleanupPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
