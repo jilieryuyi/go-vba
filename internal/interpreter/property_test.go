@@ -6544,7 +6544,7 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	if err := ctx.DeclareVariable("item", instance); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.DeclareVariable("item", instance); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tobject, err := instance.Object()
+	object, err := instance.Object()
 	if err != nil {
 		t.Fatal(err)
 	}
