@@ -2445,3 +2445,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep these cases in the existing `builtin_filesystem_open_file_guard_test.go` rather than creating another test file.
 - [ ] Run focused filesystem guard tests and the full Go suite when a runner is available.
 - Normative basis: Microsoft VBA documents a run-time error when `SetAttr` targets an open file: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/setattr-statement.
+
+
+## 2026-12-19 — Filesystem metadata error mapping
+
+- [x] Add provider-driven regression coverage for FileLen, FileDateTime, GetAttr, and SetAttr when metadata lookup fails.
+- [x] Verify missing-file errors preserve fs.ErrNotExist and map to VBA 53; missing-directory-component errors preserve ErrPathNotFound and map to VBA 76.
+- [x] Keep the cases in the existing builtin_filesystem_path_errors_test.go, grouped with filesystem path/error semantics.
+- [ ] Run focused filesystem path-error tests and go test ./... when a runner is available.
+- Provider contract: return fs.ErrNotExist for a missing target file and ErrPathNotFound when a required path component is missing; see FileSystem documentation in internal/interpreter/builtin_filesystem.go.
