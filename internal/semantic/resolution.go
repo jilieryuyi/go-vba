@@ -106,6 +106,25 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 			addExpression(node.Target)
 		case *ast.ExpressionStatement:
 			addExpression(node.Expression)
+		case *ast.OptionStatement:
+			addExpression(node.Value)
+		case *ast.LocalDeclarationStatement:
+			switch declaration := node.Declaration.(type) {
+			case *ast.VariableDeclaration:
+				for _, variable := range declaration.Variables {
+					if variable == nil {
+						continue
+					}
+					for _, bound := range variable.Dimensions {
+						if bound != nil {
+							addExpression(bound.Lower)
+							addExpression(bound.Upper)
+						}
+					}
+				}
+			case *ast.ConstantDeclaration:
+				addExpression(declaration.Value)
+			}
 		case *ast.RandomizeStatement:
 			addExpression(node.Seed)
 		case *ast.OpenFileStatement:
