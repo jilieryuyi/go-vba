@@ -8815,3 +8815,21 @@ func TestSequentialFileStatementsRejectUnopenedHandleBeforeExpressions(t *testin
 		})
 	}
 }
+
+
+func TestWidthRejectsUnopenedFileBeforeEvaluatingLineWidth(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := `On Error Resume Next
+Width #1, 1 / 0`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute Width against unopened file: %v", err)
+	}
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 52 {
+		t.Fatalf("Err.Number = %d, %v; want 52 before evaluating line width", got, err)
+	}
+}
