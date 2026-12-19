@@ -10273,3 +10273,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: verifies the MS-VBAL static semantic default (omitted start is integer 1) symmetrically for Lock and Unlock, and ensures their evaluated inclusive ranges match.
 - Test commit: `6bbd45306666d2b7fa656ab5f7a7f9b91dc37b3a`.
 - Specification: MS-VBAL §5.4.5.4–§5.4.5.5; Microsoft Learn Lock/Unlock reference.
+
+
+## 2026-12-19 — Lock/Unlock validation failure state preservation
+
+- [x] Strengthen the reversed-range Lock regression to assert that neither provider locks nor interpreter bookkeeping are changed.
+- [x] Strengthen duplicate Lock coverage to assert that the original lock remains exactly once in both states after the second Lock fails.
+- [x] Strengthen mismatched-range Unlock coverage to assert that the previously acquired provider lock and interpreter bookkeeping remain intact after rejection.
+- [x] Keep all cases in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Run focused and full Go tests; runtime verification remains pending.
+- Status: expanded error-path state assertions; no runtime behavior change. Confirms rejected invalid/duplicate Lock and non-matching Unlock operations do not silently publish or discard lock state.
+- Test commit: `3d9a417554f44a6dc37b86a22bab0a5a9b1a36cc`.
