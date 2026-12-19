@@ -11453,3 +11453,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue protocol audit for Get record-number ordering and file access/mode error precedence; then validate all changes once Actions runners become available.
 - Validation status: code and focused regression committed; no test pass claimed.
 - Protocol mapping: MS-VBAL §5.4.5.11 (Put Statement), especially runtime semantics for open-file validation, Long-coerced record number, then Binary/Random data transfer.
+
+## 2026-12-20 — Get record-position handling unified
+
+- [x] Audited Get against MS-VBAL §5.4.5.12: the optional record number is Long-coerced; when omitted, behavior is as if the current file-pointer position were supplied. The specification defines the file-open check and read behavior but does not explicitly prescribe an evaluation-order precedence between a position expression and target lookup.
+- [x] Refactored `executeGetFile` to evaluate/coerce an explicit position once immediately after the open-file check, before target-value lookup, then reuse the converted position across Random, Binary UDT, Binary Variant-array, Variant, and scalar/array read paths. Random implicit position is captured once at the same stage.
+- [x] Added `TestGetEvaluatesRecordNumberBeforeResolvingTarget` to existing `get_put_file_test.go` to pin the interpreter's deterministic precedence and prevent duplicate evaluation across mode branches.
+- [ ] Confirm whether target-lookup precedence is constrained by additional normative language or compatibility evidence; do not describe this chosen ordering as an explicit MS-VBAL requirement absent such evidence.
+- [ ] CI remains queued. Recheck runs #25966–#25968 and the new Get code/test runs; no test pass is claimed until jobs actually execute.
+- Validation status: code and focused regression committed; CI execution pending.
