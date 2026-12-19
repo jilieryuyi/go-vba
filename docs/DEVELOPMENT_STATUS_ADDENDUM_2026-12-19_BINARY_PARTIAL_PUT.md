@@ -158,3 +158,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Implementation commit: 3e88fcb1d3c47c805cb2aa07150d0e046c95e31b.
 - Regression-test commit: 29477e74a3da6eeb5ce2d64ac3ed1a0bd177893b.
 - Classification: language-level Open runtime error precedence; protocol coverage pending executable verification.
+
+
+## Close unopened file-number semantics
+
+- [x] Close # now ignores each valid file number that is not currently open, continuing through the remainder of a comma-separated file-number list.
+- [x] Added TestCloseIgnoresUnopenedFileNumbersAndContinuesList and TestCloseSingleUnopenedFileNumberIsNoOp in the existing file-I/O test file.
+- [x] The tests verify no Error 52 is raised and later open file numbers in the same Close list are still closed.
+- [ ] Run focused and full Go tests; no executable verification is claimed until CI jobs complete.
+- Protocol basis: MS-VBAL §5.4.5.2 Close and Reset Statements: an unopened file number in the list has no action taken; currently open numbers are processed and disassociated.
+- Implementation commit: 39bd0b93f5fb56b0b57fc457465d4b5fc10d6de0.
+- Regression-test commit: 864ba404591f638c5f82e819b40080a9e9ca4640.
+- Classification: language-level Close runtime semantics; protocol coverage pending executable verification.
