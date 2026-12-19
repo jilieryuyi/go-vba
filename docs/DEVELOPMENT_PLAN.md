@@ -1,3 +1,13 @@
+## 2026-12-20 — Open Len Boolean source coercion
+
+- [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` module test file with `True` and `False` Open Random Len expressions.
+- [x] Assert VBA Boolean numeric coercion (`True` to -1, `False` to 0) occurs before the required 1..32767 range check and maps to error 5.
+- [x] Assert both invalid values fail before the provider opens or registers a stream.
+- [ ] Execute the focused file-I/O tests, full Go suite, race, vet, formatting, and Windows native Automation when Actions provides executable job logs.
+- Protocol basis: MS-VBAL §5.5.1.2.1 numeric Let-coercion and §5.4.5.1 Open Len Integer range.
+- Test commit: `e4961521186cc8d499520c696508f00a8b0e5b56`.
+- This is implemented test coverage, not a passing execution claim.
+
 ## 2026-12-19 — Seek beyond EOF extension timing
 
 - [x] Audited both byte-position `SeekFileNumber` and record-position `SeekFileRecord`; both call `extendVBAFileForSeek` during positioning.
