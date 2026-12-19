@@ -11494,3 +11494,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Scope: Get variable-expression target resolution and failure-side-effect safety. This is a targeted interpreter semantic regression, not a claim of complete Get or language-protocol coverage.
 - Test commit: `df20ec439dfca8aca120bb09b0b55f5ffe827c5b`.
 - CI: push run is pending observation; latest previously observed run #50521270083 remained queued with both jobs not yet started.
+
+
+## 2026-12-20 — Get nested UDT member target coverage
+
+- [x] Add a source-level Binary Get case targeting a nested UDT member expression (`record.Payload.Value`).
+- [x] Verify the selected leaf field receives the decoded value and a sibling field remains unchanged.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Get/file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.4.5.12 variable-expression target semantics; nested UDT member success path only. Static exclusions and broader UDT graph compatibility remain open.
+- Test commit: `8a5602e8daa7dbf29aa6708eaeb52ab3bcf3cb68`.
+- CI: preceding runs #50521419029 and #50521438739 remain queued; inspect this commit's push run when available.
