@@ -1,3 +1,14 @@
+## 2026-12-19 — Random stream-layout UDT malformed dynamic-array record boundaries
+
+- [x] Add a source-level Random Get malformed descriptor matrix for stream-layout UDTs with a dynamic Long array followed by a scalar Byte.
+- [x] Cover zero rank, rank above 60, truncated dimension descriptor, and zero dimension count in a full 64-byte Random record.
+- [x] Verify decode failure leaves destination array bounds/elements and trailing scalar unchanged, consumes the complete physical record, and does not misclassify a malformed full record as an incomplete physical read.
+- [x] Keep all cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Random stream UDT tests and `go test ./...` on a functioning runner. No test pass is claimed without execution evidence.
+- [ ] Extend equivalent malformed dynamic-member matrix to Variant and nested UDT arrays; then compare Random full-record advancement with Binary staged-peek cursor semantics.
+- Test commit: pending.
+- Protocol scope: distinguishes malformed logical payload in a completely read Random record from a physically truncated Random record; not a claim of complete MS-VBAL UDT coverage.
+
 ## 2026-12-19 — Random source-level UDT variable-width member integration
 
 - [x] Add a source-level Random Get/Put round-trip for a registered stream-layout UDT containing a scalar Variant, a dynamic Long array with non-zero/negative lower bound, and a trailing Byte member.
