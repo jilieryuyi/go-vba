@@ -1,14 +1,16 @@
 package interpreter
 
-// ---- Consolidated from array_object_identity_test.go ----
 import (
 	"errors"
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/token"
+	"strings"
 )
+
+// ---- Consolidated from array_object_identity_test.go ----
 
 type arrayIdentityTestObject struct {
 	name     string
@@ -865,16 +867,6 @@ func TestReconstructedArrayElementCellsShareRevisionByIndex(t *testing.T) {
 
 
 // ---- Consolidated from array_runtime_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"github.com/jilieryuyi/go-vba/internal/token"
-)
 
 func TestFixedLengthStringArrayReDimPreserveAndEraseLifecycle(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
@@ -1664,13 +1656,6 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 
 
 // ---- Consolidated from array_shape_preflight_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestArrayIndexShapeIsValidatedBeforeEvaluatingAnySubscript(t *testing.T) {
 	evaluations := 0
@@ -1729,14 +1714,6 @@ func TestArrayBoundsShapeIsValidatedBeforeEvaluatingAnyBound(t *testing.T) {
 
 
 // ---- Consolidated from array_transaction_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"strings"
-	"testing"
-)
 
 // Source: internal/interpreter/array_transaction_preflight_early_exit_test.go
 // A later target can fail during preflight, before the transaction reaches
@@ -2140,12 +2117,6 @@ func TestArrayTransactionsDetectRepeatedUDTArrayFieldStorage(t *testing.T) {
 
 
 // ---- Consolidated from object_array_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/object_array_element_argument_passing_test.go
 // Object array elements are assignable storage locations. ByRef must alias
