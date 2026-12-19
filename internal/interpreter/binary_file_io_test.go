@@ -2448,3 +2448,45 @@ func TestRandomPutShortPayloadExtendsFileToRecordBoundary(t *testing.T) {
 		t.Fatalf("Loc after short Random Put = %d, %v; want record 1", got, err)
 	}
 }
+
+
+// TestRandomPutDoesNotClearLastGetEOF verifies that EOF reports the outcome
+// of the last Get, not the most recent file-pointer or write operation.
+func TestRandomPutDoesNotClearLastGetEOF(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-preserves-last-get-eof.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x01, 0x02, 0x03, 0x04, 0xaa, 0xbb}}
+	if err := ctx.OpenFileNumber(222, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(222, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := ctx.GetFileRecord(222, 2); !errors.Is(err, io.ErrUnexpectedEOF) || !bytes.Equal(got, []byte{0xaa, 0xbb}) {
+		t.Fatalf("incomplete Random Get = %x, %v; want a two-byte prefix and unexpected EOF", got, err)
+	}
+	if eof, err := ctx.EOF(222); err != nil || !eof {
+		t.Fatalf("EOF after incomplete Random Get = %v, %v; want true", eof, err)
+	}
+
+	if err := ctx.PutFileRecord(222, 1, []byte{0x10, 0x20, 0x30, 0x40}); err != nil {
+		t.Fatalf("complete Random Put after incomplete Get: %v", err)
+	}
+	if eof, err := ctx.EOF(222); err != nil || !eof {
+		t.Fatalf("EOF after Random Put = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(222); err != nil || loc != 1 {
+		t.Fatalf("Loc after Random Put = %d, %v; want written record 1", loc, err)
+	}
+
+	if got, err := ctx.GetFileRecord(222, 1); err != nil || !bytes.Equal(got, []byte{0x10, 0x20, 0x30, 0x40}) {
+		t.Fatalf("subsequent complete Random Get = %x, %v; want newly written record", got, err)
+	}
+	if eof, err := ctx.EOF(222); err != nil || eof {
+		t.Fatalf("EOF after subsequent complete Random Get = %v, %v; want false", eof, err)
+	}
+	if loc, err := ctx.Loc(222); err != nil || loc != 1 {
+		t.Fatalf("Loc after subsequent complete Random Get = %d, %v; want record 1", loc, err)
+	}
+}
