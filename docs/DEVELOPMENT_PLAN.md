@@ -10055,3 +10055,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused seek regressions and full `go test ./...` on a runner with actionable logs.
 - [ ] Audit all other multi-stage provider failures for lost secondary causes (Truncate/Size/Seek, Close/UnlockAll) without changing protocol-defined VBA error precedence.
 - Implementation commit: `75b7b18ab82345d689fe9aece430c95f69699920`; regression test commit: `7064b984a755526ed966287ef0d52b7a6f7a9e3c`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Binary Seek post-extension size-verification failure
+
+- [x] Add `TestBinarySeekReportsSizeVerificationFailureAfterExtension` to the existing `internal/interpreter/binary_file_io_test.go`.
+- [x] Inject a provider Size error specifically on the post-Truncate verification call (initial Size succeeds, extension succeeds, verification fails).
+- [x] Assert the verification provider error is preserved with `errors.Is`.
+- [x] Assert the successful file extension remains visible, while the stream cursor, Loc, and preceding incomplete-Get EOF state are not published as a successful Seek.
+- [x] Keep the regression alongside existing Binary/Random Seek failure cases; no new test file.
+- [ ] Execute focused Binary Seek failure tests, the full Get/Put/Seek/EOF matrix, and `go test ./...` on a runner with actionable logs.
+- [ ] Decide rollback policy for post-Truncate verification failures only after confirming MS-VBAL/provider contract and reference-runtime behavior; current test explicitly documents the existing partial side effect instead of assuming rollback.
+- Test commit: `3a58775be25850d23e7b29239500a55f5cbba0c6`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
