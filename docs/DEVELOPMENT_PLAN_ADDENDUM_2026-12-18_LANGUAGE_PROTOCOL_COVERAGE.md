@@ -2396,3 +2396,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the case in `internal/interpreter/builtin_filesystem_test.go`; no additional test file.
 - [ ] Run focused filesystem tests and `go test ./...` when a functioning runner is available; no test pass is claimed yet.
 - Reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function.
+
+
+## 2026-12-19 — Dir wildcard protocol correction
+
+- [x] Align `Dir` wildcard matching with MS-VBAL §6.1.2.5.1.2: only `*` and `?` are wildcard operators.
+- [x] Treat `#` and square brackets as literal filename characters; do not import the richer `Like` character-class syntax into `Dir`.
+- [x] Replace the former tests that incorrectly expected `#` digit matching and bracket classes with focused positive/negative literal and wildcard cases in the existing `builtin_filesystem_test.go`.
+- [ ] Execute focused filesystem tests and `go test ./...` on a functioning runner; no passing test result is claimed until executable output is available.
+- Normative basis: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/bebf1c39-de9f-4e6e-b25b-f05dbf77f091 and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function.
