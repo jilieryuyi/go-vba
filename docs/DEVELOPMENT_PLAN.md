@@ -1,3 +1,17 @@
+## 2026-12-20 — Main HEAD #26124 CI gate and next semantic coverage slice
+
+- [x] Confirm the active development branch is `main`; latest observed HEAD before this plan update is `7f3bcb515ac5ede4241595367c425d7e8230b9ba` (`docs(status): record Property accessor Get target coverage`).
+- [x] Reconcile the current Get-target work: recursive class/imported UDT Object detection, qualified standard-module target visibility (including Private member exclusion and receiver shadowing), and rejection of Property Get/Set accessors are represented in the consolidated `internal/semantic/project_test.go`.
+- [x] Inspect push Actions run #26124 (ID `50556271406`) for that exact source HEAD.
+- [x] Inspect both jobs: Windows native Automation (job `155996262838`) and Test (Go 1.23) (job `155996263012`) are `queued`, with `steps=null`; no runner has executed source or tests.
+- [ ] Recheck run #26124 after runner allocation; inspect job steps and logs, repair concrete failures, and record exact test evidence. Queued is neither pass nor source failure.
+- [ ] Next semantic slice: audit ambiguous qualified module-member resolution and default-member/late-bound Get destinations against MS-VBAL §5.4.5.12; add only demonstrated gaps to `internal/semantic/project_test.go` (do not create another semantic test file).
+- [ ] Continue LP-01 clause-to-implementation/test/evidence matrix and close each normative clause with implementation mapping plus positive, negative, boundary, and error-state tests. Overall protocol coverage is unmeasured; 100% remains the release target, not a claimed percentage.
+- [ ] Keep file-I/O tests consolidated in `internal/interpreter/builtin_file_io_test.go` and `internal/interpreter/get_put_file_test.go`; do not split same-module cases into new files.
+- Status: current source changes await actual Actions runner execution. No test, race, vet, formatting, cross-compile, or Windows Automation pass is claimed.
+
+---
+
 ## 2026-12-20 — Qualified module Get target visibility matrix
 
 - [x] Extend the qualified standard-module Get-target regression with a Private Object variable.
