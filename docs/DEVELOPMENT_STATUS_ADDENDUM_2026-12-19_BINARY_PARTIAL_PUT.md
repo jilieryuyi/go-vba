@@ -85,3 +85,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Test commit: 1116f56c681a63000a8968627f62b5379cadfafc.
 - Classification: host-provider contract hardening, not an MS-VBAL language feature and not counted toward protocol coverage.
 - Next: return to normative LP-05 Random Put serialization/error-precedence audit, especially the interaction among record-number coercion, overlong record error 59, and stream/Loc state on rejected operations.
+
+
+## Put unopened-file error precedence
+
+- [x] Reordered executePutFile so the evaluated file number is checked for an open handle before the data expression is evaluated.
+- [x] Added TestPutRejectsUnopenedFileBeforeEvaluatingDataExpression to the existing internal/interpreter/builtin_file_io_test.go. The source deliberately uses a division-by-zero data expression and verifies Err.Number remains 52 for the unopened file.
+- [x] Kept coverage in the existing file-I/O test module; no new test file.
+- [ ] Run focused and full Go tests on a functioning runner; no passing result is claimed from GitHub file edits alone.
+- Protocol basis: MS-VBAL §5.4.5.11 Runtime Semantics lists error 52 for a file number that is not currently open before defining record-number coercion and mode-specific writes.
+- Implementation commit: f695ba557659fcd397fdcc3501accac5a7cc42c3.
+- Regression commit: ed1124974ce7e8f7c4d4364fff4b7b553163f5d4.
+- Classification: language-level Put runtime error precedence; contributes to protocol conformance coverage, pending executable verification.
