@@ -2853,3 +2853,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Status: explicit coverage now includes incomplete read, zero-byte Get, successful subsequent Get, and complete-but-undecodable payload; LP-06 remains **In progress** pending normative and runtime verification.
 
 - Normative clarification: MS-VBAL §5.4.5.12 specifies the Binary Get byte-position and value/descriptor read sizes, but does not define a standalone zero-byte Get operation (the grammar requires a variable). Therefore the zero-byte primitive test is an internal API regression only and is **not counted** as protocol coverage until a reachable language-level case and normative basis are established. Reference: https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+
+
+## 2026-12-19 — Binary Variant descriptor and payload boundaries
+
+- [x] Add source-level `Get #..., , value` coverage for a one-byte truncated Variant descriptor, an unknown but complete two-byte descriptor, and a recognized Long descriptor with a truncated payload.
+- [x] Assert failed reads preserve the Variant destination, distinguish physical EOF (`EOF=True` for truncated descriptor/payload) from semantic descriptor rejection (`EOF=False`), and leave source bytes unchanged.
+- [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go` file alongside Binary Get cases.
+- [ ] Execute focused and full tests on a functioning runner; no passing result is claimed without runtime output.
+- [ ] Compare all Variant type-descriptor values and payload widths against the complete MS-VBAL Variant Data File Type Descriptors / Binary File Data Formats tables; unsupported/reserved descriptor policy remains to be reconciled with the spec and supported VBA host behavior.
+- Test commit: `7a83eea2bb23e3389e234655c1a88e8f3968881b`.
+- Normative source: [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf) and [Put Statement tables](https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca). Binary Get-specific rules remain under §5.4.5.12.
+- Status: LP-06 now has language-level Variant descriptor boundary coverage; full descriptor-table coverage and runtime verification remain **In progress**.
