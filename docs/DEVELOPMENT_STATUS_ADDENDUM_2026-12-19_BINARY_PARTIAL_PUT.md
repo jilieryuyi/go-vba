@@ -181,3 +181,13 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Implementation commit: 1285db0028e6f76f810a3c23ab6d6db094650d65.
 - Regression-test commit: be00421f92d491ad947d09d96916a235d401b21f.
 - Classification: Open path association semantics; canonicalization/alias behavior requires a separate host-provider policy decision.
+
+
+## Reset statement integration coverage
+
+- [x] Audited statement dispatch: `Reset` delegates to `CloseAllFiles`, which iterates the VBA file-number range deterministically, attempts every open stream, joins close errors, and retains failed associations for retry.
+- [x] Existing provider-level tests cover deterministic close order, all-handle attempts, joined failures, and retry behavior retaining/releasing locks correctly.
+- [x] Added `TestResetClosesAllFilesAndReleasesLocks` to `internal/interpreter/builtin_file_io_test.go`; it opens Binary and Random files, locks ranges, executes the language-level Reset statement, and asserts all handles and provider locks are cleared.
+- [ ] Focused/full Go tests and CI execution remain pending; no pass claim made.
+- Protocol classification: Reset integration coverage; no implementation change was needed because the statement already delegates to the tested CloseAllFiles lifecycle.
+- Regression-test commit: fffea4a0c46f39c8737a004cfa695ad434d0583a.
