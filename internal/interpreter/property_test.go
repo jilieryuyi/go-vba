@@ -6637,8 +6637,8 @@ func TestHostNamedPropertySetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	indexReference := &propertySetterHostArgumentReference{value: runtime.Long(6)}
 	valueReference := &propertySetterHostArgumentReference{value: source.Clone()}
 	_, err = class.AssignPropertyWithNamedArguments("Child", []HostCallArgument{
-		{Name: "index", Value: runtime.Long(6), Reference: indexReference},
 		{Name: "newValue", Value: source.Clone(), Reference: valueReference},
+		{Name: "index", Value: runtime.Long(6), Reference: indexReference},
 	}, ast.SetAssignment)
 	if err != nil {
 		t.Fatalf("assign named Property Set: %v", err)
