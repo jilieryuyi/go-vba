@@ -5579,4 +5579,12 @@ func TestVBAUDTStreamRandomNestedVariantArrayAndMalformedTail(t *testing.T) {
 	partial, partialConsumed, decodeErr := parent.DecodeRandom(truncated)
 	if decodeErr == nil { t.Fatal("expected truncated trailing Long to be rejected") }
 	if partialConsumed != 0 || partial != nil { t.Fatalf("truncated parent returned consumed=%d fields=%#v; want 0 and nil", partialConsumed, partial) }
+
+	// Exercise every shorter prefix, including truncation inside the nested
+	// Variant descriptor, dynamic-array bounds/elements, and the parent tail.
+	for cut := 0; cut < len(encoded); cut++ {
+		got, used, err := parent.DecodeRandom(encoded[:cut])
+		if err == nil { t.Fatalf("prefix length %d unexpectedly decoded", cut) }
+		if used != 0 || got != nil { t.Fatalf("prefix length %d returned consumed=%d fields=%#v; want 0 and nil", cut, used, got) }
+	}
 }
