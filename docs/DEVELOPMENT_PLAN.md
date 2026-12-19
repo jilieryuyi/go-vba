@@ -10573,3 +10573,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `19c94f3225a5afa2e8fa52f5b57d54fd829b1cc9`.
 - Protocol boundary: exercises Go stream-provider read semantics at the VBA Get boundary; does not by itself establish a new MS-VBAL rule.
 
+## 2026-12-19 — Random Get provider seek failure
+
+- [x] Add `TestRandomGetSeekFailurePreservesLastGetState` in the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a seek error without moving the backing stream; verify no bytes are read and Loc remains the last completed record.
+- [x] Verify both prior EOF states are preserved, then restore the provider and retry the same record successfully.
+- [x] Keep this as provider-contract regression coverage; no runtime change or additional test file.
+- [ ] Execute focused and full tests; CI is still queued and no pass is claimed.
+- Test commit: `5092baa1fb78027e3616cd92858d6a0ff7f3f3ae`.
+
