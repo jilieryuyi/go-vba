@@ -7924,8 +7924,12 @@ func TestOpenSourceRejectsModeAccessCombinations(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			ctx, provider := newFileIOContext()
-			if err := executeFileSourceResultForTest(ctx, test.source); err == nil {
+			err := executeFileSourceResultForTest(ctx, test.source)
+			if err == nil {
 				t.Fatalf("%s unexpectedly succeeded", test.source)
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 54 {
+				t.Fatalf("%s error = %v, mapped %#v; want VBA error 54 (Bad file mode)", test.source, err, mapped)
 			}
 			if ctx.openFiles[test.number] != nil {
 				t.Fatalf("%s registered file number %d despite invalid mode/access", test.source, test.number)
@@ -8065,4 +8069,67 @@ func TestOpenRandomLenCoversDateAndScientificNotationCoercion(t *testing.T) {
 			}
 		})
 	}
+}
+
+
+// TestOpenSourceAcceptsEveryNormativeModeAccessPair verifies the complete
+// MS-VBAL Open mode/access static-semantics matrix through source execution.
+// It also checks the implicit Random/Read Write defaults.
+func TestOpenSourceAcceptsEveryNormativeModeAccessPair(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   string
+		access string
+		wantMode VBAFileMode
+		wantAccess VBAFileAccess
+	}{
+		{name: "Input Read", mode: "Input", access: "Read", wantMode: VBAFileInput, wantAccess: VBAFileRead},
+		{name: "Output Write", mode: "Output", access: "Write", wantMode: VBAFileOutput, wantAccess: VBAFileWrite},
+		{name: "Append Write", mode: "Append", access: "Write", wantMode: VBAFileAppend, wantAccess: VBAFileWrite},
+		{name: "Append Read Write", mode: "Append", access: "Read Write", wantMode: VBAFileAppend, wantAccess: VBAFileReadWrite},
+		{name: "Binary Read", mode: "Binary", access: "Read", wantMode: VBAFileBinary, wantAccess: VBAFileRead},
+		{name: "Binary Write", mode: "Binary", access: "Write", wantMode: VBAFileBinary, wantAccess: VBAFileWrite},
+		{name: "Binary Read Write", mode: "Binary", access: "Read Write", wantMode: VBAFileBinary, wantAccess: VBAFileReadWrite},
+		{name: "Random Read", mode: "Random", access: "Read", wantMode: VBAFileRandom, wantAccess: VBAFileRead},
+		{name: "Random Write", mode: "Random", access: "Write", wantMode: VBAFileRandom, wantAccess: VBAFileWrite},
+		{name: "Random Read Write", mode: "Random", access: "Read Write", wantMode: VBAFileRandom, wantAccess: VBAFileReadWrite},
+	}
+
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := fmt.Sprintf("open-mode-access-%d.dat", i)
+			provider.files[path] = &memoryVBAStream{data: []byte("existing")}
+			number := 240 + i
+			source := fmt.Sprintf("Open %q For %s Access %s As #%d", path, test.mode, test.access, number)
+			if err := executeFileSourceResultForTest(ctx, source); err != nil {
+				t.Fatalf("%s: %v", source, err)
+			}
+			file := ctx.openFiles[number]
+			if file == nil {
+				t.Fatalf("%s did not register its file number", source)
+			}
+			if file.mode != test.wantMode || file.access != test.wantAccess {
+				t.Fatalf("%s stored mode/access = %d/%d; want %d/%d", source, file.mode, file.access, test.wantMode, test.wantAccess)
+			}
+			if err := ctx.CloseFileNumber(number); err != nil {
+				t.Fatalf("close %s: %v", source, err)
+			}
+		})
+	}
+
+	t.Run("implicit Random Read Write defaults", func(t *testing.T) {
+		ctx, provider := newFileIOContext()
+		provider.files["open-default-mode.dat"] = &memoryVBAStream{data: []byte("existing")}
+		if err := executeFileSourceResultForTest(ctx, `Open "open-default-mode.dat" As #251`); err != nil {
+			t.Fatalf("Open without mode/access: %v", err)
+		}
+		file := ctx.openFiles[251]
+		if file == nil || file.mode != VBAFileRandom || file.access != VBAFileReadWrite {
+			t.Fatalf("implicit mode/access = %#v; want Random/ReadWrite", file)
+		}
+		if err := ctx.CloseFileNumber(251); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
