@@ -1742,6 +1742,56 @@ func TestVBAFileStringCodecUsesHostSingleByteEncoding(t *testing.T) {
 	}
 }
 
+func TestVBAFileRandomStringCodecSupportsDBCSByteLengths(t *testing.T) {
+	codec := testDBCSFileTextCodec{}
+	encoded, err := encodeVBAFileStringWithCodec(runtime.String("中"), true, codec)
+	if err != nil {
+		t.Fatalf("encode Random DBCS String: %v", err)
+	}
+	want := []byte{2, 0, 0x81, 0x40}
+	if !bytes.Equal(encoded, want) {
+		t.Fatalf("Random DBCS bytes = %x, want %x", encoded, want)
+	}
+	decoded, err := decodeVBAFileStringWithCodec(runtime.String(""), encoded, true, codec)
+	if err != nil {
+		t.Fatalf("decode Random DBCS String: %v", err)
+	}
+	if got, _ := decoded.Text(); got != "中" {
+		t.Fatalf("Random DBCS decoded = %q, want 中", got)
+	}
+	if _, err := encodeVBAFileStringWithCodec(runtime.String("中"), false, codec); err == nil {
+		t.Fatal("Binary String without a byte-length descriptor must retain fixed-width validation")
+	}
+}
+
+type testDBCSFileTextCodec struct{}
+
+func (testDBCSFileTextCodec) Encode(value string) ([]byte, error) {
+	switch value {
+	case "中":
+		return []byte{0x81, 0x40}, nil
+	case "A":
+		return []byte{'A'}, nil
+	case "":
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("unmapped DBCS test text %q", value)
+	}
+}
+
+func (testDBCSFileTextCodec) Decode(data []byte) (string, error) {
+	switch {
+	case bytes.Equal(data, []byte{0x81, 0x40}):
+		return "中", nil
+	case bytes.Equal(data, []byte{'A'}):
+		return "A", nil
+	case len(data) == 0:
+		return "", nil
+	default:
+		return "", fmt.Errorf("invalid DBCS test bytes %x", data)
+	}
+}
+
 func TestVBAFileStringCodecRejectsInvalidCodecBehavior(t *testing.T) {
 	tests := []struct {
 		name string
@@ -1749,7 +1799,6 @@ func TestVBAFileStringCodecRejectsInvalidCodecBehavior(t *testing.T) {
 		value string
 	}{
 		{name: "nil codec", codec: nil, value: "A"},
-		{name: "multi-byte mapping", codec: testMultiByteTextCodec{}, value: "A"},
 		{name: "unmappable character", codec: testSingleByteTextCodec{}, value: "中"},
 	}
 	for _, test := range tests {
