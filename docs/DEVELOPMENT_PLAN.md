@@ -7,7 +7,7 @@
 - [x] Keep coverage in the existing `vba_udt_layout_test.go` module test file.
 - [ ] Execute focused UDT Variant-array ANSI test and full Go suite on a runner with actionable logs.
 - [ ] Continue auditing protocol tables and unsupported/extended Variant String lengths against the language specification.
-- Test commit: pending.
+- Test commit: `434fe1d869a8d770526adf85d5f144a83d179aa0`. CI run #25208 (`50472282587`) concluded failure; job metadata: Test (Go 1.23)=failure, steps=0; Windows native Automation (Go 1.23)=failure, steps=0. No actionable step logs were returned; test execution remains unverified.
 - Protocol scope: strengthens Windows-1252 Variant String coverage inside UDT dynamic Variant arrays; does not imply all code pages or all MS-VBAL file-I/O rules are complete.
 
 ## 2026-12-19 — Late malformed Variant payload after a valid UDT array element
