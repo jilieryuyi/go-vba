@@ -6054,8 +6054,8 @@ func TestRandomGetUDTStreamDynamicArrayMalformedDescriptorPreservesDestinationAn
 			if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
 			values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Long(0))
 			if err != nil { t.Fatal(err) }
-			_ = values.SetArrayAt([]int64{-1}, runtime.Long(17))
-			_ = values.SetArrayAt([]int64{0}, runtime.Long(18))
+			if err := values.SetArrayAt([]int64{-1}, runtime.Long(17)); err != nil { t.Fatal(err) }
+			if err := values.SetArrayAt([]int64{0}, runtime.Long(18)); err != nil { t.Fatal(err) }
 			original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
 				"Values": values, "Tail": runtime.Byte(91),
 			})

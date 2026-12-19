@@ -6,7 +6,7 @@
 - [x] Keep all cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused Random stream UDT tests and `go test ./...` on a functioning runner. No test pass is claimed without execution evidence.
 - [ ] Extend equivalent malformed dynamic-member matrix to Variant and nested UDT arrays; then compare Random full-record advancement with Binary staged-peek cursor semantics.
-- Test commit: pending.
+- Test commit: `0c7ed2a970c8d8589cb62bb4278929bb99e0bb2b`. GitHub Actions returned no associated push run at checkpoint; focused execution remains unverified.
 - Protocol scope: distinguishes malformed logical payload in a completely read Random record from a physically truncated Random record; not a claim of complete MS-VBAL UDT coverage.
 
 ## 2026-12-19 — Random source-level UDT variable-width member integration
