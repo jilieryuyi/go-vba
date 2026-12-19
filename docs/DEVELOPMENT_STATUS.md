@@ -1,12 +1,12 @@
-## 2026-12-20 — Semantic declaration-reference audit and CI recheck
+## 2026-12-20 — Declaration-expression ambiguity matrix and CI gate
 
-- [x] Correctly re-read the current main HEAD: `e6b77001a8906c53111671da4fdb0f317509a1f4`; the preceding queue note records the pre-documentation HEAD and is historical.
-- [x] Recheck latest Actions run #26096 (ID `50554727641`) and runs #26095–#26092. Linux Go 1.23 and Windows native Automation remain `queued`; jobs have no execution steps/outcomes yet.
-- [x] Audit the recent semantic ambiguity diagnostic implementation: declaration-expression collection covers constant expressions, enum member values, parameter defaults, array bounds, and fixed-length String expressions; the new module-declaration regression currently exercises a constant initializer.
-- [x] Confirm the existing consolidated semantic test location is `internal/semantic/project_test.go`; do not create a one-off test file.
-- [ ] Extend the ambiguity regression matrix across the remaining declaration-expression contexts (parameter defaults, enum values, array bounds, and fixed String length) while asserting exact diagnostic count/span and no false positives for local declarations or qualified references.
-- [ ] Execute focused semantic tests and the full Go/Windows CI matrix once runners become available; inspect and fix concrete failures.
-- Status: this audit identifies a test-matrix follow-up, not a demonstrated production defect. No test pass or 100% protocol coverage is claimed. Runner starvation is not a reason to stop clause inventory or evidence-backed implementation; keep runtime changes narrowly scoped and validate as soon as executable CI is available.
+- Extended the consolidated internal/semantic/project_test.go suite with a table-driven SEM013 matrix for parameter defaults, Enum member values, array upper bounds, and fixed-length String expressions.
+- Every case uses two referenced Public declarations with the same name and asserts exactly one SEM013 diagnostic at the source identifier span. Existing project semantic tests remain the home for module/local declaration expressions and qualified-reference behavior.
+- No one-off test file was created.
+- Test commit: 66d8c91afd2c17755e5874e7a70d0b3a3e85e964.
+- Validation: no push run was returned for this exact test commit at checkpoint time; no local test execution is claimed. The latest previously observed Actions run #26098 (ID 50554834015) still had both Linux Go 1.23 and Windows native Automation jobs queued, with steps=null and no logs. This is runner allocation blockage, not a source failure or a pass.
+- Overall MS-VBAL clause coverage remains unmeasured. The 100% target is open; do not report the semantic regression matrix as overall protocol completion.
+
 
 ---
 
