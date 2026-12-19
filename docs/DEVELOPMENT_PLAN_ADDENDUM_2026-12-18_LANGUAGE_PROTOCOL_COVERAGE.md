@@ -2865,3 +2865,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Test commit: `7a83eea2bb23e3389e234655c1a88e8f3968881b`.
 - Normative source: [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf) and [Put Statement tables](https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca). Binary Get-specific rules remain under §5.4.5.12.
 - Status: LP-06 now has language-level Variant descriptor boundary coverage; full descriptor-table coverage and runtime verification remain **In progress**.
+
+
+## 2026-12-19 — Rejected Random Put request state preservation
+
+- [x] Extend the existing `internal/interpreter/binary_file_io_test.go` module test file with rejected Random Put cases for record zero, a record number beyond VBA Long, and a payload larger than the configured record length.
+- [x] Start from a real incomplete Random Get after one completed record; verify each rejected Put preserves the prior `EOF` state, `Loc`, stream cursor, and all file bytes.
+- [x] Keep all cases in the existing Random file-I/O test file; no new test file created.
+- [ ] Execute the focused test and full Go suite on a functioning runner; no passing result is claimed until executable output is available.
+- [ ] Continue LP-05 audit of Random Get/Put error precedence and last-operation state transitions against MS-VBAL and reference VBA behavior.
+- Test commit: `8d32bd718657270af82e252d4e979e6f581e5ac3`.
+- Status: rejected-request state preservation now covers invalid record bounds and oversize payload in addition to the existing oversized-Put regression; LP-05/LP-06 remain **In progress** pending normative/runtime validation.
