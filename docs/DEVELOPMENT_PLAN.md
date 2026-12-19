@@ -9776,3 +9776,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - **LP-05/LP-06:** Added nonzero Binary byte-position 3 coverage for UDT dynamic Variant arrays with an unknown later element descriptor and a truncated later Long payload; assertions retain full destination, array-bound, source-byte, and cursor rollback checks. Test commit `6edabe87d1c8d74bc078cabe5dc2ce5f5b5f64b6`. Focused/full runner evidence remains pending.
 
 - **LP-05/LP-06:** Extended the existing fixed-array + nested-UDT Binary round-trip to byte position 3, with prefix/sentinel preservation and unchanged member/bound assertions. Test commit `1131b1b00763fbee85e4a22cc8145d8dc379c0d3`; malformed nested-member nonzero-offset rollback remains open.
+
+- **LP-05/LP-06:** Extended the existing malformed nested fixed-String UDT Binary Get regression to explicit byte position 3; it asserts parent/nested destination atomicity, payload-consumed cursor position, and preservation of prefix/payload/sentinel bytes. Commits `b48aa0ac88f8005962885545d43faa4a5b14606c` and `150adba292a0f48a278973d8ce9b5d1f03171bc1`. Truncated nested payload at nonzero offset remains open.
