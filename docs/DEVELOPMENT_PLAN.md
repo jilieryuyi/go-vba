@@ -1,3 +1,15 @@
+## 2026-12-20 — Binary Seek position-query and cursor-restore failures
+
+- [x] Inject a failure in the initial `Seek(0, io.SeekCurrent)` query and verify no positioning side effect occurs.
+- [x] Verify a completed writable-file extension remains present when the subsequent original-position query fails.
+- [x] Inject a target Seek that moves the provider cursor and returns an error, followed by a separate restoration failure.
+- [x] Verify the returned error preserves both the original positioning error and the cursor-restoration error via error unwrapping.
+- [x] Verify `Loc` and incomplete-Get `EOF` remain unchanged and that a later retry can reach the target position.
+- [x] Keep both regressions and provider doubles in `internal/interpreter/get_put_file_test.go`; no additional test file and no runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; Actions runners are still queued without execution.
+- Protocol scope: Binary Seek initial-position query failure and failed recovery error composition; not a guarantee of cursor integrity when a provider refuses restoration, nor complete language-protocol coverage.
+- Test commit: `e56c2adae2bf7c572cc3a1c4d8c4cb862a981438`.
+
 ## 2026-12-20 — Seek recovery when provider moves before returning an error
 
 - [x] Add a provider double that actually moves the backing cursor to the requested absolute offset and then returns an injected error once.
