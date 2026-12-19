@@ -9550,3 +9550,18 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused MacID and built-in tests on a functioning Go runner. CI remains non-blocking; no pass is claimed before execution.
 - Remaining MacID protocol work: verify Macintosh-specific character/code-page mapping against a reference runtime rather than assuming UTF-8 or Windows ANSI.
 - Test commits: `1b409fdc`, `6148f7d0`.
+
+
+## 2026-12-19 — Main-branch continuation checkpoint (language protocol first)
+
+- Baseline reviewed: `main` HEAD `ebf39b37948e6f527cb67f22c1dd4648f604503c` (latest recorded change: MacID byte-domain and signed Long test progress).
+- [x] Reconcile the current main-branch state with the prior language-protocol plan and latest status/handoff notes.
+- [x] Confirm the existing test ownership rule is still followed for MacID: implementation tests remain in `internal/interpreter/builtin_functions_test.go`; no new test file.
+- [x] Inspect the latest push Actions run #25096 (`50466208508`): both Go 1.23 and Windows native Automation jobs concluded failure with `steps: null` and no job logs. This is not evidence of a source-level failure or a test pass; continue development.
+- [ ] LP-03/LP-06: extend Variant array protocol coverage beyond scalar malformed payloads; audit nested array rejection/acceptance against the normative Variant descriptor grammar, then verify Get assignment and stream-cursor commit boundaries. Keep all cases in `internal/interpreter/vba_variant_file_codec_test.go` or the existing file-I/O module test file according to ownership.
+- [ ] LP-05: continue Binary/Random Get/Put error precedence, partial-consumption, Loc/EOF and destination mutation atomicity in `internal/interpreter/binary_file_io_test.go`.
+- [ ] LP-08: complete a revision-specific audit of MS-VBAL 3.0 change entries before treating any feature list as authoritative; record exact revision and clause mapping rather than assuming older 2.x text is current.
+- [ ] MacID: obtain Macintosh reference-runtime evidence for character-to-byte mapping and platform-specific errors before implementing any MacRoman conversion; current byte-preserving OSType packing is intentionally not a claim of complete character encoding support.
+- [ ] Execute focused tests and `go test ./...` when a functioning runner is available. CI runner startup failures remain non-blocking and never count as passing validation.
+
+Progress rule: implementation + same-module regression + normative mapping + available execution evidence are required to mark a protocol task complete. Keep unexecuted tests explicitly marked unverified. The 100% target is measured only after a clause-by-clause matrix exists; registered checkbox completion ratios are not protocol coverage.
