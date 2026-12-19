@@ -14,6 +14,7 @@
 - [x] Verify Binary Loc reflects bytes consumed, while Random Loc remains at the last completed record.
 - [x] Verify the underlying stream cursor reflects the actual consumed prefix.
 - [x] Verify a later non-EOF provider failure clears an earlier physical-EOF state for both Binary and Random Get, while retaining each mode's Loc and cursor semantics.
+- [x] Cover a provider that repeatedly returns (0, nil): Binary and Random Get surface `io.ErrNoProgress`, do not set EOF, and preserve Loc and the underlying cursor.
 - [x] Keep related tests in the existing Get/Put module test file; no additional test file beyond this focused status record.
 - [ ] Run the focused test and `go test ./...` on a functioning runner; runtime execution is not yet verified.
 

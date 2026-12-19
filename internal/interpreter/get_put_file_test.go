@@ -7456,3 +7456,40 @@ func TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF(t *testing.T) {
 		})
 	}
 }
+
+
+// noProgressReadVBAStream models a provider that repeatedly reports no progress.
+type noProgressReadVBAStream struct { VBAFileStream }
+
+func (s noProgressReadVBAStream) Read([]byte) (int, error) { return 0, nil }
+
+// TestBinaryAndRandomGetNoProgressProviderErrorDoesNotSetEOF verifies that
+// exhausting the stream no-progress guard is not mistaken for physical EOF.
+func TestBinaryAndRandomGetNoProgressProviderErrorDoesNotSetEOF(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom { name = "Random" }
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "get-no-progress-" + name + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCD")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(125, path, mode, VBAFileRead); err != nil { t.Fatal(err) }
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(125, 4); err != nil { t.Fatal(err) }
+			}
+			file := ctx.openFiles[125]
+			file.stream = noProgressReadVBAStream{VBAFileStream: stream}
+			var got []byte
+			var err error
+			if mode == VBAFileBinary { got, err = ctx.GetFileBytes(125, nil, 4) } else { got, err = ctx.GetFileRecord(125, 1) }
+			if !errors.Is(err, io.ErrNoProgress) || len(got) != 0 {
+				t.Fatalf("Get = %q, %v; want empty payload and io.ErrNoProgress", got, err)
+			}
+			if eof, err := ctx.EOF(125); err != nil || eof { t.Fatalf("EOF after no-progress %s Get = %v, %v; want false", name, eof, err) }
+			if loc, err := ctx.Loc(125); err != nil || loc != 0 { t.Fatalf("Loc after no-progress %s Get = %d, %v; want 0", name, loc, err) }
+			if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 0 { t.Fatalf("cursor after no-progress %s Get = %d, %v; want 0", name, position, err) }
+			if err := ctx.CloseFileNumber(125); err != nil { t.Fatal(err) }
+		})
+	}
+}
