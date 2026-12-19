@@ -3535,3 +3535,67 @@ Lock #183, ` + test.rangeExpr
 		})
 	}
 }
+
+
+// failOnceCloseFileSystem injects a single Close failure into streams opened
+// through the source-level Open statement. It embeds the in-memory provider so
+// its filesystem metadata behavior remains unchanged.
+type failOnceCloseFileSystem struct {
+	*memoryIOFileSystem
+	closeErr error
+}
+
+func (fs *failOnceCloseFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	stream, err := fs.memoryIOFileSystem.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	return &failOnceCloseVBAFileStream{VBAFileStream: stream, closeErr: fs.closeErr}, nil
+}
+
+// TestVBACloseStatementCanRetryProviderFailureFromSource verifies that a
+// provider Close failure is surfaced by Close # without unregistering the file
+// number, and that a later source-level Close # can complete the same handle.
+func TestVBACloseStatementCanRetryProviderFailureFromSource(t *testing.T) {
+	ctx, baseFS := newFileIOContext()
+	providerErr := errors.New("source-level Close provider failure")
+	fs := &failOnceCloseFileSystem{memoryIOFileSystem: baseFS, closeErr: providerErr}
+	ctx.SetFileSystem(fs)
+
+	openAndClose, lexDiagnostics := lexer.New("Open \"close-retry.txt\" For Binary Access Read Write As #1\nClose #1").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(openAndClose).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); !errors.Is(err, providerErr) {
+		t.Fatalf("first source-level Close = %v, want provider error", err)
+	}
+	file := ctx.openFiles[1]
+	if file == nil {
+		t.Fatal("failed source-level Close must retain file number 1")
+	}
+	if fs.files["close-retry.txt"].closed {
+		t.Fatal("failed source-level Close unexpectedly closed the provider stream")
+	}
+
+	retryTokens, lexDiagnostics := lexer.New("Close #1").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("retry lexer diagnostics: %+v", lexDiagnostics)
+	}
+	retryStatements, parseDiagnostics := parser.New(retryTokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("retry parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(retryStatements); err != nil {
+		t.Fatalf("retry source-level Close: %v", err)
+	}
+	if ctx.openFiles[1] != nil {
+		t.Fatal("successful source-level Close retry must unregister file number 1")
+	}
+	if !fs.files["close-retry.txt"].closed {
+		t.Fatal("successful source-level Close retry did not close the provider stream")
+	}
+}
