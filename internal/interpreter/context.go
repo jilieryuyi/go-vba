@@ -4586,17 +4586,26 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 	binaryVariantArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && cell.arrayElementDefault.Kind() == runtime.EmptyKind
 	var udtLayout *VBAUDTLayout
+	var udtStreamLayout *VBAUDTStreamLayout
 	var udtArrayLayout *VBAUDTLayout
 	if current.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := current.UserDefinedTypeName()
 		if typeErr != nil {
 			return typeErr
 		}
-		layout, exists := c.registeredVBAUDTLayout(current)
-		if !exists {
-			return fmt.Errorf("Get: UDT %s has no explicitly registered byte layout for its declaration identity", typeName)
+		identity, identityErr := current.UserDefinedTypeIdentity()
+		if identityErr != nil {
+			return identityErr
 		}
-		udtLayout = &layout
+		if streamLayout, exists := c.registeredVBAUDTStreamLayout(identity); exists {
+			udtStreamLayout = &streamLayout
+		} else {
+			layout, exists := c.registeredVBAUDTLayout(current)
+			if !exists {
+				return fmt.Errorf("Get: UDT %s has no explicitly registered stream or byte layout for its declaration identity", typeName)
+			}
+			udtLayout = &layout
+		}
 	} else if current.Kind() == runtime.ArrayKind && cell.arrayElementDefault.Kind() == runtime.UserDefinedKind {
 		if identityErr := c.validateVBAUDTArrayDeclarationIdentity(current, cell.arrayElementDefault, "Get"); identityErr != nil {
 			return identityErr
@@ -4657,6 +4666,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			}
 		} else if udtLayout != nil {
 			size = udtLayout.Size
+		} else if udtStreamLayout != nil {
+			// Random Get reads a full record; the stream decoder ignores padding.
+			size = 0
 		} else if current.Kind() == runtime.StringKind {
 			if file.mode != VBAFileRandom {
 				text, _ := current.Text()
@@ -4816,6 +4828,18 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	}
 	if variantTarget {
 		value, _, err = decodeVBAFileVariantWithCodec(current, data, file.mode == VBAFileRandom, c.currentFileTextCodec())
+	} else if udtStreamLayout != nil {
+		if file.mode != VBAFileRandom {
+			return fmt.Errorf("Get: declaration stream UDT is currently supported only in Random mode")
+		}
+		fields, consumed, decodeErr := udtStreamLayout.DecodeRandomWithCodec(data, c.currentFileTextCodec())
+		if decodeErr != nil {
+			return decodeErr
+		}
+		if consumed > len(data) {
+			return fmt.Errorf("Get: UDT stream decoder consumed %d bytes from %d-byte record", consumed, len(data))
+		}
+		value = newVBAUDTLayoutValue(VBAUDTLayout{Name: udtStreamLayout.Name, TypeIdentity: udtStreamLayout.TypeIdentity}, fields)
 	} else if udtLayout != nil {
 		// Decode into the existing declaration value so UDT identity (including
 		// nested declaration identities) survives Get # assignment.
