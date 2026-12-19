@@ -5785,6 +5785,38 @@ func TestSeekPositionLongCoercionTiesAndRange(t *testing.T) {
 	}
 }
 
+func TestRandomSeekRejectsInvalidLongPositionWithoutExtendingFile(t *testing.T) {
+	for _, position := range []string{"0.4", "2147483648"} {
+		t.Run("reject position "+position, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-seek-invalid-position.dat"
+			stream := &memoryVBAStream{data: []byte("abcdefgh"), pos: 3}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(143, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(143, 4); err != nil {
+				t.Fatal(err)
+			}
+			if err := executeFileSourceResultForTest(ctx, "Seek #143, "+position); err == nil {
+				t.Fatalf("Random Seek #143, %s should fail after Long coercion/range validation", position)
+			}
+			if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 3 {
+				t.Fatalf("cursor after rejected Random Seek = %d, %v; want unchanged 3", got, err)
+			}
+			if got, err := ctx.LOF(143); err != nil || got != 8 {
+				t.Fatalf("LOF after rejected Random Seek = %d, %v; want unchanged 8", got, err)
+			}
+			if got, err := ctx.Loc(143); err != nil || got != 0 {
+				t.Fatalf("Loc after rejected Random Seek = %d, %v; want unchanged 0", got, err)
+			}
+			if err := ctx.CloseFileNumber(143); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["explicit-put-then-implicit.dat"] = &memoryVBAStream{}
