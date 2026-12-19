@@ -1,3 +1,15 @@
+## 2026-12-20 — Get target recursive class-member UDT regression
+
+- [x] Added a regression for `Get #n, customer.Payload`, where the public class data member is a UDT that contains another UDT containing Object.
+- [x] Added a safe class-member UDT control case and asserted only the forbidden nested Object path produces SEM031.
+- [x] Verified the test asserts the diagnostic source span and is consolidated in `internal/semantic/project_test.go`.
+- [ ] Await focused/full test execution and inspect the corresponding Linux and Windows Actions jobs; no passing result is claimed yet.
+- Test commit: `54263d34ee498baf037be26e97022c47e52a69bf`.
+- Protocol scope: MS-VBAL §5.4.5.12, recursive declared-type restriction for class-instance data-member Get targets. This is one additional matrix case, not clause closure.
+- Remaining: qualified module-member lvalues, property/default-member and late-bound target semantics, plus full normative clause accounting. Overall protocol coverage remains unmeasured.
+
+---
+
 ## 2026-12-20 — Main HEAD #26104 CI queue gate and Get-target continuation
 
 - [x] Confirmed `main` HEAD is `90f69aa3d853c0da4cd388e272f1c3c21541dcd3` (`docs(status): record cross-project Get target coverage`).
