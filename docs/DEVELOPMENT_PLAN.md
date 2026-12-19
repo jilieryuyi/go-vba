@@ -1,3 +1,12 @@
+## 2026-12-19 — Random String length-unit conformance audit
+
+- [x] Qualify implementation comments: interpreting the Random String descriptor as encoded payload bytes is the current implementation behavior, not a fully verified MS-VBAL rule for multibyte host encodings.
+- [ ] Cross-check the descriptor unit against a VBA-compatible runtime using SBCS and DBCS strings with equal character counts but different encoded byte counts.
+- [ ] Separate the MS-VBAL variable String character-count implementation limit (the String type uses 16-bit Unicode code points; §3.1 recommends no more than 2^16-10 characters) from the two-byte Random on-disk descriptor and host ANSI payload length.
+- [ ] Confirm behavior when a DBCS payload exceeds the representable ordinary 16-bit descriptor range; do not infer a follow-on extended-length field from the `FF FF` marker.
+- Normative references: [MS-VBAL §3.1 Character Encodings](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6fb0e924-7189-4ce6-a0ea-49bac1c25832), [§5.4.5.11 Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca), [§3.1 Data Values and Value Types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2).
+- Documentation-only implementation comment commit: `2df54319aba457227733394e471d17b866fdf19c`.
+
 ## 2026-12-19 — Random String reserved-length marker clarification
 
 - [x] Align decoder diagnostics with MS-VBAL wording: `0xFFFF` is the special marker specified when a Random String value exceeds 64 KiB, not an implemented or specified generic extended-length header.
