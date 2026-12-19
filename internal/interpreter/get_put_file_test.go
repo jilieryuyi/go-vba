@@ -7996,3 +7996,65 @@ func TestRandomPutZeroProgressWriteCanBeRetried(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(138); err != nil { t.Fatal(err) }
 }
+
+// failOnceAtSeekVBAStream fails one absolute seek to a selected offset and
+// delegates all other stream operations to the backing provider.
+type failOnceAtSeekVBAStream struct {
+	VBAFileStream
+	offset int64
+	err error
+	failed bool
+}
+
+func (s *failOnceAtSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && offset == s.offset && !s.failed {
+		s.failed = true
+		return 0, s.err
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+// TestRandomPutAdvanceSeekFailureRetainsWrittenRecordAndCanRetry verifies
+// that a failed post-write positioning operation reports an error without
+// pretending the accepted record bytes were rolled back.
+func TestRandomPutAdvanceSeekFailureRetainsWrittenRecordAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-advance-seek-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("........")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(139, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(139, 4); err != nil { t.Fatal(err) }
+
+	advanceErr := errors.New("injected next-record seek failure")
+	provider := &failOnceAtSeekVBAStream{VBAFileStream: base, offset: 8, err: advanceErr}
+	file := ctx.openFiles[139]
+	file.stream = provider
+	file.lastLoc = 1
+
+	if err := ctx.PutFileRecord(139, 2, []byte("AB")); !errors.Is(err, advanceErr) {
+		t.Fatalf("PutFileRecord post-write seek error = %v; want injected error", err)
+	}
+	if got, want := string(fs.files[path].data), "....AB.."; got != want {
+		t.Fatalf("file after post-write seek failure = %q; want accepted record %q", got, want)
+	}
+	if loc, err := ctx.Loc(139); err != nil || loc != 2 {
+		t.Fatalf("Loc after accepted record with failed advance = %d, %v; want 2", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after failed advance seek = %d, %v; want restored post-write position 6", cursor, err)
+	}
+
+	if err := ctx.PutFileRecord(139, 2, []byte("AB")); err != nil {
+		t.Fatalf("retry Random Put after advance-seek recovery: %v", err)
+	}
+	if got, want := string(fs.files[path].data), "....AB.."; got != want {
+		t.Fatalf("file after successful retry = %q; want %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful retry = %d, %v; want 8", cursor, err)
+	}
+	if loc, err := ctx.Loc(139); err != nil || loc != 2 {
+		t.Fatalf("Loc after successful retry = %d, %v; want 2", loc, err)
+	}
+	if err := ctx.CloseFileNumber(139); err != nil { t.Fatal(err) }
+}
