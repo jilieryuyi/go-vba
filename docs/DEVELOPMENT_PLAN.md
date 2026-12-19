@@ -11386,3 +11386,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue LP-03/LP-06 UDT dynamic-array and multidimensional serialization boundaries in `internal/interpreter/get_put_file_test.go`.
 - Validation status: run #25953 has not executed; no test pass/failure is claimed.
 - Overall status unchanged: LP-01, LP-02, LP-03, LP-05, LP-06, and LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% language-protocol coverage remains unachieved.
+
+## 2026-12-20 — File-query clause audit and CI runner recheck
+
+- [x] Recheck the workflow triggered by `56b369189c7bed75ed979e283b31d36ff0125728`: run #25954 (ID `50519760132`) exists.
+- [x] Inspect run #25954 jobs: Go 1.23 test job `155882252757` and Windows native Automation job `155882253028` are both still queued with `steps: null`; no test result is available.
+- [x] Inspect current `LOF`, `EOF`, and `Loc` implementations and their consolidated tests. Existing coverage already includes LOF Long overflow/provider errors; Output EOF; Binary/Random Get-driven EOF; sequential line-input EOF; mode-specific Loc units; and FileLen pre-Open size snapshots.
+- [x] Identify the key behavioral split to preserve in future clause mapping: sequential EOF queries provider cursor and size; Binary/Random EOF reflects incomplete Get state; Output EOF is always True; Binary/Random Loc reports last completed byte/record position while sequential Loc uses 128-byte units.
+- [ ] Verify each behavior against the exact normative MS-VBAL wording and record exact clause/table references before changing implementation; current source comments alone are not sufficient normative evidence.
+- [ ] Review untested transitions around Input/Append EOF after line-input lookahead, end-of-line terminators, and provider errors; add only demonstrated missing cases to `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Continue Binary/Random dynamic UDT-array and multidimensional layout coverage in `internal/interpreter/get_put_file_test.go`, including byte layout and failure atomicity.
+- [ ] Recheck run #25954 and earlier queued runs when runners become available; inspect logs and fix actionable failures. No pass/failure is claimed while jobs have no steps.
+- Validation status: source/test audit only; no local test execution is available through the current repository workflow. CI is still queued.
+- Overall plan unchanged: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% protocol coverage not yet achieved.
