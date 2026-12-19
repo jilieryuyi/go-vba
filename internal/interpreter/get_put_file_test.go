@@ -5926,7 +5926,9 @@ func TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCurso
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			fileName := fmt.Sprintf("stream-binary-invalid-array-%d.dat", index)
-			fs.files[fileName] = &memoryVBAStream{data: append([]byte(nil), tc.data...)}
+			streamData := append([]byte{0xAA, 0xBB}, tc.data...)
+			streamData = append(streamData, 0xCC)
+			fs.files[fileName] = &memoryVBAStream{data: append([]byte(nil), streamData...)}
 			module := &ast.Module{Name: fmt.Sprintf("BinaryInvalidArray%d", index), Declarations: []ast.Declaration{
 				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
 					{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
@@ -5943,7 +5945,7 @@ func TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCurso
 				"Values": emptyArray, "Tail": runtime.Byte(77),
 			})
 			if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
-			source := fmt.Sprintf("Open %q For Binary Access Read Write As #208\nGet #208, 1, record", fileName)
+			source := fmt.Sprintf("Open %q For Binary Access Read Write As #208\nGet #208, 3, record", fileName)
 			tokens, lexDiagnostics := lexer.New(source).Scan()
 			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
 			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
@@ -5962,7 +5964,7 @@ func TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCurso
 			position, err := ctx.SeekFileNumber(208, nil)
 			if err != nil { t.Fatal(err) }
 			if position != 1 { t.Fatalf("failed Get moved Binary cursor to %d, want 1", position) }
-			if !bytes.Equal(fs.files[fileName].data, tc.data) { t.Fatal("failed Get modified source bytes") }
+			if !bytes.Equal(fs.files[fileName].data, streamData) { t.Fatalf("failed Get modified source bytes: %x", fs.files[fileName].data) }
 		})
 	}
 }
