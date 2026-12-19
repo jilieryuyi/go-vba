@@ -9801,3 +9801,19 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute the focused test, broader Get/Put tests, and full Go suite on a runner with actionable logs.
 - [ ] Revisit extended-length support only if MS-VBAL or a VBA reference runtime supplies the continuation payload grammar; do not invent an extension format.
 - Status: implementation/test added; execution remains unverified. LP-04 and LP-05 remain **In progress**.
+
+
+## 2026-12-19 — Random Put oversized-record atomicity
+
+- [x] Strengthen the existing source-level homogeneous-array Random Put test: after error 59 (Bad record length), assert the backing file bytes are unchanged.
+- [x] Assert the failed Put does not move the stream cursor from its pre-write position.
+- [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [x] Normative basis: MS-VBAL §5.4.5.11 states that a Random Put payload larger than `<rec-length>` raises error 59; write must not partially alter the target record.
+- [ ] Execute focused test and full suite when a runner provides actionable logs.
+- Status: regression added; execution unverified. LP-05/LP-06 remain **In progress**.
+
+### Extended-length Variant String audit qualification
+
+- MS-VBAL §5.4.5.11 specifies `FF FF` as the Random String length prefix when the value exceeds 64 kilobytes. §5.4.5.12 describes the subsequent read width as type/format-dependent but does not define an unambiguous continuation length for this sentinel in the accessible text.
+- The implementation deliberately caps variable-length strings at 65,526 characters, consistent with the MS-VBAL data-value recommendation; consequently it does not emit the sentinel. Do not label `FF FF` an invalid descriptor in normative terms, and do not invent a continuation format. Keep support status explicit as an implementation-limit/interop question pending authoritative clarification or reference-runtime evidence.
+- The prior language-level test verifies deterministic rejection under the current implementation cap, not that the sentinel is universally malformed.
