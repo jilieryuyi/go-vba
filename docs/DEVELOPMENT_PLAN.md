@@ -1,3 +1,15 @@
+## 2026-12-20 — Binary Seek file extension and state preservation
+
+- [x] Verify Binary Seek to a later byte extends writable files to the requested 1-based byte position.
+- [x] Cover both Binary Read Write and Write access.
+- [x] Assert the resulting `LOF` and zero-based stream cursor.
+- [x] Assert Seek does not overwrite the last completed `Loc` value or clear the previous incomplete-Get EOF state.
+- [x] Verify Binary Read-only Seek moves the cursor without extending the physical file and preserves `Loc`/EOF state.
+- [x] Keep both regressions in the existing `internal/interpreter/get_put_file_test.go`; no new test file and no runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; GitHub Actions runners are queued without execution.
+- Protocol scope: MS-VBAL §5.4.5.3 Binary Seek file-size behavior and Binary EOF/Loc state boundaries; not a claim of complete file-I/O or language-protocol coverage.
+- Test commit: `38a38875ec6370b1d492bca505cad3429f969586`.
+
 ## 2026-12-20 — Random Seek file extension and access-mode boundary
 
 - [x] Verify Random Seek to a later record extends a writable file to the selected record's full byte extent.
