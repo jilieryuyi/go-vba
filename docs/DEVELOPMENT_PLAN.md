@@ -1,3 +1,13 @@
+## 2026-12-20 — Random Seek rejects invalid Long positions without side effects
+
+- [x] Cover a fractional position that rounds to zero under Variant-to-Long coercion.
+- [x] Cover a position above the positive signed VBA Long range.
+- [x] Assert rejected Random Seek preserves the underlying stream cursor, file length (`LOF`), and `Loc`.
+- [x] Keep both cases in the existing `internal/interpreter/get_put_file_test.go`; no additional test file and no runtime change.
+- [ ] Focused/full/race/vet and Windows Native Automation execution remain pending; GitHub Actions runners have been queued without starting.
+- Protocol scope: Random `Seek` position conversion and rejection side effects; not a claim of complete Seek or language-protocol coverage.
+- Test commits: `7335cdfa74a369154fdeb64ff657d10b030bf8d9`, `9868b7ae5359bf0a1c76a5c23f368010dd6a0f48`.
+
 ## 2026-12-20 — Random Put retry, Seek, then implicit Get
 
 - [x] Extend the existing Random partial-provider-error Put recovery scenario through a later source-level Random `Seek`.
