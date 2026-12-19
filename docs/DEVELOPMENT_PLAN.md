@@ -10151,3 +10151,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `c6f7ae68df3b0f09adb1c082858cf28c4084d1c5`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
 
 - Correction commit: `097b275a75b871c71fc89397fa7d0b165b769c1d`. The EOF condition tracks the last executed Get, not the current cursor position; Seek alone must not clear it.
+
+
+## 2026-12-19 — Binary/Random Get EOF and Loc recovery matrix
+
+- [x] Add `TestBinaryAndRandomGetPartialReadEOFAndLocRecovery` to the existing `internal/interpreter/get_put_file_test.go` module.
+- [x] Binary partial Get: verify EOF=True and Loc reports the last byte actually read.
+- [x] Random partial Get: verify EOF=True while Loc remains the last fully completed record.
+- [x] For both modes, restore a readable provider, complete a later Get, and verify EOF=False plus the mode-specific Loc update.
+- [x] Cross-check Microsoft Learn EOF, Get, and Loc semantics. EOF is based on whether the last Get could read an entire record; Binary Loc is the last byte read, while Random Loc is the last record read/written.
+- [ ] Execute focused tests and full suite with actionable runner logs.
+- Normative references: Microsoft Learn EOF Function, Get Statement, Loc Function; MS-VBAL §5.4.5.12 Get Statement.
+- Test commit: `f7dae469d50761785b647a225044ac2b8f3cb655`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
