@@ -4138,3 +4138,60 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMemberWithNestedObjectUDT(t *te
 		t.Fatalf("diagnostic span = %#v, want Get target span %#v", forbidden[0].Span, testSpan())
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsDiagnosesQualifiedModuleGetTargets(t *testing.T) {
+	model, err := project.New("QualifiedModuleGetTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &ast.Module{
+		Name: "Storage", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	getModuleMember := func(name string) ast.Statement {
+		return &ast.GetFileStatement{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Target: &ast.MemberExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Storage"},
+				Name: name,
+			},
+		}
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				getModuleMember("Payload"),
+				getModuleMember("Count"),
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{storage, main} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden, nonVariable := 0, 0
+	for _, diagnostic := range analysis.Diagnostics {
+		switch diagnostic.Code {
+		case diagnosticGetTargetForbiddenType:
+			forbidden++
+		case diagnosticGetTargetNotVariable:
+			nonVariable++
+		}
+	}
+	if forbidden != 1 || nonVariable != 0 {
+		t.Fatalf("qualified module Get diagnostics: forbidden=%d non-variable=%d, want 1 and 0; all=%+v", forbidden, nonVariable, analysis.Diagnostics)
+	}
+}
