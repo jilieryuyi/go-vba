@@ -2592,3 +2592,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Retain malformed zero-rank/zero-size descriptor rejection coverage in the existing Random/Binary descriptor matrix.
 - [ ] Do not infer that a zero-rank dynamic-array descriptor is a valid Put representation merely from the MS-VBAL abstract Array value domain's empty/no-dimension case; obtain a normative Put rule or interoperability evidence before changing the wire format.
 - [ ] Continue LP-05 by auditing record-length/cursor handling when a dynamic-array UDT member is followed by another member and when the record boundary truncates the descriptor or payload.
+
+
+## 2026-12-19 — LP-05 record-boundary integration follow-up
+
+- [x] Resume from the current `main` head `3115f9fccfa36534186220d50395640a3b35d32f` (`docs: record dynamic UDT array allocation-state audit`); preserve the existing P0 language-protocol workstream and consolidated module-test ownership.
+- [x] Confirm the current UDT stream codec tests cover nested Variant/dynamic-array members, following-member alignment, exact consumed-byte accounting, and atomic rejection of every truncated encoded prefix in `internal/interpreter/vba_udt_layout_test.go`.
+- [x] Confirm the current file-I/O integration tests are grouped in `internal/interpreter/get_put_file_test.go`; codec-level consumed-byte tests do not by themselves prove the actual Get/Put file pointer and Random record-boundary behavior.
+- [ ] LP-05 next implementation slice: add source-level Get/Put integration cases for a UDT containing a dynamic-array member followed by a scalar member, in both Random and Binary modes; verify the following scalar remains aligned and Get publishes no partial destination on a malformed/truncated record.
+- [ ] Before asserting cursor rollback/commit behavior, trace the actual file pointer update path and compare it with MS-VBAL §5.4.5.10/§5.4.5.11 and the Random record-length rules. Keep any normative ambiguity explicit; do not infer cursor semantics from codec-level `consumed` values.
+- [ ] Add all file-I/O regressions to the existing `internal/interpreter/get_put_file_test.go`; do not create a separate test file. Keep UDT codec-specific cases in `internal/interpreter/vba_udt_layout_test.go`.
+- [x] Inspect push Actions run #25135 for the current head: it concluded `failure`, but the connector exposes no executable job-step evidence. Per project policy this is CI infrastructure evidence only, does not block implementation, and is neither a source-level test failure nor a passing test result.
+- Status: LP-05 remains **In progress**; LP-03/LP-06 remain **In progress**; LP-07 remains **CI infrastructure degraded / non-blocking**. No 100% protocol-coverage claim and no test-pass claim is made.
+- Normative references: [MS-VBAL §5.4.5.11 Put Statement](https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca), [Office VBA Get statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement), and [MS-VBAL §5.4.5.1 Open Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b).
