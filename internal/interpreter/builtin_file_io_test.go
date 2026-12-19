@@ -2867,3 +2867,131 @@ func TestFileLenReturnsPreOpenSizeForTruncatedOpenFile(t *testing.T) {
 		t.Fatalf("close file: %v", err)
 	}
 }
+
+
+// failingVBAFileRangeLocker injects provider errors without changing the
+// underlying lock set, allowing the interpreter's bookkeeping to be checked.
+type failingVBAFileRangeLocker struct {
+	VBAFileStream
+	lockErr      error
+	unlockErr    error
+	unlockAllErr error
+}
+
+func (s failingVBAFileRangeLocker) LockFileRange(int64, int64) error {
+	return s.lockErr
+}
+
+func (s failingVBAFileRangeLocker) UnlockFileRange(int64, int64) error {
+	return s.unlockErr
+}
+
+func (s failingVBAFileRangeLocker) UnlockAllFileRanges() error {
+	return s.unlockAllErr
+}
+
+func TestLockUnlockProviderFailuresPreserveBookkeeping(t *testing.T) {
+	t.Run("Lock failure is retryable and does not publish a lock", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "lock-provider-failure.dat"
+		fs.files[path] = &memoryVBAStream{}
+		if err := ctx.OpenFileNumber(171, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[171]
+		providerErr := errors.New("provider rejected Lock")
+		base := file.stream
+		file.stream = failingVBAFileRangeLocker{VBAFileStream: base, lockErr: providerErr}
+
+		start, end := int64(2), int64(5)
+		if err := ctx.LockFileNumber(171, &start, &end); !errors.Is(err, providerErr) {
+			t.Fatalf("Lock error = %v, want provider error", err)
+		}
+		if len(file.locked) != 0 {
+			t.Fatalf("failed Lock published bookkeeping: %#v", file.locked)
+		}
+		if len(fs.files[path].locks) != 0 {
+			t.Fatalf("failed Lock changed provider lock set: %#v", fs.files[path].locks)
+		}
+
+		file.stream = base
+		if err := ctx.LockFileNumber(171, &start, &end); err != nil {
+			t.Fatalf("retry Lock after provider recovery: %v", err)
+		}
+		if len(file.locked) != 1 || len(fs.files[path].locks) != 1 {
+			t.Fatalf("retry Lock state: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+	})
+
+	t.Run("single-range Unlock failure retains bookkeeping and is retryable", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "unlock-provider-failure.dat"
+		fs.files[path] = &memoryVBAStream{}
+		if err := ctx.OpenFileNumber(172, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		start, end := int64(3), int64(7)
+		if err := ctx.LockFileNumber(172, &start, &end); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[172]
+		base := file.stream
+		providerErr := errors.New("provider rejected Unlock")
+		file.stream = failingVBAFileRangeLocker{VBAFileStream: base, unlockErr: providerErr}
+
+		if err := ctx.UnlockFileNumber(172, &start, &end); !errors.Is(err, providerErr) {
+			t.Fatalf("Unlock error = %v, want provider error", err)
+		}
+		key := vbaFileRange{start: start, end: end}
+		if _, exists := file.locked[key]; !exists {
+			t.Fatalf("failed Unlock removed bookkeeping for %#v", key)
+		}
+		if len(fs.files[path].locks) != 1 {
+			t.Fatalf("failed Unlock changed provider lock set: %#v", fs.files[path].locks)
+		}
+
+		file.stream = base
+		if err := ctx.UnlockFileNumber(172, &start, &end); err != nil {
+			t.Fatalf("retry Unlock after provider recovery: %v", err)
+		}
+		if len(file.locked) != 0 || len(fs.files[path].locks) != 0 {
+			t.Fatalf("retry Unlock left locks: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+	})
+
+	t.Run("Unlock all failure retains every lock", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "unlock-all-provider-failure.dat"
+		fs.files[path] = &memoryVBAStream{}
+		if err := ctx.OpenFileNumber(173, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		firstStart, firstEnd := int64(1), int64(2)
+		secondStart, secondEnd := int64(8), int64(10)
+		if err := ctx.LockFileNumber(173, &firstStart, &firstEnd); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.LockFileNumber(173, &secondStart, &secondEnd); err != nil {
+			t.Fatal(err)
+		}
+		file := ctx.openFiles[173]
+		base := file.stream
+		providerErr := errors.New("provider rejected UnlockAll")
+		file.stream = failingVBAFileRangeLocker{VBAFileStream: base, unlockAllErr: providerErr}
+
+		if err := ctx.UnlockFileNumber(173, nil, nil); !errors.Is(err, providerErr) {
+			t.Fatalf("Unlock all error = %v, want provider error", err)
+		}
+		if len(file.locked) != 2 || len(fs.files[path].locks) != 2 {
+			t.Fatalf("failed Unlock all lost locks: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+
+		file.stream = base
+		if err := ctx.UnlockFileNumber(173, nil, nil); err != nil {
+			t.Fatalf("retry Unlock all after provider recovery: %v", err)
+		}
+		if len(file.locked) != 0 || len(fs.files[path].locks) != 0 {
+			t.Fatalf("retry Unlock all left locks: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+	})
+}
