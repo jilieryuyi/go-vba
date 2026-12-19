@@ -139,6 +139,47 @@ type VBAFileSequentialBufferSizing interface {
 	SetSequentialBufferSize(size int) error
 }
 
+// validateVBAFileOperation enforces the MS-VBAL §5.4.5.1 operation
+// matrix. Keeping this policy in one place prevents broad Read/Write checks
+// from accidentally allowing an operation in the wrong file mode.
+func validateVBAFileOperation(file *vbaOpenFile, operation string) error {
+	if file == nil {
+		return ErrBadFileNumber
+	}
+	allowed := false
+	switch operation {
+	case "Get":
+		allowed = (file.mode == VBAFileBinary || file.mode == VBAFileRandom) &&
+			(file.access == VBAFileRead || file.access == VBAFileReadWrite)
+	case "Put":
+		allowed = (file.mode == VBAFileBinary || file.mode == VBAFileRandom) &&
+			(file.access == VBAFileWrite || file.access == VBAFileReadWrite)
+	case "Input", "Line Input":
+		allowed = (file.mode == VBAFileBinary && (file.access == VBAFileRead || file.access == VBAFileReadWrite)) ||
+			(file.mode == VBAFileInput && file.access == VBAFileRead)
+	case "Print", "Write":
+		allowed = (file.mode == VBAFileAppend && (file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
+			(file.mode == VBAFileOutput && file.access == VBAFileWrite)
+	case "Seek", "Width", "Lock", "Unlock":
+		switch file.mode {
+		case VBAFileAppend:
+			allowed = file.access == VBAFileWrite || file.access == VBAFileReadWrite
+		case VBAFileBinary, VBAFileRandom:
+			allowed = file.access == VBAFileRead || file.access == VBAFileWrite || file.access == VBAFileReadWrite
+		case VBAFileInput:
+			allowed = file.access == VBAFileRead
+		case VBAFileOutput:
+			allowed = file.access == VBAFileWrite
+		}
+	default:
+		return fmt.Errorf("unknown VBA file operation %q", operation)
+	}
+	if !allowed {
+		return fmt.Errorf("%w: %s is not permitted for mode %d and access %d", ErrBadFileMode, operation, file.mode, file.access)
+	}
+	return nil
+}
+
 type vbaOpenFile struct {
 	path                string
 	mode                VBAFileMode
@@ -411,6 +452,9 @@ func (c *EvaluationContext) LockFileNumber(number int, start, end *int64) error 
 	if file == nil {
 		return fmt.Errorf("%w: Lock file number %d is not open", ErrBadFileNumber, number)
 	}
+	if err := validateVBAFileOperation(file, "Lock"); err != nil {
+		return fmt.Errorf("Lock file number %d: %w", number, err)
+	}
 	locking, ok := file.stream.(VBAFileRangeLocking)
 	if !ok {
 		return fmt.Errorf("Lock: stream provider does not support range locking")
@@ -447,6 +491,9 @@ func (c *EvaluationContext) UnlockFileNumber(number int, start, end *int64) erro
 	file := c.openFile(number, "Unlock")
 	if file == nil {
 		return fmt.Errorf("%w: Unlock file number %d is not open", ErrBadFileNumber, number)
+	}
+	if err := validateVBAFileOperation(file, "Unlock"); err != nil {
+		return fmt.Errorf("Unlock file number %d: %w", number, err)
 	}
 	locking, ok := file.stream.(VBAFileRangeLocking)
 	if !ok {
@@ -487,7 +534,7 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 	if file == nil {
 		return 0, fmt.Errorf("%w: Write file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.access == VBAFileRead || file.mode == VBAFileInput {
+	if file.mode == VBAFileInput || file.access == VBAFileRead {
 		return 0, fmt.Errorf("%w: Write file number %d is not writable", ErrBadFileMode, number)
 	}
 	n, err := file.stream.Write(data)
@@ -510,27 +557,11 @@ func (c *EvaluationContext) SetFileWidthNumber(number, width int) error {
 	if file == nil {
 		return fmt.Errorf("%w: Width file number %d is not open", ErrBadFileNumber, number)
 	}
+	if err := validateVBAFileOperation(file, "Width"); err != nil {
+		return fmt.Errorf("Width file number %d: %w", number, err)
+	}
 	if width < 0 || width > 255 {
 		return runtime.ErrInvalidProcedureCall
-	}
-	switch file.mode {
-	case VBAFileAppend:
-		if file.access == VBAFileRead {
-			return ErrBadFileMode
-		}
-	case VBAFileInput:
-		if file.access != VBAFileRead {
-			return ErrBadFileMode
-		}
-	case VBAFileOutput:
-		if file.access != VBAFileWrite {
-			return ErrBadFileMode
-		}
-	case VBAFileBinary, VBAFileRandom:
-		// Width # is defined as a no-op for these modes, but its arguments
-		// and file-number association are still validated.
-	default:
-		return ErrBadFileMode
 	}
 	if file.mode != VBAFileBinary && file.mode != VBAFileRandom {
 		file.lineWidth = width
@@ -550,8 +581,8 @@ func (c *EvaluationContext) WriteLineFileNumber(number int, text string, termina
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
-		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Print"); err != nil {
+		return fmt.Errorf("Print file number %d: %w", number, err)
 	}
 	var output strings.Builder
 	column := file.lineColumn
@@ -599,8 +630,8 @@ func (c *EvaluationContext) AdvancePrintZoneFileNumber(number int) error {
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
-		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Print"); err != nil {
+		return fmt.Errorf("Print file number %d: %w", number, err)
 	}
 	spaces := 14 - (file.lineColumn % 14)
 	return c.WriteLineFileNumber(number, strings.Repeat(" ", spaces), false)
@@ -614,8 +645,8 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
-		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Print"); err != nil {
+		return fmt.Errorf("Print file number %d: %w", number, err)
 	}
 	if count < 0 {
 		return runtime.ErrInvalidProcedureCall
@@ -651,8 +682,8 @@ func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) er
 	if file == nil {
 		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.mode != VBAFileOutput && file.mode != VBAFileAppend {
-		return fmt.Errorf("%w: Print file number %d requires Output or Append mode", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Print"); err != nil {
+		return fmt.Errorf("Print file number %d: %w", number, err)
 	}
 	if column < 1 {
 		column = 1
@@ -690,8 +721,8 @@ func (c *EvaluationContext) ReadFileNumber(number int, data []byte) (int, error)
 	if file == nil {
 		return 0, fmt.Errorf("%w: Read file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.access == VBAFileWrite || file.mode == VBAFileOutput {
-		return 0, fmt.Errorf("%w: Read file number %d is not readable", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Input"); err != nil {
+		return 0, fmt.Errorf("Input file number %d: %w", number, err)
 	}
 	n, err := file.stream.Read(data)
 	if n < 0 || n > len(data) {
@@ -709,8 +740,8 @@ func (c *EvaluationContext) ReadLineFileNumber(number int) (string, error) {
 	if file == nil {
 		return "", fmt.Errorf("%w: Line Input file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.mode != VBAFileInput || file.access != VBAFileRead {
-		return "", fmt.Errorf("%w: Line Input file number %d requires Input mode", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Line Input"); err != nil {
+		return "", fmt.Errorf("Line Input file number %d: %w", number, err)
 	}
 	line := make([]byte, 0, 128)
 	var one [1]byte
@@ -869,6 +900,9 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 	file := c.openFile(number, "Seek")
 	if file == nil {
 		return 0, fmt.Errorf("%w: Seek file number %d is not open", ErrBadFileNumber, number)
+	}
+	if err := validateVBAFileOperation(file, "Seek"); err != nil {
+		return 0, fmt.Errorf("Seek file number %d: %w", number, err)
 	}
 	if file.mode == VBAFileRandom {
 		if file.recordLen < 1 {
