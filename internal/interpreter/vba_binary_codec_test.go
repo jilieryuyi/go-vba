@@ -3089,3 +3089,20 @@ func TestRandomDynamicArrayEncoderAcceptsMaximumProtocolRank(t *testing.T) {
 		}
 	}
 }
+
+
+func TestRandomDynamicArrayEncoderRejectsRankAboveProtocolMaximum(t *testing.T) {
+	// Keep the descriptor just one dimension beyond the supported 60-rank
+	// boundary, with a single element per dimension to isolate rank validation.
+	bounds := make([]runtime.ArrayBound, 61)
+	for dimension := range bounds {
+		bounds[dimension] = runtime.ArrayBound{Lower: int64(dimension), Upper: int64(dimension)}
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := encodeVBAFileDynamicArray(array, runtime.LongKind); err == nil {
+		t.Fatal("expected 61-dimensional Random array to be rejected")
+	}
+}
