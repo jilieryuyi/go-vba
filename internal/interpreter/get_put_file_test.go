@@ -8210,3 +8210,45 @@ func TestRandomSeekExtentFailurePreservesCursorAndCanRetry(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(142); err != nil { t.Fatal(err) }
 }
+
+// TestRandomSeekPositionFailureRetainsExtendedFileAndCanRetry verifies that
+// extension is not rolled back when the subsequent positioning seek fails,
+// while the stream cursor is restored and a retry can complete the Seek.
+func TestRandomSeekPositionFailureRetainsExtendedFileAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-position-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("....")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(143, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(143, 4); err != nil { t.Fatal(err) }
+	if _, err := base.Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+
+	seekErr := errors.New("injected Random Seek positioning failure")
+	provider := &failOnceAtSeekVBAStream{VBAFileStream: base, offset: 8, err: seekErr}
+	file := ctx.openFiles[143]
+	file.stream = provider
+	file.lastLoc = 1
+
+	if _, err := ctx.SeekFileRecord(143, 3); !errors.Is(err, seekErr) {
+		t.Fatalf("SeekFileRecord positioning error = %v; want injected failure", err)
+	}
+	if got, want := string(fs.files[path].data), "....\x00\x00\x00\x00\x00\x00\x00\x00"; got != want {
+		t.Fatalf("file after positioning failure = %q; want retained extension %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+		t.Fatalf("cursor after positioning failure = %d, %v; want restored cursor 1", cursor, err)
+	}
+	if loc, err := ctx.Loc(143); err != nil || loc != 1 {
+		t.Fatalf("Loc after positioning failure = %d, %v; want last completed record 1", loc, err)
+	}
+
+	gotRecord, err := ctx.SeekFileRecord(143, 3)
+	if err != nil || gotRecord != 3 { t.Fatalf("retry SeekFileRecord = %d, %v; want record 3", gotRecord, err) }
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful retry = %d, %v; want target offset 8", cursor, err)
+	}
+	if loc, err := ctx.Loc(143); err != nil || loc != 1 {
+		t.Fatalf("Loc after successful retry = %d, %v; want last completed record 1", loc, err)
+	}
+	if err := ctx.CloseFileNumber(143); err != nil { t.Fatal(err) }
+}
