@@ -2454,3 +2454,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the cases in the existing builtin_filesystem_path_errors_test.go, grouped with filesystem path/error semantics.
 - [ ] Run focused filesystem path-error tests and go test ./... when a runner is available.
 - Provider contract: return fs.ErrNotExist for a missing target file and ErrPathNotFound when a required path component is missing; see FileSystem documentation in internal/interpreter/builtin_filesystem.go.
+
+
+## 2026-12-19 — Random Variant/String length sentinel protocol audit
+
+- [x] Re-check MS-VBAL §5.4.5.11 against the existing Random String boundary tests and Variant codec.
+- [x] Confirm the normative table specifies a 16-bit Random String length prefix and says values greater than 64 KiB use the FF FF sentinel.
+- [x] Confirm the cited normative text does not define the subsequent extended-length byte layout; do not invent a continuation format or silently interpret FF FF as an ordinary 65,535-byte length.
+- [x] Retain explicit rejection of the unresolved sentinel in the existing vba_variant_file_codec_test.go; current encoder remains bounded to the representable non-sentinel range.
+- [ ] Resolve the post-sentinel representation using a normative clarification or reference-runtime interoperability evidence before enabling extended lengths.
+- Normative reference: MS-VBAL §5.4.5.11, Variant Data File Type Descriptors / Binary File Data Formats, https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/[ms-vbal].pdf (PDF page 113).
