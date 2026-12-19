@@ -334,6 +334,8 @@ func (l *Lexer) isFileNumberContext() bool {
 		return strings.EqualFold(last.Lexeme, "input")
 	case "close":
 		return first == len(l.tokens)-1 || last.Kind == token.Comma
+	case "width", "reset":
+		return first == len(l.tokens)-1
 	case "lock", "unlock":
 		return first == len(l.tokens)-1
 	default:
