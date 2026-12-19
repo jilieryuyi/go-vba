@@ -5527,6 +5527,53 @@ func TestBinaryEOFTracksIncompleteGetRatherThanSeekPosition(t *testing.T) {
 	}
 }
 
+func TestSequentialLineInputEOFTracksConsumedLineTerminators(t *testing.T) {
+	tests := []struct {
+		name       string
+		contents   string
+		lines      []string
+		wantEOF    []bool
+		wantErrors []bool
+	}{
+		{name: "empty file", contents: "", wantErrors: []bool{true}, wantEOF: []bool{true}},
+		{name: "unterminated final line", contents: "tail", lines: []string{"tail"}, wantEOF: []bool{true}},
+		{name: "LF terminated final line", contents: "tail\\n", lines: []string{"tail"}, wantEOF: []bool{true}},
+		{name: "CR terminated final line", contents: "tail\\r", lines: []string{"tail"}, wantEOF: []bool{true}},
+		{name: "CR lookahead preserves next line", contents: "first\\rsecond", lines: []string{"first", "second"}, wantEOF: []bool{false, true}},
+		{name: "empty line before remaining data", contents: "\\nnext", lines: []string{"", "next"}, wantEOF: []bool{false, true}},
+	}
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := fmt.Sprintf("sequential-line-eof-%d.txt", i)
+			fs.files[path] = &memoryVBAStream{data: []byte(test.contents)}
+			if err := ctx.OpenFileNumber(201+i, path, VBAFileInput, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := ctx.EOF(201 + i); err != nil || got != (len(test.contents) == 0) {
+				t.Fatalf("initial EOF = %v, %v; want %v", got, err, len(test.contents) == 0)
+			}
+			for lineIndex, wantLine := range test.lines {
+				got, err := ctx.ReadLineFileNumber(201 + i)
+				if err != nil || got != wantLine {
+					t.Fatalf("Line Input %d = %q, %v; want %q", lineIndex, got, err, wantLine)
+				}
+				if eof, err := ctx.EOF(201 + i); err != nil || eof != test.wantEOF[lineIndex] {
+					t.Fatalf("EOF after line %d = %v, %v; want %v", lineIndex, eof, err, test.wantEOF[lineIndex])
+				}
+			}
+			if len(test.wantErrors) != 0 {
+				if _, err := ctx.ReadLineFileNumber(201 + i); !errors.Is(err, io.EOF) {
+					t.Fatalf("Line Input on empty file = %v; want io.EOF", err)
+				}
+			}
+			if err := ctx.CloseFileNumber(201 + i); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestEOFForOutputModeIsAlwaysTrue(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "eof-output-always-true.txt"
