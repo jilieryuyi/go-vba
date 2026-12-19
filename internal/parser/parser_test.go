@@ -904,18 +904,38 @@ func TestProcedureLabelsAreUniqueAcrossNestedBlocks(t *testing.T) {
 
 
 func TestProcedureNumericStatementLabelRange(t *testing.T) {
-	source := "Sub Broken()\n2147483648\nEnd Sub"
-	tokens, lexDiags := lexer.New(source).Scan()
-	if len(lexDiags) != 0 {
-		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	for _, tc := range []struct {
+		name          string
+		label         string
+		wantDiagnostic bool
+	}{
+		{name: "zero", label: "0"},
+		{name: "zero with leading zeroes", label: "000"},
+		{name: "maximum", label: "2147483647"},
+		{name: "maximum with leading zeroes", label: "0002147483647"},
+		{name: "above maximum", label: "2147483648", wantDiagnostic: true},
+		{name: "uint32 overflow", label: "4294967296", wantDiagnostic: true},
+		{name: "very large decimal", label: "999999999999999999999999999999", wantDiagnostic: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "Sub Broken()\\n" + tc.label + "\\nEnd Sub"
+			tokens, lexDiags := lexer.New(source).Scan()
+			if len(lexDiags) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiags)
+			}
+			_, diagnostics := New(tokens).ParseProcedureDeclaration()
+			foundRangeDiagnostic := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == diagPAR252 {
+					foundRangeDiagnostic = true
+					break
+				}
+			}
+			if foundRangeDiagnostic != tc.wantDiagnostic {
+				t.Fatalf("diagnostics = %+v, want PAR252 present=%t", diagnostics, tc.wantDiagnostic)
+			}
+		})
 	}
-	_, diagnostics := New(tokens).ParseProcedureDeclaration()
-	for _, diagnostic := range diagnostics {
-		if diagnostic.Code == diagPAR252 {
-			return
-		}
-	}
-	t.Fatalf("diagnostics = %+v, want %s for out-of-range numeric label", diagnostics, diagPAR252)
 }
 
 
