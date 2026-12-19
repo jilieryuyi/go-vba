@@ -5808,6 +5808,19 @@ func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 	if got, err := ctx.Loc(135); err != nil || got != 4 {
 		t.Fatalf("Loc after explicit+implicit Random Puts = %d, %v; want record 4", got, err)
 	}
+
+	// Seek selects the next implicit Put record from the physical file pointer.
+	executeFileSource(t, ctx, "Seek #135, 6\nvalue = 55\nPut #135,, value")
+	want = append(want, 0, 0, 0, 0, 0, 55, 0, 0)
+	if got := fs.files["explicit-put-then-implicit.dat"].data; !bytes.Equal(got, want) {
+		t.Fatalf("Random records after Seek+implicit Put = %v, want %v", got, want)
+	}
+	if position, err := ctx.openFiles[135].stream.Seek(0, io.SeekCurrent); err != nil || position != 24 {
+		t.Fatalf("stream position after Seek+implicit Put = %d, %v; want 24", position, err)
+	}
+	if got, err := ctx.Loc(135); err != nil || got != 6 {
+		t.Fatalf("Loc after Seek+implicit Put = %d, %v; want record 6", got, err)
+	}
 }
 
 
