@@ -5864,7 +5864,7 @@ func TestRandomSeekPastEOFExtendsWritableFileByWholeRecord(t *testing.T) {
 	}
 }
 
-func TestRandomSeekPastEOFDoesNotExtendReadOnlyFile(t *testing.T) {
+func TestRandomSeekPastEOFDoesNotExtendReadOnlyFileOrSetEOF(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "random-seek-readonly-no-extend.dat"
 	fs.files[path] = &memoryVBAStream{data: []byte("ABCDEF")}
@@ -5881,8 +5881,19 @@ func TestRandomSeekPastEOFDoesNotExtendReadOnlyFile(t *testing.T) {
 	if got, err := ctx.LOF(95); err != nil || got != 6 {
 		t.Fatalf("LOF after read-only seek = %d, %v; want unchanged 6", got, err)
 	}
+	// In Random mode, EOF is based on the last Get, not the current
+	// position. Seeking beyond the end alone is not an incomplete Get.
+	if got, err := ctx.EOF(95); err != nil || got {
+		t.Fatalf("EOF after Random Seek beyond file = %v, %v; want false until an incomplete Get", got, err)
+	}
+	if _, err := ctx.GetFileRecord(95, 3); !errors.Is(err, io.EOF) {
+		t.Fatalf("GetFileRecord(3) = %v; want io.EOF", err)
+	}
 	if got, err := ctx.EOF(95); err != nil || !got {
-		t.Fatalf("EOF at read-only position beyond file = %v, %v; want true", got, err)
+		t.Fatalf("EOF after incomplete Random Get = %v, %v; want true", got, err)
+	}
+	if got, err := ctx.LOF(95); err != nil || got != 6 {
+		t.Fatalf("LOF after failed read = %d, %v; want unchanged 6", got, err)
 	}
 }
 
