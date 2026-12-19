@@ -1,3 +1,14 @@
+## 2026-12-19 — Sequential UnlockAll failure preserves coalesced provider references
+
+- [x] Add a consolidated Input/Output/Append regression for two distinct VBA Lock ranges sharing one whole-file provider lock.
+- [x] Inject a provider UnlockAll failure and verify both logical ranges, the shared provider reference count, and the provider lock remain intact.
+- [x] Retry the same UnlockAll after provider recovery and verify all logical/reference/provider state is cleared.
+- [x] Keep the regression in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute the focused sequential Lock/Unlock tests and full `go test ./...` with actionable runner output.
+- [ ] Continue LP-05 audit for Close/UnlockAll provider atomicity and exact MS-VBAL error precedence.
+- Test commit: `1e57d90f97e159dc6af50d2b4c70d1a1839b1088`. Runtime execution remains unverified; no passing result is claimed.
+- Protocol scope: verifies retry bookkeeping for coalesced sequential-mode provider locks; does not claim complete Lock/Unlock or file-I/O conformance.
+
 ## 2026-12-19 — Sequential Lock/Unlock pairing and provider whole-file lock accounting
 
 - [x] Keep the requested, Long-coerced Lock range as the VBA pairing identity for Input, Output, and Append modes instead of replacing it with the provider's whole-file range.
