@@ -5768,7 +5768,7 @@ func TestBinaryGetPutUDTStreamLayoutFromSource(t *testing.T) {
 
 func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	fs.files["stream-binary-short.dat"] = &memoryVBAStream{data: []byte{4, 3, 2}}
+	fs.files["stream-binary-short.dat"] = &memoryVBAStream{data: []byte{0xAA, 0xBB, 4, 3, 2}}
 	module := &ast.Module{Name: "BinaryStreamTruncated", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
 			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
@@ -5783,7 +5783,7 @@ func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T)
 		"First": runtime.Long(77), "Second": runtime.Byte(88),
 	})
 	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
-	source := "Open \"stream-binary-short.dat\" For Binary Access Read Write As #205\nGet #205, 1, record"
+	source := "Open \"stream-binary-short.dat\" For Binary Access Read Write As #205\nGet #205, 3, record"
 	tokens, lexDiagnostics := lexer.New(source).Scan()
 	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
 	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
@@ -5798,7 +5798,7 @@ func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T)
 	if err != nil { t.Fatal(err) }
 	if position != 1 { t.Fatalf("failed Binary Get moved cursor to %d, want 1", position) }
 	if ctx.openFiles[205].lastGetIncomplete { t.Fatal("staged malformed UDT decode must not mark low-level Get incomplete") }
-	if len(fs.files["stream-binary-short.dat"].data) != 3 { t.Fatal("Binary Get modified source bytes") }
+	if !bytes.Equal(fs.files["stream-binary-short.dat"].data, []byte{0xAA, 0xBB, 4, 3, 2}) { t.Fatalf("Binary Get modified source bytes: %x", fs.files["stream-binary-short.dat"].data) }
 }
 
 
