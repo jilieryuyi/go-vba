@@ -1,3 +1,13 @@
+## 2026-12-20 — Open same-path association mode matrix
+
+- [x] Extend the existing Open/file-I/O test suite to cover additional Input, Binary, and Random associations to a path already open under another file number.
+- [x] Verify both file-number associations remain registered and closing one does not remove the other.
+- [x] Keep the test in `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.4.5.1 Open path-association restrictions; supplements existing Output/Append duplicate-path rejection tests. This is a targeted mode matrix, not complete Open protocol coverage.
+- Test commits: `bf2c59505c74223b666fdcd2c6e8c3bddeda4f2f`, `ccab6ad368d7edea1364df2317a316a8e9095f00`.
+- CI: push run #25945 (`50519172964`) is queued; no job execution or result is available yet.
+
 ## 2026-12-20 — FreeFile scalar Variant Let-coercion matrix
 
 - [x] Extend the existing public FreeFile built-in test with Boolean, numeric String, nonnumeric String, and Empty arguments.
