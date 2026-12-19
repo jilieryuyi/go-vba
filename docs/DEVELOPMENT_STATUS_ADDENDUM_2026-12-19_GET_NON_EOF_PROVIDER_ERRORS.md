@@ -1,0 +1,25 @@
+# Development Status Addendum — 2026-12-19 Get Non-EOF Provider Errors
+
+## Plan checkpoint
+
+- Parent plan: LP-05 (file-pointer, EOF, and failure semantics) and LP-03 (Binary/Random Get behavior).
+- Priority: P0 state-transition correctness; provider-specific error characterization remains distinct from normative VBA EOF rules.
+- Test ownership: all Binary/Random Get/Put cases remain in `internal/interpreter/get_put_file_test.go`.
+
+## Progress
+
+- [x] Add one table-driven regression for Binary and Random Get when the stream provider returns a partial payload and a non-EOF error (`io.ErrClosedPipe`).
+- [x] Verify the original provider error is preserved and the consumed prefix is returned only by the low-level file API.
+- [x] Verify the error does not set VBA EOF; EOF represents incomplete reads caused by physical EOF, not arbitrary provider failures.
+- [x] Verify Binary Loc reflects bytes consumed, while Random Loc remains at the last completed record.
+- [x] Verify the underlying stream cursor reflects the actual consumed prefix.
+- [x] Keep related tests in the existing Get/Put module test file; no additional test file beyond this focused status record.
+- [ ] Run the focused test and `go test ./...` on a functioning runner; runtime execution is not yet verified.
+
+## Contract distinction
+
+This test characterizes how non-EOF host-provider errors map to interpreter state. It does not claim that arbitrary provider errors are defined by MS-VBAL. Normative EOF behavior remains tied to the language's file statement rules and physical end-of-file conditions.
+
+## Status
+
+Regression added and committed; execution pending. CI queue/failure does not block the next protocol item and is not counted as a pass.

@@ -7362,3 +7362,71 @@ func TestBinaryAndRandomPutRejectInvalidProviderWriteCounts(t *testing.T) {
 		})
 	}
 }
+
+
+// TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF verifies that a
+// provider failure unrelated to physical EOF is not exposed as VBA EOF. The
+// actual bytes consumed and mode-specific Loc behavior are still observable.
+func TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+		read func(*EvaluationContext) ([]byte, error)
+		wantLoc int64
+	}{
+		{
+			name: "Binary",
+			mode: VBAFileBinary,
+			read: func(ctx *EvaluationContext) ([]byte, error) {
+				return ctx.GetFileBytes(124, nil, 4)
+			},
+			wantLoc: 2,
+		},
+		{
+			name: "Random",
+			mode: VBAFileRandom,
+			read: func(ctx *EvaluationContext) ([]byte, error) {
+				return ctx.GetFileRecord(124, 1)
+			},
+			wantLoc: 0,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "get-non-eof-provider-error-" + tt.name + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCD")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(124, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(124, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[124]
+			file.stream = prefixThenErrorReadVBAStream{
+				VBAFileStream: stream,
+				limit: 2,
+				err: io.ErrClosedPipe,
+			}
+			got, err := tt.read(ctx)
+			if !errors.Is(err, io.ErrClosedPipe) || string(got) != "AB" {
+				t.Fatalf("partial Get = %q, %v; want AB and io.ErrClosedPipe", got, err)
+			}
+			if eof, err := ctx.EOF(124); err != nil || eof {
+				t.Fatalf("EOF after non-EOF %s provider error = %v, %v; want false", tt.name, eof, err)
+			}
+			if loc, err := ctx.Loc(124); err != nil || loc != tt.wantLoc {
+				t.Fatalf("Loc after non-EOF %s provider error = %d, %v; want %d", tt.name, loc, err, tt.wantLoc)
+			}
+			if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 2 {
+				t.Fatalf("underlying cursor after non-EOF %s provider error = %d, %v; want 2", tt.name, position, err)
+			}
+			if err := ctx.CloseFileNumber(124); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
