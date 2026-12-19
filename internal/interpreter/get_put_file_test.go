@@ -5798,3 +5798,49 @@ func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T)
 	if ctx.openFiles[205].lastGetIncomplete { t.Fatal("staged malformed UDT decode must not mark low-level Get incomplete") }
 	if len(fs.files["stream-binary-short.dat"].data) != 3 { t.Fatal("Binary Get modified source bytes") }
 }
+
+
+func TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["stream-binary-complex.dat"] = &memoryVBAStream{}
+	module := &ast.Module{Name: "BinaryComplexStream", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Payload", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+			{Name: "Tail", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	for i, value := range []int32{11, 22, 33} {
+		if err := values.SetArrayAt([]int64{int64(i-1)}, runtime.Long(value)); err != nil { t.Fatal(err) }
+	}
+	original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"Payload": runtime.Currency(12345), "Values": values, "Tail": runtime.Byte(9),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Open \"stream-binary-complex.dat\" For Binary Access Read Write As #206\nPut #206, 1, record\nrecord.Payload = 0\nrecord.Tail = 0\nGet #206, 1, record")
+	got, err := ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	payload, err := got.Field("Payload")
+	if err != nil { t.Fatal(err) }
+	if equal, err := payload.Equal(runtime.Currency(12345)); err != nil || !equal { t.Fatalf("Payload = %v, equal=%v, err=%v", payload, equal, err) }
+	gotValues, err := got.Field("Values")
+	if err != nil { t.Fatal(err) }
+	bounds, err := gotValues.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) { t.Fatalf("Values bounds = %#v", bounds) }
+	for i, want := range []int32{11, 22, 33} {
+		value, err := gotValues.ArrayAt([]int64{int64(i-1)})
+		if err != nil { t.Fatal(err) }
+		if equal, err := value.Equal(runtime.Long(want)); err != nil || !equal { t.Errorf("Values(%d) = %v, want %d (equal=%v err=%v)", i-1, value, want, equal, err) }
+	}
+	tail, err := got.Field("Tail")
+	if err != nil { t.Fatal(err) }
+	if equal, err := tail.Equal(runtime.Byte(9)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", tail, equal, err) }
+	if len(fs.files["stream-binary-complex.dat"].data) == 0 { t.Fatal("Binary Put wrote no data") }
+}
