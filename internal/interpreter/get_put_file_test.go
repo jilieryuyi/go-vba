@@ -5948,8 +5948,25 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	}
 
 	// Seeking to a writable later Random record extends the file with zero
-	// bytes. A subsequent complete Get must recover the per-file EOF state.
-	executeFileSource(t, ctx, "Seek #203, 2\nGet #203, 2, record")
+	// bytes, but does not itself supersede the last Get for EOF purposes.
+	executeFileSource(t, ctx, "Seek #203, 2")
+	eof, err = ctx.EOF(203)
+	if err != nil || !eof {
+		t.Fatalf("EOF after Seek but before another Get = %v, err=%v; want true", eof, err)
+	}
+	if !ctx.openFiles[203].lastGetIncomplete {
+		t.Fatal("Seek alone cleared the incomplete status of the last Get")
+	}
+	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 1 {
+		t.Fatalf("Loc after Seek but before another Get = %d, err=%v; want previous Get record 1", loc, locErr)
+	}
+	position, err = ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != 16 {
+		t.Fatalf("cursor after Seek to record 2 = %d, err=%v; want 16", position, err)
+	}
+
+	// A subsequent complete Get supersedes the incomplete Get state.
+	executeFileSource(t, ctx, "Get #203, 2, record")
 	eof, err = ctx.EOF(203)
 	if err != nil || eof {
 		t.Fatalf("EOF after successful Random UDT recovery Get = %v, err=%v; want false", eof, err)
