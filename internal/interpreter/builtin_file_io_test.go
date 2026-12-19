@@ -2992,6 +2992,27 @@ func TestFreeFileArgumentCoercionAndValidation(t *testing.T) {
 			t.Errorf("%s = %d, %v; want midpoint-to-even coercion to range 0", source, got, err)
 		}
 	}
+
+	for _, test := range []struct {
+		source string
+		want   int64
+	}{
+		{source: "FreeFile(False)", want: 1},
+		{source: "FreeFile(\"0\")", want: 1},
+		{source: "FreeFile(\"1\")", want: 256},
+	} {
+		if got, err := evalFileIOBuiltin(t, ctx, test.source).Int64(); err != nil || got != test.want {
+			t.Errorf("%s = %d, %v; want %d after Integer Let coercion", test.source, got, err, test.want)
+		}
+	}
+	for _, source := range []string{"FreeFile(True)", "FreeFile(\"not-a-number\")"} {
+		if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, source)); err == nil {
+			t.Errorf("%s: expected Integer Let-coercion or range validation error", source)
+		}
+	}
+	if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Dim emptyRange\nFreeFile(emptyRange)")); err != nil {
+		t.Errorf("FreeFile(Empty) should coerce Empty to range 0: %v", err)
+	}
 }
 
 
