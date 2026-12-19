@@ -4286,12 +4286,6 @@ func TestDescribeHostArgumentTransactionReferenceRejectsZeroLocation(t *testing.
 
 // ---- Consolidated from host_array_argument_value_test.go ----
 // ---- Consolidated from host_array_argument_value_test.go ----
-import (
-	"errors"
-	"testing"
-
-	govba "github.com/jilieryuyi/go-vba"
-)
 
 func TestHostArrayArgumentMetadataValidateValue(t *testing.T) {
 	metadata := govba.HostArrayArgumentMetadata{
@@ -4933,14 +4927,6 @@ End Sub`
 
 
 // ---- Consolidated from host_array_argument_lease_panic_test.go ----
-import (
-	"context"
-	"errors"
-	"reflect"
-	"testing"
-
-	govba "github.com/jilieryuyi/go-vba"
-)
 
 type metadataPanicArrayReference struct {
 	value   govba.Value
@@ -5038,11 +5024,6 @@ End Sub`
 
 
 // ---- Consolidated from host_array_argument_metadata_test.go ----
-import (
-	"testing"
-
-	govba "github.com/jilieryuyi/go-vba"
-)
 
 func TestHostArrayArgumentMetadataValidate(t *testing.T) {
 	tests := []struct {
