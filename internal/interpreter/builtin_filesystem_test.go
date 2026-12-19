@@ -1085,3 +1085,74 @@ func TestDirRequiresPathnameBeforeStartingOrResumingEnumeration(t *testing.T) {
 		t.Fatalf("Dir after restarting enumeration = %q, want alpha.txt", got)
 	}
 }
+
+
+func TestDirMacintoshAliasAttributeRequiresProviderAndFiltersAliases(t *testing.T) {
+	entries := []VBAFileEntry{
+		{Name: "ordinary.txt"},
+		{Name: "shortcut", Attributes: vbAliasAttr},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&dirAttributeTestFileSystem{
+		testFileSystem: &testFileSystem{},
+		entries:        entries,
+	})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("*", 64)`)); err == nil {
+		t.Fatal("vbAlias must require a provider with Macintosh attribute support")
+	}
+	provider := &macDirTestFileSystem{
+		dirAttributeTestFileSystem: &dirAttributeTestFileSystem{
+			testFileSystem: &testFileSystem{},
+			entries:        entries,
+		},
+	}
+	ctx.SetFileSystem(provider)
+	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("*", 64)`))
+	if err != nil {
+		t.Fatalf("Dir with vbAlias: %v", err)
+	}
+	if got, _ := value.Text(); got != "shortcut" {
+		t.Fatalf("Dir with vbAlias = %q, want shortcut", got)
+	}
+}
+
+func TestDirMacIDUsesProviderCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&dirAttributeTestFileSystem{testFileSystem: &testFileSystem{}})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", 0x54455854)`)); err == nil {
+		t.Fatal("MacID must fail when provider does not support Macintosh file-type lookup")
+	}
+	provider := &macDirTestFileSystem{
+		dirAttributeTestFileSystem: &dirAttributeTestFileSystem{testFileSystem: &testFileSystem{}},
+		macID: 0x54455854,
+		entries: []VBAFileEntry{{Name: "readme.txt"}},
+	}
+	ctx.SetFileSystem(provider)
+	value, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", 0x54455854)`))
+	if err != nil {
+		t.Fatalf("Dir with MacID: %v", err)
+	}
+	if got, _ := value.Text(); got != "readme.txt" {
+		t.Fatalf("Dir with MacID = %q, want readme.txt", got)
+	}
+	if provider.pathname != "SomePath" || provider.requested != 0x54455854 {
+		t.Fatalf("MacID provider received pathname=%q value=%#x", provider.pathname, provider.requested)
+	}
+}
+
+type macDirTestFileSystem struct {
+	*dirAttributeTestFileSystem
+	macID int32
+	entries []VBAFileEntry
+	pathname string
+	requested int32
+}
+
+func (fs *macDirTestFileSystem) ReadDirByMacID(pathname string, macID int32) ([]VBAFileEntry, error) {
+	fs.pathname = pathname
+	fs.requested = macID
+	if macID != fs.macID {
+		return nil, fmt.Errorf("unexpected MacID %#x", macID)
+	}
+	return fs.entries, nil
+}
