@@ -7337,3 +7337,37 @@ func TestLocAndSeekEnforceVBALongResultBoundary(t *testing.T) {
 		}
 	})
 }
+
+
+func TestVBAFileNumberDomainAndFreeFileUpperBoundary(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(1, "file-number-minimum.dat", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatalf("file number 1 should be accepted: %v", err)
+	}
+	if err := ctx.CloseFileNumber(1); err != nil {
+		t.Fatal(err)
+	}
+	for _, number := range []int{0, 512} {
+		if err := ctx.OpenFileNumber(number, "invalid-file-number.dat", VBAFileInput, VBAFileRead); err == nil {
+			t.Errorf("OpenFileNumber(%d) should reject a number outside 1..511", number)
+		}
+	}
+
+	for number := 256; number <= 510; number++ {
+		if err := ctx.OpenFileNumber(number, "file-number-range.dat", VBAFileInput, VBAFileRead); err != nil {
+			t.Fatalf("open high-range file number %d: %v", number, err)
+		}
+	}
+	if got, err := evalFileIOBuiltin(t, ctx, "FreeFile(1)").Int64(); err != nil || got != 511 {
+		t.Fatalf("FreeFile(1) with only 511 available = %d, %v; want 511", got, err)
+	}
+	if err := ctx.OpenFileNumber(511, "file-number-maximum.dat", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatalf("file number 511 should be accepted: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "FreeFile(1)")); err == nil {
+		t.Fatal("FreeFile(1) should fail when file numbers 256..511 are all occupied")
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatalf("close file-number boundary fixtures: %v", err)
+	}
+}
