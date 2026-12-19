@@ -8968,6 +8968,45 @@ func TestOpenOutputAndAppendRejectAlreadyAssociatedPath(t *testing.T) {
 }
 
 
+func TestOpenAllowsReadAndRandomAssociationsForAlreadyOpenPath(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		mode  VBAFileMode
+		access VBAFileAccess
+	}{
+		{name: "Input", mode: VBAFileInput, access: VBAFileRead},
+		{name: "Binary", mode: VBAFileBinary, access: VBAFileReadWrite},
+		{name: "Random", mode: VBAFileRandom, access: VBAFileReadWrite},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := "shared-read-association.dat"
+			if err := ctx.OpenFileNumber(201, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+				t.Fatalf("open first association: %v", err)
+			}
+			if err := ctx.OpenFileNumber(202, path, test.mode, test.access); err != nil {
+				t.Fatalf("%s should permit another association to an already-open path: %v", test.name, err)
+			}
+			if ctx.openFiles[201] == nil || ctx.openFiles[202] == nil {
+				t.Fatalf("both file-number associations must remain open: %#v", ctx.openFiles)
+			}
+			if ctx.openFiles[201].path != path || ctx.openFiles[202].path != path {
+				t.Fatalf("associations target unexpected paths: %q, %q", ctx.openFiles[201].path, ctx.openFiles[202].path)
+			}
+			if err := ctx.CloseFileNumber(202); err != nil {
+				t.Fatalf("close second association: %v", err)
+			}
+			if ctx.openFiles[201] == nil {
+				t.Fatal("closing second association removed the first file number")
+			}
+			if err := ctx.CloseFileNumber(201); err != nil {
+				t.Fatalf("close first association: %v", err)
+			}
+			_ = provider
+		})
+	}
+}
+
 func TestResetClosesAllFilesAndReleasesLocks(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	source := `Open "reset-first.dat" For Binary As #61
