@@ -1,13 +1,13 @@
-## 2026-12-20 — Declaration-expression ambiguity matrix and CI gate
+## 2026-12-20 — Cross-project recursive UDT Get-target coverage
 
-- [x] Confirmed main HEAD before this increment: 439adf31115c39e11f12d33e7f2477cd9c95ae38; extended the existing consolidated semantic project test suite.
-- [x] Added table-driven project-reference ambiguity cases for optional parameter defaults, Enum member values, array upper bounds, and fixed-length String expressions.
-- [x] Each case asserts exactly one SEM013 diagnostic at the ambiguous identifier span; existing adjacent tests continue to cover module/local declaration expressions and qualified-reference handling.
-- [x] Kept all cases in internal/semantic/project_test.go; no new test file.
-- [ ] Execute focused semantic tests and full Linux/Windows CI, then repair any concrete failure. Do not treat a queued/missing run as a pass.
-- Test commit: 66d8c91afd2c17755e5874e7a70d0b3a3e85e964.
-- CI: no push workflow run was returned for the test commit at the time of this checkpoint; execution remains unverified.
-- Status: test matrix implementation committed; protocol coverage remains unmeasured and 100% is still the target.
+- [x] Audited the current MS-VBAL §5.4.5.12 Get-target classifier and the existing consolidated semantic regression suite.
+- [x] Added a cross-project case where a Public imported UDT contains a nested UDT whose field is Object; Get into the outer imported UDT must emit exactly one SEM031 diagnostic.
+- [x] Added a safe imported scalar UDT in the same procedure and asserted it does not produce a forbidden-target diagnostic.
+- [x] Kept the regression in internal/semantic/project_test.go; no new test file.
+- [ ] Execute the focused semantic test and full Go/Windows CI; repair any concrete compile/test failures. A queued workflow is not a pass.
+- Test commit: 577fdcb08c88710e1ae91970bdb912c200dad129.
+- CI: push run #26102 (ID 50555270018) was created for this commit and is currently queued; inspect jobs/logs when runners start.
+- Status: closes one cross-project recursive UDT test gap only. Qualified module-member lvalues, property/default-member and late-bound targets remain open; overall MS-VBAL coverage remains unmeasured.
 
 
 ---
