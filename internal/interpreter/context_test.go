@@ -1,6 +1,5 @@
 package interpreter
 
-// ---- Consolidated from context_byref_recovery_test.go ----
 import (
 	"errors"
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -8,7 +7,19 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"reflect"
 	"testing"
+	"fmt"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"sort"
+	"math"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 )
+
+// ---- Consolidated from context_byref_recovery_test.go ----
 
 // Source: internal/interpreter/context_byref_recovery_aggregation_test.go
 type contextRetryFailOnceReference struct {
@@ -839,13 +850,6 @@ func TestContextCloseDisposesIndependentClassSiblingsAroundRecoveryBlockedInstan
 
 
 // ---- Consolidated from context_class_terminate_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/context_class_terminate_cleanup_handoff_test.go
 func TestClassTerminateHostCleanupHandoffKeepsContextRetryable(t *testing.T) {
@@ -1330,16 +1334,6 @@ func TestEvaluationContextCloseContinuesAfterClassTerminatePanicAndRetriesInstan
 
 
 // ---- Consolidated from context_cleanup_test.go ----
-import (
-	"errors"
-	"fmt"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"reflect"
-	"strings"
-	"testing"
-)
 
 // Source: internal/interpreter/context_cleanup_cross_queue_dependency_test.go
 var (
@@ -4061,12 +4055,6 @@ func TestValidateCleanupAcceptsQueuedRetainedCloneHandle(t *testing.T) {
 
 
 // ---- Consolidated from context_clone_rollback_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/context_clone_rollback_batch_panic_handoff_test.go
 var errContextCloneBatchRelease = errors.New("injected context clone rollback release failure")
@@ -4282,18 +4270,6 @@ func TestCloneRollbackCleanupDeduplicatesReentrantHandoffAndPreservesToken(t *te
 
 
 // ---- Consolidated from context_close_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"reflect"
-	"strings"
-	"sync"
-	"sync/atomic"
-	"testing"
-	"time"
-)
 
 // Source: internal/interpreter/context_close_active_byref_recovery_test.go
 type contextCloseBlockingByRefReference struct {
@@ -7801,18 +7777,6 @@ func TestEvaluationContextCloseRetriesPartialWithEventsCleanupAfterReentrantTear
 
 
 // ---- Consolidated from context_event_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"reflect"
-	"strings"
-	"sync"
-	"sync/atomic"
-	"testing"
-	"time"
-)
 
 // Source: internal/interpreter/context_event_callback_admission_test.go
 type contextEventAdmissionSource struct {
@@ -8939,12 +8903,6 @@ func TestCloseEventSubscriptionsUsesRegistrationOrder(t *testing.T) {
 
 
 // ---- Consolidated from context_file_close_dependency_test.go ----
-import (
-"errors"
-"github.com/jilieryuyi/go-vba/internal/ast"
-"github.com/jilieryuyi/go-vba/internal/runtime"
-"testing"
-)
 
 type retryCloseVBAStream struct {
 	*memoryVBAStream
@@ -9040,18 +8998,6 @@ func TestEvaluationContextRetainsFramesAndEnvironmentsUntilFilesClose(t *testing
 
 
 // ---- Consolidated from context_lifecycle_combined_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"github.com/jilieryuyi/go-vba/internal/source"
-	"reflect"
-	"sort"
-	"strings"
-	"sync"
-	"testing"
-)
 
 // Source: internal/interpreter/context_lifecycle_static_order_test.go
 func TestProcedureStaticLessUsesSourcePositionForNameKindTies(t *testing.T) {
@@ -11699,13 +11645,6 @@ func TestEvaluationContextAcceptsTransactionCleanupTransferDuringActiveOperation
 
 
 // ---- Consolidated from context_operation_lease_test.go ----
-import (
-	"errors"
-	"sync"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestOperationLeaseReleaseIsIdempotent(t *testing.T) {
 	tests := []struct {
@@ -11775,14 +11714,6 @@ func TestOperationLeaseReleaseIsIdempotent(t *testing.T) {
 
 
 // ---- Consolidated from context_preclass_cleanup_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func newPreClassCleanupProbe(t *testing.T) (*EvaluationContext, *classInstance, *int) {
 	t.Helper()
@@ -11901,13 +11832,6 @@ func TestEvaluationContextPreClassCleanupQueuesGateClassTermination(t *testing.T
 
 
 // ---- Consolidated from context_proxy_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/context_proxy_operation_lease_test.go
 func TestContextCloseRejectsActiveOwnerlessProxyOperation(t *testing.T) {
@@ -12478,14 +12402,6 @@ func TestContextCloseRejectsActiveExternalDispatchRevisionCallback(t *testing.T)
 
 
 // ---- Consolidated from context_static_parent_cleanup_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 type teardownParentGateState struct {
 	failNext int
@@ -12745,18 +12661,6 @@ func TestEvaluationContextCloseRetriesFailedStaticSiblingWithoutReplayingComplet
 
 
 // ---- Consolidated from context_test.go ----
-import (
-	"errors"
-	"math"
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/lexer"
-	"github.com/jilieryuyi/go-vba/internal/parser"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func identifier(name string) *ast.IdentifierExpression {
 	return &ast.IdentifierExpression{Name: name}
@@ -14209,11 +14113,6 @@ func TestTypedNumericLetAssignmentCoercesArrayElements(t *testing.T) {
 
 
 // ---- Consolidated from context_transaction_cleanup_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/context_transaction_cleanup_admission_test.go
 func TestTransactionCleanupTransferSurvivesRejectedCloseAndRetries(t *testing.T) {
