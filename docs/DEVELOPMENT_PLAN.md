@@ -11462,3 +11462,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Confirm whether target-lookup precedence is constrained by additional normative language or compatibility evidence; do not describe this chosen ordering as an explicit MS-VBAL requirement absent such evidence.
 - [ ] CI remains queued. Recheck runs #25966–#25968 and the new Get code/test runs; no test pass is claimed until jobs actually execute.
 - Validation status: code and focused regression committed; CI execution pending.
+
+## 2026-12-20 — Get target-expression conformance gap identified
+
+- [x] Cross-checked the implementation's Get target gate against MS-VBAL §5.4.5.12 static semantics: the specification defines `variable = variable-expression`, requires the expression to be classified as a variable, and excludes Object, named class, and recursively incompatible UDT declarations.
+- [x] Confirmed `executeGetFile` currently accepts only `*ast.IdentifierExpression` and returns `Get: only scalar identifier targets are supported` for other parsed variable expressions. This is narrower than the protocol grammar and blocks valid l-values such as supported UDT member and array-element variables.
+- [ ] Add an expression-target l-value resolution/assignment path for Get, reusing the interpreter's existing assignment and l-value machinery rather than duplicating member/index semantics. Preserve destination atomicity: decode/read failure must not partially assign a target.
+- [ ] Add focused Get tests for supported UDT member and array-element targets in the existing `get_put_file_test.go`; keep the file consolidated.
+- [ ] Validate static exclusions (Object, named class, recursively incompatible UDT) before provider reads, and preserve existing identifier-target behavior.
+- Validation status: audit only; no implementation change in this section. CI runs #25969–#25971 remain queued with no job steps/logs.
+- Normative mapping: MS-VBAL §5.4.5.12, static semantics and runtime read/Let-coercion rules.
