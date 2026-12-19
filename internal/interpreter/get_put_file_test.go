@@ -5693,3 +5693,44 @@ func TestRandomGetPutUDTStreamLayoutFromSource(t *testing.T) {
 		t.Fatalf("Random record length = %d, want 16", len(fs.files["stream-roundtrip.dat"].data))
 	}
 }
+
+
+func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["stream-truncated.dat"] = &memoryVBAStream{data: []byte{4, 3, 2}}
+	module := &ast.Module{Name: "StreamTruncated", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Second", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"First": runtime.Long(77), "Second": runtime.Byte(88),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+	source := "Open \"stream-truncated.dat\" For Random Access Read Write As #203 Len = 16\nGet #203, 1, record"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.Execute(statements); err == nil { t.Fatal("truncated UDT Get unexpectedly succeeded") }
+	got, err := ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	first, _ := got.Field("First")
+	firstValue, _ := first.Int64()
+	second, _ := got.Field("Second")
+	secondValue, _ := second.Int64()
+	if firstValue != 77 || secondValue != 88 {
+		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88)", firstValue, secondValue)
+	}
+	if !ctx.openFiles[203].lastGetIncomplete {
+		t.Fatal("truncated Random Get did not mark the last Get incomplete")
+	}
+	if len(fs.files["stream-truncated.dat"].data) != 3 {
+		t.Fatalf("truncated source unexpectedly changed: %v", fs.files["stream-truncated.dat"].data)
+	}
+}
