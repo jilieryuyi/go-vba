@@ -5570,6 +5570,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
 							return runtime.Variant{}, seekErr
 						}
+						file.inputPendingReadErr = nil
 					}
 					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
 						return runtime.Variant{}, followingErr
@@ -5632,6 +5633,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 							if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
 								return runtime.Variant{}, seekErr
 							}
+							file.inputPendingReadErr = nil
 						}
 						if followingErr != nil && !errors.Is(followingErr, io.EOF) {
 							return runtime.Variant{}, followingErr
@@ -5670,6 +5672,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
 							return runtime.Variant{}, seekErr
 						}
+						file.inputPendingReadErr = nil
 					}
 					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
 						return runtime.Variant{}, followingErr
