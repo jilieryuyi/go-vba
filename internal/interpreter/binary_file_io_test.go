@@ -2307,3 +2307,46 @@ func TestBinarySeekReportsSizeVerificationFailureAfterExtension(t *testing.T) {
 		t.Fatalf("Loc after failed Binary Seek = %d, %v; want unchanged 3", loc, err)
 	}
 }
+
+
+// TestRandomSeekReportsSizeVerificationFailureAfterExtension mirrors the
+// Binary-mode regression while asserting Random record/EOF state. A successful
+// Truncate followed by a failed Size verification is not a successful Seek.
+func TestRandomSeekReportsSizeVerificationFailureAfterExtension(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-size-verification-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6}}
+	if err := ctx.OpenFileNumber(167, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(167, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileRecord(167, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+
+	file := ctx.openFiles[167]
+	providerErr := errors.New("provider failed to verify Random extension")
+	stream := &failVerificationSizeVBAFileStream{VBAFileStream: file.stream, err: providerErr}
+	file.stream = stream
+
+	if _, err := ctx.SeekFileRecord(167, 3); !errors.Is(err, providerErr) {
+		t.Fatalf("Random Seek size-verification error = %v, want provider error", err)
+	}
+	if stream.calls != 2 {
+		t.Fatalf("Size calls = %d, want initial size and post-extension verification", stream.calls)
+	}
+	if got, want := fs.files[path].data, []byte{1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0}; !bytes.Equal(got, want) {
+		t.Fatalf("file bytes after failed verification = %v, want committed extension %v", got, want)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after failed size verification = %d, %v; want original cursor 6", cursor, err)
+	}
+	if eof, err := ctx.EOF(167); err != nil || !eof {
+		t.Fatalf("EOF after failed Random Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(167); err != nil || loc != 0 {
+		t.Fatalf("Loc after failed Random Seek = %d, %v; want unchanged 0", loc, err)
+	}
+}
