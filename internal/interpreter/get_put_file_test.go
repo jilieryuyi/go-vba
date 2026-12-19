@@ -5946,6 +5946,33 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	if len(fs.files["stream-truncated.dat"].data) != 3 {
 		t.Fatalf("truncated source unexpectedly changed: %v", fs.files["stream-truncated.dat"].data)
 	}
+
+	// Seeking to a writable later Random record extends the file with zero
+	// bytes. A subsequent complete Get must recover the per-file EOF state.
+	executeFileSource(t, ctx, "Get #203, 2, record")
+	eof, err = ctx.EOF(203)
+	if err != nil || eof {
+		t.Fatalf("EOF after successful Random UDT recovery Get = %v, err=%v; want false", eof, err)
+	}
+	if ctx.openFiles[203].lastGetIncomplete {
+		t.Fatal("successful complete Random UDT Get left lastGetIncomplete set")
+	}
+	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 2 {
+		t.Fatalf("Loc after successful Random UDT recovery Get = %d, err=%v; want record 2", loc, locErr)
+	}
+	position, err = ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != 21 {
+		t.Fatalf("cursor after successful Random UDT recovery Get = %d, err=%v; want 21", position, err)
+	}
+	got, err = ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	first, _ = got.Field("First")
+	firstValue, _ = first.Int64()
+	second, _ = got.Field("Second")
+	secondValue, _ = second.Int64()
+	if firstValue != 0 || secondValue != 0 {
+		t.Fatalf("successful recovery Get decoded (%d, %d), want zero-filled record (0, 0)", firstValue, secondValue)
+	}
 }
 
 
