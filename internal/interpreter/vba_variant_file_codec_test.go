@@ -1266,3 +1266,21 @@ func TestVBAFileVariantEmptyAndNullDescriptorsDoNotConsumeFollowingValues(t *tes
 		})
 	}
 }
+
+
+// TestVBAFileVariantScalarRejectsArrayPayload keeps the scalar Variant
+// descriptor boundary distinct from the dedicated Variant-array wire path.
+// A Variant whose current value is an array is not a scalar subtype with a
+// descriptor in the MS-VBAL Variant data type table.
+func TestVBAFileVariantScalarRejectsArrayPayload(t *testing.T) {
+	array := runtime.Array([]runtime.Variant{runtime.Long(1), runtime.String("two")})
+	for _, random := range []bool{false, true} {
+		mode := map[bool]string{false: "Binary", true: "Random"}[random]
+		t.Run(mode, func(t *testing.T) {
+			if _, err := encodeVBAFileVariant(array, random); err == nil ||
+				!strings.Contains(err.Error(), "unsupported Variant subtype Array") {
+				t.Fatalf("encode scalar Variant containing array error = %v; want explicit unsupported-subtype error", err)
+			}
+		})
+	}
+}
