@@ -1,3 +1,13 @@
+## 2026-12-20 — Open Len Null Let-coercion
+
+- [x] Add Null Len source-expression coverage for Input, Output, Append, and Random in the consolidated file-I/O test file.
+- [x] Assert MS-VBAL Null-to-Integer Let-coercion raises runtime error 94 (Invalid use of Null), not the subsequent Len range error.
+- [x] Assert all four modes fail before provider stream creation and file-number registration.
+- [ ] Run focused tests, full suite, race, vet, formatting, and Windows native Automation when Actions runners execute; latest observed runs remain queued.
+- Protocol mapping: MS-VBAL §5.4.5.1 requires Len to evaluate to an Integer-coercible value in 1..32767; §5.5.1.2.10 specifies Null Let-coercion to a non-Variant/non-array target raises error 94.
+- Test commit: `f8545e4f63d98b21d362496030c97aaace4f5b69`.
+- Scope note: Binary-mode Len is ignored by the Open statement protocol and is intentionally excluded from this rejection matrix. This is not a claim of complete Len operand or protocol coverage.
+
 ## 2026-12-20 — Open Len Boolean coercion across sequential write modes
 
 - [x] Extend the consolidated file-I/O test module with Output and Append cases for `Len = True` and `Len = False`.
