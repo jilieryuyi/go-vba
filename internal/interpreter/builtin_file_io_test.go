@@ -7901,3 +7901,32 @@ func TestOpenRejectsInvalidModeAccessAndLockBeforeProviderOpen(t *testing.T) {
 		})
 	}
 }
+
+
+func TestAppendOpenFailureLeavesFileNumberReusable(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["append-failure.txt"] = &memoryVBAStream{data: []byte("payload")}
+	ctx.SetFileSystem(&appendValidationFileSystem{
+		memoryIOFileSystem: base,
+		wrap: func(stream VBAFileStream) VBAFileStream {
+			return failingAppendSeekVBAStream{VBAFileStream: stream, whence: io.SeekEnd}
+		},
+	})
+	if err := ctx.OpenFileNumber(81, "append-failure.txt", VBAFileAppend, VBAFileWrite); err == nil {
+		t.Fatal("Open append should fail when provider SeekEnd fails")
+	}
+	if ctx.openFiles[81] != nil {
+		t.Fatal("failed append Open must not retain the file number")
+	}
+
+	// A later, valid Open must be able to claim the same number. This also
+	// guards against stale registration surviving an initialization failure.
+	base.files["reused-number.txt"] = &memoryVBAStream{data: []byte("ok")}
+	ctx.SetFileSystem(base)
+	if err := ctx.OpenFileNumber(81, "reused-number.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatalf("reuse file number after failed append Open: %v", err)
+	}
+	if err := ctx.CloseFileNumber(81); err != nil {
+		t.Fatalf("close reused file number: %v", err)
+	}
+}
