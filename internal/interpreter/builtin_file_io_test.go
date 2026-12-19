@@ -7930,3 +7930,32 @@ func TestAppendOpenFailureLeavesFileNumberReusable(t *testing.T) {
 		t.Fatalf("close reused file number: %v", err)
 	}
 }
+
+
+func TestRandomOpenInvalidLenClosesStreamAndReleasesFileNumber(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "invalid-random-len.dat"
+	err := executeFileSourceResultForTest(ctx, `Open "invalid-random-len.dat" For Random As #82 Len = 32768`)
+	if err == nil {
+		t.Fatal("Random Len=32768 should exceed the VBA Integer limit")
+	}
+	stream := fs.files[path]
+	if stream == nil {
+		t.Fatal("Random Open did not reach the provider before Len validation")
+	}
+	if !stream.closed {
+		t.Fatal("stream must be closed when Random Len validation fails after Open")
+	}
+	if ctx.openFiles[82] != nil {
+		t.Fatal("invalid Random Len left a file number registered")
+	}
+
+	// The same file number must remain available after the failed source-level
+	// Open statement has rolled back its newly created stream.
+	if err := ctx.OpenFileNumber(82, "input.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatalf("reuse file number after invalid Random Len: %v", err)
+	}
+	if err := ctx.CloseFileNumber(82); err != nil {
+		t.Fatalf("close reused file number: %v", err)
+	}
+}
