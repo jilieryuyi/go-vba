@@ -3692,3 +3692,61 @@ func TestResolveStatementsTraversesBlocksWithinWithScope(t *testing.T) {
 		t.Fatal("block traversal mutated the original AST")
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksFixedLengthStringExpressionsAtEveryDeclarationScope(t *testing.T) {
+	model, err := project.New("FixedLengthExplicit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	identifier := func(name string) ast.Expression {
+		return &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: name}
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Run",
+		Parameters: []*ast.Parameter{{
+			Name: "argument",
+			Type: &ast.TypeReference{Name: "String", FixedLength: identifier("missingParameterLength")},
+		}},
+		Body: []ast.Statement{
+			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{
+					Name: "localText",
+					Type: &ast.TypeReference{Name: "String", FixedLength: identifier("missingLocalLength")},
+				}},
+			}},
+		},
+	}
+	module := &ast.Module{
+		Name: "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "moduleText",
+				Type: &ast.TypeReference{Name: "String", FixedLength: identifier("missingModuleLength")},
+			}}},
+			procedure,
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(map[string]int)
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM007" {
+			got[diagnostic.Message]++
+		}
+	}
+	for _, name := range []string{"missingModuleLength", "missingParameterLength", "missingLocalLength"} {
+		if got["variable or type is not declared: "+name] != 1 {
+			t.Errorf("expected exactly one Option Explicit diagnostic for %s; diagnostics = %#v", name, analysis.Diagnostics)
+		}
+	}
+	if len(got) != 3 {
+		t.Errorf("got %d distinct fixed-length diagnostics, want 3: %#v", len(got), got)
+	}
+}
