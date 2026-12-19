@@ -5446,6 +5446,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
 						return runtime.Variant{}, seekErr
 					}
+					file.inputPendingReadErr = nil
 				}
 				if followingErr != nil && !errors.Is(followingErr, io.EOF) {
 					return runtime.Variant{}, followingErr
@@ -5458,6 +5459,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
 				return runtime.Variant{}, seekErr
 			}
+			file.inputPendingReadErr = nil
 			return runtime.Empty(), nil
 		}
 	}
@@ -5510,6 +5512,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
 						return runtime.Variant{}, seekErr
 					}
+					file.inputPendingReadErr = nil
 				}
 				if followingErr != nil && !errors.Is(followingErr, io.EOF) {
 					return runtime.Variant{}, followingErr
@@ -5577,6 +5580,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			if _, seekErr := file.stream.Seek(-1, io.SeekCurrent); seekErr != nil {
 				return runtime.Variant{}, seekErr
 			}
+			file.inputPendingReadErr = nil
 			break
 		}
 		parsed, parseErr := decodeWriteRecord(numeric.String())
