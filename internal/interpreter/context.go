@@ -3642,7 +3642,17 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			// container to the element kind would always be a type mismatch.
 			// Element coercion is the assignment's responsibility.
 			if typed && !isArrayParameter {
-				value, err = runtime.Convert(value, kind)
+				// A typed ByVal parameter is a local variable with the
+				// parameter's declared type. Numeric-to-numeric initialization
+				// therefore follows MS-VBAL Let-coercion, including checking
+				// the source magnitude before banker rounding; the explicit
+				// conversion path would incorrectly accept values just outside
+				// an integral destination's range after rounding.
+				if isVBANumericKind(value.Kind()) && isVBANumericKind(kind) {
+					value, err = runtime.LetCoerceNumeric(value, kind)
+				} else {
+					value, err = runtime.Convert(value, kind)
+				}
 				if err != nil {
 					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 				}
