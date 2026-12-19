@@ -2484,3 +2484,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Continue normative audit of array-valued Variant restrictions and verify against a reference VBA runtime where available.
 - [ ] Execute tests when a functioning Go runner is available; no pass is claimed.
 - Test commit: `fafc60541951d29fa849f652b3767fcd3e6adf83`.
+
+
+## 2026-12-19 — Binary Variant String destination-width validation
+
+- [x] Confirm Binary Variant String payloads have no per-value length prefix; the destination String's existing UTF-16 width determines the byte count.
+- [x] Reject Binary Variant String decoding into a non-String destination instead of silently treating Empty/Null/other Variant values as zero-width Strings and leaving the stream cursor misaligned.
+- [x] Add a focused regression for rejected Empty destination and successful exact-width String destination in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
+- [ ] Execute focused Variant codec tests and `go test ./...` on a functioning runner; implementation and regression are committed but remain execution-unverified until job steps are available.
+- Scope: this is a defensive precondition for the documented Binary wire layout; it does not claim automatic String-width discovery or overall Variant-array protocol completion.
