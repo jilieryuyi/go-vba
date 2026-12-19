@@ -2350,3 +2350,34 @@ func TestRandomSeekReportsSizeVerificationFailureAfterExtension(t *testing.T) {
 		t.Fatalf("Loc after failed Random Seek = %d, %v; want unchanged 0", loc, err)
 	}
 }
+
+
+// TestBinarySeekBeyondEOFReadOnlyDoesNotExtend checks the Binary-mode branch
+// of MS-VBAL §5.4.5.3: Read access suppresses file growth, but Seek still
+// updates the logical file-pointer-position beyond the current end.
+func TestBinarySeekBeyondEOFReadOnlyDoesNotExtend(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-seek-readonly-no-extension.dat"
+	original := []byte("DATA")
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	if err := ctx.OpenFileNumber(168, path, VBAFileBinary, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+
+	position := int64(9)
+	if got, err := ctx.SeekFileNumber(168, &position); err != nil || got != 9 {
+		t.Fatalf("read-only Binary Seek(9) = %d, %v; want position 9", got, err)
+	}
+	if got, want := fs.files[path].data, original; !bytes.Equal(got, want) {
+		t.Fatalf("read-only Binary Seek changed file bytes: %v, want %v", got, want)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("read-only Binary Seek cursor = %d, %v; want byte offset 8", cursor, err)
+	}
+	if _, err := ctx.GetFileBytes(168, nil, 1); !errors.Is(err, io.EOF) {
+		t.Fatalf("Binary Get beyond read-only EOF = %v, want io.EOF", err)
+	}
+	if got, want := fs.files[path].data, original; !bytes.Equal(got, want) {
+		t.Fatalf("read-only Binary Get changed file bytes: %v, want %v", got, want)
+	}
+}
