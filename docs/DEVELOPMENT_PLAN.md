@@ -1,3 +1,15 @@
+## 2026-12-20 — Qualified standard-module Get targets
+
+- [x] Add MS-VBAL §5.4.5.12 coverage for qualified standard-module variable lvalues (ModuleName.Variable).
+- [x] Verify a Public Object member is rejected as a forbidden Get destination while a Public Long member is accepted.
+- [x] Resolve qualified module members through the existing project-scope visibility rules; preserve ordinary instance-member lookup when a local receiver shadows the module name.
+- [x] Keep regression cases in internal/semantic/project_test.go; no new test file.
+- [ ] Run focused semantic tests and inspect Linux/Windows Actions jobs for the exact implementation commit.
+- [ ] Extend the matrix to private/inaccessible and ambiguous module targets, then continue property/default-member and late-bound semantics.
+- Status: implementation and regression are committed; validation awaits Actions runner execution. Overall MS-VBAL coverage remains unmeasured; 100% is the target.
+
+---
+
 ## 2026-12-20 — Get target recursive class-member UDT regression
 
 - [x] Extend MS-VBAL §5.4.5.12 Get-target coverage from direct class Object members to a public class data member whose declared UDT recursively contains Object.
