@@ -93,3 +93,12 @@ This closes only scalar Host named Property Let binding by inspection and regres
 - [ ] Broaden to optional index ByRef reference identity, reordered named arguments, and duplicate alias collision cases.
 - [ ] Execute focused and full tests when CI runners become available.
 
+## 2026-12-19 — Host named Property Set Optional/Missing index layouts
+
+- [x] Added `TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal` to the consolidated `internal/interpreter/property_test.go`.
+- [x] Covers omitted Optional index and explicit Host `Missing` index placeholders for Object-valued Property Set.
+- [x] Asserts the final ByRef-declared Object value reference is not read or written, while the Optional index default is applied and the setter stores its local Nothing value.
+- [ ] Add reordered named-argument permutations and Optional ByRef index references.
+- [ ] Audit duplicate aliases and shared Host storage identities across index/value arguments.
+- [ ] Run focused and full tests when CI runners become available.
+
