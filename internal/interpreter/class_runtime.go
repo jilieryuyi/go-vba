@@ -2625,9 +2625,17 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		}
 		arguments[i] = bound
 	}
-	valueArgument, err := o.hostMemberArgument(valueParameter, value)
-	if err != nil {
-		return runtime.Variant{}, err
+	var valueArgument procedureArgument
+	isArrayValue := valueParameter.IsArray || len(valueParameter.Dimensions) > 0
+	if valueParameter.Passing == ast.ByRef && !isArrayValue {
+		// A Property setter's scalar value parameter is runtime ByVal even
+		// when declared ByRef. Host assignment has no source l-value to alias.
+		valueArgument = procedureArgument{value: value.Clone(), forcedByVal: true}
+	} else {
+		valueArgument, err = o.hostMemberArgument(valueParameter, value)
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 	}
 	arguments[len(procedure.Parameters)-1] = valueArgument
 	return o.invokeBound(procedure, arguments)
