@@ -3369,7 +3369,11 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 						return runtime.Variant{}, err
 					}
 					if typed {
-						value, err = runtime.Convert(value, kind)
+						if isVBANumericKind(value.Kind()) && isVBANumericKind(kind) {
+							value, err = runtime.LetCoerceNumeric(value, kind)
+						} else {
+							value, err = runtime.Convert(value, kind)
+						}
 						if err != nil {
 							return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
 						}
