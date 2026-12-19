@@ -139,3 +139,14 @@
 - Normative source: [MS-VBAL §5.4.5.10 Input Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f41b8636-a3f5-4501-b1a9-78058017c232).
 - Implementation commit: `8d7498c58821b5f8ef4d180295988551c99abb19`; regression commit: `6c661ea7b5e4680aa3281d782dd12d48ab3d0659`.
 - Status: implementation and regression tests committed; runtime/CI verification pending.
+
+
+## 2026-12-20 — Open static-semantics audit and next LP-05 gate
+
+- [x] Re-audit `main` source tests: `TestOpenSourceAcceptsEveryNormativeModeAccessPair` covers all ten explicit valid mode/access pairs, all five implicit access defaults, and the omitted-mode Random/Read Write default.
+- [x] Confirm `TestOpenSourceRejectsModeAccessCombinations` exercises invalid Input/Output/Append access through the source parser/interpreter and asserts VBA error 54 before provider creation or file-number registration.
+- [x] Confirm the centralized `validateVBAFileOperation` matrix covers Get, Put, Input, Line Input, Print, Write, Seek, Width, Lock, and Unlock across five modes and three access values; direct Binary Input/Line Input entry-point integration cases are present.
+- [x] Keep all these cases consolidated in `internal/interpreter/builtin_file_io_test.go`; no test file was added.
+- [ ] Focused file-I/O tests and full Go suite remain unverified. Push run #25778 (run ID `50510468834`) for HEAD `cba4f8b03273f872fec023ac35a2dc91373613af` is queued; both Go 1.23 and Windows native Automation jobs have no steps/logs. Do not claim a test pass.
+- [ ] Next LP-05 work: finish the separate Open lock-clause audit (including omitted/default Shared behavior and restrictive-lock capability/error precedence), then continue FileLen/LOF/EOF/Loc/FreeFile/Close conformance and source-level error precedence.
+- Status: Open mode/access static-semantics matrix is covered at source/test level; execution evidence is pending. LP-05 and overall 100% protocol coverage remain in progress.
