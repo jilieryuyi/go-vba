@@ -7114,3 +7114,90 @@ func TestSequentialFileUnlockAllFailureRetainsCoalescedProviderReferences(t *tes
 		})
 	}
 }
+
+
+// TestCloseFailureAndRetryPreserveMultipleVBAAndProviderLocks covers Close
+// retry with multiple logical ranges, including sequential modes that coalesce
+// those ranges into one provider whole-file lock.
+func TestCloseFailureAndRetryPreserveMultipleVBAAndProviderLocks(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   VBAFileMode
+		access VBAFileAccess
+	}{
+		{name: "Binary", mode: VBAFileBinary, access: VBAFileReadWrite},
+		{name: "Input", mode: VBAFileInput, access: VBAFileRead},
+		{name: "Output", mode: VBAFileOutput, access: VBAFileWrite},
+		{name: "Append", mode: VBAFileAppend, access: VBAFileWrite},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "close-multiple-lock-retry-" + strings.ToLower(test.name) + ".dat"
+			stream := &memoryVBAStream{}
+			if test.mode == VBAFileInput {
+				stream.data = []byte("input")
+			}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(186, path, test.mode, test.access); err != nil {
+				t.Fatal(err)
+			}
+			firstStart, firstEnd := int64(2), int64(5)
+			secondStart, secondEnd := int64(9), int64(12)
+			if err := ctx.LockFileNumber(186, &firstStart, &firstEnd); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.LockFileNumber(186, &secondStart, &secondEnd); err != nil {
+				t.Fatal(err)
+			}
+
+			file := ctx.openFiles[186]
+			first := vbaFileRange{start: firstStart, end: firstEnd}
+			second := vbaFileRange{start: secondStart, end: secondEnd}
+			if len(file.locked) != 2 {
+				t.Fatalf("logical locks = %#v, want two ranges", file.locked)
+			}
+			wantProviderLocks := 2
+			if test.mode == VBAFileInput || test.mode == VBAFileOutput || test.mode == VBAFileAppend {
+				wantProviderLocks = 1
+				if got := file.lockedProviderRefs[vbaFileRange{}]; got != 2 {
+					t.Fatalf("whole-file provider references = %d, want 2; refs=%#v", got, file.lockedProviderRefs)
+				}
+			}
+			if got := len(fs.files[path].locks); got != wantProviderLocks {
+				t.Fatalf("provider locks before Close = %d, want %d: %#v", got, wantProviderLocks, fs.files[path].locks)
+			}
+
+			providerErr := errors.New("Close failed before releasing multiple locks")
+			file.stream = &failOnceCloseVBAFileStream{VBAFileStream: file.stream, closeErr: providerErr}
+			if err := ctx.CloseFileNumber(186); !errors.Is(err, providerErr) {
+				t.Fatalf("first Close = %v, want provider error", err)
+			}
+			if ctx.openFiles[186] != file {
+				t.Fatal("failed Close must retain the registered file")
+			}
+			if _, ok := file.locked[first]; !ok {
+				t.Fatalf("failed Close lost first logical lock: %#v", file.locked)
+			}
+			if _, ok := file.locked[second]; !ok {
+				t.Fatalf("failed Close lost second logical lock: %#v", file.locked)
+			}
+			if got := len(fs.files[path].locks); got != wantProviderLocks {
+				t.Fatalf("failed Close changed provider locks = %d, want %d: %#v", got, wantProviderLocks, fs.files[path].locks)
+			}
+
+			if err := ctx.CloseFileNumber(186); err != nil {
+				t.Fatalf("retry Close: %v", err)
+			}
+			if ctx.openFiles[186] != nil {
+				t.Fatal("successful Close retry must unregister the file")
+			}
+			if len(file.locked) != 0 || len(file.lockedProviderRefs) != 0 {
+				t.Fatalf("successful Close retained logical/provider references: logical=%#v refs=%#v", file.locked, file.lockedProviderRefs)
+			}
+			if len(fs.files[path].locks) != 0 || !fs.files[path].closed {
+				t.Fatalf("successful Close did not release provider resources: locks=%#v closed=%v", fs.files[path].locks, fs.files[path].closed)
+			}
+		})
+	}
+}
