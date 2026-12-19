@@ -2964,3 +2964,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused semantic tests and full Go suite; CI runner execution is still pending.
 - Commits: `08b08e4e920539ec7594f9b13be78c9b69ba1d24` (implementation), `fa5822a4a7e4c9579c60d5eb6c7067b7026298f7` (regression).
 - Status: local declaration expression traversal implemented and regression committed; runtime verification remains open.
+
+
+## 2026-12-20 — Fixed-length local declaration expression coverage
+
+- [x] Include fixed-length String size expressions from local variable and constant type references in lexical resolution, in addition to array bounds and constant initializers.
+- [x] Extend the existing local-declaration regression in `internal/semantic/statement_resolution_test.go` to assert both fixed-length expressions are collected exactly once.
+- [ ] Continue auditing expression-bearing declaration nodes at module/procedure scope (parameter defaults, parameter array bounds, enum values, UDT field bounds, and external signatures) through their semantic entry points rather than treating them as procedure statements.
+- [ ] Focused and full Go test execution remain pending runner availability.
+- Commits: `0eab8208bdc784219658a9968479cc50fcdd2b1d` (implementation), `c07dafa796d5fc60f6e1844128e65a4c6f6a90d8` (regression).
+- Status: local fixed-length declaration expressions now participate in lexical collection; broader declaration-scope coverage remains open.
