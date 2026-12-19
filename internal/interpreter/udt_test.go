@@ -1,13 +1,16 @@
 package interpreter
 
-// ---- Consolidated from udt_array_test.go ----
 import (
 	"errors"
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"testing"
+	"strings"
+	"github.com/jilieryuyi/go-vba/internal/project"
 )
+
+// ---- Consolidated from udt_array_test.go ----
 
 // Source: internal/interpreter/udt_array_element_byval_snapshot_test.go
 // Passing a complete UDT array element ByVal must isolate nested value-field
@@ -1082,13 +1085,6 @@ func TestDuplicateNestedUDTArrayFieldByRefAliasesSurviveForwarding(t *testing.T)
 
 
 // ---- Consolidated from udt_byval_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"strings"
-	"testing"
-)
 
 // Source: internal/interpreter/udt_byval_nested_array_field_isolation_test.go
 // A ByVal UDT snapshot must recursively isolate dynamic arrays nested inside
@@ -1670,14 +1666,6 @@ func TestByRefUDTFieldInsideVariantArrayElementWritesBack(t *testing.T) {
 
 
 // ---- Consolidated from udt_cross_module_identity_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestCrossModulePrivateUDTByValAndByRefParametersRejectSameNamedForeignType(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -2118,15 +2106,6 @@ func TestCrossModulePublicUDTVariantArrayFunctionReturnAcceptsSharedDeclaration(
 
 
 // ---- Consolidated from udt_declaration_identity_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestRegisterModuleAssignsDistinctIdentitiesToSameNamedPrivateUDTs(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -2728,13 +2707,6 @@ func TestTypedUDTVariableRejectsForeignIdentityWithoutMutation(t *testing.T) {
 
 
 // ---- Consolidated from udt_member_execution_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestUDTFieldExpressionReadAndAssignment(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -3214,12 +3186,6 @@ func TestNestedUDTDynamicArrayFieldPassedWholeByRef(t *testing.T) {
 
 
 // ---- Consolidated from udt_nested_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/udt_nested_array_mixed_byref_byval_forwarding_test.go
 // A nested UDT containing an array is passed simultaneously as ByRef and
@@ -3780,14 +3746,6 @@ func TestNestedUDTTypedObjectArrayReDimPreserveAndEraseOwnership(t *testing.T) {
 
 
 // ---- Consolidated from udt_parameter_execution_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestByRefUDTParameterMutatesCallerValue(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -4764,14 +4722,6 @@ func TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames(t *testing.T) {
 
 
 // ---- Consolidated from udt_registration_test.go ----
-import (
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func udtType(name string) *ast.TypeReference {
 	return &ast.TypeReference{Name: name}
@@ -5320,13 +5270,6 @@ func TestModulePrivateUDTShadowsProjectPublicUDT(t *testing.T) {
 
 
 // ---- Consolidated from udt_return_execution_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestByValNestedUDTFunctionReturnIsIndependent(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
