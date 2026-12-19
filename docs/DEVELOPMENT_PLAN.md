@@ -11243,3 +11243,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused file-I/O tests and the full Go suite; Actions run #25881 (ID `50516293621`) is queued with Go 1.23 and Windows native Automation jobs lacking runner steps/logs, so no pass is claimed.
 - [ ] Validate host-provider error mapping for restrictive lock failures against MS-VBAL/runtime behavior; continue LP-05 file-query and Close boundaries.
 - Status: source-level failure-path coverage added; runtime validation and exact VBA error mapping remain open.
+
+
+## 2026-12-20 — Sequential-mode Seek extension matrix
+
+- [x] Add source-level Seek #n, 4 coverage for Input/Read, Output/Write, and Append/Write in the existing internal/interpreter/builtin_file_io_test.go.
+- [x] Assert all three modes reposition to the requested 1-based byte position (zero-based stream offset 3).
+- [x] Assert read-only Input does not extend the existing file, while writable Output and Append extend to the requested byte extent.
+- [x] Keep related Open/Seek file-I/O tests consolidated; no new test file.
+- [ ] Execute focused file-I/O tests, full go test ./..., race, vet, gofmt, and Windows native Automation; no pass is claimed before runner execution.
+- Protocol mapping: MS-VBAL §5.4.5.3 Seek statement; sequential mode/access behavior only. This does not close all Seek clauses or establish 100% language-protocol coverage.
+- Test commit: 4af009c81665c7ce94f9887a607e42ad984f1361.
