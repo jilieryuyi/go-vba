@@ -1706,7 +1706,8 @@ func TestPutRejectsUDTArrayElementsFromDifferentDeclarationIdentity(t *testing.T
 
 
 func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
+	fs.files["identity-get.bin"] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
 	layout, err := NewVBAUDTLayout("Point", []VBAUDTFieldLayout{
 		{Name: "X", Kind: runtime.LongKind, Offset: 0},
 	})
@@ -1743,6 +1744,20 @@ func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testin
 	}
 	if err := ctx.Execute(statements); err == nil {
 		t.Fatal("expected UDT declaration identity mismatch to reject Get")
+	}
+	file := ctx.openFiles[46]
+	if file == nil {
+		t.Fatal("Get validation failure unexpectedly closed the file")
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatalf("query stream position: %v", err)
+	}
+	if position != 0 {
+		t.Fatalf("mismatched UDT Get consumed %d bytes, want no stream movement", position)
+	}
+	if got := fs.files["identity-get.bin"].data; !bytes.Equal(got, []byte{1, 2, 3, 4}) {
+		t.Fatalf("mismatched UDT Get changed file contents: %v", got)
 	}
 	_ = ctx.CloseFileNumber(46)
 }
