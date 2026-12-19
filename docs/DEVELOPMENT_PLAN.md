@@ -9925,3 +9925,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue the LP-05 state-transition audit for failed Put, Lock/Unlock, failed Seek, and other non-Get operations.
 - Implementation/test commit: `ea4cd7a48c40b6847bc6c8005880baa7005c9313`. Runtime test execution is pending; no pass is claimed.
 - Protocol scope: verifies only that successful Binary/Random Put does not supersede the last-Get EOF result. It does not establish complete EOF, Put, or file-I/O clause coverage.
+
+## 2026-12-19 — Partial Put failure preserves last-Get EOF
+
+- [x] Extend the existing `internal/interpreter/binary_file_io_test.go` with Binary and Random partial-write provider failures after an incomplete Get.
+- [x] Assert the provider error remains observable and EOF continues to describe the preceding incomplete Get.
+- [x] Assert Binary Loc tracks the accepted byte prefix; Random Loc remains at the last completed record when the current record write is incomplete.
+- [x] Assert actual accepted bytes and stream cursor are retained rather than falsely rolled back.
+- [x] Reuse the existing file-I/O module test file; no new test file.
+- [ ] Execute focused `TestPartialPutFailurePreservesLastGetEOF`, related Put/EOF tests, and full `go test ./...` on a runner with actionable logs.
+- [ ] Continue LP-05 audit for provider failures during positioning, file extension, and close/lock operations.
+- Test commit: `c2c842ea6e064e7f6089b9a565746067126740fe`. Runtime execution remains unverified; no passing test is claimed.
+- Protocol scope: checks state publication for partial Binary/Random writes after incomplete Get; does not establish all Put error or file I/O clause coverage.
