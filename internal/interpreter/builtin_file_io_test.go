@@ -3010,8 +3010,11 @@ func TestFreeFileArgumentCoercionAndValidation(t *testing.T) {
 			t.Errorf("%s: expected Integer Let-coercion or range validation error", source)
 		}
 	}
-	if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Dim emptyRange\nFreeFile(emptyRange)")); err != nil {
-		t.Errorf("FreeFile(Empty) should coerce Empty to range 0: %v", err)
+	if err := executeFileSourceResultForTest(ctx, "Dim emptyRange"); err != nil {
+		t.Fatalf("declare Empty FreeFile argument: %v", err)
+	}
+	if got, err := evalFileIOBuiltin(t, ctx, "FreeFile(emptyRange)").Int64(); err != nil || got != 1 {
+		t.Errorf("FreeFile(Empty) = %d, %v; want 1 after Empty-to-Integer coercion", got, err)
 	}
 }
 
