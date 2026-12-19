@@ -1,3 +1,13 @@
+## 2026-12-19 — Follow-up repair of test merge and parser call sites
+
+- [x] Remove the duplicate closure in the consolidated UDT Get test in `internal/interpreter/get_put_file_test.go`.
+- [x] Update Event and Declare parameter parsing to pass the non-Property context to `parseParameterList`.
+- [x] Restore the Property accessor predicate used by procedure parameter validation.
+- [x] Remove the redundant `internal/runtime/automation_owned_value_test.go`; all of its declarations/tests were already present in `automation_resources_test.go`.
+- [ ] Obtain a clean Linux and Windows native Actions run after the repair commits.
+- Fix commits: `739d3943`, `26852d11`, `24327407`, `c5cac8f1`, `a264c567`.
+- Prior CI run #25497: formatting, Linux `go test ./...`, race, vet, and Windows amd64/arm64 cross-compilation steps completed successfully; the overall workflow gate remained failed because the Windows native job reported failure. Its actionable log identified the duplicate UDT test closure, outdated Event/Declare parameter-list calls, missing Property predicate, and duplicate Automation test declarations; those are repaired in the commits above. No overall CI pass is claimed yet.
+
 ## 2026-12-19 — Repair consolidated Go test source declarations
 
 - [x] Normalize duplicate/mid-file import declarations into one package-level import block across the affected interpreter, runtime, semantic, project, parser, typelib, and root host-argument test files.
