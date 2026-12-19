@@ -4352,10 +4352,8 @@ func TestAnalyzeProjectSemanticsChecksGetArrayElementDeclaredTypes(t *testing.T)
 				NodeBase: ast.NodeBase{Span: testSpan()},
 				Name: name,
 			},
-			Indices: []ast.Expression{&ast.LiteralExpression{
+			Indices: []ast.Expression{&ast.MissingExpression{
 				NodeBase: ast.NodeBase{Span: testSpan()},
-				Kind: ast.IntegerLiteral,
-				Value: "0",
 			}},
 		}
 	}
