@@ -64,3 +64,12 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [x] Existing midpoint cases (`1.5`, `2.5`, `3.5`) continue to assert ties-to-even; existing range tests cover 1..32767 and Binary ignoring Len.
 - Protocol basis: MS-VBAL §5.4.5.1 requires Len to be Let-coercible to declared type Integer, not Long, and then be in the inclusive range 1..32767. §5.5.1.2.1 defines numeric coercion and overflow behavior.
 - [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
+
+## Open Len source-category coercion coverage
+
+- [x] Added `TestOpenRandomLenUsesLetCoercionForEmptyAndString` in the existing file-I/O test module.
+- [x] An uninitialized Variant (`Empty`) coerces to numeric zero, then fails the Open Len 1..32767 constraint before the provider is opened.
+- [x] Numeric String values are accepted and coerced to Integer; non-numeric String values raise Type mismatch (13), also before opening the provider.
+- [x] Together with the preceding midpoint and overflow cases, coverage now exercises numeric rounding, Integer overflow, Empty, numeric String, invalid String, and Binary's ignored Len clause.
+- Protocol basis: MS-VBAL §5.4.5.1 requires Let-coercion to Integer; §5.5.1.2.4 defines String-to-numeric parsing and error 13/6; §5.5.1.2.11 defines Empty-to-numeric as zero.
+- [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
