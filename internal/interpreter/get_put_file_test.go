@@ -9739,6 +9739,56 @@ func TestRandomSeekPositionQueryAndRestoreFailuresPreserveErrorContext(t *testin
 	})
 }
 
+// TestSeekCurrentPositionUsesOneBasedByteAndRecordPositions verifies the
+// logical position returned by Seek when no explicit position is supplied.
+// Random mode reports the containing record for offsets inside a record.
+func TestSeekCurrentPositionUsesOneBasedByteAndRecordPositions(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+		recordLen int64
+		offset int64
+		want int64
+	}{
+		{name: "Binary at start", mode: VBAFileBinary, offset: 0, want: 1},
+		{name: "Binary within file", mode: VBAFileBinary, offset: 1, want: 2},
+		{name: "Binary at EOF", mode: VBAFileBinary, offset: 8, want: 9},
+		{name: "Binary beyond EOF", mode: VBAFileBinary, offset: 11, want: 12},
+		{name: "Random at start", mode: VBAFileRandom, recordLen: 4, offset: 0, want: 1},
+		{name: "Random first record interior", mode: VBAFileRandom, recordLen: 4, offset: 1, want: 1},
+		{name: "Random last byte of first record", mode: VBAFileRandom, recordLen: 4, offset: 3, want: 1},
+		{name: "Random exact record boundary", mode: VBAFileRandom, recordLen: 4, offset: 4, want: 2},
+		{name: "Random second record interior", mode: VBAFileRandom, recordLen: 4, offset: 5, want: 2},
+		{name: "Random last byte of second record", mode: VBAFileRandom, recordLen: 4, offset: 7, want: 2},
+		{name: "Random at EOF", mode: VBAFileRandom, recordLen: 4, offset: 8, want: 3},
+		{name: "Random beyond EOF", mode: VBAFileRandom, recordLen: 4, offset: 11, want: 3},
+	}
+	for index, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := fmt.Sprintf("seek-current-position-%d.dat", index)
+			base := &memoryVBAStream{data: []byte("12345678")}
+			fs.files[path] = base
+			number := 158 + index
+			if err := ctx.OpenFileNumber(number, path, tc.mode, VBAFileReadWrite); err != nil { t.Fatal(err) }
+			if tc.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(number, tc.recordLen); err != nil { t.Fatal(err) }
+			}
+			if _, err := base.Seek(tc.offset, io.SeekStart); err != nil { t.Fatal(err) }
+			got, err := ctx.SeekFileNumber(number, nil)
+			if err != nil { t.Fatalf("Seek current position: %v", err) }
+			if got != tc.want { t.Fatalf("Seek current position = %d; want %d at byte offset %d", got, tc.want, tc.offset) }
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != tc.offset {
+				t.Fatalf("query changed stream cursor: %d, %v; want %d", cursor, err, tc.offset)
+			}
+			if got := len(fs.files[path].data); got != 8 {
+				t.Fatalf("query changed file length to %d; want unchanged length 8", got)
+			}
+			if err := ctx.CloseFileNumber(number); err != nil { t.Fatal(err) }
+		})
+	}
+}
+
 // TestBinaryPutPartialWriteTracksAcceptedBytesAndCanRetry verifies that a
 // failed Binary Put publishes only the byte position actually accepted by the
 // provider. A short nil-error Write is normalized to io.ErrShortWrite; retrying
