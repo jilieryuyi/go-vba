@@ -3259,3 +3259,102 @@ func TestSequentialFileLocksAlwaysUseWholeFileRange(t *testing.T) {
 		})
 	}
 }
+
+
+// overlapRejectingVBAFileRangeLocker models a host whose locking mechanism
+// rejects overlapping ranges. MS-VBAL leaves the concrete lock mechanism and
+// applicability implementation-defined, so the interpreter must preserve
+// provider authority rather than hard-code one overlap policy.
+type overlapRejectingVBAFileRangeLocker struct {
+	VBAFileStream
+	ranges map[vbaFileRange]struct{}
+}
+
+func (s *overlapRejectingVBAFileRangeLocker) LockFileRange(start, end int64) error {
+	requested := vbaFileRange{start: start, end: end}
+	for existing := range s.ranges {
+		if requested.start <= existing.end && existing.start <= requested.end {
+			return fmt.Errorf("provider lock conflict: requested %d..%d overlaps %d..%d", start, end, existing.start, existing.end)
+		}
+	}
+	if err := s.VBAFileStream.(VBAFileRangeLocking).LockFileRange(start, end); err != nil {
+		return err
+	}
+	s.ranges[requested] = struct{}{}
+	return nil
+}
+
+func (s *overlapRejectingVBAFileRangeLocker) UnlockFileRange(start, end int64) error {
+	key := vbaFileRange{start: start, end: end}
+	if err := s.VBAFileStream.(VBAFileRangeLocking).UnlockFileRange(start, end); err != nil {
+		return err
+	}
+	delete(s.ranges, key)
+	return nil
+}
+
+func (s *overlapRejectingVBAFileRangeLocker) UnlockAllFileRanges() error {
+	if err := s.VBAFileStream.(VBAFileRangeLocking).UnlockAllFileRanges(); err != nil {
+		return err
+	}
+	clear(s.ranges)
+	return nil
+}
+
+// TestOverlappingLockRangesDeferConflictPolicyToProvider verifies that
+// overlapping-range rejection is supplied by the host provider, while a
+// rejected request leaves the interpreter's successful lock bookkeeping intact.
+func TestOverlappingLockRangesDeferConflictPolicyToProvider(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "provider-overlap-policy.dat"
+	fs.files[path] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(178, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[178]
+	base := file.stream
+	provider := &overlapRejectingVBAFileRangeLocker{
+		VBAFileStream: base,
+		ranges:        make(map[vbaFileRange]struct{}),
+	}
+	file.stream = provider
+
+	firstStart, firstEnd := int64(2), int64(5)
+	if err := ctx.LockFileNumber(178, &firstStart, &firstEnd); err != nil {
+		t.Fatalf("first Lock: %v", err)
+	}
+	overlapStart, overlapEnd := int64(5), int64(8)
+	if err := ctx.LockFileNumber(178, &overlapStart, &overlapEnd); err == nil {
+		t.Fatal("overlapping Lock should be rejected by this provider")
+	}
+	first := vbaFileRange{start: firstStart, end: firstEnd}
+	if len(file.locked) != 1 {
+		t.Fatalf("rejected overlapping Lock changed interpreter bookkeeping: %#v", file.locked)
+	}
+	if _, exists := file.locked[first]; !exists {
+		t.Fatalf("rejected overlapping Lock lost the first range: %#v", file.locked)
+	}
+	if len(provider.ranges) != 1 || len(fs.files[path].locks) != 1 {
+		t.Fatalf("provider state after conflict: wrapper=%#v underlying=%#v", provider.ranges, fs.files[path].locks)
+	}
+
+	disjointStart, disjointEnd := int64(6), int64(9)
+	if err := ctx.LockFileNumber(178, &disjointStart, &disjointEnd); err != nil {
+		t.Fatalf("disjoint second Lock should be accepted: %v", err)
+	}
+	if len(file.locked) != 2 || len(provider.ranges) != 2 || len(fs.files[path].locks) != 2 {
+		t.Fatalf("disjoint Lock state: interpreter=%#v provider=%#v underlying=%#v", file.locked, provider.ranges, fs.files[path].locks)
+	}
+	if err := ctx.UnlockFileNumber(178, &firstStart, &firstEnd); err != nil {
+		t.Fatalf("Unlock first range: %v", err)
+	}
+	if err := ctx.UnlockFileNumber(178, &disjointStart, &disjointEnd); err != nil {
+		t.Fatalf("Unlock disjoint range: %v", err)
+	}
+	if len(file.locked) != 0 || len(provider.ranges) != 0 || len(fs.files[path].locks) != 0 {
+		t.Fatalf("locks remain after exact Unlock: interpreter=%#v provider=%#v underlying=%#v", file.locked, provider.ranges, fs.files[path].locks)
+	}
+	if err := ctx.CloseFileNumber(178); err != nil {
+		t.Fatal(err)
+	}
+}
