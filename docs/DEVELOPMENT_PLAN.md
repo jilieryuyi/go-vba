@@ -10237,3 +10237,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue LP-05: clarify provider lock method error atomicity and test the exact VBA grammar/semantics for omitted range, single position, and inclusive ranges.
 - Test commit: `e042cabfa95286ebbf79007fc4e985e201ab756a`.
 - Status: explicit whole-file Lock/Unlock source-level cases now cover Binary and Random; protocol and runtime verification remain in progress.
+
+
+## 2026-12-19 — File range-lock Provider failure atomicity contract
+
+- [x] Define `VBAFileRangeLocking` operations as failure-atomic: a non-nil error must leave the provider lock set unchanged.
+- [x] Explain why the contract is required: interpreter bookkeeping is committed only after provider success, and callers rely on retry after errors.
+- [x] State the adapter requirement for non-atomic host APIs: adapt/compensate internally rather than implementing this interface with partial mutation on error.
+- [x] Audit existing `TestLockUnlockProviderFailuresPreserveBookkeeping`: Lock, exact Unlock, and UnlockAll failure paths each assert provider state and interpreter bookkeeping remain unchanged, then verify successful retry.
+- [ ] Add provider-specific conformance tests for every concrete external lock adapter as those adapters are introduced; the interface contract alone cannot prove third-party implementations comply.
+- [ ] Run focused and full Go tests; runtime verification remains pending.
+- Status: interface contract clarified; implementation behavior unchanged. A provider that cannot guarantee failure atomicity is not conformant to this interface.
+- Contract commit: `73de34f73f71e31bccd71e22cee16a248955f8f2`.
