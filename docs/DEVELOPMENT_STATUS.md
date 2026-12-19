@@ -23310,3 +23310,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Tests remain consolidated in the existing Random file-I/O test file; no new test file was created.
 - Validation: not executed in this session. CI runner failures without executable step output are not treated as test failures or passes.
 - Test commit: `8d32bd718657270af82e252d4e979e6f581e5ac3`.
+
+
+## 2026-12-19 — Random Get EOF state transition coverage
+
+- Added a regression test covering incomplete Random Get followed by invalid record requests (zero, negative, and beyond VBA Long), then a successful complete Get.
+- Verified invalid Get requests preserve the previous EOF=True state and cursor, while a successful complete Get clears EOF, updates Loc to the completed record, and leaves no stale incomplete-Get state.
+- Tests remain in `internal/interpreter/binary_file_io_test.go`; no additional test file was created.
+- Validation: not executed in this session. Previous GitHub Actions run #25274 failed in both jobs without step/log details; this is treated as infrastructure/diagnostic blockage, not as evidence of a source failure or a passing suite.
+- Test commit: `d05a6a97a0c072c7f8b02849155491e812423708`.
