@@ -1890,3 +1890,74 @@ func TestSuccessfulPutPreservesEOFFromLastGet(t *testing.T) {
 		}
 	})
 }
+
+// TestPartialPutFailurePreservesLastGetEOF verifies that a failed partial
+// write does not replace EOF's last-Get result, while Loc/cursor continue to
+// describe bytes actually accepted by the stream provider.
+func TestPartialPutFailurePreservesLastGetEOF(t *testing.T) {
+	providerErr := errors.New("provider failed after accepting a write prefix")
+	t.Run("Binary", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-partial-put-preserves-get-eof.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{0x2a}}
+		if err := ctx.OpenFileNumber(159, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.GetFileBytes(159, nil, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("incomplete Get = %v, want io.ErrUnexpectedEOF", err)
+		}
+		file := ctx.openFiles[159]
+		file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+		err := ctx.PutFileBytes(159, nil, []byte{0xaa, 0xbb, 0xcc})
+		if !errors.Is(err, providerErr) {
+			t.Fatalf("partial Put error = %v, want provider error", err)
+		}
+		if eof, eofErr := ctx.EOF(159); eofErr != nil || !eof {
+			t.Fatalf("EOF after partial Binary Put = %v, %v; want prior Get state true", eof, eofErr)
+		}
+		if loc, locErr := ctx.Loc(159); locErr != nil || loc != 3 {
+			t.Fatalf("Loc after partial Binary Put = %d, %v; want byte position 3", loc, locErr)
+		}
+		if cursor, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || cursor != 3 {
+			t.Fatalf("cursor after partial Binary Put = %d, %v; want 3", cursor, seekErr)
+		}
+		if got, want := fs.files[path].data, []byte{0x2a, 0xaa, 0xbb}; !bytes.Equal(got, want) {
+			t.Fatalf("bytes after partial Binary Put = %v, want committed prefix %v", got, want)
+		}
+	})
+
+	t.Run("Random", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-partial-put-preserves-get-eof.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6}}
+		if err := ctx.OpenFileNumber(160, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(160, 4); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.GetFileRecord(160, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("incomplete Get record 2 = %v, want io.ErrUnexpectedEOF", err)
+		}
+		file := ctx.openFiles[160]
+		file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+		err := ctx.PutFileRecord(160, 1, []byte{0xaa, 0xbb, 0xcc})
+		if !errors.Is(err, providerErr) {
+			t.Fatalf("partial Put record 1 error = %v, want provider error", err)
+		}
+		if eof, eofErr := ctx.EOF(160); eofErr != nil || !eof {
+			t.Fatalf("EOF after partial Random Put = %v, %v; want prior Get state true", eof, eofErr)
+		}
+		if loc, locErr := ctx.Loc(160); locErr != nil || loc != 0 {
+			t.Fatalf("Loc after partial Random Put = %d, %v; want unchanged 0 because no complete record was written", loc, locErr)
+		}
+		if cursor, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || cursor != 2 {
+			t.Fatalf("cursor after partial Random Put = %d, %v; want accepted-prefix position 2", cursor, seekErr)
+		}
+		if got, want := fs.files[path].data, []byte{0xaa, 0xbb, 3, 4, 5, 6}; !bytes.Equal(got, want) {
+			t.Fatalf("bytes after partial Random Put = %v, want committed prefix %v", got, want)
+		}
+	})
+}
