@@ -8349,3 +8349,67 @@ func TestBinaryPutPositionSeekFailurePreservesStateAndCanRetry(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(145); err != nil { t.Fatal(err) }
 }
+
+
+// TestRandomPutStreamLayoutUDTRejectsRecordOverflowWithoutMutation verifies
+// that declaration-stream UDT encoding is checked against the configured
+// Random record length before any bytes or file position are changed.
+func TestRandomPutStreamLayoutUDTRejectsRecordOverflowWithoutMutation(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "stream-udt-oversized-random-record.dat"
+	original := []byte{0xde, 0xad, 0xbe, 0xef}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+
+	module := &ast.Module{Name: "OversizedStreamRecord", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Second", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	record := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"First": runtime.Long(1),
+		"Second": runtime.Long(2),
+	})
+	if err := ctx.Variables.Declare("record", record, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read Write As #203 Len = 4")
+
+	tokens, lexDiagnostics := lexer.New("Put #203, 1, record").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random Put accepted a stream-layout UDT wider than the configured record length")
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 59 {
+		t.Fatalf("oversized stream-layout UDT Random Put error = %#v, want VBA error 59 (Bad record length)", mapped)
+	}
+	if !bytes.Equal(fs.files[path].data, original) {
+		t.Fatalf("oversized stream-layout UDT Put modified file: got %x, want %x", fs.files[path].data, original)
+	}
+	position, err := ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 0 {
+		t.Fatalf("oversized stream-layout UDT Put moved stream cursor to %d, want 0", position)
+	}
+	if loc, err := ctx.Loc(203); err != nil || loc != 0 {
+		t.Fatalf("Loc after rejected stream-layout UDT Put = %d, %v; want 0", loc, err)
+	}
+	_ = ctx.CloseFileNumber(203)
+}
