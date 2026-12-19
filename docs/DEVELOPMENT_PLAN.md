@@ -1,3 +1,15 @@
+## 2026-12-19 — Seek beyond EOF versus file extension timing
+
+- [x] Audited both byte-position `SeekFileNumber` and record-position `SeekFileRecord`; both currently call `extendVBAFileForSeek` during positioning.
+- [x] Found a documentation/conformance question: Microsoft VBA Seek documentation says a file-write operation after seeking beyond EOF extends the file, which describes extension as a consequence of the later write. Current tests instead expect `LOF` to grow immediately at Seek time.
+- [x] Identified affected observable state: file size (`LOF`), `EOF`, stream cursor, and behavior for writable Binary/Random files.
+- [ ] Verify the exact MS-VBAL §5.4.5.3 runtime wording in the current 2026-08-18 revision; distinguish positioning semantics from write-time extension.
+- [ ] Capture reference VBA behavior for Binary and Random Seek beyond EOF, querying `LOF` and `EOF` before and after a subsequent write.
+- [ ] If reference behavior confirms deferred extension, change both seek paths and consolidate/update existing file-I/O tests in `builtin_file_io_test.go`; retain provider-resize failure coverage at write time.
+- [ ] Verify read-only and writable access modes, Random record alignment, implicit Put after Seek, and provider streams that cannot seek beyond EOF.
+- This is a suspected conformance gap, not yet a confirmed implementation defect. No production behavior changed in this audit.
+- References: [Microsoft VBA Seek Statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/seek-statement), [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf), [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
+
 ## 2026-12-19 — Random Put short-record remainder semantics
 
 - [x] Compared MS-VBAL §5.4.5.11 with the Microsoft VBA Put statement reference for Random-mode short records.
