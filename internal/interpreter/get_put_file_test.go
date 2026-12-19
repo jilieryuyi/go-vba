@@ -10031,8 +10031,8 @@ func TestSeekPositionDecimalCoercionUsesBankersRounding(t *testing.T) {
 			if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != tc.wantByte {
 				t.Fatalf("cursor after Seek %s = %d, %v; want byte offset %d", tc.expr, cursor, err, tc.wantByte)
 			}
-			if loc, err := ctx.Loc(195); err != nil || loc != tc.wantPos-1 {
-				t.Fatalf("Loc after Seek %s = %d, %v; want %d", tc.expr, loc, err, tc.wantPos-1)
+			if position, err := ctx.SeekFileNumber(195, nil); err != nil || position != tc.wantPos {
+				t.Fatalf("current Seek position after %s = %d, %v; want %d", tc.expr, position, err, tc.wantPos)
 			}
 			if size, err := ctx.LOF(195); err != nil || size != 8 {
 				t.Fatalf("LOF after Seek %s = %d, %v; want unchanged 8", tc.expr, size, err)
