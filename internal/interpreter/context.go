@@ -4584,10 +4584,6 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if statement == nil || statement.FileNumber == nil || statement.Target == nil {
 		return ErrUnsupportedStatement
 	}
-	target, ok := statement.Target.(*ast.IdentifierExpression)
-	if !ok || target == nil {
-		return fmt.Errorf("Get: only scalar identifier targets are supported")
-	}
 	number, err := c.evaluateFileNumber(statement.FileNumber)
 	if err != nil {
 		return err
@@ -4617,11 +4613,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return err
 		}
 	}
-	current, err := c.Evaluate(statement.Target)
+	cell, err := c.resolveLValue(statement.Target)
 	if err != nil {
-		return err
+		return fmt.Errorf("Get target: %w", err)
 	}
-	cell, err := c.findVisibleVariable(target.Name)
+	current, err := cell.currentValue()
 	if err != nil {
 		return err
 	}
@@ -4891,7 +4887,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
-	return c.assign(target.Name, value, ast.LetAssignment)
+	return cell.assignValue(value, ast.LetAssignment)
 }
 
 // validateVBAUDTArrayDeclarationIdentity prevents values with the same
