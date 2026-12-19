@@ -7850,3 +7850,54 @@ func TestOpenDuplicateFileNumberFailsBeforeProviderSideEffects(t *testing.T) {
 		t.Fatalf("close original handle after duplicate rejection: %v", err)
 	}
 }
+
+
+type countingOpenFileSystem struct {
+	*testFileSystem
+	openCalls int
+}
+
+func (fs *countingOpenFileSystem) OpenFile(path string, mode VBAFileMode, access VBAFileAccess) (VBAFileStream, error) {
+	fs.openCalls++
+	return &memoryVBAStream{}, nil
+}
+
+// TestOpenRejectsInvalidModeAccessAndLockBeforeProviderOpen verifies that
+// invalid Open option combinations are rejected before the provider can create
+// or mutate a file stream.
+func TestOpenRejectsInvalidModeAccessAndLockBeforeProviderOpen(t *testing.T) {
+	tests := []struct {
+		name          string
+		mode          VBAFileMode
+		access        VBAFileAccess
+		lock          VBAFileLock
+		lockSpecified bool
+	}{
+		{name: "mode outside enum", mode: VBAFileMode(99), access: VBAFileReadWrite},
+		{name: "Input with Write access", mode: VBAFileInput, access: VBAFileWrite},
+		{name: "Input with ReadWrite access", mode: VBAFileInput, access: VBAFileReadWrite},
+		{name: "Output with Read access", mode: VBAFileOutput, access: VBAFileRead},
+		{name: "Output with ReadWrite access", mode: VBAFileOutput, access: VBAFileReadWrite},
+		{name: "Append with Read access", mode: VBAFileAppend, access: VBAFileRead},
+		{name: "lock outside enum", mode: VBAFileBinary, access: VBAFileReadWrite, lock: VBAFileLock(99), lockSpecified: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			provider := &countingOpenFileSystem{
+				testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(provider)
+			err := ctx.OpenFileNumberWithLock(131, "invalid-options.txt", test.mode, test.access, test.lock, test.lockSpecified)
+			if !errors.Is(err, ErrBadFileMode) {
+				t.Fatalf("OpenFileNumberWithLock error = %v; want ErrBadFileMode", err)
+			}
+			if provider.openCalls != 0 {
+				t.Fatalf("provider OpenFile calls = %d; want 0 for invalid options", provider.openCalls)
+			}
+			if ctx.openFiles[131] != nil {
+				t.Fatal("invalid Open options registered a file handle")
+			}
+		})
+	}
+}
