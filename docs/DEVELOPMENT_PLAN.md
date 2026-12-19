@@ -9990,3 +9990,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep all cases with existing file-I/O statement tests; no new test file.
 - [ ] Execute focused Lock/Unlock tests and full `go test ./...` when an actionable runner is available.
 - Status: test committed as `01f12c930e2090131d3a834cd680d3427817f4aa`; runtime execution remains unverified. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — CloseAllFiles retry preserves failed stream locks
+
+- [x] Add TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks to the existing internal/interpreter/builtin_file_io_test.go.
+- [x] Verify bulk close continues after one provider Close failure and closes unaffected handles.
+- [x] Verify the failed handle remains registered with both interpreter lock bookkeeping and provider locks intact.
+- [x] Verify a later CloseAllFiles retry closes the stream, releases provider locks, and unregisters the file number.
+- [x] Keep the regression in the existing file-I/O module test file; no new test file.
+- [ ] Execute the focused CloseAllFiles tests and full go test ./... when a runner exposes actionable steps/logs.
+- Test commit: 8e56b969d858e08948c8fa6605a1165ad4aa77ea. Runtime execution remains unverified; no test pass is claimed.
+- Protocol scope: strengthens file-handle/lock cleanup failure semantics; does not claim additional MS-VBAL language coverage by itself.
