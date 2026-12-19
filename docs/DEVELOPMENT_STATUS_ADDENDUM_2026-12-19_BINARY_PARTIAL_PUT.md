@@ -170,3 +170,14 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Implementation commit: 39bd0b93f5fb56b0b57fc457465d4b5fc10d6de0.
 - Regression-test commit: 864ba404591f638c5f82e819b40080a9e9ca4640.
 - Classification: language-level Close runtime semantics; protocol coverage pending executable verification.
+
+
+## Open Output/Append path-association guard
+
+- [x] OpenFileNumberWithLock now rejects Output or Append when the exact path string is already associated with any currently open file number, returning ErrFileAlreadyOpen (VBA Error 55) before the provider is invoked.
+- [x] Added TestOpenOutputAndAppendRejectAlreadyAssociatedPath to the existing file-I/O test file. It verifies both modes reject a path opened under another file number, preserve the original association, do not open the second number, and do not truncate/change the existing file contents.
+- [ ] Run focused and full Go tests; CI remains the authoritative execution signal and is currently queued.
+- Protocol basis: MS-VBAL §5.4.5.1 requires Append/Output path specifications not to identify an external file already associated by a prior Open. Path identity currently uses the provider-facing path string; provider-specific alias/canonical-path equivalence remains a host integration concern.
+- Implementation commit: 1285db0028e6f76f810a3c23ab6d6db094650d65.
+- Regression-test commit: be00421f92d491ad947d09d96916a235d401b21f.
+- Classification: Open path association semantics; canonicalization/alias behavior requires a separate host-provider policy decision.
