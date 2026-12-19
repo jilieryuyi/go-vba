@@ -10017,3 +10017,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol scope: covers bulk-close multi-error aggregation and retry bookkeeping, not the entirety of the VBA file-I/O protocol.
 
 - CI evidence for test commit 38ee28b9: push run 50477187038 failed in both “Test (Go 1.23)” and “Windows native Automation (Go 1.23)” jobs; both report steps=null, so no test execution result is available. CI failure remains non-blocking.
+
+
+
+## 2026-12-19 — Random file-pointer failure matrix and plan reconciliation
+
+- [x] Reconcile the already committed Random Seek extension-failure regression in `internal/interpreter/binary_file_io_test.go`: commit `20feb50db6cfdcd5b4119de44f152feaf3d6bb74`. It asserts a failed provider Truncate preserves the preceding incomplete-Get EOF, Loc, cursor, and bytes.
+- [x] Record the Random Put post-write implicit record-advance failure regression in the same file: commit `3ed2fd758686a8e223f85b53edb5b212d354e199`. A fully written record remains committed, Loc reflects that record, and the provider positioning error remains observable.
+- [x] Record the last-Get EOF transition across successful Random Seek in the same file: commit `4533a6f5bc912ce06a684be60507d16a521ea346`; the duplicate standalone test was removed in `4e67009abb5ae60ab4e97bc65994a88c3d3cdf89`.
+- [x] Preserve the test-file consolidation rule; these cases remain in `internal/interpreter/binary_file_io_test.go`.
+- [ ] Run the focused Random Get/Put/Seek/EOF matrix and full `go test ./...` on a runner with actionable step logs.
+- [ ] Continue the normative crosswalk for MS-VBAL §§5.4.5.3, 5.4.5.11–5.4.5.12 and EOF §6.1.2.5.1.3; map each grammar/semantic clause to implementation and source-level tests, and mark unsupported/ambiguous behavior separately rather than counting it as covered.
+- Status: test cases are present in main; execution remains unverified. LP-05/LP-06 remain **In progress** and protocol coverage is not yet 100%.
+
+- CI evidence for current main HEAD `2704d84b7840b947be4104e84a1f60df4cef9a78`: push run `50477252222` completed with failure in both “Test (Go 1.23)” and “Windows native Automation (Go 1.23)”; both jobs returned `steps=null`. This is an infrastructure/no-actionable-runner result, not evidence that tests passed or that source code failed. Per project instruction, it does not block further development.
