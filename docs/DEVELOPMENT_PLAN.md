@@ -11213,3 +11213,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Extend the same source-level matrix to positive accepted combinations and validate exact VBA error mapping against the normative/runtime evidence.
 - Test commit: `c7308e26f1f1337e893114e4781a574b8fcb65cc`.
 - Normative basis: MS-VBAL 5.4.5.1 Open Statement, Static Semantics.
+
+
+## 2026-12-20 — Open mode/access matrix audit
+
+- [x] Confirm source-level acceptance for all ten explicit valid Open mode/access pairs, all five implicit access defaults, and omitted-mode Random/Read Write.
+- [x] Confirm source-level rejection/error-54 coverage for invalid Input/Output/Append access combinations before provider/file-number side effects.
+- [x] Confirm centralized operation/mode/access matrix coverage for Get, Put, Input, Line Input, Print, Write, Seek, Width, Lock, and Unlock, with Binary Input/Line Input integration.
+- [ ] Obtain actionable focused/full Go and Windows CI execution; run #25778 is queued with no job steps/logs.
+- [ ] Continue LP-05 with Open Lock default/capability/error precedence, then FileLen/LOF/EOF/Loc/FreeFile/Close.
+- Status: static semantics covered at source/test level; runtime validation and complete LP-05/100% protocol coverage remain open.
