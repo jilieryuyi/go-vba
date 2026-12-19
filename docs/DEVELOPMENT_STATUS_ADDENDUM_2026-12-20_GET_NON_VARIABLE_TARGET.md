@@ -51,3 +51,11 @@
 - [ ] Test execution awaits GitHub Actions runners; no pass claimed.
 - Test commit: `5edcf4e62baa096b2bc9a04fcc65a367f1670095`.
 
+## 2026-12-20 — Dynamic UDT array nested identity
+
+- [x] Dynamic UDT array Random Get/Put regression now uses a child UDT with an explicit declaration identity.
+- [x] Asserted the decoded nested `Position` field retains that identity for each array element.
+- [x] No new test file.
+- [ ] Execution pending CI runner availability; no pass claimed.
+- Test commit: `00cbe28f289c9f9000e40941612ed28df2dc9f9e`.
+
