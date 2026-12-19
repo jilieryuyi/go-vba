@@ -50,3 +50,13 @@
 - [ ] Optional/Missing argument layouts, omitted optional indexes, duplicate aliases, and array-valued setter parameters remain open.
 - [ ] CI run #25696 (`50507377319`) for this test commit is queued; no execution result is available. No test pass is claimed.
 
+
+
+## 2026-12-19 — Host named Optional/Missing setter index layouts
+
+- [x] Added `TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal` to `internal/interpreter/property_test.go`.
+- [x] Covers omitted Optional index and explicit `Missing` index layouts while supplying the final ByRef scalar value through a Host reference.
+- [x] Asserts the Optional index default is applied and the final value reference is never read or written.
+- [ ] Reordered named arguments, Optional ByRef index references, duplicate alias collisions, and Property Set Optional permutations remain open.
+- [ ] Test execution pending CI runner availability; no pass is claimed.
+
