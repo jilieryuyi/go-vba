@@ -10420,3 +10420,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression added; implementation behavior unchanged; runtime verification pending.
 - Test commit: `3232a82a8278b67aba8b635745c4d6154f0bbb55`.
 - Plan commit: `4985ff29066bb7a3ce933f6f9f776c013921f726`.
+
+
+## 2026-12-19 — Random Put variable-length String buffer preservation
+
+- [x] Add a source-level Random Put regression for a variable-length String written into a pre-existing fixed-length record.
+- [x] Assert the two-byte little-endian String length descriptor, payload bytes, and exact preservation of the unused pre-existing record suffix.
+- [x] Correct the `PutFileRecord` implementation comment: MS-VBAL explicitly specifies existing file-buffer contents as the Random-mode padding source; newly allocated bytes remain provider-owned.
+- [x] Keep the case in the existing `internal/interpreter/get_put_file_test.go`; no test file added.
+- [ ] Execute focused Get/Put tests and `go test ./...`; no passing result is claimed.
+- Status: regression and protocol-comment correction committed; runtime verification pending.
+- Test commit: `9fe1cc2d6d41e7e50eb7136d91c5924853d2b8bf`.
+- Comment commit: `8233190e77f7f87304ac97864c6cbf4246d21929`.
+- Specification: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement), Random-mode short-record padding and variable-length String descriptor.
