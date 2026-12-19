@@ -126,3 +126,33 @@ func TestResolveStatementsCollectsFileIOAndRemainingExpressionOperands(t *testin
 		t.Errorf("collected %d bindings, want %d", len(bindings), len(want))
 	}
 }
+
+
+func TestResolveStatementsCollectsOptionAndLocalDeclarationExpressions(t *testing.T) {
+	id := func(name string) ast.Expression { return &ast.IdentifierExpression{Name: name} }
+	statements := []ast.Statement{
+		&ast.OptionStatement{Value: id("optionValue")},
+		&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+			Variables: []*ast.VariableDeclarator{{
+				Name: "matrix",
+				Dimensions: []*ast.ArrayBound{{Lower: id("lowerBound"), Upper: id("upperBound")}},
+			}},
+		}},
+		&ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{
+			Name: "limit", Value: id("constantValue"),
+		}},
+	}
+	bindings := ResolveStatements(statements, NewScope("Run", ProcedureScope, nil))
+	got := make(map[string]int)
+	for _, binding := range bindings {
+		got[binding.Name]++
+	}
+	for _, name := range []string{"optionValue", "lowerBound", "upperBound", "constantValue"} {
+		if got[name] != 1 {
+			t.Errorf("reference %q count = %d, bindings = %#v", name, got[name], bindings)
+		}
+	}
+	if len(bindings) != 4 {
+		t.Errorf("collected %d bindings, want 4", len(bindings))
+	}
+}
