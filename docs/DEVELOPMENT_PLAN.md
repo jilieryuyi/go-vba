@@ -5,7 +5,7 @@
 - [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute the focused Random UDT integration test, broader Get/Put tests, and `go test ./...` on a functioning runner. No test pass is claimed until execution is observed.
 - [ ] Add malformed dynamic member cases to the source-level Random integration path, including full-record cursor advancement and destination atomicity; compare behavior with the Binary staged-decode path.
-- Test commit: pending.
+- Test commit: `a0fa3b38f199942625807b64c01bd8c7b74137b1`. No push workflow run was returned for this commit at the time of the checkpoint; focused execution remains unverified.
 - Protocol scope: closes a source-level positive-path gap between the already exercised Binary complex UDT stream and Random scalar-only UDT stream; does not claim complete UDT grammar coverage.
 
 ## 2026-12-19 — Declared Variant subtype semantic round-trip matrix
