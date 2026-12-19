@@ -62,3 +62,12 @@
 
 
 - [x] Host named Property Let now covers omitted and explicit `Missing` Optional index layouts with a final ByRef scalar value reference; see `TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal`.
+
+## 2026-12-19 — Host named Property Set Optional/Missing index layouts
+
+- [x] Added `TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal` to `internal/interpreter/property_test.go`.
+- [x] Covers omitted and explicit `Missing` Optional index layouts for Object-valued Property Set.
+- [x] Confirms no reads/writes reach the final ByRef-declared Host value reference and the local setter mutation is stored.
+- [ ] Reordered named arguments, Optional ByRef index references, duplicate aliases, and array-valued setter parameters remain open.
+- [ ] CI execution pending; no test pass is claimed.
+
