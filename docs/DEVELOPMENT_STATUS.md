@@ -1,3 +1,15 @@
+## 2026-12-20 — Qualified Get receiver shadowing
+
+- [x] Added `TestAnalyzeProjectSemanticsPrefersShadowingReceiverForQualifiedGetTarget` to the existing `internal/semantic/project_test.go`.
+- [x] The regression makes a local/module-scope variable named `Storage` shadow the standard module `Storage`; its class member `Payload As Object` must win over the module's `Payload As Long` and produce exactly one SEM031.
+- [x] Preserved the same-module test-file consolidation rule; no new test file.
+- [ ] Focused/full Go test execution and Actions validation remain pending; do not claim a pass until jobs execute.
+- Test commit: `2e1951e2077abe2eafe0d65add5b8a22bb27a81c`.
+- Plan: [qualified Get receiver shadowing](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_GET_RECEIVER_SHADOWING.md).
+- Next: ambiguous qualified module/member names, then property/default-member and late-bound Get target cases. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Qualified module Get target visibility matrix
 
 - [x] Added a Private Object module variable and a corresponding external Get target to the existing qualified-module regression.
