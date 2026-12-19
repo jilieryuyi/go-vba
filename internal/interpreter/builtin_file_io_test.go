@@ -3530,6 +3530,28 @@ func TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit(t *testing.T
 	if err := ctx.OpenFileNumberWithLock(3, "legacy.txt", VBAFileBinary, VBAFileReadWrite, VBAFileLockRead, true); err == nil {
 		t.Fatal("restrictive lock must fail when provider does not implement FileSystemIOLocking")
 	}
+	if ctx.openFiles[3] != nil {
+		t.Fatal("unsupported restrictive lock must not register a file number")
+	}
+
+	// Exercise the same capability failure through the VBA Open statement so
+	// parser/interpreter integration cannot silently discard a restrictive
+	// Lock clause when the host provider lacks the optional interface.
+	sourceCtx := NewEvaluationContext(semantic.ModuleOptions{})
+	sourceProvider := &legacyMemoryIOFileSystem{
+		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+	}
+	sourceCtx.SetFileSystem(sourceProvider)
+	err := executeFileSourceResultForTest(sourceCtx,
+		`Open "legacy-restrictive-lock.txt" For Binary Access Read Lock Read As #4`)
+	if err == nil {
+		t.Fatal("source Open with restrictive Lock must fail for a legacy provider")
+	}
+	if sourceProvider.stream != nil {
+		t.Fatal("unsupported restrictive Lock must fail before provider stream creation")
+	}
+	if sourceCtx.openFiles[4] != nil {
+		t.Fatal("failed source Open with restrictive Lock registered a file number")
 }
 
 func TestOpenAccessModeRestrictionsMatchVBASpecification(t *testing.T) {
