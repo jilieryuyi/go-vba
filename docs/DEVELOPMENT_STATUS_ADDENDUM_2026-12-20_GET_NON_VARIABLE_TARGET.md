@@ -67,3 +67,11 @@
 - [ ] CI execution pending; not yet reported as passing.
 - Test commit: `32612d21e4eeb190a23aae1d9718f9bdaaf49b4c`.
 
+## 2026-12-20 — Fixed nested UDT-array Put identity rejection
+
+- [x] Added Binary and Random subtests for a valid parent UDT containing a fixed array whose child UDT declaration identity is incompatible with the registered layout.
+- [x] Asserted failure leaves existing bytes unchanged, cursor at its initial position, and file open.
+- [x] No new test file; consolidated in `get_put_file_test.go`.
+- [ ] CI pending; execution has not been confirmed.
+- Test commit: `de0deb8dcd90fcf61651da03afcfedae65efdabf`.
+
