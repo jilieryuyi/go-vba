@@ -115,3 +115,5 @@
 - Normative context: [MS-VBAL §5.4.5.10 Input Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f41b8636-a3f5-4501-b1a9-78058017c232) requires fields to be consumed in order from the current file pointer; Microsoft documents Input # field delimiters and EOF behavior.
 - Implementation commits: `8b8556902a460514fcaa543591e10069b5b1b8e4`, `92a569eb1d39c9b82e3d0f15490fc4aacdc22f31`; regression commit: `5a427b6935bf8f1a2468e4599d17f99cfcd3626f`.
 - Status: fix and regression committed; runtime/CI verification is pending.
+
+- Follow-up regression expansion: the same deferred-EOF/CR-rewind scenario now runs through quoted String, numeric, and unquoted String field parsers in the existing consolidated test file. The fixture uses actual CR bytes (not the two-character backslash-r sequence). Commits: `5ab948df578ecf55a73cb89aef9b562f997c0329`, `939a2015343e28a7c76837c445a61daf7df037af`, `2617a0c75dfad4e764177858aa22797b8e90c080`.
