@@ -225,8 +225,7 @@ func TestVBAFileRandomStringLengthDescriptorBoundary(t *testing.T) {
 		t.Fatal("expected 65,535-byte Random string to be rejected rather than encoded as the reserved 0xffff sentinel")
 	}
 
-	// A one-byte descriptor is malformed, while 0xffff is reserved for the
-	// extended-length representation and 65,527..65,534 exceed this
+	// A one-byte descriptor is malformed, while 0xffff is the protocol's special over-64-KiB marker and 65,527..65,534 exceed this
 	// implementation's protocol-safe String limit.
 	if _, err := decodeVBAFileString(runtime.String(""), []byte{0xff}, true); err == nil {
 		t.Fatal("accepted a truncated Random string length descriptor")
