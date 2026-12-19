@@ -4162,6 +4162,18 @@ func TestBinaryGetNestedUDTTruncatedPayloadPreservesDestinationAtNonzeroOffset(t
 			position, err := ctx.openFiles[141].stream.Seek(0, io.SeekCurrent)
 			wantPosition := int64(2 + len(tc.payload))
 			if err != nil || position != wantPosition { t.Fatalf("cursor after truncated Get = %d, %v; want %d", position, err, wantPosition) }
+			eof, err := ctx.EOF(141)
+			if err != nil || !eof { t.Fatalf("EOF after incomplete nested UDT Get = %v, %v; want true", eof, err) }
+			// A later complete Get at an explicit position must recover the
+			// stream's last-Get state and replace the incomplete cursor state.
+			recoveryPosition := int64(3)
+			recovered, err := ctx.GetFileBytes(141, &recoveryPosition, 1)
+			if err != nil { t.Fatalf("Get after incomplete read: %v", err) }
+			if len(recovered) != 1 || recovered[0] != tc.payload[0] { t.Fatalf("recovery Get bytes = %v, want [%d]", recovered, tc.payload[0]) }
+			eof, err = ctx.EOF(141)
+			if err != nil || eof { t.Fatalf("EOF after successful recovery Get = %v, %v; want false", eof, err) }
+			position, err = ctx.openFiles[141].stream.Seek(0, io.SeekCurrent)
+			if err != nil || position != 3 { t.Fatalf("cursor after recovery Get = %d, %v; want 3", position, err) }
 			if !bytes.Equal(fs.files["binary-nested-udt-truncated.dat"].data, sourceData) { t.Fatal("truncated Get modified source bytes") }
 			if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
 		})
