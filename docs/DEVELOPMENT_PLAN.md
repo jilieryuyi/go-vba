@@ -11223,3 +11223,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain actionable focused/full Go and Windows CI execution; run #25778 is queued with no job steps/logs.
 - [ ] Continue LP-05 with Open Lock default/capability/error precedence, then FileLen/LOF/EOF/Loc/FreeFile/Close.
 - Status: static semantics covered at source/test level; runtime validation and complete LP-05/100% protocol coverage remain open.
+
+
+## 2026-12-20 — Open default Shared lock provider compatibility
+
+- [x] Add a source-level table-driven regression for omitted Lock and explicit `Lock Shared` across Input, Output, Append, Binary, and Random modes.
+- [x] Run each case against a legacy `FileSystemIO` provider that does not implement optional `FileSystemIOLocking`; verify Open succeeds and the registered handle records `VBAFileShared`.
+- [x] Keep the cases in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests and the full Go suite; Actions runner execution remains pending and no pass is claimed.
+- [ ] Continue LP-05 with restrictive Open Lock provider failures/error mapping, then FileLen/LOF/EOF/Loc/FreeFile/Close clause-level gaps.
+- Status: default/explicit Shared compatibility has source-level regression coverage; runtime validation remains pending. Overall protocol coverage remains unmeasured and below the 100% target until LP-01 clause accounting is complete.
