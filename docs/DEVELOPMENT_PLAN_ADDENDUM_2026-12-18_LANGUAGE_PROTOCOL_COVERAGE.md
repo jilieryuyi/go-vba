@@ -2464,3 +2464,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Retain explicit rejection of the unresolved sentinel in the existing vba_variant_file_codec_test.go; current encoder remains bounded to the representable non-sentinel range.
 - [ ] Resolve the post-sentinel representation using a normative clarification or reference-runtime interoperability evidence before enabling extended lengths.
 - Normative reference: MS-VBAL §5.4.5.11, Variant Data File Type Descriptors / Binary File Data Formats, https://download.microsoft.com/download/0/a/6/0a6f7755-9af5-448b-907d-13985accf53e/[ms-vbal].pdf (PDF page 113).
+
+
+## 2026-12-19 — Scalar Variant array-value descriptor boundary
+
+- [x] Confirm the scalar Variant descriptor table contains only the explicitly defined scalar subtypes; an Array-kind value is not a scalar descriptor.
+- [x] Add `TestVBAFileVariantScalarRejectsArrayPayload` to the existing `internal/interpreter/vba_variant_file_codec_test.go`, asserting Binary and Random scalar encoders reject a Variant whose current value is an array rather than inventing a descriptor.
+- [x] Preserve the dedicated Variant-array serialization path; this test does not claim nested arrays are supported or rejected by the complete Put/Get protocol.
+- [ ] Execute the focused Variant codec tests and `go test ./...` on a functioning Go 1.23 runner. Latest observed run #25097 failed before runner assignment (both jobs have empty runner names and no steps); no test pass is claimed.
+- [ ] Continue LP-03/LP-06: audit whether a Variant array element may itself contain an array under MS-VBAL 3.0, then cover the dedicated array wire path and Get assignment/cursor commit boundary with normative evidence.
+- Test commit: `09e909b861c67ebfbff04b6518b4756a9fd7d33a`.
