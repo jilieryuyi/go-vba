@@ -10114,3 +10114,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirmed against MS-VBAL §5.4.5.1 Open Statement: absent Random Len defaults to 128; Random file-pointer-position initially points at the first record.
 - [ ] Execute focused tests and full suite with actionable runner logs.
 - Test commit: `708c23bf79156a84d786055eb2b7fc64a157916b`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Random Put short-payload record extent
+
+- [x] Rechecked MS-VBAL §5.4.5.11: Random Put writes at `record-number * record-length`; a payload longer than Len raises error 59; bytes beyond a shorter payload up to the record boundary have unspecified contents.
+- [x] Fix Random Put so a successful short payload extends the file to the complete fixed-length record boundary before advancing the stream cursor.
+- [x] Add `TestRandomPutShortPayloadExtendsFileToRecordBoundary` to the existing `internal/interpreter/binary_file_io_test.go`; assert file extent, next-record cursor, and Loc without asserting unspecified padding bytes.
+- [ ] Execute focused tests and full suite with actionable runner logs.
+- Normative reference: MS-VBAL §5.4.5.11, PDF page 113 (Microsoft, Release 2014-04-30). Microsoft VBA Put reference independently describes record-boundary padding and the error for payloads larger than Len.
+- Implementation commit: `497e2a8a3a256e49c636c4d37cc35273f7d2de1d`.
+- Test commit: `37969a10d47e492c6db62c22ce181cba2bd69ada`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
