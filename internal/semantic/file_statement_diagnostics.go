@@ -13,8 +13,8 @@ const (
 )
 
 // DiagnoseGetFileTargets enforces the MS-VBAL §5.4.5.12 declaration-type
-// restriction for simple identifier targets. Member/index target classification
-// remains the responsibility of the expression binder.
+// restriction for statically classifiable variable, array-element, and UDT/class
+// field targets. Dynamic dispatch and property lvalues remain unresolved.
 func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope *Scope, scopes *ProjectScopes, references *ProjectReferenceResolver) []source.Diagnostic {
 	if scope == nil || scopes == nil {
 		return nil
@@ -51,7 +51,11 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 				}
 			case *ast.IfStatement:
 				if node != nil {
-					for _, branch := range node.Branches { if branch != nil { visit(branch.Body) } }
+					for _, branch := range node.Branches {
+						if branch != nil {
+							visit(branch.Body)
+						}
+					}
 					visit(node.ElseBody)
 				}
 			case *ast.ForStatement:
@@ -90,7 +94,6 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 }
 
 
-
 // resolveGetTargetExpression classifies simple variables, array elements and
 // statically resolvable UDT fields. Late-bound object members are left to the
 // expression binder rather than guessed from runtime values.
@@ -113,13 +116,17 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		}
 		return resolved, true, true
 	case *ast.IndexExpression:
-		if node == nil { return ResolvedType{}, false, false }
+		if node == nil {
+			return ResolvedType{}, false, false
+		}
 		// Array type references resolve to their element type in the current
 		// declaration model, so indexing preserves the resolved element type.
 		return resolveGetTargetExpression(node.Target, moduleName, scope, scopes, references)
 	case *ast.MemberExpression:
-		if node == nil { return ResolvedType{}, false, false }
-		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, scope, scopes)
+		if node == nil {
+			return ResolvedType{}, false, false
+		}
+		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, moduleName, scope, scopes, references)
 		if !known || !receiverVariable {
 			return ResolvedType{}, false, false
 		}
@@ -150,7 +157,6 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		return ResolvedType{}, false, false
 	}
 }
-
 
 func resolveGetTargetSymbolType(symbol *Symbol, moduleName string, scopes *ProjectScopes, references *ProjectReferenceResolver) (ResolvedType, bool) {
 	if symbol == nil {
