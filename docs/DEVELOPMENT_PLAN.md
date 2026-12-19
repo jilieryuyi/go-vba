@@ -11623,3 +11623,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.11 Put; recursive UDT identity validation across mixed nested-member and fixed-array paths.
 - Test commit: `3a50ea0c62779f1f298c9055f0e516b810190641`.
 
+## 2026-12-20 — Latest main CI observation (run #26017)
+
+- [x] Confirm the latest observed main commit is `9d2943f2229491a909a9cb4f1c0f82d1f823431e` (`docs(plan): add CI runner queue follow-up gate`).
+- [x] Trace its push workflow to run #26017, ID `50523045982`.
+- [x] Inspect both jobs: `Test (Go 1.23)` (job `155892441129`) and `Windows native Automation (Go 1.23)` (job `155892441283`) remain `queued`; both have `steps=null`, no logs, and no conclusion.
+- [x] Confirm the consolidated Get/Put test file remains `internal/interpreter/get_put_file_test.go`; no test-file proliferation.
+- [ ] Keep the validation gate in force: do not add speculative runtime changes while the accumulated file-I/O interpreter regressions have not executed. As soon as a runner starts, inspect job steps/logs and repair concrete failures.
+- [ ] After executable CI is available, run focused file-I/O tests, `go test ./...`, race, vet, formatting, Windows cross-compilation and native Automation; record exact run IDs and results.
+- [ ] Resume the next explicit MS-VBAL §5.4.5.12 Get static-semantics gap: named-class destination exclusion and recursive UDT declaration compatibility, then continue the clause-by-clause protocol inventory. Keep related cases in `get_put_file_test.go`.
+- Status: runner queue remains the immediate blocker. No test pass, protocol percentage, or 100% completion is claimed; overall language-protocol coverage is still unmeasured.
