@@ -2360,3 +2360,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep both regressions in the existing internal/interpreter/builtin_filesystem_test.go filesystem-module test file; no new test file.
 - [ ] Execute the focused filesystem tests and full Go suite on a functioning runner. The latest main Actions run (HEAD before this test-only commit) failed at workflow level with no job steps reported; no test pass is claimed.
 - Normative basis: MS-VBAL §6.1.2.5.1.5 FileDateTime specifies a file pathname and an error when the pathname is not found. The published MS-VBAL revision 3.0 audit remains separately open; this regression does not imply full 3.0 coverage.
+
+
+## 2026-12-19 — FileDateTime empty-path validation
+
+- [x] Reject an empty PathName before consulting the filesystem provider; an empty pathname is not a file name and must not accidentally resolve through a permissive/virtual provider.
+- [x] Add a regression whose fake provider deliberately contains an empty-string entry, proving the built-in rejects the argument rather than returning metadata for it.
+- [x] Reuse internal/interpreter/builtin_filesystem_test.go; no new test file.
+- [ ] Execute focused filesystem tests and go test ./... on a functioning runner. The latest push Actions run #25051 failed before exposing job steps/logs (steps: null); no test pass is claimed and CI remains non-blocking.
+- Normative basis: MS-VBAL §6.1.2.5.1.5 requires a PathName specifying a file name and raises an error when the pathname is not found; an empty string cannot identify a file. Microsoft reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filedatetime-function.
