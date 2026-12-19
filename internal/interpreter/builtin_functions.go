@@ -41,6 +41,7 @@ func (c *EvaluationContext) RegisterBuiltinFunction(name string, function Builti
 
 func (c *EvaluationContext) registerBuiltInFunctions() error {
 	functions := map[string]BuiltinFunction{
+		"MacID": builtinMacID,
 		"Error":  func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinError(args) },
 		"CVErr":  func(args []runtime.Variant) (runtime.Variant, error) { return c.builtinCVErr(args) },
 		"CreateObject": func(args []runtime.Variant) (runtime.Variant, error) {
@@ -201,6 +202,29 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		}
 	}
 	return nil
+}
+
+
+// builtinMacID converts a four-byte Macintosh file type or creator signature
+// to its classic big-endian OSType value. The result is a VBA Long.
+func builtinMacID(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("MacID", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("MacID", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if len(value) != 4 {
+		return runtime.Variant{}, fmt.Errorf("MacID: constant must contain exactly four single-byte characters")
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] < 0x20 || value[i] > 0x7e {
+			return runtime.Variant{}, fmt.Errorf("MacID: constant must contain printable ASCII characters")
+		}
+	}
+	code := uint32(value[0])<<24 | uint32(value[1])<<16 | uint32(value[2])<<8 | uint32(value[3])
+	return runtime.Long(int32(code)), nil
 }
 
 func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*ast.Argument) (runtime.Variant, bool, error) {
