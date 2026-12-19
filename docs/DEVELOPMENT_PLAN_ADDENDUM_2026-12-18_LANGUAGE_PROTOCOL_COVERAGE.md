@@ -2876,3 +2876,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Continue LP-05 audit of Random Get/Put error precedence and last-operation state transitions against MS-VBAL and reference VBA behavior.
 - Test commit: `8d32bd718657270af82e252d4e979e6f581e5ac3`.
 - Status: rejected-request state preservation now covers invalid record bounds and oversize payload in addition to the existing oversized-Put regression; LP-05/LP-06 remain **In progress** pending normative/runtime validation.
+
+
+## 2026-12-19 — Random Get EOF state transition coverage
+
+- [x] Add a regression test in the existing `internal/interpreter/binary_file_io_test.go` for a partial Random Get followed by invalid Get record numbers (zero, negative, and above VBA Long).
+- [x] Assert rejected Get requests preserve the prior incomplete-Get EOF state and stream cursor.
+- [x] Assert a subsequent complete Random Get clears the incomplete-Get state, reports EOF=False, and publishes the completed record through Loc.
+- [x] Keep related file-I/O cases consolidated; no new test file.
+- [ ] Execute focused and full test suites when a functioning runner is available; no pass is claimed yet.
+- Test commit: `d05a6a97a0c072c7f8b02849155491e812423708`.
+- Status: additional LP-05/LP-06 regression coverage committed; normative validation and runtime execution remain open.
