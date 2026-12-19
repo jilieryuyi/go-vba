@@ -3475,3 +3475,63 @@ Unlock #180, 5 To 9
 		})
 	}
 }
+
+
+// TestLockUnlockRangeArgumentsUseVBALongCoercion verifies MS-VBAL's
+// Let-coercion of range expressions to Long, including banker's rounding and
+// overflow/positive-position validation before any lock state is published.
+func TestLockUnlockRangeArgumentsUseVBALongCoercion(t *testing.T) {
+	t.Run("Lock rounds scalar range expressions using CLng", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		executeFileSource(t, ctx, `Open "lock-long-rounding.dat" For Binary As #181
+Lock #181, 2.5 To 4.5`)
+		want := vbaFileRange{start: 2, end: 4}
+		if _, ok := fs.files["lock-long-rounding.dat"].locks[want]; !ok {
+			t.Fatalf("Lock range = %#v, want banker-rounded Long range %#v", fs.files["lock-long-rounding.dat"].locks, want)
+		}
+		if _, ok := ctx.openFiles[181].locked[want]; !ok {
+			t.Fatalf("interpreter bookkeeping = %#v, want %#v", ctx.openFiles[181].locked, want)
+		}
+		if err := ctx.CloseFileNumber(181); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("Unlock applies the same Long coercion", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		executeFileSource(t, ctx, `Open "unlock-long-rounding.dat" For Binary As #182
+Lock #182, 2
+Unlock #182, 2.5`)
+		if len(fs.files["unlock-long-rounding.dat"].locks) != 0 || len(ctx.openFiles[182].locked) != 0 {
+			t.Fatalf("CLng-equivalent Unlock left state: provider=%#v interpreter=%#v", fs.files["unlock-long-rounding.dat"].locks, ctx.openFiles[182].locked)
+		}
+		if err := ctx.CloseFileNumber(182); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	for _, test := range []struct {
+		name  string
+		rangeExpr string
+	}{
+		{name: "zero start", rangeExpr: "0"},
+		{name: "negative start", rangeExpr: "-1"},
+		{name: "Long overflow start", rangeExpr: "2147483648"},
+		{name: "Long overflow end", rangeExpr: "1 To 2147483648"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			source := `Open "invalid-long-range.dat" For Binary As #183
+Lock #183, ` + test.rangeExpr
+			if err := executeFileSourceResultForTest(ctx, source); err == nil {
+				t.Fatalf("Lock range %q should fail", test.rangeExpr)
+			}
+			if len(ctx.openFiles[183].locked) != 0 || len(fs.files["invalid-long-range.dat"].locks) != 0 {
+				t.Fatalf("rejected Long range published lock state: interpreter=%#v provider=%#v", ctx.openFiles[183].locked, fs.files["invalid-long-range.dat"].locks)
+			}
+			if err := ctx.CloseFileNumber(183); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
