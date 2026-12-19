@@ -11399,3 +11399,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Recheck run #25954 and earlier queued runs when runners become available; inspect logs and fix actionable failures. No pass/failure is claimed while jobs have no steps.
 - Validation status: source/test audit only; no local test execution is available through the current repository workflow. CI is still queued.
 - Overall plan unchanged: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% protocol coverage not yet achieved.
+
+## 2026-12-20 — File-number Integer coercion conformance fix
+
+- [x] Consult the normative MS-VBAL specification rather than relying on implementation comments: §5.4.5.1.1 states that a file-number expression is Let-coerced to declared type `Integer`; a value not Let-coercible to Integer raises error 52.
+- [x] Cross-check the public function signatures in §6.1.2.5.1.3 (EOF), §6.1.2.5.1.4 (FileAttr), §6.1.2.5.1.8 (Loc), §6.1.2.5.1.9 (LOF), and §6.1.2.5.1.10 (Seek): each declares its FileNumber argument as Integer.
+- [x] Fix `builtinFileNumberArgument` to coerce to `runtime.IntegerKind` rather than Long and wrap failed coercions as `ErrBadFileNumber` (VBA error 52).
+- [x] Add one consolidated regression, `TestBuiltinFileNumberCoercionFailuresMapToBadFileNumber`, covering EOF, LOF, Loc, Seek, and FileAttr conversion failures in `internal/interpreter/builtin_file_io_test.go`; no new test file created.
+- [ ] Run the focused interpreter tests and full validation matrix (all Go tests, race, vet, formatting, Windows native Automation) when CI runners execute; current Actions runs #25954 and #25955 remain queued with no steps/logs, so no pass is claimed.
+- [ ] Extend the same normative argument-coercion audit to other file statements and built-ins, checking that each parameter's declared type and error precedence match its own MS-VBAL clause.
+- Protocol mapping note: the file-number conversion rule is now linked to §5.4.5.1.1 and the five public function signatures above. This is a targeted conformance fix, not evidence of 100% file-I/O or language-protocol coverage.
+- Overall status: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 remain in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% protocol coverage remains unachieved.
