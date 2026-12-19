@@ -2675,3 +2675,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Follow-up correction: declaration-derived registration validation resolves the owning module through `moduleRuntimeName`; it does not rely on a nonexistent module name field.
 - CI observation for prior documentation head `be4fa2b1900baa88246050feac80e631c1a01e88`: workflow #25160 concluded `failure`; job names were reported but no step details were available, so this does not identify an actionable code failure. Per project policy, development continues.
+
+
+## 2026-12-19 — Random UDT Get truncation atomicity regression
+
+- [x] Add a source-level truncated Random UDT Get regression in the existing `get_put_file_test.go`.
+- [x] Verify a short record returns an error, leaves all destination UDT fields unchanged, and marks the last Get incomplete.
+- [x] Keep the regression in the existing file-I/O test module; no additional test file.
+- [ ] Continue with Binary UDT Get. A safe implementation must determine the complete encoded length before committing a value and should preserve the file pointer/destination on malformed or truncated payloads; current low-level Binary Get intentionally exposes partial byte reads, so source-level UDT decoding must stage bytes and rollback or use a length-aware read abstraction.
+- [ ] Verify source-level test execution in CI and investigate failures when actionable step output is available.
+- Status: Random Get's destination atomicity has a focused regression added but remains unverified until CI/test execution. LP-05 and LP-06 remain **In progress**; no 100% protocol coverage claim.
