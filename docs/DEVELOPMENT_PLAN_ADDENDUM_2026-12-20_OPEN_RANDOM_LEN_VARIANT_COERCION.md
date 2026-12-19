@@ -66,7 +66,8 @@
 - [x] When FileLen targets an open file whose pre-Open Stat failed, return that captured error rather than re-statting and reporting a live post-Open size that violates the snapshot contract.
 - [x] Keep LOF as the current open-stream length query; add a regression case where Append modifies the file after a pre-Open metadata permission failure.
 - [x] Verify the preserved host error still maps to VBA error 70 in the regression test.
+- [x] Add the successful pre-Open snapshot case for Append: FileLen remains the original byte count after writes while LOF reports the live size.
 - [ ] Run focused FileLen/LOF tests and full Go suite; Actions runner results are not yet available.
 - Normative basis: MS-VBAL §6.1.2.5.1.2 FileLen: for an already-open file, the result is its size immediately before Open; Microsoft reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function
-- Implementation commits: `21474039d031d6b5e3d184ca7a4ffa3989fc4d5e`, `c9cc01403e0620bd4718edd08cadfb333d358aac`, `fefd45d11c82f0ae6d00676b5ce353c257d9ef64`.
+- Implementation commits: `21474039d031d6b5e3d184ca7a4ffa3989fc4d5e`, `c9cc01403e0620bd4718edd08cadfb333d358aac`, `fefd45d11c82f0ae6d00676b5ce353c257d9ef64`, `0f93f59b0f949c71d5828a6283fc7aa1cf2c7169`.
 - Status: source and regression test committed; runtime/CI execution remains unverified.
