@@ -3849,3 +3849,98 @@ func TestAnalyzeProjectSemanticsChecksFixedLengthStringExpressionsAtEveryDeclara
 		t.Errorf("got %d distinct fixed-length diagnostics, want 5: %#v", len(got), got)
 	}
 }
+
+// TestAnalyzeProjectSemanticsDiagnosesAmbiguousDeclarationExpressionMatrix keeps
+// declaration-expression ambiguity cases together in the project semantic suite.
+func TestAnalyzeProjectSemanticsDiagnosesAmbiguousDeclarationExpressionMatrix(t *testing.T) {
+	buildCases := []struct {
+		name string
+		declaration func(*ast.IdentifierExpression) ast.Declaration
+	}{
+		{
+			name: "parameter default",
+			declaration: func(value *ast.IdentifierExpression) ast.Declaration {
+				return &ast.ProcedureDeclaration{
+					Name: "UseDefault", Kind: ast.SubProcedure,
+					Parameters: []*ast.Parameter{{Name: "value", Optional: true, Default: value}},
+				}
+			},
+		},
+		{
+			name: "enum member value",
+			declaration: func(value *ast.IdentifierExpression) ast.Declaration {
+				return &ast.EnumDeclaration{
+					Name: "Mode", Members: []*ast.EnumMember{{Name: "Ambiguous", Value: value}},
+				}
+			},
+		},
+		{
+			name: "array upper bound",
+			declaration: func(value *ast.IdentifierExpression) ast.Declaration {
+				return &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+					Name: "items", Dimensions: []*ast.ArrayBound{{Upper: value}},
+				}}}
+			},
+		},
+		{
+			name: "fixed string length",
+			declaration: func(value *ast.IdentifierExpression) ast.Declaration {
+				return &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+					Name: "text", Type: &ast.TypeReference{Name: "String", FixedLength: value},
+				}}}
+			},
+		},
+	}
+
+	for _, testCase := range buildCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			library, err := project.New("Library")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, moduleName := range []string{"API1", "API2"} {
+				_, err := library.AddModule(&ast.Module{
+					Name: moduleName, Kind: ast.StandardModule,
+					Declarations: []ast.Declaration{
+						&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+					},
+				}, moduleName+".bas")
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			consumer, err := project.New("Consumer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+				t.Fatal(err)
+			}
+
+			value := &ast.IdentifierExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Name: "Run",
+			}
+			if _, err := consumer.AddModule(&ast.Module{
+				Name: "Main", Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{testCase.declaration(value)},
+			}, "Main.bas"); err != nil {
+				t.Fatal(err)
+			}
+			analysis, err := AnalyzeProjectSemantics(consumer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(analysis.Diagnostics) != 1 {
+				t.Fatalf("diagnostics = %#v, want exactly one ambiguity diagnostic", analysis.Diagnostics)
+			}
+			diagnostic := analysis.Diagnostics[0]
+			if diagnostic.Code != "SEM013" {
+				t.Fatalf("diagnostic code = %q, want SEM013", diagnostic.Code)
+			}
+			if diagnostic.Span != value.GetSpan() {
+				t.Fatalf("diagnostic span = %#v, want identifier span %#v", diagnostic.Span, value.GetSpan())
+			}
+		})
+	}
+}
