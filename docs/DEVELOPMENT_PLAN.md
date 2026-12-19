@@ -11443,3 +11443,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] CI validation remains outstanding. The previous push run #25962 (ID `50520361692`) remains queued with both Go 1.23 Test and Windows native Automation jobs reporting no steps/logs. The latest test-only commit has not yet exposed a workflow run through the commit workflow lookup; recheck the repository Actions queue before claiming validation.
 - [ ] After CI starts, confirm all statement forms parse and fail at file-number coercion (before evaluating statement-specific operands or touching providers); fix any grammar or precedence regression exposed.
 - Validation status: test source committed, execution not yet confirmed.
+
+## 2026-12-20 — Put record-position evaluation order
+
+- [x] Normative audit against MS-VBAL §5.4.5.11 confirms that the optional `record-number` is evaluated and Let-coerced to Long after the file-number/open-file check and before the mode-specific data write.
+- [x] Fixed `executePutFile` so an explicit record/byte position is evaluated and Long-coerced before the data expression. For Random mode without an explicit record number, the current record position is captured before evaluating data, matching the implicit-current-position rule.
+- [x] Added `TestPutEvaluatesRecordNumberBeforeDataExpression` to the existing `get_put_file_test.go`; an invalid record position must win over a later divide-by-zero data expression and must not write bytes.
+- [ ] CI remains queued: run #25966 (code commit `883ac05`) and #25967 (test commit `00d88c4`) have no job steps/logs yet. Earlier runs #25964–#25965 also remain queued.
+- [ ] Continue protocol audit for Get record-number ordering and file access/mode error precedence; then validate all changes once Actions runners become available.
+- Validation status: code and focused regression committed; no test pass claimed.
+- Protocol mapping: MS-VBAL §5.4.5.11 (Put Statement), especially runtime semantics for open-file validation, Long-coerced record number, then Binary/Random data transfer.
