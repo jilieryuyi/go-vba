@@ -2405,3 +2405,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Replace the former tests that incorrectly expected `#` digit matching and bracket classes with focused positive/negative literal and wildcard cases in the existing `builtin_filesystem_test.go`.
 - [ ] Execute focused filesystem tests and `go test ./...` on a functioning runner; no passing test result is claimed until executable output is available.
 - Normative basis: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/bebf1c39-de9f-4e6e-b25b-f05dbf77f091 and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function.
+
+
+## 2026-12-19 — Dir enumeration requires a pathname
+
+- [x] Match the documented Dir state contract: a no-argument call without an active enumeration returns an error rather than silently returning an empty string.
+- [x] Keep the end-of-enumeration call behavior: the call that discovers exhaustion returns an empty string and clears the cursor; a later no-argument call errors until a new pathname is supplied.
+- [x] Verify that Dir("") , invalid attribute masks, and provider path-resolution failures clear the old cursor; subsequent Dir() calls fail instead of reviving or silently continuing stale state.
+- [x] Consolidate all regressions in internal/interpreter/builtin_filesystem_test.go.
+- [ ] Run focused and full Go tests when a runner is available; no test pass is claimed without execution output.
+- Normative reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function.
