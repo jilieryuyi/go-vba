@@ -5785,6 +5785,66 @@ func TestSeekPositionLongCoercionTiesAndRange(t *testing.T) {
 	}
 }
 
+func TestRandomSeekExtendsWritableFileToSelectedRecord(t *testing.T) {
+	for _, access := range []VBAFileAccess{VBAFileReadWrite, VBAFileWrite} {
+		name := "read-write"
+		if access == VBAFileWrite {
+			name = "write-only"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-seek-extends-" + name + ".dat"
+			fs.files[path] = &memoryVBAStream{data: []byte("ABCD")}
+			if err := ctx.OpenFileNumber(147, path, VBAFileRandom, access); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.SetRandomRecordLength(147, 4); err != nil {
+				t.Fatal(err)
+			}
+			if err := executeFileSourceResultForTest(ctx, "Seek #147, 3"); err != nil {
+				t.Fatalf("Seek to Random record 3: %v", err)
+			}
+			if got, err := ctx.LOF(147); err != nil || got != 12 {
+				t.Fatalf("LOF after Random Seek to record 3 = %d, %v; want 12", got, err)
+			}
+			if got, err := ctx.Loc(147); err != nil || got != 3 {
+				t.Fatalf("Loc after Random Seek to record 3 = %d, %v; want 3", got, err)
+			}
+			if got, err := fs.files[path].(*memoryVBAStream).Seek(0, io.SeekCurrent); err != nil || got != 8 {
+				t.Fatalf("cursor after Random Seek to record 3 = %d, %v; want byte offset 8", got, err)
+			}
+			if err := ctx.CloseFileNumber(147); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestRandomSeekDoesNotExtendReadOnlyFile(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-read-only-no-extension.dat"
+	stream := &memoryVBAStream{data: []byte("ABCD")}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(148, path, VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(148, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := executeFileSourceResultForTest(ctx, "Seek #148, 3"); err != nil {
+		t.Fatalf("read-only Seek to record 3: %v", err)
+	}
+	if got, err := ctx.LOF(148); err != nil || got != 4 {
+		t.Fatalf("LOF after read-only Random Seek = %d, %v; want unchanged 4", got, err)
+	}
+	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 8 {
+		t.Fatalf("cursor after read-only Random Seek = %d, %v; want 8", got, err)
+	}
+	if err := ctx.CloseFileNumber(148); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRandomSeekRejectsInvalidLongPositionWithoutExtendingFile(t *testing.T) {
 	for _, position := range []string{"0.4", "2147483648"} {
 		t.Run("reject position "+position, func(t *testing.T) {
