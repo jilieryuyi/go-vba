@@ -11701,3 +11701,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused and full Go tests when Actions runners are available; latest observed workflows are still queued with zero steps.
 - Commits: `f21d061fea18997dc4687d8532f4090364890ba4` (Property Get regression), `5f1b993e01704fb93acd80716c8153fd4a5382da` (classifier contract clarification).
 - Status: statically resolved Property Get members are now explicitly rejected as non-variable targets; dynamic/late-bound member resolution remains open. Protocol coverage remains unmeasured.
+
+## 2026-12-20 — Bind leading-dot Get targets to the nearest With receiver
+
+- [x] Track lexical `WithStatement` receivers while walking nested statement bodies for Get target diagnostics; nested With receivers are first bound against the enclosing receiver.
+- [x] Resolve leading-dot member targets (including member/index/parenthesized receiver paths) against the nearest With receiver without mutating the source AST.
+- [x] Add regression coverage to the existing consolidated semantic test: `With customer: Get .Payload` must receive the same Object forbidden-type diagnostic as `Get customer.Payload`.
+- [ ] Extend With-relative binding to every expression consumer and nested/complex receiver shape; current increment is scoped to Get target classification.
+- [ ] Validate focused and full Go tests once Actions runners start; no execution result is available yet.
+- Commits: `cbe54d9c38694d1a0d8e2cacb94dae7197ae03a7` (With-relative target binding), `9a6ac0354df0b028a6e163c317c6fd28c185266a` (regression test).
+- Status: direct leading-dot Get targets are statically resolved through lexical With context; full VBA protocol coverage remains unmeasured.
