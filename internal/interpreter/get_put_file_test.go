@@ -7720,6 +7720,20 @@ func TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength(t *test
 			if eof, err := ctx.EOF(133); err != nil || !eof { t.Fatalf("EOF after %d-byte prefix = %v, %v; want true", prefixLength, eof, err) }
 			if loc, err := ctx.Loc(133); err != nil || loc != 0 { t.Fatalf("Loc after incomplete first Get = %d, %v; want 0", loc, err) }
 			if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != int64(4+prefixLength) { t.Fatalf("cursor after %d-byte prefix = %d, %v; want %d", prefixLength, position, err, 4+prefixLength) }
+
+			// Repair the provider contents without replacing the open stream.
+			// A repeated source-level Get for the same record must now succeed,
+			// clear the last-Get EOF state, and publish the complete value.
+			stream := fs.files[path].(*memoryVBAStream)
+			stream.data = append([]byte(nil), payload...)
+			executeFileSource(t, ctx, "Get #133, 2, value")
+			got, err = ctx.Variables.Get("value")
+			if err != nil { t.Fatal(err) }
+			want := int64(int32(binary.LittleEndian.Uint32(payload[4:])))
+			if value, valueErr := got.Int64(); valueErr != nil || value != want { t.Fatalf("destination after record retry = %v, %v; want %d", got, valueErr, want) }
+			if eof, err := ctx.EOF(133); err != nil || eof { t.Fatalf("EOF after successful retry = %v, %v; want false", eof, err) }
+			if loc, err := ctx.Loc(133); err != nil || loc != 2 { t.Fatalf("Loc after successful retry = %d, %v; want record 2", loc, err) }
+			if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 8 { t.Fatalf("cursor after successful retry = %d, %v; want 8", position, err) }
 			if err := ctx.CloseFileNumber(133); err != nil { t.Fatal(err) }
 		})
 	}
