@@ -25,3 +25,14 @@
 
 - [x] Added source-level numeric-String midpoint coverage for Open Random Len: `"1.5"` and `"2.5"` both coerce to Integer 2 (banker's rounding). Existing module test file reused; no new file. Commit: `a7a7e53ec2a336810dd2ca47ce4a63fb4525ca17`.
 - [ ] Focused and full test execution pending an available runner.
+
+
+## 2026-12-20 — Open static-semantics audit and next LP-05 gate
+
+- [x] Re-audit `main` source tests: `TestOpenSourceAcceptsEveryNormativeModeAccessPair` covers all ten explicit valid mode/access pairs, all five implicit access defaults, and the omitted-mode Random/Read Write default.
+- [x] Confirm `TestOpenSourceRejectsModeAccessCombinations` exercises invalid Input/Output/Append access through the source parser/interpreter and asserts VBA error 54 before provider creation or file-number registration.
+- [x] Confirm the centralized `validateVBAFileOperation` matrix covers Get, Put, Input, Line Input, Print, Write, Seek, Width, Lock, and Unlock across five modes and three access values; direct Binary Input/Line Input entry-point integration cases are present.
+- [x] Keep all these cases consolidated in `internal/interpreter/builtin_file_io_test.go`; no test file was added.
+- [ ] Focused file-I/O tests and full Go suite remain unverified. Push run #25778 (run ID `50510468834`) for HEAD `cba4f8b03273f872fec023ac35a2dc91373613af` is queued; both Go 1.23 and Windows native Automation jobs have no steps/logs. Do not claim a test pass.
+- [ ] Next LP-05 work: finish the separate Open lock-clause audit (including omitted/default Shared behavior and restrictive-lock capability/error precedence), then continue FileLen/LOF/EOF/Loc/FreeFile/Close conformance and source-level error precedence.
+- Status: Open mode/access static-semantics matrix is covered at source/test level; execution evidence is pending. LP-05 and overall 100% protocol coverage remain in progress.
