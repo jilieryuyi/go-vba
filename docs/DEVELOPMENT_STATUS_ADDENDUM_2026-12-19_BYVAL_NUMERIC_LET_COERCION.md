@@ -27,3 +27,16 @@
 
 ## Additional remaining gap
 - Host `AssignPropertyWithNamedArguments` dispatch still uses the generic Host procedure binder for its final setter value argument. It has not yet been corrected or validated against §5.3.1.7; the source-level setter and simple Host setter paths are corrected, but Host named-argument dispatch remains open.
+
+## 2026-12-19 — Host named Property Let/Set scalar value binding
+
+- [x] Corrected `invokeNamedProcedure`: scalar final setter value parameters declared ByRef are excluded from Host reference identity sampling, alias contract checks, lease acquisition, snapshots, staging, and commit.
+- [x] Rebound the final value as a local forced-ByVal argument; numeric typed parameters use the existing frame-entry Let-coercion correction.
+- [x] Preserved the declared ByRef transaction for preceding index parameters.
+- [x] Added consolidated regression in `internal/interpreter/property_test.go`: no callback is made to the final value reference, the index reference is read/written, and the setter's local mutation is observed through Property Get.
+- [ ] Property Set Host named regression remains open.
+- [ ] Optional/missing/named argument permutations and alias collision cases remain open.
+- [ ] Array-valued setter value semantics remain open.
+- [ ] CI/test execution pending; no pass is claimed.
+- Implementation: `ba791445e6a36443fff3c1daea312e8471c62aa4`.
+- Regression updates: `e6b1e2aa173ee0c9775da39e808ba94928cb8b74`, `34ec42a2a51c0847605d6790431b1d66b95cfd7d`, `122ad64e8558400f97bd28632f1050011efc09c7`.
