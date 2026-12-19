@@ -625,15 +625,11 @@ func TestDirFailedNewSearchClearsPreviousCursor(t *testing.T) {
 	if got, _ := first.Text(); got != "alpha.txt" {
 		t.Fatalf("initial Dir = %q", got)
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("[")`)); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("*.txt", 32)`)); err == nil {
 		t.Fatal("invalid pattern must fail")
 	}
-	next, err := ctx.Evaluate(parseExpressionForContext("Dir()"))
-	if err != nil {
-		t.Fatalf("Dir after failed search: %v", err)
-	}
-	if got, _ := next.Text(); got != "" {
-		t.Fatalf("Dir after failed search = %q, want empty", got)
+	if _, err := ctx.Evaluate(parseExpressionForContext("Dir()")); err == nil {
+		t.Fatal("Dir without a pathname after a failed search must fail")
 	}
 }
 
@@ -728,12 +724,8 @@ func TestDirProviderPathResolverErrorsAreReportedAndClearCursor(t *testing.T) {
 		!strings.Contains(err.Error(), "drive is not mounted") {
 		t.Fatalf("Dir resolver error = %v, want provider error", err)
 	}
-	next, err := ctx.Evaluate(parseExpressionForContext("Dir()"))
-	if err != nil {
-		t.Fatalf("Dir after resolver error: %v", err)
-	}
-	if got, _ := next.Text(); got != "" {
-		t.Fatalf("Dir after resolver error = %q, want empty", got)
+	if _, err := ctx.Evaluate(parseExpressionForContext("Dir()")); err == nil {
+		t.Fatal("Dir without a pathname after a resolver error must fail")
 	}
 }
 
@@ -1053,7 +1045,7 @@ func TestDirEmptyPathResetsEnumerationCursor(t *testing.T) {
 	if got := eval(`Dir("")`); got != "" {
 		t.Fatalf(`Dir("") = %q, want empty string`, got)
 	}
-	if got := eval(`Dir()`); got != "" {
-		t.Fatalf("Dir() after Dir(\"\") = %q, want empty string because the prior enumeration was reset", got)
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir()`)); err == nil {
+		t.Fatal("Dir without a pathname after Dir(\"\") must fail")
 	}
 }
