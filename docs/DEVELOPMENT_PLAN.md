@@ -10284,3 +10284,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused and full Go tests; runtime verification remains pending.
 - Status: expanded error-path state assertions; no runtime behavior change. Confirms rejected invalid/duplicate Lock and non-matching Unlock operations do not silently publish or discard lock state.
 - Test commit: `3d9a417554f44a6dc37b86a22bab0a5a9b1a36cc`.
+
+
+## 2026-12-19 — Lock/Unlock range Long coercion and boundaries
+
+- [x] Audit `executeLockUnlockFile`: start/end expressions are evaluated and passed through `runtime.CLng`, matching MS-VBAL Let-coercion to declared type Long.
+- [x] Add source-level Lock coverage for floating-point range expressions and banker's rounding (`2.5 To 4.5` => `2 To 4`).
+- [x] Add source-level Unlock coverage confirming the same Long coercion is applied before exact-range matching.
+- [x] Add rejection/state-preservation cases for zero, negative, and values above the VBA Long maximum in both range endpoints.
+- [x] Keep all cases in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Run focused and full Go tests; runtime verification remains pending.
+- Status: audit confirms the implementation already uses `runtime.CLng`; this increment locks down rounding, overflow, positive lower bound, and no-state-publication behavior with regression tests.
+- Test commit: `dc106dc71d96a7b343c815e95b0d25c306f01143`.
+- Specification: MS-VBAL §5.4.5.4–§5.4.5.5 and §5.5.1.2.1 (numeric Let-coercion); Long is signed 32-bit.
