@@ -6,8 +6,8 @@
 - [x] Tighten `canSharePropertyName`: only distinct Property Get/Let/Set accessors may share a name; ordinary procedures and non-property declarations now conflict.
 - [x] Correct the numeric statement-label diagnostic mismatch: numeric statement labels now emit the established PAR252 code consistently in statement-list and procedure parsing; consolidated parser tests assert PAR252.
 - [x] Extend the consolidated procedure-parser numeric-label boundary table: zero/leading-zero zero, signed-32-bit maximum/leading-zero maximum, first out-of-range value, uint32 overflow, and very large decimal overflow; all assert the PAR252 contract.
-- [ ] Re-run focused parser tests and full CI for the boundary matrix; source was committed but Actions has not yet returned a run for the test commit. Latest previously observed run #25626 remained queued (both Linux test and Windows native Automation jobs).
-- [ ] Run consolidated parser/lexer/semantic/interpreter tests and full CI; latest push latest run #25624 (Test and Windows native Automation jobs) was queued at the 2026-12-19 23:18 +08:00 check (no pass claimed).
+- [ ] Re-run focused parser tests and full CI for the boundary matrix; source was committed but Actions has not yet returned a run for the test commit. Latest confirmed run #25628 remained queued (both Linux test and Windows native Automation jobs).
+- [ ] Run consolidated parser/lexer/semantic/interpreter tests and full CI; latest confirmed run #25628 (Test and Windows native Automation jobs) was queued at the latest check; no pass claimed.
 - [ ] Investigate Windows native Automation and unsafe.Pointer vet findings after the Linux compile/test gate is green.
 - Fix commits: `93e4c4d2`, `1cf5fb21`, `81223a33`.
 - CI: run #25615 was still queued at the last status check; the earlier #25507 log remains the source of the listed failures. Do not treat queued jobs as a pass.
