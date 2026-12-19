@@ -6,6 +6,7 @@
 - [x] Reuse `internal/interpreter/vba_udt_layout_test.go`; no new test file.
 - [ ] Execute focused tests, full Go suite, race, vet, gofmt, and Windows Automation on runners that expose actionable step logs.
 - Implementation/test commit: `25bd910e10af6f20baf599cd39262fa8a7f1d529`. Test execution is not claimed.
+- Follow-up correction: `7f4118eeb0814fe43cb3e9dd19ae838904e995e6` fixes the test fixture to use the actual `VBAUDTStreamLayout` API and a consistently typed dimension descriptor; this was identified during source review before proceeding.
 - CI: push run #25182 (`50470446699`) failed both Go 1.23 Linux and Windows Automation jobs with empty `steps` arrays; no test command executed and no source/test failure can be inferred. Validation remains pending.
 - Next: audit dynamic Variant and nested UDT descriptor semantics against MS-VBAL 3.0, then Get/Put file-pointer and record-length behavior.
 
