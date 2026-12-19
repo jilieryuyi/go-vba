@@ -2378,3 +2378,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Reuse `internal/interpreter/builtin_filesystem_test.go`; no new test file.
 - [ ] Execute focused filesystem tests and `go test ./...` on a functioning runner. CI remains non-blocking; no test pass is claimed without executable output.
 - Normative basis: Microsoft VBA FileLen documents `pathname` as a required string expression specifying a file and returns the file length in bytes. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function.
+
+
+## 2026-12-19 — GetAttr empty-path validation
+
+- [x] Reject an empty required PathName before filesystem capability lookup or Stat.
+- [x] Add a regression with a fake filesystem entry for the empty key, ensuring provider behavior cannot make the invalid argument succeed.
+- [x] Reuse `internal/interpreter/builtin_filesystem_test.go`; no new test file.
+- [ ] Execute focused filesystem tests and `go test ./...` on a functioning runner; no passing test result is claimed until executable output is available.
+- Normative basis: Microsoft VBA GetAttr documents a required pathname string expression specifying a file name. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/getattr-function.
