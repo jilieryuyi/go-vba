@@ -107,6 +107,53 @@ func readFullVBAStream(stream VBAFileStream, data []byte) (int, error) {
 
 // GetFileBytes reads count raw bytes. position, when supplied, is a 1-based
 // byte offset as used by Binary-mode Get; nil reads from the current position.
+// PeekFileBytes snapshots the remaining Binary stream bytes without changing
+// the caller-visible cursor or last-Get state. The returned offset is zero-based.
+func (c *EvaluationContext) PeekFileBytes(number int, position *int64) ([]byte, int64, error) {
+	file := c.openFile(number, "Get")
+	if file == nil { return nil, 0, fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number) }
+	if file.mode != VBAFileBinary { return nil, 0, fmt.Errorf("%w: Peek requires Binary mode", ErrBadFileMode) }
+	if file.access == VBAFileWrite { return nil, 0, fmt.Errorf("%w: Get file number %d is not readable", ErrBadFileMode, number) }
+	start, err := seekVBAStreamCurrent(file.stream)
+	if err != nil { return nil, 0, fmt.Errorf("Get: get position: %w", err) }
+	if position != nil {
+		if *position < 1 { return nil, 0, fmt.Errorf("Get: position must be greater than zero") }
+		start = *position - 1
+	}
+	size, err := vbaStreamSize(file.stream)
+	if err != nil { return nil, 0, fmt.Errorf("Get: get stream size: %w", err) }
+	if start > size { return nil, 0, fmt.Errorf("Get: position %d exceeds stream size %d", start+1, size) }
+	if size-start > int64(int(^uint(0)>>1)) { return nil, 0, fmt.Errorf("Get: remaining stream is too large to decode") }
+	original, err := seekVBAStreamCurrent(file.stream)
+	if err != nil { return nil, 0, fmt.Errorf("Get: save stream position: %w", err) }
+	restore := func() error {
+		if restoreErr := seekVBAStreamStart(file.stream, original); restoreErr != nil { return fmt.Errorf("restore stream position: %w", restoreErr) }
+		return nil
+	}
+	if err := seekVBAStreamStart(file.stream, start); err != nil { return nil, 0, fmt.Errorf("Get: seek: %w", err) }
+	data := make([]byte, int(size-start))
+	_, readErr := readFullVBAStream(file.stream, data)
+	restoreErr := restore()
+	if readErr != nil { return nil, 0, fmt.Errorf("Get: stage remaining Binary bytes: %w", readErr) }
+	if restoreErr != nil { return nil, 0, restoreErr }
+	return data, start, nil
+}
+
+// CommitPeekedFileBytes advances the Binary cursor only after a staged value
+// has decoded successfully. start is zero-based and count is the consumed width.
+func (c *EvaluationContext) CommitPeekedFileBytes(number int, start int64, count int) error {
+	file := c.openFile(number, "Get")
+	if file == nil { return fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number) }
+	if file.mode != VBAFileBinary || count < 0 || int64(count) > math.MaxInt64-start {
+		return fmt.Errorf("Get: invalid staged Binary read commit")
+	}
+	end := start + int64(count)
+	if err := seekVBAStreamStart(file.stream, end); err != nil { return fmt.Errorf("Get: commit Binary cursor: %w", err) }
+	file.lastLoc = end
+	file.lastGetIncomplete = false
+	return nil
+}
+
 func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int) ([]byte, error) {
 	file := c.openFile(number, "Get")
 	if file == nil {
