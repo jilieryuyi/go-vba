@@ -78,11 +78,12 @@ func seekVBAStreamCurrent(stream VBAFileStream) (int64, error) {
 func readFullVBAStream(stream VBAFileStream, data []byte) (int, error) {
 	total := 0
 	emptyReads := 0
+	scratch := make([]byte, len(data))
 	for total < len(data) {
 		// Isolate provider writes until its byte count has been validated.
 		// A broken Read implementation may modify its argument even when it
 		// returns an impossible count; never let that corrupt caller storage.
-		chunk := make([]byte, len(data)-total)
+		chunk := scratch[:len(data)-total]
 		n, err := stream.Read(chunk)
 		if n < 0 || n > len(chunk) {
 			return total, fmt.Errorf("invalid byte count %d for %d-byte buffer", n, len(chunk))
