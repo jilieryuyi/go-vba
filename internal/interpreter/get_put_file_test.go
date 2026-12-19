@@ -6264,7 +6264,7 @@ func TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestinati
 // places a valid Variant element before a malformed later element. It compares
 // Random's full-record advancement with Binary's staged, non-advancing failure.
 func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination(t *testing.T) {
-	const recordLength = 20
+	const recordLength = 22
 	malformedElements := []struct {
 		name string
 		data []byte

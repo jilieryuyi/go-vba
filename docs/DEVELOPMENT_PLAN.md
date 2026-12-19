@@ -6,7 +6,7 @@
 - [x] Reuse the existing consolidated `get_put_file_test.go` module test file.
 - [ ] Run focused and full Go tests on a runner with actionable logs.
 - [ ] Continue auditing Variant String framing and protocol-defined Binary width requirements.
-- Test commit: pending.
+- Test commit: `1bb9723880a7ca6a33c521afe9c992f6c6db70e9`; follow-up fixture correction is recorded in the subsequent commit.
 - Protocol scope: adds a recognized fixed-width subtype truncation case; does not establish complete Variant subtype or file-I/O protocol coverage.
 
 ## 2026-12-19 — Binary/Random UDT Variant array late-element failure and cursor comparison
