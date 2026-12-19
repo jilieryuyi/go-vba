@@ -7403,6 +7403,49 @@ func TestOpenRandomLenUsesIntegerLetCoercion(t *testing.T) {
 	}
 }
 
+func TestOpenRandomLenUsesLetCoercionForEmptyAndString(t *testing.T) {
+	t.Run("Empty coerces to zero then fails the Len range", func(t *testing.T) {
+		ctx, provider := newFileIOContext()
+		err := executeFileSourceResultForTest(ctx, "Dim lenValue\nOpen \"empty-len.dat\" For Random As #119 Len = lenValue")
+		if err == nil {
+			t.Fatal("Empty Len should coerce to zero and fail the required 1..32767 range")
+		}
+		if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
+			t.Fatalf("Empty Len error = %v, mapped %#v; want range error 5", err, mapped)
+		}
+		if ctx.openFiles[119] != nil || provider.files["empty-len.dat"] != nil {
+			t.Fatal("invalid Empty Len must fail before opening or registering the file")
+		}
+	})
+
+	t.Run("numeric string coerces to Integer", func(t *testing.T) {
+		ctx, _ := newFileIOContext()
+		if err := executeFileSourceResultForTest(ctx, `Open "numeric-string-len.dat" For Random As #120 Len = "4"`); err != nil {
+			t.Fatalf("numeric String Len should be Let-coercible to Integer: %v", err)
+		}
+		if file := ctx.openFiles[120]; file == nil || file.recordLen != 4 {
+			t.Fatalf("Random record length = %#v; want 4", file)
+		}
+		if err := ctx.CloseFileNumber(120); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("non-numeric string raises Type mismatch", func(t *testing.T) {
+		ctx, provider := newFileIOContext()
+		err := executeFileSourceResultForTest(ctx, `Open "invalid-string-len.dat" For Random As #121 Len = "not a number"`)
+		if err == nil {
+			t.Fatal("non-numeric String Len should fail coercion")
+		}
+		if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 13 {
+			t.Fatalf("non-numeric String Len error = %v, mapped %#v; want Type mismatch 13", err, mapped)
+		}
+		if ctx.openFiles[121] != nil || provider.files["invalid-string-len.dat"] != nil {
+			t.Fatal("failed String Len coercion must happen before opening or registering the file")
+		}
+	})
+}
+
 func TestOpenRandomLenUsesIntegerOverflowSemantics(t *testing.T) {
 	ctx, provider := newFileIOContext()
 	err := executeFileSourceResultForTest(ctx, `Open "integer-overflow-len.dat" For Random As #118 Len = 32767.5`)
