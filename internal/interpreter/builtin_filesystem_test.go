@@ -1156,3 +1156,41 @@ func (fs *macDirTestFileSystem) ReadDirByMacID(pathname string, macID int32) ([]
 	}
 	return fs.entries, nil
 }
+
+func TestGetAttrReturnsVBAIntegerAndCombinesDirectoryAttribute(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"readonly.txt": {Attributes: vbReadOnlyAttr | vbHiddenAttr},
+		"folder":       {IsDir: true},
+	}})
+	value, err := ctx.Evaluate(parseExpressionForContext("GetAttr(\"readonly.txt\")"))
+	if err != nil { t.Fatal(err) }
+	if value.Kind() != runtime.IntegerKind { t.Fatalf("GetAttr kind = %v, want Integer", value.Kind()) }
+	got, err := value.Int64()
+	if err != nil || got != int64(vbReadOnlyAttr|vbHiddenAttr) { t.Fatalf("GetAttr attributes = %d, err=%v", got, err) }
+	directory, err := ctx.Evaluate(parseExpressionForContext("GetAttr(\"folder\")"))
+	if err != nil { t.Fatal(err) }
+	got, err = directory.Int64()
+	if err != nil || got != int64(vbDirectoryAttr) { t.Fatalf("GetAttr directory attributes = %d, err=%v, want %d", got, err, vbDirectoryAttr) }
+}
+
+func TestSetAttrRejectsOpenFile(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	provider := &testFileSystem{entries: map[string]VBAFileInfo{"open.txt": {Attributes: vbArchiveAttr}}}
+	ctx.SetFileSystem(provider)
+	ctx.openFiles[1] = &vbaOpenFile{path: "open.txt", mode: VBAFileInput, access: VBAFileRead, stream: &memoryVBAStream{}}
+	if _, err := ctx.Evaluate(parseExpressionForContext("SetAttr(\"open.txt\", 1)")); !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("SetAttr on open file error = %v, want ErrFileAlreadyOpen", err)
+	}
+	if got := provider.entries["open.txt"].Attributes; got != vbArchiveAttr { t.Fatalf("SetAttr changed open file attributes to %d", got) }
+	if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+}
+
+func TestSetAttrAllowsMacAliasBitForProviderValidation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	provider := &testFileSystem{entries: map[string]VBAFileInfo{"alias": {}}}
+	ctx.SetFileSystem(provider)
+	if _, err := ctx.Evaluate(parseExpressionForContext("SetAttr(\"alias\", 64)")); err == nil {
+		t.Fatal("test provider should reject unsupported Macintosh alias attributes")
+	}
+}
