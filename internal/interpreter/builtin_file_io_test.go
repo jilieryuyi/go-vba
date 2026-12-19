@@ -8570,3 +8570,53 @@ func TestFileLenRetainsPreOpenSizeAfterAppendWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestOpenDefaultsToSharedLockWithoutProviderLockingCapability verifies that
+// the omitted Open Lock clause and explicit Shared clause do not require the
+// optional host locking interface, for every supported file mode.
+func TestOpenDefaultsToSharedLockWithoutProviderLockingCapability(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   string
+		access string
+	}{
+		{name: "Input", mode: "Input", access: "Read"},
+		{name: "Output", mode: "Output", access: "Write"},
+		{name: "Append", mode: "Append", access: "Read Write"},
+		{name: "Binary", mode: "Binary", access: "Read Write"},
+		{name: "Random", mode: "Random", access: "Read Write"},
+	}
+	for i, test := range tests {
+		for _, explicitShared := range []bool{false, true} {
+			name := test.name + "/implicit Shared"
+			lockClause := ""
+			if explicitShared {
+				name = test.name + "/explicit Shared"
+				lockClause = " Shared"
+			}
+			t.Run(name, func(t *testing.T) {
+				ctx := NewEvaluationContext(semantic.ModuleOptions{})
+				provider := &legacyMemoryIOFileSystem{
+					testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+				}
+				ctx.SetFileSystem(provider)
+				number := 270 + i*2
+				source := fmt.Sprintf("Open %q For %s Access %s%s As #%d",
+					fmt.Sprintf("shared-default-%d.txt", i), test.mode, test.access, lockClause, number)
+				if err := executeFileSourceResultForTest(ctx, source); err != nil {
+					t.Fatalf("%s: %v", source, err)
+				}
+				file := ctx.openFiles[number]
+				if file == nil {
+					t.Fatalf("%s did not register its file number", source)
+				}
+				if file.lock != VBAFileShared {
+					t.Fatalf("%s lock = %d, want Shared", source, file.lock)
+				}
+				if err := ctx.CloseFileNumber(number); err != nil {
+					t.Fatalf("close %s: %v", source, err)
+				}
+			})
+		}
+	}
+}
