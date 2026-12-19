@@ -7975,7 +7975,7 @@ func TestOpenRandomLenCoversVariantAndNumericLiteralCoercion(t *testing.T) {
 		{name: "Boolean False converts to zero then fails range", expression: "False", wantError: 5},
 		{name: "Date serial converts to Integer", expression: "#1/2/1900#", wantLength: 2},
 		{name: "scientific notation numeric literal", expression: "1E2", wantLength: 100},
-		{name: "scientific notation numeric String", expression: "\""1E2\"", wantLength: 100},
+		{name: "scientific notation numeric String", expression: "\"1E2\"", wantLength: 100},
 		{name: "Null cannot be coerced to Integer", expression: "Null", wantError: 94},
 		{name: "Error Variant cannot be coerced to Integer", expression: "CVErr(2042)", wantError: 13},
 	}
