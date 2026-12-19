@@ -5616,3 +5616,29 @@ func TestBinaryPutPartialWriteUpdatesLocToLastAcceptedByte(t *testing.T) {
 		t.Fatalf("Loc after partial Binary Put at byte 2 = %d, %v; want last accepted byte 3", got, err)
 	}
 }
+
+
+func TestPutUDTUsesRegisteredDeclarationStreamLayout(t *testing.T) {
+	for _, mode := range []struct { name string; open string }{
+		{name: "Random", open: "Open \"stream-udt-random.dat\" For Random Access Read Write As #201 Len = 16"},
+		{name: "Binary", open: "Open \"stream-udt-binary.dat\" For Binary Access Read Write As #201"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "stream-udt-" + strings.ToLower(mode.name) + ".dat"
+			fs.files[path] = &memoryVBAStream{}
+			module := &ast.Module{Name: "StreamPut" + mode.name, Declarations: []ast.Declaration{&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "First", Type: &ast.TypeReference{Name: "Long"}}, {Name: "Second", Type: &ast.TypeReference{Name: "Byte"}}}}}}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+			if err != nil { t.Fatal(err) }
+			if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+			value := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"First": runtime.Long(0x01020304), "Second": runtime.Byte(0x05)})
+			if err := ctx.Variables.Declare("value", value, false); err != nil { t.Fatal(err) }
+			open := strings.ReplaceAll(mode.open, "stream-udt-random.dat", path)
+			open = strings.ReplaceAll(open, "stream-udt-binary.dat", path)
+			executeFileSource(t, ctx, open+"\nPut #201, 1, value")
+			want := []byte{4, 3, 2, 1, 5}
+			if got := fs.files[path].data; !bytes.Equal(got, want) { t.Fatalf("UDT Put bytes = %v, want %v", got, want) }
+		})
+	}
+}
