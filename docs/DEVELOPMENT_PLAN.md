@@ -10603,3 +10603,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Random Put tests and full `go test ./...`; no pass is claimed until CI provides runner output.
 - Test commit: `94d45f013110e938da6692a5ed6f886bb5a76b4b`.
 - Protocol boundary: covers the host stream Writer zero-progress contract and VBA Random Put error propagation; it is not an independent MS-VBAL rule claim.
+
+## 2026-12-19 — Random Put post-write next-record seek failure
+
+- [x] Add `TestRandomPutAdvanceSeekFailureRetainsWrittenRecordAndCanRetry` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a one-shot failure only when positioning at the next record boundary, after the record payload has been accepted.
+- [x] Verify accepted bytes and Loc are retained, while the failed positioning attempt restores the immediate post-write cursor.
+- [x] Retry the same record after provider recovery and verify the record contents, Loc, and next-record cursor.
+- [x] Keep the regression in the existing Get/Put test module; no new test file and no runtime implementation change.
+- [ ] Execute focused Random Put tests and full `go test ./...`; no pass is claimed until CI provides runner output.
+- Test commit: `55ba5230620b2129de402f3e5106dcc0e5df2d87`.
+- Protocol boundary: covers a host stream-provider positioning failure after successful payload acceptance; does not independently establish a new MS-VBAL rule.
