@@ -1,3 +1,13 @@
+## 2026-12-20 — Seek Variant-to-Long coercion failure boundaries
+
+- [x] Add source-level Binary and Random Seek coverage for Null, Error Variant (`CVErr(13)`), and Empty position operands.
+- [x] Assert the expected VBA error numbers: Null 94, Error Variant 13, and Empty-to-zero range failure 5.
+- [x] Assert rejected operands preserve stream cursor, file length, Loc, and the prior incomplete-Get EOF state.
+- [x] Keep all cases in `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Execute focused/full/race/vet/formatting and Windows Native Automation; no CI pass is claimed until an Actions runner completes.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion (Null, Error, Empty) and §5.4.5.3 Seek position operand; this is a targeted coercion/error-side-effect matrix, not complete Seek or language-protocol coverage.
+- Test commit: `648af1ebd02e6bcb1cfab160e093e09a145400ea`.
+
 ## 2026-12-20 — Seek logical-position overflow boundary
 
 - [x] Add a provider double that reports the largest signed stream offset for a current-position query.
