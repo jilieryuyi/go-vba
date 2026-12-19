@@ -10514,3 +10514,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
 - Status: Loc/Seek Long-boundary regressions committed; implementation unchanged; no test pass is claimed.
 - Test commit: `865f7e4b314bd81fefb488cad21afd4b40d3d081`.
+
+
+## 2026-12-19 — VBA file-number domain and FreeFile upper boundary
+
+- [x] Audit the file-number domain enforced by the interpreter against the VBA file I/O protocol: valid numbers are 1 through 511.
+- [x] Add `TestVBAFileNumberDomainAndFreeFileUpperBoundary` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Verify file number 1 and 511 are accepted, while 0 and 512 are rejected.
+- [x] Fill the high FreeFile range except its final slot and verify `FreeFile(1)` returns 511; then occupy 511 and verify exhaustion is reported.
+- [x] Keep coverage in the existing file-I/O builtins test file; no implementation change because current validation and allocation logic already enforce the domain.
+- [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
+- Status: file-number domain boundary regression committed; implementation unchanged; no test pass is claimed.
+- Test commit: `8c3c7d3ad37161ebf05fbf92fb9f5aaa3239ae65`.
