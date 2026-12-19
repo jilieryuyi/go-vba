@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // Source: host_argument_host_close_reentrant_cleanup_test.go
@@ -30828,12 +30829,6 @@ func TestFileTransactionStoreRootIdentityUnavailable(t *testing.T) {
 
 
 // ---- Consolidated from host_array_argument_versioned_snapshot_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 type versionedPublicArraySnapshotFixture struct {
 	value    Value
