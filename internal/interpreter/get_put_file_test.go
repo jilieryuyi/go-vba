@@ -5947,6 +5947,24 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 		t.Fatalf("truncated source unexpectedly changed: %v", fs.files["stream-truncated.dat"].data)
 	}
 
+	// A Put is not a Get: it updates Loc to the written record but must not
+	// clear EOF's state for the previous physically incomplete Get.
+	executeFileSource(t, ctx, "Put #203, 2, record")
+	eof, err = ctx.EOF(203)
+	if err != nil || !eof {
+		t.Fatalf("EOF after Random Put following truncated Get = %v, err=%v; want true", eof, err)
+	}
+	if ctx.openFiles[203].lastGetIncomplete == false {
+		t.Fatal("Random Put cleared the incomplete status of the previous Get")
+	}
+	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 2 {
+		t.Fatalf("Loc after Random Put to record 2 = %d, err=%v; want record 2", loc, locErr)
+	}
+	position, err = ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
+	if err != nil || position != 32 {
+		t.Fatalf("cursor after Random Put to record 2 = %d, err=%v; want 32", position, err)
+	}
+
 	// Seeking to a writable later Random record extends the file with zero
 	// bytes, but does not itself supersede the last Get for EOF purposes.
 	executeFileSource(t, ctx, "Seek #203, 2")
