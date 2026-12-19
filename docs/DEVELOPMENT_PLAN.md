@@ -1,3 +1,14 @@
+## 2026-12-20 — Binary Seek extension failure and retry
+
+- [x] Inject a provider-side truncate failure during an explicit Binary Seek beyond EOF.
+- [x] Assert the failed extension leaves file bytes/length and stream cursor unchanged.
+- [x] Assert failed and successful Seek preserve the previous Binary `Loc` and incomplete-Get `EOF` state.
+- [x] Retry the same Seek after the one-shot provider failure and verify extension to the requested byte position.
+- [x] Keep the regression in `internal/interpreter/get_put_file_test.go`; no additional test file and no runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; GitHub Actions runners are queued without execution.
+- Protocol scope: Binary Seek failure atomicity at the extension stage and retry behavior; does not cover all provider seek/resize failure combinations or complete language-protocol coverage.
+- Test commit: `908249f9d36015df828bc9e742cdad327123b9d6`.
+
 ## 2026-12-20 — Binary Seek file extension and state preservation
 
 - [x] Verify Binary Seek to a later byte extends writable files to the requested 1-based byte position.
