@@ -10182,3 +10182,54 @@ func TestBinaryGetIntoArrayElementVariableExpression(t *testing.T) {
 		t.Fatalf("values(1) = %d, %v; want untouched zero", second, err)
 	}
 }
+
+
+func TestBinaryGetOutOfRangeArrayElementTargetPreservesStreamAndValue(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-array-element-out-of-range.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Integer(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("values", values, false); err != nil {
+		t.Fatal(err)
+	}
+
+	source := "Open \"" + path + "\" For Binary Access Read Write As #149\nGet #149,, values(1)"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Get into an out-of-range array element succeeded, want bounds error")
+	}
+
+	file := ctx.openFiles[149]
+	if file == nil {
+		t.Fatal("Get failure unexpectedly closed the file")
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatalf("query stream position: %v", err)
+	}
+	if position != 0 {
+		t.Fatalf("failed Get consumed %d bytes, want no stream movement", position)
+	}
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements, err := got.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := elements[0].Int64()
+	if err != nil || value != 7 {
+		t.Fatalf("values(0) = %d, %v; want unchanged value 7", value, err)
+	}
+}
