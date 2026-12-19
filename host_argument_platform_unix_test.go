@@ -6,7 +6,6 @@ import (
 )
 
 // Source: host_argument_transaction_registry_wal_dirsync_unix_test.go
-package govba
 
 func TestWALDirectorySyncCapabilityOnUnixBuild(t *testing.T) {
 	if !walSnapshotDirectorySyncSupported() {
