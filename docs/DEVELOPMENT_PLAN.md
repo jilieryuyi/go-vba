@@ -10015,3 +10015,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused CloseAllFiles tests and full go test ./... on an actionable runner.
 - Test commit: 38ee28b9f0ff6af753b8fd6752c2ebfa4ce9945d. Runtime execution remains unverified; no test pass is claimed.
 - Protocol scope: covers bulk-close multi-error aggregation and retry bookkeeping, not the entirety of the VBA file-I/O protocol.
+
+- CI evidence for test commit 38ee28b9: push run 50477187038 failed in both “Test (Go 1.23)” and “Windows native Automation (Go 1.23)” jobs; both report steps=null, so no test execution result is available. CI failure remains non-blocking.
