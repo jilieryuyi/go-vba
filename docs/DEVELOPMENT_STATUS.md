@@ -23336,3 +23336,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `411b2049c6fb605783c78d39ffd5cbd4eda612e7`.
 - Plan tracking commit: `aff75e097117c5ef52f5f1c1a67f0ddb06a9e478`.
 - Validation: execution is pending; no test pass is claimed. CI failures remain non-blocking and must be distinguished from actual test execution.
+
+## 2026-12-19 — Successful Put preserves last-Get EOF state
+
+- Added `TestSuccessfulPutPreservesEOFFromLastGet` to the existing `internal/interpreter/binary_file_io_test.go`.
+- Binary and Random cases start with an incomplete Get, then perform a successful Put. The regression checks EOF remains True while Loc and the stream cursor reflect the Put operation.
+- Test commit: `ea4cd7a48c40b6847bc6c8005880baa7005c9313`.
+- Validation status: source/test change committed; focused and full test execution remain unverified pending a runner that exposes actionable steps/logs. CI failure does not block the next protocol audit.
+- Next: audit Lock/Unlock and failed Put/Seek state transitions; retain tests in the existing file-I/O test file.
