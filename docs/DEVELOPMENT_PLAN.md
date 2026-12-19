@@ -4,7 +4,9 @@
 - [x] Cover an array of a UDT recursively containing Object, a safe scalar-only UDT array, and an Object array; assert exactly the two forbidden element types are diagnosed.
 - [x] Preserve the existing `internal/semantic/project_test.go`; no new test file and no speculative runtime change.
 - [x] Correct the index fixture to use the repository's actual AST `MissingExpression` node shape.
-- [ ] Obtain execution evidence for focused semantic tests and the full Linux/Windows Actions jobs; no run for this test commit has been returned yet.
+- [x] Trace source test commit `435190f333c2e5a33db44b5fb1cff408355be7c2` to push Actions run #26127 (ID `50556648994`).
+- [x] Inspect Linux Go 1.23 job `155997465403` and Windows native Automation job `155997465582`; both remain `queued` with `steps=null` and no runner execution.
+- [ ] Obtain actual execution evidence for focused semantic tests and the full Linux/Windows Actions jobs; queued jobs are not validation.
 - [ ] Continue §5.4.5.12 matrix with multidimensional indices, nested UDT field paths, and unresolved/default-member late-bound boundaries; only implement behavior supported by normative semantics.
 - Status: regression committed; execution pending. This closes test coverage for direct array element declared types, not the whole §5.4.5.12 clause. Overall MS-VBAL coverage remains unmeasured; 100% is still the target.
 
