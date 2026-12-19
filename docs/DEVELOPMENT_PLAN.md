@@ -10211,3 +10211,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue LP-05 protocol audit for Random/Binary range lock boundaries, overlapping ranges, provider partial-side-effect failures, and the normative VBA distinction between Lock/Unlock forms.
 - Test commit: `04599ef419aefe3dcb8fea4ea64bbc1b190c51b3`. Runtime verification remains pending.
 - Protocol scope: verifies interpreter/provider normalization for sequential modes; does not establish OS-level inter-process lock enforcement.
+
+
+## 2026-12-19 — Provider-defined overlapping Lock range behavior
+
+- [x] Add a provider fixture that rejects overlapping byte ranges while accepting disjoint ranges.
+- [x] Verify the interpreter delegates overlap decisions to the provider rather than imposing an undocumented universal overlap rule.
+- [x] Verify a provider-rejected overlapping Lock does not publish or erase interpreter bookkeeping or mutate the provider's existing lock set.
+- [x] Verify a disjoint second range can coexist and both exact ranges can be unlocked independently.
+- [x] Keep the regression with existing Lock/Unlock tests in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Execute focused and full Go tests; no pass is claimed without runtime output.
+- [ ] Continue LP-05 audit for provider error atomicity and external-agent enforcement; MS-VBAL explicitly leaves concrete lock mechanisms and applicability implementation-defined.
+- Test commit: `8da1e2a3ebdb278d06ddbf668798193e219f041c`. Runtime verification remains pending.
+- Normative source: [MS-VBAL §5.4.5.4 Lock Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ff8a0e5-4e44-45a3-92a6-3c77cea3e3c5).
+- Protocol scope: validates interpreter delegation and bookkeeping under one provider conflict policy; it does not claim that all providers must reject overlapping ranges.
