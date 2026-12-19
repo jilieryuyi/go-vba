@@ -4094,7 +4094,7 @@ func TestBinaryGetNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
 	}
 	position, err := ctx.openFiles[140].stream.Seek(0, io.SeekCurrent)
 	if err != nil || position != 10 {
-		t.Fatalf("Binary stream position after nested UDT decode failure = %d, %v; want 8", position, err)
+		t.Fatalf("Binary stream position after nested UDT decode failure = %d, %v; want 10", position, err)
 	}
 	if !bytes.Equal(fs.files["binary-nested-udt-invalid-text.dat"].data, sourceData) {
 		t.Fatal("failed nonzero-offset nested UDT Get modified source bytes")
