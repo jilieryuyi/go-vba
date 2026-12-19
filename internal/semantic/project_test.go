@@ -3350,10 +3350,10 @@ func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T)
 	typesModule := &ast.Module{
 		Name: "Types", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "ContainsObject", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Object"}}}},
-			&ast.UserTypeDeclaration{Name: "NestedObject", Fields: []*ast.VariableDeclarator{{Name: "Inner", Type: &ast.TypeReference{Name: "ContainsObject"}}}},
-			&ast.UserTypeDeclaration{Name: "ContainsClass", Fields: []*ast.VariableDeclarator{{Name: "Customer", Type: &ast.TypeReference{Name: "Customer"}}}},
-			&ast.UserTypeDeclaration{Name: "SafeRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "ContainsObject", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Object"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "NestedObject", Fields: []*ast.VariableDeclarator{{Name: "Inner", Type: &ast.TypeReference{Name: "ContainsObject"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "ContainsClass", Fields: []*ast.VariableDeclarator{{Name: "Customer", Type: &ast.TypeReference{Name: "Customer"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "SafeRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
 		},
 	}
 	get := func(name string) ast.Statement {
