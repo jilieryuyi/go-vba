@@ -1,3 +1,15 @@
+## 2026-12-20 — Semantic declaration-reference audit and CI recheck
+
+- [x] Correctly re-read the current main HEAD: `e6b77001a8906c53111671da4fdb0f317509a1f4`; the preceding queue note records the pre-documentation HEAD and is historical.
+- [x] Recheck latest Actions run #26096 (ID `50554727641`) and runs #26095–#26092. Linux Go 1.23 and Windows native Automation remain `queued`; jobs have no execution steps/outcomes yet.
+- [x] Audit the recent semantic ambiguity diagnostic implementation: declaration-expression collection covers constant expressions, enum member values, parameter defaults, array bounds, and fixed-length String expressions; the new module-declaration regression currently exercises a constant initializer.
+- [x] Confirm the existing consolidated semantic test location is `internal/semantic/project_test.go`; do not create a one-off test file.
+- [ ] Extend the ambiguity regression matrix across the remaining declaration-expression contexts (parameter defaults, enum values, array bounds, and fixed String length) while asserting exact diagnostic count/span and no false positives for local declarations or qualified references.
+- [ ] Execute focused semantic tests and the full Go/Windows CI matrix once runners become available; inspect and fix concrete failures.
+- Status: this audit identifies a test-matrix follow-up, not a demonstrated production defect. No test pass or 100% protocol coverage is claimed. Runner starvation is not a reason to stop clause inventory or evidence-backed implementation; keep runtime changes narrowly scoped and validate as soon as executable CI is available.
+
+---
+
 ## 2026-12-20 — Main HEAD and Actions queue recheck
 
 - [x] Confirm the target branch is `main`; current observed HEAD is `2c7d12c4d19ad2382c1b709ebfa91ad29a22a273` (`docs(plan): track module declaration reference diagnostics`).
