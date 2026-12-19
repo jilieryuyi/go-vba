@@ -9837,3 +9837,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the test in `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused and full Go tests when CI provides actionable runner steps.
 - Status: assertion added; execution unverified. LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Random malformed UDT Get Loc semantics
+
+- [x] Extend the existing Binary/Random late-malformed Variant-array UDT comparison test: after a physically complete but logically malformed Random record, assert `Loc` reports the consumed record number (1).
+- [x] Retain assertions for full Random record cursor advancement, destination atomicity, unchanged source bytes, and `EOF` remaining false for a complete physical read.
+- [x] Keep coverage in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused and full Go tests when CI provides actionable runner steps.
+- Status: assertion added; execution unverified. LP-05/LP-06 remain **In progress**.
