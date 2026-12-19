@@ -23362,3 +23362,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Implementation commit: `cc5308e149c682bcbf1a261e4bc0e5c88e57df95`.
 - Validation: not executed in this session. CI is currently failing at workflow level without usable step logs; this is not treated as a source-level test failure or a pass.
 - Next: extend LP-05 provider-failure coverage to Random Seek extension and post-write record advancement; then audit Lock/Unlock failure-state preservation. Continue MS-VBAL clause mapping and avoid claiming 100% until each clause has implementation/test/reference evidence.
+
+
+## 2026-12-19 — Lock/Unlock provider-failure regression
+
+- Added `TestLockUnlockProviderFailuresPreserveBookkeeping` in the existing `internal/interpreter/builtin_file_io_test.go`.
+- Covered Lock failure, exact-range Unlock failure, and Unlock-all failure. Each case asserts failed provider operations do not corrupt local lock bookkeeping; provider state remains consistent; and retry succeeds after restoring the healthy provider.
+- No new test file was created.
+- Test commit: `01f12c930e2090131d3a834cd680d3427817f4aa`.
+- Validation: source change committed; focused and full Go tests not executed in this session. No passing result is claimed.
+- Next: cover Random Seek extension failure and post-write record-advance failure; then audit Close failure/lock release semantics and map each behavior to MS-VBAL clauses.
