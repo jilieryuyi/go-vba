@@ -10445,3 +10445,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression committed; implementation behavior unchanged; no test pass is claimed.
 - Test commit: `c9dc466506fd12695247a5c5815760ccd86a55a5`.
 - Specification: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement) and [Get statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement).
+
+
+## 2026-12-19 — Binary Put ordinary String explicit byte position
+
+- [x] Add source-level Binary Put coverage for an ordinary variable-length String at explicit byte position 3.
+- [x] Assert Binary mode writes only the raw three character bytes (no two-byte length descriptor), overwrites only the addressed range, and preserves the trailing file bytes.
+- [x] Assert the underlying stream cursor advances to byte offset 5 after writing three bytes from 1-based position 3.
+- [x] Keep this case in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Get/Put tests and `go test ./...`; runtime verification remains pending.
+- Status: regression committed; implementation behavior unchanged; no test pass is claimed.
+- Test commits: `ae465215beb0fd2601bb5b5684fdcef5dd888a23`, `17e3cbb953e132e00be1cdc3d63a2ffb0ac109e1`, `a0fe2571e03db37c0ceacee1047202f858a16ac8`.
+- Specification: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement).
