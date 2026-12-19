@@ -1551,6 +1551,12 @@ func TestRandomSeekBeyondEOFRespectsFileAccess(t *testing.T) {
 		if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 8 {
 			t.Fatalf("read-only Random Seek cursor = %d, %v; want record 3 offset 8", got, err)
 		}
+		if got, err := ctx.SeekFileNumber(151, nil); err != nil || got != 3 {
+			t.Fatalf("read-only Random Seek current position = %d, %v; want record 3", got, err)
+		}
+		if got, err := ctx.Loc(151); err != nil || got != 0 {
+			t.Fatalf("Loc after positioning-only Random Seek = %d, %v; want unchanged 0", got, err)
+		}
 		if _, err := ctx.GetFileRecord(151, 3); !errors.Is(err, io.EOF) {
 			t.Fatalf("Get record beyond read-only EOF = %v, want io.EOF", err)
 		}
@@ -2373,6 +2379,12 @@ func TestBinarySeekBeyondEOFReadOnlyDoesNotExtend(t *testing.T) {
 	}
 	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
 		t.Fatalf("read-only Binary Seek cursor = %d, %v; want byte offset 8", cursor, err)
+	}
+	if got, err := ctx.SeekFileNumber(168, nil); err != nil || got != 9 {
+		t.Fatalf("read-only Binary Seek current position = %d, %v; want byte position 9", got, err)
+	}
+	if got, err := ctx.Loc(168); err != nil || got != 0 {
+		t.Fatalf("Loc after positioning-only Binary Seek = %d, %v; want unchanged 0", got, err)
 	}
 	if _, err := ctx.GetFileBytes(168, nil, 1); !errors.Is(err, io.EOF) {
 		t.Fatalf("Binary Get beyond read-only EOF = %v, want io.EOF", err)
