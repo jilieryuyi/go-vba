@@ -5729,6 +5729,28 @@ func TestSeekPositionUsesLongLetCoercion(t *testing.T) {
 		}
 	})
 
+	t.Run("Random Seek rounds upper midpoint to even Long record", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-seek-upper-midpoint-long-coercion.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{
+			11, 0, 0, 0,
+			22, 0, 0, 0,
+			33, 0, 0, 0,
+			44, 0, 0, 0,
+		}}
+		if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Random As #144 Len = 4\nSeek #144, 3.5\nGet #144,, value")
+		got, err := ctx.Variables.Get("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := got.Int64(); number != 44 {
+			t.Fatalf("Get after Random Seek #144, 3.5 = %v, want record 4 value 44", got)
+		}
+	})
+
 	t.Run("Binary Seek rounds midpoint to even Long byte position", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		path := "binary-seek-position-long-coercion.dat"
