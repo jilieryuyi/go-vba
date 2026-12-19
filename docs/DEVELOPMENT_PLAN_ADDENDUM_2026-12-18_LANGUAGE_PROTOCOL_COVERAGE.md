@@ -2685,3 +2685,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Continue with Binary UDT Get. A safe implementation must determine the complete encoded length before committing a value and should preserve the file pointer/destination on malformed or truncated payloads; current low-level Binary Get intentionally exposes partial byte reads, so source-level UDT decoding must stage bytes and rollback or use a length-aware read abstraction.
 - [ ] Verify source-level test execution in CI and investigate failures when actionable step output is available.
 - Status: Random Get's destination atomicity has a focused regression added but remains unverified until CI/test execution. LP-05 and LP-06 remain **In progress**; no 100% protocol coverage claim.
+
+
+## 2026-12-19 — Transactional Binary UDT Get
+
+- [x] Add Binary stream peek support that snapshots remaining bytes and restores the original stream cursor before decoding.
+- [x] Enable source-level Binary UDT Get using the stream decoder's consumed-byte count; commit the Binary cursor only after successful decode.
+- [x] Add source-level Binary UDT Put/Get round-trip coverage in the existing `get_put_file_test.go`.
+- [x] Add truncated Binary UDT Get coverage asserting destination and file cursor remain unchanged.
+- [ ] Extend Binary coverage to Variant members, fixed/dynamic arrays, nested UDTs, malformed descriptors, and nonzero current positions.
+- [ ] Run and inspect Go and Windows CI results; do not block subsequent protocol work on CI failures.
+- Status: Binary UDT Get now has an initial transactional implementation and focused regression tests. It is not yet fully protocol-audited; LP-05/LP-06 remain **In progress** and 100% coverage is not claimed.
