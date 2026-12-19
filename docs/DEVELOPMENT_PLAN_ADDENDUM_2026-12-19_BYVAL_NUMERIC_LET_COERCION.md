@@ -104,3 +104,12 @@ This closes only scalar Host named Property Let binding by inspection and regres
 
 
 - [x] Reordered the named arguments in the Host Property Set ByVal regression (final value before index) to cover name-based parameter mapping independent of input order.
+
+## 2026-12-19 — Optional ByRef and shared Host identity regressions
+
+- [x] Extended `TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal` with an actual Optional ByRef index reference, supplied after the final named value.
+- [x] Added a shared-reference-identity case: the final setter value's Host Reference points to the same adapter location as the ByRef index, while its supplied value remains the independent Object value.
+- [x] Asserts exactly one Host Read/Write pair occurs for the index, proving the final scalar setter value does not trigger a second read/write or participate as a ByRef alias.
+- [x] Corrected a malformed duplicate setup fragment in the earlier Host Property Let regression before proceeding.
+- [ ] Expand duplicate-name/alias collision and cross-wrapper transaction identity coverage; test execution remains pending.
+
