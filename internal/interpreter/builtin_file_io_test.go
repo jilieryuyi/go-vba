@@ -97,7 +97,7 @@ func TestRandomRecordAPIRejectsBinaryMode(t *testing.T) {
 	}
 }
 
-func TestRandomLocAndSeekUseRecordPositions(t *testing.T) {
+func TestRandomLocTracksLastRecordReadOrWrittenNotSeekPosition(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["records.dat"] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6, 7, 8}}
 	if err := ctx.OpenFileNumber(5, "records.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
@@ -109,15 +109,40 @@ func TestRandomLocAndSeekUseRecordPositions(t *testing.T) {
 	if got, err := ctx.Loc(5); err != nil || got != 0 {
 		t.Fatalf("initial Loc = %d, %v; want 0", got, err)
 	}
+
 	position := int64(2)
 	if got, err := ctx.SeekFileNumber(5, &position); err != nil || got != 2 {
 		t.Fatalf("Seek #2 = %d, %v", got, err)
 	}
-	if got, err := ctx.Loc(5); err != nil || got != 1 {
-		t.Fatalf("Loc after Seek #2 = %d, %v; want 1", got, err)
+	if got, err := ctx.Loc(5); err != nil || got != 0 {
+		t.Fatalf("Loc after Seek #2 = %d, %v; want last completed record 0", got, err)
 	}
 	if got, err := ctx.SeekFileNumber(5, nil); err != nil || got != 2 {
-		t.Fatalf("Seek() = %d, %v; want 2", got, err)
+		t.Fatalf("Seek() = %d, %v; want next record 2", got, err)
+	}
+
+	if _, err := ctx.GetFileRecord(5, 2); err != nil {
+		t.Fatalf("Get record 2: %v", err)
+	}
+	if got, err := ctx.Loc(5); err != nil || got != 2 {
+		t.Fatalf("Loc after Get record 2 = %d, %v; want 2", got, err)
+	}
+
+	position = 1
+	if _, err := ctx.SeekFileNumber(5, &position); err != nil {
+		t.Fatalf("Seek record 1: %v", err)
+	}
+	if got, err := ctx.Loc(5); err != nil || got != 2 {
+		t.Fatalf("Loc after repositioning to record 1 = %d, %v; want last completed record 2", got, err)
+	}
+	if err := ctx.PutFileRecord(5, 1, []byte{9, 9, 9, 9}); err != nil {
+		t.Fatalf("Put record 1: %v", err)
+	}
+	if got, err := ctx.Loc(5); err != nil || got != 1 {
+		t.Fatalf("Loc after Put record 1 = %d, %v; want 1", got, err)
+	}
+	if err := ctx.CloseFileNumber(5); err != nil {
+		t.Fatal(err)
 	}
 }
 
