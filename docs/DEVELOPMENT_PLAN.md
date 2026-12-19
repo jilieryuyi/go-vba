@@ -10043,3 +10043,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute the focused regression, the Random Seek/Get/Put/EOF matrix, and full `go test ./...` on a runner with actionable logs.
 - [ ] Compare partial-side-effect behavior (successful extension followed by failed positioning) with MS-VBAL §5.4.5.3 and reference VBA behavior; keep provider-failure semantics distinguished from normative successful Seek semantics.
 - Test commit: `5b5093531ad18a19124041c9687077136b6d051b`. Runtime execution is pending; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Preserve both seek and cursor-restoration provider errors
+
+- [x] Fix `seekVBAStreamStart` so an error returned by the target absolute Seek and a second error while restoring the original cursor are both wrapped and discoverable with `errors.Is` (multiple `%w` wrapping).
+- [x] Add `TestRandomSeekReportsBothPositionAndRestoreFailures` to the existing `internal/interpreter/binary_file_io_test.go`.
+- [x] Simulate a provider that moves the cursor to the requested offset before returning the target-seek error, then refuses restoration.
+- [x] Assert both provider causes remain discoverable, last-Get EOF/Loc state is unchanged, and the observed cursor reflects the provider's actual position when restoration is impossible.
+- [x] Keep all related seek failure cases in the existing Binary/Random file-I/O test file; no new test file.
+- [ ] Execute focused seek regressions and full `go test ./...` on a runner with actionable logs.
+- [ ] Audit all other multi-stage provider failures for lost secondary causes (Truncate/Size/Seek, Close/UnlockAll) without changing protocol-defined VBA error precedence.
+- Implementation commit: `75b7b18ab82345d689fe9aece430c95f69699920`; regression test commit: `7064b984a755526ed966287ef0d52b7a6f7a9e3c`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
