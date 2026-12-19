@@ -2511,3 +2511,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the coverage in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
 - [ ] Execute focused Variant codec tests and `go test ./...`; no test pass is claimed until a functioning runner reports results.
 - [ ] Continue auditing array Get/Put integration, file cursor behavior, multidimensional bounds, and normative descriptor constraints; scalar-array round trips alone do not establish full LP-03 completion.
+
+
+## 2026-12-19 — Multidimensional Variant-array bounds preservation
+
+- [x] Add a Binary/Random codec regression for a 2×2 Variant array with negative and non-zero lower bounds ([-2..-1], [3..4]).
+- [x] Verify values at each declared VBA subscript after decode, not merely flattened element order.
+- [x] Verify decoding preserves both dimensions and their original bounds.
+- [x] Keep the case in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
+- [ ] Execute focused Variant codec and Get/Put integration tests on a functioning Go runner; no test pass is claimed without execution output.
+- [ ] Extend coverage to multidimensional Get/Put source integration, UDT-contained Variant arrays, and file cursor behavior; this codec-level case does not close LP-03/LP-06.
