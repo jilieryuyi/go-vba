@@ -4485,9 +4485,9 @@ func TestInputFieldRewindClearsDeferredEOFFromLookahead(t *testing.T) {
 		prefix     string
 		targetKind runtime.Kind
 	}{
-		{name: "quoted string", prefix: "\"first\"\\r", targetKind: runtime.StringKind},
-		{name: "numeric field", prefix: "17\\r", targetKind: runtime.DoubleKind},
-		{name: "unquoted string", prefix: "first\\r", targetKind: runtime.StringKind},
+		{name: "quoted string", prefix: "\"first\"\r", targetKind: runtime.StringKind},
+		{name: "numeric field", prefix: "17\r", targetKind: runtime.DoubleKind},
+		{name: "unquoted string", prefix: "first\r", targetKind: runtime.StringKind},
 	}
 	for i, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
