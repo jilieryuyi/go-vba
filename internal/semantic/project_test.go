@@ -3944,3 +3944,100 @@ func TestAnalyzeProjectSemanticsDiagnosesAmbiguousDeclarationExpressionMatrix(t 
 		})
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsDiagnosesGetTargetWithCrossProjectNestedObjectUDT(t *testing.T) {
+	library, err := project.New("GetTargetTypeLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addUDTModule(t, library, "API",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "RemoteLeaf",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Object"},
+			}},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "RemoteOuter",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Inner",
+				Type: &ast.TypeReference{Name: "RemoteLeaf", ModuleName: "API"},
+			}},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "RemoteSafe",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Long"},
+			}},
+		},
+	)
+
+	consumer, err := project.New("GetTargetTypeConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	get := func(name string) ast.Statement {
+		return &ast.GetFileStatement{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Target: &ast.IdentifierExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Name: name,
+			},
+		}
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{
+					Name: "remoteOuter",
+					Type: &ast.TypeReference{
+						Name: "RemoteOuter", ModuleName: "API",
+						ProjectAliases: []string{"LibAlias"},
+					},
+				},
+				{
+					Name: "remoteSafe",
+					Type: &ast.TypeReference{
+						Name: "RemoteSafe", ModuleName: "API",
+						ProjectAliases: []string{"LibAlias"},
+					},
+				},
+			}},
+			&ast.ProcedureDeclaration{
+				Name: "Read",
+				Kind: ast.SubProcedure,
+				Body: []ast.Statement{get("remoteOuter"), get("remoteSafe")},
+			},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var forbidden []source.Diagnostic
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden = append(forbidden, diagnostic)
+		}
+	}
+	if len(forbidden) != 1 {
+		t.Fatalf("forbidden Get target diagnostics = %#v, want exactly one for nested imported Object UDT", analysis.Diagnostics)
+	}
+	if forbidden[0].Span != testSpan() {
+		t.Fatalf("diagnostic span = %#v, want Get target span %#v", forbidden[0].Span, testSpan())
+	}
+}
