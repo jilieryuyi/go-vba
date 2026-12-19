@@ -3537,3 +3537,40 @@ func TestBindWithRelativeGetTargetRecursesThroughCompositeExpressions(t *testing
 		t.Fatal("binding mutated the original expression tree")
 	}
 }
+func TestResolveStatementsBindsNestedWithRelativeReferences(t *testing.T) {
+	relative := func(name string) ast.Expression {
+		return &ast.MemberExpression{Name: name}
+	}
+	statements := []ast.Statement{
+		&ast.WithStatement{
+			Receiver: &ast.IdentifierExpression{Name: "customer"},
+			Body: []ast.Statement{
+				&ast.ExpressionStatement{Expression: relative("Payload")},
+				&ast.WithStatement{
+					Receiver: relative("Address"),
+					Body: []ast.Statement{
+						&ast.ExpressionStatement{Expression: relative("City")},
+					},
+				},
+			},
+		},
+	}
+	scope := NewScope(nil)
+	scope.Define(&Symbol{Name: "customer", Kind: VariableSymbol})
+	bindings := ResolveStatements(statements, scope)
+	customerReferences := 0
+	for _, binding := range bindings {
+		if binding.Name == "customer" && binding.Symbol != nil {
+			customerReferences++
+		}
+		if binding.Name == "" {
+			t.Fatalf("unexpected empty lexical binding: %#v", binding)
+		}
+	}
+	if customerReferences != 2 {
+		t.Fatalf("resolved customer references = %d, want 2 (outer member and nested With receiver path)", customerReferences)
+	}
+	if statements[0].(*ast.WithStatement).Body[0].(*ast.ExpressionStatement).Expression.(*ast.MemberExpression).Receiver != nil {
+		t.Fatal("lexical resolution mutated the original leading-dot expression")
+	}
+}
