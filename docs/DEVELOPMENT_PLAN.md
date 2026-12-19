@@ -9864,3 +9864,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep recovery coverage in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused and full Go tests when CI reaches test steps; current runner has not executed jobs.
 - Status: regression coverage authored; execution unverified. LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Random Seek preserves last-Get EOF state
+
+- [x] Split the truncation-recovery sequence into an explicit `Seek #203, 2` followed by a separate `Get`.
+- [x] Assert Seek extends/repositions to byte 16 but does not itself supersede the previous incomplete Get: `EOF=True`, `lastGetIncomplete=true`, and `Loc=1` remain observable until another Get executes.
+- [x] Then assert the complete record-2 Get clears incomplete state, reports `EOF=False` and `Loc=2`, and leaves the cursor at byte 21.
+- [x] Keep all regression cases in `internal/interpreter/get_put_file_test.go`.
+- [ ] Execute focused/full Go tests once a runner reaches test steps; execution remains unverified.
+- Status: test assertions authored; LP-05/LP-06 remain **In progress**.
