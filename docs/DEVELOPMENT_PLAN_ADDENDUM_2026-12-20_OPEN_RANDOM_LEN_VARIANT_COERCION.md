@@ -42,3 +42,19 @@
 - Normative basis: MS-VBAL §5.4.5.1 Open Statement, static semantics and mode/access operation matrix: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b
 - Test commits: `fcd4f8b5576fb007c257305a2fb7eef0db54e45e`, `9827311e41a007c4de7225b335dd90cb7f54589e`.
 - Status: source-level regression cases are committed; execution remains unverified. This closes only the tested Open mode/access static-semantics matrix, not all of LP-05 or overall language protocol coverage.
+
+
+## 2026-12-20 — Enforce the complete Open mode/access operation matrix
+
+- [x] Add one centralized `validateVBAFileOperation` policy for the MS-VBAL §5.4.5.1 matrix.
+- [x] Enforce Get and Put permissions for Binary and Random APIs.
+- [x] Enforce Input # and Line Input # permissions, including the specification's Binary-mode Read/Read Write cases.
+- [x] Enforce Print # and Write # permissions for Output and Append.
+- [x] Enforce Seek, Width #, Lock, and Unlock mode/access permissions.
+- [x] Add one table-driven matrix test covering all 9 operations × 5 modes × 3 access values in the existing `builtin_file_io_test.go`; no new test file.
+- [ ] Run focused file-I/O tests and the full Go suite. CI is still queued and has not produced runner logs; no test pass is claimed.
+- [ ] Audit FileLen/LOF/EOF/Loc/FreeFile/Close and error precedence separately; they are not rows in the Open §5.4.5.1 operation matrix.
+- [ ] Add source-level integration cases for allowed Binary Input # / Line Input # and rejected Append Input #, in addition to the policy matrix test.
+- Implementation commits: `097fac83e511caaddb46723b170844cfcefe113e`, `cdf18496fcf060b15c4470566ad1bf98b60fd7db`, `8a8a80899a7624a92d15312d3becce17ab8ca528`, `09c184ddbad96088e1a97e21d35745cbb645cd75`, `b742a2e835570e34b185a481511561ca14f07fa8`.
+- Normative basis: [MS-VBAL §5.4.5.1 Open Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b), operation/mode/access table.
+- Status: implementation and matrix test are committed; execution is unverified. The policy test exercises the central matrix and entry points now call the policy, but end-to-end integration and CI remain outstanding.
