@@ -2629,3 +2629,18 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Before committing cursor semantics, trace actual Get/Put dispatch and compare with MS-VBAL §§5.4.5.10–5.4.5.11. Codec consumed-byte atomicity is not proof of file cursor rollback.
 - Validation: current push run #25141 for this head concluded `failure`; the connector has not provided actionable test-step evidence. Per project policy this does not block implementation and is not a source-level test failure or a passing test result.
 - Status remains LP-03 **In progress**, LP-05 **In progress**, LP-06 **In progress**, LP-07 **CI infrastructure degraded / non-blocking**. No 100% coverage claim and no test-pass claim.
+
+
+## 2026-12-19 — Declaration-driven UDT stream layout foundation
+
+- [x] Add `BuildVBAUDTStreamLayout(moduleName, typeName)` alongside the existing ABI-profiled fixed-layout resolver. It preserves declaration order and does not infer host alignment.
+- [x] Resolve scalar members, explicitly fixed-width String members, Variant scalar members, literal-bound fixed arrays, dynamic scalar arrays, nested UDT members, and dynamic/fixed nested UDT arrays where their stream descriptors are explicit.
+- [x] Attach the canonical registered UDT declaration identity to each resolved stream layout and to nested layouts.
+- [x] Add context-scoped `RegisterVBAUDTStreamLayout` / identity-only lookup with declaration existence, field count/order, duplicate identity collision, and snapshot isolation checks. Keep this registry separate from fixed-offset `udtLayouts`.
+- [x] Add resolver and registry regressions to the existing `vba_udt_layout_resolver_test.go`; no new test file.
+- [ ] Review and strengthen registration compatibility checks to compare the full declaration-derived field shape, not only field count/name/order, before treating re-registration as idempotent.
+- [ ] Add Variant-array declaration resolution and all legal String array forms only after confirming AST representation and MS-VBAL storage grammar. Unsupported/ambiguous declarations must remain explicit errors.
+- [ ] Wire the stream registry into actual source-level Random/Binary Get/Put dispatch. This increment does not yet change source execution; codec and resolver support must not be mistaken for end-to-end language support.
+- [ ] Add end-to-end source tests to the existing `get_put_file_test.go` for dynamic scalar array + following scalar, nested UDT, Random/Binary round trips, malformed/truncated input, destination atomicity, and cursor/record semantics.
+- Validation: push run #25148 for commit `22f49fd343e62d1d5e829634486adc98665eac4c` concluded `failure`; no actionable test-step evidence was retrieved. Source-level test execution remains unverified. CI remains non-blocking by project policy.
+- Status: LP-03/LP-05/LP-06 remain **In progress**. LP-05 has a new resolver/registry foundation but source-level integration is still open. No protocol-coverage percentage or passing-test claim is made.
