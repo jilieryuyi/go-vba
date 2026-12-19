@@ -6258,3 +6258,96 @@ func TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestinati
 		})
 	}
 }
+
+
+// TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination
+// places a valid Variant element before a malformed later element. It compares
+// Random's full-record advancement with Binary's staged, non-advancing failure.
+func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination(t *testing.T) {
+	const recordLength = 20
+	record := make([]byte, recordLength)
+	binary.LittleEndian.PutUint16(record[:2], 0x1234) // Prefix
+	copy(record[2:12], []byte{
+		1, 0, // one dimension
+		2, 0, 0, 0, // two elements
+		0xff, 0xff, 0xff, 0xff, // lower bound -1
+	})
+	copy(record[12:18], []byte{0x03, 0x00, 0xd2, 0x04, 0x00, 0x00}) // Long(1234)
+	copy(record[18:20], []byte{0xff, 0xff}) // invalid second Variant descriptor
+
+	for _, mode := range []struct {
+		name string
+		open string
+		recordLength int
+		wantPosition int64
+	}{
+		{name: "Binary", open: "For Binary Access Read", wantPosition: 1},
+		{name: "Random", open: "For Random Access Read", recordLength: recordLength, wantPosition: recordLength},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "udt-dynamic-variant-late-malformed-" + strings.ToLower(mode.name) + ".dat"
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), record...)}
+			module := &ast.Module{Name: "LateMalformedVariant" + mode.name, Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+					{Name: "Prefix", Type: &ast.TypeReference{Name: "Integer"}},
+					{Name: "Values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true},
+					{Name: "Tail", Type: &ast.TypeReference{Name: "Long"}},
+				}},
+			}}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+			if err != nil { t.Fatal(err) }
+			if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+			values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 4, Upper: 4}}, runtime.Integer(0))
+			if err != nil { t.Fatal(err) }
+			if err := values.SetArrayAt([]int64{4}, runtime.String("keep")); err != nil { t.Fatal(err) }
+			original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+				"Prefix": runtime.Integer(77), "Values": values, "Tail": runtime.Long(0x12345678),
+			})
+			if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+			openSource := fmt.Sprintf("Open %q %s As #213", path, mode.open)
+			if mode.recordLength != 0 { openSource = fmt.Sprintf("%s Len = %d", openSource, mode.recordLength) }
+			executeFileSource(t, ctx, openSource)
+			tokens, lexDiagnostics := lexer.New("Get #213, 1, record").Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("Get accepted a later malformed Variant array element")
+			}
+			got, err := ctx.Variables.Get("record")
+			if err != nil { t.Fatal(err) }
+			prefix, err := got.Field("Prefix")
+			if err != nil { t.Fatal(err) }
+			if equal, err := prefix.Equal(runtime.Integer(77)); err != nil || !equal {
+				t.Fatalf("failed Get changed Prefix: %v (equal=%v err=%v)", prefix, equal, err)
+			}
+			gotValues, err := got.Field("Values")
+			if err != nil { t.Fatal(err) }
+			bounds, err := gotValues.ArrayBounds()
+			if err != nil { t.Fatal(err) }
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 4, Upper: 4}) {
+				t.Fatalf("failed Get changed Values bounds: %#v", bounds)
+			}
+			value, err := gotValues.ArrayAt([]int64{4})
+			if err != nil { t.Fatal(err) }
+			if equal, err := value.Equal(runtime.String("keep")); err != nil || !equal {
+				t.Fatalf("failed Get changed Values(4): %v (equal=%v err=%v)", value, equal, err)
+			}
+			tail, err := got.Field("Tail")
+			if err != nil { t.Fatal(err) }
+			if equal, err := tail.Equal(runtime.Long(0x12345678)); err != nil || !equal {
+				t.Fatalf("failed Get changed Tail: %v (equal=%v err=%v)", tail, equal, err)
+			}
+			position, err := ctx.openFiles[213].stream.Seek(0, io.SeekCurrent)
+			if err != nil { t.Fatal(err) }
+			if position != mode.wantPosition {
+				t.Fatalf("%s cursor after malformed UDT Get = %d, want %d", mode.name, position, mode.wantPosition)
+			}
+			if mode.name == "Random" && ctx.openFiles[213].lastGetIncomplete {
+				t.Fatal("complete malformed Random record must not be marked as physically incomplete")
+			}
+		})
+	}
+}

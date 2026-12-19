@@ -1,3 +1,14 @@
+## 2026-12-19 — Binary/Random UDT Variant array late-element failure and cursor comparison
+
+- [x] Add a source-level UDT test with a dynamic Variant array whose first element is a valid Long and second element has an unknown descriptor.
+- [x] Verify both Binary and Random Get preserve the preceding scalar, the original destination array bounds/value, and the trailing scalar after the late element fails.
+- [x] Compare cursor semantics: Binary staged failure remains at byte position 1; Random consumes the complete 20-byte physical record.
+- [x] Keep the regression in `internal/interpreter/get_put_file_test.go`.
+- [ ] Execute focused test and full Go suite on a runner with actionable logs.
+- [ ] Expand the matrix to a valid first element followed by recognized-but-truncated payloads, and review string subtype framing.
+- Test commit: pending.
+- Protocol scope: validates late-element failure atomicity and mode-specific cursor handling for this UDT Variant-array path; not complete MS-VBAL Variant coverage.
+
 ## 2026-12-19 — Source-level Random UDT dynamic Variant-array malformed elements
 
 - [x] Add source-level Random Get cases for a dynamic Variant array nested in a stream-layout UDT, preceded by an Integer and followed by a Long.
