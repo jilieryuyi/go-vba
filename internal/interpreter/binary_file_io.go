@@ -311,8 +311,11 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 }
 
 // PutFileRecord writes the serialized data for one Random-mode record. Short
-// payloads preserve the existing remainder of the record, as VBA's file buffer
-// does, and successful writes leave the stream at the next record boundary.
+// payloads leave any pre-existing remainder untouched; bytes created when the
+// record extends beyond EOF are provider-defined. MS-VBAL leaves the remainder
+// undefined, so preserving existing bytes is an implementation choice rather
+// than a protocol guarantee. Successful writes leave the stream at the next
+// record boundary.
 func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte) error {
 	file := c.openFile(number, "Put")
 	if file == nil {
@@ -351,10 +354,10 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
 	// Random Put consumes a complete fixed-length record even when the
-	// serialized value is shorter. MS-VBAL specifies that the unused space is
-	// padded with the existing contents of the file buffer; writing only the
-	// serialized prefix preserves those bytes. When the record extends beyond
-	// EOF, the provider owns the contents of newly allocated bytes.
+	// serialized value is shorter. MS-VBAL leaves the remaining bytes undefined.
+	// This implementation writes only the serialized prefix, preserving bytes
+	// already present in the file; any newly allocated bytes beyond EOF are
+	// supplied by the stream provider.
 	if int64(n) < file.recordLen {
 		if err := extendVBAFileForSeek(file, offset+file.recordLen); err != nil {
 			return fmt.Errorf("Put: complete record %d extent: %w", record, err)
