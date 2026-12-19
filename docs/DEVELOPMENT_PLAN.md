@@ -11410,3 +11410,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Extend the same normative argument-coercion audit to other file statements and built-ins, checking that each parameter's declared type and error precedence match its own MS-VBAL clause.
 - Protocol mapping note: the file-number conversion rule is now linked to §5.4.5.1.1 and the five public function signatures above. This is a targeted conformance fix, not evidence of 100% file-I/O or language-protocol coverage.
 - Overall status: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 remain in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% protocol coverage remains unachieved.
+
+- CI follow-up after the implementation/test commits: push run #25957 (ID `50520000199`) for the consolidated regression commit is also queued; Go 1.23 Test job `155883003265` and Windows native Automation job `155883003510` have no steps/logs yet. No validation result is inferred.
