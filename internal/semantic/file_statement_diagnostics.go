@@ -113,27 +113,55 @@ func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expressi
 	switch node := expression.(type) {
 	case *ast.MemberExpression:
 		if node.Receiver == nil {
-			return &ast.MemberExpression{
-				NodeBase: node.NodeBase, Receiver: receiver, Name: node.Name,
-			}
+			return &ast.MemberExpression{NodeBase: node.NodeBase, Receiver: receiver, Name: node.Name}
 		}
 		bound := bindWithRelativeGetTarget(node.Receiver, receiver)
-		if bound == node.Receiver {
-			return expression
-		}
+		if bound == node.Receiver { return expression }
 		return &ast.MemberExpression{NodeBase: node.NodeBase, Receiver: bound, Name: node.Name}
 	case *ast.IndexExpression:
-		bound := bindWithRelativeGetTarget(node.Target, receiver)
-		if bound == node.Target {
-			return expression
+		target := bindWithRelativeGetTarget(node.Target, receiver)
+		indices := make([]ast.Expression, len(node.Indices))
+		changed := target != node.Target
+		for i, index := range node.Indices {
+			indices[i] = bindWithRelativeGetTarget(index, receiver)
+			changed = changed || indices[i] != index
 		}
-		return &ast.IndexExpression{NodeBase: node.NodeBase, Target: bound, Indices: node.Indices}
+		if !changed { return expression }
+		return &ast.IndexExpression{NodeBase: node.NodeBase, Target: target, Indices: indices}
 	case *ast.ParenthesizedExpression:
-		bound := bindWithRelativeGetTarget(node.Inner, receiver)
-		if bound == node.Inner {
-			return expression
+		inner := bindWithRelativeGetTarget(node.Inner, receiver)
+		if inner == node.Inner { return expression }
+		return &ast.ParenthesizedExpression{NodeBase: node.NodeBase, Inner: inner}
+	case *ast.UnaryExpression:
+		operand := bindWithRelativeGetTarget(node.Operand, receiver)
+		if operand == node.Operand { return expression }
+		return &ast.UnaryExpression{NodeBase: node.NodeBase, Operator: node.Operator, Operand: operand}
+	case *ast.BinaryExpression:
+		left := bindWithRelativeGetTarget(node.Left, receiver)
+		right := bindWithRelativeGetTarget(node.Right, receiver)
+		if left == node.Left && right == node.Right { return expression }
+		return &ast.BinaryExpression{NodeBase: node.NodeBase, Left: left, Operator: node.Operator, Right: right}
+	case *ast.CallExpression:
+		callee := bindWithRelativeGetTarget(node.Callee, receiver)
+		args := make([]*ast.Argument, len(node.Arguments))
+		changed := callee != node.Callee
+		for i, arg := range node.Arguments {
+			if arg == nil { continue }
+			value := bindWithRelativeGetTarget(arg.Value, receiver)
+			if value == arg.Value { args[i] = arg; continue }
+			copy := *arg
+			copy.Value = value
+			args[i] = &copy
+			changed = true
 		}
-		return &ast.ParenthesizedExpression{NodeBase: node.NodeBase, Inner: bound}
+		if !changed { return expression }
+		for i, arg := range node.Arguments { if args[i] == nil && arg == nil { continue }; if args[i] == nil { args[i] = arg } }
+		return &ast.CallExpression{NodeBase: node.NodeBase, Callee: callee, Arguments: args}
+	case *ast.CaseTestExpression:
+		value := bindWithRelativeGetTarget(node.Value, receiver)
+		upper := bindWithRelativeGetTarget(node.Upper, receiver)
+		if value == node.Value && upper == node.Upper { return expression }
+		return &ast.CaseTestExpression{NodeBase: node.NodeBase, Kind: node.Kind, Value: value, Upper: upper, Operator: node.Operator}
 	default:
 		return expression
 	}
