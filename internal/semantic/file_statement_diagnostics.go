@@ -25,30 +25,24 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 		for _, statement := range items {
 			switch node := statement.(type) {
 			case *ast.GetFileStatement:
-				target, ok := node.Target.(*ast.IdentifierExpression)
-				if !ok || target == nil {
-					continue
+				targetType, variableTarget, known := resolveGetTargetExpression(node.Target, scope, scopes)
+				if !known {
+					continue // Complex late-bound targets are checked by the expression binder.
 				}
-				symbol, found := scope.Lookup(target.Name)
-				if !found || symbol == nil {
-					continue // Undeclared-name diagnostics own this case.
-				}
-				if symbol.Kind != VariableSymbol && symbol.Kind != ParameterSymbol {
+				targetSpan := node.Target.GetSpan()
+				if !variableTarget {
 					diagnostics = append(diagnostics, source.Diagnostic{
 						Code: diagnosticGetTargetNotVariable, Severity: source.SeverityError,
-						Message: fmt.Sprintf("Get target %q must be classified as a variable", target.Name),
-						Span: target.GetSpan(),
+						Message: "Get target must be classified as a variable",
+						Span: targetSpan,
 					})
 					continue
 				}
-				if symbol.DeclaredType == nil {
-					continue // An untyped declaration is an implicit Variant.
-				}
-				if getTargetTypeForbidden(*symbol.DeclaredType, scopes, references, make(map[string]bool)) {
+				if getTargetTypeForbidden(targetType, scopes, references, make(map[string]bool)) {
 					diagnostics = append(diagnostics, source.Diagnostic{
 						Code: diagnosticGetTargetForbiddenType, Severity: source.SeverityError,
-						Message: fmt.Sprintf("Get target %q cannot have declared type %s, Object, a named class, or a UDT recursively containing either", target.Name, symbol.DeclaredType.Name),
-						Span: target.GetSpan(),
+						Message: fmt.Sprintf("Get target cannot have declared type %s, Object, a named class, or a UDT recursively containing either", targetType.Name),
+						Span: targetSpan,
 					})
 				}
 			case *ast.BlockStatement:
@@ -75,6 +69,48 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 	}
 	visit(statements)
 	return diagnostics
+}
+
+
+type getTargetExpressionInfo struct {
+	typeInfo ResolvedType
+	isVariable bool
+	known bool
+}
+
+// resolveGetTargetExpression classifies simple variables, array elements and
+// statically resolvable UDT fields. Late-bound object members are left to the
+// expression binder rather than guessed from runtime values.
+func resolveGetTargetExpression(expression ast.Expression, scope *Scope, scopes *ProjectScopes) (ResolvedType, bool, bool) {
+	switch node := expression.(type) {
+	case *ast.IdentifierExpression:
+		if node == nil || scope == nil { return ResolvedType{}, false, false }
+		symbol, found := scope.Lookup(node.Name)
+		if !found || symbol == nil { return ResolvedType{}, false, false }
+		if symbol.Kind != VariableSymbol && symbol.Kind != ParameterSymbol {
+			return ResolvedType{}, false, true
+		}
+		if symbol.DeclaredType == nil {
+			return ResolvedType{Name: "Variant", Kind: VariantType}, true, true
+		}
+		return *symbol.DeclaredType, true, true
+	case *ast.IndexExpression:
+		if node == nil { return ResolvedType{}, false, false }
+		// Array type references resolve to their element type in the current
+		// declaration model, so indexing preserves the resolved element type.
+		return resolveGetTargetExpression(node.Target, scope, scopes)
+	case *ast.MemberExpression:
+		if node == nil { return ResolvedType{}, false, false }
+		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, scope, scopes)
+		if !known || !receiverVariable || receiverType.Kind != UserDefinedType {
+			return ResolvedType{}, false, false
+		}
+		field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, node.Name)
+		if err != nil { return ResolvedType{}, false, false }
+		return field.Type, true, true
+	default:
+		return ResolvedType{}, false, false
+	}
 }
 
 func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, references *ProjectReferenceResolver, active map[string]bool) bool {
