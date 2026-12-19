@@ -10717,3 +10717,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `444a8d4680233bbe5d26b94bb817219e19e69b48`.
 - CI run #25599 (`50502733203`) is queued; no test execution or pass is claimed.
 - Protocol boundary: this is defensive validation of the Go stream-provider contract, not an additional MS-VBAL language feature or evidence of complete file-I/O conformance.
+
+
+## 2026-12-19 — Isolate untrusted provider reads before buffer commit
+
+- [x] Harden `readFullVBAStream` to read into a reusable scratch buffer and copy only the validated byte count into caller storage.
+- [x] Extend `invalidReadCountVBAStream` so it deliberately mutates the supplied read slice before returning an invalid negative or oversized count.
+- [x] Assert invalid provider counts leave caller storage unchanged and report zero consumed bytes.
+- [x] Reuse the existing `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Run focused Get/Put tests, full `go test ./...`, race, vet, formatting, and Windows native Automation; wait for actionable runner output.
+- [ ] Audit provider Seek contract violations and partial Write behavior with equivalent state-preservation assertions.
+- Implementation commits: `6fc3e394bcbd40b76a9c41cd43e250ec1924db49`, `24b33d6eb2bdc55b47a1381665fe872b60be2b61`.
+- Test commit: `a4f2ae34651fef0c04f5d950e1637d0254e76f84`.
+- CI run #25606 (`50502919618`) was queued for the test commit; subsequent implementation commits are newer than that run. No passing result is claimed.
+- Protocol boundary: defensive host-provider isolation only; does not increase the claimed MS-VBAL language-feature coverage by itself.
