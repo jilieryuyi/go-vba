@@ -3504,3 +3504,36 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 		t.Fatalf("non-variable Get target diagnostics = %d, want 1 for Property Get; diagnostics=%+v", nonVariable, analysis.Diagnostics)
 	}
 }
+func TestBindWithRelativeGetTargetRecursesThroughCompositeExpressions(t *testing.T) {
+	receiver := &ast.IdentifierExpression{Name: "customer"}
+	leadingDot := func(name string) ast.Expression {
+		return &ast.MemberExpression{Name: name}
+	}
+	expression := &ast.CallExpression{
+		Callee: &ast.IdentifierExpression{Name: "Read"},
+		Arguments: []*ast.Argument{{
+			Value: &ast.BinaryExpression{
+				Left: leadingDot("Payload"),
+				Operator: token.Token{},
+				Right: &ast.IndexExpression{
+					Target: &ast.IdentifierExpression{Name: "items"},
+					Indices: []ast.Expression{leadingDot("Index")},
+				},
+			},
+		}},
+	}
+	bound := bindWithRelativeGetTarget(expression, receiver).(*ast.CallExpression)
+	binary := bound.Arguments[0].Value.(*ast.BinaryExpression)
+	left := binary.Left.(*ast.MemberExpression)
+	if left.Receiver != receiver {
+		t.Fatal("leading-dot member in binary operand was not bound to With receiver")
+	}
+	index := binary.Right.(*ast.IndexExpression)
+	indexMember := index.Indices[0].(*ast.MemberExpression)
+	if indexMember.Receiver != receiver {
+		t.Fatal("leading-dot member in index argument was not bound to With receiver")
+	}
+	if expression.Arguments[0].Value.(*ast.BinaryExpression).Left.(*ast.MemberExpression).Receiver != nil {
+		t.Fatal("binding mutated the original expression tree")
+	}
+}
