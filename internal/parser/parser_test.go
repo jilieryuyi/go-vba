@@ -2890,13 +2890,13 @@ func TestParseNumericLineLabelRange(t *testing.T) {
 			_, diagnostics := New(tokens).ParseStatements()
 			found := false
 			for _, diagnostic := range diagnostics {
-				if diagnostic.Code == diagPAR286 {
+				if diagnostic.Code == diagPAR252 {
 					found = true
 					break
 				}
 			}
 			if !found {
-				t.Fatalf("parser diagnostics = %+v, want %s", diagnostics, diagPAR286)
+				t.Fatalf("parser diagnostics = %+v, want %s", diagnostics, diagPAR252)
 			}
 		})
 	}
@@ -3041,13 +3041,13 @@ func TestParseOutOfRangeNumericLineLabelRecoversAtNextPhysicalLine(t *testing.T)
 	}
 	foundRangeDiagnostic := false
 	for _, diagnostic := range diagnostics {
-		if diagnostic.Code == diagPAR286 {
+		if diagnostic.Code == diagPAR252 {
 			foundRangeDiagnostic = true
 			break
 		}
 	}
 	if !foundRangeDiagnostic {
-		t.Fatalf("parser diagnostics = %+v, want %s", diagnostics, diagPAR286)
+		t.Fatalf("parser diagnostics = %+v, want %s", diagnostics, diagPAR252)
 	}
 	line, ok := statements[0].(ast.ErlLineNode)
 	if !ok {
