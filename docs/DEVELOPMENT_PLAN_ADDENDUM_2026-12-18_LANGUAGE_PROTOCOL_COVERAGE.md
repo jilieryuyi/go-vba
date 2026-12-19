@@ -2572,3 +2572,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the regression in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
 - [ ] Execute focused UDT tests and the full Go suite on a functioning runner; no pass is claimed without runner output.
 - [ ] Continue LP-05/LP-06 with nested malformed descriptors at each field boundary, zero-length arrays, and record-length/cursor interaction in the actual file I/O integration path.
+
+
+## 2026-12-19 — Exhaustive nested UDT stream truncation boundaries
+
+- [x] Extend the consolidated nested sequential UDT regression to try every strict prefix of a valid encoded record.
+- [x] Cover truncation at all byte boundaries spanning the parent prefix, nested Variant descriptor/payload, dynamic Variant-array descriptor/bounds/elements, and parent tail.
+- [x] Require every incomplete prefix to fail atomically with zero consumed bytes and a nil decoded field map.
+- [x] Keep coverage in `internal/interpreter/vba_udt_layout_test.go`; no new test file added.
+- [ ] Execute the focused UDT test and full Go suite on a functioning runner; no local or CI pass is claimed.
+- [ ] Investigate zero-element dynamic-array representation and verify its wire descriptor against MS-VBAL before adding protocol assertions; do not infer a representation from runtime allocation semantics alone.
