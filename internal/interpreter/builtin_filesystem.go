@@ -174,6 +174,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, err
 			}
+			if path == "" {
+				return runtime.Variant{}, fmt.Errorf("FileDateTime: pathname must not be empty")
+			}
 			fs, err := c.requireFileSystem("FileDateTime")
 			if err != nil {
 				return runtime.Variant{}, err
