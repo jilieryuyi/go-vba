@@ -13,6 +13,7 @@
 - [x] Cover short writes to two consecutive pre-existing records, asserting untouched suffix bytes and exact next-record cursor positions.
 - [x] Add a source-level Random Put String case, verifying the two-byte length descriptor, payload, and untouched pre-existing record suffix.
 - [x] Add a source-level Random Put Variant String case, verifying VarType + two-byte string length + payload, exact preservation of the pre-existing record suffix, and Get round-trip.
+- [x] Add a source-level Binary Put ordinary String case at an explicit byte position, verifying raw bytes without a length descriptor, untouched trailing bytes, and the resulting byte cursor.
 - [x] Correct the implementation comment to reflect MS-VBAL's explicit existing-file-buffer padding rule; newly allocated bytes remain provider-owned.
 - [ ] Execute the focused regression and `go test ./...` with actionable runner output.
 - [ ] Extend the matrix to provider-specific resize/write failures and partial-write rollback/visibility semantics, strictly separating normative VBA behavior from the host stream contract.
