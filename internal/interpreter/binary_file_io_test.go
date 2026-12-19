@@ -1826,3 +1826,67 @@ func TestRandomGetValidationPreservesPriorEOFStateAndSuccessfulGetClearsIt(t *te
 		t.Fatalf("Loc after successful Get = %d, %v; want record 1", got, err)
 	}
 }
+
+// TestSuccessfulPutPreservesEOFFromLastGet verifies that EOF describes the
+// most recent Get, not the most recent file operation. Successful Binary and
+// Random Put operations may update Loc/cursor but must not clear that state.
+func TestSuccessfulPutPreservesEOFFromLastGet(t *testing.T) {
+	t.Run("Binary", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-successful-put-preserves-get-eof.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{0x2a}}
+		if err := ctx.OpenFileNumber(157, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.GetFileBytes(157, nil, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("incomplete Get = %v, want io.ErrUnexpectedEOF", err)
+		}
+		if eof, err := ctx.EOF(157); err != nil || !eof {
+			t.Fatalf("EOF after incomplete Get = %v, %v; want true", eof, err)
+		}
+
+		if err := ctx.PutFileBytes(157, nil, []byte{0xaa, 0xbb}); err != nil {
+			t.Fatalf("successful Put = %v", err)
+		}
+		if eof, err := ctx.EOF(157); err != nil || !eof {
+			t.Fatalf("EOF after successful Binary Put = %v, %v; want prior Get state true", eof, err)
+		}
+		if loc, err := ctx.Loc(157); err != nil || loc != 3 {
+			t.Fatalf("Loc after successful Binary Put = %d, %v; want byte position 3", loc, err)
+		}
+		if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 3 {
+			t.Fatalf("cursor after successful Binary Put = %d, %v; want 3", cursor, err)
+		}
+	})
+
+	t.Run("Random", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-successful-put-preserves-get-eof.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6}}
+		if err := ctx.OpenFileNumber(158, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.SetRandomRecordLength(158, 4); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.GetFileRecord(158, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("incomplete Get record 2 = %v, want io.ErrUnexpectedEOF", err)
+		}
+		if eof, err := ctx.EOF(158); err != nil || !eof {
+			t.Fatalf("EOF after incomplete Get = %v, %v; want true", eof, err)
+		}
+
+		if err := ctx.PutFileRecord(158, 1, []byte{0xaa, 0xbb}); err != nil {
+			t.Fatalf("successful Put record 1 = %v", err)
+		}
+		if eof, err := ctx.EOF(158); err != nil || !eof {
+			t.Fatalf("EOF after successful Random Put = %v, %v; want prior Get state true", eof, err)
+		}
+		if loc, err := ctx.Loc(158); err != nil || loc != 1 {
+			t.Fatalf("Loc after successful Random Put = %d, %v; want record 1", loc, err)
+		}
+		if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+			t.Fatalf("cursor after successful Random Put = %d, %v; want next record boundary 4", cursor, err)
+		}
+	})
+}
