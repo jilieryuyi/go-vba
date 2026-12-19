@@ -48,3 +48,11 @@ This closes one numeric ByVal initialization mismatch only. LP-01/LP-03/LP-08 re
 - Regression and expectation updates: `27ec4c2cb3f61a3329e97517499d2d4bd6b0e942`, `66726a849f758047420386dbf5b23ab25844b3f3`, `1883e766db866da55a91bc1351cf1a5a32c8381c`.
 
 This closes scalar source-level setter value semantics only. Array-valued setter conformance and complete parameter coercion remain open; overall protocol coverage is not 100%.
+
+
+## Follow-up audit — Host named-argument property dispatch
+
+- [ ] `classInstance.invokeNamedProcedure` still binds HostCallArgument references according to the declared final setter parameter. For Property Let/Set, this path must also ignore a final scalar value Reference and create a local ByVal argument.
+- [ ] Preserve declared ByRef behavior for setter index parameters.
+- [ ] Keep array-valued final setter parameters isolated for their dedicated array semantics review.
+- [ ] Add regression coverage to the existing consolidated Host/property test module files, not a new one.
