@@ -5678,3 +5678,116 @@ func TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix verifies that
+// malformed dynamic nested-UDT array descriptors and truncated elements are
+// rejected atomically in both Random and Binary UDT streams.
+func TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix(t *testing.T) {
+	child := mustVBAUDTStreamLayoutForTest(t, "DynamicNestedElement", []VBAUDTStreamField{
+		{Name: "Value", Kind: runtime.ByteKind},
+	})
+	parent := mustVBAUDTStreamLayoutForTest(t, "DynamicNestedContainer", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.IntegerKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	makeDescriptor := func(rank uint16, dimensions ...struct {
+		count uint32
+		lower int32
+	}) []byte {
+		wire := make([]byte, 2+8*len(dimensions))
+		binary.LittleEndian.PutUint16(wire[:2], rank)
+		for i, dimension := range dimensions {
+			offset := 2 + i*8
+			binary.LittleEndian.PutUint32(wire[offset:offset+4], dimension.count)
+			binary.LittleEndian.PutUint32(wire[offset+4:offset+8], uint32(dimension.lower))
+		}
+		return wire
+	}
+	type dimension struct {
+		count uint32
+		lower int32
+	}
+	prefix := []byte{0x34, 0x12}
+	invalid := []struct {
+		name string
+		wire []byte
+	}{
+		{name: "zero rank", wire: makeDescriptor(0)},
+		{name: "rank above 60", wire: makeDescriptor(61)},
+		{name: "truncated dimension descriptor", wire: []byte{1, 0, 1, 0, 0, 0}},
+		{name: "zero dimension count", wire: makeDescriptor(1, dimension{count: 0, lower: -1})},
+		{name: "upper bound overflows Long", wire: makeDescriptor(1, dimension{count: 2, lower: math.MaxInt32})},
+		{name: "element payload truncated", wire: append(makeDescriptor(1, dimension{count: 2, lower: -1}), 0x11)},
+		{name: "trailing member truncated", wire: append(makeDescriptor(1, dimension{count: 1, lower: 0}), 0x11)},
+	}
+	modes := []struct {
+		name string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: parent.DecodeRandom},
+		{name: "Binary", decode: parent.DecodeBinary},
+	}
+	for _, test := range invalid {
+		t.Run(test.name, func(t *testing.T) {
+			wire := append(append([]byte(nil), prefix...), test.wire...)
+			for _, mode := range modes {
+				t.Run(mode.name, func(t *testing.T) {
+					values, consumed, err := mode.decode(wire)
+					if err == nil {
+						t.Fatal("accepted malformed dynamic nested-UDT array")
+					}
+					if consumed != 0 {
+						t.Fatalf("consumed %d bytes on failure, want 0", consumed)
+					}
+					if values != nil {
+						t.Fatalf("returned partial field map on failure: %#v", values)
+					}
+				})
+			}
+		})
+	}
+
+	descriptor := makeDescriptor(1, dimension{count: 2, lower: -2})
+	wire := append(append(append([]byte(nil), prefix...), descriptor...), 0x11, 0x22)
+	var tail [4]byte
+	binary.LittleEndian.PutUint32(tail[:], 0x12345678)
+	wire = append(wire, tail[:]...)
+	for _, mode := range modes {
+		t.Run("valid descriptor/"+mode.name, func(t *testing.T) {
+			values, consumed, err := mode.decode(wire)
+			if err != nil {
+				t.Fatalf("decode valid nested array: %v", err)
+			}
+			if consumed != len(wire) {
+				t.Fatalf("consumed %d bytes, want %d", consumed, len(wire))
+			}
+			items := values["Items"]
+			bounds, err := items.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -2, Upper: -1}) {
+				t.Fatalf("Items bounds = %#v", bounds)
+			}
+			for i, want := range []byte{0x11, 0x22} {
+				item, err := items.ArrayAt([]int64{int64(i - 2)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				value, err := item.Field("Value")
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := value.Int64()
+				if err != nil || got != int64(want) {
+					t.Fatalf("Items(%d).Value = %d, err=%v; want %d", i-2, got, err, want)
+				}
+			}
+			if equal, err := values["Tail"].Equal(runtime.Long(0x12345678)); err != nil || !equal {
+				t.Fatalf("Tail = %v, equal=%v, err=%v", values["Tail"], equal, err)
+			}
+		})
+	}
+}

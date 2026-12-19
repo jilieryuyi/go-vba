@@ -1,3 +1,13 @@
+## 2026-12-19 — Dynamic nested UDT array descriptor boundary matrix
+
+- [x] Add a consolidated Random/Binary regression matrix for invalid dynamic nested-UDT array ranks, truncated dimension descriptors, zero element counts, Long upper-bound overflow, truncated nested elements, and truncated following members.
+- [x] Verify every malformed nested-array record returns an error, zero committed bytes, and no partially published field map.
+- [x] Add a valid negative-lower-bound nested-array case proving declaration-order elements, exact consumed length, and the following Long member remain aligned.
+- [x] Reuse `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Execute focused tests, full Go suite, race, vet, gofmt, and Windows Automation on runners that expose actionable step logs.
+- Implementation/test commit: pending this entry's commit. Test execution is not claimed.
+- Next: audit dynamic Variant and nested UDT descriptor semantics against MS-VBAL 3.0, then Get/Put file-pointer and record-length behavior.
+
 ## 2026-12-17 — Runtime transfer into nested If/Select statement blocks
 
 - [x] Resolve procedure-level labels nested in If branches, Else bodies, Select Case clauses, and synthetic BlockStatement streams for ordinary GoTo and computed On...GoTo.
