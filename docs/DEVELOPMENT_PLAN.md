@@ -11435,3 +11435,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Validation status: source-level patch and regression committed; CI pending, no test pass claimed.
 - Protocol mapping: MS-VBAL §5.4.5.1.1 now applies consistently to the shared statement file-number helper and the built-in query helper. This is a targeted correction, not a claim of complete file-I/O or language protocol coverage.
 - Overall status: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% language protocol coverage remains unachieved.
+
+## 2026-12-20 — Shared file-number coercion coverage expanded
+
+- [x] Extended the single `TestFileStatementNumberCoercionUsesIntegerAndMapsError52` table in `builtin_file_io_test.go` to cover Get, Put, Print, Write, Input, Line Input, and Width in addition to Open, Close, Seek, Lock, and Unlock.
+- [x] All listed statements route their file-number expression through the corrected shared `evaluateFileNumber` helper; this regression uses 32768 to distinguish Integer coercion from the former Long coercion and asserts VBA error 52.
+- [ ] CI validation remains outstanding. The previous push run #25962 (ID `50520361692`) remains queued with both Go 1.23 Test and Windows native Automation jobs reporting no steps/logs. The latest test-only commit has not yet exposed a workflow run through the commit workflow lookup; recheck the repository Actions queue before claiming validation.
+- [ ] After CI starts, confirm all statement forms parse and fail at file-number coercion (before evaluating statement-specific operands or touching providers); fix any grammar or precedence regression exposed.
+- Validation status: test source committed, execution not yet confirmed.
