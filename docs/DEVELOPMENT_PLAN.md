@@ -10705,3 +10705,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Random UDT tests and full Go/Windows CI; no pass is claimed before executable runner results.
 - Test commit: `28af4ae3f397e2b6c45d0bc52a750c1b23d824fd`.
 - Protocol boundary: verifies Random record-length rejection for the stream-layout UDT serialization route; does not claim all UDT/Random clauses are covered.
+
+
+## 2026-12-19 — Reject malformed provider read counts
+
+- [x] Extend the existing `internal/interpreter/get_put_file_test.go` module test file with negative and oversized `Read` byte-count cases.
+- [x] Verify `readFullVBAStream` rejects both counts before publishing consumed bytes or modifying the destination buffer.
+- [x] Reuse the existing file-I/O test module; do not create another test file.
+- [ ] Execute the focused Get/Put tests, full `go test ./...`, race, vet, formatting, and Windows native Automation with actionable runner output.
+- [ ] Continue LP-05 provider-boundary audit for invalid seek results, partial writes, and file-state preservation, keeping host-provider contract separate from normative VBA semantics.
+- Test commit: `444a8d4680233bbe5d26b94bb817219e19e69b48`.
+- CI run #25599 (`50502733203`) is queued; no test execution or pass is claimed.
+- Protocol boundary: this is defensive validation of the Go stream-provider contract, not an additional MS-VBAL language feature or evidence of complete file-I/O conformance.
