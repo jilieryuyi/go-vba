@@ -1052,11 +1052,18 @@ Unlock #52, anotherMissingStart To anotherMissingEnd`)
 }
 
 func TestUnlockRequiresExactPreviouslyLockedRange(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
 	if err := executeFileSourceResultForTest(ctx, `Open "mismatch.dat" For Binary As #53
 Lock #53, 10 To 20
 Unlock #53, 10 To 19`); err == nil {
 		t.Fatal("Unlock with a non-identical range should fail")
+	}
+	want := vbaFileRange{start: 10, end: 20}
+	if _, ok := ctx.openFiles[53].locked[want]; !ok {
+		t.Fatalf("mismatched Unlock removed interpreter lock: %#v", ctx.openFiles[53].locked)
+	}
+	if _, ok := fs.files["mismatch.dat"].locks[want]; !ok {
+		t.Fatalf("mismatched Unlock removed provider lock: %#v", fs.files["mismatch.dat"].locks)
 	}
 	if err := ctx.CloseFileNumber(53); err != nil {
 		t.Fatal(err)
@@ -1064,14 +1071,27 @@ Unlock #53, 10 To 19`); err == nil {
 }
 
 func TestLockRejectsInvalidRangeAndDuplicate(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
 	if err := executeFileSourceResultForTest(ctx, `Open "invalid-range.dat" For Binary As #54
 Lock #54, 8 To 3`); err == nil {
 		t.Fatal("reversed Lock range should fail")
 	}
+	if len(ctx.openFiles[54].locked) != 0 || len(fs.files["invalid-range.dat"].locks) != 0 {
+		t.Fatalf("invalid range changed lock state: interpreter=%#v provider=%#v", ctx.openFiles[54].locked, fs.files["invalid-range.dat"].locks)
+	}
 	if err := executeFileSourceResultForTest(ctx, `Lock #54, 2 To 4
 Lock #54, 2 To 4`); err == nil {
 		t.Fatal("duplicate Lock range should fail")
+	}
+	want := vbaFileRange{start: 2, end: 4}
+	if len(ctx.openFiles[54].locked) != 1 || len(fs.files["invalid-range.dat"].locks) != 1 {
+		t.Fatalf("duplicate Lock changed lock count: interpreter=%#v provider=%#v", ctx.openFiles[54].locked, fs.files["invalid-range.dat"].locks)
+	}
+	if _, ok := ctx.openFiles[54].locked[want]; !ok {
+		t.Fatalf("duplicate Lock lost original interpreter lock: %#v", ctx.openFiles[54].locked)
+	}
+	if _, ok := fs.files["invalid-range.dat"].locks[want]; !ok {
+		t.Fatalf("duplicate Lock lost original provider lock: %#v", fs.files["invalid-range.dat"].locks)
 	}
 	if err := ctx.CloseFileNumber(54); err != nil {
 		t.Fatal(err)
