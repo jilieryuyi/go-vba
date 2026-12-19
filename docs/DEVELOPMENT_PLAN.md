@@ -11668,3 +11668,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Confirm cross-project qualified UDT recursion and edge cases involving cyclic/invalid UDT declarations with clause-backed tests.
 - Commits: `42eab13bb3132d4ee0224f68846be2e429337902` (analysis integration), `60ce93d4ae9bfa89cf22d9f0fdbd4c35ab269582` (Get reference collection), `54af21849141f7a9ccf9d082f0be322757905f8e` (diagnostic implementation), `61a4a482a5fad8b654ca07220ad1228e8a29039b` (semantic tests), `ee1f43f4ae34ba11a4b956802253769a887413a4` (public UDT test fixtures).
 - Status: initial identifier-target static checks implemented; full grammar coverage and executable validation remain open. No protocol coverage percentage is claimed.
+
+## 2026-12-20 — Get target member/index classification increment
+
+- [x] Extended Get target static classification from simple identifiers to indexed array elements.
+- [x] Added static UDT member-field resolution using the declaring UDT's module/type identity; nested UDT member targets now inherit their field's resolved declared type.
+- [x] Added regression coverage for an indexed array of nested Object-containing UDT, a nested UDT member resolving to Object-containing UDT, and a valid scalar UDT field target. Tests remain in `internal/semantic/project_test.go`.
+- [x] Removed unused helper metadata and formatted the new semantic diagnostic implementation.
+- [ ] Class-instance member/property targets and late-bound/default-member expressions remain unresolved by this narrow classifier; integrate with a complete expression/lvalue binder before claiming all target grammar covered.
+- [ ] Verify array rank/index semantics independently; this check classifies element type and does not replace existing array-index diagnostics.
+- [ ] CI remains queued with zero steps; no focused/full test result is available. Verify all sequential commits once a runner starts.
+- Commits: `8cb9c66c4ca793b528257edc1d6da03407a531de` (member/index classification), `f2b8976e7d3ba6298115ff973154fb05977df5fe` (UDT member tests), `7c437e1fdc33c262cc553937c809614c254911a7` (indexed UDT test), `1ba7fbc5e56cbef9dd37d4248eda68e07c08ed82` (diagnostic formatting), `bcd822ddaca0dc9147ca83196f8073f4addefa44` (expected diagnostic count).
+- Status: static coverage expanded for UDT fields and array elements; full expression classification and executable validation remain open. Protocol coverage remains unmeasured.
