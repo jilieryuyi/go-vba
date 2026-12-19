@@ -1,14 +1,13 @@
-## 2026-12-19 — Seek beyond EOF versus file extension timing
+## 2026-12-19 — Seek beyond EOF extension timing
 
-- [x] Audited both byte-position `SeekFileNumber` and record-position `SeekFileRecord`; both currently call `extendVBAFileForSeek` during positioning.
-- [x] Found a documentation/conformance question: Microsoft VBA Seek documentation says a file-write operation after seeking beyond EOF extends the file, which describes extension as a consequence of the later write. Current tests instead expect `LOF` to grow immediately at Seek time.
-- [x] Identified affected observable state: file size (`LOF`), `EOF`, stream cursor, and behavior for writable Binary/Random files.
-- [ ] Verify the exact MS-VBAL §5.4.5.3 runtime wording in the current 2026-08-18 revision; distinguish positioning semantics from write-time extension.
-- [ ] Capture reference VBA behavior for Binary and Random Seek beyond EOF, querying `LOF` and `EOF` before and after a subsequent write.
-- [ ] If reference behavior confirms deferred extension, change both seek paths and consolidate/update existing file-I/O tests in `builtin_file_io_test.go`; retain provider-resize failure coverage at write time.
-- [ ] Verify read-only and writable access modes, Random record alignment, implicit Put after Seek, and provider streams that cannot seek beyond EOF.
-- This is a suspected conformance gap, not yet a confirmed implementation defect. No production behavior changed in this audit.
-- References: [Microsoft VBA Seek Statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/seek-statement), [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf), [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
+- [x] Audited both byte-position `SeekFileNumber` and record-position `SeekFileRecord`; both call `extendVBAFileForSeek` during positioning.
+- [x] Resolved the suspected spec conflict: MS-VBAL §5.4.5.3 explicitly requires the file size to be extended to the new position when Seek moves beyond the current size, except when access is Read. For Random mode the comparison/target is measured in records; otherwise it is measured in bytes.
+- [x] Confirmed the current implementation's immediate-resize behavior matches that normative rule; the Microsoft VBA help wording about a subsequent write does not override the more explicit protocol runtime semantics.
+- [x] Confirmed the implementation skips extension for Read access and uses the provider resizer for writable streams.
+- [ ] Capture reference VBA behavior for Binary and Random Seek beyond EOF, including `LOF`, `EOF`, and subsequent implicit Put/Get; retain as runtime-compatibility validation rather than a reason to defer the normative extension.
+- [ ] Verify provider-resize failure behavior and Random record-to-byte alignment with focused tests and executable CI evidence.
+- No production behavior change is warranted by this audit. Do not change Seek to deferred extension absent contradictory reference-runtime evidence.
+- References: [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf), [Microsoft VBA Seek Statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/seek-statement).
 
 ## 2026-12-19 — Random Put short-record remainder semantics
 
