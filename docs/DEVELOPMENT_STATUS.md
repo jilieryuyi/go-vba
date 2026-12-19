@@ -3,7 +3,7 @@
 - [x] Added a Private Object module variable and a corresponding external Get target to the existing qualified-module regression.
 - [x] The diagnostic-count assertion checks that only the Public Object target produces SEM031; Public Long remains valid and the Private member is not treated as an exported variable.
 - [x] Kept all semantic cases in internal/semantic/project_test.go.
-- [ ] Focused/full test execution remains pending. Earlier implementation/test push runs #26110 and #26111 were queued without runners; inspect again before declaring validation.
+- [ ] Focused/full test execution remains pending. Latest regression commit `812ebf5b69a8282994c94b6004102ad66e83de1d` triggered push run #26115 (ID `50555988811`); Linux job `155995394621` and Windows job `155995394481` are both queued with empty steps and no runner. Earlier runs #26110/#26111 also remain queued. No pass or failure is inferred.
 - Protocol scope: MS-VBAL §5.4.5.12 public/private visibility for qualified standard-module variable target classification. Overall protocol coverage remains unmeasured; 100% is the target.
 
 ---
