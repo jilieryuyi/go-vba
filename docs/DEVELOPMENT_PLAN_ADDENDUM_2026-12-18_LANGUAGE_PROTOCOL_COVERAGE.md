@@ -2762,3 +2762,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Extend this matrix to nonzero-offset malformed/truncated Get and verify cursor remains at the requested starting byte on failure; include nonzero-offset nested/fixed-array cases.
 - Test commit: `7fa85db90f1524096af8f66843c55b0cd97bd6db`.
 - Status: LP-05/LP-06 remain **In progress**. This is targeted nonzero-offset coverage for a variable-width member layout, not a complete protocol-conformance claim.
+
+
+### Binary UDT nonzero-offset truncation rollback
+
+- [x] Extend the existing `TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor` in `internal/interpreter/get_put_file_test.go` with a two-byte prefix and a truncated UDT payload addressed explicitly at Binary byte position 3.
+- [x] Assert the failed Get leaves all destination fields unchanged, preserves the original file cursor, does not mark a low-level partial Get, and does not modify source bytes.
+- [x] Keep the case in the existing file-I/O integration test file.
+- [ ] Execute the focused regression and full suite on a functioning runner; no pass is claimed without output.
+- [ ] Add equivalent failure-rollback cases for malformed Variant descriptors and dynamic-array descriptors at nonzero offsets; confirm cursor semantics against MS-VBAL before expanding assertions.
+- Test commit: `6c75a9123b6b384dd732dae9abcdcdc29ae08f49`.
+- Status: nonzero-offset truncation is now represented for a fixed-width UDT payload; malformed variable-width payloads remain open. LP-05/LP-06 remain **In progress**.
