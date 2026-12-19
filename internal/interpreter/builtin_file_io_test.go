@@ -7607,3 +7607,40 @@ func TestOpenSequentialLenUsesBooleanLetCoercion(t *testing.T) {
 		})
 	}
 }
+
+
+// TestOpenSequentialLenBooleanCoercionAcrossWriteModes keeps the Open Len
+// source-expression matrix aligned across Output and Append, not only Input.
+func TestOpenSequentialLenBooleanCoercionAcrossWriteModes(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		open string
+	}{
+		{name: "Output", open: "Output"},
+		{name: "Append", open: "Append"},
+	} {
+		for _, value := range []struct {
+			name string
+			expr string
+		}{
+			{name: "True", expr: "True"},
+			{name: "False", expr: "False"},
+		} {
+			t.Run(mode.name+"/"+value.name, func(t *testing.T) {
+				ctx, provider := newFileIOContext()
+				path := "sequential-" + strings.ToLower(mode.name) + "-boolean-len-" + strings.ToLower(value.name) + ".txt"
+				source := fmt.Sprintf("Open %q For %s As #124 Len = %s", path, mode.open, value.expr)
+				err := executeFileSourceResultForTest(ctx, source)
+				if err == nil {
+					t.Fatalf("%s Len should be rejected after Boolean numeric coercion", value.expr)
+				}
+				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
+					t.Fatalf("%s Len error = %v, mapped %#v; want VBA error 5", value.expr, err, mapped)
+				}
+				if ctx.openFiles[124] != nil || provider.files[path] != nil {
+					t.Fatalf("%s Len must fail before opening or registering the file", value.expr)
+				}
+			})
+		}
+	}
+}
