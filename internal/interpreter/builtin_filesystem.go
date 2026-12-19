@@ -198,6 +198,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, err
 			}
+			if path == "" {
+				return runtime.Variant{}, fmt.Errorf("GetAttr: pathname must not be empty")
+			}
 			fs, err := c.requireFileSystem("GetAttr")
 			if err != nil {
 				return runtime.Variant{}, err
