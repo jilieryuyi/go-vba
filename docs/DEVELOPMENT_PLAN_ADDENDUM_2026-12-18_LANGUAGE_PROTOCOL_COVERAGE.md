@@ -2795,3 +2795,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Continue auditing Binary Get semantics for valid and invalid variable-width payloads against MS-VBAL, then extend the same offset matrix to fixed arrays/nested UDTs.
 - Test commit: `6edabe87d1c8d74bc078cabe5dc2ce5f5b5f64b6`.
 - Status: malformed dynamic-array descriptors and malformed Variant elements now have nonzero-offset UDT coverage; LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Fixed-array and nested-UDT Binary nonzero-position integration
+
+- [x] Extend the existing `TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource` in `internal/interpreter/get_put_file_test.go` to Put/Get the UDT at Binary byte position 3.
+- [x] Seed prefix bytes and a trailing sentinel, then verify they survive the fixed-array + nested UDT + trailing scalar round trip.
+- [x] Retain assertions for fixed-array lower/upper bounds, each element, nested fields, and the trailing member. No new test file created.
+- [ ] Add malformed/truncated nested-member failure cases at nonzero offsets and verify the transactional destination/cursor contract.
+- [ ] Execute focused and full Go tests on a functioning runner; no pass is claimed without actual test output.
+- Test commit: `1131b1b00763fbee85e4a22cc8145d8dc379c0d3`.
+- Status: nonzero-offset success integration now also covers fixed arrays and nested UDT members; LP-05/LP-06 remain **In progress**.
