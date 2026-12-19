@@ -25,8 +25,10 @@
 - CI run #25684 (`50506917913`) for current HEAD was queued; no steps/logs or pass/fail conclusion available.
 
 
-## Additional remaining gap
-- Host `AssignPropertyWithNamedArguments` dispatch still uses the generic Host procedure binder for its final setter value argument. It has not yet been corrected or validated against §5.3.1.7; the source-level setter and simple Host setter paths are corrected, but Host named-argument dispatch remains open.
+## Resolved gap — Host named Property Let/Set dispatch
+- Host `AssignPropertyWithNamedArguments` final scalar setter value binding is corrected in `ba791445e6a36443fff3c1daea312e8471c62aa4`.
+- Property Let and Property Set regressions are present in `internal/interpreter/property_test.go`; see commits `122ad64e8558400f97bd28632f1050011efc09c7` and `4ad352d097e4d4923ce091a717ce85a953073cfc`.
+- Optional/Missing permutations, duplicate aliases, and array-valued final setter parameters remain open.
 
 ## 2026-12-19 — Host named Property Let/Set scalar value binding
 
