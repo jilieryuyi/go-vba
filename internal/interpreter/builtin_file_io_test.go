@@ -2982,6 +2982,16 @@ func TestFreeFileArgumentCoercionAndValidation(t *testing.T) {
 	if got, err := evalFileIOBuiltin(t, ctx, "FreeFile(0.6)").Int64(); err != nil || got != 256 {
 		t.Errorf("FreeFile(0.6) = %d, %v; want VBA Integer coercion to range 1", got, err)
 	}
+	for _, source := range []string{"FreeFile(1.5)", "FreeFile(-1.5)"} {
+		if _, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, source)); err == nil {
+			t.Errorf("%s: midpoint-to-even Integer coercion should produce an invalid range", source)
+		}
+	}
+	for _, source := range []string{"FreeFile(0.5)", "FreeFile(-0.5)"} {
+		if got, err := evalFileIOBuiltin(t, ctx, source).Int64(); err != nil || got != 1 {
+			t.Errorf("%s = %d, %v; want midpoint-to-even coercion to range 0", source, got, err)
+		}
+	}
 }
 
 
