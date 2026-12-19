@@ -2615,3 +2615,17 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] After integration, add Random and Binary source-level round trips with dynamic-array member followed by scalar; assert no partial destination mutation on malformed/truncated input and verify implicit/explicit record cursor behavior.
 - [ ] Do not report source-level support based on codec-only tests. Do not change partial-read cursor semantics without normative/reference-runtime evidence.
 - Test commits: `ab8d58f7b053f0e9e167e90b08e0bc9ae15f6632`, `ffe0d00efd67eb7b5e031ab1f51e35f4ab6bd9ba`. Execution unverified; no CI pass claimed.
+
+
+## 2026-12-19 — Revalidation of the next P0 UDT integration slice
+
+- [x] Re-read the active plan and revalidated that `main` is at `94e7cd7728186d6f58a6f43df0933f9f965739a6`; the branch head is the same SHA.
+- [x] Reconfirmed the latest implementation boundary: `VBAUDTStreamLayout` carries declaration-order, variable-width members and supports Variant/dynamic arrays, while the source file-I/O path still relies on the fixed-offset `VBAUDTLayout` contract.
+- [x] Reconfirmed the stream-layout metadata already has a `TypeIdentity` field, so the integration must preserve the exact module/project declaration identity and must not resolve a UDT by its display name alone.
+- [ ] LP-05/LP-03 P0: add a declaration-driven stream-layout resolver for module UDT declarations. Preserve source member order; support scalar, fixed String, Variant, fixed/dynamic array, nested UDT, and nested UDT-array members only where the declaration and stream codec both define an unambiguous representation. Reject unsupported declarations explicitly.
+- [ ] Add a context-scoped registration/lookup keyed by the canonical UDT declaration identity (project + module + type), with collision and stale-layout protections. Do not replace or weaken the existing fixed-layout registry/API.
+- [ ] Integrate the resolved stream layout into the actual source-level Random/Binary Get/Put dispatch. Keep existing fixed-layout behavior for callers that explicitly provide a fixed ABI layout; do not guess ABI alignment or record length.
+- [ ] Extend only the existing `internal/interpreter/get_put_file_test.go` and `internal/interpreter/vba_udt_layout_resolver_test.go` / `vba_udt_layout_test.go` files. Required end-to-end matrix: Random and Binary; dynamic scalar array followed by scalar; nested UDT; malformed descriptor and every truncated tail; unchanged destination on failed Get; exact record/cursor behavior.
+- [ ] Before committing cursor semantics, trace actual Get/Put dispatch and compare with MS-VBAL §§5.4.5.10–5.4.5.11. Codec consumed-byte atomicity is not proof of file cursor rollback.
+- Validation: current push run #25141 for this head concluded `failure`; the connector has not provided actionable test-step evidence. Per project policy this does not block implementation and is not a source-level test failure or a passing test result.
+- Status remains LP-03 **In progress**, LP-05 **In progress**, LP-06 **In progress**, LP-07 **CI infrastructure degraded / non-blocking**. No 100% coverage claim and no test-pass claim.
