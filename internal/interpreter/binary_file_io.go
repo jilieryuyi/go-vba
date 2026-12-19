@@ -79,10 +79,15 @@ func readFullVBAStream(stream VBAFileStream, data []byte) (int, error) {
 	total := 0
 	emptyReads := 0
 	for total < len(data) {
-		n, err := stream.Read(data[total:])
-		if n < 0 || n > len(data)-total {
-			return total, fmt.Errorf("invalid byte count %d for %d-byte buffer", n, len(data)-total)
+		// Isolate provider writes until its byte count has been validated.
+		// A broken Read implementation may modify its argument even when it
+		// returns an impossible count; never let that corrupt caller storage.
+		chunk := make([]byte, len(data)-total)
+		n, err := stream.Read(chunk)
+		if n < 0 || n > len(chunk) {
+			return total, fmt.Errorf("invalid byte count %d for %d-byte buffer", n, len(chunk))
 		}
+		copy(data[total:total+n], chunk[:n])
 		total += n
 		if total == len(data) {
 			return total, nil
