@@ -2493,3 +2493,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Add a focused regression for rejected Empty destination and successful exact-width String destination in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
 - [ ] Execute focused Variant codec tests and `go test ./...` on a functioning runner; implementation and regression are committed but remain execution-unverified until job steps are available.
 - Scope: this is a defensive precondition for the documented Binary wire layout; it does not claim automatic String-width discovery or overall Variant-array protocol completion.
+
+
+## 2026-12-19 — Binary Variant-array String width and atomicity
+
+- [x] Add a Binary Variant-array round-trip regression with a String element followed by a Long element, proving the destination String width keeps the following descriptor/payload aligned.
+- [x] Add a malformed-destination regression proving an Empty destination cannot infer the width of a Binary String element, and failed array decoding leaves the original destination unchanged.
+- [x] Keep both cases in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
+- [ ] Execute focused Variant codec tests and `go test ./...` on a functioning Go runner; no pass is claimed without execution output.
+- Protocol boundary: Binary Variant String has no per-element length prefix; Get therefore requires the caller's destination String width. This is a precondition, not an implementation of automatic width inference.
