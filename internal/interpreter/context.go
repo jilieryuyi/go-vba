@@ -5539,7 +5539,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				break
+				return runtime.Variant{}, fmt.Errorf("%w: numeric Input # field has no terminating character", ErrInputPastEnd)
 			}
 			if err != nil {
 				return runtime.Variant{}, err
