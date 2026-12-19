@@ -10277,3 +10277,40 @@ func TestBinaryGetIntoNestedUDTFieldVariableExpression(t *testing.T) {
 		t.Fatalf("record.Other = %d, %v; want unchanged 99", number, valueErr)
 	}
 }
+
+// TestBinaryGetRejectsNonVariableTargetBeforeReading verifies that a parsed
+// expression which is not an assignable variable cannot consume file data.
+func TestBinaryGetRejectsNonVariableTargetBeforeReading(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-non-variable-target.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+
+	source := "Open \"" + path + "\" For Binary Access Read Write As #151\nGet #151,, 1 + 2"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Get into a non-variable expression succeeded, want assignment-target error")
+	}
+
+	file := ctx.openFiles[151]
+	if file == nil {
+		t.Fatal("Get target failure unexpectedly closed the file")
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatalf("query stream position: %v", err)
+	}
+	if position != 0 {
+		t.Fatalf("failed Get consumed %d bytes, want no stream movement", position)
+	}
+	if got := fs.files[path].data; !bytes.Equal(got, []byte{0x34, 0x12}) {
+		t.Fatalf("failed Get changed file contents: %v", got)
+	}
+}
+
