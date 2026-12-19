@@ -29,3 +29,16 @@
 
 - [x] Add numeric-String fractional midpoint cases (`"1.5"` -> 2 and `"2.5"` -> 2) to the existing Open Len test function, verifying Integer banker's rounding through the source-level Open statement. Commit: `a7a7e53ec2a336810dd2ca47ce4a63fb4525ca17`.
 - [ ] Execute the focused test and full suite; CI remains queued, so no pass is claimed.
+
+
+## 2026-12-20 — Open mode/access acceptance and defaults
+
+- [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` source-level suite to cover all ten valid explicit mode/access pairs: Input/Read, Output/Write, Append/Write, Append/Read Write, and all three access values for Binary and Random.
+- [x] Cover the implied access defaults for all five modes and the omitted-mode default of Random with Read Write access.
+- [x] Strengthen invalid Input/Output/Append mode-access source cases to assert exact VBA error 54 (Bad file mode), and verify rejection occurs before provider creation or file-number registration.
+- [x] Keep all cases in the existing file-I/O module test file; no new test file.
+- [ ] Run focused Open tests and full `go test ./...`; queued CI runs have not yet supplied an executed runner result.
+- [ ] Continue the normative audit of Open's Lock behavior and mode/access operation permissions (Get/Put/Input/Print/Seek/Width/Lock/Unlock), keeping those separate from Open static validation.
+- Normative basis: MS-VBAL §5.4.5.1 Open Statement, static semantics and mode/access operation matrix: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b
+- Test commits: `fcd4f8b5576fb007c257305a2fb7eef0db54e45e`, `9827311e41a007c4de7225b335dd90cb7f54589e`.
+- Status: source-level regression cases are committed; execution remains unverified. This closes only the tested Open mode/access static-semantics matrix, not all of LP-05 or overall language protocol coverage.
