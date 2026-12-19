@@ -6828,3 +6828,78 @@ func TestRandomGetTruncatedRecordSetsEOFWithoutCommittingDestination(t *testing.
 		t.Fatalf("EOF after subsequent complete Random Get = %v, %v; want false", eof, err)
 	}
 }
+
+
+func TestBinaryAndRandomGetPartialReadEOFAndLocRecovery(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+		wantPartialLoc int64
+		wantCompleteLoc int64
+		read func(*EvaluationContext) ([]byte, error)
+	}{
+		{
+			name: "Binary",
+			mode: VBAFileBinary,
+			wantPartialLoc: 2,
+			wantCompleteLoc: 4,
+			read: func(ctx *EvaluationContext) ([]byte, error) {
+				return ctx.GetFileBytes(221, nil, 4)
+			},
+		},
+		{
+			name: "Random",
+			mode: VBAFileRandom,
+			wantPartialLoc: 0,
+			wantCompleteLoc: 1,
+			read: func(ctx *EvaluationContext) ([]byte, error) {
+				return ctx.GetFileRecord(221, 1)
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "partial-eof-loc-" + tt.name + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCD")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(221, path, tt.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(221, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[221]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: stream, limit: 2, err: io.EOF}
+			if got, err := tt.read(ctx); !errors.Is(err, io.ErrUnexpectedEOF) || string(got) != "AB" {
+				t.Fatalf("partial Get = %q, %v; want AB and io.ErrUnexpectedEOF", got, err)
+			}
+			if eof, err := ctx.EOF(221); err != nil || !eof {
+				t.Fatalf("EOF after partial %s Get = %v, %v; want true", tt.name, eof, err)
+			}
+			if loc, err := ctx.Loc(221); err != nil || loc != tt.wantPartialLoc {
+				t.Fatalf("Loc after partial %s Get = %d, %v; want %d", tt.name, loc, err, tt.wantPartialLoc)
+			}
+
+			// Restore the underlying stream provider and prove a later complete
+			// Get clears the last-Get EOF condition and publishes the mode-specific Loc.
+			file.stream = stream
+			if tt.mode == VBAFileBinary {
+				position := int64(1)
+				if _, err := ctx.GetFileBytes(221, &position, 4); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := ctx.GetFileRecord(221, 1); err != nil {
+				t.Fatal(err)
+			}
+			if eof, err := ctx.EOF(221); err != nil || eof {
+				t.Fatalf("EOF after complete %s Get = %v, %v; want false", tt.name, eof, err)
+			}
+			if loc, err := ctx.Loc(221); err != nil || loc != tt.wantCompleteLoc {
+				t.Fatalf("Loc after complete %s Get = %d, %v; want %d", tt.name, loc, err, tt.wantCompleteLoc)
+			}
+		})
+	}
+}
