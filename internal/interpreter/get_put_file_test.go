@@ -6302,7 +6302,14 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 		t.Run(mode.name, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			path := "udt-dynamic-variant-late-malformed-" + strings.ToLower(mode.name) + ".dat"
-			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), record...)}
+			streamData := append([]byte(nil), record...)
+			getPosition := 1
+			if mode.name == "Binary" {
+				streamData = append([]byte{0xaa, 0xbb}, streamData...)
+				streamData = append(streamData, 0xcc)
+				getPosition = 3
+			}
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), streamData...)}
 			module := &ast.Module{Name: "LateMalformedVariant" + mode.name, Declarations: []ast.Declaration{
 				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
 					{Name: "Prefix", Type: &ast.TypeReference{Name: "Integer"}},
@@ -6324,7 +6331,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 			openSource := fmt.Sprintf("Open %q %s As #213", path, mode.open)
 			if mode.recordLength != 0 { openSource = fmt.Sprintf("%s Len = %d", openSource, mode.recordLength) }
 			executeFileSource(t, ctx, openSource)
-			tokens, lexDiagnostics := lexer.New("Get #213, 1, record").Scan()
+			tokens, lexDiagnostics := lexer.New(fmt.Sprintf("Get #213, %d, record", getPosition)).Scan()
 			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
 			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
 			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
@@ -6359,6 +6366,9 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 			if err != nil { t.Fatal(err) }
 			if position != mode.wantPosition {
 				t.Fatalf("%s cursor after malformed UDT Get = %d, want %d", mode.name, position, mode.wantPosition)
+			}
+			if !bytes.Equal(fs.files[path].data, streamData) {
+				t.Fatalf("%s failed Get modified source bytes: %x", mode.name, fs.files[path].data)
 			}
 			if mode.name == "Random" && ctx.openFiles[213].lastGetIncomplete {
 				t.Fatal("complete malformed Random record must not be marked as physically incomplete")
