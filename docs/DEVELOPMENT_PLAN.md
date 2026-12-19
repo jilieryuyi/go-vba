@@ -10537,3 +10537,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
 - Status: Random Open Len minimum/maximum regression committed; implementation unchanged; no test pass is claimed.
 - Test commit: `5c0bbb9e705841ebc5469fe6c260a4ae63e7b05e`.
+
+
+## 2026-12-19 — Random Get source-level retry after every truncated prefix
+
+- [x] Extend `TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength` in the existing `internal/interpreter/get_put_file_test.go`.
+- [x] For every truncated prefix length (0–3 bytes), repair the same open stream after the failed source-level Get and retry the same record through a second VBA Get statement.
+- [x] Assert the retry publishes the complete Long destination, clears EOF, updates Random Loc to record 2, and advances the cursor to the next record boundary.
+- [x] Record detailed scope and validation state in [Random Get retry status addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_RANDOM_GET_RETRY.md).
+- [ ] Execute the focused regression and full `go test ./...` with actionable runner output; commit creation is not a test pass.
+- Status: source-level recovery coverage committed; runtime verification pending. LP-05/LP-06 remain **In progress**.
+- Test commit: `3b684bc506d8f526cb51e959942730b079ed3fdb`.
+- Status addendum commit: `a6e69a5aaad400d0960bb65a0d63d5a9395d4459`.
