@@ -23668,3 +23668,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No additional test file was created. These source-level checks are committed, but no runtime pass is claimed.
 - CI recheck: push run #25778 (ID `50510468834`), HEAD `cba4f8b03273f872fec023ac35a2dc91373613af`, remains queued. Both Go 1.23 and Windows native Automation jobs have no steps/logs assigned.
 - Next: audit Open Lock defaults/capability/error precedence, then FileLen/LOF/EOF/Loc/FreeFile/Close. LP-05 remains in progress; overall MS-VBAL protocol coverage is not yet measured at 100%.
+
+
+## 2026-12-20 — Open default Shared lock regression
+
+- Added `TestOpenDefaultsToSharedLockWithoutProviderLockingCapability` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- Source-level cases cover omitted Lock and explicit `Lock Shared` across Input, Output, Append, Binary, and Random. Each runs against a legacy `FileSystemIO` provider without the optional `FileSystemIOLocking` interface and asserts Open succeeds with `VBAFileShared` stored on the handle.
+- No new test file was created. Test commits: `af6a237a` (initial case matrix), `1c26164d` (corrected source Lock clause syntax).
+- Validation remains pending; do not treat committed test source as a passing test. The previously inspected CI run #25874 was queued without job steps/logs; inspect the latest push run after this test commit.
+- Next: audit restrictive Open Lock provider failure/error mapping, then continue FileLen/LOF/EOF/Loc/FreeFile/Close. LP-05 remains in progress; no overall 100% protocol coverage claim.
