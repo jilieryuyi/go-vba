@@ -2474,3 +2474,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused Variant codec tests and `go test ./...` on a functioning Go 1.23 runner. Latest observed run #25097 failed before runner assignment (both jobs have empty runner names and no steps); no test pass is claimed.
 - [ ] Continue LP-03/LP-06: audit whether a Variant array element may itself contain an array under MS-VBAL 3.0, then cover the dedicated array wire path and Get assignment/cursor commit boundary with normative evidence.
 - Test commit: `09e909b861c67ebfbff04b6518b4756a9fd7d33a`.
+
+
+## 2026-12-19 — Nested Variant-array descriptor boundary
+
+- [x] Mapped the MS-VBAL 5.4.5.11 Put descriptor table to the scalar Variant codec: there is no Array descriptor.
+- [x] Added `TestVBAFileVariantArrayRejectsNestedArrayElement` in the existing Variant codec test file for both Binary and Random modes.
+- [x] Reviewed existing Get integration tests for Binary and Random malformed Variant-array elements; destination publication is deferred until all elements decode successfully.
+- [ ] Continue normative audit of array-valued Variant restrictions and verify against a reference VBA runtime where available.
+- [ ] Execute tests when a functioning Go runner is available; no pass is claimed.
+- Test commit: `fafc60541951d29fa849f652b3767fcd3e6adf83`.
