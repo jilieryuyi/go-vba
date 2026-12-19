@@ -2806,3 +2806,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests on a functioning runner; no pass is claimed without actual test output.
 - Test commit: `1131b1b00763fbee85e4a22cc8145d8dc379c0d3`.
 - Status: nonzero-offset success integration now also covers fixed arrays and nested UDT members; LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Nested UDT decode failure at nonzero Binary position
+
+- [x] Extend the existing `TestBinaryGetNestedUDTDecodeFailurePreservesDestination` in `internal/interpreter/get_put_file_test.go` to read the malformed nested UDT at byte position 3 after a two-byte prefix.
+- [x] Preserve the malformed nested fixed-String byte and otherwise-valid following fields; assert nested and parent destination fields remain unchanged.
+- [x] Assert the current stream position reflects the eight-byte payload consumed from the explicit starting position (position 10), and the entire source including prefix and trailing sentinel remains unchanged.
+- [ ] Add the corresponding truncated nested-member payload case at a nonzero offset; verify exact EOF/cursor semantics and destination atomicity against the implementation and MS-VBAL.
+- [ ] Execute focused and full Go tests on a functioning runner; no pass is claimed without actual test output.
+- Test commits: `b48aa0ac88f8005962885545d43faa4a5b14606c`, `150adba292a0f48a278973d8ce9b5d1f03171bc1`.
+- Status: malformed nested fixed-String decode is now covered at a nonzero Binary position; truncated nested payload coverage remains open. LP-05/LP-06 remain **In progress**.
