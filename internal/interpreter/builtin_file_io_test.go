@@ -2761,8 +2761,8 @@ func TestRandomSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor(t *
 	if got, err := ctx.LOF(179); err != nil || got != 6 {
 		t.Fatalf("LOF after Random resize failure = %d, %v; want unchanged 6", got, err)
 	}
-	if got, err := ctx.EOF(179); err != nil || !got {
-		t.Fatalf("EOF after Random resize failure = %v, %v; want true at original cursor", got, err)
+	if got, err := ctx.EOF(179); err != nil || got {
+		t.Fatalf("EOF after Random resize failure = %v, %v; want false at original cursor", got, err)
 	}
 }
 
