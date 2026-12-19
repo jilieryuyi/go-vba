@@ -5210,6 +5210,9 @@ func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) 
 	if err != nil {
 		return err
 	}
+	if c.openFile(number, "Write") == nil {
+		return fmt.Errorf("Write: file number %d is not open", number)
+	}
 	fields := make([]string, 0, len(statement.Values))
 	for _, expression := range statement.Values {
 		value, err := c.Evaluate(expression)
@@ -5281,6 +5284,9 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 	number, err := c.evaluateFileNumber(statement.FileNumber)
 	if err != nil {
 		return err
+	}
+	if c.openFile(number, "Input") == nil {
+		return fmt.Errorf("Input: file number %d is not open", number)
 	}
 	for _, target := range statement.Targets {
 		cell, err := c.resolveLValue(target)
@@ -5989,6 +5995,9 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 	number, err := c.evaluateFileNumber(statement.FileNumber)
 	if err != nil {
 		return err
+	}
+	if c.openFile(number, "Print") == nil {
+		return fmt.Errorf("Print: file number %d is not open", number)
 	}
 	for _, item := range statement.Items {
 		if item.Expression != nil {
