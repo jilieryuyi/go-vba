@@ -1,3 +1,15 @@
+## 2026-12-19 — Source-level Random UDT dynamic Variant-array malformed elements
+
+- [x] Add source-level Random Get cases for a dynamic Variant array nested in a stream-layout UDT, preceded by an Integer and followed by a Long.
+- [x] Cover an unknown Variant descriptor and a recognized Long descriptor with a truncated payload at the declared record boundary.
+- [x] Verify Prefix, original Variant-array bounds/value, and Tail remain unchanged after failure.
+- [x] Verify the complete 16-byte physical Random record is consumed and is not marked as an incomplete physical read.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Random UDT Variant-array tests and full `go test ./...` on a runner with actionable logs.
+- [ ] Extend source-level cases to multiple elements where an earlier Variant element decodes successfully before a later element fails; compare Binary cursor behavior.
+- Test commit: pending.
+- Protocol scope: exercises Variant descriptor/payload failure through the source-level UDT Random Get path; does not establish full Variant or UDT protocol coverage.
+
 ## 2026-12-19 — Dynamic Variant-array malformed element descriptors and payloads
 
 - [x] Add a consolidated Random/Binary stream-layout UDT test for malformed Variant elements inside a dynamic Variant array.
