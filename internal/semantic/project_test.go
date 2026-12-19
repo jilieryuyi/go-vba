@@ -3359,9 +3359,14 @@ func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T)
 	get := func(name string) ast.Statement {
 		return &ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: name}}
 	}
+	getExpression := func(expression ast.Expression) ast.Statement {
+		return &ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: expression}
+	}
 	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 		get("objectValue"), get("classValue"), get("directUDT"), get("nestedUDT"), get("classUDT"),
 		get("safeUDT"), get("variantValue"),
+		getExpression(&ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "nestedUDT"}, Name: "Inner"}),
+		getExpression(&ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "safeUDT"}, Name: "Value"}),
 	}}
 	mainModule := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
@@ -3387,8 +3392,8 @@ func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T)
 	for _, diagnostic := range analysis.Diagnostics {
 		if diagnostic.Code == diagnosticGetTargetForbiddenType { count++ }
 	}
-	if count != 5 {
-		t.Fatalf("forbidden Get target diagnostics = %d, want 5; diagnostics=%+v", count, analysis.Diagnostics)
+	if count != 6 {
+		t.Fatalf("forbidden Get target diagnostics = %d, want 6; diagnostics=%+v", count, analysis.Diagnostics)
 	}
 }
 
