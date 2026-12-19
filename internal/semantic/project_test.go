@@ -3555,8 +3555,10 @@ func TestResolveStatementsBindsNestedWithRelativeReferences(t *testing.T) {
 			},
 		},
 	}
-	scope := NewScope(nil)
-	scope.Define(&Symbol{Name: "customer", Kind: VariableSymbol})
+	scope := NewScope("test", ProcedureScope, nil)
+	if err := scope.Declare(&Symbol{Name: "customer", Kind: VariableSymbol}); err != nil {
+		t.Fatal(err)
+	}
 	bindings := ResolveStatements(statements, scope)
 	customerReferences := 0
 	for _, binding := range bindings {
