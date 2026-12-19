@@ -7493,3 +7493,43 @@ func TestBinaryAndRandomGetNoProgressProviderErrorDoesNotSetEOF(t *testing.T) {
 		})
 	}
 }
+
+
+// TestBinaryAndRandomGetProviderFailurePreservesLastCompletedLoc ensures a
+// failed Get never publishes a new Loc, even after an earlier complete read.
+func TestBinaryAndRandomGetProviderFailurePreservesLastCompletedLoc(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom { name = "Random" }
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "get-provider-error-loc-" + name + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCDEFGH")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(126, path, mode, VBAFileRead); err != nil { t.Fatal(err) }
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(126, 4); err != nil { t.Fatal(err) }
+				if _, err := ctx.GetFileRecord(126, 1); err != nil { t.Fatal(err) }
+			} else {
+				if _, err := ctx.GetFileBytes(126, nil, 2); err != nil { t.Fatal(err) }
+			}
+			wantPriorLoc := int64(2)
+			if mode == VBAFileRandom { wantPriorLoc = 1 }
+			if loc, err := ctx.Loc(126); err != nil || loc != wantPriorLoc { t.Fatalf("Loc after complete %s Get = %d, %v; want %d", name, loc, err, wantPriorLoc) }
+
+			file := ctx.openFiles[126]
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: stream, limit: 1, err: io.ErrClosedPipe}
+			var got []byte
+			var err error
+			if mode == VBAFileRandom { got, err = ctx.GetFileRecord(126, 2) } else { got, err = ctx.GetFileBytes(126, nil, 3) }
+			wantByte := "C"
+			wantCursor := int64(3)
+			if mode == VBAFileRandom { wantByte = "E"; wantCursor = 5 }
+			if !errors.Is(err, io.ErrClosedPipe) || string(got) != wantByte { t.Fatalf("failed %s Get = %q, %v; want %s and io.ErrClosedPipe", name, got, err, wantByte) }
+			if loc, err := ctx.Loc(126); err != nil || loc != wantPriorLoc { t.Fatalf("Loc after failed %s Get = %d, %v; want previous completed position %d", name, loc, err, wantPriorLoc) }
+			if eof, err := ctx.EOF(126); err != nil || eof { t.Fatalf("EOF after failed %s Get = %v, %v; want false", name, eof, err) }
+			if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != wantCursor { t.Fatalf("cursor after failed %s Get = %d, %v; want %d", name, position, err, wantCursor) }
+			if err := ctx.CloseFileNumber(126); err != nil { t.Fatal(err) }
+		})
+	}
+}
