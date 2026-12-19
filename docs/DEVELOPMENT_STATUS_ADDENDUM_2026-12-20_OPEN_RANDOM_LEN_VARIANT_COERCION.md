@@ -18,3 +18,5 @@
 - Recheck Actions for the new commits and record the actual job state before claiming validation.
 
 - [x] Corrected the Go-quoted scientific-notation String fixture before CI validation; correction commit: `a097c8796a6d967e3e119f277966f3150cdbc85a`.
+
+- [x] Follow-up audit found Boolean, Null, and Error Variant cases were already covered in the existing file-I/O suite; narrowed the new matrix to the previously unrepresented Date/scientific-notation cases. Commit: `4a08ce97b5b97e0ff6f5d764d8b2707422a2df17`.
