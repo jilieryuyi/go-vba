@@ -3015,3 +3015,7 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused tests and full Go suite; GitHub Actions runner execution remains pending.
 - Commits: `d87dadc15fa6127d3f9897dacc629e924e72deae` (implementation), `51cfd870a038c940256d1a86e7d633b1946f9127` (focused regression), `4c79a3f7dac6af7b21d104f1bc5d31421b57716e` (project regression).
 - Status: duplicate diagnostic path removed at source level; CI verification pending.
+
+
+- Follow-up implementation correction: the public `ResolveAndDiagnoseOptionExplicit` wrapper lives in `internal/semantic/option_explicit.go`; it now invokes the dedicated local declaration diagnostic traversal after statement diagnostics. This preserves local declaration checking after removing those operands from the statement-only resolver.
+- Additional commit: `ae9d78b80d966a3485ebb3796b46ff0a4c22c8bb`.
