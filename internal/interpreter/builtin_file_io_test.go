@@ -7578,3 +7578,32 @@ func TestOpenRandomLenUsesBooleanLetCoercion(t *testing.T) {
 		})
 	}
 }
+
+
+// TestOpenSequentialLenUsesBooleanLetCoercion verifies Boolean-to-Integer
+// coercion for the sequential Open Len clause as well as Random mode.
+func TestOpenSequentialLenUsesBooleanLetCoercion(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		expr string
+	}{
+		{name: "True converts to negative one", expr: "True"},
+		{name: "False converts to zero", expr: "False"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := "sequential-boolean-len-" + strings.ReplaceAll(test.name, " ", "-") + ".txt"
+			source := fmt.Sprintf("Open %q For Input As #123 Len = %s", path, test.expr)
+			err := executeFileSourceResultForTest(ctx, source)
+			if err == nil {
+				t.Fatalf("%s should be Let-coerced and rejected by the sequential Len range check", test.expr)
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
+				t.Fatalf("%s Len error = %v, mapped %#v; want VBA error 5", test.expr, err, mapped)
+			}
+			if ctx.openFiles[123] != nil || provider.files[path] != nil {
+				t.Fatalf("%s Len must fail before opening or registering the file", test.expr)
+			}
+		})
+	}
+}
