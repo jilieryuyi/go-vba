@@ -7,7 +7,7 @@
 - [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
 - Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; halfway rounding boundary only, not complete Seek or language-protocol coverage.
 - Test commits: `4026ca076fa934c18fe4227cb3ac1bb4c7413464`, `a7f9d7ee18dd4cb01b902c7c3d6e80ad71c657c6`.
-- CI: push run #25934 (`50518672771`) is queued; validation has not executed yet.
+- CI: latest plan commit push run #25935 (`50518696225`) is queued; Go 1.23 and Windows native Automation jobs have `steps: null`, so neither test execution nor pass/failure is verified.
 
 ## 2026-12-20 — Seek non-numeric String coercion failure boundaries
 
