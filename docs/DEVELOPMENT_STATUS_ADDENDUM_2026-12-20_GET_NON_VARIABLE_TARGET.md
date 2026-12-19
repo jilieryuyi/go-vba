@@ -92,3 +92,11 @@
 - [ ] CI/test execution pending.
 - Test commit: `1ad8dbbdef6c85d80091acf679845f3a67c130b7`.
 
+## 2026-12-20 — Mixed nested/fixed-array Put coverage
+
+- [x] Added Binary and Random failure-atomicity cases for a declaration identity mismatch inside a fixed UDT array nested under an ordinary UDT field.
+- [x] Confirmed assertions cover unchanged bytes, unchanged initial cursor, and open-file state.
+- [x] Kept the test in `internal/interpreter/get_put_file_test.go`.
+- [ ] CI/test execution pending.
+- Test commit: `3a50ea0c62779f1f298c9055f0e516b810190641`.
+
