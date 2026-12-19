@@ -11,7 +11,8 @@
 - [x] Cover a provider returning a short byte count with a non-nil error (existing `TestRandomPutPartialWriteDoesNotAdvanceToNextRecord`).
 - [x] Add coverage for the Go `io.Writer` short-write case where the provider returns a short byte count and nil error; require the interpreter to surface `io.ErrShortWrite`.
 - [x] Verify the accepted prefix is visible after failure, the stream remains at the actual accepted-byte position, and Random `Loc` is not advanced for an incomplete record.
-- [x] Retry the same record and verify the complete retry overwrites the partial prefix, advances to the next record boundary, and publishes the completed record in `Loc`.
+- [x] Retry the same Random record and verify the complete retry overwrites the partial prefix, advances to the next record boundary, and publishes the completed record in `Loc`.
+- [x] Add the matching Binary-mode short-write case: verify actual accepted-byte `Loc`/cursor semantics, then retry at the same explicit byte position and verify the final payload.
 - [x] Reuse the existing provider wrapper and existing module test file; no new test file.
 - [ ] Execute focused tests and `go test ./...` with actionable runner output.
 
