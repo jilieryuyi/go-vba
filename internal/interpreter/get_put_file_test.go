@@ -6820,7 +6820,11 @@ func TestRandomGetTruncatedRecordSetsEOFWithoutCommittingDestination(t *testing.
 	}
 
 	executeFileSource(t, ctx, "Seek #15, 1")
+	if eof, err := ctx.EOF(15); err != nil || !eof {
+		t.Fatalf("EOF after explicit Seek = %v, %v; want true until a complete Get", eof, err)
+	}
+	executeFileSource(t, ctx, "Get #15, 1, value")
 	if eof, err := ctx.EOF(15); err != nil || eof {
-		t.Fatalf("EOF after explicit Seek = %v, %v; want false", eof, err)
+		t.Fatalf("EOF after subsequent complete Random Get = %v, %v; want false", eof, err)
 	}
 }
