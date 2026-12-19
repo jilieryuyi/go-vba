@@ -1,3 +1,14 @@
+## 2026-12-20 — Open Len Error Variant and Empty coercion
+
+- [x] Add Error Variant source cases via `CVErr(13)` for Input, Output, Append, and Random.
+- [x] Assert Error-to-Integer Let-coercion raises VBA error 13 (Type mismatch), before range validation or file creation.
+- [x] Add Empty source cases for the same four modes; assert Empty coerces to numeric zero and then fails Len's 1..32767 range with VBA error 5.
+- [x] Assert neither source case opens a provider stream or registers the file number.
+- [ ] Execute focused tests, full suite, race, vet, formatting, and Windows native Automation when Actions runners execute; latest observed runs remain queued.
+- Protocol mapping: MS-VBAL §5.5.1.2.9 Error Let-coercion; §5.5.1.2.11 Empty Let-coercion; §5.4.5.1 Open Len range.
+- Test commit: `120eec65b7bd4625937e9171729de1404d0ad947`.
+- Coverage note: adds two Variant value types across all Len-applicable modes; does not claim complete Open expression coercion or overall VBA protocol coverage.
+
 ## 2026-12-20 — Open Len Null Let-coercion
 
 - [x] Add Null Len source-expression coverage for Input, Output, Append, and Random in the consolidated file-I/O test file.
