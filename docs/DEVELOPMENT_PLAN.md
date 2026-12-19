@@ -9846,3 +9846,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused and full Go tests when CI provides actionable runner steps.
 - Status: assertion added; execution unverified. LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Random UDT physical truncation EOF/Loc assertions
+
+- [x] Extend the existing `TestRandomGetUDTStreamTruncationPreservesDestination` case to assert `EOF=True` after a physically short Random UDT Get.
+- [x] Assert `Loc` still identifies the attempted Random record (record 1), while the byte cursor advances only across the three physically available bytes.
+- [x] Preserve destination-atomicity and source-byte immutability checks; keep all coverage in the existing Get/Put test file.
+- [ ] Execute focused/full Go tests when a CI runner reaches test steps.
+- Status: regression assertions added; runtime execution unverified. LP-05 and LP-06 remain **In progress**.
