@@ -10625,3 +10625,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Binary/Random Put tests and full `go test ./...`; CI runner output is pending.
 - Test commit: `8369fa81b2837e5670c3fa1e88686c7fd7fb5d55`.
 - Protocol boundary: covers Go stream Writer zero-progress behavior and Binary Put error propagation, not an independent MS-VBAL clause.
+
+## 2026-12-19 — Random Put record-extent failure and retry
+
+- [x] Add `TestRandomPutExtentFailureRetainsWrittenPrefixAndCanRetry` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a one-shot provider Truncate failure after a short Random record payload has been accepted.
+- [x] Verify accepted prefix bytes, record Loc, and stream cursor remain observable after extension fails.
+- [x] Retry the same record after provider recovery; verify the record extent is completed, provider-created extension bytes are retained, and cursor advances to the next record.
+- [x] Keep the regression in the shared Get/Put test file; no runtime implementation change or new test file.
+- [ ] Execute focused Random Put tests and full `go test ./...`; no pass is claimed until CI provides runner output.
+- Test commit: `5a604d9e20f06d5fd7bf7ca5c516ee150ed489a0`.
+- Protocol boundary: tests provider failure/recovery around the existing MS-VBAL file-size extension path; it does not establish a new language rule.
