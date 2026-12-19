@@ -146,7 +146,7 @@ func matchVBADirPattern(pattern, name string) (bool, error) {
 		if ch == '[' {
 			// path.Match treats '[' as a character-class opener. Escape it so
 			// Dir treats it as an ordinary filename character instead.
-			normalized.WriteString(`\\[`)
+			normalized.WriteString(`\[`)
 			continue
 		}
 		normalized.WriteRune(ch)
