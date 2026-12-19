@@ -11711,3 +11711,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate focused and full Go tests once Actions runners start; no execution result is available yet.
 - Commits: `cbe54d9c38694d1a0d8e2cacb94dae7197ae03a7` (With-relative target binding), `9a6ac0354df0b028a6e163c317c6fd28c185266a` (regression test).
 - Status: direct leading-dot Get targets are statically resolved through lexical With context; full VBA protocol coverage remains unmeasured.
+
+## 2026-12-20 — Complete recursive traversal for With-relative expression binding
+
+- [x] Extend leading-dot substitution through composite expression nodes (member, index target and index arguments, parentheses, unary/binary expressions, call callee/arguments, and Case Test operands).
+- [x] Preserve original AST nodes when no substitution is needed and copy changed paths/arguments rather than mutating the source tree.
+- [x] Add consolidated semantic regression coverage for leading-dot references nested in call arguments, binary operands, and index arguments, including a non-mutation assertion.
+- [ ] Verify compile and focused/full Go tests; Actions remain queued and no local Go execution evidence is available in this session.
+- Commits: `80fe0bc651d81aaee05f95303763d825e1d4047a` (recursive expression traversal), `b034280565139afd32c0b5ee0db1be04526bde25` (regression test).
+- Status: recursive expression substitution is implemented for the current AST expression variants; runtime validation remains blocked by queued CI. Protocol coverage remains unmeasured.
