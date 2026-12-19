@@ -9768,3 +9768,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - **Test organization:** all additions remain in `internal/interpreter/get_put_file_test.go`; no test file proliferation.
 - **Validation:** CI failures without actionable step logs remain non-blocking. No local test pass or 100% protocol coverage is claimed.
 - **Next:** test nonzero-offset malformed/truncated Binary UDT Get; then audit Binary cursor and Random record semantics against MS-VBAL §§5.4.5.10–5.4.5.12.
+
+- **LP-05/LP-06 follow-up:** Added nonzero-offset Binary UDT truncation regression (explicit byte position 3); failed Get must preserve destination, original cursor, and source bytes. Tracked in the protocol-coverage addendum. Test commit `6c75a9123b6b384dd732dae9abcdcdc29ae08f49`. Validation remains pending actionable runner output.
