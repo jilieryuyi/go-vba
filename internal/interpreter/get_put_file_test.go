@@ -7796,3 +7796,53 @@ func TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF(t *testing.T) {
 	}
 }
 
+// TestBinaryAndRandomGetCompleteReadWinsOverDeferredProviderError verifies
+// io.Reader's contract that a full requested byte count completes the Get;
+// an accompanying error is deferred because no bytes remain to be requested.
+func TestBinaryAndRandomGetCompleteReadWinsOverDeferredProviderError(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom { name = "Random" }
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "get-complete-read-with-deferred-error-" + name + ".dat"
+			payload := []byte{0x11, 0x22, 0x33, 0x44}
+			base := &memoryVBAStream{data: append([]byte(nil), payload...)}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(135, path, mode, VBAFileRead); err != nil { t.Fatal(err) }
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(135, int64(len(payload))); err != nil { t.Fatal(err) }
+			}
+			file := ctx.openFiles[135]
+			file.stream = prefixThenErrorReadVBAStream{
+				VBAFileStream: base,
+				limit: len(payload),
+				err: errors.New("deferred provider error after complete payload"),
+			}
+
+			var got []byte
+			var err error
+			if mode == VBAFileBinary {
+				got, err = ctx.GetFileBytes(135, nil, int64(len(payload)))
+			} else {
+				got, err = ctx.GetFileRecord(135, 1)
+			}
+			if err != nil || !bytes.Equal(got, payload) {
+				t.Fatalf("%s Get = %v, %v; want complete payload %v and nil error", name, got, err, payload)
+			}
+			if eof, eofErr := ctx.EOF(135); eofErr != nil || eof {
+				t.Fatalf("EOF after complete %s Get = %v, %v; want false", name, eof, eofErr)
+			}
+			wantLoc := int64(len(payload))
+			if mode == VBAFileRandom { wantLoc = 1 }
+			if loc, locErr := ctx.Loc(135); locErr != nil || loc != wantLoc {
+				t.Fatalf("Loc after complete %s Get = %d, %v; want %d", name, loc, locErr, wantLoc)
+			}
+			if cursor, seekErr := base.Seek(0, io.SeekCurrent); seekErr != nil || cursor != int64(len(payload)) {
+				t.Fatalf("cursor after complete %s Get = %d, %v; want %d", name, cursor, seekErr, len(payload))
+			}
+			if err := ctx.CloseFileNumber(135); err != nil { t.Fatal(err) }
+		})
+	}
+}
+
