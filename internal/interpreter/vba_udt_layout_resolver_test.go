@@ -576,3 +576,91 @@ func TestVBAUDTEnumFieldRoundTripPreservesDeclarationIdentity(t *testing.T) {
 	foreign, _ := runtime.Long(1).WithEnumType("State", "foreign.state")
 	if _, err := EncodeVBAUDTValue(layout, runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": foreign, "History": array})); err == nil { t.Fatal("encoder accepted foreign Enum declaration identity") }
 }
+
+
+func TestBuildVBAUDTStreamLayoutResolvesDeclarationOrderAndArrays(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{Name: "StreamTypes", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Child", Fields: []*ast.VariableDeclarator{
+			{Name: "Code", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Prefix", Type: &ast.TypeReference{Name: "Byte"}},
+			{Name: "Label", Type: &ast.TypeReference{Name: "String", FixedLength: resolverInteger("8")}},
+			{Name: "AnyValue", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "Samples", Type: &ast.TypeReference{Name: "Long"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: resolverInteger("1"), Upper: resolverInteger("2")}}},
+			{Name: "LiveValues", Type: &ast.TypeReference{Name: "Integer"}, IsArray: true},
+			{Name: "Nested", Type: &ast.TypeReference{Name: "Child"}},
+			{Name: "NestedItems", Type: &ast.TypeReference{Name: "Child"}, IsArray: true},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTStreamLayout("StreamTypes", "Record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layout.TypeIdentity == "" || len(layout.Fields) != 7 {
+		t.Fatalf("layout identity/field count = %q/%d", layout.TypeIdentity, len(layout.Fields))
+	}
+	if got := layout.Fields[0].Name; got != "Prefix" {
+		t.Fatalf("first member = %q, want declaration order Prefix", got)
+	}
+	if field := layout.Fields[1]; field.Kind != runtime.StringKind || field.FixedStringSize != 8 || field.Encoding != "ANSI" {
+		t.Fatalf("fixed String field = %#v", field)
+	}
+	if field := layout.Fields[2]; !field.Variant {
+		t.Fatalf("Variant field = %#v", field)
+	}
+	if field := layout.Fields[3]; !field.FixedArray || field.ElementKind != runtime.LongKind || len(field.ArrayBounds) != 1 || field.ArrayBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 2}) {
+		t.Fatalf("fixed array field = %#v", field)
+	}
+	if field := layout.Fields[4]; !field.DynamicArray || field.ElementKind != runtime.IntegerKind {
+		t.Fatalf("dynamic array field = %#v", field)
+	}
+	if field := layout.Fields[5]; field.Kind != runtime.UserDefinedKind || field.Nested == nil || field.Nested.TypeIdentity == "" {
+		t.Fatalf("nested UDT field = %#v", field)
+	}
+	if field := layout.Fields[6]; !field.DynamicArray || field.ElementKind != runtime.UserDefinedKind || field.ElementNested == nil {
+		t.Fatalf("dynamic nested UDT array field = %#v", field)
+	}
+}
+
+func TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		decls []ast.Declaration
+		want string
+	}{
+		{
+			name: "variable string",
+			decls: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+					{Name: "Text", Type: &ast.TypeReference{Name: "String"}},
+				}},
+			},
+			want: "fixed integer width",
+		},
+		{
+			name: "recursive",
+			decls: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+					{Name: "Next", Type: &ast.TypeReference{Name: "Record"}},
+				}},
+			},
+			want: "recursive by-value",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.RegisterModule(&ast.Module{Name: "InvalidStream", Declarations: tc.decls}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := ctx.BuildVBAUDTStreamLayout("InvalidStream", "Record")
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want substring %q", err, tc.want)
+			}
+		})
+	}
+}
