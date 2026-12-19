@@ -5640,6 +5640,20 @@ func TestFileRecordNumberUsesLongLetCoercion(t *testing.T) {
 		}
 	})
 
+	t.Run("Random Put rounds upper midpoint to even Long", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "random-put-record-upper-midpoint.dat"
+		fs.files[path] = &memoryVBAStream{}
+		if err := ctx.Variables.Declare("value", runtime.Long(42), false); err != nil {
+			t.Fatal(err)
+		}
+		executeFileSource(t, ctx, "Open \""+path+"\" For Random As #145 Len = 4\nPut #145, 3.5, value")
+		want := []byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 42, 0, 0, 0}
+		if got := fs.files[path].data; !bytes.Equal(got, want) {
+			t.Fatalf("Put #145, 3.5 wrote %v, want record 4 bytes %v", got, want)
+		}
+	})
+
 	t.Run("Random Put rejects records outside the positive Long range", func(t *testing.T) {
 		for _, record := range []string{"0.4", "2147483648"} {
 			t.Run(record, func(t *testing.T) {
