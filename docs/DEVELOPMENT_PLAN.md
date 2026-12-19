@@ -10658,3 +10658,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Random Seek/Get/Put tests and full `go test ./...`; CI runner output remains pending.
 - Test commit: `faf6e01dc56069014df13c4619c54379c2a29f4a`.
 - Protocol boundary: distinguishes successful file-size extension from the subsequent positioning operation; this is provider-failure resilience coverage, not a new language rule.
+
+## 2026-12-19 — Binary Get explicit-position seek failure and retry
+
+- [x] Add `TestBinaryGetPositionSeekFailurePreservesStateAndCanRetry` to the shared `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a one-shot failure when Binary Get seeks to an explicit 1-based byte position.
+- [x] Verify the failed operation returns no data and preserves the original stream cursor, byte Loc, and prior EOF state.
+- [x] Retry the same explicit-position Get after provider recovery; verify returned bytes, final cursor, Loc, and EOF.
+- [x] Keep the regression with the existing Binary/Random Get/Put tests; no new test file and no runtime implementation change.
+- [ ] Execute focused Binary Get tests and full `go test ./...`; CI runner output is pending.
+- Test commit: `03e049acc14a15251024f4ae2fe236c545a53bcb`.
+- Protocol boundary: covers provider positioning failure and retry around Binary Get's explicit byte-position semantics; this is robustness coverage, not a new language rule.
