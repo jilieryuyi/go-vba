@@ -3429,6 +3429,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
 			}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "PayloadProperty", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "Object"}},
 		},
 	}
 	localObject := &ast.LocalDeclarationStatement{
@@ -3447,8 +3448,16 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 			Name: "Payload",
 		},
 	}
+	getProperty := &ast.GetFileStatement{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Target: &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+			Name: "PayloadProperty",
+		},
+	}
 	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
-		localObject, getIdentifier("localObject"), getMember,
+		localObject, getIdentifier("localObject"), getMember, getProperty,
 	}}
 	mainModule := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
@@ -3476,5 +3485,14 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 	}
 	if count != 2 {
 		t.Fatalf("forbidden Get target diagnostics = %d, want 2; diagnostics=%+v", count, analysis.Diagnostics)
+	}
+	nonVariable := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable {
+			nonVariable++
+		}
+	}
+	if nonVariable != 1 {
+		t.Fatalf("non-variable Get target diagnostics = %d, want 1 for Property Get; diagnostics=%+v", nonVariable, analysis.Diagnostics)
 	}
 }
