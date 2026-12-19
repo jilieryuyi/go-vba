@@ -8,7 +8,7 @@ import (
 
 // VBAFileTextCodec converts between Go's Unicode strings and the host-selected
 // single-byte character encoding used by VBA file statements. Implementations
-// must reject unmappable input and malformed byte sequences; replacement
+// may use single-byte or multibyte encodings, and must reject unmappable input and malformed byte sequences; replacement
 // characters are not acceptable because they silently corrupt file contents.
 type VBAFileTextCodec interface {
 	Encode(string) ([]byte, error)
