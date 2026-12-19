@@ -10669,3 +10669,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Binary Get tests and full `go test ./...`; CI runner output is pending.
 - Test commit: `03e049acc14a15251024f4ae2fe236c545a53bcb`.
 - Protocol boundary: covers provider positioning failure and retry around Binary Get's explicit byte-position semantics; this is robustness coverage, not a new language rule.
+
+## 2026-12-19 — Binary Put explicit-position seek failure and retry
+
+- [x] Add `TestBinaryPutPositionSeekFailurePreservesStateAndCanRetry` to `internal/interpreter/get_put_file_test.go`, alongside the Binary Get/Put provider-boundary cases.
+- [x] Inject a one-shot failure at the explicit 1-based Binary Put target offset.
+- [x] Verify failed positioning leaves file bytes unchanged, restores the prior cursor, and preserves Loc and EOF state.
+- [x] Retry after provider recovery; verify overwritten bytes, final cursor, Loc, and EOF.
+- [x] No runtime implementation change and no additional test file.
+- [ ] Execute focused Binary Get/Put tests and full `go test ./...`; CI runner output remains pending.
+- Test commit: `197ad142aaf545189ce1b11a0d6fc7b31274efa4`.
+- Protocol boundary: provider resilience around Binary Put explicit byte-position semantics; this is robustness coverage rather than a new VBA language rule.
