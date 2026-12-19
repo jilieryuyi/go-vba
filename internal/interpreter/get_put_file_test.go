@@ -8298,3 +8298,54 @@ func TestBinaryGetPositionSeekFailurePreservesStateAndCanRetry(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(144); err != nil { t.Fatal(err) }
 }
+
+// TestBinaryPutPositionSeekFailurePreservesStateAndCanRetry verifies that an
+// explicit-position Binary Put whose initial seek fails writes no bytes and
+// preserves cursor/Loc, then succeeds unchanged after provider recovery.
+func TestBinaryPutPositionSeekFailurePreservesStateAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-put-position-seek-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("ABCD")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(145, path, VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	file := ctx.openFiles[145]
+	file.lastLoc = 2
+	file.lastGetIncomplete = false
+	if _, err := base.Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+
+	seekErr := errors.New("injected Binary Put position failure")
+	file.stream = &failOnceAtSeekVBAStream{VBAFileStream: base, offset: 2, err: seekErr}
+	position := int64(3)
+	if err := ctx.PutFileBytes(145, &position, []byte("XY")); !errors.Is(err, seekErr) {
+		t.Fatalf("Binary Put positioning error = %v; want injected error", err)
+	}
+	if got, want := string(fs.files[path].data), "ABCD"; got != want {
+		t.Fatalf("file after failed Binary Put positioning = %q; want unchanged %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+		t.Fatalf("cursor after failed Binary Put positioning = %d, %v; want restored cursor 1", cursor, err)
+	}
+	if loc, err := ctx.Loc(145); err != nil || loc != 2 {
+		t.Fatalf("Loc after failed Binary Put positioning = %d, %v; want prior Loc 2", loc, err)
+	}
+	if eof, err := ctx.EOF(145); err != nil || eof {
+		t.Fatalf("EOF after failed Binary Put positioning = %v, %v; want false", eof, err)
+	}
+
+	if err := ctx.PutFileBytes(145, &position, []byte("XY")); err != nil {
+		t.Fatalf("retry Binary Put = %v", err)
+	}
+	if got, want := string(fs.files[path].data), "ABXY"; got != want {
+		t.Fatalf("file after successful Binary Put = %q; want %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+		t.Fatalf("cursor after successful Binary Put = %d, %v; want 4", cursor, err)
+	}
+	if loc, err := ctx.Loc(145); err != nil || loc != 4 {
+		t.Fatalf("Loc after successful Binary Put = %d, %v; want 4", loc, err)
+	}
+	if eof, err := ctx.EOF(145); err != nil || eof {
+		t.Fatalf("EOF after successful Binary Put = %v, %v; want false", eof, err)
+	}
+	if err := ctx.CloseFileNumber(145); err != nil { t.Fatal(err) }
+}
