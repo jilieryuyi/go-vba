@@ -342,3 +342,134 @@ func moduleEnumDeclaration(module *ast.Module, name string) *ast.EnumDeclaration
 func moduleDeclaresEnum(module *ast.Module, name string) bool {
 	return moduleEnumDeclaration(module, name) != nil
 }
+
+// BuildVBAUDTStreamLayout resolves a UDT declaration into the declaration-ordered
+// file representation. It deliberately does not apply host ABI alignment;
+// Random/Binary UDT members are serialized consecutively.
+func (c *EvaluationContext) BuildVBAUDTStreamLayout(moduleName, typeName string) (VBAUDTStreamLayout, error) {
+	if c == nil {
+		return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream resolver: nil evaluation context")
+	}
+	module := c.modules[normalizeIdentifier(moduleName)]
+	if module == nil {
+		return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream resolver: unknown module %q", moduleName)
+	}
+	active := make(map[string]bool)
+	var resolve func(string) (VBAUDTStreamLayout, error)
+	resolve = func(name string) (VBAUDTStreamLayout, error) {
+		key := normalizeIdentifier(name)
+		declaration := module.userTypes[key]
+		if declaration == nil {
+			return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s: type %q is not visible in module %s", typeName, name, moduleName)
+		}
+		identity := module.udtIdentities[key]
+		if identity == "" {
+			return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream resolver: declaration identity for %s.%s is unavailable", moduleRuntimeName(module), declaration.Name)
+		}
+		if active[identity] {
+			return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s: recursive by-value declaration %s", typeName, identity)
+		}
+		active[identity] = true
+		defer delete(active, identity)
+
+		fields := make([]VBAUDTStreamField, 0, len(declaration.Fields))
+		for _, field := range declaration.Fields {
+			if field == nil || strings.TrimSpace(field.Name) == "" || field.Type == nil {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s: invalid field declaration", declaration.Name)
+			}
+			fieldType := strings.TrimSpace(field.Type.Name)
+			if field.Type.IsObject {
+				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Object members have no supported file representation", declaration.Name, field.Name)
+			}
+			if field.Type.IsVariant || strings.EqualFold(fieldType, "Variant") {
+				if field.IsArray || len(field.Dimensions) != 0 {
+					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant arrays require an explicit element declaration", declaration.Name, field.Name)
+				}
+				fields = append(fields, VBAUDTStreamField{Name: field.Name, Variant: true})
+				continue
+			}
+
+			var member VBAUDTStreamField
+			if strings.EqualFold(fieldType, "String") {
+				width, ok := literalInteger(field.Type.FixedLength)
+				if !ok || width < 1 || width > maxVBAUDTFixedStringLength {
+					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String members require a fixed integer width from 1 through %d", declaration.Name, field.Name, maxVBAUDTFixedStringLength)
+				}
+				member = VBAUDTStreamField{Name: field.Name, Kind: runtime.StringKind, FixedStringSize: int(width), Encoding: "ANSI"}
+			} else {
+				kind, intrinsic := vbaUDTIntrinsicKind(fieldType)
+				enumName, enumID := "", ""
+				if !intrinsic && moduleDeclaresEnum(module.module, fieldType) {
+					kind = runtime.LongKind
+					enumDecl := moduleEnumDeclaration(module.module, fieldType)
+					enumName = enumDecl.Name
+					enumID = identity
+					projectID := strings.TrimSpace(module.projectIdentity)
+					if projectID == "" {
+						projectID = strings.TrimSpace(c.projectIdentity)
+					}
+					enumID = projectID + "." + normalizeIdentifier(moduleName) + "." + normalizeIdentifier(enumName)
+				} else if !intrinsic {
+					nested, err := resolve(fieldType)
+					if err != nil {
+						return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: %w", declaration.Name, field.Name, err)
+					}
+					member = VBAUDTStreamField{Name: field.Name, Kind: runtime.UserDefinedKind, Nested: &nested}
+				} else {
+					member = VBAUDTStreamField{Name: field.Name, Kind: kind}
+				}
+				if enumName != "" {
+					member = VBAUDTStreamField{Name: field.Name, Kind: runtime.LongKind, EnumName: enumName, EnumID: enumID}
+				}
+			}
+
+			if field.IsArray || len(field.Dimensions) != 0 {
+				if len(field.Dimensions) == 0 {
+					if member.Kind == runtime.UserDefinedKind {
+						return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic UDT arrays are not yet supported by declaration resolution", declaration.Name, field.Name)
+					}
+					member = VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: member.Kind, ElementSize: member.FixedStringSize, Encoding: member.Encoding}
+					if member.ElementKind == runtime.StringKind {
+						return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic String arrays require explicit element-width metadata", declaration.Name, field.Name)
+					}
+				} else {
+					bounds := make([]runtime.ArrayBound, 0, len(field.Dimensions))
+					for _, dimension := range field.Dimensions {
+						if dimension == nil {
+							return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: nil array bound", declaration.Name, field.Name)
+						}
+						upper, ok := literalInteger(dimension.Upper)
+						if !ok {
+							return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: array upper bound must be an integer literal", declaration.Name, field.Name)
+						}
+						lower := int64(0)
+						if dimension.Lower != nil {
+							var valid bool
+							lower, valid = literalInteger(dimension.Lower)
+							if !valid {
+								return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: array lower bound must be an integer literal", declaration.Name, field.Name)
+							}
+						}
+						bounds = append(bounds, runtime.ArrayBound{Lower: lower, Upper: upper})
+					}
+					if len(bounds) == 0 {
+						return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: fixed array has no dimensions", declaration.Name, field.Name)
+					}
+					if member.Kind == runtime.UserDefinedKind {
+						member = VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind, ElementNested: member.Nested}
+					} else {
+						member = VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: bounds, ElementKind: member.Kind, ElementSize: member.FixedStringSize, Encoding: member.Encoding, ElementEnumName: member.EnumName, ElementEnumID: member.EnumID}
+					}
+				}
+			}
+			fields = append(fields, member)
+		}
+		layout, err := NewVBAUDTStreamLayout(declaration.Name, fields)
+		if err != nil {
+			return VBAUDTStreamLayout{}, err
+		}
+		layout.TypeIdentity = identity
+		return layout, nil
+	}
+	return resolve(typeName)
+}
