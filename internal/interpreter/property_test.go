@@ -6518,6 +6518,12 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
 			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Value = stored"),
+			},
+			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
 				Parameters: []*ast.Parameter{
@@ -6568,7 +6574,7 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	if valueReference.reads != 0 || valueReference.writes != 0 {
 		t.Errorf("final Property Let value callbacks = reads %d, writes %d; want no access to caller storage", valueReference.reads, valueReference.writes)
 	}
-	storedValue, evalErr := ctx.Evaluate(parseExpressionForContext("item.stored"))
+	storedValue, evalErr := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if evalErr != nil {
 		t.Fatal(evalErr)
 	}
