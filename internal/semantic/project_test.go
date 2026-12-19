@@ -1,5 +1,1093 @@
 package semantic
 
+// ---- Consolidated from internal/semantic/project_analysis_test.go ----
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
+)
+
+func TestAnalyzeProjectSemanticsUsesBuiltinsAndDiagnosesUnknownNames(t *testing.T) {
+	model, err := project.New("Demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name:     "Run",
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Expression: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.IdentifierExpression{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Name:     "Len",
+					},
+					Arguments: []*ast.Argument{{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Value: &ast.IdentifierExpression{
+							NodeBase: ast.NodeBase{Span: testSpan()},
+							Name:     "missingValue",
+						},
+					}},
+				},
+			},
+		},
+	}
+	module := &ast.Module{
+		Name:    "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "count",
+				Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			procedure,
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := analysis.ModuleOptions["module1"]; !got.Explicit {
+		t.Fatalf("Option Explicit = false, want true")
+	}
+	if len(analysis.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %d, want 1: %#v", len(analysis.Diagnostics), analysis.Diagnostics)
+	}
+	if analysis.Diagnostics[0].Code != "SEM007" || analysis.Diagnostics[0].Message != "variable or type is not declared: missingValue" {
+		t.Fatalf("unexpected diagnostic: %#v", analysis.Diagnostics[0])
+	}
+	if !IsVBABuiltin("lEn") || IsVBABuiltin("notAFunction") {
+		t.Fatal("built-in catalog lookup is not case-insensitive or accepted an unknown name")
+	}
+}
+
+func TestAnalyzeProjectSemanticsChecksDeclarationTypesAndInitializers(t *testing.T) {
+	model, _ := project.New("Demo")
+	module := &ast.Module{
+		Name:    "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item",
+				Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "UnknownType"},
+			}}},
+			&ast.ConstantDeclaration{
+				Name: "Answer",
+				Value: &ast.IdentifierExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Name:     "UnknownConstant",
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 2 {
+		t.Fatalf("diagnostics = %d, want 2: %#v", len(analysis.Diagnostics), analysis.Diagnostics)
+	}
+	codes := map[string]int{}
+	for _, diagnostic := range analysis.Diagnostics {
+		codes[diagnostic.Code]++
+	}
+	if codes["SEM014"] != 1 || codes["SEM007"] != 1 {
+		t.Fatalf("diagnostic codes = %#v, want one SEM014 and one SEM007", codes)
+	}
+}
+
+func testSpan() source.Span {
+	return source.Span{
+		Start: source.Position{Line: 1, Column: 1},
+		End:   source.Position{Line: 1, Column: 8},
+	}
+}
+
+
+func TestValidateProjectSemanticsReturnsAllErrorsAndKeepsAnalysis(t *testing.T) {
+	model, err := project.New("Invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name:    "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item",
+				Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "MissingType"},
+			}}},
+			&ast.ConstantDeclaration{
+				Name: "Answer",
+				Value: &ast.IdentifierExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Name:     "MissingConstant",
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := ValidateProjectSemantics(model)
+	if err == nil {
+		t.Fatal("expected project validation error")
+	}
+	if analysis == nil {
+		t.Fatal("validation error must retain the analysis result")
+	}
+	validation, ok := err.(*ProjectValidationError)
+	if !ok {
+		t.Fatalf("error type = %T, want *ProjectValidationError", err)
+	}
+	if len(validation.Diagnostics) != 2 {
+		t.Fatalf("validation diagnostics = %d, want 2: %#v", len(validation.Diagnostics), validation.Diagnostics)
+	}
+	for _, diagnostic := range validation.Diagnostics {
+		if diagnostic.Severity != source.SeverityError {
+			t.Fatalf("validation included non-error diagnostic: %#v", diagnostic)
+		}
+	}
+	if validation.Error() == "" {
+		t.Fatal("validation error must have a useful message")
+	}
+}
+
+func TestValidateProjectSemanticsAcceptsValidProject(t *testing.T) {
+	model, err := project.New("Valid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name:    "Module1",
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := ValidateProjectSemantics(model)
+	if err != nil {
+		t.Fatalf("valid project rejected: %v", err)
+	}
+	if analysis == nil {
+		t.Fatal("valid project returned no analysis")
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Severity == source.SeverityError {
+			t.Fatalf("valid project has error diagnostic: %#v", diagnostic)
+		}
+	}
+}
+
+
+func TestAnalyzeProjectSemanticsRejectsInvalidArrayBounds(t *testing.T) {
+	model, err := project.New("InvalidArray")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"},
+				Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "Limit"}}},
+			}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	found := false
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM018" { found = true }
+	}
+	if !found { t.Fatalf("expected SEM018 array diagnostic, got %#v", analysis.Diagnostics) }
+	if _, err := ValidateProjectSemantics(model); err == nil {
+		t.Fatal("invalid array declaration must fail project validation")
+	}
+}
+
+func TestAnalyzeProjectSemanticsAcceptsDynamicArrayDeclaration(t *testing.T) {
+	model, err := project.New("DynamicArray")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM018" { t.Fatalf("dynamic array rejected: %#v", diagnostic) }
+	}
+}
+
+
+func TestAnalyzeProjectSemanticsIncludesUDTDependencySnapshot(t *testing.T) {
+	model, err := project.New("AnalysisUDT")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Envelope",
+				Fields: []*ast.VariableDeclarator{{Name:"Payload", Type:&ast.TypeReference{Name:"Payload"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Payload",
+				Fields: []*ast.VariableDeclarator{{Name:"Text", Type:&ast.TypeReference{Name:"String"}}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Types.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	if analysis.UDTDependencies == nil { t.Fatal("analysis omitted UDT dependency snapshot") }
+	if len(analysis.UDTDependencies.Nodes) != 2 || len(analysis.UDTDependencies.Edges) != 1 {
+		t.Fatalf("unexpected UDT snapshot: nodes=%d edges=%d", len(analysis.UDTDependencies.Nodes), len(analysis.UDTDependencies.Edges))
+	}
+	if analysis.UDTDependencies.HasCycles() { t.Fatal("acyclic UDT graph reported a cycle") }
+}
+
+func TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry(t *testing.T) {
+	library, err := project.New("ReferencedTypes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{REFERENCED-TYPES}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Payload",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Text", Type: &ast.TypeReference{Name: "String"},
+				}},
+			},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("DataLib", library); err != nil {
+		t.Fatal(err)
+	}
+	field := &ast.VariableDeclarator{
+		Name: "Body", Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Payload"},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Envelope", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Message",
+				Fields: []*ast.VariableDeclarator{field},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Current", Type: &ast.TypeReference{Name: "Payload"},
+			}}},
+		},
+	}, "Envelope.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM014" || diagnostic.Code == "SEM016" {
+			t.Fatalf("referenced UDT field was not resolved: %#v", diagnostic)
+		}
+	}
+	descriptors := analysis.Scopes.LookupTypesByName("Message")
+	if len(descriptors) != 1 || len(descriptors[0].Fields) != 1 {
+		t.Fatalf("Message descriptors = %#v", descriptors)
+	}
+	resolvedField := descriptors[0].Fields[0]
+	if !resolvedField.TypeResolved {
+		t.Fatalf("referenced field remains unresolved: %#v", resolvedField)
+	}
+	if resolvedField.Type.Kind != UserDefinedType ||
+		resolvedField.Type.Name != "Payload" ||
+		resolvedField.Type.ProjectIdentity != library.Identity() ||
+		resolvedField.Type.ModuleName != "Types" {
+		t.Fatalf("referenced field type lost owner identity: %#v", resolvedField.Type)
+	}
+	if resolvedField.Type.Symbol == nil || resolvedField.Type.Symbol.ProjectIdentity != library.Identity() {
+		t.Fatalf("referenced field type lost declaration symbol identity: %#v", resolvedField.Type)
+	}
+	// The consumer registry must also expose the referenced type descriptor
+	// by its canonical source identity, not merely return a foreign Symbol.
+	importedDescriptor, ok := analysis.Scopes.LookupType(resolvedField.Type.Identity())
+	if !ok {
+		t.Fatal("referenced Payload descriptor is missing from consumer TypeRegistry")
+	}
+	if importedDescriptor.Symbol != resolvedField.Type.Symbol || importedDescriptor.Resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("referenced descriptor lost source ownership: %#v", importedDescriptor)
+	}
+	if len(importedDescriptor.Fields) != 1 || importedDescriptor.Fields[0].Name != "Text" ||
+		!importedDescriptor.Fields[0].TypeResolved || importedDescriptor.Fields[0].Type.Kind != IntrinsicType {
+		t.Fatalf("referenced UDT field metadata was not indexed: %#v", importedDescriptor.Fields)
+	}
+
+	moduleScope, ok := analysis.Scopes.ModuleScope("Envelope")
+	if !ok {
+		t.Fatal("consumer module scope missing")
+	}
+	current, ok := moduleScope.LookupLocal("Current")
+	if !ok || current.DeclaredType == nil {
+		t.Fatalf("consumer variable type was not rebound after reference import: %#v", current)
+	}
+	if current.DeclaredType.ProjectIdentity != library.Identity() ||
+		current.DeclaredType.ModuleName != "Types" ||
+		current.DeclaredType.Symbol != resolvedField.Type.Symbol {
+		t.Fatalf("consumer variable lost referenced type identity: %#v", current.DeclaredType)
+	}
+}
+
+func TestAnalyzeProjectSemanticsResolvesNestedReferencedUDTFieldTypes(t *testing.T) {
+	base, err := project.New("BaseTypes")
+	if err != nil { t.Fatal(err) }
+	base.GUID = "{BASE-TYPES}"
+	if _, err := base.AddModule(&ast.Module{
+		Name: "CoreTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Core",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+		},
+	}, "CoreTypes.bas"); err != nil { t.Fatal(err) }
+
+	middle, err := project.New("MiddleTypes")
+	if err != nil { t.Fatal(err) }
+	middle.GUID = "{MIDDLE-TYPES}"
+	if err := middle.AddProjectReference("BaseLib", base); err != nil { t.Fatal(err) }
+	if _, err := middle.AddModule(&ast.Module{
+		Name: "EnvelopeTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Envelope",
+				Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: &ast.TypeReference{Name: "Core"}}}},
+		},
+	}, "EnvelopeTypes.bas"); err != nil { t.Fatal(err) }
+
+	consumer, err := project.New("NestedConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("MiddleLib", middle); err != nil { t.Fatal(err) }
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Current", Type: &ast.TypeReference{Name: "Envelope"},
+			}}},
+		},
+	}, "Main.bas"); err != nil { t.Fatal(err) }
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM014" || diagnostic.Code == "SEM016" {
+			t.Fatalf("nested referenced field type was not resolved: %#v", diagnostic)
+		}
+	}
+	envelopes := analysis.Scopes.LookupTypesByName("Envelope")
+	if len(envelopes) != 1 || len(envelopes[0].Fields) != 1 {
+		t.Fatalf("Envelope descriptors = %#v", envelopes)
+	}
+	field := envelopes[0].Fields[0]
+	if !field.TypeResolved || field.Type.Name != "Core" ||
+		field.Type.ProjectIdentity != base.Identity() ||
+		field.Type.ModuleName != "CoreTypes" {
+		t.Fatalf("nested field lost transitive source type identity: %#v", field)
+	}
+	coreDescriptor, ok := analysis.Scopes.LookupType(field.Type.Identity())
+	if !ok {
+		t.Fatal("transitive Core descriptor is missing from consumer registry")
+	}
+	if coreDescriptor.Symbol != field.Type.Symbol || coreDescriptor.Resolved.ProjectIdentity != base.Identity() {
+		t.Fatalf("transitive Core descriptor lost source identity: %#v", coreDescriptor)
+	}
+	if len(coreDescriptor.Fields) != 1 || coreDescriptor.Fields[0].Name != "Value" ||
+		!coreDescriptor.Fields[0].TypeResolved || coreDescriptor.Fields[0].Type.Kind != IntrinsicType {
+		t.Fatalf("transitive Core field metadata is incomplete: %#v", coreDescriptor.Fields)
+	}
+
+	if _, err := analysis.Scopes.ResolveTypeReference("Main", &ast.TypeReference{Name: "Core"}); !errors.Is(err, ErrUnknownType) {
+		t.Fatalf("transitive dependency leaked into consumer unqualified namespace: %v", err)
+	}
+}
+
+
+func TestAnalyzeProjectSemanticsReportsPropertyNameConflictWithoutAborting(t *testing.T) {
+	model, err := project.New("PropertyNameConflict")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Item"}}},
+			&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "String"}},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatalf("analysis aborted instead of returning semantic diagnostic: %v", err) }
+	found := false
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM033" { found = true; break }
+	}
+	if !found { t.Fatalf("diagnostics = %#v, want SEM033", analysis.Diagnostics) }
+}
+
+
+// ---- Consolidated from internal/semantic/project_constant_defaults_test.go ----
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+func integerConstant(value string) ast.Expression {
+	return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
+}
+
+func TestAnalyzeProjectSemanticsEvaluatesImportedConstantsInDeclaringModule(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden := &ast.ConstantDeclaration{Name: "HiddenBase", Access: ast.PrivateAccess, Value: integerConstant("40")}
+	exported := &ast.ConstantDeclaration{
+		Name: "ExportedValue", Access: ast.PublicAccess,
+		Value: &ast.BinaryExpression{
+			Left:     &ast.IdentifierExpression{Name: "HiddenBase"},
+			Operator: token.Token{Kind: token.Plus, Lexeme: "+"},
+			Right:    integerConstant("2"),
+		},
+	}
+	enum := &ast.EnumDeclaration{
+		Name: "PublicMode", Access: ast.PublicAccess,
+		Members: []*ast.EnumMember{{
+			Name: "Fast",
+			Value: &ast.BinaryExpression{
+				Left:     &ast.IdentifierExpression{Name: "HiddenBase"},
+				Operator: token.Token{Kind: token.Plus, Lexeme: "+"},
+				Right:    integerConstant("3"),
+			},
+		}},
+	}
+	if _, err := library.AddModule(&ast.Module{
+		Name: "PublicAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{hidden, exported, enum},
+	}, "PublicAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	defaults := &ast.ProcedureDeclaration{
+		Name: "UseDefaults", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "value", Optional: true, Default: &ast.IdentifierExpression{Name: "ExportedValue"}},
+			{Name: "mode", Optional: true, Default: &ast.MemberExpression{
+				Receiver: &ast.IdentifierExpression{Name: "PublicMode"},
+				Name:     "Fast",
+			}},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{defaults},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" || diagnostic.Code == "SEM027" || diagnostic.Code == "SEM028" || diagnostic.Code == "SEM029" {
+			t.Fatalf("valid imported constant dependency produced diagnostic: %+v", diagnostic)
+		}
+	}
+}
+
+func TestAnalyzeProjectSemanticsDoesNotExportPrivateConstantDependencies(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddModule(&ast.Module{
+		Name: "PublicAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "HiddenBase", Access: ast.PrivateAccess, Value: integerConstant("40")},
+			&ast.ConstantDeclaration{Name: "ExportedValue", Access: ast.PublicAccess, Value: integerConstant("42")},
+		},
+	}, "PublicAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "UsePrivate", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{{Name: "value", Optional: true, Default: &ast.IdentifierExpression{Name: "HiddenBase"}}},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("private dependency must remain invisible to consumer; diagnostics=%+v", analysis.Diagnostics)
+	}
+}
+
+func TestAnalyzeProjectSemanticsHonorsOptionPrivateForImportedConstants(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddModule(&ast.Module{
+		Name: "PrivateAPI", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "ExportedValue", Access: ast.PublicAccess, Value: integerConstant("42")},
+			&ast.EnumDeclaration{Name: "PublicMode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Fast"}}},
+		},
+	}, "PrivateAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "UseHiddenAPI", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "value", Optional: true, Default: &ast.IdentifierExpression{Name: "ExportedValue"}},
+			{Name: "mode", Optional: true, Default: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "PublicMode"}, Name: "Fast"}},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "ConsumerAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "ConsumerAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM026" {
+			count++
+		}
+	}
+	if count != 2 {
+		t.Fatalf("Option Private Module must hide both exports; SEM026 count=%d diagnostics=%+v", count, analysis.Diagnostics)
+	}
+}
+
+
+// ---- Consolidated from internal/semantic/project_exports_test.go ----
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+func TestBuildProjectExportViewFiltersAccessAndModuleOptions(t *testing.T) {
+	model, _ := project.New("Library")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "PublicAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Run", Kind: ast.SubProcedure},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "SharedValue"}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "InternalValue"}}},
+			&ast.ConstantDeclaration{Name: "DefaultPrivate"},
+			&ast.ConstantDeclaration{Access: ast.PublicAccess, Name: "Version"},
+		},
+	}, "PublicAPI.bas")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "HiddenAPI", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "HiddenRun", Kind: ast.SubProcedure},
+		},
+	}, "HiddenAPI.bas")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Create", Kind: ast.SubProcedure},
+		},
+	}, "Customer.cls")
+
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := BuildProjectExportView(model, scopes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Run", "SharedValue", "Version"} {
+		if got := view.Lookup(name); len(got) != 1 {
+			t.Errorf("export %q count = %d, want 1", name, len(got))
+		}
+	}
+	for _, name := range []string{"InternalValue", "DefaultPrivate", "HiddenRun", "Create"} {
+		if got := view.Lookup(name); len(got) != 0 {
+			t.Errorf("non-exported %q unexpectedly exported: %#v", name, got)
+		}
+	}
+}
+
+func TestBuildProjectExportViewDoesNotChangeLocalPrivateModuleScope(t *testing.T) {
+	model, _ := project.New("Library")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "InternalAPI", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "InternalRun", Kind: ast.SubProcedure},
+		},
+	}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := scopes.ModuleMember("InternalAPI", "InternalRun"); !ok {
+		t.Fatal("Option Private Module must not hide declarations inside the owning project")
+	}
+	view, err := BuildProjectExportView(model, scopes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Lookup("InternalRun"); len(got) != 0 {
+		t.Fatalf("Option Private Module export = %#v, want none", got)
+	}
+}
+
+func TestBuildProjectExportViewRejectsNilInputs(t *testing.T) {
+	model, _ := project.New("Library")
+	if _, err := BuildProjectExportView(nil, nil); err != ErrNilProject {
+		t.Fatalf("nil project error = %v", err)
+	}
+	if _, err := BuildProjectExportView(model, nil); err != ErrNilProjectScopes {
+		t.Fatalf("nil scopes error = %v", err)
+	}
+}
+
+
+func TestBuildProjectExportViewExportsOnlyExplicitlyExposedClasses(t *testing.T) {
+	model, _ := project.New("ClassLibrary")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "VisibleCustomer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.LiteralExpression{Token: token.Token{Kind: token.Keyword, Lexeme: "True"}}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "DisplayName", Kind: ast.FunctionProcedure},
+		},
+	}, "VisibleCustomer.cls")
+	_, _ = model.AddModule(&ast.Module{
+		Name: "InternalCustomer", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Secret", Kind: ast.FunctionProcedure},
+		},
+	}, "InternalCustomer.cls")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := BuildProjectExportView(model, scopes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visible := view.Lookup("VisibleCustomer")
+	if len(visible) != 1 || visible[0].Kind != ClassSymbol {
+		t.Fatalf("VisibleCustomer export = %#v, want one ClassSymbol", visible)
+	}
+	if hidden := view.Lookup("InternalCustomer"); len(hidden) != 0 {
+		t.Fatalf("unexposed class unexpectedly exported: %#v", hidden)
+	}
+	if members := view.Lookup("DisplayName"); len(members) != 0 {
+		t.Fatalf("class instance member was flattened into project exports: %#v", members)
+	}
+}
+
+
+// ---- Consolidated from internal/semantic/project_loader_test.go ----
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
+)
+
+type projectLoaderMap map[string]string
+
+func (m projectLoaderMap) ReadFile(name string) ([]byte, error) {
+	value, ok := m[name]
+	if !ok {
+		return nil, errors.New("file not found")
+	}
+	return []byte(value), nil
+}
+
+func TestLoadProjectSourcesValidatesOnlyAfterAllModulesAreRegistered(t *testing.T) {
+	inputs := []project.ModuleSource{
+		{Name: "Constants", Kind: ast.StandardModule, Path: "Constants.bas", Text: "Option Explicit\nPublic Const BaseValue As Long = 40"},
+		{Name: "Consumer", Kind: ast.StandardModule, Path: "Consumer.bas", Text: "Option Explicit\nPublic Function ReadValue(Optional value As Long = BaseValue) As Long\nReadValue = value\nEnd Function"},
+	}
+	model, analysis, diagnostics, err := LoadProjectSources("Complete", "", inputs)
+	if err != nil {
+		t.Fatalf("load valid cross-module constant default: %v", err)
+	}
+	if model == nil || analysis == nil {
+		t.Fatal("successful load must return both project and semantic analysis")
+	}
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected parser diagnostics: %+v", diagnostics)
+	}
+	if len(model.Modules) != 2 {
+		t.Fatalf("module count = %d, want 2", len(model.Modules))
+	}
+}
+
+func TestLoadProjectSourcesRejectsSemanticErrorsWithoutPublishingProject(t *testing.T) {
+	inputs := []project.ModuleSource{
+		{Name: "Main", Kind: ast.StandardModule, Text: "Option Explicit\nPublic Sub Run()\nmissingName = 1\nEnd Sub"},
+	}
+	model, analysis, _, err := LoadProjectSources("Invalid", "", inputs)
+	if model != nil {
+		t.Fatalf("semantically invalid project was published: %#v", model)
+	}
+	if analysis == nil {
+		t.Fatal("semantic analysis must be retained for diagnostics")
+	}
+	var validation *ProjectValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("error = %v, want ProjectValidationError", err)
+	}
+	if len(validation.Diagnostics) == 0 || validation.Diagnostics[0].Code != "SEM007" {
+		t.Fatalf("validation diagnostics = %+v, want SEM007", validation.Diagnostics)
+	}
+}
+
+func TestLoadProjectFilesUsesSameValidationBoundary(t *testing.T) {
+	files := projectLoaderMap{
+		"Constants.bas": "Option Explicit\nPublic Const Answer As Long = 42",
+		"Main.bas": "Option Explicit\nPublic Function GetAnswer(Optional value As Long = Answer) As Long\nGetAnswer = value\nEnd Function",
+	}
+	model, analysis, diagnostics, err := LoadProjectFiles("FromFS", "", files, []string{"Constants.bas", "Main.bas"})
+	if err != nil {
+		t.Fatalf("load project files: %v", err)
+	}
+	if model == nil || analysis == nil || len(diagnostics) != 0 {
+		t.Fatalf("model=%v analysis=%v diagnostics=%+v", model != nil, analysis != nil, diagnostics)
+	}
+}
+
+func TestLoadVBAProjectValidatesManifestLoadedModules(t *testing.T) {
+	files := projectLoaderMap{
+		"Demo.vbp": "Type=Exe\nName=Demo\nModule=Constants; Constants.bas\nModule=Main; Main.bas\n",
+		"Constants.bas": "Option Explicit\nPublic Const Answer As Long = 42",
+		"Main.bas": "Option Explicit\nPublic Function GetAnswer(Optional value As Long = Answer) As Long\nGetAnswer = value\nEnd Function",
+	}
+	model, analysis, diagnostics, err := LoadVBAProject("Demo.vbp", files)
+	if err != nil {
+		t.Fatalf("load VBP: %v", err)
+	}
+	if model == nil || model.VBP == nil || analysis == nil || len(diagnostics) != 0 {
+		t.Fatalf("model=%v manifest=%v analysis=%v diagnostics=%+v", model != nil, model != nil && model.VBP != nil, analysis != nil, diagnostics)
+	}
+}
+
+func TestLoadProjectSourcesDoesNotPublishSyntaxInvalidProject(t *testing.T) {
+	model, analysis, diagnostics, err := LoadProjectSources("SyntaxBroken", "", []project.ModuleSource{
+		{Name: "Main", Kind: ast.StandardModule, Text: "not a declaration"},
+	})
+	if err != nil {
+		t.Fatalf("syntax diagnostics should remain diagnostic results, got error: %v", err)
+	}
+	if model != nil || analysis != nil || len(diagnostics) == 0 || diagnostics[0].Severity != source.SeverityError {
+		t.Fatalf("model=%v analysis=%v diagnostics=%+v", model != nil, analysis != nil, diagnostics)
+	}
+}
+
+
+// ---- Consolidated from internal/semantic/project_reference_graph_test.go ----
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+func graphProject(t *testing.T, name, guid string) *project.Project {
+	t.Helper()
+	p, err := project.New(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.GUID = guid
+	return p
+}
+
+func TestBuildProjectReferenceGraphFindsTransitiveCycle(t *testing.T) {
+	a := graphProject(t, "A", "{GRAPH-A}")
+	b := graphProject(t, "B", "{GRAPH-B}")
+	c := graphProject(t, "C", "{GRAPH-C}")
+	if err := a.AddProjectReference("ToB", b); err != nil { t.Fatal(err) }
+	if err := b.AddProjectReference("ToC", c); err != nil { t.Fatal(err) }
+	if err := c.AddProjectReference("BackToA", a); err != nil { t.Fatal(err) }
+
+	graph, err := BuildProjectReferenceGraph(a)
+	if err != nil { t.Fatal(err) }
+	if !graph.HasCycles() { t.Fatal("expected a transitive cycle") }
+	if len(graph.Projects) != 3 || len(graph.Edges) != 3 {
+		t.Fatalf("graph sizes: projects=%d edges=%d", len(graph.Projects), len(graph.Edges))
+	}
+	want := ProjectReferenceCycle{
+		Projects: []string{"A", "B", "C", "A"},
+		Identities: []string{a.Identity(), b.Identity(), c.Identity(), a.Identity()},
+		Aliases: []string{"ToB", "ToC", "BackToA"},
+	}
+	if !reflect.DeepEqual(graph.Cycles[0], want) {
+		t.Fatalf("cycle = %#v, want %#v", graph.Cycles[0], want)
+	}
+}
+
+func TestBuildProjectReferenceGraphKeepsAcyclicDiamondAndDuplicateEdges(t *testing.T) {
+	root := graphProject(t, "Root", "{GRAPH-ROOT}")
+	left := graphProject(t, "Left", "{GRAPH-LEFT}")
+	right := graphProject(t, "Right", "{GRAPH-RIGHT}")
+	shared := graphProject(t, "Shared", "{GRAPH-SHARED}")
+	for _, edge := range []struct{ from *project.Project; alias string; to *project.Project }{
+		{root, "L", left}, {root, "R", right}, {root, "LAgain", left},
+		{left, "Shared", shared}, {right, "Shared", shared},
+	} {
+		if err := edge.from.AddProjectReference(edge.alias, edge.to); err != nil { t.Fatal(err) }
+	}
+	graph, err := BuildProjectReferenceGraph(root)
+	if err != nil { t.Fatal(err) }
+	if graph.HasCycles() { t.Fatalf("unexpected cycles: %#v", graph.Cycles) }
+	if len(graph.Projects) != 4 { t.Fatalf("projects = %d, want 4", len(graph.Projects)) }
+	if len(graph.Edges) != 5 { t.Fatalf("edges = %d, want 5", len(graph.Edges)) }
+	if graph.Edges[0].Alias != "L" || graph.Edges[2].Alias != "LAgain" {
+		t.Fatalf("declared edge order was not preserved: %#v", graph.Edges)
+	}
+}
+
+
+func TestBuildProjectReferenceGraphDisambiguatesSameNamedProjectsByIdentity(t *testing.T) {
+	root := graphProject(t, "Root", "{GRAPH-DUP-ROOT}")
+	first := graphProject(t, "Shared", "{GRAPH-DUP-FIRST}")
+	second := graphProject(t, "Shared", "{GRAPH-DUP-SECOND}")
+	if err := root.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("Back", root); err != nil {
+		t.Fatal(err)
+	}
+
+	graph, err := BuildProjectReferenceGraph(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graph.Cycles) != 1 {
+		t.Fatalf("cycles = %#v, want one cycle", graph.Cycles)
+	}
+	cycle := graph.Cycles[0]
+	if !reflect.DeepEqual(cycle.Projects, []string{"Root", "Shared", "Shared", "Root"}) {
+		t.Fatalf("display path = %#v", cycle.Projects)
+	}
+	wantIdentities := []string{root.Identity(), first.Identity(), second.Identity(), root.Identity()}
+	if !reflect.DeepEqual(cycle.Identities, wantIdentities) {
+		t.Fatalf("identity path = %#v, want %#v", cycle.Identities, wantIdentities)
+	}
+	if !reflect.DeepEqual(cycle.Aliases, []string{"First", "Second", "Back"}) {
+		t.Fatalf("alias path = %#v", cycle.Aliases)
+	}
+}
+
+func TestBuildProjectReferenceGraphFindsSelfReferenceAndRejectsNil(t *testing.T) {
+	self := graphProject(t, "Self", "{GRAPH-SELF}")
+	if err := self.AddProjectReference("SelfRef", self); err != nil { t.Fatal(err) }
+	graph, err := BuildProjectReferenceGraph(self)
+	if err != nil { t.Fatal(err) }
+	if len(graph.Cycles) != 1 || !reflect.DeepEqual(graph.Cycles[0].Projects, []string{"Self", "Self"}) {
+		t.Fatalf("self cycle = %#v", graph.Cycles)
+	}
+	if _, err := BuildProjectReferenceGraph(nil); !errors.Is(err, ErrNilProjectReferenceGraph) {
+		t.Fatalf("nil root error = %v", err)
+	}
+}
+
+
+// ---- Consolidated from internal/semantic/project_references_refresh_test.go ----
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+func TestProjectReferenceResolverRefreshRebuildsExportSnapshots(t *testing.T) {
+	library, err := project.New("RefreshLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{REFRESH-LIBRARY}"
+	consumer, err := project.New("RefreshConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{REFRESH-CONSUMER}"
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+
+	original, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "RunMode", Members: []*ast.EnumMember{{Name: "Ready"}}},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A resolver already handed to an analysis remains a stable snapshot.
+	if _, err := original.ResolveQualifiedType("Lib", "Types", "RunMode"); !errors.Is(err, ErrUnknownReferencedModule) {
+		t.Fatalf("old resolver observed later module mutation: %v", err)
+	}
+
+	refreshed, err := original.Refresh()
+	if err != nil {
+		t.Fatalf("refresh resolver: %v", err)
+	}
+	if refreshed == original {
+		t.Fatal("Refresh returned the original snapshot")
+	}
+	resolved, err := refreshed.ResolveQualifiedType("Lib", "Types", "RunMode")
+	if err != nil {
+		t.Fatalf("refreshed resolver did not observe exported type: %v", err)
+	}
+	if resolved.Kind != EnumType || resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("resolved type = %#v, want library enum identity %q", resolved, library.Identity())
+	}
+
+	// Refresh is repeatable and does not mutate the previous refreshed view.
+	again, err := refreshed.Refresh()
+	if err != nil {
+		t.Fatalf("second refresh: %v", err)
+	}
+	if _, err := again.ResolveQualifiedType("Lib", "Types", "RunMode"); err != nil {
+		t.Fatalf("second refreshed resolver lost exported type: %v", err)
+	}
+}
+
+func TestProjectReferenceResolverRefreshRejectsNilReceiver(t *testing.T) {
+	var resolver *ProjectReferenceResolver
+	if _, err := resolver.Refresh(); !errors.Is(err, ErrNilProject) {
+		t.Fatalf("Refresh error = %v, want ErrNilProject", err)
+	}
+}
+
+func TestProjectReferenceResolverRefreshObservesReferenceGraphChanges(t *testing.T) {
+	library, err := project.New("LateLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{LATE-LIBRARY}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "PublicAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Lifecycle", Members: []*ast.EnumMember{{Name: "Loaded"}}},
+		},
+	}, "PublicAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("LateConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{LATE-CONSUMER}"
+	original, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := consumer.AddProjectReference("LateLib", library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := original.ResolveQualifiedType("LateLib", "PublicAPI", "Lifecycle"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("old resolver observed newly-added reference: %v", err)
+	}
+
+	refreshed, err := original.Refresh()
+	if err != nil {
+		t.Fatalf("refresh after reference graph change: %v", err)
+	}
+	resolved, err := refreshed.ResolveQualifiedType("LateLib", "PublicAPI", "Lifecycle")
+	if err != nil {
+		t.Fatalf("refreshed resolver did not observe new reference: %v", err)
+	}
+	if resolved.Kind != EnumType || resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("resolved type = %#v, want enum owned by %q", resolved, library.Identity())
+	}
+}
+
+
+// ---- Consolidated from internal/semantic/project_references_test.go ----
 import (
 	"errors"
 	"testing"
@@ -1785,5 +2873,521 @@ func TestQualifiedUDTArrayWithUnknownAliasDoesNotBecomeVariant(t *testing.T) {
 	}
 	if field.Array == nil || !field.Array.Dynamic || field.StorageKind != UDTFieldStorageDynamicArray {
 		t.Fatalf("array shape should remain available independently of element resolution: %#v", field)
+	}
+}
+
+
+// ---- Consolidated from internal/semantic/project_scopes_test.go ----
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+)
+
+func TestBuildProjectScopesIndexesModuleDeclarations(t *testing.T) {
+	model, _ := project.New("Sample")
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Calculate",
+		Kind: ast.FunctionProcedure,
+		Parameters: []*ast.Parameter{
+			{Name: "factor"},
+		},
+	}
+	module, err := model.AddModule(&ast.Module{
+		Name: "Core",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "total"}}},
+			&ast.ConstantDeclaration{Name: "Limit"},
+			procedure,
+			&ast.EnumDeclaration{Name: "Mode", Members: []*ast.EnumMember{{Name: "Fast"}}},
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Code"}}},
+			&ast.EventDeclaration{Name: "Changed"},
+			&ast.ExternalDeclaration{Name: "Sleep"},
+		},
+	}, "Core.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = module
+
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleScope, ok := scopes.ModuleScope("cOrE")
+	if !ok {
+		t.Fatal("module scope lookup failed")
+	}
+	for _, name := range []string{"total", "limit", "calculate", "mode", "fast", "record", "changed", "sleep"} {
+		if _, ok := moduleScope.Lookup(name); !ok {
+			t.Errorf("module scope cannot resolve %q", name)
+		}
+	}
+	procedureScope, ok := scopes.ProcedureScope(procedure)
+	if !ok {
+		t.Fatal("procedure scope missing")
+	}
+	if symbol, ok := procedureScope.Lookup("FACTOR"); !ok || symbol.Kind != ParameterSymbol {
+		t.Fatalf("parameter lookup = %#v, %v", symbol, ok)
+	}
+	if symbol, ok := procedureScope.Lookup("TOTAL"); !ok || symbol.Kind != VariableSymbol {
+		t.Fatalf("parent module lookup = %#v, %v", symbol, ok)
+	}
+	typeScope := scopes.Types[model.Modules[0].Syntax.Declarations[4].(*ast.UserTypeDeclaration)]
+	if symbol, ok := typeScope.LookupLocal("code"); !ok || symbol.Kind != VariableSymbol {
+		t.Fatalf("user type field lookup = %#v, %v", symbol, ok)
+	}
+}
+
+func TestBuildProjectScopesCreatesClassSymbol(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	symbol, ok := scopes.Project.Lookup("customer")
+	if !ok || symbol.Kind != ClassSymbol {
+		t.Fatalf("class module symbol = %#v, %v", symbol, ok)
+	}
+}
+
+func TestBuildProjectScopesRejectsDuplicateDeclarations(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Broken",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Value"}}},
+			&ast.ConstantDeclaration{Name: "value"},
+		},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildProjectScopes(model); !errors.Is(err, ErrDuplicateSymbol) {
+		t.Fatalf("duplicate declaration error = %v", err)
+	}
+}
+
+func TestBuildProjectScopesRejectsNilProject(t *testing.T) {
+	if _, err := BuildProjectScopes(nil); !errors.Is(err, ErrNilProject) {
+		t.Fatalf("nil project error = %v", err)
+	}
+}
+
+func TestQualifiedModuleMemberLookupPreservesPropertyAccessors(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Customer",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyGetProcedure},
+			&ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyLetProcedure},
+		},
+	}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	members, ok := scopes.ModuleMember("customer", "VALUE")
+	if !ok || len(members) != 2 {
+		t.Fatalf("qualified property members = %#v, %v", members, ok)
+	}
+	if members[0].Kind != ProcedureSymbol || members[1].Kind != ProcedureSymbol {
+		t.Fatalf("unexpected member kinds: %#v", members)
+	}
+	if _, ok := scopes.ModuleMember("customer", "missing"); ok {
+		t.Fatal("missing qualified member unexpectedly resolved")
+	}
+}
+
+func TestClassModuleUsesClassScope(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := scopes.ModuleScope("Customer")
+	if !ok || scope.Kind != ClassScope {
+		t.Fatalf("class module scope = %#v", scope)
+	}
+}
+
+func TestBuildProjectScopesIndexesProcedureLocalDeclarations(t *testing.T) {
+	model, _ := project.New("Sample")
+	procedure := &ast.ProcedureDeclaration{
+		Name:       "Work",
+		Parameters: []*ast.Parameter{{Name: "input"}},
+		Body: []ast.Statement{
+			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{Name: "count"}, {Name: "buffer"}},
+			}},
+			&ast.IfStatement{Branches: []*ast.IfBranch{{Body: []ast.Statement{
+				&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+					IsStatic: true, Variables: []*ast.VariableDeclarator{{Name: "cached"}},
+				}},
+			}}}},
+			&ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{Name: "Limit"}},
+		},
+	}
+	_, err := model.AddModule(&ast.Module{Name: "Core", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := scopes.ProcedureScope(procedure)
+	if !ok {
+		t.Fatal("procedure scope missing")
+	}
+	for _, name := range []string{"input", "count", "buffer", "cached", "Limit"} {
+		if _, ok := scope.LookupLocal(name); !ok {
+			t.Errorf("procedure-local name %q not indexed", name)
+		}
+	}
+	if symbol, _ := scope.LookupLocal("Limit"); symbol.Kind != ConstantSymbol {
+		t.Fatalf("Limit kind = %v", symbol.Kind)
+	}
+	if symbol, _ := scope.LookupLocal("cached"); symbol.Kind != VariableSymbol || !symbol.IsStatic {
+		t.Fatalf("cached symbol = %#v, want static variable", symbol)
+	}
+}
+
+func TestBuildProjectScopesRejectsLocalParameterNameCollision(t *testing.T) {
+	model, _ := project.New("Sample")
+	procedure := &ast.ProcedureDeclaration{
+		Name:       "Work",
+		Parameters: []*ast.Parameter{{Name: "value"}},
+		Body: []ast.Statement{&ast.LocalDeclarationStatement{
+			Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "VALUE"}}},
+		}},
+	}
+	_, err := model.AddModule(&ast.Module{Name: "Core", Declarations: []ast.Declaration{procedure}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildProjectScopes(model); !errors.Is(err, ErrDuplicateSymbol) {
+		t.Fatalf("parameter/local collision error = %v", err)
+	}
+}
+
+func TestResolveUnqualifiedHonorsModuleVisibility(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "PublicAPI", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "SharedValue"}}},
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+		&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "HiddenValue"}}},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := scopes.ResolveUnqualified("Consumer", "sharedvalue")
+	if err != nil || got == nil || got.ModuleName != "PublicAPI" {
+		t.Fatalf("public lookup = %#v, %v", got, err)
+	}
+	got, err = scopes.ResolveUnqualified("Consumer", "hiddenvalue")
+	if err != nil || got != nil {
+		t.Fatalf("private lookup = %#v, %v; want unresolved", got, err)
+	}
+	got, err = scopes.ResolveUnqualified("PublicAPI", "hiddenvalue")
+	if err != nil || got == nil || got.Access != ast.PrivateAccess {
+		t.Fatalf("same-module private lookup = %#v, %v", got, err)
+	}
+}
+
+func TestResolveUnqualifiedDetectsAmbiguousPublicMembers(t *testing.T) {
+	model, _ := project.New("Sample")
+	for _, moduleName := range []string{"First", "Second"} {
+		_, _ = model.AddModule(&ast.Module{Name: moduleName, Kind: ast.StandardModule, Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Access: ast.PublicAccess, Name: "Mode"},
+		}}, "")
+	}
+	_, _ = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scopes.ResolveUnqualified("Consumer", "mode"); !errors.Is(err, ErrAmbiguousName) {
+		t.Fatalf("ambiguous lookup error = %v", err)
+	}
+}
+
+func TestResolveQualifiedModuleMemberEnforcesVisibility(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "Library", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Open"},
+		&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Name: "Internal"},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Client", Kind: ast.StandardModule}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Save"},
+	}}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if symbol, ok := scopes.ResolveQualifiedModuleMember("Client", "Library", "Open"); !ok || symbol.Name != "Open" {
+		t.Fatalf("public qualified lookup = %#v, %v", symbol, ok)
+	}
+	if _, ok := scopes.ResolveQualifiedModuleMember("Client", "Library", "Internal"); ok {
+		t.Fatal("private member unexpectedly visible to another module")
+	}
+	if symbol, ok := scopes.ResolveQualifiedModuleMember("Library", "Library", "Internal"); !ok || symbol.Name != "Internal" {
+		t.Fatalf("same-module private lookup = %#v, %v", symbol, ok)
+	}
+	if _, ok := scopes.ResolveQualifiedModuleMember("Client", "Customer", "Save"); ok {
+		t.Fatal("class member incorrectly resolved as a standard module member")
+	}
+}
+
+func TestResolveClassInstanceMemberHonorsPublicFriendAndPrivate(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Save", Kind: ast.SubProcedure},
+		&ast.ProcedureDeclaration{Access: ast.FriendAccess, Name: "InternalAPI", Kind: ast.SubProcedure},
+		&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Name: "Reset", Kind: ast.SubProcedure},
+		&ast.ProcedureDeclaration{Access: ast.DefaultAccess, Name: "Unspecified", Kind: ast.SubProcedure},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Client", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"save", "INTERNALAPI", "Unspecified"} {
+		if symbol, ok := scopes.ResolveClassInstanceMember("client", "customer", name); !ok || symbol == nil {
+			t.Errorf("external class instance lookup for %q = %#v, %v", name, symbol, ok)
+		}
+	}
+	for _, name := range []string{"Reset"} {
+		if symbol, ok := scopes.ResolveClassInstanceMember("Client", "Customer", name); ok {
+			t.Errorf("non-public class member %q unexpectedly visible: %#v", name, symbol)
+		}
+	}
+	if symbol, ok := scopes.ResolveClassInstanceMember("CUSTOMER", "customer", "Reset"); !ok || symbol.Access != ast.PrivateAccess {
+		t.Fatalf("same-class private lookup = %#v, %v", symbol, ok)
+	}
+}
+
+func TestResolveClassInstanceMemberRejectsNonClassAndInvalidFriendSymbol(t *testing.T) {
+	model, _ := project.New("Sample")
+	_, _ = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.FriendAccess, Variables: []*ast.VariableDeclarator{{Name: "FriendField"}}},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Utilities", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run"},
+	}}, "")
+	_, _ = model.AddModule(&ast.Module{Name: "Client", Kind: ast.StandardModule}, "")
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := scopes.ResolveClassInstanceMember("Client", "Utilities", "Run"); ok {
+		t.Fatal("standard module was accepted as a class instance target")
+	}
+	if _, ok := scopes.ResolveClassInstanceMember("Client", "Customer", "FriendField"); ok {
+		t.Fatal("Friend field was exposed; Friend visibility is limited to procedures")
+	}
+}
+
+func TestProcedureParametersAndLocalsInheritProjectAndModuleIdentity(t *testing.T) {
+	model, _ := project.New("IdentityProject")
+	procedure := &ast.ProcedureDeclaration{
+		Name:       "Work",
+		Parameters: []*ast.Parameter{{Name: "customer"}},
+		Body: []ast.Statement{
+			&ast.IfStatement{Branches: []*ast.IfBranch{{Body: []ast.Statement{
+				&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+					Variables: []*ast.VariableDeclarator{{Name: "cached"}},
+				}},
+			}}}},
+		},
+	}
+	_, err := model.AddModule(&ast.Module{
+		Name: "Orders", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "Orders.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := scopes.ProcedureScope(procedure)
+	if !ok {
+		t.Fatal("procedure scope missing")
+	}
+	for _, name := range []string{"customer", "cached"} {
+		symbol, found := scope.LookupLocal(name)
+		if !found {
+			t.Fatalf("symbol %q missing", name)
+		}
+		if symbol.ProjectIdentity != scopes.ProjectIdentity {
+			t.Errorf("%s project identity = %q, want %q", name, symbol.ProjectIdentity, scopes.ProjectIdentity)
+		}
+		if symbol.ModuleName != "Orders" {
+			t.Errorf("%s module name = %q, want Orders", name, symbol.ModuleName)
+		}
+		if symbol.DeclarationScope != scope {
+			t.Errorf("%s declaration scope = %p, want procedure scope %p", name, symbol.DeclarationScope, scope)
+		}
+	}
+}
+
+func TestBuildProjectScopesBindsDeclaredClassTypes(t *testing.T) {
+	model, _ := project.New("TypeBinding")
+	_, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	customerType := func() *ast.TypeReference { return &ast.TypeReference{Name: "Customer", IsObject: true} }
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Load",
+		Kind: ast.FunctionProcedure,
+		ReturnType: customerType(),
+		Parameters: []*ast.Parameter{{Name: "input", Type: customerType()}},
+		Body: []ast.Statement{
+			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{Name: "cached", Type: customerType()}},
+			}},
+		},
+	}
+	_, err = model.AddModule(&ast.Module{
+		Name: "Orders", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "current", Type: customerType()}}},
+			procedure,
+		},
+	}, "Orders.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classSymbol, ok := scopes.Project.Lookup("Customer")
+	if !ok || classSymbol.Kind != ClassSymbol {
+		t.Fatal("Customer class symbol missing")
+	}
+	moduleScope, _ := scopes.ModuleScope("Orders")
+	current, _ := moduleScope.LookupLocal("current")
+	procedureSymbol, _ := moduleScope.LookupLocal("Load")
+	procedureScope, _ := scopes.ProcedureScope(procedure)
+	input, _ := procedureScope.LookupLocal("input")
+	cached, _ := procedureScope.LookupLocal("cached")
+	for name, symbol := range map[string]*Symbol{
+		"module variable": current,
+		"parameter": input,
+		"local variable": cached,
+	} {
+		if symbol == nil || symbol.DeclaredType == nil {
+			t.Errorf("%s has no resolved declared type", name)
+			continue
+		}
+		if symbol.DeclaredType.Kind != ClassInstanceType {
+			t.Errorf("%s type kind = %v, want ClassInstanceType", name, symbol.DeclaredType.Kind)
+		}
+		if symbol.DeclaredType.Symbol != classSymbol {
+			t.Errorf("%s resolved to wrong class symbol: %#v", name, symbol.DeclaredType.Symbol)
+		}
+		if symbol.DeclaredType.ProjectIdentity != scopes.ProjectIdentity {
+			t.Errorf("%s project identity = %q, want %q", name, symbol.DeclaredType.ProjectIdentity, scopes.ProjectIdentity)
+		}
+	}
+	if procedureSymbol == nil || procedureSymbol.ReturnType == nil {
+		t.Fatal("function return type was not bound")
+	}
+	if procedureSymbol.ReturnType.Symbol != classSymbol || procedureSymbol.ReturnType.ProjectIdentity != scopes.ProjectIdentity {
+		t.Fatalf("function return type binding = %#v", procedureSymbol.ReturnType)
+	}
+}
+
+func TestBuildProjectScopesRebuildsIndependentTypeRegistrySnapshot(t *testing.T) {
+	model, err := project.New("RegistryRefresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	declaration := &ast.UserTypeDeclaration{
+		Access: ast.PublicAccess,
+		Name: "Record",
+		Fields: []*ast.VariableDeclarator{{Name: "Original", Type: &ast.TypeReference{Name: "String"}}},
+	}
+	if _, err := model.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{declaration},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialDescriptors := first.LookupTypesByName("Record")
+	if len(initialDescriptors) != 1 {
+		t.Fatalf("initial descriptors = %#v, want exactly one", initialDescriptors)
+	}
+	firstDescriptor := initialDescriptors[0]
+	if len(firstDescriptor.Fields) != 1 || firstDescriptor.Fields[0].Name != "Original" {
+		t.Fatalf("initial type descriptor = %#v", firstDescriptor)
+	}
+
+	// Model edits are observed only by a newly built semantic snapshot.
+	declaration.Fields[0].Name = "Updated"
+	second, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.TypeRegistry == second.TypeRegistry {
+		t.Fatal("rebuilding project scopes reused the previous type registry")
+	}
+	oldSnapshot, ok := first.LookupType(firstDescriptor.Identity)
+	if !ok || oldSnapshot.Fields[0].Name != "Original" {
+		t.Fatalf("previous semantic snapshot changed after rebuild: %#v", oldSnapshot.Fields)
+	}
+	newDescriptors := second.LookupTypesByName("Record")
+	if len(newDescriptors) != 1 || newDescriptors[0].Fields[0].Name != "Updated" {
+		t.Fatalf("rebuilt type descriptor = %#v", newDescriptors)
+	}
+}
+
+
+func TestBuildProjectScopesRetainsPropertyNameConflictForDiagnostics(t *testing.T) {
+	model, err := project.New("PropertyNameConflict")
+	if err != nil { t.Fatal(err) }
+	_, err = model.AddModule(&ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Item"}}},
+			&ast.ProcedureDeclaration{Name: "item", Kind: ast.PropertyGetProcedure},
+		},
+	}, "Module1.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatalf("scope construction should retain conflict for semantic diagnosis: %v", err) }
+	moduleScope, ok := scopes.ModuleScope("Module1")
+	if !ok || len(moduleScope.LookupAll("item")) != 2 {
+		t.Fatalf("property conflict symbols = %#v, want both declarations retained", moduleScope.LookupAll("item"))
 	}
 }
