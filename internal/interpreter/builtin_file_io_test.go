@@ -3144,3 +3144,59 @@ func TestCloseAllFilesJoinsEveryProviderCloseFailure(t *testing.T) {
 		t.Fatalf("both failed handles must remain registered: %#v", ctx.openFiles)
 	}
 }
+
+
+// TestUnlockAllFailureAndRetryPreserveLastGetEOF verifies that neither a
+// rejected UnlockAll nor its later successful retry replaces the EOF result
+// from the most recent incomplete Get.
+func TestUnlockAllFailureAndRetryPreserveLastGetEOF(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "unlock-all-preserves-last-get-eof.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x11}}
+	if err := ctx.OpenFileNumber(176, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(176, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileRecord(176, 1); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if eof, err := ctx.EOF(176); err != nil || !eof {
+		t.Fatalf("EOF after incomplete Get = %v, %v; want true", eof, err)
+	}
+
+	start1, end1 := int64(1), int64(2)
+	start2, end2 := int64(5), int64(8)
+	if err := ctx.LockFileNumber(176, &start1, &end1); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.LockFileNumber(176, &start2, &end2); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[176]
+	base := file.stream
+	providerErr := errors.New("provider rejected UnlockAll")
+	file.stream = failingVBAFileRangeLocker{VBAFileStream: base, unlockAllErr: providerErr}
+
+	if err := ctx.UnlockFileNumber(176, nil, nil); !errors.Is(err, providerErr) {
+		t.Fatalf("failed UnlockAll = %v, want provider error", err)
+	}
+	if len(file.locked) != 2 || len(fs.files[path].locks) != 2 {
+		t.Fatalf("failed UnlockAll changed lock state: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+	}
+	if eof, err := ctx.EOF(176); err != nil || !eof {
+		t.Fatalf("EOF after failed UnlockAll = %v, %v; want true", eof, err)
+	}
+
+	file.stream = base
+	if err := ctx.UnlockFileNumber(176, nil, nil); err != nil {
+		t.Fatalf("retry UnlockAll: %v", err)
+	}
+	if len(file.locked) != 0 || len(fs.files[path].locks) != 0 {
+		t.Fatalf("successful UnlockAll left locks: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+	}
+	if eof, err := ctx.EOF(176); err != nil || !eof {
+		t.Fatalf("EOF after successful UnlockAll retry = %v, %v; want last-Get state true", eof, err)
+	}
+}
