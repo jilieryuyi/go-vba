@@ -150,3 +150,13 @@
 - [ ] Focused file-I/O tests and full Go suite remain unverified. Push run #25778 (run ID `50510468834`) for HEAD `cba4f8b03273f872fec023ac35a2dc91373613af` is queued; both Go 1.23 and Windows native Automation jobs have no steps/logs. Do not claim a test pass.
 - [ ] Next LP-05 work: finish the separate Open lock-clause audit (including omitted/default Shared behavior and restrictive-lock capability/error precedence), then continue FileLen/LOF/EOF/Loc/FreeFile/Close conformance and source-level error precedence.
 - Status: Open mode/access static-semantics matrix is covered at source/test level; execution evidence is pending. LP-05 and overall 100% protocol coverage remain in progress.
+
+
+## 2026-12-20 — Open default Shared lock provider compatibility
+
+- [x] Add a source-level table-driven regression for omitted Lock and explicit `Lock Shared` across Input, Output, Append, Binary, and Random modes.
+- [x] Run each case against a legacy `FileSystemIO` provider that does not implement optional `FileSystemIOLocking`; verify Open succeeds and the registered handle records `VBAFileShared`.
+- [x] Keep the cases in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests and the full Go suite; Actions runner execution remains pending and no pass is claimed.
+- [ ] Continue LP-05 with restrictive Open Lock provider failures/error mapping, then FileLen/LOF/EOF/Loc/FreeFile/Close clause-level gaps.
+- Status: default/explicit Shared compatibility has source-level regression coverage; runtime validation remains pending. Overall protocol coverage remains unmeasured and below the 100% target until LP-01 clause accounting is complete.
