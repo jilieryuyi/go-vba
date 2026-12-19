@@ -9584,3 +9584,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Variant codec tests and `go test ./...` on a functioning runner. Commit has no associated push workflow run yet; no passing result is claimed.
 - Test commit: `5e84a701923fcd8f29f8dd81a81bf3179d0ae8d8`.
 - [ ] Continue LP-03/LP-06 with normative evidence for nested Variant array descriptors and the Get assignment/cursor commit boundary; do not infer nested-array wire behavior from the scalar codec.
+
+
+## 2026-12-19 — Variant scalar/array descriptor boundary increment
+
+- [x] Add a Binary/Random regression proving a scalar Variant encoder rejects an Array-kind value instead of assigning an undefined scalar descriptor. Test ownership remains in `internal/interpreter/vba_variant_file_codec_test.go`.
+- [x] Record the implementation boundary and unverified status in the language-protocol addendum and development status.
+- [ ] LP-03/LP-06: establish nested Variant-array legality from MS-VBAL revision 3.0 and/or reference VBA behavior; do not infer it from the scalar descriptor table.
+- [ ] LP-03/LP-06: cover dedicated Variant-array wire encoding/decoding and transactional Get assignment/cursor behavior.
+- [ ] LP-08: obtain and audit the complete published MS-VBAL 3.0 text, mapping each clause to implementation and regression evidence.
+- Validation: Actions #25097 failed before runner assignment (no steps, runner ID 0); no Go test pass is claimed. Continue implementation independently of CI availability.
