@@ -11525,3 +11525,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue recursive UDT compatibility audit and run focused/full CI; source commit alone is not execution evidence.
 - Test commit: `e17d73d6c6f21a11cf6a9fbe318377958dda7ef3`.
 
+## 2026-12-20 — Nested UDT declaration identity after Get
+
+- [x] Strengthen the existing Binary Get/Put nested UDT source round-trip test to assert the decoded nested member retains the registered child declaration identity, not only its field values.
+- [x] Reuse the existing consolidated `internal/interpreter/get_put_file_test.go` test; no new test file.
+- [ ] Run focused and full test suites after CI runners become available.
+- Protocol mapping: MS-VBAL §5.4.5.12 nested UDT variable-expression destination and declaration identity preservation; this is one regression point, not complete recursive UDT compatibility coverage.
+- Test commit: `d4aeeaacbec6f0da420ad3a41e10927f24b848ea`.
+- CI observation: all recent workflow runs #25982–#25988 remain queued with no job steps started; treat this as runner/queue blockage, not a test pass or code failure.
+
