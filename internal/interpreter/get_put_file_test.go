@@ -7382,7 +7382,7 @@ func (s invalidReadCountVBAStream) Read(data []byte) (int, error) {
 // successfully completed Get position.
 func TestBinaryAndRandomGetRejectInvalidProviderReadCounts(t *testing.T) {
 	for _, tt := range []struct {
-		name string
+		name  string
 		count int
 	}{
 		{name: "negative", count: -1},
@@ -7391,19 +7391,29 @@ func TestBinaryAndRandomGetRejectInvalidProviderReadCounts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
 				name := "Binary"
-				if mode == VBAFileRandom { name = "Random" }
+				if mode == VBAFileRandom {
+					name = "Random"
+				}
 				t.Run(name, func(t *testing.T) {
 					ctx, fs := newFileIOContext()
 					path := "invalid-read-count-" + name + ".dat"
 					stream := &memoryVBAStream{data: []byte("ABCDEFGH")}
 					fs.files[path] = stream
-					if err := ctx.OpenFileNumber(141, path, mode, VBAFileRead); err != nil { t.Fatal(err) }
+					if err := ctx.OpenFileNumber(141, path, mode, VBAFileRead); err != nil {
+						t.Fatal(err)
+					}
 					if mode == VBAFileRandom {
-						if err := ctx.SetRandomRecordLength(141, 4); err != nil { t.Fatal(err) }
-						if _, err := ctx.GetFileRecord(141, 1); err != nil { t.Fatal(err) }
+						if err := ctx.SetRandomRecordLength(141, 4); err != nil {
+							t.Fatal(err)
+						}
+						if _, err := ctx.GetFileRecord(141, 1); err != nil {
+							t.Fatal(err)
+						}
 					} else {
 						position := int64(1)
-						if _, err := ctx.GetFileBytes(141, &position, 1); err != nil { t.Fatal(err) }
+						if _, err := ctx.GetFileBytes(141, &position, 1); err != nil {
+							t.Fatal(err)
+						}
 					}
 					file := ctx.openFiles[141]
 					file.stream = invalidReadCountVBAStream{VBAFileStream: stream, count: tt.count}
@@ -7415,11 +7425,21 @@ func TestBinaryAndRandomGetRejectInvalidProviderReadCounts(t *testing.T) {
 						position := int64(3)
 						got, err = ctx.GetFileBytes(141, &position, 4)
 					}
-					if err == nil || len(got) != 0 { t.Fatalf("Get with invalid provider count %d = %x, %v; want empty result and error", tt.count, got, err) }
-					if bytes.Contains(got, []byte{0xEE}) { t.Fatalf("provider-mutated scratch bytes escaped into result: %x", got) }
-					if loc, err := ctx.Loc(141); err != nil || loc != 1 { t.Fatalf("Loc after invalid %s read count = %d, %v; want prior completed position 1", name, loc, err) }
-					if eof, err := ctx.EOF(141); err != nil || eof { t.Fatalf("EOF after invalid %s read count = %v, %v; want false", name, eof, err) }
-					if err := ctx.CloseFileNumber(141); err != nil { t.Fatal(err) }
+					if err == nil || len(got) != 0 {
+						t.Fatalf("Get with invalid provider count %d = %x, %v; want empty result and error", tt.count, got, err)
+					}
+					if bytes.Contains(got, []byte{0xEE}) {
+						t.Fatalf("provider-mutated scratch bytes escaped into result: %x", got)
+					}
+					if loc, err := ctx.Loc(141); err != nil || loc != 1 {
+						t.Fatalf("Loc after invalid %s read count = %d, %v; want prior completed position 1", name, loc, err)
+					}
+					if eof, err := ctx.EOF(141); err != nil || eof {
+						t.Fatalf("EOF after invalid %s read count = %v, %v; want false", name, eof, err)
+					}
+					if err := ctx.CloseFileNumber(141); err != nil {
+						t.Fatal(err)
+					}
 				})
 			}
 		})
