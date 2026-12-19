@@ -23301,3 +23301,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Important integration finding: the live `executePutFile` / Get execution path in `context.go` currently serializes UDT values through the fixed `VBAUDTLayout` registry and `EncodeVBAUDTValueWithCodec` / `decodeVBAUDTIntoWithCodec`; the richer declaration-ordered `VBAUDTStreamLayout` codec (including dynamic UDT members) is not yet wired into source-level Get/Put. Therefore the new test is codec-level coverage, not proof of source-level file-I/O support.
 - LP-05 implementation next step is now explicitly the missing integration bridge: define a safe registration/lookup path for stream layouts tied to the declared UDT identity, route source-level Get/Put through it for variable-width members, and preserve the existing fixed-layout path for compatibility. Only then add the source-level Random/Binary tests to `get_put_file_test.go`.
 - Actions push run #25137 was queued at the time checked. No test execution result is available; tests remain unverified and CI remains non-blocking. No protocol-coverage percentage or 100% claim is made.
+
+
+## 2026-12-19 — Rejected Random Put request state preservation
+
+- Extended the existing `internal/interpreter/binary_file_io_test.go` with table-driven invalid Random Put requests: record zero, record number above VBA Long, and payload exceeding the configured record length.
+- The test first completes one Random Get and then performs a physically incomplete second Get. Every rejected Put must preserve the prior incomplete-Get EOF state, last completed Loc value, stream cursor, and source file bytes.
+- Tests remain consolidated in the existing Random file-I/O test file; no new test file was created.
+- Validation: not executed in this session. CI runner failures without executable step output are not treated as test failures or passes.
+- Test commit: `8d32bd718657270af82e252d4e979e6f581e5ac3`.
