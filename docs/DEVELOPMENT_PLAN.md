@@ -1,3 +1,13 @@
+## 2026-12-20 — Duplicate Open file-number side-effect ordering
+
+- [x] Verify an occupied VBA file number rejects a second Open with `ErrFileAlreadyOpen`.
+- [x] Assert the second path never reaches the provider (no stream creation).
+- [x] Assert the original handle and stream remain intact and can still be closed.
+- [ ] Add source-level Open statement error-precedence cases after mapping the parser/executor's evaluation sequence; do not infer precedence from the direct API contract.
+- [ ] Execute focused/full/race/vet and Windows Automation CI when runners execute; recent Actions runs remain queued.
+- Test commit: `d604e07ab4fc27ab254065f00224c107ec76b60e`.
+- Scope: protects duplicate-handle resource safety; this is not a claim that all Open statement argument precedence is specified or covered.
+
 ## 2026-12-20 — Sequential Open Len numeric coercion
 
 - [x] Extend midpoint-to-even Integer Let-coercion cases (1.5, 2.5, 3.5) to Input, Output, and Append.
