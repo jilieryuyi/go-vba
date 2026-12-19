@@ -2995,3 +2995,11 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run focused semantic tests and full Go suite; GitHub Actions runner availability remains the verification gate.
 - Commits: `0722c299709292e8e76c17998ea2aceaca8ab1a1` (implementation), `d61aedf743acaecc9fcb25249600de6545c08307` (test).
 - Status: Get statement operand traversal implemented and regression added; execution evidence pending.
+
+
+### Follow-up audit correction — Get traversal consolidation
+
+- [x] Rechecked the complete `ResolveStatements` type switch after adding Get support; removed a duplicate `GetFileStatement` case that would prevent compilation.
+- [x] Folded Get operand assertions into the existing consolidated file-I/O reference collection test, avoiding a separate test function for the same module scenario.
+- Commits: `af7f4fd77add46ee674bbf5d56a03c373a27208f`, `2757569cc5897c042cdec47458412d6d33108aba`.
+- Status: source-level correction and test consolidation committed; CI execution still required.
