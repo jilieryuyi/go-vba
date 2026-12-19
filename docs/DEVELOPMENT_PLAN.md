@@ -10614,3 +10614,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Random Put tests and full `go test ./...`; no pass is claimed until CI provides runner output.
 - Test commit: `55ba5230620b2129de402f3e5106dcc0e5df2d87`.
 - Protocol boundary: covers a host stream-provider positioning failure after successful payload acceptance; does not independently establish a new MS-VBAL rule.
+
+## 2026-12-19 — Binary Put zero-progress provider write
+
+- [x] Add `TestBinaryPutZeroProgressWriteCanBeRetried` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a `(0, nil)` write for a non-empty Binary Put with an explicit 1-based position and verify `io.ErrShortWrite`.
+- [x] Verify bytes and prior byte Loc remain unchanged, and the stream stays at the explicit target offset.
+- [x] Restore the provider and retry; verify only the requested byte range changes and Loc/cursor reflect accepted bytes.
+- [x] Keep Binary and Random Put provider-boundary tests in the same test file; no runtime change.
+- [ ] Execute focused Binary/Random Put tests and full `go test ./...`; CI runner output is pending.
+- Test commit: `8369fa81b2837e5670c3fa1e88686c7fd7fb5d55`.
+- Protocol boundary: covers Go stream Writer zero-progress behavior and Binary Put error propagation, not an independent MS-VBAL clause.
