@@ -91,6 +91,7 @@ func TestResolveStatementsCollectsFileIOAndRemainingExpressionOperands(t *testin
 		&ast.LineInputFileStatement{FileNumber: id("lineNo"), Target: id("lineTarget")},
 		&ast.WriteFileStatement{FileNumber: id("writeNo"), Values: []ast.Expression{id("writeValue")}},
 		&ast.InputFileStatement{FileNumber: id("inputNo"), Targets: []ast.Expression{id("inputTarget")}},
+		&ast.GetFileStatement{FileNumber: id("getFileNumber"), RecordNumber: id("getRecordNumber"), Target: id("getTarget")},
 		&ast.PutFileStatement{FileNumber: id("putNo"), RecordNumber: id("putRecord"), Value: id("putValue")},
 		&ast.SeekFileStatement{FileNumber: id("seekNo"), Position: id("seekPosition")},
 		&ast.LockFileStatement{FileNumber: id("lockNo"), Range: &ast.FileRecordRange{Start: id("lockStart"), End: id("lockEnd")}},
@@ -111,7 +112,7 @@ func TestResolveStatementsCollectsFileIOAndRemainingExpressionOperands(t *testin
 	want := []string{
 		"seed", "path", "fileNo", "recordLength", "closeNo", "oldPath", "newPath",
 		"printNo", "printValue", "widthNo", "lineWidth", "lineNo", "lineTarget",
-		"writeNo", "writeValue", "inputNo", "inputTarget", "putNo", "putRecord",
+		"writeNo", "writeValue", "inputNo", "inputTarget", "getFileNumber", "getRecordNumber", "getTarget", "putNo", "putRecord",
 		"putValue", "seekNo", "seekPosition", "lockNo", "lockStart", "lockEnd",
 		"unlockNo", "unlockStart", "unlockEnd", "errorNumber", "branchSelector",
 		"leftTarget", "leftValue", "rightTarget", "rightValue", "Changed",
@@ -154,30 +155,5 @@ func TestResolveStatementsCollectsOptionAndLocalDeclarationExpressions(t *testin
 	}
 	if len(bindings) != 4 {
 		t.Errorf("collected %d bindings, want 4", len(bindings))
-	}
-}
-
-
-func TestResolveStatementsCollectsGetFileOperands(t *testing.T) {
-	id := func(name string) ast.Expression { return &ast.IdentifierExpression{Name: name} }
-	statements := []ast.Statement{
-		&ast.GetFileStatement{
-			FileNumber: id("getFileNumber"),
-			RecordNumber: id("getRecordNumber"),
-			Target: id("getTarget"),
-		},
-	}
-	bindings := ResolveStatements(statements, NewScope("Run", ProcedureScope, nil))
-	got := make(map[string]int)
-	for _, binding := range bindings {
-		got[binding.Name]++
-	}
-	for _, name := range []string{"getFileNumber", "getRecordNumber", "getTarget"} {
-		if got[name] != 1 {
-			t.Errorf("reference %q count = %d, bindings = %#v", name, got[name], bindings)
-		}
-	}
-	if len(bindings) != 3 {
-		t.Errorf("collected %d bindings, want 3", len(bindings))
 	}
 }
