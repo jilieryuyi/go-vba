@@ -161,8 +161,11 @@ func encodeVBAFileStringWithCodec(value runtime.Variant, random bool, codec VBAF
 	if codec == nil { return nil, fmt.Errorf("VBA file I/O: text codec is nil") }
 	encoded, err := codec.Encode(text)
 	if err != nil { return nil, fmt.Errorf("VBA file I/O: ANSI encoding: %w", err) }
-	if len(encoded) != len(utf16.Encode([]rune(text))) {
-		return nil, fmt.Errorf("VBA file I/O: ANSI codec must encode each VBA character as exactly one byte")
+	// Binary strings have no length descriptor, so their byte width remains
+	// tied to the destination's fixed VBA character width. Random strings carry
+	// an explicit byte-length descriptor and may use host DBCS encodings.
+	if !random && len(encoded) != len(utf16.Encode([]rune(text))) {
+		return nil, fmt.Errorf("VBA file I/O: Binary ANSI strings must encode each VBA character as exactly one byte")
 	}
 	if len(encoded) > maxVBAFileStringLength {
 		return nil, fmt.Errorf("VBA file I/O: encoded string length %d exceeds supported maximum %d", len(encoded), maxVBAFileStringLength)
@@ -198,7 +201,9 @@ func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, rand
 	value, err := codec.Decode(data[offset:offset+length])
 	if err != nil { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI decoding: %w", err) }
 	if !utf8.ValidString(value) { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec returned invalid UTF-8") }
-	if len(utf16.Encode([]rune(value))) != length { return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec decoded %d characters from %d bytes", len(utf16.Encode([]rune(value))), length) }
+	if !random && len(utf16.Encode([]rune(value))) != length {
+		return runtime.Variant{}, fmt.Errorf("VBA file I/O: ANSI codec decoded %d characters from %d Binary bytes", len(utf16.Encode([]rune(value))), length)
+	}
 	return runtime.String(value), nil
 }
 
