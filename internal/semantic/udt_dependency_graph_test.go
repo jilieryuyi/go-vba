@@ -1,13 +1,13 @@
 package semantic
 
-// ---- Consolidated from udt_dependency_graph_test.go ----
 import (
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/token"
 )
+
+// ---- Consolidated from udt_dependency_graph_test.go ----
 
 func addUDTModule(t *testing.T, p *project.Project, moduleName string, declarations ...ast.Declaration) {
 	t.Helper()
@@ -216,12 +216,6 @@ func TestUDTDependencyGraphFixedArrayCreatesInlineLayoutCycle(t *testing.T) {
 
 
 // ---- Consolidated from udt_diagnostics_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-)
 
 func TestDiagnoseDeclarationTypesReportsDuplicateUDTFieldsCaseInsensitively(t *testing.T) {
 	model, err := project.New("UDT")
