@@ -2842,3 +2842,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Status: incomplete Binary read, successful subsequent read, and complete-but-undecodable payload now have explicit EOF/Loc assertions; LP-05/LP-06 remain **In progress**.
 
 - Test-fixture correction: the truncated Binary source now ends exactly at the partial payload boundary (no trailing sentinel byte can be consumed as part of the requested fixed-size read). The expected cursor therefore measures prefix plus physically available payload only. Correction commit: bd57673fc8777e7c2d4674d70d999fa1b7a0d835.
+
+
+## 2026-12-19 — Zero-byte Binary Get and EOF state
+
+- [x] Extend the existing nested UDT truncation test: after an incomplete Get establishes EOF=True, a zero-byte Get succeeds, returns an empty payload, clears EOF, and leaves the underlying cursor unchanged.
+- [x] Keep the case in internal/interpreter/get_put_file_test.go alongside related Binary Get EOF/recovery tests.
+- [ ] Verify zero-byte Get semantics against the exact MS-VBAL Binary Get rule and run focused/full tests on a functioning runner.
+- Test commit: 1aaf3914840fd2ee62071afb9c1886135f469a2d.
+- Status: explicit coverage now includes incomplete read, zero-byte Get, successful subsequent Get, and complete-but-undecodable payload; LP-06 remains **In progress** pending normative and runtime verification.
