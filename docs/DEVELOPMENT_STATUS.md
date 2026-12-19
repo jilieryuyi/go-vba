@@ -23436,3 +23436,6 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Detailed plan/progress: [Close failure-atomicity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_CLOSE_FAILURE_ATOMICITY.md).
 - Implementation commit: `d96000d5006f6c95ea48941ebb1e4f8a2be8d910`; plan commit: `92fbd1fcb283a69e5e22d74a9fa6487f2df0235a`.
 - Validation: not executed in this session; no passing result is claimed.
+
+
+- Follow-up: added `TestVBACloseStatementCanRetryProviderFailureFromSource` to the existing `internal/interpreter/builtin_file_io_test.go`. It checks the VBA statement error path and retry on the same file number. Commit: `109ee39a8b4c5b07532618de9d8376c553aef511`. Runtime execution remains pending.
