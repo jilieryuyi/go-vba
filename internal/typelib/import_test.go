@@ -1,11 +1,12 @@
 package typelib
 
-// ---- Consolidated from internal/typelib/import_test.go ----
 import (
 	"context"
 	"strings"
 	"testing"
 )
+
+// ---- Consolidated from internal/typelib/import_test.go ----
 
 func TestImportLibraryMapsFunctionAndImplementedTypeMetadata(t *testing.T) {
 	descriptor := LibraryDescriptor{
@@ -757,7 +758,6 @@ func TestImportLibraryNormalizesAndValidatesParameterFlags(t *testing.T) {
 
 
 // ---- Consolidated from internal/typelib/import_implemented_type_regression_test.go ----
-import "testing"
 
 // ImportLibrary must preserve both the normalized CoClass shortcuts and the
 // complete IMPLTYPEFLAGS relationships used by later binding/dispatch stages.
@@ -946,10 +946,6 @@ func TestVariableExposesSemanticVARFLAGSWithoutLosingRawBits(t *testing.T) {
 
 
 // ---- Consolidated from internal/typelib/import_metadata_regression_test.go ----
-import (
-	"context"
-	"testing"
-)
 
 // This regression keeps the host-neutral importer contract explicit: metadata
 // read from TYPEATTR/FUNCDESC/PARAMDESC/IMPLTYPEFLAGS must survive import and
