@@ -1,14 +1,271 @@
 package interpreter
 
 import (
-	"strings"
-	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"strings"
+	"testing"
 )
 
+// Source: internal/interpreter/udt_byval_nested_array_field_isolation_test.go
+// A ByVal UDT snapshot must recursively isolate dynamic arrays nested inside
+// another UDT. Scalar-only nested-field tests do not exercise array storage
+// replacement and element mutation through the staged UDT copy.
+func TestByValUDTParameterNestedArrayFieldMutationDoesNotWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	leafType := &ast.TypeReference{Name: "SnapshotArrayLeaf"}
+	containerType := &ast.TypeReference{Name: "SnapshotArrayContainer"}
+	module := &ast.Module{
+		Name: "ByValUDTNestedArrayFieldIsolation",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "SnapshotArrayLeaf", Fields: []*ast.VariableDeclarator{
+				{Name: "Values", Type: longType, IsArray: true},
+			}},
+			&ast.UserTypeDeclaration{Name: "SnapshotArrayContainer", Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: leafType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: containerType},
+				{Name: "observed", Type: longType},
+			}},
+			procedure("MutateNestedArraySnapshot", ast.SubProcedure, []*ast.Parameter{
+				{Name: "record", Type: containerType, Passing: ast.ByVal},
+			}, nil, "record.Payload.Values(0) = record.Payload.Values(0) + 100\nobserved = record.Payload.Values(0)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	values, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.Long(0),
+	)
+	if err != nil {
+		t.Fatalf("construct nested array: %v", err)
+	}
+	if err := values.SetArrayAt([]int64{0}, runtime.Long(7)); err != nil {
+		t.Fatalf("initialize nested array: %v", err)
+	}
+	leaf := runtime.UserDefinedValueWithIdentity(
+		"SnapshotArrayLeaf", ctx.userTypeIdentity("SnapshotArrayLeaf"),
+		map[string]runtime.Variant{"Values": values},
+	)
+	container := runtime.UserDefinedValueWithIdentity(
+		"SnapshotArrayContainer", ctx.userTypeIdentity("SnapshotArrayContainer"),
+		map[string]runtime.Variant{"Payload": leaf},
+	)
+	sourceCell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.findVariable("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sourceCell.assignValue(container, ast.LetAssignment); err != nil {
+		t.Fatalf("initialize source UDT: %v", err)
+	}
+
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("MutateNestedArraySnapshot source")); err != nil {
+		t.Fatalf("invoke ByVal UDT mutator: %v", err)
+	}
+
+	stored, err := sourceCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := stored.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedArray, err := payload.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedElement, err := storedArray.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := storedElement.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("source.Payload.Values(0) = %v, %v; want caller value 7 unchanged", storedElement, valueErr)
+	}
+
+	observedCell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.findVariable("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed, err := observedCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, observedErr := observed.Int64(); observedErr != nil || got != 107 {
+		t.Fatalf("observed = %v, %v; want callee-local snapshot value 107", observed, observedErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+// Source: internal/interpreter/udt_byval_nested_field_isolation_test.go
+// ByVal UDT parameters must receive an independent value snapshot: mutating a
+// nested field in the callee must not mutate the caller's UDT storage.
+func TestByValUDTParameterNestedFieldMutationDoesNotWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	containerType := &ast.TypeReference{Name: "SnapshotContainer"}
+	module := &ast.Module{
+		Name: "ByValUDTNestedFieldIsolation",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "SnapshotLeaf", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: longType},
+			}},
+			&ast.UserTypeDeclaration{Name: "SnapshotContainer", Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "SnapshotLeaf"}},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: containerType},
+				{Name: "observed", Type: longType},
+			}},
+			procedure("MutateSnapshot", ast.SubProcedure, []*ast.Parameter{
+				{Name: "record", Type: containerType, Passing: ast.ByVal},
+			}, nil, "record.Payload.Value = record.Payload.Value + 100\nobserved = record.Payload.Value"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	leaf := runtime.UserDefinedValueWithIdentity(
+		"SnapshotLeaf", ctx.userTypeIdentity("SnapshotLeaf"),
+		map[string]runtime.Variant{"Value": runtime.Long(7)},
+	)
+	container := runtime.UserDefinedValueWithIdentity(
+		"SnapshotContainer", ctx.userTypeIdentity("SnapshotContainer"),
+		map[string]runtime.Variant{"Payload": leaf},
+	)
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	sourceCell, err := state.variables.findVariable("source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sourceCell.assignValue(container, ast.LetAssignment); err != nil {
+		t.Fatalf("initialize source UDT: %v", err)
+	}
+
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("MutateSnapshot source")); err != nil {
+		t.Fatalf("invoke ByVal UDT mutator: %v", err)
+	}
+
+	stored, err := sourceCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := stored.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := payload.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("source.Payload.Value = %v, %v; want caller value 7 unchanged", value, valueErr)
+	}
+
+	observedCell, err := state.variables.findVariable("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed, err := observedCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, observedErr := observed.Int64(); observedErr != nil || got != 107 {
+		t.Fatalf("observed = %v, %v; want callee-local snapshot value 107", observed, observedErr)
+	}
+}
+
+// Source: internal/interpreter/udt_byval_nested_typed_object_array_isolation_test.go
+// A ByVal nested UDT snapshot must own an independent object-array container:
+// replacing a local element with Nothing cannot clear the caller's element.
+func TestByValNestedUDTTypedObjectArrayElementReplacementIsIsolated(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	className := "NestedArrayLeaseObject"
+	classModule := &ast.Module{Name: className, Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register object class: %v", err)
+	}
+
+	objectType := &ast.TypeReference{Name: className, IsObject: true}
+	recordType := &ast.TypeReference{Name: "ObjectArrayRecord"}
+	module := &ast.Module{
+		Name: "ByValNestedTypedObjectArrayIsolation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "ObjectArrayRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Items", Type: objectType, IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "source", Type: recordType},
+			}},
+			procedure("ClearNestedObjectArrayElement", ast.SubProcedure, []*ast.Parameter{
+				{Name: "record", Type: recordType, Passing: ast.ByVal},
+			}, nil, "Set record.Items(0) = Nothing"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim source.Items(0 To 0)\n"+
+			"Set source.Items(0) = New "+className,
+	)); err != nil {
+		t.Fatalf("initialize nested object array: %v", err)
+	}
+
+	before, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	if err != nil {
+		t.Fatalf("read caller object before ByVal call: %v", err)
+	}
+	if before.Kind() != runtime.ObjectKind {
+		t.Fatalf("initial source.Items(0) kind = %s; want Object", before.Kind())
+	}
+	beforeObject, err := before.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if typed, ok := beforeObject.(runtime.ObjectTypeProvider); !ok || typed.VBATypeName() != className {
+		t.Fatalf("initial object type = %T; want %s", beforeObject, className)
+	}
+	if err := runtime.CloseOwnedObjectReferences(before); err != nil {
+		t.Fatalf("release initial object snapshot: %v", err)
+	}
+
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ClearNestedObjectArrayElement source")); err != nil {
+		t.Fatalf("invoke ByVal nested object-array mutator: %v", err)
+	}
+	after, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	if err != nil {
+		t.Fatalf("read caller object after ByVal call: %v", err)
+	}
+	if after.Kind() != runtime.ObjectKind {
+		t.Fatalf("caller source.Items(0) kind = %s; want Object (ByVal replacement must remain local)", after.Kind())
+	}
+	afterObject, err := after.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if typed, ok := afterObject.(runtime.ObjectTypeProvider); !ok || typed.VBATypeName() != className {
+		t.Fatalf("caller object type after ByVal call = %T; want %s", afterObject, className)
+	}
+	if err := runtime.CloseOwnedObjectReferences(after); err != nil {
+		t.Fatalf("release resulting object snapshot: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+// Source: internal/interpreter/udt_byval_object_identity_test.go
 type udtByValHostCounter struct {
 	calls int
 }
