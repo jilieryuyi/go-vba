@@ -3358,3 +3358,48 @@ func TestOverlappingLockRangesDeferConflictPolicyToProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+// TestExplicitWholeFileLockInBinaryAndRandomModes covers the omitted-range
+// Lock/Unlock form through parsed VBA statements, independently of sequential
+// mode normalization and of single-record/single-byte range handling.
+func TestExplicitWholeFileLockInBinaryAndRandomModes(t *testing.T) {
+	tests := []struct {
+		name string
+		open string
+	}{
+		{name: "Binary", open: `Open "whole-binary.dat" For Binary As #179`},
+		{name: "Random", open: `Open "whole-random.dat" For Random As #179 Len = 8`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			executeFileSource(t, ctx, test.open+`
+Lock #179
+`)
+			path := "whole-" + strings.ToLower(test.name) + ".dat"
+			stream := fs.files[path]
+			whole := vbaFileRange{}
+			if len(stream.locks) != 1 {
+				t.Fatalf("provider locks = %#v, want one whole-file lock", stream.locks)
+			}
+			if _, exists := stream.locks[whole]; !exists {
+				t.Fatalf("provider locks = %#v, want whole-file key (0, 0)", stream.locks)
+			}
+			if len(ctx.openFiles[179].locked) != 1 {
+				t.Fatalf("interpreter locks = %#v, want one whole-file lock", ctx.openFiles[179].locked)
+			}
+			if _, exists := ctx.openFiles[179].locked[whole]; !exists {
+				t.Fatalf("interpreter locks = %#v, want whole-file key (0, 0)", ctx.openFiles[179].locked)
+			}
+
+			executeFileSource(t, ctx, "Unlock #179")
+			if len(stream.locks) != 0 || len(ctx.openFiles[179].locked) != 0 {
+				t.Fatalf("whole-file Unlock left locks: provider=%#v interpreter=%#v", stream.locks, ctx.openFiles[179].locked)
+			}
+			if err := ctx.CloseFileNumber(179); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
