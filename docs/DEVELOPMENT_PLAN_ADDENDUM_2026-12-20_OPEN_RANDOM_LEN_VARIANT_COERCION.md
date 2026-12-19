@@ -117,3 +117,14 @@
 - Status: fix and regression committed; runtime/CI verification is pending.
 
 - Follow-up regression expansion: the same deferred-EOF/CR-rewind scenario now runs through quoted String, numeric, and unquoted String field parsers in the existing consolidated test file. The fixture uses actual CR bytes (not the two-character backslash-r sequence). Commits: `5ab948df578ecf55a73cb89aef9b562f997c0329`, `939a2015343e28a7c76837c445a61daf7df037af`, `2617a0c75dfad4e764177858aa22797b8e90c080`.
+
+## 2026-12-20 — Input # unquoted String delimiter semantics
+
+- [x] Compare the String branch against MS-VBAL §5.4.5.10: an unquoted String field consumes characters through the next comma; CR/LF are not field terminators in this branch.
+- [x] Correct `readInputFieldFileNumber` so physical line endings remain part of an unquoted String field until a comma is consumed.
+- [x] Raise Input past end of file when an unquoted String field reaches EOF before its required comma delimiter.
+- [x] Add regressions in the consolidated `internal/interpreter/builtin_file_io_test.go`: multiline unquoted String content through comma, following field boundary, and unterminated field EOF.
+- [ ] Run focused and full Go tests; Actions runner execution is pending.
+- Normative source: [MS-VBAL §5.4.5.10 Input Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f41b8636-a3f5-4501-b1a9-78058017c232). The Microsoft VBA Input # reference also describes comma-delimited fields and Input past EOF behavior.
+- Implementation commit: `c4dd210ae21bced38ed6eb1816b00a4060189973`; regression commits: `2d8fd362e69a68e597fa55695b5a0f62a783588f`, `7e84e962fd5c35aea2853f8d9a8606a50bbab504`.
+- Status: implementation and regression tests committed; runtime/CI verification pending.
