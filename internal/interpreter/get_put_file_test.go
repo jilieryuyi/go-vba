@@ -7907,3 +7907,49 @@ func TestRandomGetSeekFailurePreservesLastGetState(t *testing.T) {
 	}
 }
 
+// TestRandomPutSeekFailureDoesNotModifyFileOrAdvanceLoc verifies that a
+// provider seek failure happens before any record bytes are written. The
+// previous Loc and underlying cursor remain intact, and retry succeeds after
+// the provider is restored.
+func TestRandomPutSeekFailureDoesNotModifyFileOrAdvanceLoc(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-seek-failure-retry.dat"
+	original := []byte("........")
+	base := &memoryVBAStream{data: append([]byte(nil), original...)}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(137, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(137, 4); err != nil { t.Fatal(err) }
+
+	file := ctx.openFiles[137]
+	file.lastLoc = 1
+	seekErr := errors.New("injected Random Put seek failure")
+	file.stream = seekFailureVBAStream{VBAFileStream: base, err: seekErr}
+	if err := ctx.PutFileRecord(137, 2, []byte("ABCD")); !errors.Is(err, seekErr) {
+		t.Fatalf("PutFileRecord error = %v; want injected seek error", err)
+	}
+	if !bytes.Equal(fs.files[path].data, original) {
+		t.Fatalf("file changed after failed pre-write seek: %q; want %q", fs.files[path].data, original)
+	}
+	if loc, err := ctx.Loc(137); err != nil || loc != 1 {
+		t.Fatalf("Loc after failed pre-write seek = %d, %v; want 1", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 0 {
+		t.Fatalf("underlying cursor after failed pre-write seek = %d, %v; want 0", cursor, err)
+	}
+
+	file.stream = base
+	if err := ctx.PutFileRecord(137, 2, []byte("ABCD")); err != nil {
+		t.Fatalf("retry Random Put after seek recovery: %v", err)
+	}
+	if got, want := string(fs.files[path].data), "....ABCD"; got != want {
+		t.Fatalf("file after successful retry = %q; want %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful retry = %d, %v; want 8", cursor, err)
+	}
+	if loc, err := ctx.Loc(137); err != nil || loc != 2 {
+		t.Fatalf("Loc after successful retry = %d, %v; want 2", loc, err)
+	}
+	if err := ctx.CloseFileNumber(137); err != nil { t.Fatal(err) }
+}
+
