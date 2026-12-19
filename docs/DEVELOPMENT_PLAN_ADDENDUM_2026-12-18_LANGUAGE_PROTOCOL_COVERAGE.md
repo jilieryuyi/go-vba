@@ -2910,3 +2910,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused regression and full `go test ./...` on a functioning runner; the test is committed but not yet executed, so no pass is claimed.
 - Test commit: `fb0e547f9cad286f1418c03e9ac30883351b1835`.
 - Status: adds the missing truncated fixed-array + nested-UDT case at a nonzero Binary position. LP-05/LP-06 remain **In progress**; normative cursor/EOF behavior and runtime execution still require validation.
+
+
+## 2026-12-19 — Optional Lock/Unlock range bounds
+
+- [x] Audited MS-VBAL §5.4.5.4 and §5.4.5.5: a missing start record has the effective value 1; a missing end record makes the range a single position; no range means the whole file.
+- [x] Fixed the shared Lock/Unlock range normalization so `Lock #n, To end` maps to `1 To end` and `Lock #n, start` maps to `start To start` (same for Unlock).
+- [x] Added source-level Binary and Random regressions for end-only and single-position Lock/Unlock in the existing `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Run focused tests and `go test ./...` on an actionable runner; no execution pass is claimed yet.
+- Implementation commit: `5b10073d2c506778d686f0b865a77f4951b3df0a`; regression commit: `722363a77743da25652acdde9aa19605e610a40f`.
+- Normative source: [MS-VBAL Lock Statement §5.4.5.4](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ff8a0e5-4e44-45a3-92a6-3c77cea3e3c5); corresponding Unlock semantics are in §5.4.5.5.
+- Status: closes this optional-range normalization gap only; LP-05/LP-06 remain **In progress**.
