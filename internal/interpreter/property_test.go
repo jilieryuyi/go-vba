@@ -6753,3 +6753,105 @@ func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 		})
 	}
 }
+
+func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	sourceModule := &ast.Module{Name: "HostNamedOptionalPropertySetSource", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil {
+		t.Fatalf("register source class: %v", err)
+	}
+	module := &ast.Module{
+		Name: "HostNamedOptionalPropertySet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedIndex", Type: longType},
+				{Name: "stored", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: objectType, Body: parseStatementsForContext("Set Child = stored")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Index", ReturnType: longType, Body: parseStatementsForContext("Index = storedIndex")},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("5"), Passing: ast.ByRef},
+					{Name: "newValue", Type: objectType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("index = index + 1\nstoredIndex = index\nSet newValue = Nothing\nSet stored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register Property Set class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New HostNamedOptionalPropertySet"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New HostNamedOptionalPropertySetSource"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := instance.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	class, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("instance object type = %T, want *classInstance", object)
+	}
+	readIndex := func() int64 {
+		t.Helper()
+		value, evalErr := ctx.Evaluate(parseExpressionForContext("item.Index"))
+		if evalErr != nil {
+			t.Fatal(evalErr)
+		}
+		got, intErr := value.Int64()
+		if intErr != nil {
+			t.Fatal(intErr)
+		}
+		return got
+	}
+	for _, tc := range []struct {
+		name string
+		missingIndex bool
+		wantIndex int64
+	}{
+		{name: "optional index omitted by name", wantIndex: 6},
+		{name: "optional index explicitly Missing", missingIndex: true, wantIndex: 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			valueReference := &propertySetterHostArgumentReference{value: source.Clone()}
+			args := make([]HostCallArgument, 0, 2)
+			if tc.missingIndex {
+				args = append(args, HostCallArgument{Name: "index", Value: runtime.Missing()})
+			}
+			args = append(args, HostCallArgument{Name: "newValue", Value: source.Clone(), Reference: valueReference})
+			_, callErr := class.AssignPropertyWithNamedArguments("Child", args, ast.SetAssignment)
+			if callErr != nil {
+				t.Fatalf("assign named Property Set: %v", callErr)
+			}
+			if valueReference.reads != 0 || valueReference.writes != 0 {
+				t.Errorf("final value reference callbacks = reads %d, writes %d; want no access", valueReference.reads, valueReference.writes)
+			}
+			if valueReference.value.Kind() != runtime.ObjectKind {
+				t.Errorf("caller final value kind = %s, want unchanged Object", valueReference.value.Kind())
+			}
+			if got := readIndex(); got != tc.wantIndex {
+				t.Errorf("stored index = %d, want %d", got, tc.wantIndex)
+			}
+			stored, getErr := ctx.Evaluate(parseExpressionForContext("item.Child"))
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			if stored.Kind() != runtime.NothingKind {
+				t.Errorf("stored Property Set value kind = %s, want Nothing", stored.Kind())
+			}
+		})
+	}
+}
+
