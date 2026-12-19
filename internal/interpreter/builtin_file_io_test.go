@@ -8642,3 +8642,46 @@ func TestOpenDefaultsToSharedLockWithoutProviderLockingCapability(t *testing.T) 
 		}
 	}
 }
+
+
+// TestSeekSequentialModesMovesAndExtendsAccordingToAccess verifies the
+// MS-VBAL Seek file-size rule for sequential Input, Output, and Append files.
+// Read-only Input may reposition but must not extend; writable sequential
+// modes extend to the requested byte position.
+func TestSeekSequentialModesMovesAndExtendsAccordingToAccess(t *testing.T) {
+	tests := []struct {
+		name       string
+		mode       VBAFileMode
+		access     VBAFileAccess
+		initial    string
+		wantSize   int64
+	}{
+		{name: "Input read-only does not extend", mode: VBAFileInput, access: VBAFileRead, initial: "abcdefgh", wantSize: 8},
+		{name: "Output writable extends", mode: VBAFileOutput, access: VBAFileWrite, initial: "", wantSize: 4},
+		{name: "Append writable extends", mode: VBAFileAppend, access: VBAFileWrite, initial: "ab", wantSize: 4},
+	}
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := fmt.Sprintf("seek-sequential-%d.dat", i)
+			stream := &memoryVBAStream{data: []byte(test.initial)}
+			fs.files[path] = stream
+			number := 310 + i
+			if err := ctx.OpenFileNumber(number, path, test.mode, test.access); err != nil {
+				t.Fatalf("OpenFileNumber: %v", err)
+			}
+			if err := executeFileSourceResultForTest(ctx, fmt.Sprintf("Seek #%d, 4", number)); err != nil {
+				t.Fatalf("source-level Seek: %v", err)
+			}
+			if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 3 {
+				t.Fatalf("stream cursor = %d, %v; want zero-based byte offset 3", position, err)
+			}
+			if size, err := ctx.LOF(number); err != nil || int64(size) != test.wantSize {
+				t.Fatalf("LOF = %d, %v; want %d", size, err, test.wantSize)
+			}
+			if err := ctx.CloseFileNumber(number); err != nil {
+				t.Fatalf("CloseFileNumber: %v", err)
+			}
+		})
+	}
+}
