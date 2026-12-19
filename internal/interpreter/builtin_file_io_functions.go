@@ -138,9 +138,12 @@ func builtinFileNumberArgument(name string, args []runtime.Variant) (int, error)
 	if err := requireBuiltinArity(name, args, 1, 1); err != nil {
 		return 0, err
 	}
-	value, err := runtime.Convert(args[0], runtime.LongKind)
+	// MS-VBAL declares every file-number argument as Integer. Preserve
+	// that coercion boundary and map failed coercions to error 52, just as
+	// the file-number runtime semantics require.
+	value, err := runtime.Convert(args[0], runtime.IntegerKind)
 	if err != nil {
-		return 0, fmt.Errorf("%s file number: %w", name, err)
+		return 0, fmt.Errorf("%w: %s file number: %v", ErrBadFileNumber, name, err)
 	}
 	number, err := value.Int64()
 	if err != nil {
