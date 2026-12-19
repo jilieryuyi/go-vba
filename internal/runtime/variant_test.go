@@ -10,6 +10,563 @@ import (
 	"time"
 )
 
+// Source: variant_cleanup_drain_concurrency_test.go
+type cleanupReentrantOwner struct {
+	onClose func() error
+	closes  atomic.Int32
+}
+
+func (o *cleanupReentrantOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	return &cleanupReentrantLease{owner: o}, nil
+}
+
+type cleanupReentrantLease struct {
+	owner *cleanupReentrantOwner
+}
+
+func (l *cleanupReentrantLease) Close() error {
+	l.owner.closes.Add(1)
+	if l.owner.onClose != nil {
+		return l.owner.onClose()
+	}
+	return nil
+}
+
+func TestVariantCleanupDrainRejectsReentrantDrain(t *testing.T) {
+	state := &objectReferenceCleanupState{}
+	owner := &cleanupReentrantOwner{}
+	owner.onClose = func() error {
+		return state.drainForClose()
+	}
+
+	owned, err := CloneOwnedObjectReferences(ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone owned reference: %v", err)
+	}
+	state.retain(owned)
+
+	err = state.drainForClose()
+	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("outer cleanup drain error = %v, want reentrant-drain error", err)
+	}
+	if got := owner.closes.Load(); got != 1 {
+		t.Fatalf("lease Close count after reentry = %d, want 1", got)
+	}
+	state.mu.Lock()
+	pending, draining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 1 || draining {
+		t.Fatalf("cleanup state after reentry: pending=%d draining=%t, want 1/false", pending, draining)
+	}
+	owner.onClose = nil
+	if err := state.drainForClose(); err != nil {
+		t.Fatalf("retry cleanup drain: %v", err)
+	}
+	if got := owner.closes.Load(); got != 2 {
+		t.Fatalf("lease Close count after retry = %d, want 2", got)
+	}
+	state.mu.Lock()
+	pending, draining = len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 0 || draining {
+		t.Fatalf("cleanup state after retry: pending=%d draining=%t, want 0/false", pending, draining)
+	}
+}
+
+func TestVariantCleanupDrainSerializesConcurrentDrains(t *testing.T) {
+	state := &objectReferenceCleanupState{}
+	entered := make(chan struct{})
+	unblock := make(chan struct{})
+	owner := &cleanupReentrantOwner{
+		onClose: func() error {
+			close(entered)
+			<-unblock
+			return nil
+		},
+	}
+	owned, err := CloneOwnedObjectReferences(ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone owned reference: %v", err)
+	}
+	state.retain(owned)
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- state.drainForClose() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first cleanup callback did not start")
+	}
+
+	const contenders = 8
+	start := make(chan struct{})
+	errs := make(chan error, contenders)
+	var wg sync.WaitGroup
+	for i := 0; i < contenders; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs <- state.drainForClose()
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+			t.Errorf("concurrent drain error = %v, want ErrObjectReferenceReleaseInProgress", err)
+		}
+	}
+	close(unblock)
+	select {
+	case err := <-firstDone:
+		if err != nil {
+			t.Fatalf("first cleanup drain: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first cleanup drain did not finish")
+	}
+	if got := owner.closes.Load(); got != 1 {
+		t.Fatalf("lease Close count = %d, want exactly 1", got)
+	}
+	state.mu.Lock()
+	pending, draining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 0 || draining {
+		t.Fatalf("cleanup state after concurrent drain: pending=%d draining=%t", pending, draining)
+	}
+}
+
+func TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain(t *testing.T) {
+	state := &objectReferenceCleanupState{}
+	firstEntered := make(chan struct{})
+	continueFirst := make(chan struct{})
+	var orderMu sync.Mutex
+	var order []string
+
+	first := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "first")
+			orderMu.Unlock()
+			close(firstEntered)
+			<-continueFirst
+			return nil
+		},
+	}
+	second := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "second")
+			orderMu.Unlock()
+			return nil
+		},
+	}
+	firstOwned, err := CloneOwnedObjectReferences(ObjectValue(first))
+	if err != nil {
+		t.Fatalf("clone first reference: %v", err)
+	}
+	secondOwned, err := CloneOwnedObjectReferences(ObjectValue(second))
+	if err != nil {
+		t.Fatalf("clone second reference: %v", err)
+	}
+	state.retain(firstOwned)
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- state.drainForClose() }()
+	select {
+	case <-firstEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first Release callback did not start")
+	}
+
+	// A failed cleanup elsewhere may enqueue another value while this batch
+	// is detached. The active drain must not overwrite this newly retained work.
+	state.retain(secondOwned)
+	state.mu.Lock()
+	pendingWhileDraining, drainingWhileRetaining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pendingWhileDraining != 1 || !drainingWhileRetaining {
+		t.Fatalf("state while retaining during drain: pending=%d draining=%t, want 1/true", pendingWhileDraining, drainingWhileRetaining)
+	}
+
+	close(continueFirst)
+	select {
+	case err := <-firstDone:
+		if err != nil {
+			t.Fatalf("first drain: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first drain did not finish")
+	}
+
+	state.mu.Lock()
+	pendingAfterFirstDrain, drainingAfterFirstDrain := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pendingAfterFirstDrain != 1 || drainingAfterFirstDrain {
+		t.Fatalf("state after first drain: pending=%d draining=%t, want 1/false", pendingAfterFirstDrain, drainingAfterFirstDrain)
+	}
+	if got := first.closes.Load(); got != 1 {
+		t.Fatalf("first lease Close count = %d, want 1", got)
+	}
+	if got := second.closes.Load(); got != 0 {
+		t.Fatalf("second lease Close count before retry = %d, want 0", got)
+	}
+	if err := state.drainForClose(); err != nil {
+		t.Fatalf("second drain: %v", err)
+	}
+	if got := second.closes.Load(); got != 1 {
+		t.Fatalf("second lease Close count after retry = %d, want 1", got)
+	}
+	orderMu.Lock()
+	gotOrder := append([]string(nil), order...)
+	orderMu.Unlock()
+	if len(gotOrder) != 2 || gotOrder[0] != "first" || gotOrder[1] != "second" {
+		t.Fatalf("Release order = %v, want [first second]", gotOrder)
+	}
+	state.mu.Lock()
+	pending, draining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 0 || draining {
+		t.Fatalf("final cleanup state: pending=%d draining=%t, want 0/false", pending, draining)
+	}
+}
+
+func TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry(t *testing.T) {
+	state := &objectReferenceCleanupState{}
+	panicValue := errors.New("native Release panic")
+	var orderMu sync.Mutex
+	var order []string
+	first := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "first")
+			orderMu.Unlock()
+			panic(panicValue)
+		},
+	}
+	second := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "second")
+			orderMu.Unlock()
+			return nil
+		},
+	}
+	firstOwned, err := CloneOwnedObjectReferences(ObjectValue(first))
+	if err != nil {
+		t.Fatalf("clone first reference: %v", err)
+	}
+	secondOwned, err := CloneOwnedObjectReferences(ObjectValue(second))
+	if err != nil {
+		t.Fatalf("clone second reference: %v", err)
+	}
+	state.retain(firstOwned)
+	state.retain(secondOwned)
+
+	err = state.drainForClose()
+	if err == nil || !strings.Contains(err.Error(), panicValue.Error()) {
+		t.Fatalf("first drain error = %v, want wrapped Release panic", err)
+	}
+	if got := first.closes.Load(); got != 1 {
+		t.Fatalf("first lease Close count after panic = %d, want 1", got)
+	}
+	if got := second.closes.Load(); got != 1 {
+		t.Fatalf("second lease Close count = %d, want 1", got)
+	}
+	state.mu.Lock()
+	pending, draining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 1 || draining {
+		t.Fatalf("state after panic: pending=%d draining=%t, want 1/false", pending, draining)
+	}
+
+	first.onClose = nil
+	if err := state.drainForClose(); err != nil {
+		t.Fatalf("retry after panic: %v", err)
+	}
+	if got := first.closes.Load(); got != 2 {
+		t.Fatalf("first lease Close count after retry = %d, want 2", got)
+	}
+	if got := second.closes.Load(); got != 1 {
+		t.Fatalf("second lease Close count after retry = %d, want 1 (no duplicate release)", got)
+	}
+	orderMu.Lock()
+	gotOrder := append([]string(nil), order...)
+	orderMu.Unlock()
+	if len(gotOrder) != 2 || gotOrder[0] != "second" || gotOrder[1] != "first" {
+		t.Fatalf("Release order = %v, want [second first]", gotOrder)
+	}
+	state.mu.Lock()
+	pending, draining = len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 0 || draining {
+		t.Fatalf("final state: pending=%d draining=%t, want 0/false", pending, draining)
+	}
+}
+
+// Source: variant_cleanup_state_panic_test.go
+func TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic(t *testing.T) {
+	panicCause := errors.New("nested Variant Release panic")
+	owned, err := CloneOwnedObjectReferences(ObjectValue(&panicOnceOwnedAutomationObject{panicErr: panicCause}))
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferences: %v", err)
+	}
+	object, err := owned.Object()
+	if err != nil {
+		t.Fatalf("owned Object: %v", err)
+	}
+	cloned := object.(*panicOnceOwnedAutomationObject)
+
+	container := ArrayWithLowerBound([]Variant{Empty()}, 0)
+	container.cleanup = &objectReferenceCleanupState{pending: []Variant{owned}}
+
+	panicked := false
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				panicked = true
+			}
+		}()
+		_ = CloseOwnedObjectReferences(container)
+	}()
+	if !panicked {
+		t.Fatal("CloseOwnedObjectReferences did not propagate nested Release panic")
+	}
+	container.cleanup.mu.Lock()
+	pendingCount := len(container.cleanup.pending)
+	draining := container.cleanup.draining
+	container.cleanup.mu.Unlock()
+	if pendingCount != 1 {
+		t.Fatalf("pending cleanup count after panic = %d, want 1", pendingCount)
+	}
+	if draining {
+		t.Fatal("cleanup state remained marked as draining after panic")
+	}
+
+	if err := CloseOwnedObjectReferences(container); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences retry: %v", err)
+	}
+	if cloned.attempts != 2 {
+		t.Fatalf("nested Release attempts = %d, want 2", cloned.attempts)
+	}
+	if err := CloseOwnedObjectReferences(container); err != nil {
+		t.Fatalf("idempotent CloseOwnedObjectReferences: %v", err)
+	}
+	if cloned.attempts != 2 {
+		t.Fatalf("Release attempts after completed retry = %d, want 2", cloned.attempts)
+	}
+}
+
+
+func TestObjectReferenceCloseStateRestoresRetryAfterPanicNil(t *testing.T) {
+	state := &objectReferenceCloseState{}
+	calls := 0
+	didPanic := false
+	func() {
+		completed := false
+		defer func() {
+			if !completed {
+				didPanic = true
+				_ = recover()
+			}
+		}()
+		_ = state.close(func() error {
+			calls++
+			if calls == 1 {
+				panic(nil)
+			}
+			return nil
+		})
+		completed = true
+	}()
+	if !didPanic {
+		t.Fatal("object reference close did not propagate panic(nil)")
+	}
+	state.mu.Lock()
+	closing, closed := state.closing, state.closed
+	state.mu.Unlock()
+	if closing || closed {
+		t.Fatalf("close state after panic(nil) = (closing %t, closed %t), want (false, false)", closing, closed)
+	}
+	if err := state.close(func() error {
+		calls++
+		return nil
+	}); err != nil {
+		t.Fatalf("close retry: %v", err)
+	}
+	state.mu.Lock()
+	closing, closed = state.closing, state.closed
+	state.mu.Unlock()
+	if closing || !closed {
+		t.Fatalf("close state after retry = (closing %t, closed %t), want (false, true)", closing, closed)
+	}
+	if calls != 2 {
+		t.Fatalf("release callback calls = %d, want 2", calls)
+	}
+}
+
+// Source: variant_setarrayat_object_reference_retry_test.go
+type setArrayLeaseState struct {
+	retains    int
+	closeCalls int
+	failFirst  bool
+}
+
+type setArrayLeaseOwner struct {
+	state *setArrayLeaseState
+}
+
+type setArrayLease struct {
+	state *setArrayLeaseState
+}
+
+func (lease *setArrayLease) Close() error {
+	lease.state.closeCalls++
+	if lease.state.failFirst && lease.state.closeCalls == 1 {
+		return errors.New("injected replaced array element Release failure")
+	}
+	return nil
+}
+
+func (owner *setArrayLeaseOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	owner.state.retains++
+	return &setArrayLease{state: owner.state}, nil
+}
+
+func TestSetArrayAtCommitsReplacementAndRetriesPreviousObjectLease(t *testing.T) {
+	oldState := &setArrayLeaseState{failFirst: true}
+	newState := &setArrayLeaseState{}
+	oldOwner := &setArrayLeaseOwner{state: oldState}
+	newOwner := &setArrayLeaseOwner{state: newState}
+
+	array := Array([]Variant{Empty()})
+	if err := array.SetArrayAt([]int64{0}, ObjectValue(oldOwner)); err != nil {
+		t.Fatalf("initialize owned array element: %v", err)
+	}
+	if oldState.retains != 1 {
+		t.Fatalf("old owner retain calls = %d, want 1", oldState.retains)
+	}
+
+	err := array.SetArrayAt([]int64{0}, ObjectValue(newOwner))
+	if err == nil {
+		t.Fatal("SetArrayAt succeeded; want replaced-element Release failure")
+	}
+	if newState.retains != 1 {
+		t.Fatalf("new owner retain calls = %d, want 1", newState.retains)
+	}
+	if oldState.closeCalls != 1 {
+		t.Fatalf("old owner close calls after failed assignment = %d, want 1", oldState.closeCalls)
+	}
+
+	current, getErr := array.ArrayAt([]int64{0})
+	if getErr != nil {
+		t.Fatalf("read committed array element: %v", getErr)
+	}
+	object, objectErr := current.Object()
+	if objectErr != nil {
+		t.Fatalf("read replacement object: %v", objectErr)
+	}
+	if object != newOwner {
+		t.Fatal("replacement was not committed after old reference cleanup failed")
+	}
+
+	// Closing the array retries the queued old lease before releasing the
+	// currently assigned element.
+	if err := CloseOwnedObjectReferences(array); err != nil {
+		t.Fatalf("close array and retry pending element cleanup: %v", err)
+	}
+	if oldState.closeCalls != 2 {
+		t.Fatalf("old owner close calls after retry = %d, want 2", oldState.closeCalls)
+	}
+	if newState.closeCalls != 1 {
+		t.Fatalf("new owner close calls = %d, want 1", newState.closeCalls)
+	}
+}
+
+// Source: variant_setfield_object_reference_retry_test.go
+type setFieldLeaseState struct {
+	retains    int
+	closeCalls int
+	failFirst  bool
+}
+
+type setFieldLeaseOwner struct {
+	state *setFieldLeaseState
+}
+
+type setFieldLease struct {
+	state *setFieldLeaseState
+}
+
+func (lease *setFieldLease) Close() error {
+	lease.state.closeCalls++
+	if lease.state.failFirst && lease.state.closeCalls == 1 {
+		return errors.New("injected replaced field Release failure")
+	}
+	return nil
+}
+
+func (owner *setFieldLeaseOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	owner.state.retains++
+	return &setFieldLease{state: owner.state}, nil
+}
+
+func TestSetFieldCommitsReplacementAndRetriesPreviousObjectLease(t *testing.T) {
+	oldState := &setFieldLeaseState{failFirst: true}
+	newState := &setFieldLeaseState{}
+	oldOwner := &setFieldLeaseOwner{state: oldState}
+	newOwner := &setFieldLeaseOwner{state: newState}
+
+	record := UserDefinedValueWithIdentity("TRecord", "module:TRecord", map[string]Variant{
+		"Value": ObjectValue(oldOwner),
+	})
+	if err := record.SetField("value", ObjectValue(oldOwner)); err != nil {
+		t.Fatalf("initialize owned field: %v", err)
+	}
+	if oldState.retains != 1 {
+		t.Fatalf("old owner retain calls = %d, want 1", oldState.retains)
+	}
+
+	err := record.SetField("VALUE", ObjectValue(newOwner))
+	if err == nil {
+		t.Fatal("SetField succeeded; want replaced-field Release failure")
+	}
+	if newState.retains != 1 {
+		t.Fatalf("new owner retain calls = %d, want 1", newState.retains)
+	}
+	if oldState.closeCalls != 1 {
+		t.Fatalf("old owner close calls after failed assignment = %d, want 1", oldState.closeCalls)
+	}
+
+	current, getErr := record.Field("value")
+	if getErr != nil {
+		t.Fatalf("read committed field: %v", getErr)
+	}
+	object, objectErr := current.Object()
+	if objectErr != nil {
+		t.Fatalf("read replacement object: %v", objectErr)
+	}
+	if object != newOwner {
+		t.Fatal("replacement was not committed after old reference cleanup failed")
+	}
+
+	// Closing the record retries the queued old lease before releasing the
+	// currently assigned field. The old lease must not be lost or double
+	// released, and the new lease must be released exactly once.
+	if err := CloseOwnedObjectReferences(record); err != nil {
+		t.Fatalf("close record and retry pending field cleanup: %v", err)
+	}
+	if oldState.closeCalls != 2 {
+		t.Fatalf("old owner close calls after retry = %d, want 2", oldState.closeCalls)
+	}
+	if newState.closeCalls != 1 {
+		t.Fatalf("new owner close calls = %d, want 1", newState.closeCalls)
+	}
+}
+
+// Source: variant_test.go
 func TestObjectValueNormalizesTypedNilObjectsToNothing(t *testing.T) {
 	var nilPointer *cloneIdentityObject
 	var nilMap map[string]int
