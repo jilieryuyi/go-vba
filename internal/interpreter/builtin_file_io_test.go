@@ -7959,3 +7959,60 @@ func TestRandomOpenInvalidLenClosesStreamAndReleasesFileNumber(t *testing.T) {
 		t.Fatalf("close reused file number: %v", err)
 	}
 }
+
+
+// TestOpenRandomLenCoversVariantAndNumericLiteralCoercion extends the
+// language-level Open Len Integer Let-coercion matrix. All invalid values
+// must be rejected before the file provider is asked to create a stream.
+func TestOpenRandomLenCoversVariantAndNumericLiteralCoercion(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		wantLength int64
+		wantError  int
+	}{
+		{name: "Boolean True converts to negative one then fails range", expression: "True", wantError: 5},
+		{name: "Boolean False converts to zero then fails range", expression: "False", wantError: 5},
+		{name: "Date serial converts to Integer", expression: "#1/2/1900#", wantLength: 2},
+		{name: "scientific notation numeric literal", expression: "1E2", wantLength: 100},
+		{name: "scientific notation numeric String", expression: "\""1E2\"", wantLength: 100},
+		{name: "Null cannot be coerced to Integer", expression: "Null", wantError: 94},
+		{name: "Error Variant cannot be coerced to Integer", expression: "CVErr(2042)", wantError: 13},
+	}
+
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			number := 200 + i
+			path := fmt.Sprintf("open-len-coercion-%d.dat", number)
+			source := fmt.Sprintf("Open \"%s\" For Random As #%d Len = %s", path, number, test.expression)
+			err := executeFileSourceResultForTest(ctx, source)
+			if test.wantError != 0 {
+				if err == nil {
+					t.Fatalf("%s succeeded; want VBA error %d", source, test.wantError)
+				}
+				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != test.wantError {
+					t.Fatalf("%s error = %v, mapped %#v; want VBA error %d", source, err, mapped, test.wantError)
+				}
+				if ctx.openFiles[number] != nil {
+					t.Fatalf("%s left file number %d registered", source, number)
+				}
+				if provider.files[path] != nil {
+					t.Fatalf("%s opened provider stream before Len coercion completed", source)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("%s: %v", source, err)
+			}
+			file := ctx.openFiles[number]
+			if file == nil || file.recordLen != test.wantLength {
+				t.Fatalf("%s record length = %#v; want %d", source, file, test.wantLength)
+			}
+			if err := ctx.CloseFileNumber(number); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
