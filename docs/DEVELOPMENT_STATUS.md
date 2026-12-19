@@ -23405,3 +23405,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file was created.
 - Test commit: 8e56b969d858e08948c8fa6605a1165ad4aa77ea; plan commit: 347e87323653d4aa780573637ad7e91f274cce27.
 - Validation: code and test are committed, but focused/full Go execution remains unverified. No passing result is claimed.
+
+## 2026-12-19 — CI evidence for CloseAllFiles retry regression
+
+- Push workflow run 50477059486 for test commit 8e56b969d858e08948c8fa6605a1165ad4aa77ea concluded failure in both Test (Go 1.23) and Windows native Automation (Go 1.23).
+- Both jobs returned steps=null; there is no actionable test output, so this run proves neither source-test failure nor success.
+- CI remains non-blocking for implementation. Focused tests and the full suite remain execution-unverified.
