@@ -1304,3 +1304,29 @@ func TestVBAFileVariantArrayRejectsNestedArrayElement(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAFileBinaryVariantStringRequiresDestinationWidth prevents a Binary
+// Variant String descriptor from being treated as an empty String when the
+// destination has no String width. Binary String payloads have no length
+// prefix, so Get must have an existing String destination to determine the
+// exact number of bytes to consume.
+func TestVBAFileBinaryVariantStringRequiresDestinationWidth(t *testing.T) {
+	wire, err := encodeVBAFileVariant(runtime.String("abc"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, consumed, err := decodeVBAFileVariant(runtime.Empty(), wire, false); err == nil || consumed != 0 {
+		t.Fatalf("Binary Variant String into Empty destination = consumed %d, err %v; want width error and no consumption", consumed, err)
+	}
+	decoded, consumed, err := decodeVBAFileVariant(runtime.String("xxx"), wire, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != len(wire) {
+		t.Fatalf("Binary Variant String consumed %d bytes, want %d", consumed, len(wire))
+	}
+	if got, _ := decoded.Text(); got != "abc" {
+		t.Fatalf("Binary Variant String = %q, want abc", got)
+	}
+}
