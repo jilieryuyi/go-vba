@@ -613,7 +613,7 @@ func TestAnalyzeProjectSemanticsHonorsOptionPrivateForImportedConstants(t *testi
 			count++
 		}
 	}
-	if count != 2 {
+	if count != 3 {
 		t.Fatalf("Option Private Module must hide both exports; SEM026 count=%d diagnostics=%+v", count, analysis.Diagnostics)
 	}
 }
@@ -3456,8 +3456,16 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 			Name: "PayloadProperty",
 		},
 	}
+	getWithRelative := &ast.WithStatement{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+		Body: []ast.Statement{&ast.GetFileStatement{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Target: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Payload"},
+		}},
+	}
 	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
-		localObject, getIdentifier("localObject"), getMember, getProperty,
+		localObject, getIdentifier("localObject"), getMember, getProperty, getWithRelative,
 	}}
 	mainModule := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
@@ -3484,7 +3492,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 		}
 	}
 	if count != 2 {
-		t.Fatalf("forbidden Get target diagnostics = %d, want 2; diagnostics=%+v", count, analysis.Diagnostics)
+		t.Fatalf("forbidden Get target diagnostics = %d, want 3 (including With-relative member); diagnostics=%+v", count, analysis.Diagnostics)
 	}
 	nonVariable := 0
 	for _, diagnostic := range analysis.Diagnostics {
