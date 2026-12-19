@@ -11516,3 +11516,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `7cab19ca5e80227ff45ef3969825cbe4fddea9af`.
 - CI status: inspect the push run for this commit; no pass is claimed until jobs execute.
 
+## 2026-12-20 — Get Object destination exclusion
+
+- [x] Audited `executeGetFile`: it resolves the target l-value and determines the destination's supported serialization/layout before invoking provider reads. Object values have no supported fixed file representation and are rejected by the existing value-size/codec boundary.
+- [x] Added `TestBinaryGetRejectsObjectDestinationBeforeReading` to the consolidated `internal/interpreter/get_put_file_test.go`.
+- [x] The regression verifies an Object destination fails before consuming Binary stream bytes, while the file association and original payload remain intact.
+- [ ] Add/verify named-class destination coverage separately; a class instance is also an Object value, but declaration-level MS-VBAL static exclusion needs a distinct semantic audit.
+- [ ] Continue recursive UDT compatibility audit and run focused/full CI; source commit alone is not execution evidence.
+- Test commit: `e17d73d6c6f21a11cf6a9fbe318377958dda7ef3`.
+
