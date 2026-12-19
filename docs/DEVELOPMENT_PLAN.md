@@ -9790,3 +9790,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - **Protocol audit qualification:** MS-VBAL §5.4.5.12 defines Binary Get positioning and descriptor/value read lengths but does not specify a zero-byte Get statement; its grammar requires a variable. The zero-byte `GetFileBytes` test is retained as an internal primitive regression and is excluded from language-protocol coverage until a reachable source-level case is demonstrated. Normative reference: https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca. Documentation commit `695b7659f8248f16ef9cff42e1878642a93f0f6f`.
 
 - **LP-06:** Added language-level Binary Get tests for truncated Variant descriptor (1 byte), unknown complete descriptor (2 bytes), and truncated Long payload. They assert Variant destination atomicity, EOF state distinction, and unchanged source bytes. Consolidated in `internal/interpreter/get_put_file_test.go`; test commit `7a83eea2bb23e3389e234655c1a88e8f3968881b`. Full Variant descriptor table audit and runtime test evidence remain open.
+
+
+## 2026-12-19 — Source-level Random Variant extended-length marker boundary
+
+- [x] Add a language-level Get regression for a declared Variant whose descriptor is String and whose Random length field is the reserved 0xFFFF marker.
+- [x] Verify the marker is rejected rather than interpreted as a 65,535-byte ordinary payload.
+- [x] Verify the destination Variant remains unchanged, the complete physical Random record is consumed, and the read is not classified as a physically incomplete record.
+- [x] Keep the test in the existing internal/interpreter/get_put_file_test.go file; no new test file.
+- [ ] Execute the focused test, broader Get/Put tests, and full Go suite on a runner with actionable logs.
+- [ ] Revisit extended-length support only if MS-VBAL or a VBA reference runtime supplies the continuation payload grammar; do not invent an extension format.
+- Status: implementation/test added; execution remains unverified. LP-04 and LP-05 remain **In progress**.
