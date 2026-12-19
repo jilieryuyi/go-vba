@@ -1,0 +1,28 @@
+# Development status addendum — Get non-variable target (2026-12-20)
+
+- [x] Continued directly on `main`.
+- [x] Added `TestBinaryGetRejectsNonVariableTargetBeforeReading` to the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [x] The source regression parses `Get #151,, 1 + 2`, requires the destination to be rejected as non-assignable, and verifies the open handle remains registered and the stream position/payload remain unchanged.
+- [x] Updated `docs/DEVELOPMENT_PLAN.md` and added a focused plan addendum.
+- [ ] Focused and full Go test execution remain pending; no local execution was performed and no pass is claimed.
+- [ ] Continue Get static-semantics coverage for Object/class destinations and recursively incompatible UDT declarations.
+- [ ] Continue broader file-I/O clause audit after the Get target boundary.
+
+## Commits
+
+- Test: `7cab19ca5e80227ff45ef3969825cbe4fddea9af`.
+- Main plan update: `73fae4594d9252be7ec55c514a831904a0550a7c`.
+- Plan addendum: `2ee4df46eccec1116beff50ed016c3b47923a4ec`.
+
+## CI
+
+- Push run #25982 (ID `50521675614`) for the test commit is queued. Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` are queued with no conclusion yet.
+- Subsequent plan documentation runs #25983 and #25984 are also queued.
+- This is runner queue state, not a pass or a source failure. Recheck job steps/logs before reporting validation.
+
+## Protocol coverage
+
+- Scope: MS-VBAL §5.4.5.12 variable-expression destination classification; non-variable expression rejection is now explicitly represented.
+- Object/class static exclusions and recursively incompatible UDT layouts remain open.
+- LP-05 and overall language-protocol coverage remain in progress; 100% coverage is not claimed.
+- Test organization constraint preserved: no new test file was created.
