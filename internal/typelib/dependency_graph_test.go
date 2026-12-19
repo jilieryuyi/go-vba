@@ -1,6 +1,5 @@
 package typelib
 
-// ---- Consolidated from internal/typelib/dependency_graph_test.go ----
 import (
 	"context"
 	"fmt"
@@ -8,6 +7,8 @@ import (
 	"strings"
 	"testing"
 )
+
+// ---- Consolidated from internal/typelib/dependency_graph_test.go ----
 
 type graphTestProvider struct {
 	libraries map[string]*Library
@@ -253,11 +254,6 @@ func TestBuildDependencyGraphOrderIsDeterministicAcrossReferencePermutations(t *
 
 
 // ---- Consolidated from internal/typelib/dependency_graph_validation_test.go ----
-import (
-	"context"
-	"strings"
-	"testing"
-)
 
 func TestValidateWithDependencyGraphResolvesQualifiedMemberTypes(t *testing.T) {
 	dependencyIdentity := Identity{GUID: "{DEPENDENCY}", Version: "1", LCID: "0"}
