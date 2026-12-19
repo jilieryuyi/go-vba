@@ -5,7 +5,6 @@ import (
 	"math/big"
 	"strings"
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -7648,13 +7647,6 @@ func TestOnErrorResumeNextSkipsFaultingStatementInsideWhile(t *testing.T) {
 
 // ---- Consolidated error-handler regression tests ----
 // ---- Consolidated from internal/interpreter/recursive_byref_error_propagation_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Every recursive activation mutates the same ByRef cell. The deepest
 // activation then raises an unhandled error; caller Resume Next must receive
@@ -7738,13 +7730,6 @@ func TestRecursiveByRefMutationsSurviveForwardedErrorAndCallerResumeNext(t *test
 
 
 // ---- Consolidated from internal/interpreter/recursive_callee_err_erl_propagation_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -7820,13 +7805,6 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/recursive_duplicate_byref_error_unwind_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Two ByRef parameters alias the same caller cell at every recursive level.
 // Writes through either formal must remain visible through the other formal
@@ -7891,13 +7869,6 @@ func TestRecursiveDuplicateByRefAliasesRemainSharedAcrossErrorUnwind(t *testing.
 
 
 // ---- Consolidated from internal/interpreter/recursive_err_clear_handler_scope_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Err is shared across recursive activations, but each activation's enabled
 // handler remains local. A child may clear Err and resume without disabling
@@ -7957,13 +7928,6 @@ func TestRecursiveErrClearDoesNotDisableParentErrorHandler(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/recursive_error_handler_frame_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Every recursive activation installs its own error handler. After a child
 // handles its error and returns, the parent must still have its original
@@ -8020,14 +7984,6 @@ func TestRecursiveProcedureActivationsKeepErrorHandlersIsolated(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/recursive_handler_secondary_raise_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Every recursive activation has an independent enabled handler. The deepest
 // activation raises a primary error; each handler raises a new error in turn.
@@ -8108,13 +8064,6 @@ func TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime(t *testing
 
 
 // ---- Consolidated from internal/interpreter/recursive_mixed_byref_temporary_error_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Parenthesized actual arguments force a temporary even when the formal is
 // ByRef. Across recursion, the first formal must keep the caller alias while
