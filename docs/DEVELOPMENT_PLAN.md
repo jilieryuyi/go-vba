@@ -9594,3 +9594,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] LP-03/LP-06: cover dedicated Variant-array wire encoding/decoding and transactional Get assignment/cursor behavior.
 - [ ] LP-08: obtain and audit the complete published MS-VBAL 3.0 text, mapping each clause to implementation and regression evidence.
 - Validation: Actions #25097 failed before runner assignment (no steps, runner ID 0); no Go test pass is claimed. Continue implementation independently of CI availability.
+
+
+## 2026-12-19 — Nested Variant-array descriptor boundary
+
+- [x] Cross-check MS-VBAL 5.4.5.11 Put Statement's Variant Data File Type Descriptors table: it defines scalar descriptors (Empty through LongLong) and has no Array descriptor; Object and UDT are explicit errors.
+- [x] Add `TestVBAFileVariantArrayRejectsNestedArrayElement` to the existing `internal/interpreter/vba_variant_file_codec_test.go`; Binary and Random array-element paths reject an Array-valued Variant element instead of inventing a wire descriptor.
+- [x] Confirm the existing Get integration regressions already cover destination atomicity after a valid prefix followed by a malformed Variant element in both Binary and Random modes; keep them in `internal/interpreter/get_put_file_test.go`.
+- [ ] Do not claim all nested array cases covered: verify exact MS-VBAL array value restrictions and reference-runtime behavior, then add any normative layouts still missing.
+- [ ] Execute focused codec/Get-Put tests and full suite when a runner is available; latest observed Actions runs have runner-allocation failures, not source-level test evidence.
+- Test commit: `fafc60541951d29fa849f652b3767fcd3e6adf83`.
