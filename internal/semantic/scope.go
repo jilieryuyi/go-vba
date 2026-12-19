@@ -188,36 +188,23 @@ func canSharePropertyName(existing []*Symbol, candidate *Symbol) bool {
 		return false
 	}
 	candidateProcedure, candidateIsProcedure := candidate.Node.(*ast.ProcedureDeclaration)
-	candidateIsProperty := candidate.Kind == ProcedureSymbol && candidateIsProcedure &&
-		candidateProcedure != nil && isPropertyAccessor(candidateProcedure.Kind)
+	if candidate.Kind != ProcedureSymbol || !candidateIsProcedure ||
+		candidateProcedure == nil || !isPropertyAccessor(candidateProcedure.Kind) {
+		return false
+	}
 	propertyKinds := make(map[ast.ProcedureKind]bool)
-	nonPropertyCount := 0
 	for _, symbol := range existing {
-		if symbol == nil {
+		if symbol == nil || symbol.Kind != ProcedureSymbol {
 			return false
 		}
-		procedure, isProcedure := symbol.Node.(*ast.ProcedureDeclaration)
-		isProperty := symbol.Kind == ProcedureSymbol && isProcedure &&
-			procedure != nil && isPropertyAccessor(procedure.Kind)
-		if !isProperty {
-			nonPropertyCount++
-			continue
-		}
-		if propertyKinds[procedure.Kind] {
+		procedure, ok := symbol.Node.(*ast.ProcedureDeclaration)
+		if !ok || procedure == nil || !isPropertyAccessor(procedure.Kind) ||
+			propertyKinds[procedure.Kind] {
 			return false
 		}
 		propertyKinds[procedure.Kind] = true
 	}
-	if candidateIsProperty {
-		if propertyKinds[candidateProcedure.Kind] {
-			return false
-		}
-		return nonPropertyCount <= 1
-	}
-	// Permit one non-property declaration to coexist temporarily with
-	// accessors so semantic analysis can report a source diagnostic instead
-	// of aborting project-scope construction with ErrDuplicateSymbol.
-	return nonPropertyCount == 0 && len(propertyKinds) > 0
+	return !propertyKinds[candidateProcedure.Kind]
 }
 
 func isPropertyAccessor(kind ast.ProcedureKind) bool {
