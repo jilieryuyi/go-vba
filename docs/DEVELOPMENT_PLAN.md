@@ -11543,3 +11543,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.12 UDT array destination declaration compatibility plus failure-side-effect ordering. This covers the fixed UDT-array destination mismatch boundary; nested composite graph compatibility remains open.
 - Test commit: `5edcf4e62baa096b2bc9a04fcc65a367f1670095`.
 
+## 2026-12-20 — Nested declaration identity in dynamic UDT arrays
+
+- [x] Strengthened `TestRandomGetPutDynamicUDTArrayWithNestedUDTFieldsFromSource` with an explicit child UDT declaration identity.
+- [x] Asserted Random Get reconstructs each dynamic-array element's nested `Position` field with the registered child identity, in addition to checking the field payload and array bounds.
+- [x] Reused the consolidated file-I/O test file.
+- [ ] Focused/full tests remain unverified while Actions runners are queued.
+- Protocol mapping: MS-VBAL §5.4.5.12 dynamic UDT array record decode and nested UDT declaration identity preservation. Other malformed descriptor and recursive compatibility cases remain separately tracked.
+- Test commit: `00cbe28f289c9f9000e40941612ed28df2dc9f9e`.
+
