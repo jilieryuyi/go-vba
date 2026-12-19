@@ -11374,3 +11374,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol status: Open coverage has expanded, but this is not complete §5.4.5.1 coverage and does not establish 100% language-protocol conformance. Existing consolidated test files remain the required home for same-module cases.
 - Validation status: no new test execution is claimed; run #25952 is queued and must be rechecked.
 - Overall plan: LP-01, LP-02, LP-03, LP-05, LP-06, and LP-08 remain in progress; LP-04 remains evidence-deferred; LP-07 remains CI-degraded/non-blocking. 100% protocol coverage remains the priority and is not yet achieved.
+
+## 2026-12-20 — CI queue recheck and protocol validation gate
+
+- [x] Recheck push workflow for plan commit `48135619582a6d8f39e3870af66801dbc739af96`: run #25953 (ID `50519654968`) exists.
+- [x] Inspect both run #25953 jobs: Windows native Automation (Go 1.23), job `155881932411`, and Test (Go 1.23), job `155881932702`, remain queued with no steps/logs.
+- [x] Re-audit the consolidated file-I/O test module: existing cases already cover FileLen pre-Open snapshot vs LOF live size, LOF Long overflow and host-error metadata, EOF mode-specific state, Loc units/boundaries, and Get/Put effects on EOF. Avoid duplicating these cases without a clause-level gap.
+- [ ] Do not mark any LP item complete based solely on source/test presence. Require focused tests, full `go test ./...`, race, vet, formatting, Windows native Automation, and a normative clause-to-test mapping.
+- [ ] When run #25953 leaves the queue, inspect job steps and logs, fix actionable failures, and rerun the complete validation matrix.
+- [ ] Next file-I/O protocol gap review: compare MS-VBAL FileLen/LOF/EOF/Loc exact normative wording and error precedence against implementation, then address only uncovered behavior in `internal/interpreter/builtin_file_io_test.go`.
+- [ ] Continue LP-03/LP-06 UDT dynamic-array and multidimensional serialization boundaries in `internal/interpreter/get_put_file_test.go`.
+- Validation status: run #25953 has not executed; no test pass/failure is claimed.
+- Overall status unchanged: LP-01, LP-02, LP-03, LP-05, LP-06, and LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% language-protocol coverage remains unachieved.
