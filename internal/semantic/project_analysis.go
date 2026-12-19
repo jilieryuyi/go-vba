@@ -127,7 +127,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 					}
 					result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(bindings, options, references)...)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(procedure.Body, procedureScope, references)...)
-					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressions(procedure.Body, procedureScope, options)...)
+					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressionsWithReferences(procedure.Body, procedureScope, options, references)...)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseLocalDeclarationTypesWithReferences(module.Name, procedure.Body, scopes, references)...)
 
 					result.Diagnostics = append(result.Diagnostics, DiagnoseGetFileTargets(module.Name, procedure.Body, procedureScope, scopes, references)...)
@@ -233,6 +233,10 @@ func resolveDeclarationExpressions(declaration ast.Declaration, scope *Scope) []
 }
 
 func diagnoseLocalDeclarationExpressions(statements []ast.Statement, scope *Scope, options ModuleOptions) []source.Diagnostic {
+	return diagnoseLocalDeclarationExpressionsWithReferences(statements, scope, options, nil)
+}
+
+func diagnoseLocalDeclarationExpressionsWithReferences(statements []ast.Statement, scope *Scope, options ModuleOptions, resolver *ProjectReferenceResolver) []source.Diagnostic {
 	var diagnostics []source.Diagnostic
 	var visit func([]ast.Statement)
 	visit = func(items []ast.Statement) {
@@ -241,7 +245,7 @@ func diagnoseLocalDeclarationExpressions(statements []ast.Statement, scope *Scop
 			case *ast.LocalDeclarationStatement:
 				if node != nil && node.Declaration != nil {
 					bindings := resolveDeclarationExpressions(node.Declaration, scope)
-					diagnostics = append(diagnostics, DiagnoseUndeclaredIdentifiers(bindings, options)...)
+					diagnostics = append(diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(bindings, options, resolver)...)
 				}
 			case *ast.BlockStatement:
 				visit(node.Statements)
