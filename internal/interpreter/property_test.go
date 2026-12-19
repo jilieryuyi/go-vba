@@ -2517,7 +2517,7 @@ func TestPropertyLetByRefChangesRemainVisibleWhenSetterReturnsError(t *testing.T
 }
 
 // Source: internal/interpreter/property_let_byref_test.go
-func TestClassPropertyLetByRefValueParameterWritesBack(t *testing.T) {
+func TestClassPropertyLetByRefValueParameterDoesNotWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
@@ -2560,8 +2560,8 @@ func TestClassPropertyLetByRefValueParameterWritesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	sourceNumber, err := source.Int64()
-	if err != nil || sourceNumber != 11 {
-		t.Fatalf("sourceValue = %v, %v; want 11 after ByRef write-back", source, err)
+	if err != nil || sourceNumber != 10 {
+		t.Fatalf("sourceValue = %v, %v; want 10 because the Property Let value parameter is runtime ByVal", source, err)
 	}
 	stored, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
 	if err != nil {
@@ -2822,7 +2822,7 @@ func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T
 
 // Property Let's value parameter follows the same ByRef l-value rules as an
 // ordinary procedure parameter, including a field nested in a Variant array.
-func TestClassPropertyLetByRefVariantArrayNestedUDTFieldWritesBack(t *testing.T) {
+func TestClassPropertyLetByRefVariantArrayNestedUDTFieldDoesNotWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	classModule := &ast.Module{
@@ -2861,8 +2861,8 @@ func TestClassPropertyLetByRefVariantArrayNestedUDTFieldWritesBack(t *testing.T)
 	if err != nil {
 		t.Fatalf("read caller nested field: %v", err)
 	}
-	if number, numberErr := got.Int64(); numberErr != nil || number != 17 {
-		t.Fatalf("values(0).Count = %v, %v; want 17 after Property Let ByRef mutation", got, numberErr)
+	if number, numberErr := got.Int64(); numberErr != nil || number != 14 {
+		t.Fatalf("values(0).Count = %v, %v; want 14 because the Property Let value parameter is runtime ByVal", got, numberErr)
 	}
 }
 
@@ -3590,7 +3590,7 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 
 	for name, want := range map[string]int64{
 		"letIndex": 11,
-		"letValue": 22,
+		"letValue": 20,
 		"setIndex": 31,
 		"letErr": 781,
 		"setErr": 782,
@@ -3609,8 +3609,8 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if source.Kind() != runtime.NothingKind {
-		t.Errorf("sourceObject kind = %s; want Nothing after completed Property Set ByRef write", source.Kind())
+	if source.Kind() != runtime.ObjectKind {
+		t.Errorf("sourceObject kind = %s; want original Object reference because Property Set value is runtime ByVal", source.Kind())
 	}
 	assertErrMetadata(t, ctx, 782, "Property Set failed", "property.set.resume.next")
 	assertProcedureFrameRestored(t, ctx)
@@ -5638,7 +5638,7 @@ func TestPropertyLetByRefErrorResumesCallerAndPreservesErrState(t *testing.T) {
 		t.Fatalf("caller Resume Next should handle Property Let error: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"indexValue": 5, "sourceValue": 12, "continued": 1,
+		"indexValue": 5, "sourceValue": 10, "continued": 1,
 	} {
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
 		if evalErr != nil {
@@ -5716,7 +5716,7 @@ func TestPropertySetByRefErrorResumesCallerAndPreservesErrState(t *testing.T) {
 		t.Fatal(err)
 	}
 	if source.Kind() != runtime.NothingKind {
-		t.Errorf("sourceObject kind = %s, want Nothing", source.Kind())
+		t.Errorf("sourceObject kind = %s, want original Object reference", source.Kind())
 	}
 	continued, err := ctx.Evaluate(parseExpressionForContext("continued"))
 	if err != nil {
@@ -6435,3 +6435,60 @@ func TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed(t *testing.T)
 		t.Fatal("handler state leaked after nested Property Get Resume retry")
 	}
 }
+
+func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "PropertyLetByRefNumericRangeHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "stored", Type: longType},
+				{Name: "calls", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("calls = calls + 1\nstored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register Property Let: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New PropertyLetByRefNumericRangeHolder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceValue", runtime.Double(2147483647.1)); err != nil {
+		t.Fatal(err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext("item.Value = sourceValue"))
+	var runtimeErr *runtime.RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Number != runtime.ErrNumberOverflow {
+		t.Fatalf("Property Let assignment error = %v, want VBA Overflow (error 6)", err)
+	}
+	for expression, want := range map[string]int64{"item.calls": 0, "item.stored": 0} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+		if evalErr != nil {
+			t.Fatalf("read %s after rejected assignment: %v", expression, evalErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d because overflow must be detected before the setter body runs", expression, value, valueErr, want)
+		}
+	}
+	got, evalErr := ctx.Evaluate(parseExpressionForContext("sourceValue"))
+	if evalErr != nil {
+		t.Fatal(evalErr)
+	}
+	if number, valueErr := got.Float64(); valueErr != nil || number != 2147483647.1 {
+		t.Fatalf("sourceValue = %v, %v; want unchanged Double value", got, valueErr)
+	}
+}
+
