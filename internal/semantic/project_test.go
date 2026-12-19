@@ -4319,3 +4319,96 @@ func TestAnalyzeProjectSemanticsRejectsPropertyAccessorsAsGetFileTargets(t *test
 		t.Fatalf("non-variable Get target diagnostics = %d, want 2 for Property Get and Property Set; diagnostics=%+v", nonVariable, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksGetArrayElementDeclaredTypes(t *testing.T) {
+	model, err := project.New("GetArrayElementTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addUDTModule(t, model, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "ContainsObject",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Object"},
+			}},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "SafeRecord",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Long"},
+			}},
+		},
+	)
+
+	arrayTarget := func(name string) ast.Expression {
+		return &ast.IndexExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Target: &ast.IdentifierExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Name: name,
+			},
+			Indices: []ast.Expression{&ast.LiteralExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Kind: ast.IntegerLiteral,
+				Value: "0",
+			}},
+		}
+	}
+	main := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{
+					Name: "records",
+					Type: &ast.TypeReference{Name: "ContainsObject"},
+					IsArray: true,
+				},
+				{
+					Name: "safeRecords",
+					Type: &ast.TypeReference{Name: "SafeRecord"},
+					IsArray: true,
+				},
+				{
+					Name: "objects",
+					Type: &ast.TypeReference{Name: "Object"},
+					IsArray: true,
+				},
+			}},
+			&ast.ProcedureDeclaration{
+				Name: "Read",
+				Kind: ast.SubProcedure,
+				Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: arrayTarget("records")},
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: arrayTarget("safeRecords")},
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: arrayTarget("objects")},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, testSpan())
+			}
+		}
+	}
+	if forbidden != 2 {
+		t.Fatalf("forbidden Get array-element diagnostics = %d, want 2 (recursive Object UDT element and Object element); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
