@@ -2251,3 +2251,59 @@ func TestRandomSeekReportsBothPositionAndRestoreFailures(t *testing.T) {
 		t.Fatalf("cursor after failed restoration = %d, %v; want provider's actual position 8", cursor, err)
 	}
 }
+
+
+type failVerificationSizeVBAFileStream struct {
+	VBAFileStream
+	calls int
+	err   error
+}
+
+func (s *failVerificationSizeVBAFileStream) Size() (int64, error) {
+	s.calls++
+	if s.calls == 2 {
+		return 0, s.err
+	}
+	return s.VBAFileStream.Size()
+}
+
+// TestBinarySeekReportsSizeVerificationFailureAfterExtension covers the
+// provider failure after Truncate has succeeded but the extension size cannot
+// be verified. The failure must remain observable without publishing a new
+// file-pointer state or clearing the last-Get EOF result.
+func TestBinarySeekReportsSizeVerificationFailureAfterExtension(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-seek-size-verification-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3}}
+	if err := ctx.OpenFileNumber(166, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileBytes(166, nil, 8); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Binary Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+
+	file := ctx.openFiles[166]
+	providerErr := errors.New("provider failed to report extended file size")
+	stream := &failVerificationSizeVBAFileStream{VBAFileStream: file.stream, err: providerErr}
+	file.stream = stream
+
+	position := int64(7)
+	if _, err := ctx.SeekFileNumber(166, &position); !errors.Is(err, providerErr) {
+		t.Fatalf("Binary Seek size-verification error = %v, want provider error", err)
+	}
+	if stream.calls != 2 {
+		t.Fatalf("Size calls = %d, want initial size and post-extension verification", stream.calls)
+	}
+	if got, want := fs.files[path].data, []byte{1, 2, 3, 0, 0, 0, 0}; !bytes.Equal(got, want) {
+		t.Fatalf("file bytes after failed verification = %v, want committed extension %v", got, want)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 3 {
+		t.Fatalf("cursor after failed size verification = %d, %v; want original EOF position 3", cursor, err)
+	}
+	if eof, err := ctx.EOF(166); err != nil || !eof {
+		t.Fatalf("EOF after failed Binary Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(166); err != nil || loc != 3 {
+		t.Fatalf("Loc after failed Binary Seek = %d, %v; want unchanged 3", loc, err)
+	}
+}
