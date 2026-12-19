@@ -9909,6 +9909,7 @@ func TestSeekPositionVariantLetCoercionErrorsPreserveFileState(t *testing.T) {
 			{name: "Null", expression: "Null", wantNumber: 94},
 			{name: "Error Variant", expression: "CVErr(13)", wantNumber: 13},
 			{name: "Empty", expression: "Empty", wantNumber: 5},
+			{name: "Non-numeric String", expression: `"not-a-number"`, wantNumber: 13},
 		} {
 			t.Run(mode.name+"/"+operand.name, func(t *testing.T) {
 				ctx, fs := newFileIOContext()
