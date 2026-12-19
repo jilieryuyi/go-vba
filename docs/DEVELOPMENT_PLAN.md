@@ -1,3 +1,13 @@
+## 2026-12-20 — Random Seek numeric-String coercion success path
+
+- [x] Extend the existing numeric-String Seek regression to source-level Random mode, reusing `internal/interpreter/get_put_file_test.go`.
+- [x] Assert the String operand `"3"` is coerced to VBA Long record 3, with a 4-byte record length and resulting byte cursor 8.
+- [x] Assert writable Random Seek extends the file to the third record extent (LOF 12) and publishes Loc 3.
+- [x] Keep Binary and Random Seek coercion tests together in the existing file-I/O test file; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no test pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; Random success-path extension only, not complete Seek or language-protocol coverage.
+- Test commit: `71adc64c7865b825b277258b493b6d05ddf75692`.
+
 ## 2026-12-20 — Seek numeric-String coercion success path
 
 - [x] Add source-level Binary Seek coverage for numeric String position `"3"`.
