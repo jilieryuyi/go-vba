@@ -1165,6 +1165,9 @@ func TestVBAUDTStreamRandomRejectsInvalidDynamicArrayMembers(t *testing.T) {
 	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Values": runtime.Long(1)}); err == nil {
 		t.Fatal("expected non-array dynamic member to be rejected")
 	}
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Values": runtime.UnallocatedArrayWithDefault(runtime.Long(0))}); err == nil {
+		t.Fatal("expected an unallocated dynamic array with no dimensions to be rejected")
+	}
 	if _, _, err := layout.DecodeRandom([]byte{1, 0, 0, 0}); err == nil {
 		t.Fatal("expected truncated dynamic-array descriptor to be rejected")
 	}
