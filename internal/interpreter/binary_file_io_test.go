@@ -2168,3 +2168,86 @@ func TestRandomSeekPositionFailureAfterExtensionRestoresCursorAndLastGetState(t 
 		t.Fatalf("file after failed final positioning = %v, want committed extension %v", got, want)
 	}
 }
+
+
+// failedSeekAndRestoreVBAFileStream simulates a provider that moves to the
+// requested position before returning an error, then refuses cursor recovery.
+type failedSeekAndRestoreVBAFileStream struct {
+	VBAFileStream
+	target       int64
+	original     int64
+	seekErr      error
+	restoreErr   error
+	targetFailed bool
+	restoreFailed bool
+}
+
+func (s *failedSeekAndRestoreVBAFileStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && offset == s.target && !s.targetFailed {
+		s.targetFailed = true
+		position, err := s.VBAFileStream.Seek(offset, whence)
+		if err != nil {
+			return position, err
+		}
+		return position, s.seekErr
+	}
+	if whence == io.SeekStart && offset == s.original && s.targetFailed && !s.restoreFailed {
+		s.restoreFailed = true
+		return 0, s.restoreErr
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func (s *failedSeekAndRestoreVBAFileStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return errors.New("underlying stream does not support truncation")
+	}
+	return resizer.Truncate(size)
+}
+
+// TestRandomSeekReportsBothPositionAndRestoreFailures ensures a provider
+// error during the target seek remains distinguishable from a second error
+// while restoring the original cursor.
+func TestRandomSeekReportsBothPositionAndRestoreFailures(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-target-and-restore-failure.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6}}
+	if err := ctx.OpenFileNumber(165, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(165, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileRecord(165, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+
+	file := ctx.openFiles[165]
+	seekErr := errors.New("provider failed after moving to target")
+	restoreErr := errors.New("provider refused cursor restoration")
+	stream := &failedSeekAndRestoreVBAFileStream{
+		VBAFileStream: file.stream,
+		target:        8,
+		original:      6,
+		seekErr:       seekErr,
+		restoreErr:    restoreErr,
+	}
+	file.stream = stream
+
+	if _, err := ctx.SeekFileRecord(165, 3); !errors.Is(err, seekErr) || !errors.Is(err, restoreErr) {
+		t.Fatalf("Random Seek error = %v; want both target %v and restore %v", err, seekErr, restoreErr)
+	}
+	if !stream.targetFailed || !stream.restoreFailed {
+		t.Fatalf("provider failure injection not fully exercised: target=%v restore=%v", stream.targetFailed, stream.restoreFailed)
+	}
+	if eof, err := ctx.EOF(165); err != nil || !eof {
+		t.Fatalf("EOF after failed Random Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(165); err != nil || loc != 0 {
+		t.Fatalf("Loc after failed Random Seek = %d, %v; want unchanged 0", loc, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after failed restoration = %d, %v; want provider's actual position 8", cursor, err)
+	}
+}
