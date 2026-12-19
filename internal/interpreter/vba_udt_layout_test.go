@@ -5591,3 +5591,87 @@ func TestVBAUDTStreamRandomNestedVariantArrayAndMalformedTail(t *testing.T) {
 		if used != 0 || got != nil { t.Fatalf("prefix length %d returned consumed=%d fields=%#v; want 0 and nil", cut, used, got) }
 	}
 }
+
+
+// TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix pins the
+// declaration-order boundary between a variable-width dynamic-array member
+// and its following scalar. A partial descriptor or payload must never be
+// mistaken for a complete UDT value in either Random or Binary mode.
+func TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 1}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range []int32{11, 22, 33} {
+		if err := values.SetElement(index, runtime.Long(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	layout, err := NewVBAUDTStreamLayout("DynamicTailRecord", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := map[string]runtime.Variant{
+		"Values": values,
+		"Tail":   runtime.Long(0x12345678),
+	}
+
+	randomBytes, err := layout.EncodeRandom(fields)
+	if err != nil {
+		t.Fatalf("EncodeRandom: %v", err)
+	}
+	binaryBytes, err := layout.EncodeBinary(fields)
+	if err != nil {
+		t.Fatalf("EncodeBinary: %v", err)
+	}
+	if !bytes.Equal(randomBytes, binaryBytes) {
+		t.Fatalf("Binary encoding = %x, Random encoding = %x", binaryBytes, randomBytes)
+	}
+	if len(randomBytes) < 2+8+3*4+4 {
+		t.Fatalf("encoded record length = %d, too short for descriptor, elements, and tail", len(randomBytes))
+	}
+
+	for _, mode := range []struct {
+		name   string
+		decode func([]byte) (map[string]runtime.Variant, int, error)
+	}{
+		{name: "Random", decode: layout.DecodeRandom},
+		{name: "Binary", decode: layout.DecodeBinary},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			for prefix := 0; prefix < len(randomBytes); prefix++ {
+				decoded, consumed, decodeErr := mode.decode(randomBytes[:prefix])
+				if decodeErr == nil {
+					t.Fatalf("prefix %d/%d decoded successfully: %#v (consumed %d)", prefix, len(randomBytes), decoded, consumed)
+				}
+				if consumed != 0 {
+					t.Errorf("prefix %d consumed %d bytes on failure, want 0", prefix, consumed)
+				}
+			}
+
+			withFollowing := append(append([]byte(nil), randomBytes...), 0xaa, 0xbb)
+			decoded, consumed, decodeErr := mode.decode(withFollowing)
+			if decodeErr != nil {
+				t.Fatalf("complete record decode: %v", decodeErr)
+			}
+			if consumed != len(randomBytes) {
+				t.Fatalf("consumed = %d, want %d", consumed, len(randomBytes))
+			}
+			tail, ok := decoded["Tail"]
+			if !ok {
+				t.Fatal("decoded record omitted following Tail member")
+			}
+			if equal, equalErr := tail.Equal(runtime.Long(0x12345678)); equalErr != nil || !equal {
+				t.Fatalf("Tail = %v, want 0x12345678 (equal=%v, err=%v)", tail, equal, equalErr)
+			}
+			if !bytes.Equal(withFollowing[consumed:], []byte{0xaa, 0xbb}) {
+				t.Fatalf("following bytes = %x, want aabb", withFollowing[consumed:])
+			}
+		})
+	}
+}
