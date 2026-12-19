@@ -8769,3 +8769,21 @@ Get #1,, values`
 		t.Fatalf("Err.Number = %d, %v; want 52 (Bad file name or number), before resolving the unallocated target array", got, err)
 	}
 }
+
+
+func TestSeekRejectsUnopenedFileBeforeEvaluatingPosition(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := `On Error Resume Next
+Seek #1, 1 / 0`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute Seek against unopened file: %v", err)
+	}
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 52 {
+		t.Fatalf("Err.Number = %d, %v; want 52 (Bad file name or number), before evaluating position", got, err)
+	}
+}
