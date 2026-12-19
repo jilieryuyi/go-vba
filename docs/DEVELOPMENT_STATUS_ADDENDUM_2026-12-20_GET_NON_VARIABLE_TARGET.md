@@ -83,3 +83,12 @@
 - [ ] CI/test execution pending.
 - Test commits: `5e0a7e4b8e7c5dbead601382789cff525bb659b2`, `fbd57499ff4018bbac8a22f00e52226c25ed2476`.
 
+## 2026-12-20 — Three-level nested UDT Get coverage
+
+- [x] Added Binary and Random cases with malformed fixed-String data in the third nested UDT level.
+- [x] Asserted that leaf, middle, and root destination fields are not partially committed.
+- [x] Asserted source bytes unchanged, stream reaches the end of the complete malformed payload, and file remains open.
+- [x] Kept all Get/Put tests in the consolidated module test file.
+- [ ] CI/test execution pending.
+- Test commit: `1ad8dbbdef6c85d80091acf679845f3a67c130b7`.
+
