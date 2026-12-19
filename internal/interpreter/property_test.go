@@ -6675,14 +6675,8 @@ func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 				{Name: "storedIndex", Type: longType},
 				{Name: "storedValue", Type: longType},
 			}},
-			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
-				Body: parseStatementsForContext("Value = storedValue"),
-			},
-			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure, Name: "Index", ReturnType: longType,
-				Body: parseStatementsForContext("Index = storedIndex"),
-			},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType, Body: parseStatementsForContext("Value = storedValue")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Index", ReturnType: longType, Body: parseStatementsForContext("Index = storedIndex")},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure, Name: "Value",
 				Parameters: []*ast.Parameter{
@@ -6700,6 +6694,9 @@ func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
 	object, err := instance.Object()
 	if err != nil {
 		t.Fatal(err)
@@ -6708,7 +6705,6 @@ func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 	if !ok {
 		t.Fatalf("instance object type = %T, want *classInstance", object)
 	}
-
 	readLong := func(expression string) int64 {
 		t.Helper()
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
@@ -6723,33 +6719,30 @@ func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 	}
 	for _, tc := range []struct {
 		name string
-		args []HostCallArgument
+		indexArgument *HostCallArgument
+		inputValue int32
 		wantIndex int64
 		wantValue int64
 	}{
-		{
-			name: "optional index omitted by name",
-			args: []HostCallArgument{{Name: "newValue", Value: runtime.Long(10)}},
-			wantIndex: 6,
-			wantValue: 11,
-		},
-		{
-			name: "optional index explicitly Missing",
-			args: []HostCallArgument{
-				{Name: "index", Value: runtime.Missing()},
-				{Name: "newValue", Value: runtime.Long(20)},
-			},
-			wantIndex: 6,
-			wantValue: 21,
-		},
+		{name: "optional index omitted by name", inputValue: 10, wantIndex: 6, wantValue: 11},
+		{name: "optional index explicitly Missing", indexArgument: &HostCallArgument{Name: "index", Value: runtime.Missing()}, inputValue: 20, wantIndex: 6, wantValue: 21},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, callErr := class.AssignPropertyWithNamedArguments("Value", tc.args, ast.LetAssignment)
+			valueReference := &propertySetterHostArgumentReference{value: runtime.Long(tc.inputValue)}
+			args := make([]HostCallArgument, 0, 2)
+			if tc.indexArgument != nil {
+				args = append(args, *tc.indexArgument)
+			}
+			args = append(args, HostCallArgument{Name: "newValue", Value: runtime.Long(tc.inputValue), Reference: valueReference})
+			_, callErr := class.AssignPropertyWithNamedArguments("Value", args, ast.LetAssignment)
 			if callErr != nil {
 				t.Fatalf("assign named Property Let: %v", callErr)
 			}
-			if got := readLong("New HostNamedOptionalSetterIndex"); got == -1 {
-				t.Fatal("unreachable")
+			if valueReference.reads != 0 || valueReference.writes != 0 {
+				t.Errorf("final value reference callbacks = reads %d, writes %d; want no access", valueReference.reads, valueReference.writes)
+			}
+			if got, valueErr := valueReference.value.Int64(); valueErr != nil || got != int64(tc.inputValue) {
+				t.Errorf("caller final value = %v, %v; want unchanged %d", valueReference.value, valueErr, tc.inputValue)
 			}
 			if got := readLong("item.Index"); got != tc.wantIndex {
 				t.Errorf("stored index = %d, want %d", got, tc.wantIndex)
@@ -6760,4 +6753,3 @@ func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 		})
 	}
 }
-
