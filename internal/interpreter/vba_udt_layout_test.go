@@ -5909,3 +5909,29 @@ func TestVBAUDTStreamDynamicVariantArrayStringUsesANSIByteLength(t *testing.T) {
 		t.Fatalf("Binary Tail = %v, want 0x12345678", binaryDecoded["Tail"])
 	}
 }
+
+type testDBCSFixedStringCodec struct{}
+
+func (testDBCSFixedStringCodec) Encode(value string) ([]byte, error) {
+	if value == "中" {
+		return []byte{0x81, 0x40}, nil
+	}
+	return []byte(value), nil
+}
+
+func (testDBCSFixedStringCodec) Decode(data []byte) (string, error) {
+	if bytes.Equal(data, []byte{0x81, 0x40}) {
+		return "中", nil
+	}
+	return string(data), nil
+}
+
+func TestVBAUDTFixedStringCurrentlyRejectsMultibyteANSIWidth(t *testing.T) {
+	codec := testDBCSFixedStringCodec{}
+	if _, err := encodeVBAUDTFixedStringWithCodec("中", 1, codec); err == nil {
+		t.Fatal("expected current fixed String byte-width constraint to reject a two-byte DBCS character")
+	}
+	if _, err := decodeVBAUDTFixedStringWithCodec([]byte{0x81, 0x40}, codec); err == nil {
+		t.Fatal("expected current fixed String decoder to reject two bytes for one UTF-16 code unit")
+	}
+}
