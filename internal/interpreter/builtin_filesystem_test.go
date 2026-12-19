@@ -1031,3 +1031,16 @@ func TestFileLenRejectsEmptyPathBeforeFilesystemLookup(t *testing.T) {
 		t.Fatal("FileLen with an empty pathname must fail")
 	}
 }
+
+
+func TestGetAttrRejectsEmptyPathBeforeFilesystemLookup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// A provider entry for the empty key must not turn an invalid pathname
+	// into a successful attribute lookup.
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"": {Attributes: vbReadOnlyAttr},
+	}})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`GetAttr("")`)); err == nil {
+		t.Fatal("GetAttr with an empty pathname must fail")
+	}
+}
