@@ -3051,6 +3051,29 @@ func TestFileAttrReturnsVBAFileModeValues(t *testing.T) {
 	}
 }
 
+func TestBuiltinFileNumberCoercionFailuresMapToBadFileNumber(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	for _, source := range []string{
+		"EOF(Null)",
+		"LOF(\"not-a-number\")",
+		"Loc(32768)",
+		"Seek(32768)",
+		"FileAttr(32768)",
+	} {
+		_, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, source))
+		if err == nil {
+			t.Errorf("%s: expected invalid Integer file-number coercion", source)
+			continue
+		}
+		if !errors.Is(err, ErrBadFileNumber) {
+			t.Errorf("%s error = %v; want ErrBadFileNumber (MS-VBAL error 52)", source, err)
+		}
+		if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 52 {
+			t.Errorf("%s mapped error = %#v; want VBA error 52", source, mapped)
+		}
+	}
+}
+
 func TestFileAttrValidatesArgumentsAndUnsupportedReturnTypes(t *testing.T) {
 	ctx, _ := newFileIOContext()
 	if err := ctx.OpenFileNumber(106, "fileattr-input.dat", VBAFileInput, VBAFileRead); err != nil {
