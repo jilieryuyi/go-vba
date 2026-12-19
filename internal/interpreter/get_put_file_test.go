@@ -7648,3 +7648,27 @@ func TestRandomGetImplicitRetryAfterExplicitRecordEOFReadsNextUncompletedRecord(
 	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 { t.Fatalf("cursor after implicit retry = %d, %v; want 8", cursor, err) }
 	if err := ctx.CloseFileNumber(130); err != nil { t.Fatal(err) }
 }
+
+
+func TestRandomGetRecordNumberBoundsAndBeyondEOFState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-record-number-bounds.dat"
+	stream := &memoryVBAStream{data: []byte{1, 0, 0, 0, 2, 0, 0, 0}}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(131, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(131, 4); err != nil { t.Fatal(err) }
+	file := ctx.openFiles[131]
+	file.lastLoc = 2
+	invalidRecords := []int64{0, -1, int64(1 << 31)}
+	for _, record := range invalidRecords {
+		if _, err := ctx.GetFileRecord(131, record); err == nil { t.Fatalf("Get record %d unexpectedly succeeded", record) }
+		if eof, err := ctx.EOF(131); err != nil || eof { t.Fatalf("EOF after invalid record %d = %v, %v; want unchanged false", record, eof, err) }
+		if loc, err := ctx.Loc(131); err != nil || loc != 2 { t.Fatalf("Loc after invalid record %d = %d, %v; want unchanged 2", record, loc, err) }
+		if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 0 { t.Fatalf("cursor after invalid record %d = %d, %v; want unchanged 0", record, cursor, err) }
+	}
+	if data, err := ctx.GetFileRecord(131, 3); !errors.Is(err, io.EOF) || len(data) != 0 { t.Fatalf("Get record beyond EOF = %v, %v; want empty payload and io.EOF", data, err) }
+	if eof, err := ctx.EOF(131); err != nil || !eof { t.Fatalf("EOF after valid record beyond physical EOF = %v, %v; want true", eof, err) }
+	if loc, err := ctx.Loc(131); err != nil || loc != 2 { t.Fatalf("Loc after record beyond physical EOF = %d, %v; want last completed record 2", loc, err) }
+	if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 8 { t.Fatalf("cursor after record beyond physical EOF = %d, %v; want 8", cursor, err) }
+	if err := ctx.CloseFileNumber(131); err != nil { t.Fatal(err) }
+}
