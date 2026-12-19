@@ -1,3 +1,15 @@
+## 2026-12-20 — Random Seek position-query and cursor-restore failures
+
+- [x] Mirror Binary-mode initial `Seek(0, io.SeekCurrent)` query failure coverage for Random record positioning.
+- [x] Verify the requested record extent is retained when extension succeeds before the initial-position query fails.
+- [x] Mirror the provider-moves-then-errors plus restoration-failure scenario for Random Seek.
+- [x] Verify both underlying errors remain discoverable with `errors.Is`.
+- [x] Verify Random `Loc` and incomplete-Get `EOF` are preserved, and retry reaches the requested record offset.
+- [x] Keep the tests in `internal/interpreter/get_put_file_test.go`; no extra test file or runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; Actions runner execution has not yet been observed.
+- Protocol scope: Random record Seek's stream-query and cursor-recovery failure behavior; does not claim full §5.4.5.3 or language protocol coverage.
+- Test commit: `8599774787de3be368809a31b786c74140b6c74d`.
+
 ## 2026-12-20 — Binary Seek position-query and cursor-restore failures
 
 - [x] Inject a failure in the initial `Seek(0, io.SeekCurrent)` query and verify no positioning side effect occurs.
