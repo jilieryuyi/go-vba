@@ -23396,3 +23396,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `01f12c930e2090131d3a834cd680d3427817f4aa`.
 - Validation: source change committed; focused and full Go tests not executed in this session. No passing result is claimed.
 - Next: cover Random Seek extension failure and post-write record-advance failure; then audit Close failure/lock release semantics and map each behavior to MS-VBAL clauses.
+
+
+## 2026-12-19 — CloseAllFiles retry preserves failed stream locks
+
+- Added TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks to the existing internal/interpreter/builtin_file_io_test.go.
+- The regression verifies deterministic bulk-close continuation after a provider failure, retention of the failed file number and both lock states, and successful cleanup on a later CloseAllFiles retry.
+- No new test file was created.
+- Test commit: 8e56b969d858e08948c8fa6605a1165ad4aa77ea; plan commit: 347e87323653d4aa780573637ad7e91f274cce27.
+- Validation: code and test are committed, but focused/full Go execution remains unverified. No passing result is claimed.
