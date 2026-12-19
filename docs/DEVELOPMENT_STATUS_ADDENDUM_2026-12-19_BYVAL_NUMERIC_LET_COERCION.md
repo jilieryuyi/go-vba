@@ -71,3 +71,5 @@
 - [ ] Reordered named arguments, Optional ByRef index references, duplicate aliases, and array-valued setter parameters remain open.
 - [ ] CI execution pending; no test pass is claimed.
 
+
+- [x] Host named Property Set ByVal regression now supplies the final value before the index, covering reordered named-argument mapping.
