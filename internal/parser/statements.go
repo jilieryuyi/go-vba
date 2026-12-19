@@ -99,7 +99,7 @@ func (p *Parser) parseStatement() ast.Statement {
 			if t.Kind == token.IntegerLiteral {
 				lineNumber, err := strconv.ParseUint(t.Lexeme, 10, 32)
 				if err != nil || lineNumber > 2147483647 {
-					p.errorAt(t, diagPAR286, "numeric statement label must be in the range 0 through 2147483647")
+					p.errorAt(t, diagPAR252, "numeric statement label must be in the range 0 through 2147483647")
 					return nil
 				}
 			}
