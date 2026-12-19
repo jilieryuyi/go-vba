@@ -59,3 +59,11 @@
 - [ ] Execution pending CI runner availability; no pass claimed.
 - Test commit: `00cbe28f289c9f9000e40941612ed28df2dc9f9e`.
 
+## 2026-12-20 — Atomic rejection of nested UDT identity mismatch
+
+- [x] Added a Random dynamic-UDT-array Put regression with a mismatched nested `Coordinate` declaration identity.
+- [x] Confirmed by assertions that a rejected Put leaves pre-existing file bytes and cursor unchanged and leaves the file open.
+- [x] Test remains in the consolidated `get_put_file_test.go`.
+- [ ] CI execution pending; not yet reported as passing.
+- Test commit: `32612d21e4eeb190a23aae1d9718f9bdaaf49b4c`.
+
