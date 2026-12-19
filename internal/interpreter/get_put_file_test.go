@@ -5643,3 +5643,53 @@ func TestPutUDTUsesRegisteredDeclarationStreamLayout(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomGetPutUDTStreamLayoutFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["stream-roundtrip.dat"] = &memoryVBAStream{}
+	module := &ast.Module{Name: "StreamRoundTrip", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Second", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"First": runtime.Long(0x01020304), "Second": runtime.Byte(5),
+	})
+	if err := ctx.Variables.Declare("record", value, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"stream-roundtrip.dat\" For Random Access Read Write As #202 Len = 16\nPut #202, 1, record\nrecord.First = 0\nrecord.Second = 0\nGet #202, 1, record\nClose #202")
+	got, err := ctx.Variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := got.Field("First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstValue, _ := first.Int64()
+	second, err := got.Field("Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondValue, _ := second.Int64()
+	gotIdentity, _ := got.UserDefinedTypeIdentity()
+	if firstValue != 0x01020304 || secondValue != 5 || gotIdentity != layout.TypeIdentity {
+		t.Fatalf("Random stream UDT Get = (%d, %d), identity %q", firstValue, secondValue, gotIdentity)
+	}
+	if len(fs.files["stream-roundtrip.dat"].data) != 16 {
+		t.Fatalf("Random record length = %d, want 16", len(fs.files["stream-roundtrip.dat"].data))
+	}
+}
