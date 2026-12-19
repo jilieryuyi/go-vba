@@ -8288,12 +8288,16 @@ func TestFileInputStatementsFollowBinaryAndSequentialModeMatrix(t *testing.T) {
 		if err := ctx.OpenFileNumber(303, "append-input.dat", VBAFileAppend, VBAFileReadWrite); err != nil {
 			t.Fatal(err)
 		}
+		before, err := seekVBAStreamCurrent(ctx.openFiles[303].stream)
+		if err != nil {
+			t.Fatal(err)
+		}
 		buffer := make([]byte, 1)
 		if _, err := ctx.ReadFileNumber(303, buffer); !errors.Is(err, ErrBadFileMode) {
 			t.Fatalf("ReadFileNumber on Append returned %v; want ErrBadFileMode", err)
 		}
-		if position, err := seekVBAStreamCurrent(ctx.openFiles[303].stream); err != nil || position != 0 {
-			t.Fatalf("rejected Input advanced stream to %d, err=%v; want position 0", position, err)
+		if position, err := seekVBAStreamCurrent(ctx.openFiles[303].stream); err != nil || position != before {
+			t.Fatalf("rejected Input changed stream position from %d to %d, err=%v", before, position, err)
 		}
 		if err := ctx.CloseFileNumber(303); err != nil {
 			t.Fatal(err)
