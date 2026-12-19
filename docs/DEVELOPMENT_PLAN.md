@@ -10031,3 +10031,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: test cases are present in main; execution remains unverified. LP-05/LP-06 remain **In progress** and protocol coverage is not yet 100%.
 
 - CI evidence for current main HEAD `2704d84b7840b947be4104e84a1f60df4cef9a78`: push run `50477252222` completed with failure in both “Test (Go 1.23)” and “Windows native Automation (Go 1.23)”; both jobs returned `steps=null`. This is an infrastructure/no-actionable-runner result, not evidence that tests passed or that source code failed. Per project instruction, it does not block further development.
+
+
+## 2026-12-19 — Random Seek final-position provider failure after successful extension
+
+- [x] Add `TestRandomSeekPositionFailureAfterExtensionRestoresCursorAndLastGetState` to the existing `internal/interpreter/binary_file_io_test.go`.
+- [x] Inject a one-shot failure at the final absolute Seek after the writable Random file has been successfully extended to the requested record boundary.
+- [x] Assert the provider error is returned, the extension remains committed, and the original cursor is restored to byte 6.
+- [x] Assert EOF=True and Loc=0 remain associated with the preceding physically incomplete Random Get.
+- [x] Reuse the existing one-shot seek adapter and file-I/O test file; no new test file.
+- [ ] Execute the focused regression, the Random Seek/Get/Put/EOF matrix, and full `go test ./...` on a runner with actionable logs.
+- [ ] Compare partial-side-effect behavior (successful extension followed by failed positioning) with MS-VBAL §5.4.5.3 and reference VBA behavior; keep provider-failure semantics distinguished from normative successful Seek semantics.
+- Test commit: `5b5093531ad18a19124041c9687077136b6d051b`. Runtime execution is pending; no pass is claimed. LP-05 remains **In progress**.
