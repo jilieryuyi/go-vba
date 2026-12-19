@@ -8421,7 +8421,10 @@ type invalidReadCountVBAStream struct {
 	count int
 }
 
-func (s invalidReadCountVBAStream) Read([]byte) (int, error) {
+func (s invalidReadCountVBAStream) Read(data []byte) (int, error) {
+	if len(data) > 0 {
+		data[0] = 'X'
+	}
 	return s.count, nil
 }
 
