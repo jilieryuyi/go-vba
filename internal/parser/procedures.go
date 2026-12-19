@@ -12,6 +12,12 @@ import (
 // ParseProcedureDeclaration parses one Sub, Function, or Property procedure.
 // It is intentionally separate from ParseStatements because procedures are
 // module declarations, not executable statements.
+// isPropertyAccessor identifies procedure kinds whose parameter-list grammar
+// permits the Property accessor-specific ParamArray placement.
+func isPropertyAccessor(kind ast.ProcedureKind) bool {
+	return kind == ast.PropertyGetProcedure || kind == ast.PropertyLetProcedure || kind == ast.PropertySetProcedure
+}
+
 func (p *Parser) ParseProcedureDeclaration() (*ast.ProcedureDeclaration, []source.Diagnostic) {
 	proc := p.parseProcedureDeclaration()
 	return proc, append([]source.Diagnostic(nil), p.diagnostics...)
