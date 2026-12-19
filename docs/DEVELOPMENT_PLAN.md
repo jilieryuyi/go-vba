@@ -10647,3 +10647,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Random Seek/Get/Put tests and full `go test ./...`; no pass is claimed until CI provides runner output.
 - Test commits: `759effb916deb7fddb85d6b50482b3bf4cb682ee`, `afbda34fed6a0eb30b409766cf4ca214ea079134`.
 - Protocol boundary: exercises the existing MS-VBAL §5.4.5.3 file-size extension path and Loc's last-completed-record semantics under provider failure.
+
+## 2026-12-19 — Random Seek positioning failure after extension
+
+- [x] Add `TestRandomSeekPositionFailureRetainsExtendedFileAndCanRetry` to the shared `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a one-shot failure at the final absolute seek after the target record extent has been extended successfully.
+- [x] Verify the extension remains committed, the original stream cursor is restored, and Loc remains the last completed record.
+- [x] Retry after provider recovery and verify the requested record position is reached without changing Loc.
+- [x] Keep the regression in the existing Get/Put file; no runtime change or additional test file.
+- [ ] Execute focused Random Seek/Get/Put tests and full `go test ./...`; CI runner output remains pending.
+- Test commit: `faf6e01dc56069014df13c4619c54379c2a29f4a`.
+- Protocol boundary: distinguishes successful file-size extension from the subsequent positioning operation; this is provider-failure resilience coverage, not a new language rule.
