@@ -23420,3 +23420,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Reuses the existing closeTrackingFileSystem; no new test file.
 - Test commit: 38ee28b9f0ff6af753b8fd6752c2ebfa4ce9945d; plan commit: b525d827bcd55772e546ebb6bf902eae2aa9e04f.
 - Validation: committed, but focused and full Go test execution remain unverified. No passing result is claimed.
+
+## 2026-12-19 — CI evidence for CloseAllFiles multi-error regression
+
+- Push workflow run 50477187038 for test commit 38ee28b9f0ff6af753b8fd6752c2ebfa4ce9945d failed in Test (Go 1.23) and Windows native Automation (Go 1.23).
+- Both jobs report steps=null. This is an infrastructure/runner observability failure, not evidence of a Go test pass or source failure.
+- Focused and full Go test execution remain unverified; implementation work continues.
