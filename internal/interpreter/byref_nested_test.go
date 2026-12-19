@@ -1,12 +1,13 @@
 package interpreter
 
-// ---- Consolidated from byref_argument_refresh_test.go ----
 import (
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
+
+// ---- Consolidated from byref_argument_refresh_test.go ----
 
 // The first argument captures the caller's dynamic-array cell. Evaluating the
 // later argument erases that same array before the callee frame is created.
@@ -147,13 +148,6 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank(t *testing.T) {
 
 
 // ---- Consolidated from byref_duplicate_argument_alias_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Passing one caller variable to two ByRef parameters must preserve aliasing:
 // the second parameter observes the write made through the first parameter.
@@ -388,12 +382,6 @@ func TestForwardedDuplicateByRefArrayAliasesKeepOriginalAfterRejectedPreserve(t 
 
 
 // ---- Consolidated from byref_nested_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/byref_nested_duplicate_alias_test.go
 // Re-forwarding aliased ByRef parameters through another procedure must not
@@ -680,12 +668,6 @@ func TestByRefNestedUDTScalarFieldRefreshesAfterLaterArgumentMutation(t *testing
 
 
 // ---- Consolidated from byref_proxy_refresh_order_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // A later argument mutates an array element after the earlier ByRef argument
 // has captured its l-value. The callee must observe the element's current value.
@@ -779,13 +761,6 @@ func TestByRefUDTScalarFieldRefreshesAfterLaterArgumentMutation(t *testing.T) {
 
 
 // ---- Consolidated from byref_three_level_nested_udt_alias_forwarding_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // A nested UDT scalar passed twice ByRef must retain one shared storage
 // identity while the aliases are forwarded through multiple procedure frames.
@@ -865,12 +840,6 @@ func TestThreeLevelForwardedDuplicateByRefNestedUDTFieldAliases(t *testing.T) {
 
 
 // ---- Consolidated from byref_udt_array_field_refresh_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // A UDT array field is a ByRef proxy cell. Later argument evaluation may
 // mutate that field through another ByRef call before the callee frame exists.
