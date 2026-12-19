@@ -1,14 +1,15 @@
 package parser
 
-// ---- Consolidated from diagnostics_test.go ----
 import (
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/source"
 	"github.com/jilieryuyi/go-vba/internal/token"
+	"strings"
 )
+
+// ---- Consolidated from diagnostics_test.go ----
 
 func TestParserDiagnosticsFollowCommonContract(t *testing.T) {
 	cases := []struct {
@@ -130,12 +131,6 @@ func TestModuleAndDeclarationDiagnosticsFollowCommonContract(t *testing.T) {
 
 
 // ---- Consolidated from parser_declarations_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/lexer"
-	"strings"
-	"testing"
-)
 
 // Source: internal/parser/attribute_declarations_test.go
 func TestParseModuleAttributes(t *testing.T) {
@@ -1128,12 +1123,6 @@ func TestPropertyAccessorsAcceptParamArrayIndexLists(t *testing.T) {
 
 
 // ---- Consolidated from parser_statements_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/lexer"
-	"github.com/jilieryuyi/go-vba/internal/token"
-	"testing"
-)
 
 // Source: internal/parser/do_statements_test.go
 func TestParseDoLoopPreconditionWhile(t *testing.T) {
@@ -3454,13 +3443,6 @@ func TestLeadingDotRecoveryPreservesColonSeparatedStatement(t *testing.T) {
 
 
 // ---- Consolidated from parser_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/lexer"
-	"github.com/jilieryuyi/go-vba/internal/token"
-)
 
 func parseSource(t *testing.T, input string) ast.Expression {
 	t.Helper()
