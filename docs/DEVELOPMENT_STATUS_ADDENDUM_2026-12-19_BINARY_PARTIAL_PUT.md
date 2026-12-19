@@ -200,3 +200,12 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [ ] Focused/full Go tests and CI execution remain pending.
 - Protocol/runtime coverage classification: sequential-mode whole-file locking with distinct VBA Lock/Unlock pairing identities; this adds regression coverage without changing runtime behavior.
 - Regression-test commit: 02585aa79d53228e9b46519ec7ed46175225eb3d.
+
+
+## Lock single-position default-bound coverage
+
+- [x] Added `TestLockSinglePositionDefaultsToOneByteOrRecord` in `internal/interpreter/builtin_file_io_test.go`.
+- [x] Verifies a one-argument `Lock #n, position` is normalized to the inclusive single-position range `(position, position)`, and that the identical one-argument Unlock releases both interpreter and provider state.
+- [ ] Focused/full Go tests and CI execution remain pending.
+- Protocol/runtime coverage classification: optional Lock/Unlock range-bound defaults; this is regression coverage for existing normalization behavior, not a runtime behavior change.
+- Regression-test commit: 14533ba6717890f2076387b2120173ec584119f9.
