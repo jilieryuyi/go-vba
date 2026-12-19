@@ -2730,3 +2730,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Verify all newly added tests on a local Go runner or obtain actionable CI logs; workflow failure remains non-blocking.
 - [ ] Continue auditing MS-VBAL field grammar, including array descriptor variants and error/EOF state semantics.
 - Status: Binary UDT source-level integration now covers scalar, Variant, dynamic array, fixed array, and nested UDT member shapes. This is not yet proof of complete protocol conformance; LP-05/LP-06 remain **In progress**.
+
+
+### Binary UDT malformed dynamic-array descriptor rollback
+
+- [x] Add source-level Binary Get rejection cases for zero rank, rank above the supported descriptor dimension count, zero dimension size, upper-bound overflow, and truncated dimension descriptors.
+- [x] Assert malformed descriptors leave the destination's existing array shape and trailing scalar unchanged.
+- [x] Assert failed staged Get preserves the Binary cursor and source bytes.
+- [ ] Confirm test compilation/execution with an actionable runner; remote CI has historically failed without exposing useful step logs.
+- Status: malformed descriptor rollback coverage added to the existing file-I/O integration test file; protocol conformance for all descriptor forms remains under audit.
