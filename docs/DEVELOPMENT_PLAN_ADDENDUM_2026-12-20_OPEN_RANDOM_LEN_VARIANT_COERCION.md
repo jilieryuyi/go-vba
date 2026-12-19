@@ -167,6 +167,6 @@
 - [x] Extend the existing Open lock capability regression through source parsing/execution: a VBA `Open ... Lock Read` request against a legacy provider lacking `FileSystemIOLocking` must fail.
 - [x] Assert the unsupported restrictive lock fails before provider stream creation and file-number registration.
 - [x] Keep the case in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
-- [ ] Execute focused file-I/O tests and the full Go suite; CI remains queued without runner steps/logs, so no pass is claimed.
+- [ ] Execute focused file-I/O tests and the full Go suite; Actions run #25881 (ID `50516293621`) is queued with Go 1.23 and Windows native Automation jobs lacking runner steps/logs, so no pass is claimed.
 - [ ] Validate host-provider error mapping for restrictive lock failures against MS-VBAL/runtime behavior; continue LP-05 file-query and Close boundaries.
 - Status: source-level failure-path coverage added; runtime validation and exact VBA error mapping remain open.
