@@ -1,3 +1,13 @@
+## 2026-12-20 — Open Len Boolean coercion across sequential write modes
+
+- [x] Extend the consolidated file-I/O test module with Output and Append cases for `Len = True` and `Len = False`.
+- [x] Assert the same Boolean numeric Let-coercion/range semantics and VBA error 5 as Input and Random.
+- [x] Assert range rejection occurs before provider stream creation and file-number registration for both write modes.
+- [ ] Run focused tests, full suite, race, vet, formatting, and Windows native Automation when a runner executes; recent Actions runs remain queued.
+- Protocol mapping: MS-VBAL §5.5.1.2.1 and §5.4.5.1.
+- Test commit: `c93936064823ab42d52bcb648b88444ceb1b157f`.
+- Coverage note: this completes the Boolean Len source-expression matrix across Random, Input, Output, and Append; it does not complete all Len operand types or prove 100% language protocol conformance.
+
 ## 2026-12-20 — Sequential Open Len Boolean source coercion
 
 - [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` module test file with Input-mode `Len = True` and `Len = False` source cases.
