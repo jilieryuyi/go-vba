@@ -6727,3 +6727,49 @@ Open "random-variant-extended-length.dat" For Random Access Read As #143 Len = 8
 }
 
 
+
+
+// TestRandomGetImplicitRecordAdvancesByConfiguredRecordLength verifies that
+// Get reads only the declared value but consumes the full Random record, so
+// the following implicit Get starts at the next Len boundary.
+func TestRandomGetImplicitRecordAdvancesByConfiguredRecordLength(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-implicit-record.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{
+		0x11, 0x22, 0x33, 0x44, 0xaa, 0xbb, 0xcc, 0xdd,
+		0x55, 0x66, 0x77, 0x08, 0xee, 0xff, 0x99, 0x88,
+	}}
+	if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil {
+		t.Fatal(err)
+	}
+
+	executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read As #14 Len = 8\nGet #14, 1, value")
+	first, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := first.Int64(); err != nil || got != 0x44332211 {
+		t.Fatalf("first Random Get value = %d, %v; want %d", got, err, int64(0x44332211))
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 8 {
+		t.Fatalf("cursor after first Random Get = %d, %v; want record boundary 8", position, err)
+	}
+	if got, err := ctx.Loc(14); err != nil || got != 1 {
+		t.Fatalf("Loc after first Random Get = %d, %v; want record 1", got, err)
+	}
+
+	executeFileSource(t, ctx, "Get #14,,value")
+	second, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := second.Int64(); err != nil || got != 0x08776655 {
+		t.Fatalf("implicit second Random Get value = %d, %v; want %d", got, err, int64(0x08776655))
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 16 {
+		t.Fatalf("cursor after second Random Get = %d, %v; want 16", position, err)
+	}
+	if got, err := ctx.Loc(14); err != nil || got != 2 {
+		t.Fatalf("Loc after second Random Get = %d, %v; want record 2", got, err)
+	}
+}
