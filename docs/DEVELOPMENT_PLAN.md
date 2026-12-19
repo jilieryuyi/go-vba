@@ -10137,3 +10137,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused tests and full suite with actionable runner logs.
 - Normative references: MS-VBAL §5.4.5.12, PDF page 114; Microsoft Learn Get statement.
 - Test commit: `dced2e3d89f53008b9d9b9c4cdcc0ad1147595c8`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Truncated Random Get and EOF state
+
+- [x] Add `TestRandomGetTruncatedRecordSetsEOFWithoutCommittingDestination` to the existing `internal/interpreter/get_put_file_test.go` file-I/O statement test module.
+- [x] Verify a complete first record leaves EOF False and updates the destination.
+- [x] Verify a partial second record makes Get fail, sets EOF True, preserves the previous destination value, and leaves Loc at the last fully completed record.
+- [x] Verify the partial bytes are consumed and an explicit Seek clears the incomplete-Get EOF condition.
+- [x] Cross-check Microsoft VBA EOF documentation: for Random/Binary, EOF remains False until the last executed Get cannot read a whole record. Cross-check MS-VBAL §5.4.5.12 for Get's record selection and whole-record read semantics.
+- [ ] Execute focused tests and full suite with actionable runner logs.
+- Normative references: Microsoft Learn EOF Function; MS-VBAL §5.4.5.12 Get Statement.
+- Test commit: `c6f7ae68df3b0f09adb1c082858cf28c4084d1c5`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
