@@ -6583,3 +6583,84 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	}
 }
 
+func TestHostNamedPropertySetTreatsFinalByRefValueAsByVal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object"}
+	sourceModule := &ast.Module{Name: "HostNamedPropertySetSource", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil {
+		t.Fatalf("register source class: %v", err)
+	}
+	module := &ast.Module{
+		Name: "HostNamedPropertySetByValValue",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Child",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Child = stored"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "newValue", Type: objectType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("index = index + 1\nSet newValue = Nothing\nSet stored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register Property Set class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New HostNamedPropertySetByValValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New HostNamedPropertySetSource"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := instance.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	class, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("instance object type = %T, want *classInstance", object)
+	}
+	indexReference := &propertySetterHostArgumentReference{value: runtime.Long(6)}
+	valueReference := &propertySetterHostArgumentReference{value: source.Clone()}
+	_, err = class.AssignPropertyWithNamedArguments("Child", []HostCallArgument{
+		{Name: "index", Value: runtime.Long(6), Reference: indexReference},
+		{Name: "newValue", Value: source.Clone(), Reference: valueReference},
+	}, ast.SetAssignment)
+	if err != nil {
+		t.Fatalf("assign named Property Set: %v", err)
+	}
+	if got, valueErr := indexReference.value.Int64(); valueErr != nil || got != 7 {
+		t.Errorf("ByRef index = %v, %v; want 7", indexReference.value, valueErr)
+	}
+	if indexReference.reads != 1 || indexReference.writes != 1 {
+		t.Errorf("ByRef index callbacks = reads %d, writes %d; want one read and one write", indexReference.reads, indexReference.writes)
+	}
+	if valueReference.value.Kind() != runtime.ObjectKind {
+		t.Errorf("final Property Set value reference kind = %s; want original Object reference", valueReference.value.Kind())
+	}
+	if valueReference.reads != 0 || valueReference.writes != 0 {
+		t.Errorf("final Property Set value callbacks = reads %d, writes %d; want no access to caller storage", valueReference.reads, valueReference.writes)
+	}
+	storedValue, evalErr := ctx.Evaluate(parseExpressionForContext("item.Child"))
+	if evalErr != nil {
+		t.Fatal(evalErr)
+	}
+	if storedValue.Kind() != runtime.NothingKind {
+		t.Errorf("stored Property Set value kind = %s; want Nothing from the local ByVal value", storedValue.Kind())
+	}
+}
+
