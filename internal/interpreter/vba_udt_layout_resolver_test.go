@@ -664,3 +664,40 @@ func TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT(t *testing.
 		})
 	}
 }
+
+
+func TestRegisterVBAUDTStreamLayoutScopesByDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterModule(&ast.Module{Name: "StreamRegistry", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Second", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := ctx.BuildVBAUDTStreamLayout("StreamRegistry", "Record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	layout.Fields[0].Name = "Mutated"
+	stored, ok := ctx.registeredVBAUDTStreamLayout(layout.TypeIdentity)
+	if !ok || stored.Fields[0].Name != "First" {
+		t.Fatalf("registered snapshot = %#v, found=%v", stored, ok)
+	}
+	if _, ok := ctx.registeredVBAUDTStreamLayout("foreign.record"); ok {
+		t.Fatal("lookup accepted a foreign declaration identity")
+	}
+	wrongOrder := stored
+	wrongOrder.Fields = append([]VBAUDTStreamField(nil), stored.Fields...)
+	wrongOrder.Fields[0].Name, wrongOrder.Fields[1].Name = "Second", "First"
+	if err := ctx.RegisterVBAUDTStreamLayout(wrongOrder); err == nil {
+		t.Fatal("registration accepted fields in a different declaration order")
+	}
+	if err := ctx.RegisterVBAUDTStreamLayout(VBAUDTStreamLayout{Name: "Record", Fields: stored.Fields}); err == nil {
+		t.Fatal("registration accepted a layout without declaration identity")
+	}
+}
