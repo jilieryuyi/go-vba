@@ -1,16 +1,17 @@
 package interpreter
 
-// ---- Consolidated from internal/interpreter/class_concurrent_dispose_retry_test.go ----
 import (
 	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"sync"
 )
+
+// ---- Consolidated from internal/interpreter/class_concurrent_dispose_retry_test.go ----
 
 type concurrentDisposeRetryState struct {
 	attempts atomic.Int32
@@ -117,14 +118,6 @@ func TestConcurrentRetriesOfPartiallyDisposedClassInstanceAreSerialized(t *testi
 
 
 // ---- Consolidated from internal/interpreter/class_event_snapshot_churn_concurrency_test.go ----
-import (
-	"sync"
-	"sync/atomic"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 func TestClassEventSubscriptionAndSnapshotChurnIsConcurrent(t *testing.T) {
 	instance := &classInstance{
@@ -191,14 +184,6 @@ func TestClassEventSubscriptionAndSnapshotChurnIsConcurrent(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/class_event_subscription_concurrency_test.go ----
-import (
-	"errors"
-	"sync"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 func TestClassEventSubscriptionsCanChangeDuringConcurrentSnapshots(t *testing.T) {
 	instance := &classInstance{
@@ -249,13 +234,6 @@ func TestClassEventSubscriptionsCanChangeDuringConcurrentSnapshots(t *testing.T)
 
 
 // ---- Consolidated from internal/interpreter/class_event_unsubscribe_concurrency_test.go ----
-import (
-	"sync"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 func TestClassEventUnsubscribeIsConcurrentAndIdempotent(t *testing.T) {
 	instance := &classInstance{
@@ -307,15 +285,6 @@ func TestClassEventUnsubscribeIsConcurrentAndIdempotent(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/class_explicit_dispose_reference_lease_race_test.go ----
-import (
-	"errors"
-	"testing"
-	"time"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 type explicitDisposeLeaseRaceState struct {
 	entered chan struct{}
@@ -479,14 +448,6 @@ func TestExplicitReleaseObjectFailureDuringFinalLeaseCloseRemainsRetryable(t *te
 
 
 // ---- Consolidated from internal/interpreter/class_invocation_admission_lifecycle_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestClassInvocationAdmissionSeparatesDisposalAndTerminationPermit(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
@@ -708,13 +669,6 @@ func TestRetainObjectReferenceRejectsAtomicallyClosedContext(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/class_invocation_panic_lease_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -856,7 +810,6 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 
 
 // ---- Consolidated from internal/interpreter/class_teardown_depth_test.go ----
-import "testing"
 
 func TestInvokeDuringContextTeardownRestoresDepthAfterPanic(t *testing.T) {
 	context := &EvaluationContext{closing: true}
@@ -911,10 +864,6 @@ func (*testTeardownError) Error() string { return "injected teardown callback er
 
 
 // ---- Consolidated from internal/interpreter/class_temporary_argument_cleanup_queue_concurrency_test.go ----
-import (
-	"sync"
-	"testing"
-)
 
 func TestConcurrentTemporaryArgumentCleanupQueueRetentionIsDeduplicated(t *testing.T) {
 	instance := &classInstance{}
@@ -953,12 +902,6 @@ func TestConcurrentTemporaryArgumentCleanupQueueRetentionIsDeduplicated(t *testi
 
 
 // ---- Consolidated from internal/interpreter/class_temporary_argument_cleanup_reentrant_enqueue_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 func TestTemporaryArgumentCleanupRetryPreservesReentrantQueueEnqueue(t *testing.T) {
 	instance := &classInstance{}
@@ -1083,10 +1026,6 @@ func TestTemporaryArgumentCleanupRetryContainsPerCellPanic(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/class_with_events_callback_concurrent_disposal_test.go ----
-import (
-	"errors"
-	"testing"
-)
 
 func TestConcurrentWithEventsCallbackLeaseBlocksDisposalUntilCallbackReturns(t *testing.T) {
 	instance := &classInstance{
@@ -1137,10 +1076,6 @@ func TestConcurrentWithEventsCallbackLeaseBlocksDisposalUntilCallbackReturns(t *
 
 
 // ---- Consolidated from internal/interpreter/class_with_events_callback_lease_test.go ----
-import (
-	"errors"
-	"testing"
-)
 
 func TestClassDisposeDefersCleanupUntilWithEventsCallbackReturns(t *testing.T) {
 	instance := &classInstance{
@@ -1189,11 +1124,6 @@ func TestWithEventsCallbackAdmissionClosesAtomicallyWithDetach(t *testing.T) {
 
 
 // ---- Consolidated from internal/interpreter/class_with_events_lifecycle_concurrency_test.go ----
-import (
-	"sync"
-	"sync/atomic"
-	"testing"
-)
 
 func TestDetachWithEventsClosesSourceAndInvalidatesBindings(t *testing.T) {
 	var calls atomic.Int32
