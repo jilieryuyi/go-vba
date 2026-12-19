@@ -10125,3 +10125,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Normative reference: MS-VBAL §5.4.5.11, PDF page 113 (Microsoft, Release 2014-04-30). Microsoft VBA Put reference independently describes record-boundary padding and the error for payloads larger than Len.
 - Implementation commit: `497e2a8a3a256e49c636c4d37cc35273f7d2de1d`.
 - Test commit: `37969a10d47e492c6db62c22ce181cba2bd69ada`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Random Get implicit record progression
+
+- [x] Add `TestRandomGetImplicitRecordAdvancesByConfiguredRecordLength` to the existing `internal/interpreter/get_put_file_test.go` file-I/O statement test module.
+- [x] Exercise a Long value occupying fewer bytes than Len=8, with four trailing bytes in each record.
+- [x] Verify explicit Get #14, 1 consumes the full 8-byte record even though the destination Long uses four bytes.
+- [x] Verify omitted record number on the next Get starts at record 2, with cursor at byte 16 and Loc=2.
+- [x] Cross-check MS-VBAL §5.4.5.12: omitted record number uses the current file-pointer-position; Random Get positions the stream at the selected record boundary. Microsoft Learn's Get remarks independently document progression on record-length boundaries when the value is shorter than Len.
+- [ ] Execute focused tests and full suite with actionable runner logs.
+- Normative references: MS-VBAL §5.4.5.12, PDF page 114; Microsoft Learn Get statement.
+- Test commit: `dced2e3d89f53008b9d9b9c4cdcc0ad1147595c8`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
