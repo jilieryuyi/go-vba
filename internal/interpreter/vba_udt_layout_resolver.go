@@ -510,7 +510,7 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 	if declaration == nil || declarationModule == nil {
 		return fmt.Errorf("VBA UDT stream layout %s: declaration identity %q is not registered in this context", layout.Name, identity)
 	}
-	expected, err := c.BuildVBAUDTStreamLayout(declarationModule.name, declaration.Name)
+	expected, err := c.BuildVBAUDTStreamLayout(moduleRuntimeName(declarationModule), declaration.Name)
 	if err != nil {
 		return fmt.Errorf("VBA UDT stream layout %s: resolve declaration before registration: %w", layout.Name, err)
 	}
