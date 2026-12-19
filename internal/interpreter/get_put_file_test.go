@@ -4175,6 +4175,14 @@ func TestBinaryGetNestedUDTTruncatedPayloadPreservesDestinationAtNonzeroOffset(t
 			if err != nil || position != wantPosition { t.Fatalf("cursor after truncated Get = %d, %v; want %d", position, err, wantPosition) }
 			eof, err := ctx.EOF(141)
 			if err != nil || !eof { t.Fatalf("EOF after incomplete nested UDT Get = %v, %v; want true", eof, err) }
+			// A zero-byte Get is still the most recent Get operation. It must
+			// clear the incomplete-read EOF state without moving the cursor.
+			zero, err := ctx.GetFileBytes(141, nil, 0)
+			if err != nil || len(zero) != 0 { t.Fatalf("zero-byte Get = %v, %v; want empty success", zero, err) }
+			eof, err = ctx.EOF(141)
+			if err != nil || eof { t.Fatalf("EOF after zero-byte Get = %v, %v; want false", eof, err) }
+			position, err = ctx.openFiles[141].stream.Seek(0, io.SeekCurrent)
+			if err != nil || position != wantPosition { t.Fatalf("cursor after zero-byte Get = %d, %v; want %d", position, err, wantPosition) }
 			// A later complete Get at an explicit position must recover the
 			// stream's last-Get state and replace the incomplete cursor state.
 			recoveryPosition := int64(3)
