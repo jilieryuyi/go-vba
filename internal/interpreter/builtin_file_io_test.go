@@ -7644,3 +7644,34 @@ func TestOpenSequentialLenBooleanCoercionAcrossWriteModes(t *testing.T) {
 		}
 	}
 }
+
+
+// TestOpenLenRejectsNullWithInvalidUseOfNullAcrossModes verifies that Len's
+// required Integer Let-coercion rejects Null before any file is opened.
+func TestOpenLenRejectsNullWithInvalidUseOfNullAcrossModes(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		open string
+	}{
+		{name: "Input", open: "Input"},
+		{name: "Output", open: "Output"},
+		{name: "Append", open: "Append"},
+		{name: "Random", open: "Random"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := "null-len-" + strings.ToLower(mode.name) + ".dat"
+			source := fmt.Sprintf("Open %q For %s As #125 Len = Null", path, mode.open)
+			err := executeFileSourceResultForTest(ctx, source)
+			if err == nil {
+				t.Fatal("Null cannot be Let-coerced to the required Integer Len value")
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 94 {
+				t.Fatalf("Null Len error = %v, mapped %#v; want VBA error 94", err, mapped)
+			}
+			if ctx.openFiles[125] != nil || provider.files[path] != nil {
+				t.Fatal("Null Len must fail before opening or registering the file")
+			}
+		})
+	}
+}
