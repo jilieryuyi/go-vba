@@ -5734,3 +5734,67 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 		t.Fatalf("truncated source unexpectedly changed: %v", fs.files["stream-truncated.dat"].data)
 	}
 }
+
+
+func TestBinaryGetPutUDTStreamLayoutFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["stream-binary.dat"] = &memoryVBAStream{}
+	module := &ast.Module{Name: "BinaryStreamRoundTrip", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Second", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"First": runtime.Long(0x01020304), "Second": runtime.Byte(5),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Open \"stream-binary.dat\" For Binary Access Read Write As #204\nPut #204, 1, record\nrecord.First = 0\nrecord.Second = 0\nGet #204, 1, record")
+	got, err := ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	first, _ := got.Field("First"); firstValue, _ := first.Int64()
+	second, _ := got.Field("Second"); secondValue, _ := second.Int64()
+	if firstValue != 0x01020304 || secondValue != 5 { t.Fatalf("Binary UDT Get = (%d, %d)", firstValue, secondValue) }
+	position, err := ctx.SeekFileNumber(204, nil)
+	if err != nil { t.Fatal(err) }
+	if position != 6 { t.Fatalf("Binary cursor = %d, want 6 after 5-byte UDT", position) }
+}
+
+func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["stream-binary-short.dat"] = &memoryVBAStream{data: []byte{4, 3, 2}}
+	module := &ast.Module{Name: "BinaryStreamTruncated", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Second", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"First": runtime.Long(77), "Second": runtime.Byte(88),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+	source := "Open \"stream-binary-short.dat\" For Binary Access Read Write As #205\nGet #205, 1, record"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.Execute(statements); err == nil { t.Fatal("truncated Binary UDT Get unexpectedly succeeded") }
+	got, err := ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	first, _ := got.Field("First"); firstValue, _ := first.Int64()
+	second, _ := got.Field("Second"); secondValue, _ := second.Int64()
+	if firstValue != 77 || secondValue != 88 { t.Fatalf("truncated Binary Get changed destination: (%d, %d)", firstValue, secondValue) }
+	position, err := ctx.SeekFileNumber(205, nil)
+	if err != nil { t.Fatal(err) }
+	if position != 1 { t.Fatalf("failed Binary Get moved cursor to %d, want 1", position) }
+	if ctx.openFiles[205].lastGetIncomplete { t.Fatal("staged malformed UDT decode must not mark low-level Get incomplete") }
+	if len(fs.files["stream-binary-short.dat"].data) != 3 { t.Fatal("Binary Get modified source bytes") }
+}
