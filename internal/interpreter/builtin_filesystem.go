@@ -213,7 +213,10 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if vbaFileInfoIsDir(info) {
 				attributes |= 16 // vbDirectory
 			}
-			return runtime.Long(int32(attributes)), nil
+			if attributes < 0 || attributes > math.MaxInt16 {
+				return runtime.Variant{}, fmt.Errorf("GetAttr %q: attributes exceed VBA Integer range", path)
+			}
+			return runtime.Integer(int16(attributes)), nil
 		},
 		"SetAttr": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("SetAttr", args, 2, 2); err != nil {
@@ -223,7 +226,7 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			if strings.TrimSpace(pathname) == "" {
+			if pathname == "" {
 				return runtime.Variant{}, fmt.Errorf("SetAttr: pathname must not be empty")
 			}
 			converted, err := runtime.Convert(args[1], runtime.LongKind)
@@ -237,13 +240,16 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			// VBA exposes ReadOnly, Hidden, System and Archive as mutable
 			// attributes. Volume and Directory are descriptive, not SetAttr
 			// targets; unknown bits are rejected instead of silently ignored.
-			const mutableAttributes = int64(1 | 2 | 4 | 32)
+			const mutableAttributes = int64(1 | 2 | 4 | 32 | 64)
 			if attributeValue < 0 || attributeValue & ^mutableAttributes != 0 {
 				return runtime.Variant{}, fmt.Errorf("SetAttr: invalid attribute mask %d", attributeValue)
 			}
 			fs, err := c.requireFileSystem("SetAttr")
 			if err != nil {
 				return runtime.Variant{}, err
+			}
+			if c.filePathIsOpen(pathname) {
+				return runtime.Variant{}, fmt.Errorf("%w: SetAttr cannot change attributes of an open file", ErrFileAlreadyOpen)
 			}
 			if _, err := fs.Stat(pathname); err != nil {
 				return runtime.Variant{}, fmt.Errorf("SetAttr %q: %w", pathname, err)
