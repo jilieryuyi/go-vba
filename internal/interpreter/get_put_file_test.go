@@ -9887,3 +9887,69 @@ func TestSeekCurrentPositionRejectsUnrepresentableLogicalPosition(t *testing.T) 
 		})
 	}
 }
+
+
+// TestSeekPositionVariantLetCoercionErrorsPreserveFileState verifies that
+// Seek applies VBA Long Let-coercion before changing a file's cursor or size.
+// Null, Error, and Empty exercise distinct coercion/range failure paths.
+func TestSeekPositionVariantLetCoercionErrorsPreserveFileState(t *testing.T) {
+	for _, mode := range []struct {
+		name      string
+		fileMode  VBAFileMode
+		recordLen int64
+	}{
+		{name: "Binary", fileMode: VBAFileBinary},
+		{name: "Random", fileMode: VBAFileRandom, recordLen: 4},
+	} {
+		for _, operand := range []struct {
+			name       string
+			expression string
+			wantNumber int
+		}{
+			{name: "Null", expression: "Null", wantNumber: 94},
+			{name: "Error Variant", expression: "CVErr(13)", wantNumber: 13},
+			{name: "Empty", expression: "Empty", wantNumber: 5},
+		} {
+			t.Run(mode.name+"/"+operand.name, func(t *testing.T) {
+				ctx, fs := newFileIOContext()
+				path := "seek-coercion-" + strings.ToLower(mode.name) + "-" + strings.ToLower(strings.ReplaceAll(operand.name, " ", "-")) + ".dat"
+				stream := &memoryVBAStream{data: []byte("abcdefgh"), pos: 3}
+				fs.files[path] = stream
+				if err := ctx.OpenFileNumber(191, path, mode.fileMode, VBAFileReadWrite); err != nil {
+					t.Fatal(err)
+				}
+				if mode.fileMode == VBAFileRandom {
+					if err := ctx.SetRandomRecordLength(191, mode.recordLen); err != nil {
+						t.Fatal(err)
+					}
+				}
+				file := ctx.openFiles[191]
+				file.lastLoc = 2
+				file.lastGetIncomplete = true
+
+				err := executeFileSourceResultForTest(ctx, "Seek #191, "+operand.expression)
+				if err == nil {
+					t.Fatalf("Seek with %s operand should fail", operand.name)
+				}
+				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != operand.wantNumber {
+					t.Fatalf("Seek with %s error = %v, mapped %#v; want VBA error %d", operand.name, err, mapped, operand.wantNumber)
+				}
+				if cursor, seekErr := stream.Seek(0, io.SeekCurrent); seekErr != nil || cursor != 3 {
+					t.Fatalf("cursor after rejected Seek = %d, %v; want unchanged 3", cursor, seekErr)
+				}
+				if size, sizeErr := ctx.LOF(191); sizeErr != nil || size != 8 {
+					t.Fatalf("LOF after rejected Seek = %d, %v; want unchanged 8", size, sizeErr)
+				}
+				if loc, locErr := ctx.Loc(191); locErr != nil || loc != 2 {
+					t.Fatalf("Loc after rejected Seek = %d, %v; want unchanged 2", loc, locErr)
+				}
+				if eof, eofErr := ctx.EOF(191); eofErr != nil || !eof {
+					t.Fatalf("EOF after rejected Seek = %v, %v; want prior incomplete-Get state true", eof, eofErr)
+				}
+				if err := ctx.CloseFileNumber(191); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}
