@@ -23439,3 +23439,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 
 - Follow-up: added `TestVBACloseStatementCanRetryProviderFailureFromSource` to the existing `internal/interpreter/builtin_file_io_test.go`. It checks the VBA statement error path and retry on the same file number. Commit: `109ee39a8b4c5b07532618de9d8376c553aef511`. Runtime execution remains pending.
+
+
+## 2026-12-19 — Random Seek provider resize failure atomicity
+
+- Added `TestRandomSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- Covers Random mode record-to-byte extension failure with 4-byte records, ensuring the host error is preserved and cursor, LOF, and prior EOF state remain unchanged.
+- No new test file created. Commits: `ec2c6418c0bbacef7a8992e4dbd8bc9abed62e6a` and expectation correction `01012768f8288f7ed4bcb902a18a76d23ec11e4a`.
+- Validation: not executed; no passing result is claimed.
