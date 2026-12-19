@@ -4624,8 +4624,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
 	}
-	if udtStreamLayout != nil && file.mode != VBAFileRandom {
-		return fmt.Errorf("Get: declaration stream UDT is currently supported only in Random mode")
+	if udtStreamLayout != nil && file.mode != VBAFileRandom && file.mode != VBAFileBinary {
+		return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 	}
 	randomFixedVariantArray := file.mode == VBAFileRandom && current.Kind() == runtime.ArrayKind && cell.arrayDeclared && cell.arrayFixed && cell.arrayElementDefault.Kind() == runtime.EmptyKind
 	size := 0
@@ -4670,7 +4670,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		} else if udtLayout != nil {
 			size = udtLayout.Size
 		} else if udtStreamLayout != nil {
-			// Random Get reads a full record; the stream decoder ignores padding.
+			// Random Get reads a full record. Binary Get stages the remaining
+			// stream and commits only the decoder-reported byte count.
 			size = 0
 		} else if current.Kind() == runtime.StringKind {
 			if file.mode != VBAFileRandom {
@@ -4697,6 +4698,19 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return err
 		}
 		data, err = c.GetFileRecord(number, record)
+	} else if file.mode == VBAFileBinary && udtStreamLayout != nil {
+		var position *int64
+		if statement.RecordNumber != nil {
+			value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
+			if evalErr != nil { return evalErr }
+			position = &value
+		}
+		var binaryStart int64
+		data, binaryStart, err = c.PeekFileBytes(number, position)
+		if err == nil {
+			// Keep the zero-based offset until decoding succeeds.
+			file.lastLoc = binaryStart
+		}
 	} else if file.mode == VBAFileBinary && binaryVariantArray {
 		var position *int64
 		if statement.RecordNumber != nil {
@@ -4832,17 +4846,33 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if variantTarget {
 		value, _, err = decodeVBAFileVariantWithCodec(current, data, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else if udtStreamLayout != nil {
-		if file.mode != VBAFileRandom {
-			return fmt.Errorf("Get: declaration stream UDT is currently supported only in Random mode")
+		var fields map[string]runtime.Variant
+		var consumed int
+		var decodeErr error
+		if file.mode == VBAFileRandom {
+			fields, consumed, decodeErr = udtStreamLayout.DecodeRandomWithCodec(data, c.currentFileTextCodec())
+		} else if file.mode == VBAFileBinary {
+			fields, consumed, decodeErr = udtStreamLayout.DecodeBinaryWithCodec(data, c.currentFileTextCodec())
+		} else {
+			return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 		}
-		fields, consumed, decodeErr := udtStreamLayout.DecodeRandomWithCodec(data, c.currentFileTextCodec())
-		if decodeErr != nil {
-			return decodeErr
-		}
+		if decodeErr != nil { return decodeErr }
 		if consumed > len(data) {
-			return fmt.Errorf("Get: UDT stream decoder consumed %d bytes from %d-byte record", consumed, len(data))
+			return fmt.Errorf("Get: UDT stream decoder consumed %d bytes from %d-byte buffer", consumed, len(data))
 		}
 		value = newVBAUDTLayoutValue(VBAUDTLayout{Name: udtStreamLayout.Name, TypeIdentity: udtStreamLayout.TypeIdentity}, fields)
+		if file.mode == VBAFileBinary {
+			var start int64
+			if statement.RecordNumber != nil {
+				position, posErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
+				if posErr != nil { return posErr }
+				start = position - 1
+			} else {
+				start, err = seekVBAStreamCurrent(file.stream)
+				if err != nil { return err }
+			}
+			if err = c.CommitPeekedFileBytes(number, start, consumed); err != nil { return err }
+		}
 	} else if udtLayout != nil {
 		// Decode into the existing declaration value so UDT identity (including
 		// nested declaration identities) survives Get # assignment.
