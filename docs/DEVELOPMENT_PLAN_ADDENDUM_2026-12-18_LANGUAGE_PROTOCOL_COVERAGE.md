@@ -2974,3 +2974,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Focused and full Go test execution remain pending runner availability.
 - Commits: `0eab8208bdc784219658a9968479cc50fcdd2b1d` (implementation), `c07dafa796d5fc60f6e1844128e65a4c6f6a90d8` (regression).
 - Status: local fixed-length declaration expressions now participate in lexical collection; broader declaration-scope coverage remains open.
+
+
+## 2026-12-20 — Fixed-length expressions across declaration scopes
+
+- [x] Audited the integrated declaration resolver: module variables/constants, procedure return types, parameters, events, external declarations, Enum values, and UDT field bounds already flow through `resolveDeclarationExpressions`; fixed-length String expressions were the missing operand.
+- [x] Resolve `TypeReference.FixedLength` through declaration-level expression resolution, including module declarations, procedure/event/external parameters, return types, and local declarations.
+- [x] Keep fixed-length operands out of the statement-only resolver to avoid duplicate Option Explicit diagnostics; declaration expressions have a dedicated traversal/diagnostic path.
+- [x] Add a project-level regression covering module variable, procedure parameter, and local variable fixed-length expressions under Option Explicit; assert exactly one SEM007 per missing name.
+- [ ] Execute focused semantic tests and full Go suite; CI runner evidence remains pending.
+- Commits: `05314a4f9fd68e8e3b216b279412122e20c0ceb9` (centralize local declaration traversal), `251ef9be52daafff9bec0435f3b544ba5984e18a` (fixed-length declaration resolution), `42d5c8b26ea5e7a20291b0b8c101cbb95341a9f9` (resolver test alignment), `4386e823b28b266ab6c7a326dbb23b3b5f51d4da` (project regression).
+- Status: fixed-length expression references now use the dedicated declaration traversal; test execution is unverified until CI runners start.
