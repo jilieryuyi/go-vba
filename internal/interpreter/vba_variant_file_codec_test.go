@@ -1330,3 +1330,59 @@ func TestVBAFileBinaryVariantStringRequiresDestinationWidth(t *testing.T) {
 		t.Fatalf("Binary Variant String = %q, want abc", got)
 	}
 }
+
+
+// TestVBAFileBinaryVariantArrayStringUsesDestinationWidths verifies that
+// Binary Variant-array String elements consume exactly the width supplied by
+// each destination String, while later scalar elements remain aligned.
+func TestVBAFileBinaryVariantArrayStringUsesDestinationWidths(t *testing.T) {
+	values := runtime.Array([]runtime.Variant{runtime.String("abc"), runtime.Long(42)})
+	wire, err := encodeVBAFileVariantArrayElements(values, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := runtime.Array([]runtime.Variant{runtime.String("xxx"), runtime.Long(0)})
+	decoded, err := decodeVBAFileVariantArrayInto(destination, wire, false)
+	if err != nil {
+		t.Fatalf("decode Binary Variant array: %v", err)
+	}
+	got, err := decoded.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, _ := got[0].Text(); text != "abc" {
+		t.Fatalf("String element = %q, want abc", text)
+	}
+	if value, _ := got[1].Int64(); value != 42 {
+		t.Fatalf("following Long element = %d, want 42", value)
+	}
+}
+
+// TestVBAFileBinaryVariantArrayStringWithoutDestinationWidthIsAtomic verifies
+// that an Empty destination cannot guess a Binary String's missing length
+// prefix and that a later decode failure leaves the original array untouched.
+func TestVBAFileBinaryVariantArrayStringWithoutDestinationWidthIsAtomic(t *testing.T) {
+	values := runtime.Array([]runtime.Variant{runtime.String("abc"), runtime.Long(42)})
+	wire, err := encodeVBAFileVariantArrayElements(values, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := runtime.Array([]runtime.Variant{runtime.Empty(), runtime.Long(7)})
+	before, err := destination.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeVBAFileVariantArrayInto(destination, wire, false); err == nil {
+		t.Fatal("Binary Variant String with Empty destination was accepted")
+	}
+	after, err := destination.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range before {
+		equal, equalErr := before[i].Equal(after[i])
+		if equalErr != nil || !equal {
+			t.Fatalf("destination element %d changed from %v to %v (equal=%v, err=%v)", i, before[i], after[i], equal, equalErr)
+		}
+	}
+}
