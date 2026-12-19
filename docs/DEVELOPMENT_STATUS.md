@@ -1,4 +1,12 @@
 
+ 
+## 2026-12-19 — Random EOF state survives successful Seek
+
+- Extended the existing `TestRandomGetValidationPreservesPriorEOFStateAndSuccessfulGetClearsIt` in `internal/interpreter/binary_file_io_test.go`: after an incomplete Random Get and rejected record requests, a successful Seek to record 1 must preserve EOF=True and Loc=0 while moving the cursor to byte offset 0. A subsequent complete Get clears EOF and updates Loc.
+- Removed the duplicate standalone regression from `internal/interpreter/get_put_file_test.go`; the related file-pointer tests remain consolidated in `binary_file_io_test.go`.
+- Test commit: `4533a6f5bc912ce06a684be60507d16a521ea346`; cleanup commit: `4e67009abb5ae60ab4e97bc65994a88c3d3cdf89`.
+- Validation: pending runner execution; no test pass is claimed.
+
 ## 2026-12-18 — Exhaustive Windows-1252 byte-table regression
 
 - Extended the existing `internal/interpreter/vba_binary_codec_test.go` module test file with a complete 256-byte Windows-1252 round-trip matrix.
