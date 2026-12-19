@@ -16,6 +16,7 @@ func TestFileCopyAndKillRejectOpenFiles(t *testing.T) {
 		{name: "FileCopy open source", expression: `FileCopy("source.txt", "copy.txt")`, openPath: "source.txt"},
 		{name: "FileCopy open destination", expression: `FileCopy("source.txt", "copy.txt")`, openPath: "copy.txt"},
 		{name: "Kill open file", expression: `Kill("source.txt")`, openPath: "source.txt"},
+		{name: "SetAttr open file", expression: `SetAttr("source.txt", 1)`, openPath: "source.txt"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -50,6 +51,7 @@ func TestFileCopyAndKillUseProviderPathIdentityForOpenFiles(t *testing.T) {
 	for _, expression := range []string{
 		`FileCopy("docs/source.txt", "copy.txt")`,
 		`Kill("docs/source.txt")`,
+		`SetAttr("docs/source.txt", 1)`,
 	} {
 		_, err := ctx.Evaluate(parseExpressionForContext(expression))
 		if !errors.Is(err, ErrFileAlreadyOpen) {
