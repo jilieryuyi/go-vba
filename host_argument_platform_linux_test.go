@@ -1,0 +1,973 @@
+//go:build linux
+package govba
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// Source: host_argument_transaction_mutation_batch_recovery_gate_open_linux_test.go
+package govba
+
+func TestRecoveryGateOpenRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "gate-symlink")
+	target := filepath.Join(t.TempDir(), "outside-lock")
+	if err := os.WriteFile(target, []byte("outside"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(target, store.gatePath(request)); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted a symlink recovery gate")
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !os.IsNotExist(err) {
+		t.Fatalf("rejected gate left a lease marker: %v", err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "outside" { t.Fatalf("outside lock target changed: %q err=%v", got, err) }
+}
+
+func TestRecoveryGateOpenRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "gate-fifo")
+	path := store.gatePath(request)
+	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted a FIFO recovery gate")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("rejected gate FIFO changed: info=%v err=%v", info, err)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !os.IsNotExist(err) {
+		t.Fatalf("rejected gate left a lease marker: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_mutation_batch_recovery_lease_root_sync_linux_test.go
+package govba
+
+func TestFileMutationBatchRecoveryLeaseReleaseRejectsRootReplacementDuringDirectorySync(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "leases")
+	originalRoot := filepath.Join(parent, "leases-original")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-root-replaced-during-release-sync")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	replaced := false
+	store.syncDir = func(dir string) error {
+		if !replaced {
+			replaced = true
+			if err := os.Rename(root, originalRoot); err != nil {
+				return err
+			}
+			if err := os.Mkdir(root, 0700); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	if err := lease.Release(); err == nil {
+		t.Fatal("Release reported durable success after its recovery root was replaced during directory sync")
+	}
+	if !replaced {
+		t.Fatal("directory sync hook did not execute")
+	}
+	if _, err := os.Stat(filepath.Join(originalRoot, store.operationKey(request)+".recovery-lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("original owner marker should have been unlinked before sync: %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("replacement recovery root was unexpectedly modified: %v", entries)
+	}
+
+	// Restore the exact original directory identity. The failed Release must
+	// remain retryable and sync the directory that actually lost the marker.
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(originalRoot, root); err != nil {
+		t.Fatal(err)
+	}
+	store.syncDir = syncWALSnapshotDirectory
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after restoring original root: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_mutation_receipt_read_linux_test.go
+package govba
+
+func TestReceiptJournalReadRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(t.TempDir(), "receipt")
+	contents := []byte("external receipt")
+	if err := os.WriteFile(target, contents, 0600); err != nil { t.Fatal(err) }
+	link := filepath.Join(root, "00000000000000000001.receipt")
+	if err := os.Symlink(target, link); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	if _, err := readHostArgumentTransactionReceiptJournalFile(link); err == nil {
+		t.Fatal("receipt journal reader followed symlink")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != string(contents) { t.Fatalf("target changed: %q, %v", got, err) }
+}
+
+func TestReceiptJournalReadRejectsFIFOWithoutBlocking(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "00000000000000000001.receipt")
+	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+	if _, err := readHostArgumentTransactionReceiptJournalFile(path); err == nil {
+		t.Fatal("receipt journal reader accepted FIFO")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 { t.Fatalf("FIFO changed: info=%v err=%v", info, err) }
+}
+
+// Source: host_argument_transaction_recovery_epoch_read_linux_test.go
+package govba
+
+func TestRecoveryEpochReaderRejectsSymlinkAndPreservesTarget(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "epoch-reader-symlink")
+	target := filepath.Join(t.TempDir(), "counter")
+	encoded := make([]byte, 8)
+	binary.BigEndian.PutUint64(encoded, 41)
+	if err := os.WriteFile(target, encoded, 0600); err != nil { t.Fatal(err) }
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	if err := os.Symlink(target, path); err != nil { t.Skipf("symlink unavailable: %v", err) }
+
+	if _, err := store.CurrentFencingEpoch(context.Background(), request); err == nil {
+		t.Fatal("CurrentFencingEpoch followed a symlink")
+	}
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted a symlink epoch counter")
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed epoch acquisition left lease marker: %v", err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != string(encoded) { t.Fatalf("symlink target changed: %x err=%v", got, err) }
+}
+
+func TestRecoveryEpochReaderRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "epoch-reader-fifo")
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+
+	if _, err := store.CurrentFencingEpoch(context.Background(), request); err == nil {
+		t.Fatal("CurrentFencingEpoch accepted FIFO")
+	}
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted FIFO epoch counter")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("epoch FIFO changed: info=%v err=%v", info, err)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed FIFO epoch acquisition left lease marker: %v", err)
+	}
+}
+
+func TestRecoveryEpochReaderAcceptsRegularCounter(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "epoch-reader-regular")
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	encoded := make([]byte, 8)
+	binary.BigEndian.PutUint64(encoded, 17)
+	if err := os.WriteFile(path, encoded, 0600); err != nil { t.Fatal(err) }
+	got, err := store.CurrentFencingEpoch(context.Background(), request)
+	if err != nil || got != 17 { t.Fatalf("epoch=%d err=%v; want 17", got, err) }
+}
+
+// Source: host_argument_transaction_recovery_lease_marker_read_linux_test.go
+package govba
+
+func TestRecoveryLeaseMarkerReaderRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-marker-reader-symlink")
+	target := filepath.Join(t.TempDir(), "marker")
+	if err := os.WriteFile(target, []byte("foreign marker"), 0600); err != nil { t.Fatal(err) }
+	path := store.leasePath(request)
+	if err := os.Symlink(target, path); err != nil { t.Skipf("symlink unavailable: %v", err) }
+
+	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("Acquire with symlink marker=%v; want recovery-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test verified owner stopped"); err == nil {
+		t.Fatal("stale cleanup followed symlink marker")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "foreign marker" { t.Fatalf("symlink target changed: %q err=%v", got, err) }
+}
+
+func TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-marker-reader-fifo")
+	path := store.leasePath(request)
+	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+
+	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("Acquire with FIFO marker=%v; want recovery-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test verified owner stopped"); err == nil {
+		t.Fatal("stale cleanup accepted FIFO marker")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("rejected FIFO marker was removed: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_recovery_lease_temp_linux_test.go
+package govba
+
+func TestRecoveryLeaseOrphanTempCleanupRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-temp-symlink")
+	target := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(target, []byte("outside data"), 0600); err != nil { t.Fatal(err) }
+	name := ".recovery-lease-" + store.operationKey(request) + "-orphan.tmp"
+	path := filepath.Join(root, name)
+	if err := os.Symlink(target, path); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted symlink orphan temp")
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !os.IsNotExist(err) {
+		t.Fatalf("failed Acquire left lease marker: %v", err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "outside data" { t.Fatalf("symlink target changed: %q err=%v", got, err) }
+}
+
+func TestRecoveryLeaseOrphanTempCleanupRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-temp-fifo")
+	name := ".recovery-lease-" + store.operationKey(request) + "-orphan.tmp"
+	path := filepath.Join(root, name)
+	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted FIFO orphan temp")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("rejected FIFO temp changed: info=%v err=%v", info, err)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !os.IsNotExist(err) {
+		t.Fatalf("failed Acquire left lease marker: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_recovery_temp_cleanup_linux_test.go
+package govba
+
+func TestRecoveryTempCleanupRejectsFIFO(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fifo := filepath.Join(root, ".recovery-lease-key-pipe.tmp")
+	if err := syscall.Mkfifo(fifo, 0600); err != nil {
+		t.Fatalf("create FIFO fixture: %v", err)
+	}
+
+	err = cleanupRecoveryTempsAtRoot(root, identity, []string{".recovery-lease-key-"})
+	if err == nil {
+		t.Fatal("cleanup accepted a FIFO recovery temp")
+	}
+	info, statErr := os.Lstat(fifo)
+	if statErr != nil {
+		t.Fatalf("FIFO entry disappeared after rejected cleanup: %v", statErr)
+	}
+	if info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("entry mode = %v, want named pipe", info.Mode())
+	}
+}
+
+func TestRecoveryTempCleanupContinuesAfterNonRegularEntry(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fifo := filepath.Join(root, ".recovery-lease-key-a-pipe.tmp")
+	regular := filepath.Join(root, ".recovery-lease-key-b-orphan.tmp")
+	if err := syscall.Mkfifo(fifo, 0600); err != nil {
+		t.Fatalf("create FIFO fixture: %v", err)
+	}
+	if err := os.WriteFile(regular, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = cleanupRecoveryTempsAtRoot(root, identity, []string{".recovery-lease-key-"})
+	if err == nil {
+		t.Fatal("cleanup succeeded despite a non-regular recovery temp")
+	}
+	if _, err := os.Lstat(fifo); err != nil {
+		t.Fatalf("rejected FIFO should remain: %v", err)
+	}
+	if _, err := os.Lstat(regular); !os.IsNotExist(err) {
+		t.Fatalf("cleanup did not continue to remove regular orphan: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_registry_wal_checkpoint_linux_test.go
+package govba
+
+func TestWALSnapshotPublicationStaysInPinnedDirectoryAfterPathReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "journal")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	directory, err := os.Open(root)
+	if err != nil { t.Fatal(err) }
+	defer directory.Close()
+	walFile, err := os.OpenFile(walPath, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer walFile.Close()
+
+	moved := root + ".original"
+	if err := os.Rename(root, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(walPath, []byte("replacement WAL"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	snapshotPath := walPath + ".snapshot"
+	replacementSnapshot := []byte("replacement snapshot")
+	if err := os.WriteFile(snapshotPath, replacementSnapshot, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = writeAtomicWALSnapshotRelativeToWAL(directory, walPath, walFile, snapshotPath, []byte("published to pinned directory"))
+	if err != nil {
+		t.Fatalf("publish through pinned directory: %v", err)
+	}
+	got, err := os.ReadFile(snapshotPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(replacementSnapshot) {
+		t.Fatalf("replacement directory snapshot changed: %q", got)
+	}
+	pinnedSnapshot, err := os.ReadFile(filepath.Join(moved, "registry.wal.snapshot"))
+	if err != nil { t.Fatal(err) }
+	if string(pinnedSnapshot) != "published to pinned directory" {
+		t.Fatalf("pinned directory snapshot = %q", pinnedSnapshot)
+	}
+}
+
+
+func TestWALSnapshotReadUsesPinnedDirectoryAfterPathReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "journal")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	walPath := filepath.Join(root, "registry.wal")
+	if err := os.WriteFile(walPath, nil, 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(walPath+".snapshot", []byte("original snapshot"), 0600); err != nil { t.Fatal(err) }
+	directory, err := os.Open(root)
+	if err != nil { t.Fatal(err) }
+	defer directory.Close()
+
+	moved := root + ".original"
+	if err := os.Rename(root, moved); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(walPath, []byte("replacement WAL"), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(walPath+".snapshot", []byte("replacement snapshot"), 0600); err != nil { t.Fatal(err) }
+
+	got, err := readHostArgumentTransactionWALSnapshot(directory, walPath)
+	if err != nil { t.Fatal(err) }
+	if string(got) != "original snapshot" {
+		t.Fatalf("snapshot read = %q, want original pinned-directory contents", got)
+	}
+}
+
+func TestWALSnapshotOpenRejectsSymlinkEntry(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	if err := os.WriteFile(walPath, nil, 0600); err != nil { t.Fatal(err) }
+	outside := filepath.Join(t.TempDir(), "outside.snapshot")
+	if err := os.WriteFile(outside, []byte("outside secret"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(outside, walPath+".snapshot"); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	directory, err := os.Open(root)
+	if err != nil { t.Fatal(err) }
+	defer directory.Close()
+
+	if _, err := openHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
+		t.Fatal("snapshot symlink was followed")
+	}
+}
+
+// Source: host_argument_transaction_staging_fifo_linux_test.go
+package govba
+
+// A FIFO at a payload path must be rejected without blocking the recovery
+// reader while it waits for a writer that may never arrive.
+func TestStagingPayloadReadRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(root, "payload.stage"), 0600); err != nil {
+		t.Skipf("FIFO unavailable: %v", err)
+	}
+	_, err = readHostArgumentTransactionStagingFileAtRoot(root, "payload.stage", rootInfo)
+	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Fatalf("FIFO read error = %v, want non-regular-file rejection", err)
+	}
+}
+
+// Source: host_argument_transaction_staging_marker_linux_test.go
+package govba
+
+func TestStagingPayloadReadRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	target := filepath.Join(t.TempDir(), "foreign")
+	if err := os.WriteFile(target, []byte("foreign"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(target, filepath.Join(root, "payload.stage")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := readHostArgumentTransactionStagingFileAtRoot(root, "payload.stage", rootInfo); err == nil {
+		t.Fatal("staging payload read followed a symlink")
+	}
+}
+
+func TestStagingPayloadReadRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	rootInfo, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	displaced := filepath.Join(parent, "original")
+	if err := os.Rename(root, displaced); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "payload.stage"), []byte("replacement"), 0600); err != nil { t.Fatal(err) }
+	if _, err := readHostArgumentTransactionStagingFileAtRoot(root, "payload.stage", rootInfo); err == nil {
+		t.Fatal("staging payload read accepted a replacement root")
+	}
+}
+
+// Source: host_argument_transaction_staging_publish_linux_test.go
+package govba
+
+func TestStagingPublicationRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "payload.tmp"), []byte("owned"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := publishHostArgumentTransactionStagingFileAtRoot(root, "payload.tmp", "payload.stage", rootInfo); err == nil {
+		t.Fatal("publication accepted a replacement staging root")
+	}
+	if _, err := os.Stat(filepath.Join(root, "payload.stage")); !os.IsNotExist(err) {
+		t.Fatalf("replacement root unexpectedly received payload: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(displaced, "payload.stage")); !os.IsNotExist(err) {
+		t.Fatalf("displaced root unexpectedly received payload: %v", err)
+	}
+}
+
+func TestStagingPublicationIsNoReplace(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "payload.tmp"), []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "payload.stage"), []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishHostArgumentTransactionStagingFileAtRoot(root, "payload.tmp", "payload.stage", rootInfo); !os.IsExist(err) {
+		t.Fatalf("publication error = %v, want os.ErrExist", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "payload.stage"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "existing" {
+		t.Fatalf("existing payload was overwritten: %q", got)
+	}
+}
+
+// Source: host_argument_transaction_staging_temp_linux_test.go
+package govba
+
+func TestStagingTempCreationRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	rootInfo, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+
+	file, name, err := createHostArgumentTransactionStagingTempAtRoot(root, rootInfo)
+	if err == nil {
+		if file != nil { _ = file.Close() }
+		t.Fatalf("temp creation succeeded for replaced root: %q", name)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 0 { t.Fatalf("replacement root unexpectedly received temp files: %v", entries) }
+}
+
+func TestStagingTempCreationUsesPrivateExclusiveFile(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	file, name, err := createHostArgumentTransactionStagingTempAtRoot(root, rootInfo)
+	if err != nil { t.Fatal(err) }
+	defer file.Close()
+	if filepath.Base(name) != name { t.Fatalf("temp name is not a basename: %q", name) }
+	info, err := file.Stat()
+	if err != nil { t.Fatal(err) }
+	if !info.Mode().IsRegular() { t.Fatalf("temp mode = %v, want regular file", info.Mode()) }
+	if info.Mode().Perm() != 0600 { t.Fatalf("temp permissions = %o, want 0600", info.Mode().Perm()) }
+}
+
+// Source: host_argument_transaction_staging_writer_lease_linux_test.go
+package govba
+
+func TestStaleStagingWriterLeaseRejectsSymlinkMarker(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(t.TempDir(), "foreign-marker")
+	foreign := []byte("foreign marker data")
+	if err := os.WriteFile(target, foreign, 0600); err != nil { t.Fatal(err) }
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.Symlink(target, marker); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified no writer remains"); err == nil {
+		t.Fatal("stale cleanup followed a symlink marker")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != string(foreign) {
+		t.Fatalf("foreign marker target changed: %q, %v", got, err)
+	}
+	if info, err := os.Lstat(marker); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("symlink marker changed: info=%v err=%v", info, err)
+	}
+}
+
+func TestStaleStagingWriterLeaseRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := syscall.Mkfifo(marker, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified no writer remains"); err == nil {
+		t.Fatal("stale cleanup accepted FIFO marker")
+	}
+	info, err := os.Lstat(marker)
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("FIFO marker changed: info=%v err=%v", info, err)
+	}
+}
+
+
+func TestOrphanStagingTempRecoveryRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(marker, []byte("stale marker"), 0600); err != nil { t.Fatal(err) }
+	target := filepath.Join(t.TempDir(), "foreign")
+	foreign := []byte("foreign data")
+	if err := os.WriteFile(target, foreign, 0600); err != nil { t.Fatal(err) }
+	name := ".govba-stage-foreign.tmp"
+	if err := os.Symlink(target, filepath.Join(root, name)); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "verified child exit"); err == nil {
+		t.Fatal("orphan cleanup followed symlink")
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != string(foreign) {
+		t.Fatalf("foreign target changed: %q, %v", got, err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("lease marker removed despite failed orphan cleanup: %v", err)
+	}
+}
+
+func TestOrphanStagingTempRecoveryRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(marker, []byte("stale marker"), 0600); err != nil { t.Fatal(err) }
+	fifo := filepath.Join(root, ".govba-stage-fifo.tmp")
+	if err := syscall.Mkfifo(fifo, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "verified child exit"); err == nil {
+		t.Fatal("orphan cleanup accepted FIFO")
+	}
+	if info, err := os.Lstat(fifo); err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("FIFO changed: info=%v err=%v", info, err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("lease marker removed despite failed orphan cleanup: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_staging_writer_marker_linux_test.go
+package govba
+
+func TestStagingWriterMarkerRemovalRejectsSymlinkMarker(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "foreign-marker")
+	foreign := []byte("foreign marker")
+	if err := os.WriteFile(target, foreign, 0600); err != nil {
+		t.Fatal(err)
+	}
+	markerName := ".govba-staging.writer-lock"
+	if err := os.Symlink(target, filepath.Join(root, markerName)); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(root, markerName, rootInfo, foreign); err == nil {
+		t.Fatal("marker cleanup followed a symlink")
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != string(foreign) {
+		t.Fatalf("foreign marker target changed: %q, %v", got, err)
+	}
+	info, err := os.Lstat(filepath.Join(root, markerName))
+	if err != nil {
+		t.Fatalf("symlink marker was unexpectedly removed: %v", err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("marker mode = %v, want symlink", info.Mode())
+	}
+}
+
+
+func TestStagingWriterMarkerRemovalRejectsNonRegularMarker(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerName := ".govba-staging.writer-lock"
+	if err := os.Mkdir(filepath.Join(root, markerName), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(root, markerName, rootInfo, nil); err == nil {
+		t.Fatal("marker cleanup accepted a directory in place of the marker file")
+	}
+	if info, err := os.Stat(filepath.Join(root, markerName)); err != nil || !info.IsDir() {
+		t.Fatalf("non-regular marker entry changed: info=%v err=%v", info, err)
+	}
+}
+
+
+func TestStagingWriterMarkerCreationUsesExpectedRootHandle(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerName := ".govba-staging.writer-lock"
+	file, err := createHostArgumentTransactionStagingMarkerAtRoot(root, markerName, rootInfo, 0600)
+	if err != nil {
+		t.Fatalf("create marker relative to verified root: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(root, markerName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Mode().IsRegular() {
+		t.Fatalf("created marker mode = %v, want regular file", info.Mode())
+	}
+}
+
+func TestStagingWriterMarkerCreationRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if file, err := createHostArgumentTransactionStagingMarkerAtRoot(root, ".govba-staging.writer-lock", rootInfo, 0600); err == nil {
+		_ = file.Close()
+		t.Fatal("marker creation accepted a replacement root identity")
+	}
+	if _, err := os.Stat(filepath.Join(root, ".govba-staging.writer-lock")); !os.IsNotExist(err) {
+		t.Fatalf("replacement root received a marker: %v", err)
+	}
+}
+
+// Source: host_argument_transaction_store_directory_linux_cleanup_test.go
+package govba
+
+func TestLinuxTransactionStoreCleanupSurfacesUnlinkFailureAndClosesHandle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "staging.tmp")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+
+	injected := errors.New("injected unlinkat failure")
+	calls := 0
+	err = cleanupHostArgumentTransactionStoreEntryAt(dir, file, filepath.Base(path), func(gotDir *os.File, name string) error {
+		calls++
+		if gotDir != dir || name != filepath.Base(path) {
+			t.Fatalf("unlink args = (%p, %q), want (%p, %q)", gotDir, name, dir, filepath.Base(path))
+		}
+		return injected
+	})
+	if !errors.Is(err, injected) {
+		t.Fatalf("cleanup error=%v, want injected unlink failure", err)
+	}
+	if calls != 1 {
+		t.Fatalf("unlink calls=%d, want 1", calls)
+	}
+	if _, statErr := file.Stat(); !errors.Is(statErr, os.ErrClosed) {
+		t.Fatalf("staging handle stat error=%v, want os.ErrClosed", statErr)
+	}
+	if _, statErr := os.Stat(path); statErr != nil {
+		t.Fatalf("injected unlink should leave staging path for recovery inspection: %v", statErr)
+	}
+}
+
+// Source: host_argument_transaction_store_directory_linux_crash_test.go
+package govba
+
+func TestLinuxTransactionStorePublicationCrashHelper(t *testing.T) {
+	root := os.Getenv("GOVBA_TXN_PUBLISH_CRASH_ROOT")
+	boundary := os.Getenv("GOVBA_TXN_PUBLISH_CRASH_BOUNDARY")
+	if root == "" || boundary == "" {
+		return
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		os.Exit(91)
+	}
+	err = publishHostArgumentTransactionStoreFileWithHook(root, info, "immutable.record", []byte("crash-boundary-payload"), func(reached string) {
+		if reached == boundary {
+			os.Exit(92)
+		}
+	})
+	if err != nil {
+		os.Exit(93)
+	}
+	os.Exit(94)
+}
+
+func TestLinuxTransactionStorePublicationProcessCrashBoundaries(t *testing.T) {
+	boundaries := []struct {
+		name           string
+		targetExpected bool
+		tempExpected   bool
+	}{
+		{name: "after-temp-create", tempExpected: true},
+		{name: "after-write", tempExpected: true},
+		{name: "after-file-sync", tempExpected: true},
+		{name: "after-file-close", tempExpected: true},
+		{name: "after-target-link", targetExpected: true, tempExpected: true},
+		{name: "after-staging-unlink", targetExpected: true},
+	}
+
+	for _, boundary := range boundaries {
+		t.Run(boundary.name, func(t *testing.T) {
+			root := t.TempDir()
+			cmd := exec.Command(os.Args[0], "-test.run=^TestLinuxTransactionStorePublicationCrashHelper$")
+			cmd.Env = append(os.Environ(),
+				"GOVBA_TXN_PUBLISH_CRASH_ROOT="+root,
+				"GOVBA_TXN_PUBLISH_CRASH_BOUNDARY="+boundary.name,
+			)
+			runErr := cmd.Run()
+			exitErr, ok := runErr.(*exec.ExitError)
+			if !ok || exitErr.ExitCode() != 92 {
+				t.Fatalf("child error=%v, want exit 92 at %s", runErr, boundary.name)
+			}
+
+			entries, err := os.ReadDir(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			targetFound := false
+			tempFound := false
+			for _, entry := range entries {
+				switch {
+				case entry.Name() == "immutable.record":
+					targetFound = true
+				case strings.HasPrefix(entry.Name(), ".govba-txn-") && strings.HasSuffix(entry.Name(), ".tmp"):
+					tempFound = true
+					// Process exit closed the descriptor. Remove the orphan as
+					// recovery would after validating the staging namespace.
+					if err := os.Remove(filepath.Join(root, entry.Name())); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if targetFound != boundary.targetExpected || tempFound != boundary.tempExpected {
+				t.Fatalf("after %s: target=%t temp=%t; want target=%t temp=%t",
+					boundary.name, targetFound, tempFound, boundary.targetExpected, boundary.tempExpected)
+			}
+			if boundary.targetExpected {
+				got, err := os.ReadFile(filepath.Join(root, "immutable.record"))
+				if err != nil || string(got) != "crash-boundary-payload" {
+					t.Fatalf("target after %s=%q err=%v", boundary.name, got, err)
+				}
+			} else if _, err := os.Stat(filepath.Join(root, "immutable.record")); !os.IsNotExist(err) {
+				t.Fatalf("target unexpectedly exists after %s: %v", boundary.name, err)
+			}
+			remaining, err := os.ReadDir(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantEntries := 0
+			if boundary.targetExpected {
+				wantEntries = 1
+			}
+			if len(remaining) != wantEntries {
+				t.Fatalf("entries after recovery cleanup=%v, want %d", remaining, wantEntries)
+			}
+		})
+	}
+}
+
+// Source: host_argument_transaction_store_directory_linux_test.go
+package govba
+
+func TestTransactionStoreDirectoryReadUsesPinnedDirectoryEntry(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "store")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	info, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "record"), []byte("original"), 0600); err != nil { t.Fatal(err) }
+
+	got, err := readHostArgumentTransactionStoreFile(root, info, "record")
+	if err != nil || string(got) != "original" { t.Fatalf("read pinned entry = %q, %v", got, err) }
+
+	if err := os.WriteFile(filepath.Join(parent, "outside"), []byte("outside"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(filepath.Join(parent, "outside"), filepath.Join(root, "link")); err != nil { t.Fatal(err) }
+	if _, err := readHostArgumentTransactionStoreFile(root, info, "link"); err == nil {
+		t.Fatal("directory-relative reader followed a symlink")
+	}
+
+	fifo := filepath.Join(root, "fifo")
+	if err := syscall.Mkfifo(fifo, 0600); err != nil { t.Fatal(err) }
+	if _, err := readHostArgumentTransactionStoreFile(root, info, "fifo"); err == nil {
+		t.Fatal("directory-relative reader accepted a FIFO")
+	}
+
+	replacement := filepath.Join(parent, "replacement")
+	if err := os.Mkdir(replacement, 0700); err != nil { t.Fatal(err) }
+	if err := os.Rename(root, filepath.Join(parent, "original")); err != nil { t.Fatal(err) }
+	if err := os.Rename(replacement, root); err != nil { t.Fatal(err) }
+	if _, err := readHostArgumentTransactionStoreFile(root, info, "record"); err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("reader accepted a replacement directory: %v", err)
+	}
+}
+
+func TestTransactionStoreDirectoryListingUsesOpenedDirectory(t *testing.T) {
+	root := t.TempDir()
+	info, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	for _, name := range []string{"one.receipt", "two.receipt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("x"), 0600); err != nil { t.Fatal(err) }
+	}
+	entries, err := listHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 2 { t.Fatalf("entries=%d, want 2", len(entries)) }
+	if _, err := listHostArgumentTransactionStoreDirectory(root, nil); err != nil { t.Fatalf("nil identity compatibility path: %v", err) }
+}
+
+func TestTransactionStorePublicationIsDirectoryRelativeAndNoReplace(t *testing.T) {
+	root := t.TempDir()
+	info, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	if err := publishHostArgumentTransactionStoreFile(root, info, "record", []byte("first")); err != nil { t.Fatal(err) }
+	got, err := readHostArgumentTransactionStoreFile(root, info, "record")
+	if err != nil || string(got) != "first" { t.Fatalf("published record=%q err=%v", got, err) }
+
+	if err := publishHostArgumentTransactionStoreFile(root, info, "record", []byte("second")); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("second publication error=%v, want os.ErrExist", err)
+	}
+	got, err = readHostArgumentTransactionStoreFile(root, info, "record")
+	if err != nil || string(got) != "first" { t.Fatalf("no-replace publication changed record=%q err=%v", got, err) }
+
+	entries, err := listHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Name() != "record" {
+		t.Fatalf("temporary entry leaked after publication: %#v", entries)
+	}
+	if err := syncHostArgumentTransactionStoreDirectory(root, info); err != nil { t.Fatalf("sync pinned directory: %v", err) }
+}
