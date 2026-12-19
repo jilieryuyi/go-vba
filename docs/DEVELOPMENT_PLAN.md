@@ -11423,3 +11423,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] CI run #25959 (ID `50520051375`) remains queued: Go 1.23 Test job `155883166691` and Windows native Automation job `155883166404` both have no steps/logs. Run #25957 is also still queued; no validation result is claimed.
 - Validation status: normative source/test cross-check only; no local execution. The file-number Integer coercion implementation and regression are committed, but their CI result remains pending.
 - Overall status unchanged: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% language protocol coverage remains unachieved.
+
+## 2026-12-20 — File-number coercion audit extended to statements
+
+- [x] Found a concrete protocol gap in the shared `evaluateFileNumber` path used by Open, Close, Seek, Lock/Unlock, Get/Put, Print/Write, Input, and related file statements: it used `runtime.CLng`, widening the MS-VBAL §5.4.5.1.1 Integer coercion boundary.
+- [x] Changed statement file-number conversion to `runtime.Convert(..., runtime.IntegerKind)`; failed coercions and values outside the supported 1..511 range now wrap `ErrBadFileNumber` and map to VBA error 52.
+- [x] Added `TestFileStatementNumberCoercionUsesIntegerAndMapsError52` to the existing consolidated `builtin_file_io_test.go`, covering Open, Close, Seek, Lock, and Unlock with 32768 (Long-valid but Integer-overflowing).
+- [ ] Expand this regression to remaining file statements only where grammar/semantics expose distinct paths; verify that Get/Put/Print/Write/Input/Line Input share the corrected helper and preserve their own argument evaluation order.
+- [ ] Run focused interpreter tests, full Go suite, race, vet, formatting, and Windows native Automation once runners execute. Push run #25962 (ID `50520361692`) for the regression commit is queued; no job steps/logs are available yet.
+- [ ] Re-audit Open/Close/Reset/Seek error precedence after the shared coercion fix, then proceed to Lock/Unlock and Get/Put protocol clauses.
+- Validation status: source-level patch and regression committed; CI pending, no test pass claimed.
+- Protocol mapping: MS-VBAL §5.4.5.1.1 now applies consistently to the shared statement file-number helper and the built-in query helper. This is a targeted correction, not a claim of complete file-I/O or language protocol coverage.
+- Overall status: LP-01, LP-02, LP-03, LP-05, LP-06, LP-08 in progress; LP-04 evidence-deferred; LP-07 CI-degraded/non-blocking. 100% language protocol coverage remains unachieved.
