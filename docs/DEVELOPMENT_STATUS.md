@@ -23541,3 +23541,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `fb0e547f9cad286f1418c03e9ac30883351b1835`; plan tracking commit: `01032095542581b43b5bfc2f66919c646f759b72`.
 - Validation: push workflow run #25539 is queued at the time of recording. No test pass is claimed until executable job steps and results are available.
 - Protocol status: LP-05/LP-06 remain **In progress**. See [language protocol coverage plan update](DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md).
+
+
+## 2026-12-19 — Lock/Unlock optional range conformance
+
+- Corrected omitted Lock/Unlock range bounds per MS-VBAL: omitted start defaults to 1; omitted end defaults to start; omitted range remains whole-file.
+- Added source-level Binary and Random coverage for both `To end` and single-position forms in the existing `builtin_file_io_test.go`.
+- Implementation commit: `5b10073d2c506778d686f0b865a77f4951b3df0a`; test commit: `722363a77743da25652acdde9aa19605e610a40f`; plan commit: `9f378e5a39355f91f295ce1cee832227126c18de`.
+- Validation remains pending; no Go test pass is claimed. CI remains non-blocking.
+- Normative source: [MS-VBAL Lock Statement §5.4.5.4](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ff8a0e5-4e44-45a3-92a6-3c77cea3e3c5).
