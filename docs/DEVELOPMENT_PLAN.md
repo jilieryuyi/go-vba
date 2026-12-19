@@ -11562,3 +11562,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.11 Put statement; recursive UDT member compatibility and failure side effects. Broader clause coverage remains in progress.
 - Test commit: `32612d21e4eeb190a23aae1d9718f9bdaaf49b4c`.
 
+## 2026-12-20 — Fixed nested UDT-array identity mismatch on Put
+
+- [x] Added `TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically` covering both Binary and Random modes.
+- [x] The outer UDT declaration identity is valid while an element of its fixed nested UDT array carries a foreign declaration identity.
+- [x] Verifies rejected Put preserves pre-existing file bytes, stream position, and open-file state.
+- [x] Reuses the consolidated Get/Put test file.
+- [ ] Test execution/CI result pending; no pass claimed.
+- Protocol mapping: MS-VBAL §5.4.5.11 Put; recursive validation of fixed UDT array members and failure side effects in Binary/Random modes.
+- Test commit: `de0deb8dcd90fcf61651da03afcfedae65efdabf`.
+
