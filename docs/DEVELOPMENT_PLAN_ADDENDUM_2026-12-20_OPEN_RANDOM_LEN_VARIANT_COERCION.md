@@ -93,3 +93,13 @@
 - Normative references: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/ (EOF function semantics, §6.1.2.5.1.3); https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/eof-function
 - Implementation commit: `257cd7f48e3dbe6cffa25853bc16087ceb9e0e69`.
 - Status: regression corrected and committed; runtime/CI execution remains unverified.
+
+
+## 2026-12-20 — Sequential Line Input EOF boundary coverage
+
+- [x] Audit sequential EOF calculation against the stream cursor and file length, including the Line Input CR lookahead path.
+- [x] Add table-driven regressions for empty files, unterminated final lines, LF and CR terminators, CR lookahead with a following line, and empty lines before remaining data.
+- [x] Assert EOF immediately after each consumed line so CR lookahead cannot silently consume the first byte of the next line or report EOF too early.
+- [ ] Run focused and full Go tests; Actions execution is still pending runner availability.
+- Implementation commits: `a074534caad47c2e98a11c9a62f4c543e4976edc` (test coverage), `1cca178baaae1c5e57850a15383105a80c8fdf8c` (fixture escape cleanup).
+- Status: boundary regressions committed. No production behavior change was made because the audited CR lookahead path restores a non-LF byte and EOF is derived from the resulting stream cursor.
