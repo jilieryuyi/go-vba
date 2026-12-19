@@ -1,10 +1,18 @@
 package runtime
 
-// ---- Consolidated from automation_value_clone_ownership_contract_test.go ----
 import (
 	"strings"
 	"testing"
+	"errors"
+	"os"
+	"os/exec"
+	"reflect"
+	"fmt"
+	"math/big"
+	"time"
 )
+
+// ---- Consolidated from automation_value_clone_ownership_contract_test.go ----
 
 type nilCloneAutomationReference struct{}
 
@@ -44,14 +52,6 @@ func TestCloneOwnedAutomationValueRejectsSourceWrapperAsClone(t *testing.T) {
 
 
 // ---- Consolidated from automation_value_clone_panic_rollback_test.go ----
-import (
-	"errors"
-	"os"
-	"os/exec"
-	"reflect"
-	"strings"
-	"testing"
-)
 
 type panicCloneAutomationReferenceState struct {
 	closeCalls int
@@ -416,10 +416,6 @@ func TestCloneOwnedAutomationValueConvertsPanicNilToTypedError(t *testing.T) {
 
 
 // ---- Consolidated from automation_value_conversion_panic_error_test.go ----
-import (
-	"strings"
-	"testing"
-)
 
 type automationConversionPanicStringer struct{}
 
@@ -441,10 +437,6 @@ func TestAutomationValueConversionPanicErrorSafelyFormatsPanicPayload(t *testing
 
 
 // ---- Consolidated from automation_value_partial_clone_contract_test.go ----
-import (
-	"errors"
-	"testing"
-)
 
 type partialAutomationCloseOnlyObject struct {
 	calls int
@@ -508,11 +500,6 @@ func TestCloneOwnedAutomationValueRetainsMalformedPartialCloneCleanup(t *testing
 
 
 // ---- Consolidated from automation_value_partial_clone_retry_test.go ----
-import (
-	"errors"
-	"reflect"
-	"testing"
-)
 
 type partialAutomationCloneRetryObject struct {
 	name string
@@ -604,10 +591,6 @@ func TestCloneOwnedAutomationValueRetainsPartialCloneReturnedWithError(t *testin
 
 
 // ---- Consolidated from automation_value_typed_nil_owned_reference_test.go ----
-import (
-	"strings"
-	"testing"
-)
 
 func TestCloneOwnedAutomationValueRejectsTypedNilOwnedReference(t *testing.T) {
 	var reference *partialAutomationCloneRetryObject
@@ -644,15 +627,6 @@ func TestCloneOwnedAutomationValueRejectsNestedTypedNilOwnedReference(t *testing
 
 
 // ---- Consolidated from automation_value_test.go ----
-import (
-	"errors"
-	"fmt"
-	"math/big"
-	"reflect"
-	"strings"
-	"testing"
-	"time"
-)
 
 func TestVariantAutomationValueScalarRoundTrips(t *testing.T) {
 	date := time.Date(2026, 12, 5, 10, 30, 0, 0, time.UTC)
