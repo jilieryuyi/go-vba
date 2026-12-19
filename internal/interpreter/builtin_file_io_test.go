@@ -3200,3 +3200,62 @@ func TestUnlockAllFailureAndRetryPreserveLastGetEOF(t *testing.T) {
 		t.Fatalf("EOF after successful UnlockAll retry = %v, %v; want last-Get state true", eof, err)
 	}
 }
+
+
+// TestSequentialFileLocksAlwaysUseWholeFileRange verifies that Input, Output,
+// and Append ignore record/byte range arguments and lock the entire file.
+// The provider contract represents the whole-file lock as the pair (0, 0).
+func TestSequentialFileLocksAlwaysUseWholeFileRange(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   VBAFileMode
+		access VBAFileAccess
+	}{
+		{name: "Input", mode: VBAFileInput, access: VBAFileRead},
+		{name: "Output", mode: VBAFileOutput, access: VBAFileWrite},
+		{name: "Append", mode: VBAFileAppend, access: VBAFileWrite},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "sequential-whole-file-lock-" + strings.ToLower(test.name) + ".dat"
+			if test.mode == VBAFileInput {
+				fs.files[path] = &memoryVBAStream{data: []byte("input")}
+			}
+			if err := ctx.OpenFileNumber(177, path, test.mode, test.access); err != nil {
+				t.Fatal(err)
+			}
+			stream := fs.files[path]
+			start, end := int64(2), int64(5)
+			if err := ctx.LockFileNumber(177, &start, &end); err != nil {
+				t.Fatalf("Lock with range arguments: %v", err)
+			}
+			wholeFile := vbaFileRange{}
+			if len(stream.locks) != 1 {
+				t.Fatalf("provider locks = %#v, want exactly one whole-file lock", stream.locks)
+			}
+			if _, exists := stream.locks[wholeFile]; !exists {
+				t.Fatalf("provider lock = %#v, want whole-file key (0, 0)", stream.locks)
+			}
+			if len(ctx.openFiles[177].locked) != 1 {
+				t.Fatalf("interpreter lock bookkeeping = %#v, want one whole-file lock", ctx.openFiles[177].locked)
+			}
+			if _, exists := ctx.openFiles[177].locked[wholeFile]; !exists {
+				t.Fatalf("interpreter bookkeeping = %#v, want whole-file key (0, 0)", ctx.openFiles[177].locked)
+			}
+
+			// Sequential modes still address the same whole-file lock even if
+			// Unlock is written with different valid range expressions.
+			unlockStart, unlockEnd := int64(9), int64(12)
+			if err := ctx.UnlockFileNumber(177, &unlockStart, &unlockEnd); err != nil {
+				t.Fatalf("Unlock whole-file lock: %v", err)
+			}
+			if len(stream.locks) != 0 || len(ctx.openFiles[177].locked) != 0 {
+				t.Fatalf("whole-file lock remains after Unlock: provider=%#v bookkeeping=%#v", stream.locks, ctx.openFiles[177].locked)
+			}
+			if err := ctx.CloseFileNumber(177); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
