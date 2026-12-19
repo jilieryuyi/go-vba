@@ -148,9 +148,13 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 			case *ast.BlockStatement:
 				visitStatements(node.Statements)
 			case *ast.LocalDeclarationStatement:
-				// Local declaration expressions are handled by the ordinary
-				// declaration resolver; qualified type references are not yet
-				// part of the supported VBA type-reference grammar.
+				if node != nil && node.Declaration != nil {
+					for _, binding := range resolveDeclarationExpressions(node.Declaration, scope) {
+						if expression, ok := binding.Node.(ast.Expression); ok {
+							addExpression(expression)
+						}
+					}
+				}
 			}
 		}
 	}
