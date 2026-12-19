@@ -2422,3 +2422,29 @@ func TestRandomOpenDefaultsRecordLengthTo128(t *testing.T) {
 		t.Fatalf("cursor at default-length record 2 = %d, %v; want byte offset 128", got, err)
 	}
 }
+
+
+func TestRandomPutShortPayloadExtendsFileToRecordBoundary(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "short-random-record.dat"
+	fs.files[path] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(170, path, VBAFileRandom, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(170, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.PutFileRecord(170, 1, []byte{0x11, 0x22}); err != nil {
+		t.Fatalf("PutFileRecord short payload: %v", err)
+	}
+	if got := len(fs.files[path].data); got != 4 {
+		t.Fatalf("file size after short Random Put = %d, want complete 4-byte record", got)
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 4 {
+		t.Fatalf("position after short Random Put = %d, %v; want next record boundary 4", position, err)
+	}
+	if got, err := ctx.Loc(170); err != nil || got != 1 {
+		t.Fatalf("Loc after short Random Put = %d, %v; want record 1", got, err)
+	}
+}
