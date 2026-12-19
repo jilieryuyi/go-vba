@@ -1,3 +1,10 @@
+## 2026-12-20 — Seek numeric-String coercion success path
+
+- Added `TestSeekPositionNumericStringCoercionMovesBinaryCursor` to the consolidated file-I/O test file.
+- Numeric String `"3"` is exercised through source-level `Seek #`; the test checks the resulting byte offset and unchanged LOF.
+- Validation pending; no local or CI pass is claimed. No test file was added.
+- Protocol scope: targeted numeric String-to-Long coercion success path, not full Seek or language-protocol coverage.
+
 ## 2026-12-20 — Seek Boolean-to-Long coercion regression
 
 - Added `TestSeekPositionBooleanLetCoercionPreservesFileState` to the consolidated `internal/interpreter/get_put_file_test.go`.

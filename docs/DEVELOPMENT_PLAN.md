@@ -1,3 +1,12 @@
+## 2026-12-20 — Seek numeric-String coercion success path
+
+- [x] Add source-level Binary Seek coverage for numeric String position `"3"`.
+- [x] Assert CLng-compatible coercion succeeds and moves the stream to zero-based byte offset 2.
+- [x] Assert Seek does not change the file length.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused/full/race/vet/formatting and Windows Native Automation; no validation pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; success-path coverage only.
+
 ## 2026-12-20 — Seek Boolean-to-Long coercion boundaries
 
 - [x] Add source-level Binary Seek coverage for both False and True position operands.

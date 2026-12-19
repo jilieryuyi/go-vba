@@ -10002,3 +10002,29 @@ func TestSeekPositionBooleanLetCoercionPreservesFileState(t *testing.T) {
 		})
 	}
 }
+
+
+// TestSeekPositionNumericStringCoercionMovesBinaryCursor verifies that a
+// numeric String position is coerced to Long before applying Binary Seek.
+func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "seek-numeric-string.dat"
+	stream := &memoryVBAStream{data: []byte("abcdefgh"), pos: 0}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(193, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := executeFileSourceResultForTest(ctx, "Seek #193, \"3\""); err != nil {
+		t.Fatalf("Seek with numeric String position failed: %v", err)
+	}
+	if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 2 {
+		t.Fatalf("cursor after numeric String Seek = %d, %v; want byte offset 2", cursor, err)
+	}
+	if size, err := ctx.LOF(193); err != nil || size != 8 {
+		t.Fatalf("LOF after numeric String Seek = %d, %v; want unchanged 8", size, err)
+	}
+	if err := ctx.CloseFileNumber(193); err != nil {
+		t.Fatal(err)
+	}
+}
