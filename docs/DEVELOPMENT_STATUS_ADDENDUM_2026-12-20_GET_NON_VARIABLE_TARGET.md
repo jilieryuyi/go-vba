@@ -36,3 +36,10 @@
 - [ ] Focused and full Go/Windows CI execution remain pending.
 - Test commit: `e17d73d6c6f21a11cf6a9fbe318377958dda7ef3`.
 
+## 2026-12-20 — Nested UDT identity preservation
+
+- [x] Extended the existing nested UDT Binary Get/Put source test to assert the decoded `Nested` member's `UserDefinedTypeIdentity` equals the registered child layout identity.
+- [x] Kept the assertion in the existing module test file.
+- [ ] Focused/full tests remain unverified because recent Actions runs #25982–#25988 are queued and their jobs have not started.
+- Test commit: `d4aeeaacbec6f0da420ad3a41e10927f24b848ea`.
+
