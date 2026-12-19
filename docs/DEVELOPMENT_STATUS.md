@@ -1,3 +1,11 @@
+## 2026-12-19 — Random Put commits data before failed implicit record advance
+
+- Added `TestRandomPutRecordAdvanceFailureKeepsCommittedRecordState` and its one-shot absolute-seek provider to the existing `internal/interpreter/binary_file_io_test.go`.
+- The test verifies a complete record write remains committed when the subsequent implicit next-record positioning fails: error propagation, EOF preservation, Loc publication, cursor restoration, and actual bytes.
+- No new test file was created.
+- Test commit: `3ed2fd758686a8e223f85b53edb5b212d354e199`.
+- Validation: source/test committed; focused and full Go test execution remain unverified. No passing result is claimed.
+
 ## 2026-12-19 — Random Seek extension failure preserves last-Get EOF
 
 - Added `TestFailedRandomSeekExtensionPreservesLastGetState` to the existing `internal/interpreter/binary_file_io_test.go`.
