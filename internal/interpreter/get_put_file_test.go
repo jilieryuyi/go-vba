@@ -4104,6 +4104,70 @@ func TestBinaryGetNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
 	}
 }
 
+
+// TestBinaryGetNestedUDTTruncatedPayloadPreservesDestinationAtNonzeroOffset
+// distinguishes EOF while decoding the nested member from a malformed value
+// already present in a complete payload.
+func TestBinaryGetNestedUDTTruncatedPayloadPreservesDestinationAtNonzeroOffset(t *testing.T) {
+	truncations := []struct {
+		name string
+		payload []byte
+	}{
+		{name: "inside nested child", payload: []byte{0x61, 0x62, 7}},
+		{name: "inside parent tail", payload: []byte{'o', 'k', 7, 0, 0x2a, 0}},
+	}
+	for _, tc := range truncations {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			childLayout, err := NewVBAUDTLayout("BinaryNestedText", []VBAUDTFieldLayout{
+				{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 2, Encoding: "ASCII"},
+				{Name: "Code", Kind: runtime.IntegerKind, Offset: 2},
+			})
+			if err != nil { t.Fatal(err) }
+			parentLayout, err := NewVBAUDTLayout("BinaryNestedRecord", []VBAUDTFieldLayout{
+				{Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &childLayout},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 4},
+			})
+			if err != nil { t.Fatal(err) }
+			if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil { t.Fatal(err) }
+			originalChild := runtime.UserDefinedValue("BinaryNestedText", map[string]runtime.Variant{
+				"Label": runtime.String("ok"), "Code": runtime.Integer(7),
+			})
+			original := runtime.UserDefinedValue("BinaryNestedRecord", map[string]runtime.Variant{
+				"Child": originalChild, "Tail": runtime.Long(99),
+			})
+			if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+			sourceData := append([]byte{0xaa, 0xbb}, tc.payload...)
+			sourceData = append(sourceData, 0xcc)
+			fs.files["binary-nested-udt-truncated.dat"] = &memoryVBAStream{data: append([]byte(nil), sourceData...)}
+			if err := ctx.OpenFileNumber(141, "binary-nested-udt-truncated.dat", VBAFileBinary, VBAFileRead); err != nil { t.Fatal(err) }
+			tokens, lexDiagnostics := lexer.New("Get #141, 3, record").Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil { t.Fatal("truncated nested UDT Get unexpectedly succeeded") }
+			got, err := ctx.Variables.Get("record")
+			if err != nil { t.Fatal(err) }
+			gotChild, err := got.Field("Child")
+			if err != nil { t.Fatal(err) }
+			label, err := gotChild.Field("Label")
+			if err != nil { t.Fatal(err) }
+			if value, _ := label.Text(); value != "ok" { t.Fatalf("nested Label changed to %q", value) }
+			code, err := gotChild.Field("Code")
+			if err != nil { t.Fatal(err) }
+			if value, _ := code.Int64(); value != 7 { t.Fatalf("nested Code changed to %d", value) }
+			tail, err := got.Field("Tail")
+			if err != nil { t.Fatal(err) }
+			if value, _ := tail.Int64(); value != 99 { t.Fatalf("parent Tail changed to %d", value) }
+			position, err := ctx.openFiles[141].stream.Seek(0, io.SeekCurrent)
+			wantPosition := int64(2 + len(tc.payload))
+			if err != nil || position != wantPosition { t.Fatalf("cursor after truncated Get = %d, %v; want %d", position, err, wantPosition) }
+			if !bytes.Equal(fs.files["binary-nested-udt-truncated.dat"].data, sourceData) { t.Fatal("truncated Get modified source bytes") }
+			if err := ctx.CloseAllFiles(); err != nil { t.Fatal(err) }
+		})
+	}
+}
+
 func TestRandomGetNestedUDTDecodeFailurePreservesDestinationAndAdvancesRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	childLayout, err := NewVBAUDTLayout("NestedText", []VBAUDTFieldLayout{
