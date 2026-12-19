@@ -1,3 +1,13 @@
+## 2026-12-20 — Sequential Open Len numeric coercion
+
+- [x] Extend midpoint-to-even Integer Let-coercion cases (1.5, 2.5, 3.5) to Input, Output, and Append.
+- [x] Cover numeric-string conversion to Integer in all three sequential modes.
+- [x] Cover nonnumeric-string Type mismatch (13) and midpoint-induced Integer overflow (6) in all three modes.
+- [x] Assert invalid Len conversion fails before provider stream creation and file-number registration.
+- [ ] Execute focused/full/race/vet and Windows Automation CI after runners leave queued state.
+- Test commit: `23bd2521a82ff2e071043ba7d212476e35a1d876`.
+- Coverage note: Random already has dedicated numeric coercion tests; this closes the corresponding sequential-mode matrix. Binary remains intentionally excluded because its Len clause is ignored.
+  
 ## 2026-12-20 — Open Len Error Variant and Empty coercion
 
 - [x] Add Error Variant source cases via `CVErr(13)` for Input, Output, Append, and Random.
