@@ -23686,3 +23686,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No test file added. Test commit: `2ceeba56`.
 - Validation pending; source committed does not imply test pass. Test commit `2ceeba56` triggered Actions run #25881 (ID `50516293621`); Go 1.23 and Windows native Automation are both queued with no steps/logs. No test pass is claimed.
 - Remaining: validate exact provider failure-to-VBA error mapping and continue LP-05 FileLen/LOF/EOF/Loc/FreeFile/Close boundaries. Overall protocol coverage remains unmeasured; 100% is not claimed.
+
+
+## 2026-12-20 — Sequential-mode Seek extension matrix
+
+- Added TestSeekSequentialModesMovesAndExtendsAccordingToAccess to the existing internal/interpreter/builtin_file_io_test.go.
+- Source-level Seek covers Input/Read, Output/Write, and Append/Write. All assert the requested 1-based position; Input preserves the existing length, while writable sequential modes extend to the requested byte extent.
+- No new test file was created. Test commit: 4af009c81665c7ce94f9887a607e42ad984f1361.
+- Validation remains pending; no local test execution or CI pass is claimed. Inspect the push run and its actual job steps/logs before reporting validation.
+- Protocol scope: targeted MS-VBAL §5.4.5.3 sequential Seek mode/access and file-extension behavior. LP-01 clause accounting and overall 100% language-protocol coverage remain open.
