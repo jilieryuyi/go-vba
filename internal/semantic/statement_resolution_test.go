@@ -135,11 +135,12 @@ func TestResolveStatementsCollectsOptionAndLocalDeclarationExpressions(t *testin
 		&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
 			Variables: []*ast.VariableDeclarator{{
 				Name: "matrix",
+				Type: &ast.TypeReference{FixedLength: id("variableStringLength")},
 				Dimensions: []*ast.ArrayBound{{Lower: id("lowerBound"), Upper: id("upperBound")}},
 			}},
 		}},
 		&ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{
-			Name: "limit", Value: id("constantValue"),
+			Name: "limit", Type: &ast.TypeReference{FixedLength: id("constantStringLength")}, Value: id("constantValue"),
 		}},
 	}
 	bindings := ResolveStatements(statements, NewScope("Run", ProcedureScope, nil))
@@ -147,12 +148,12 @@ func TestResolveStatementsCollectsOptionAndLocalDeclarationExpressions(t *testin
 	for _, binding := range bindings {
 		got[binding.Name]++
 	}
-	for _, name := range []string{"optionValue", "lowerBound", "upperBound", "constantValue"} {
+	for _, name := range []string{"optionValue", "variableStringLength", "lowerBound", "upperBound", "constantStringLength", "constantValue"} {
 		if got[name] != 1 {
 			t.Errorf("reference %q count = %d, bindings = %#v", name, got[name], bindings)
 		}
 	}
-	if len(bindings) != 4 {
-		t.Errorf("collected %d bindings, want 4", len(bindings))
+	if len(bindings) != 6 {
+		t.Errorf("collected %d bindings, want 6", len(bindings))
 	}
 }
