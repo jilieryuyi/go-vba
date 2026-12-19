@@ -23711,3 +23711,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The source-level Binary Get targets an out-of-range array element; the test checks that the stream cursor remains at byte zero, the existing array element remains unchanged, and the open file association remains available after the target-resolution error.
 - Test commit: `df20ec439dfca8aca120bb09b0b55f5ffe827c5b`; plan commit: `55708576ef548bd5ddaa0b46d75206236880f134`.
 - Validation remains pending. No local Go test or CI pass is claimed.
+
+
+## 2026-12-20 — Get nested UDT member target coverage
+
+- Added `TestBinaryGetIntoNestedUDTFieldVariableExpression` to the consolidated `internal/interpreter/get_put_file_test.go`.
+- Source-level Binary Get writes `record.Payload.Value`; the test checks the nested leaf value and confirms the sibling field remains unchanged.
+- Test commit: `8a5602e8daa7dbf29aa6708eaeb52ab3bcf3cb68`; plan commit: `27f5ee162ca9096ac4004defe8067b4dc3dec779`.
+- Validation remains pending. No local execution or CI pass is claimed.
