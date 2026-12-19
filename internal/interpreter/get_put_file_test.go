@@ -2617,6 +2617,64 @@ Close #27`)
 }
 
 
+// TestRandomGetPutMultidimensionalDynamicVariantArrayFromSource exercises Random-mode Put/Get of a heterogeneous Variant array
+// with multiple dimensions and non-zero/negative lower bounds.
+func TestRandomGetPutMultidimensionalDynamicVariantArrayFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["random-multidimensional-variant-array.dat"] = &memoryVBAStream{}
+	executeFileSource(t, ctx, `Dim values() As Variant
+ReDim values(-1 To 0, 2 To 3)
+values(-1, 2) = 123
+values(-1, 3) = True
+values(0, 2) = "xy"
+values(0, 3) = 456
+Open "random-multidimensional-variant-array.dat" For Random As #140 Len = 48
+Put #140, 1, values
+Close #140`)
+	data := fs.files["random-multidimensional-variant-array.dat"].data
+	if len(data) != 48 {
+		t.Fatalf("Random multidimensional Variant record length = %d, want 48", len(data))
+	}
+	wantPrefix := []byte{
+		2, 0, // rank 2
+		2, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, // dimension 1: count 2, lower -1
+		2, 0, 0, 0, 2, 0, 0, 0, // dimension 2: count 2, lower 2
+		3, 0, 123, 0, 0, 0, // Long(123)
+		0x11, 0, 0xff, 0xff, // Boolean(True)
+		8, 0, 2, 0, 'x', 'y', // String("xy")
+		3, 0, 0xc8, 0x01, 0, 0, // Long(456)
+	}
+	if !bytes.Equal(data[:len(wantPrefix)], wantPrefix) {
+		t.Fatalf("Random multidimensional Variant record prefix = %x, want %x", data[:len(wantPrefix)], wantPrefix)
+	}
+	executeFileSource(t, ctx, `Erase values
+Open "random-multidimensional-variant-array.dat" For Random As #140 Len = 48
+Get #140, 1, values
+Close #140`)
+	array, err := ctx.Variables.Get("values")
+	if err != nil { t.Fatal(err) }
+	bounds, err := array.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	if len(bounds) != len(wantBounds) { t.Fatalf("Random Variant array rank = %d, want %d", len(bounds), len(wantBounds)) }
+	for i := range bounds {
+		if bounds[i] != wantBounds[i] { t.Fatalf("Random Variant array bounds = %#v, want %#v", bounds, wantBounds) }
+	}
+	checks := []struct { indices []int64; want runtime.Variant }{
+		{[]int64{-1, 2}, runtime.Long(123)},
+		{[]int64{-1, 3}, runtime.Boolean(true)},
+		{[]int64{0, 2}, runtime.String("xy")},
+		{[]int64{0, 3}, runtime.Long(456)},
+	}
+	for _, check := range checks {
+		got, getErr := array.ArrayAt(check.indices)
+		if getErr != nil { t.Fatalf("read values%v: %v", check.indices, getErr) }
+		equal, equalErr := got.Equal(check.want)
+		if equalErr != nil || !equal { t.Errorf("values%v = %v (%s), want %v (%s), equal=%v err=%v", check.indices, got, got.Kind(), check.want, check.want.Kind(), equal, equalErr) }
+	}
+}
+
+
 func TestBinaryGetPutFixedVariantArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["binary-fixed-variant-array.dat"] = &memoryVBAStream{}
