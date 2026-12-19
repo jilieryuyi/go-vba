@@ -56,3 +56,11 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [x] Covers `Len = 1.5` → 2, `Len = 2.5` → 2, and `Len = 3.5` → 4, asserting VBA Integer midpoint-to-even Let-coercion before Random record-length configuration.
 - Protocol basis: MS-VBAL §5.4.5.1 requires the Len expression to be Let-coercible to Integer in the inclusive range 1..32767; Binary ignores the Len clause. Existing tests already cover boundaries 1 and 32767, invalid 0 and 32768, and Binary ignoring an unresolved expression.
 - [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
+
+## Open Len must Let-coerce to Integer (protocol fix)
+
+- [x] Corrected `executeOpenFile` in `internal/interpreter/context.go` to use `runtime.CInt`, not `runtime.CLng`, for the `Len` expression.
+- [x] Added `TestOpenRandomLenUsesIntegerOverflowSemantics`: `Len = 32767.5` rounds to 32768 under banker’s rounding, then overflows the VBA Integer range with error 6 before the provider is opened or a file number is registered.
+- [x] Existing midpoint cases (`1.5`, `2.5`, `3.5`) continue to assert ties-to-even; existing range tests cover 1..32767 and Binary ignoring Len.
+- Protocol basis: MS-VBAL §5.4.5.1 requires Len to be Let-coercible to declared type Integer, not Long, and then be in the inclusive range 1..32767. §5.5.1.2.1 defines numeric coercion and overflow behavior.
+- [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
