@@ -1,3 +1,14 @@
+## 2026-12-19 — Repair consolidated Go test source declarations
+
+- [x] Normalize duplicate/mid-file import declarations into one package-level import block across the affected interpreter, runtime, semantic, project, parser, typelib, and root host-argument test files.
+- [x] Remove stray bare `testing` import tokens introduced during earlier file merges.
+- [x] Remove duplicate package declarations from platform-specific test files while retaining each file's leading build constraint.
+- [x] Repair the unmatched closing brace in `internal/interpreter/vba_binary_codec_test.go` and the malformed import in `internal/runtime/array_test.go`.
+- [ ] Re-run CI and resolve any remaining parser, formatting, duplicate declaration, or behavioral failures.
+- CI evidence: run #25463 (before this repair batch) exposed widespread merge artifacts: imports after declarations, stray import tokens, duplicate package declarations, and an extra brace. The initial import repair commit fixed the first `array_test.go` parse blocker but surfaced the remaining set. These are test-source consolidation defects; they do not establish any language-protocol behavior failure.
+- Repair commits include `3b6b7a4`, `9454c31`, `3b87cd2`, `5077702`, `8ed8432`, `76ed3b7`, `44311f3`, `462c34b`, `ef4d7d1`, `29c19ab`, `71f30ac`, `14d11df`, `9c75f12`, `50d44a1`, `64764f3`, `07753fc`, `15bd1d2`, `5ce9f69`, `1a161e6`, `c80ac84`, `a97c6ec`, and `b3014d6`.
+- CI remains non-blocking for feature development, but actionable syntax defects are repaired before adding further coverage.
+
 ## 2026-12-19 — Repair malformed import in consolidated runtime array tests
 
 - [x] Trace the actionable CI compile failure to a stray bare `testing` token in the import block of the consolidated `internal/runtime/array_test.go`.
