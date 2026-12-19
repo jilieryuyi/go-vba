@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	testing
 )
 
 // Source: automation_owned_reference_active_owner_reentrant_close_test.go
