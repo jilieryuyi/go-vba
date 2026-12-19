@@ -5853,7 +5853,9 @@ func TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource(t *testing.T) {
 
 func TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	fs.files["stream-binary-nested.dat"] = &memoryVBAStream{}
+	initialData := make([]byte, 129)
+	initialData[0], initialData[1], initialData[128] = 0xAA, 0xBB, 0xCC
+	fs.files["stream-binary-nested.dat"] = &memoryVBAStream{data: initialData}
 	module := &ast.Module{Name: "BinaryNestedStream", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "Child", Fields: []*ast.VariableDeclarator{
 			{Name: "Code", Type: &ast.TypeReference{Name: "Long"}},
@@ -5883,7 +5885,7 @@ func TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource(t *testing.T) {
 		"Samples": samples, "Nested": nested, "Tail": runtime.Long(0x55667788),
 	})
 	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
-	executeFileSource(t, ctx, "Open \"stream-binary-nested.dat\" For Binary Access Read Write As #207\nPut #207, 1, record\nrecord.Tail = 0\nGet #207, 1, record")
+	executeFileSource(t, ctx, "Open \"stream-binary-nested.dat\" For Binary Access Read Write As #207\nPut #207, 3, record\nrecord.Tail = 0\nGet #207, 3, record")
 	got, err := ctx.Variables.Get("record")
 	if err != nil { t.Fatal(err) }
 	gotSamples, err := got.Field("Samples")
@@ -5907,7 +5909,10 @@ func TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource(t *testing.T) {
 	tail, err := got.Field("Tail")
 	if err != nil { t.Fatal(err) }
 	if equal, err := tail.Equal(runtime.Long(0x55667788)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", tail, equal, err) }
-	if len(fs.files["stream-binary-nested.dat"].data) == 0 { t.Fatal("Binary Put wrote no data") }
+	data := fs.files["stream-binary-nested.dat"].data
+	if data[0] != 0xAA || data[1] != 0xBB { t.Fatalf("Binary Put changed prefix bytes: %x", data[:2]) }
+	if data[128] != 0xCC { t.Fatalf("Binary Put changed trailing sentinel at byte 129: %x", data[128]) }
+	if len(data) < 18 { t.Fatalf("Binary Put wrote too few bytes: %d", len(data)) }
 }
 
 
