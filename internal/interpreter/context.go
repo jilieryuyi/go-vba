@@ -6123,6 +6123,11 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 	if err != nil {
 		return err
 	}
+	// MS-VBAL §5.4.5.1 raises Error 55 for an already-associated file
+	// number before processing the optional Len clause.
+	if c.openFile(number, "Open") != nil {
+		return fmt.Errorf("%w: %d", ErrFileAlreadyOpen, number)
+	}
 	var recordLength int64
 	// MS-VBAL explicitly ignores Len in Binary mode. Do not even evaluate
 	// the expression: it has no effect on the operation. Random mode uses
