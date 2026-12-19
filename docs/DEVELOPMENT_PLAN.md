@@ -10307,3 +10307,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Close/Lock/Unlock tests and `go test ./...` with actionable runner output.
 - [ ] Audit concrete providers for the failure-atomic Close guarantee.
 - Status: **In progress**; interface contract committed in `d96000d5006f6c95ea48941ebb1e4f8a2be8d910`, source-level retry regression in `109ee39a8b4c5b07532618de9d8376c553aef511`; detailed progress: [Close failure-atomicity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_CLOSE_FAILURE_ATOMICITY.md). No test pass is claimed.
+
+
+## 2026-12-19 — Random Seek provider resize failure atomicity
+
+- [x] Add a Random-mode regression using a 4-byte record length and a provider that rejects extension when seeking to record 3.
+- [x] Assert the provider error is preserved with `errors.Is`.
+- [x] Assert the underlying cursor remains at its original byte offset and `LOF` remains unchanged.
+- [x] Assert `EOF` retains its pre-failure state; seeking to a record beyond the current end must not itself mark an incomplete Get.
+- [x] Keep the case in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Run focused Random Seek and full Go tests with actionable runner output.
+- Status: regression committed; runtime execution remains pending.
+- Test commits: `ec2c6418c0bbacef7a8992e4dbd8bc9abed62e6a`, `01012768f8288f7ed4bcb902a18a76d23ec11e4a`.
