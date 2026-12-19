@@ -1,3 +1,12 @@
+## 2026-12-20 — Seek Variant-to-Long coercion failure boundaries
+
+- Added `TestSeekPositionVariantLetCoercionErrorsPreserveFileState` to the consolidated `internal/interpreter/get_put_file_test.go`.
+- Source-level Binary and Random Seek now have regression cases for Null (VBA error 94), Error Variant via `CVErr(13)` (error 13), and Empty (coerces to zero, then error 5).
+- Every rejected case asserts that the stream cursor, LOF, Loc, and pre-existing incomplete-Get EOF state remain unchanged.
+- Test commit: `648af1ebd02e6bcb1cfab160e093e09a145400ea`; plan commit: `4a5f0e72f727d56fca8aad113d6649cb5dd0b1eb`.
+- Validation: pending. CI has historically remained queued; inspect the new test commit's Actions run and do not infer a pass from a queued job. No local execution is claimed.
+- Protocol scope: targeted §5.5.1.2 coercion and §5.4.5.3 Seek operand failure behavior. Overall protocol coverage remains unmeasured pending clause-by-clause evidence.
+
 ## 2026-12-20 — Seek logical-position overflow boundary
 
 - Added `TestSeekCurrentPositionRejectsUnrepresentableLogicalPosition` to `internal/interpreter/get_put_file_test.go`. It covers Binary byte offsets and Random record offsets at the maximum signed stream position and checks that the 1-based logical position conversion returns `runtime.ErrOverflow`.
