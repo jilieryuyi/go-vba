@@ -5,7 +5,7 @@
 - [x] Reuse `internal/interpreter/vba_variant_file_codec_test.go`; no new test file.
 - [ ] Execute focused codec tests, UDT stream tests, full Go suite, race, vet, and Windows Automation on runners with actionable logs.
 - [ ] Re-audit the supported descriptor set against the normative MS-VBAL table; tests characterize implementation support and do not alone establish complete protocol coverage.
-- Implementation/test commit: pending.
+- Implementation/test commit: `e8d06775c0406cca9b8c1908ebcb6b8e3e06f2ce`. Focused tests have not been executed in this environment.
 - Next: validate Random/Binary Get behavior for String destination width, Variant descriptors, and adjacent file records; then continue Get/Put file-pointer and record-length audit.
 
 ## 2026-12-19 — Dynamic nested UDT descriptor fixture correction and CI recheck
