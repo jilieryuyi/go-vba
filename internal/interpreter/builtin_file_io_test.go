@@ -7817,3 +7817,36 @@ func TestOpenSequentialLenRejectsInvalidIntegerCoercionsAcrossModes(t *testing.T
 		}
 	}
 }
+
+
+// TestOpenDuplicateFileNumberFailsBeforeProviderSideEffects verifies that an
+// occupied VBA file number is rejected before the provider is consulted for
+// the second path. The first handle must remain usable and unchanged.
+func TestOpenDuplicateFileNumberFailsBeforeProviderSideEffects(t *testing.T) {
+	ctx, provider := newFileIOContext()
+	if err := ctx.OpenFileNumber(130, "first-open.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatalf("open initial file: %v", err)
+	}
+	first := ctx.openFiles[130]
+	firstStream := provider.files["first-open.txt"]
+	if first == nil || firstStream == nil {
+		t.Fatal("initial Open did not register its handle and provider stream")
+	}
+
+	err := ctx.OpenFileNumber(130, "duplicate-open.txt", VBAFileOutput, VBAFileWrite)
+	if !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("duplicate file number error = %v; want ErrFileAlreadyOpen", err)
+	}
+	if ctx.openFiles[130] != first {
+		t.Fatal("duplicate Open replaced the existing file handle")
+	}
+	if provider.files["duplicate-open.txt"] != nil {
+		t.Fatal("duplicate file number reached the provider and created a second stream")
+	}
+	if firstStream.closed {
+		t.Fatal("duplicate Open closed the original stream")
+	}
+	if err := ctx.CloseFileNumber(130); err != nil {
+		t.Fatalf("close original handle after duplicate rejection: %v", err)
+	}
+}
