@@ -55,7 +55,7 @@ func seekVBAStreamStart(stream VBAFileStream, offset int64) error {
 		}
 	}
 	if restoreErr != nil {
-		return fmt.Errorf("%w (also failed to restore stream position %d: %v)", seekErr, original, restoreErr)
+		return fmt.Errorf("%w (also failed to restore stream position %d: %w)", seekErr, original, restoreErr)
 	}
 	return seekErr
 }
