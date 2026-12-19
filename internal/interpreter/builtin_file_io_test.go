@@ -3403,3 +3403,52 @@ Lock #179
 		})
 	}
 }
+
+
+// TestLockRangeArgumentsPreserveVBARecordAndByteUnits verifies that a single
+// range expression means one record/byte and that an inclusive range is passed
+// through without an off-by-one conversion. Random uses record numbers;
+// Binary uses byte positions.
+func TestLockRangeArgumentsPreserveVBARecordAndByteUnits(t *testing.T) {
+	tests := []struct {
+		name string
+		open string
+		path string
+	}{
+		{name: "Random records", open: `Open "lock-random-units.dat" For Random As #180 Len = 16`, path: "lock-random-units.dat"},
+		{name: "Binary bytes", open: `Open "lock-binary-units.dat" For Binary As #180`, path: "lock-binary-units.dat"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			executeFileSource(t, ctx, test.open+`
+Lock #180, 3
+Lock #180, 5 To 9
+`)
+			want := []vbaFileRange{{start: 3, end: 3}, {start: 5, end: 9}}
+			provider := fs.files[test.path].locks
+			bookkeeping := ctx.openFiles[180].locked
+			if len(provider) != len(want) || len(bookkeeping) != len(want) {
+				t.Fatalf("lock counts: provider=%#v interpreter=%#v, want %d each", provider, bookkeeping, len(want))
+			}
+			for _, key := range want {
+				if _, ok := provider[key]; !ok {
+					t.Errorf("provider lock set %#v missing %#v", provider, key)
+				}
+				if _, ok := bookkeeping[key]; !ok {
+					t.Errorf("interpreter lock set %#v missing %#v", bookkeeping, key)
+				}
+			}
+
+			executeFileSource(t, ctx, `Unlock #180, 3
+Unlock #180, 5 To 9
+`)
+			if len(provider) != 0 || len(bookkeeping) != 0 {
+				t.Fatalf("Unlock left locks: provider=%#v interpreter=%#v", provider, bookkeeping)
+			}
+			if err := ctx.CloseFileNumber(180); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
