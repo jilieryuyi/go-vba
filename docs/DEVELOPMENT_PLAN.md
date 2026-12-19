@@ -10080,3 +10080,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue comparing provider-failure side effects with MS-VBAL §5.4.5.3 and reference VBA behavior; do not infer rollback requirements from successful-operation semantics.
 - Normative cross-reference: MS-VBAL §5.4.5.3 defines Seek behavior; §5.4.5.11–§5.4.5.12 define Random record data operations. This regression covers provider failure handling, not a new claim of full clause coverage.
 - Test commit: `300b4a50e0fd9be4d681dec08ffdd146389d6895`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Binary read-only Seek beyond EOF
+
+- [x] Add `TestBinarySeekBeyondEOFReadOnlyDoesNotExtend` to `internal/interpreter/binary_file_io_test.go`.
+- [x] Verify Binary Seek on a Read-access file can move the file pointer beyond EOF while preserving the original file bytes and size.
+- [x] Verify a subsequent Get reports EOF and does not extend or mutate the read-only file.
+- [x] Keep this test adjacent in concept to the existing `TestRandomSeekBeyondEOFRespectsFileAccess`; both modes now have explicit Read-access Seek coverage.
+- [x] Reconfirm normative wording against the published MS-VBAL §5.4.5.3: the extension rule is conditional on access not being Read, while the file-pointer-position is still set to the requested valid position.
+- [ ] Run focused Binary/Random Seek tests and `go test ./...` with actionable runner logs.
+- [ ] Audit project clause mapping against the currently published MS-VBAL revision 3.0 (published 2026-08-18); existing older revision references must not be treated as proof of current-revision coverage.
+- Test commit: `6423bdaca0096cb54dca510bae6b43b838afe1d3`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
