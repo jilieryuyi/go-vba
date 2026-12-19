@@ -1,3 +1,11 @@
+## 2026-12-20 — Random implicit Put after partial provider failure
+
+- [x] Cover a partial explicit Random Put followed by source-level omitted-record Put.
+- [x] Verify the incomplete record is retried rather than skipped, then the next implicit Put advances to the following record.
+- [x] Assert serialized bytes, Loc, and underlying stream cursor.
+- [ ] Focused/full/race/vet and Windows Automation execution remain pending queued Actions runners.
+- Status: regression test committed; runtime verification pending.
+
 ## 2026-12-20 — Seek supersedes Random Get retry position
 
 - [x] Extend the partial non-EOF provider-error recovery scenario through a subsequent source-level `Seek`.

@@ -7280,6 +7280,46 @@ func TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonze
 // provider short write with a nil error is normalized to io.ErrShortWrite.
 // The accepted prefix remains visible, Loc is not advanced for an incomplete
 // record, and retrying the same record replaces that prefix and completes it.
+// TestRandomPutImplicitRetryAfterPartialProviderErrorRetriesSameRecord verifies
+// an incomplete explicit Random Put does not advance the implicit record number.
+func TestRandomPutImplicitRetryAfterPartialProviderErrorRetriesSameRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-provider-error-implicit-retry.dat"
+	base := &memoryVBAStream{data: make([]byte, 12)}
+	fs.files[path] = base
+	if err := ctx.Variables.Declare("value", runtime.Long(101), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read Write As #146 Len = 4\nPut #146, 1, value")
+	file := ctx.openFiles[146]
+	providerErr := errors.New("temporary provider write failure")
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: base, limit: 2, err: providerErr}
+	if err := ctx.PutFileRecord(146, 2, []byte{202, 0, 0, 0}); !errors.Is(err, providerErr) {
+		t.Fatalf("explicit record 2 partial Put = %v; want provider error", err)
+	}
+	if loc, err := ctx.Loc(146); err != nil || loc != 1 {
+		t.Fatalf("Loc after incomplete record 2 Put = %d, %v; want 1", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after incomplete record 2 Put = %d, %v; want 6", cursor, err)
+	}
+	file.stream = base
+	executeFileSource(t, ctx, "value = 303\nPut #146,, value\nvalue = 404\nPut #146,, value")
+	want := []byte{101, 0, 0, 0, 47, 1, 0, 0, 148, 1, 0, 0}
+	if got := fs.files[path].data; !bytes.Equal(got, want) {
+		t.Fatalf("Random records after implicit Put retry = %v; want %v", got, want)
+	}
+	if loc, err := ctx.Loc(146); err != nil || loc != 3 {
+		t.Fatalf("Loc after implicit Put retry and advance = %d, %v; want 3", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 12 {
+		t.Fatalf("cursor after implicit Put retry and advance = %d, %v; want 12", cursor, err)
+	}
+	if err := ctx.CloseFileNumber(146); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRandomPutShortWriteWithoutProviderErrorCanBeRetried(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "random-short-put-retry.dat"
