@@ -11593,3 +11593,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.10 Get and §5.4.5.11 Put; recursive UDT decode error handling and destination atomicity.
 - Test commit: `1ad8dbbdef6c85d80091acf679845f3a67c130b7`.
 
+## 2026-12-20 — Mixed nested UDT and fixed-array identity validation
+
+- [x] Added `TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically` for Binary and Random modes.
+- [x] Exercises root UDT -> ordinary nested UDT -> fixed array of nested UDT elements, with a mismatched identity in a later array element.
+- [x] Verifies rejection preserves original bytes, initial stream position, and open-file association.
+- [x] Reuses the consolidated Get/Put test file.
+- [ ] CI/test execution pending; no pass claimed.
+- Protocol mapping: MS-VBAL §5.4.5.11 Put; recursive UDT identity validation across mixed nested-member and fixed-array paths.
+- Test commit: `3a50ea0c62779f1f298c9055f0e516b810190641`.
+
