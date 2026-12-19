@@ -6544,7 +6544,7 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	if err := ctx.DeclareVariable("item", instance); err != nil {
 		t.Fatal(err)
 	}
-	object, err := instance.Object()
+	if err := ctx.DeclareVariable("item", instance); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tobject, err := instance.Object()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -6661,6 +6661,103 @@ func TestHostNamedPropertySetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	}
 	if storedValue.Kind() != runtime.NothingKind {
 		t.Errorf("stored Property Set value kind = %s; want Nothing from the local ByVal value", storedValue.Kind())
+	}
+}
+
+func TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostNamedOptionalSetterIndex",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedIndex", Type: longType},
+				{Name: "storedValue", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
+				Body: parseStatementsForContext("Value = storedValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Index", ReturnType: longType,
+				Body: parseStatementsForContext("Index = storedIndex"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("5"), Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("index = index + 1\nstoredIndex = index\nnewValue = newValue + 1\nstoredValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New HostNamedOptionalSetterIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := instance.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	class, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("instance object type = %T, want *classInstance", object)
+	}
+
+	readLong := func(expression string) int64 {
+		t.Helper()
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+		if evalErr != nil {
+			t.Fatalf("evaluate %s: %v", expression, evalErr)
+		}
+		got, intErr := value.Int64()
+		if intErr != nil {
+			t.Fatalf("convert %s value %v: %v", expression, value, intErr)
+		}
+		return got
+	}
+	for _, tc := range []struct {
+		name string
+		args []HostCallArgument
+		wantIndex int64
+		wantValue int64
+	}{
+		{
+			name: "optional index omitted by name",
+			args: []HostCallArgument{{Name: "newValue", Value: runtime.Long(10)}},
+			wantIndex: 6,
+			wantValue: 11,
+		},
+		{
+			name: "optional index explicitly Missing",
+			args: []HostCallArgument{
+				{Name: "index", Value: runtime.Missing()},
+				{Name: "newValue", Value: runtime.Long(20)},
+			},
+			wantIndex: 6,
+			wantValue: 21,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, callErr := class.AssignPropertyWithNamedArguments("Value", tc.args, ast.LetAssignment)
+			if callErr != nil {
+				t.Fatalf("assign named Property Let: %v", callErr)
+			}
+			if got := readLong("New HostNamedOptionalSetterIndex"); got == -1 {
+				t.Fatal("unreachable")
+			}
+			if got := readLong("item.Index"); got != tc.wantIndex {
+				t.Errorf("stored index = %d, want %d", got, tc.wantIndex)
+			}
+			if got := readLong("item.Value"); got != tc.wantValue {
+				t.Errorf("stored value = %d, want %d", got, tc.wantValue)
+			}
+		})
 	}
 }
 
