@@ -3394,8 +3394,8 @@ func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T)
 	for _, diagnostic := range analysis.Diagnostics {
 		if diagnostic.Code == diagnosticGetTargetForbiddenType { count++ }
 	}
-	if count != 6 {
-		t.Fatalf("forbidden Get target diagnostics = %d, want 6; diagnostics=%+v", count, analysis.Diagnostics)
+	if count != 7 {
+		t.Fatalf("forbidden Get target diagnostics = %d, want 7; diagnostics=%+v", count, analysis.Diagnostics)
 	}
 }
 
