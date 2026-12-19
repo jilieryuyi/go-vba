@@ -6492,3 +6492,88 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 	}
 }
 
+type propertySetterHostArgumentReference struct {
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+func (r *propertySetterHostArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *propertySetterHostArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostNamedPropertyLetByValValue",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("index = index + 1\nnewValue = newValue + 1\nstored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New HostNamedPropertyLetByValValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := instance.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	class, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("instance object type = %T, want *classInstance", object)
+	}
+
+	indexReference := &propertySetterHostArgumentReference{value: runtime.Long(3)}
+	valueReference := &propertySetterHostArgumentReference{value: runtime.Long(10)}
+	_, err = class.AssignPropertyWithNamedArguments("Value", []HostCallArgument{
+		{Name: "index", Value: runtime.Long(3), Reference: indexReference},
+		{Name: "newValue", Value: runtime.Long(10), Reference: valueReference},
+	}, ast.LetAssignment)
+	if err != nil {
+		t.Fatalf("assign named Property Let: %v", err)
+	}
+	if got, valueErr := indexReference.value.Int64(); valueErr != nil || got != 4 {
+		t.Errorf("ByRef index = %v, %v; want 4", indexReference.value, valueErr)
+	}
+	if indexReference.reads != 1 || indexReference.writes != 1 {
+		t.Errorf("ByRef index callbacks = reads %d, writes %d; want one read and one write", indexReference.reads, indexReference.writes)
+	}
+	if got, valueErr := valueReference.value.Int64(); valueErr != nil || got != 10 {
+		t.Errorf("final Property Let value reference = %v, %v; want unchanged 10", valueReference.value, valueErr)
+	}
+	if valueReference.reads != 0 || valueReference.writes != 0 {
+		t.Errorf("final Property Let value callbacks = reads %d, writes %d; want no access to caller storage", valueReference.reads, valueReference.writes)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("item.stored"))
+	_ = stored
+	_ = err
+	storedValue, evalErr := class.getProperty("stored", nil, ctx)
+	if evalErr != nil {
+		t.Fatal(evalErr)
+	}
+	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 11 {
+		t.Errorf("stored value = %v, %v; want 11 from the local ByVal value", storedValue, valueErr)
+	}
+}
+
