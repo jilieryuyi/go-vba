@@ -1,3 +1,15 @@
+## 2026-12-19 — Fixed String sequential DBCS decoding contract
+
+- [x] Audited the current codec boundary: `VBAFileTextCodec.Decode([]byte) (string, error)` decodes a complete byte slice but cannot report how many encoded bytes represent a requested number of VBA characters.
+- [x] Confirmed that a Random String descriptor supplies a byte-bounded slice in the current implementation, while a fixed-length UDT String has no per-field length prefix. These are different framing problems and must not share an assumed byte-count rule.
+- [x] Confirmed MS-VBAL §3.1 leaves external character-set mapping implementation-defined; the file-statement rules specify ANSI storage but do not establish a universal DBCS byte framing rule for adjacent fixed-length fields.
+- [ ] Specify an optional character-counted prefix-decoding contract (decode N VBA UTF-16 code units and report bytes consumed), including malformed lead/trail byte behavior and supplementary Unicode handling.
+- [ ] Define how variable encoded byte widths propagate through UDT field offsets, nested UDTs, fixed arrays, and Random record length without confusing serialized `Len` with in-memory `LenB`.
+- [ ] Validate the contract with real VBA-compatible runtime byte captures for SBCS and DBCS code pages before enabling multibyte fixed String serialization.
+- [ ] Add focused tests to existing `vba_udt_layout_test.go` and `vba_binary_codec_test.go`; do not create per-case test files.
+- No production behavior changed in this audit: the existing SBCS fixed-width guard remains until framing semantics are evidenced.
+- Normative references: [MS-VBAL Character Encodings](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6fb0e924-7189-4ce6-a0ea-49bac1c25832), [Len / LenB](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/a4d9985a-e2cb-489c-a20a-5da09d77a59e), [File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf), [Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
+
 ## 2026-12-19 — UDT fixed String character-width versus wire-byte-width
 
 - [x] Cross-checked the fixed-length String declaration limit (1..65,526 characters) against MS-VBAL §5.2.3.1.4 and §2.1 Data Values and Value Types.
