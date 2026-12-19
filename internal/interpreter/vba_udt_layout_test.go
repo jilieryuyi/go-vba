@@ -5481,3 +5481,43 @@ func TestVBAUDTStreamDynamicStringArrayTruncationDoesNotPublishFields(t *testing
 		})
 	}
 }
+
+
+// TestVBAUDTStreamLayoutVariantAndDynamicVariantArrayRoundTrip covers the sequential UDT stream form, where Variant fields and
+// dynamic Variant-array fields carry self-describing values in declaration order.
+func TestVBAUDTStreamLayoutVariantAndDynamicVariantArrayRoundTrip(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("Envelope", []VBAUDTStreamField{
+		{Name: "Tag", Kind: runtime.LongKind},
+		{Name: "Payload", Variant: true, Kind: runtime.EmptyKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	if err != nil { t.Fatal(err) }
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 0}}, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	for index, value := range []runtime.Variant{runtime.Long(17), runtime.String("vba"), runtime.Boolean(true)} {
+		if err := items.SetArrayAt([]int64{int64(index-2)}, value); err != nil { t.Fatal(err) }
+	}
+	values := map[string]runtime.Variant{
+		"Tag": runtime.Long(99),
+		"Payload": runtime.String("body"),
+		"Items": items,
+	}
+	encoded, err := layout.EncodeRandom(values)
+	if err != nil { t.Fatalf("EncodeRandom: %v", err) }
+	decoded, consumed, err := layout.DecodeRandom(append(append([]byte(nil), encoded...), 0xaa, 0xbb))
+	if err != nil { t.Fatalf("DecodeRandom: %v", err) }
+	if consumed != len(encoded) { t.Fatalf("DecodeRandom consumed %d bytes, want %d", consumed, len(encoded)) }
+	if got, err := decoded["Tag"].Int64(); err != nil || got != 99 { t.Fatalf("Tag = %d, %v; want 99", got, err) }
+	if equal, err := decoded["Payload"].Equal(runtime.String("body")); err != nil || !equal { t.Fatalf("Payload = %v, equal=%v, err=%v", decoded["Payload"], equal, err) }
+	gotItems := decoded["Items"]
+	bounds, err := gotItems.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	wantBounds := []runtime.ArrayBound{{Lower: -2, Upper: 0}}
+	if len(bounds) != len(wantBounds) || bounds[0] != wantBounds[0] { t.Fatalf("Items bounds = %#v, want %#v", bounds, wantBounds) }
+	wants := []runtime.Variant{runtime.Long(17), runtime.String("vba"), runtime.Boolean(true)}
+	for index, want := range wants {
+		got, err := gotItems.ArrayAt([]int64{int64(index-2)})
+		if err != nil { t.Fatal(err) }
+		if equal, err := got.Equal(want); err != nil || !equal { t.Errorf("Items(%d) = %v (%s), want %v (%s), equal=%v err=%v", index-2, got, got.Kind(), want, want.Kind(), equal, err) }
+	}
+}
