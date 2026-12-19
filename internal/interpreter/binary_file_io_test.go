@@ -1753,3 +1753,61 @@ func TestRejectedRandomPutPreservesLastGetStateAndStreamPosition(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomGetValidationPreservesPriorEOFStateAndSuccessfulGetClearsIt(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-validation-preserves-eof.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6}}
+	if err := ctx.OpenFileNumber(156, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(156, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ctx.GetFileRecord(156, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Get record 2 = %v, want io.ErrUnexpectedEOF", err)
+	}
+	file := ctx.openFiles[156]
+	if !file.lastGetIncomplete {
+		t.Fatal("incomplete Get must establish EOF state")
+	}
+	if got, err := ctx.EOF(156); err != nil || !got {
+		t.Fatalf("EOF after incomplete Get = %v, %v; want true", got, err)
+	}
+	if got, err := ctx.Loc(156); err != nil || got != 0 {
+		t.Fatalf("Loc after incomplete first completed-record read = %d, %v; want 0", got, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after incomplete Get = %d, %v; want EOF position 6", cursor, err)
+	}
+
+	for _, record := range []int64{0, -1, int64(math.MaxInt32) + 1} {
+		if _, err := ctx.GetFileRecord(156, record); err == nil {
+			t.Errorf("GetFileRecord(%d) unexpectedly succeeded", record)
+		}
+		if !file.lastGetIncomplete {
+			t.Errorf("rejected GetFileRecord(%d) cleared prior incomplete-Get state", record)
+		}
+		if got, err := ctx.EOF(156); err != nil || !got {
+			t.Errorf("EOF after rejected GetFileRecord(%d) = %v, %v; want true", record, got, err)
+		}
+		if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+			t.Errorf("rejected GetFileRecord(%d) changed cursor to %d, %v; want 6", record, cursor, err)
+		}
+	}
+
+	if got, err := ctx.GetFileRecord(156, 1); err != nil || !bytes.Equal(got, []byte{1, 2, 3, 4}) {
+		t.Fatalf("subsequent complete Get = %v, %v; want first complete record", got, err)
+	}
+	if file.lastGetIncomplete {
+		t.Fatal("successful complete Get did not clear prior incomplete-Get state")
+	}
+	if got, err := ctx.EOF(156); err != nil || got {
+		t.Fatalf("EOF after successful Get = %v, %v; want false", got, err)
+	}
+	if got, err := ctx.Loc(156); err != nil || got != 1 {
+		t.Fatalf("Loc after successful Get = %d, %v; want record 1", got, err)
+	}
+}
