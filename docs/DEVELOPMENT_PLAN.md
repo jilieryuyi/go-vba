@@ -11361,3 +11361,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused file-I/O tests, full go test ./..., race, vet, gofmt, and Windows native Automation; no pass is claimed before runner execution.
 - Protocol mapping: MS-VBAL §5.4.5.3 Seek statement; sequential mode/access behavior only. This does not close all Seek clauses or establish 100% language-protocol coverage.
 - Test commit: 4af009c81665c7ce94f9887a607e42ad984f1361.
+
+## 2026-12-20 — Open conflict matrix CI observation and next protocol work
+
+- [x] Reconcile the latest `main` history: HEAD is `270c82543b9a2b49147cc09106f0609d30bc37a8`; the newest implementation test commit is `79d40cf449439ad86bfbb99501dc8f04d9dec225`.
+- [x] Confirm the Open duplicate-file-number/path collision regression is present in the existing `internal/interpreter/builtin_file_io_test.go`; no additional test file was created.
+- [x] Inspect GitHub Actions push run #25952 (run ID `50519524126`): Go 1.23 job `155881522320` and Windows native Automation job `155881522630` are both queued, with no steps/logs. This is infrastructure queueing, not a test pass or test failure.
+- [ ] Once runners start, inspect both jobs' steps and logs; fix actionable compile, test, vet, formatting, and Windows Automation failures, then rerun.
+- [ ] Continue LP-05 with clause-level FileLen/LOF/EOF/Loc state and error-precedence matrices, then Close/CloseAllFiles retry and lock-release statement integration.
+- [ ] Continue LP-03/LP-06 with dynamic and multidimensional UDT array Binary/Random layouts, exact byte-consumption, record-boundary, and destination-atomicity checks.
+- [ ] Continue LP-01 with a normative MS-VBAL clause-to-implementation-to-test matrix; report measured coverage only after every applicable clause is accounted for.
+- Protocol status: Open coverage has expanded, but this is not complete §5.4.5.1 coverage and does not establish 100% language-protocol conformance. Existing consolidated test files remain the required home for same-module cases.
+- Validation status: no new test execution is claimed; run #25952 is queued and must be rechecked.
+- Overall plan: LP-01, LP-02, LP-03, LP-05, LP-06, and LP-08 remain in progress; LP-04 remains evidence-deferred; LP-07 remains CI-degraded/non-blocking. 100% protocol coverage remains the priority and is not yet achieved.
