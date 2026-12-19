@@ -3569,8 +3569,8 @@ func TestResolveStatementsBindsNestedWithRelativeReferences(t *testing.T) {
 			t.Fatalf("unexpected empty lexical binding: %#v", binding)
 		}
 	}
-	if customerReferences != 3 {
-		t.Fatalf("resolved customer references = %d, want 3 (outer member, nested With receiver, and nested member)", customerReferences)
+	if customerReferences != 4 {
+		t.Fatalf("resolved customer references = %d, want 4 (outer receiver, outer member, nested With receiver, and nested member)", customerReferences)
 	}
 	if statements[0].(*ast.WithStatement).Body[0].(*ast.ExpressionStatement).Expression.(*ast.MemberExpression).Receiver != nil {
 		t.Fatal("lexical resolution mutated the original leading-dot expression")
