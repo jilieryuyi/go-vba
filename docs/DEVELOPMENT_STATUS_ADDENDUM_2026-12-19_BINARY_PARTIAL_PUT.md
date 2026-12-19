@@ -134,3 +134,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Implementation commit: be5266b39910aeb18060a5794bdb9e196d6796b0.
 - Regression-test commit: a75a5ad15dd8fbc8e2d9c8ea4c6967c8c8c621b2.
 - Classification: language-level file-statement runtime error precedence; protocol coverage pending executable verification.
+
+
+## Width unopened-file error precedence
+
+- [x] Moved Width's file-handle validation immediately after file-number evaluation and before evaluating the line-width expression.
+- [x] Added TestWidthRejectsUnopenedFileBeforeEvaluatingLineWidth in the existing file-I/O test file; a divide-by-zero width expression must not override Error 52 for an unopened file.
+- [x] Audited Lock/Unlock execution order: both check the open file handle before range expressions; for Input/Output/Append modes, the specification treats the range as absent and the implementation deliberately does not evaluate it.
+- [ ] Continue validating Width's 0..255 range and Binary/Random no-op behavior against its primitive implementation; run focused/full tests and wait for CI execution.
+- Protocol basis: MS-VBAL §5.4.5.7 Width Statement specifies Error 52 for a non-open file number before evaluating/Let-coercing line width, then Error 5 for values outside 0..255. MS-VBAL §5.4.5.4 Lock Statement specifies the open-file check before range evaluation and suppresses ranges for sequential modes.
+- Width implementation commit: a989c133ca13a01357ec3911842bfd6c8e15c077.
+- Width regression-test commit: 6393e26539f196f96760fd86c51092fcde622cf2.
+- Classification: language-level Width error precedence; protocol coverage pending executable verification.
