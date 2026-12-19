@@ -1,5 +1,870 @@
 package interpreter
 
+// ---- Consolidated from array_object_identity_test.go ----
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+type arrayIdentityTestObject struct {
+	name     string
+	identity string
+}
+
+func (o *arrayIdentityTestObject) VBATypeName() string { return o.name }
+func (o *arrayIdentityTestObject) VBATypeIdentity() string { return o.identity }
+
+func TestObjectArrayElementAssignmentEnforcesProjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	base := &variable{
+		name:                       "customers",
+		value:                      runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Nothing()}, 0),
+		arrayDeclared:              true,
+		arrayElementDefault:        runtime.Nothing(),
+		arrayElementObjectType:     "Customer",
+		arrayElementObjectIdentity: "project.crm.Customer",
+	}
+	element, err := ctx.arrayElementCellFromBase("customers", base, []*ast.Argument{
+		{Value: parseExpressionForContext("0")},
+	})
+	if err != nil {
+		t.Fatalf("resolve array element: %v", err)
+	}
+
+	wrongProject := runtime.ObjectValue(&arrayIdentityTestObject{
+		name: "Customer", identity: "project.billing.Customer",
+	})
+	if err := element.assignValue(wrongProject, ast.SetAssignment); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("cross-project object assignment error = %v, want ErrObjectTypeMismatch", err)
+	}
+
+	correctProject := runtime.ObjectValue(&arrayIdentityTestObject{
+		name: "Customer", identity: "project.crm.Customer",
+	})
+	if err := element.assignValue(correctProject, ast.SetAssignment); err != nil {
+		t.Fatalf("same-project object assignment: %v", err)
+	}
+	stored, err := base.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := stored.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed, ok := object.(*arrayIdentityTestObject)
+	if !ok || typed.identity != "project.crm.Customer" {
+		t.Fatalf("stored array element = %#v, want CRM Customer", object)
+	}
+}
+
+
+func TestByValObjectArrayParameterRetainsIdentityThroughReDimAndErase(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure, Name: "ExerciseCustomers",
+		Parameters: []*ast.Parameter{{
+			Name: "customers", Type: &ast.TypeReference{Name: "Customer"},
+			Passing: ast.ByVal, IsArray: true,
+		}},
+	}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "CustomerService", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{procedure},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim customers() As Customer")); err != nil {
+		t.Fatal(err)
+	}
+	arrayCell, err := ctx.Variables.findVariable("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("foreignCustomer", runtime.ObjectValue(&arrayIdentityTestObject{
+		name: "Customer", identity: "project.billing::customer",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("ownCustomer", runtime.ObjectValue(&arrayIdentityTestObject{
+		name: "Customer", identity: "project.crm::customer",
+	})); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		body string
+		want error
+	}{
+		{
+			name: "ReDim rejects foreign project element",
+			body: "ReDim customers(0 To 1)\nSet customers(0) = foreignCustomer",
+			want: ErrObjectTypeMismatch,
+		},
+		{
+			name: "ReDim Preserve rejects foreign project element",
+			body: "ReDim customers(0 To 1)\nReDim Preserve customers(0 To 3)\nSet customers(3) = foreignCustomer",
+			want: ErrObjectTypeMismatch,
+		},
+		{
+			name: "Erase and ReDim reject foreign project element",
+			body: "ReDim customers(0 To 1)\nErase customers\nReDim customers(0 To 0)\nSet customers(0) = foreignCustomer",
+			want: ErrObjectTypeMismatch,
+		},
+		{
+			name: "same project element remains assignable",
+			body: "ReDim customers(0 To 0)\nSet customers(0) = ownCustomer",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			procedure.Body = parseStatementsForContext(tc.body)
+			_, callErr := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: arrayValue,
+			}})
+			if tc.want != nil && !errors.Is(callErr, tc.want) {
+				t.Fatalf("procedure error = %v, want %v", callErr, tc.want)
+			}
+			if tc.want == nil && callErr != nil {
+				t.Fatalf("same-project object array assignment failed: %v", callErr)
+			}
+			// The ByVal frame owns a cloned array value. ReDim/Erase and
+			// element writes in the callee must not mutate the caller's array.
+			callerValue, valueErr := arrayCell.currentValue()
+			if valueErr != nil {
+				t.Fatal(valueErr)
+			}
+			callerBounds, boundsErr := callerValue.ArrayBounds()
+			if boundsErr != nil {
+				t.Fatal(boundsErr)
+			}
+			if len(callerBounds) != 0 {
+				t.Fatalf("ByVal procedure mutated caller array bounds: %v", callerBounds)
+			}
+		})
+	}
+}
+
+
+func TestObjectArrayParameterPassingPreservesReferenceAndContainerSemantics(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerReplacement bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerReplacement: false},
+		{name: "ByRef", mode: ast.ByRef, wantCallerReplacement: true},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+				Name: "Customer", Kind: ast.ClassModule,
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+			if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("Dim customers() As Customer\nReDim customers(0 To 0)\nSet customers(0) = originalCustomer")); err != nil {
+				t.Fatal(err)
+			}
+			arrayCell, err := ctx.Variables.findVariable("customers")
+			if err != nil {
+				t.Fatal(err)
+			}
+			arrayValue, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ReplaceCustomer",
+				Parameters: []*ast.Parameter{{
+					Name: "customers",
+					Type: &ast.TypeReference{Name: "Customer"},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("Set customers(0) = replacementCustomer"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: arrayValue,
+			}}); err != nil {
+				t.Fatalf("%s invocation failed: %v", passing.name, err)
+			}
+
+			callerValue, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			element, err := callerValue.ArrayAt([]int64{0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			object, err := element.Object()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := runtime.Object(original)
+			if passing.wantCallerReplacement {
+				want = replacement
+			}
+			if object != want {
+				t.Fatalf("%s caller element = %p, want %p", passing.name, object, want)
+			}
+
+			// Even when the array container is copied (ByVal), its elements
+			// remain object references; the original object instance is not cloned.
+			if !passing.wantCallerReplacement && object != original {
+				t.Fatalf("ByVal changed the caller's original object reference: got %p, want %p", object, original)
+			}
+		})
+	}
+}
+
+
+func TestMultidimensionalObjectArrayPreserveRetainsObjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	foreign := &arrayIdentityTestObject{name: "Customer", identity: "project.billing::customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("foreignCustomer", runtime.ObjectValue(foreign)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers() As Customer
+ReDim customers(-1 To 0, 2 To 3)
+Set customers(-1, 2) = originalCustomer
+ReDim Preserve customers(-1 To 0, 2 To 5)
+`)); err != nil {
+		t.Fatalf("declare, assign and preserve multidimensional object array: %v", err)
+	}
+
+	value, err := ctx.Resolve("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 5}}
+	if len(bounds) != len(wantBounds) || bounds[0] != wantBounds[0] || bounds[1] != wantBounds[1] {
+		t.Fatalf("bounds after Preserve = %#v, want %#v", bounds, wantBounds)
+	}
+	element, err := value.ArrayAt([]int64{-1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := element.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != original {
+		t.Fatalf("Preserve replaced object identity: got %p, want %p", object, original)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set customers(0, 5) = foreignCustomer")); !errors.Is(err, ErrObjectTypeMismatch) {
+		t.Fatalf("cross-project assignment after Preserve = %v, want ErrObjectTypeMismatch", err)
+	}
+	// A failed typed-element assignment must leave the preserved array and
+	// previously stored object reference unchanged.
+	value, err = ctx.Resolve("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err = value.ArrayAt([]int64{-1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err = element.Object()
+	if err != nil || object != original {
+		t.Fatalf("failed assignment changed retained object: got %p, err=%v; want %p", object, err, original)
+	}
+}
+
+
+func TestVariantFunctionAndPropertyGetReturnObjectArrayWithoutLosingReferences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim sourceCustomers() As Customer
+ReDim sourceCustomers(4 To 5)
+Set sourceCustomers(4) = originalCustomer
+Set sourceCustomers(5) = replacementCustomer
+`)); err != nil {
+		t.Fatalf("initialize source object array: %v", err)
+	}
+
+	factory := &ast.Module{Name: "ArrayFactory", Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{
+			Kind: ast.FunctionProcedure, Name: "MakeCustomers",
+			ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Body: parseStatementsForContext("MakeCustomers = sourceCustomers"),
+		},
+	}}
+	if err := ctx.RegisterModule(factory); err != nil {
+		t.Fatal(err)
+	}
+	holderModule := &ast.Module{Name: "ArrayHolder", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{
+			Kind: ast.PropertyGetProcedure, Name: "Customers",
+			ReturnType: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			// The getter's own result slot is named Customers. Refer to the
+			// source array by a name that does not collide with it, because a
+			// procedure-local return variable shadows module scope.
+			Body: parseStatementsForContext("Customers = sourceCustomers"),
+		},
+	}}
+	if err := ctx.RegisterClassModuleWithIdentity("project.crm", holderModule); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := ctx.NewClassInstanceByIdentity("project.crm", "ArrayHolder")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, expression := range []string{"MakeCustomers()", "holder.Customers"} {
+		t.Run(expression, func(t *testing.T) {
+			value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+			if evalErr != nil {
+				t.Fatalf("evaluate %s: %v", expression, evalErr)
+			}
+			bounds, boundsErr := value.ArrayBounds()
+			if boundsErr != nil {
+				t.Fatalf("%s did not return an array: %v (kind %s)", expression, boundsErr, value.Kind())
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 4, Upper: 5}) {
+				t.Fatalf("%s bounds = %#v, want 4 To 5", expression, bounds)
+			}
+			for index, want := range map[int64]interface{}{4: original, 5: replacement} {
+				element, elementErr := value.ArrayAt([]int64{index})
+				if elementErr != nil {
+					t.Fatalf("%s element %d: %v", expression, index, elementErr)
+				}
+				object, objectErr := element.Object()
+				if objectErr != nil || object != want {
+					t.Fatalf("%s element %d object = %p, err=%v; want %p", expression, index, object, objectErr, want)
+				}
+			}
+		})
+	}
+}
+
+
+func TestVariantObjectArrayParameterPassingCopiesOrAliasesContainer(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerReplacement bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerReplacement: false},
+		{name: "ByRef", mode: ast.ByRef, wantCallerReplacement: true},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+			replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+			if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(`
+Dim customers() As Variant
+ReDim customers(2 To 2)
+Set customers(2) = originalCustomer
+`)); err != nil {
+				t.Fatalf("initialize Variant object array: %v", err)
+			}
+			arrayCell, err := ctx.Variables.findVariable("customers")
+			if err != nil {
+				t.Fatal(err)
+			}
+			arrayValue, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ReplaceVariantCustomer",
+				Parameters: []*ast.Parameter{{
+					Name: "customers",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("Set customers(2) = replacementCustomer"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: arrayValue,
+			}}); err != nil {
+				t.Fatalf("%s invocation failed: %v", passing.name, err)
+			}
+			callerValue, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			element, err := callerValue.ArrayAt([]int64{2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			object, err := element.Object()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := interface{}(original)
+			if passing.wantCallerReplacement {
+				want = replacement
+			}
+			if object != want {
+				t.Fatalf("%s caller element = %p, want %p", passing.name, object, want)
+			}
+		})
+	}
+}
+
+
+func TestVariantScalarByValParameterReceivesArrayWithIndependentContainer(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers() As Variant
+ReDim customers(2 To 2)
+Set customers(2) = originalCustomer
+`)); err != nil {
+		t.Fatalf("initialize source Variant array: %v", err)
+	}
+	arrayCell, err := ctx.Variables.findVariable("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "ReplaceVariantContainer",
+		Parameters: []*ast.Parameter{{
+			Name: "value",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByVal,
+		}},
+		Body: parseStatementsForContext("Set value(2) = replacementCustomer"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+		cell: arrayCell, value: arrayValue,
+	}}); err != nil {
+		t.Fatalf("ByVal Variant scalar invocation with array value failed: %v", err)
+	}
+	callerValue, err := arrayCell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerElement, err := callerValue.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerObject, err := callerElement.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if callerObject != original {
+		t.Fatalf("ByVal Variant scalar changed caller array element: got %p, want %p", callerObject, original)
+	}
+}
+
+
+func TestUnallocatedVariantArrayParameterPassingPreservesAllocationOwnership(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerAllocated bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerAllocated: false},
+		{name: "ByRef", mode: ast.ByRef, wantCallerAllocated: true},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext("Dim values() As Variant")); err != nil {
+				t.Fatalf("declare unallocated dynamic array: %v", err)
+			}
+			arrayCell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			initial, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if initial.Kind() != runtime.ArrayKind || initial.IsArrayAllocated() {
+				t.Fatalf("initial value = %s, allocated=%t; want unallocated dynamic array", initial.Kind(), initial.IsArrayAllocated())
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "AllocateValues",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("ReDim items(1 To 2)\nitems(1) = 42"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: arrayCell, value: initial,
+			}}); err != nil {
+				t.Fatalf("%s invocation with unallocated array failed: %v", passing.name, err)
+			}
+			got, err := arrayCell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.IsArrayAllocated() != passing.wantCallerAllocated {
+				t.Fatalf("%s caller allocation state = %t, want %t", passing.name, got.IsArrayAllocated(), passing.wantCallerAllocated)
+			}
+			if passing.wantCallerAllocated {
+				element, elementErr := got.ArrayAt([]int64{1})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != 42 {
+					t.Fatalf("ByRef caller element = %v, %v; want 42", element, numberErr)
+				}
+			}
+		})
+	}
+}
+
+
+func TestExplicitArrayParameterRankRejectsMismatchedActualRank(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+	}{
+		{name: "ByVal", mode: ast.ByVal},
+		{name: "ByRef", mode: ast.ByRef},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext("Dim values() As Variant\nReDim values(0 To 1, 0 To 1)")); err != nil {
+				t.Fatalf("declare two-dimensional actual array: %v", err)
+			}
+			cell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "AcceptOneDimension",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Upper: parseExpressionForContext("3")}},
+				}},
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: cell, value: value,
+			}}); err == nil {
+				t.Fatalf("%s accepted a two-dimensional actual array for an explicitly one-dimensional parameter", passing.name)
+			}
+		})
+	}
+}
+
+
+func TestEraseDynamicArrayParameterRespectsByValAndByRefOwnership(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerAllocated bool
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerAllocated: true},
+		{name: "ByRef", mode: ast.ByRef, wantCallerAllocated: false},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext(
+				"Dim values() As Variant\nReDim values(4 To 5)\nvalues(4) = 17",
+			)); err != nil {
+				t.Fatalf("initialize dynamic array: %v", err)
+			}
+			cell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "EraseValues",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("Erase items"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: cell, value: value,
+			}}); err != nil {
+				t.Fatalf("%s Erase invocation failed: %v", passing.name, err)
+			}
+			got, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.IsArrayAllocated() != passing.wantCallerAllocated {
+				t.Fatalf("%s caller allocation state = %t, want %t", passing.name, got.IsArrayAllocated(), passing.wantCallerAllocated)
+			}
+			if passing.wantCallerAllocated {
+				element, elementErr := got.ArrayAt([]int64{4})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != 17 {
+					t.Fatalf("ByVal Erase changed caller element = %v, %v; want 17", element, numberErr)
+				}
+			}
+		})
+	}
+}
+
+func TestReDimPreserveParameterRespectsByValAndByRefOwnership(t *testing.T) {
+	for _, passing := range []struct {
+		name string
+		mode ast.PassingMode
+		wantCallerUpper int64
+	}{
+		{name: "ByVal", mode: ast.ByVal, wantCallerUpper: 2},
+		{name: "ByRef", mode: ast.ByRef, wantCallerUpper: 4},
+	} {
+		t.Run(passing.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.Execute(parseStatementsForContext(
+				"Dim values() As Variant\nReDim values(1 To 2)\nvalues(1) = 31\nvalues(2) = 32",
+			)); err != nil {
+				t.Fatalf("initialize dynamic array: %v", err)
+			}
+			cell, err := ctx.Variables.findVariable("values")
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ExtendValues",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: passing.mode,
+					IsArray: true,
+				}},
+				Body: parseStatementsForContext("ReDim Preserve items(1 To 4)\nitems(4) = 44"),
+			}
+			if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+				cell: cell, value: value,
+			}}); err != nil {
+				t.Fatalf("%s ReDim Preserve invocation failed: %v", passing.name, err)
+			}
+			got, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			bounds, err := got.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0].Upper != passing.wantCallerUpper {
+				t.Fatalf("%s caller bounds = %#v, want upper bound %d", passing.name, bounds, passing.wantCallerUpper)
+			}
+			for index, want := range map[int64]int64{1: 31, 2: 32} {
+				element, elementErr := got.ArrayAt([]int64{index})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != want {
+					t.Fatalf("%s preserved element %d = %v, %v; want %d", passing.name, index, element, numberErr, want)
+				}
+			}
+			if passing.mode == ast.ByRef {
+				element, elementErr := got.ArrayAt([]int64{4})
+				if elementErr != nil {
+					t.Fatal(elementErr)
+				}
+				number, numberErr := element.Int64()
+				if numberErr != nil || number != 44 {
+					t.Fatalf("ByRef appended element = %v, %v; want 44", element, numberErr)
+				}
+			}
+		})
+	}
+}
+
+
+func TestVariantScalarByRefParameterAliasesArrayContainer(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	original := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	replacement := &arrayIdentityTestObject{name: "Customer", identity: "project.crm::customer"}
+	if err := ctx.DeclareVariable("originalCustomer", runtime.ObjectValue(original)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacementCustomer", runtime.ObjectValue(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim customers As Variant
+customers = Array(originalCustomer)
+`)); err != nil {
+		t.Fatalf("initialize Variant scalar containing array: %v", err)
+	}
+	cell, err := ctx.Variables.findVariable("customers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "ReplaceVariantArrayElement",
+		Parameters: []*ast.Parameter{{
+			Name: "value",
+			Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			Passing: ast.ByRef,
+		}},
+		Body: parseStatementsForContext("Set value(0) = replacementCustomer"),
+	}
+	if _, err := ctx.invokeProcedureDeclaration(procedure, nil, []procedureArgument{{
+		cell: cell, value: value,
+	}}); err != nil {
+		t.Fatalf("ByRef Variant scalar invocation failed: %v", err)
+	}
+	got, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := got.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := element.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object != replacement {
+		t.Fatalf("ByRef Variant scalar array element = %p, want replacement object %p", object, replacement)
+	}
+}
+
+
+func TestReconstructedArrayElementCellsShareRevisionByIndex(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	base := &variable{
+		name:  "values",
+		value: runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Long(1), runtime.Long(2)}, 0),
+	}
+	first, err := ctx.arrayElementCellFromBase("values(0)", base, []*ast.Argument{{Value: parseExpressionForContext("0")}})
+	if err != nil { t.Fatal(err) }
+	reconstructed, err := ctx.arrayElementCellFromBase("values(0)", base, []*ast.Argument{{Value: parseExpressionForContext("0")}})
+	if err != nil { t.Fatal(err) }
+	other, err := ctx.arrayElementCellFromBase("values(1)", base, []*ast.Argument{{Value: parseExpressionForContext("1")}})
+	if err != nil { t.Fatal(err) }
+
+	if err := first.assignValue(runtime.Long(10), ast.LetAssignment); err != nil {
+		t.Fatalf("write first array element proxy: %v", err)
+	}
+	if first.revisionCounter().Load() != 1 || reconstructed.revisionCounter().Load() != 1 {
+		t.Fatalf("same array index revisions = first:%d reconstructed:%d, want both 1",
+			first.revisionCounter().Load(), reconstructed.revisionCounter().Load())
+	}
+	if other.revisionCounter().Load() != 0 {
+		t.Fatalf("different array index revision = %d, want 0", other.revisionCounter().Load())
+	}
+	if err := reconstructed.assignValue(runtime.Long(11), ast.LetAssignment); err != nil {
+		t.Fatalf("write reconstructed array element proxy: %v", err)
+	}
+	if first.revisionCounter().Load() != 2 || reconstructed.revisionCounter().Load() != 2 {
+		t.Fatalf("same array index revisions after second write = first:%d reconstructed:%d, want both 2",
+			first.revisionCounter().Load(), reconstructed.revisionCounter().Load())
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
+
+
+// ---- Consolidated from array_runtime_test.go ----
 import (
 	"errors"
 	"testing"
@@ -794,5 +1659,801 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 	}
 	if number, _ := value.Int64(); number != 93 {
 		t.Fatalf("record.Payload.Values(1, 0) after ByRef procedure = %v, want 93", value)
+	}
+}
+
+
+// ---- Consolidated from array_shape_preflight_test.go ----
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestArrayIndexShapeIsValidatedBeforeEvaluatingAnySubscript(t *testing.T) {
+	evaluations := 0
+	_, err := evaluateArrayIndexExpressions(
+		[]ast.Expression{parseExpressionForContext("1"), nil},
+		func(expression ast.Expression) (runtime.Variant, error) {
+			evaluations++
+			return runtime.Long(1), nil
+		},
+	)
+	if err == nil {
+		t.Fatal("expected malformed second subscript to fail")
+	}
+	if evaluations != 0 {
+		t.Fatalf("evaluated %d subscripts before rejecting malformed shape; want 0", evaluations)
+	}
+}
+
+func TestArrayBoundsShapeIsValidatedBeforeEvaluatingAnyBound(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "ArrayBoundsPreflight",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Bump", ast.FunctionProcedure, nil, longType,
+				"counter = counter + 1\nBump = counter"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	_, err := ctx.evaluateArrayBounds([]*ast.ArrayBound{
+		{Upper: parseExpressionForContext("Bump()")},
+		nil,
+	})
+	if err == nil {
+		t.Fatal("expected malformed second array dimension to fail")
+	}
+	counter, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := counter.Int64(); got != 0 {
+		t.Fatalf("first dimension expression ran before shape validation: counter = %d, want 0", got)
+	}
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+
+// ---- Consolidated from array_transaction_test.go ----
+import (
+	"errors"
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"strings"
+	"testing"
+)
+
+// Source: internal/interpreter/array_transaction_preflight_early_exit_test.go
+// A later target can fail during preflight, before the transaction reaches
+// bound evaluation or replacement staging. Snapshots acquired for earlier
+// targets must still be released on every such exit.
+func TestArrayTransactionPreflightReleasesEarlierSnapshots(t *testing.T) {
+	for _, operation := range []string{
+		"ReDim first(0 To 2), objectValue(0 To 1)",
+		"Erase first, objectValue",
+	} {
+		t.Run(operation, func(t *testing.T) {
+			state := &environmentOwnedObjectState{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+				t.Fatalf("declare object value: %v", err)
+			}
+			setup := `
+Dim first()
+ReDim first(0 To 1)
+Set first(0) = objectValue
+Set first(1) = objectValue
+`
+			if err := ctx.Execute(parseStatementsForContext(setup)); err != nil {
+				t.Fatalf("initialize array: %v", err)
+			}
+			beforeClones, beforeReleases := state.clones, state.releases
+
+			if err := ctx.Execute(parseStatementsForContext(operation)); err == nil {
+				t.Fatal("expected later non-array target to be rejected")
+			}
+			cloneDelta := state.clones - beforeClones
+			releaseDelta := state.releases - beforeReleases
+			if cloneDelta == 0 {
+				t.Fatal("preflight did not acquire an owned snapshot for the earlier array")
+			}
+			if releaseDelta != cloneDelta {
+				t.Fatalf("preflight snapshot ownership delta: AddRef=%d Release=%d, want balanced", cloneDelta, releaseDelta)
+			}
+
+			array, err := ctx.Evaluate(parseExpressionForContext("first"))
+			if err != nil {
+				t.Fatalf("read original array: %v", err)
+			}
+			bounds, err := array.ArrayBounds()
+			if err != nil {
+				t.Fatalf("read original bounds: %v", err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+				t.Fatalf("array bounds after rejected transaction = %#v, want original 0 To 1", bounds)
+			}
+			if err := runtime.CloseOwnedObjectReferences(array); err != nil {
+				t.Fatalf("close array snapshot: %v", err)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close context: %v", err)
+			}
+			if state.clones != state.releases {
+				t.Fatalf("object references unbalanced after context teardown: AddRef=%d Release=%d", state.clones, state.releases)
+			}
+		})
+	}
+}
+
+func TestArrayTransactionPreflightReleasesSnapshotOnDuplicateTarget(t *testing.T) {
+	for _, operation := range []string{
+		"ReDim first(0 To 1), first(0 To 2)",
+		"Erase first, first",
+	} {
+		t.Run(operation, func(t *testing.T) {
+			state := &environmentOwnedObjectState{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+				t.Fatalf("declare object value: %v", err)
+			}
+			setup := `
+Dim first()
+ReDim first(0 To 1)
+Set first(0) = objectValue
+`
+			if err := ctx.Execute(parseStatementsForContext(setup)); err != nil {
+				t.Fatalf("initialize array: %v", err)
+			}
+			beforeClones, beforeReleases := state.clones, state.releases
+
+			if err := ctx.Execute(parseStatementsForContext(operation)); err == nil {
+				t.Fatal("expected duplicate target to be rejected")
+			}
+			cloneDelta := state.clones - beforeClones
+			releaseDelta := state.releases - beforeReleases
+			if cloneDelta == 0 || releaseDelta != cloneDelta {
+				t.Fatalf("duplicate-target snapshot ownership delta: AddRef=%d Release=%d, want positive balanced counts", cloneDelta, releaseDelta)
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close context: %v", err)
+			}
+			if state.clones != state.releases {
+				t.Fatalf("object references unbalanced after context teardown: AddRef=%d Release=%d", state.clones, state.releases)
+			}
+		})
+	}
+}
+
+// Source: internal/interpreter/array_transaction_preflight_snapshot_cleanup_test.go
+func TestArrayTransactionPreflightReleasesSnapshotForInvalidTargetKind(t *testing.T) {
+	for _, operation := range []string{
+		"ReDim objectValue(0 To 1)",
+		"Erase objectValue",
+	} {
+		t.Run(operation, func(t *testing.T) {
+			state := &environmentOwnedObjectState{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+				t.Fatalf("declare object value: %v", err)
+			}
+			beforeClones, beforeReleases := state.clones, state.releases
+
+			if err := ctx.Execute(parseStatementsForContext(operation)); err == nil {
+				t.Fatal("expected non-array target to be rejected")
+			}
+			if gotClones, gotReleases := state.clones-beforeClones, state.releases-beforeReleases; gotClones != 1 || gotReleases != 1 {
+				t.Fatalf("invalid target snapshot ownership delta: AddRef=%d Release=%d, want 1 each", gotClones, gotReleases)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close context: %v", err)
+			}
+			if state.clones != state.releases {
+				t.Fatalf("object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+			}
+		})
+	}
+}
+
+// Source: internal/interpreter/array_transaction_rollback_test.go
+func TestReDimReportsRollbackFailureAlongsideCommitFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	defer func() {
+		if err := ctx.Close(); err != nil {
+			t.Errorf("close context: %v", err)
+		}
+	}()
+	if err := ctx.Execute(parseStatementsForContext("Dim first(), second()")); err != nil {
+		t.Fatalf("declare arrays: %v", err)
+	}
+
+	commitErr := errors.New("second target write failed")
+	rollbackErr := errors.New("first target restore failed")
+	first, err := ctx.Variables.findVariable("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ctx.Variables.findVariable("second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstWrites := 0
+	first.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		firstWrites++
+		if firstWrites == 2 {
+			return rollbackErr
+		}
+		return nil
+	}
+	second.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		return commitErr
+	}
+
+	err = ctx.Execute(parseStatementsForContext("ReDim first(0 To 1), second(0 To 1)"))
+	if !errors.Is(err, commitErr) {
+		t.Fatalf("ReDim error = %v, want original commit error", err)
+	}
+	if !errors.Is(err, rollbackErr) {
+		t.Fatalf("ReDim error = %v, want rollback error to remain discoverable", err)
+	}
+	if firstWrites != 2 {
+		t.Fatalf("first target writes = %d, want commit plus rollback attempt", firstWrites)
+	}
+}
+
+func TestEraseReportsRollbackFailureAlongsideCommitFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	defer func() {
+		if err := ctx.Close(); err != nil {
+			t.Errorf("close context: %v", err)
+		}
+	}()
+	if err := ctx.Execute(parseStatementsForContext("Dim first(), second()\nReDim first(0 To 1), second(0 To 1)")); err != nil {
+		t.Fatalf("declare and allocate arrays: %v", err)
+	}
+
+	commitErr := errors.New("second Erase target write failed")
+	rollbackErr := errors.New("first Erase target restore failed")
+	first, err := ctx.Variables.findVariable("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ctx.Variables.findVariable("second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstWrites := 0
+	first.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		firstWrites++
+		if firstWrites == 2 {
+			return rollbackErr
+		}
+		return nil
+	}
+	second.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		return commitErr
+	}
+
+	err = ctx.Execute(parseStatementsForContext("Erase first, second"))
+	if !errors.Is(err, commitErr) {
+		t.Fatalf("Erase error = %v, want original commit error", err)
+	}
+	if !errors.Is(err, rollbackErr) {
+		t.Fatalf("Erase error = %v, want rollback error to remain discoverable", err)
+	}
+	if firstWrites != 2 {
+		t.Fatalf("first target writes = %d, want commit plus rollback attempt", firstWrites)
+	}
+}
+
+func TestArrayTransactionsRollbackCurrentTargetAfterCommittedCleanupFailure(t *testing.T) {
+	for _, operation := range []string{"ReDim Preserve first(0 To 0), second(0 To 0)", "Erase first, second"} {
+		t.Run(operation, func(t *testing.T) {
+			state := &environmentOwnedObjectState{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+				t.Fatalf("declare object value: %v", err)
+			}
+			setup := "Dim first(), second()\nReDim first(0 To 1), second(0 To 1)\nSet second(0) = objectValue\nSet second(1) = objectValue"
+			if err := ctx.Execute(parseStatementsForContext(setup)); err != nil {
+				t.Fatalf("initialize arrays: %v", err)
+			}
+
+			// The first target has no object graph to release. The second
+			// target's old graph fails during Release, after its replacement
+			// has already been published into the variable cell.
+			state.failNext = 1
+			err := ctx.Execute(parseStatementsForContext(operation))
+			if err == nil {
+				t.Fatal("expected injected old-array Release failure")
+			}
+			if strings.Contains(err.Error(), "VBA assignment committed before cleanup error") {
+				t.Fatalf("internal transaction marker leaked into user-facing error: %v", err)
+			}
+
+			for _, name := range []string{"first", "second"} {
+				array, readErr := ctx.Evaluate(parseExpressionForContext(name))
+				if readErr != nil {
+					t.Fatalf("read %s after failed transaction: %v", name, readErr)
+				}
+				bounds, boundsErr := array.ArrayBounds()
+				if boundsErr != nil {
+					t.Fatalf("read %s bounds: %v", name, boundsErr)
+				}
+				if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+					t.Fatalf("%s bounds after failed transaction = %#v, want original 0 To 1", name, bounds)
+				}
+				if closeErr := runtime.CloseOwnedObjectReferences(array); closeErr != nil {
+					t.Fatalf("release %s snapshot: %v", name, closeErr)
+				}
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close context: %v", err)
+			}
+			if state.clones != state.releases {
+				t.Fatalf("object reference imbalance after rollback: AddRef=%d Release=%d", state.clones, state.releases)
+			}
+		})
+	}
+}
+
+// Source: internal/interpreter/array_transaction_snapshot_cleanup_test.go
+func TestReDimReleasesEarlierStagedSnapshotsWhenLaterBoundEvaluationFails(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare object value: %v", err)
+	}
+	setup := `
+Dim first(), second()
+ReDim first(0 To 1), second(0 To 1)
+Set first(0) = objectValue
+`
+	if err := ctx.Execute(parseStatementsForContext(setup)); err != nil {
+		t.Fatalf("initialize arrays: %v", err)
+	}
+	beforeClones, beforeReleases := state.clones, state.releases
+
+	err := ctx.Execute(parseStatementsForContext("ReDim Preserve first(0 To 2), second(0 To 1 / 0)"))
+	if err == nil {
+		t.Fatal("expected later bound evaluation to fail")
+	}
+	if state.clones <= beforeClones {
+		t.Fatalf("first target was not staged before later bound failed: AddRef before=%d after=%d", beforeClones, state.clones)
+	}
+	if state.releases <= beforeReleases {
+		t.Fatalf("temporary staged object references were not released: Release before=%d after=%d", beforeReleases, state.releases)
+	}
+	for _, name := range []string{"first", "second"} {
+		value, readErr := ctx.Evaluate(parseExpressionForContext(name))
+		if readErr != nil {
+			t.Fatalf("read %s: %v", name, readErr)
+		}
+		bounds, boundsErr := value.ArrayBounds()
+		if boundsErr != nil {
+			t.Fatalf("read %s bounds: %v", name, boundsErr)
+		}
+		if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+			t.Fatalf("%s bounds after failed transaction = %#v, want original 0 To 1", name, bounds)
+		}
+		if closeErr := runtime.CloseOwnedObjectReferences(value); closeErr != nil {
+			t.Fatalf("close %s snapshot: %v", name, closeErr)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object references unbalanced after failed transaction: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
+
+// Source: internal/interpreter/array_transaction_udt_storage_identity_test.go
+func TestArrayTransactionsDetectRepeatedUDTArrayFieldStorage(t *testing.T) {
+	for _, operation := range []string{
+		"ReDim record.Values(0 To 2), record.Values(0 To 3)",
+		"Erase record.Values, record.Values",
+	} {
+		t.Run(operation, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "UDTArrayStorageIdentity",
+				Declarations: []ast.Declaration{
+					&ast.UserTypeDeclaration{
+						Name: "Record",
+						Fields: []*ast.VariableDeclarator{{
+							Name: "Values",
+							Type: &ast.TypeReference{Name: "Long"},
+							IsArray: true,
+						}},
+					},
+					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+						Name: "record",
+						Type: &ast.TypeReference{Name: "Record"},
+					}}},
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+				"ReDim record.Values(0 To 1)\nrecord.Values(0) = 73",
+			)); err != nil {
+				t.Fatalf("initialize UDT array field: %v", err)
+			}
+			if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(operation)); err == nil {
+				t.Fatal("repeated UDT array field target must be rejected")
+			}
+			cell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.findVariable("record")
+			if err != nil {
+				t.Fatalf("find UDT variable: %v", err)
+			}
+			value, err := cell.currentValue()
+			if err != nil {
+				t.Fatalf("read UDT variable: %v", err)
+			}
+			array, err := value.Field("Values")
+			if err != nil {
+				t.Fatalf("read UDT array field: %v", err)
+			}
+			bounds, err := array.ArrayBounds()
+			if err != nil {
+				t.Fatalf("read array bounds: %v", err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+				t.Fatalf("rejected transaction changed UDT array bounds: %#v", bounds)
+			}
+			element, err := array.ArrayAt([]int64{0})
+			if err != nil {
+				t.Fatalf("read preserved element: %v", err)
+			}
+			if got, _ := element.Int64(); got != 73 {
+				t.Fatalf("element after rejected transaction = %v, want 73", element)
+			}
+			for _, owned := range []runtime.Variant{element, array, value} {
+				if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+					t.Fatalf("release snapshot: %v", err)
+				}
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close context: %v", err)
+			}
+		})
+	}
+}
+
+
+// ---- Consolidated from object_array_test.go ----
+import (
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"testing"
+)
+
+// Source: internal/interpreter/object_array_element_argument_passing_test.go
+// Object array elements are assignable storage locations. ByRef must alias
+// that element through nested calls, while ByVal must only replace its local
+// parameter slot.
+func TestObjectArrayElementByRefForwardingAndByValIsolation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ObjectArrayElementPassing",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ClearByRef",
+				Parameters: []*ast.Parameter{{
+					Name: "target",
+					Type: &ast.TypeReference{Name: "Object", IsObject: true},
+					Passing: ast.ByRef,
+				}},
+				Body: parseStatementsForContext("Set target = Nothing"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardClearByRef",
+				Parameters: []*ast.Parameter{{
+					Name: "target",
+					Type: &ast.TypeReference{Name: "Object", IsObject: true},
+					Passing: ast.ByRef,
+				}},
+				Body: parseStatementsForContext("ClearByRef target"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ClearByVal",
+				Parameters: []*ast.Parameter{{
+					Name: "target",
+					Type: &ast.TypeReference{Name: "Object", IsObject: true},
+					Passing: ast.ByVal,
+				}},
+				Body: parseStatementsForContext("Set target = Nothing"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedures: %v", err)
+	}
+	if err := ctx.DeclareVariable("firstObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("secondObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim items() As Object\n" +
+			"ReDim items(0 To 1)\n" +
+			"Set items(0) = firstObject\n" +
+			"Set items(1) = secondObject",
+	)); err != nil {
+		t.Fatalf("initialize object array: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("ForwardClearByRef items(0)")); err != nil {
+		t.Fatalf("forward ByRef object array element: %v", err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("items(0)"))
+	if err != nil {
+		t.Fatalf("read first array element after ByRef forwarding: %v", err)
+	}
+	if first.Kind() != runtime.NothingKind {
+		t.Fatalf("items(0) kind = %s; want Nothing after nested ByRef replacement", first.Kind())
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("ClearByVal items(1)")); err != nil {
+		t.Fatalf("pass object array element ByVal: %v", err)
+	}
+	second, err := ctx.Evaluate(parseExpressionForContext("items(1)"))
+	if err != nil {
+		t.Fatalf("read second array element after ByVal call: %v", err)
+	}
+	if second.Kind() != runtime.ObjectKind {
+		t.Fatalf("items(1) kind = %s; want Object because ByVal replacement must remain local", second.Kind())
+	}
+}
+
+// Source: internal/interpreter/object_array_fixed_erase_multidimensional_preserve_test.go
+func TestFixedObjectArrayEraseReleasesElementsAndPreservesAllocation(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare object value: %v", err)
+	}
+	source := `
+Dim values(0 To 1) As Object
+Set values(0) = objectValue
+Set values(1) = objectValue
+Erase values
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute fixed object array Erase: %v", err)
+	}
+	array, err := ctx.Evaluate(parseExpressionForContext("values"))
+	if err != nil {
+		t.Fatalf("read fixed array after Erase: %v", err)
+	}
+	if !array.IsArrayAllocated() {
+		t.Fatal("Erase of a fixed-size array must preserve its allocation and bounds")
+	}
+	for _, index := range []int64{0, 1} {
+		value, elementErr := array.ArrayAt([]int64{index})
+		if elementErr != nil {
+			t.Fatalf("read reset element %d: %v", index, elementErr)
+		}
+		if value.Kind() != runtime.NothingKind {
+			t.Errorf("element %d after Erase has kind %v, want Nothing", index, value.Kind())
+		}
+		if closeErr := runtime.CloseOwnedObjectReferences(value); closeErr != nil {
+			t.Fatalf("close element snapshot %d: %v", index, closeErr)
+		}
+	}
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil {
+		t.Fatalf("close array snapshot: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object references unbalanced after fixed Erase: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
+
+func TestMultidimensionalObjectArrayReDimPreserveReleasesOnlyTruncatedElements(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare object value: %v", err)
+	}
+	source := `
+Dim values()
+ReDim values(0 To 1, 0 To 1)
+Set values(0, 0) = objectValue
+Set values(0, 1) = objectValue
+Set values(1, 0) = objectValue
+Set values(1, 1) = objectValue
+ReDim Preserve values(0 To 1, 0 To 0)
+`
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute multidimensional ReDim Preserve: %v", err)
+	}
+	for _, expression := range []string{"values(0, 0)", "values(1, 0)"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("read preserved element %s: %v", expression, err)
+		}
+		if _, err := value.Object(); err != nil {
+			t.Fatalf("preserved element %s lost its object: %v", expression, err)
+		}
+		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+			t.Fatalf("close preserved element snapshot %s: %v", expression, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Erase values")); err != nil {
+		t.Fatalf("Erase resized multidimensional array: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object references unbalanced after multidimensional Preserve: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
+
+// Source: internal/interpreter/object_array_redim_erase_execution_test.go
+func TestObjectArrayReDimPreserveAndEraseStatementsBalanceReferences(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare object value: %v", err)
+	}
+	setup := `
+Dim values()
+ReDim values(0 To 1)
+Set values(0) = objectValue
+Set values(1) = objectValue
+ReDim Preserve values(0 To 0)
+Erase values
+ReDim values(0 To 0)
+`
+	if err := ctx.Execute(parseStatementsForContext(setup)); err != nil {
+		t.Fatalf("execute object-array ReDim/Erase sequence: %v", err)
+	}
+	array, err := ctx.Evaluate(parseExpressionForContext("values"))
+	if err != nil {
+		t.Fatalf("read reallocated dynamic array: %v", err)
+	}
+	if !array.IsArrayAllocated() {
+		t.Fatal("ReDim after Erase should allocate the dynamic array")
+	}
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil {
+		t.Fatalf("release array snapshot: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object reference imbalance after interpreter teardown: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
+
+func TestObjectArrayReDimPreserveRetriesFailedOldGraphRelease(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare object value: %v", err)
+	}
+	setup := `
+Dim values()
+ReDim values(0 To 1)
+Set values(0) = objectValue
+Set values(1) = objectValue
+`
+	if err := ctx.Execute(parseStatementsForContext(setup)); err != nil {
+		t.Fatalf("initialize object array: %v", err)
+	}
+
+	// The next Release occurs while the variable cell replaces its old array
+	// with the ReDim Preserve result. The cell must retain that failed graph
+	// for retry rather than losing the reference.
+	state.failNext = 1
+	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve values(0 To 0)")); err == nil {
+		t.Fatal("expected ReDim Preserve to report the injected old-array Release failure")
+	}
+	cell, err := ctx.Variables.findVariable("values")
+	if err != nil {
+		t.Fatalf("find resized array variable: %v", err)
+	}
+	if len(cell.pendingObjectCleanup) != 1 {
+		t.Fatalf("pending old object graphs = %d, want 1", len(cell.pendingObjectCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry failed old graph cleanup: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object references remain unbalanced after retry: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
+
+// Source: internal/interpreter/object_array_redim_erase_ownership_test.go
+func TestObjectArrayReDimPreserveShrinkAndEraseBalanceOwnedReferences(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	object := runtime.ObjectValue(&environmentOwnedObject{state: state})
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("create object array: %v", err)
+	}
+	if err := array.SetArrayAt([]int64{0}, object); err != nil {
+		t.Fatalf("set first object element: %v", err)
+	}
+	if err := array.SetArrayAt([]int64{1}, object); err != nil {
+		t.Fatalf("set second object element: %v", err)
+	}
+	if state.clones != 2 {
+		t.Fatalf("array element AddRef count = %d, want 2", state.clones)
+	}
+
+	shrunk, err := array.ReDim([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, true)
+	if err != nil {
+		t.Fatalf("ReDim Preserve shrink: %v", err)
+	}
+	if state.clones != 3 {
+		t.Fatalf("preserved element AddRef count = %d, want 3", state.clones)
+	}
+	preserved, err := shrunk.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read preserved element: %v", err)
+	}
+	if _, err := preserved.Object(); err != nil {
+		t.Fatalf("preserved element lost object identity: %v", err)
+	}
+	// ArrayAt returns a borrowed snapshot to this test; close that independently
+	// cloned reference before releasing either owning array.
+	if err := runtime.CloseOwnedObjectReferences(preserved); err != nil {
+		t.Fatalf("release element snapshot: %v", err)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil {
+		t.Fatalf("release pre-ReDim array: %v", err)
+	}
+	if state.releases != 3 {
+		t.Fatalf("releases after old array cleanup and snapshot = %d, want 3", state.releases)
+	}
+
+	erased, err := shrunk.EraseArray(false)
+	if err != nil {
+		t.Fatalf("Erase dynamic object array: %v", err)
+	}
+	if erased.IsArrayAllocated() {
+		t.Fatal("Erase of a dynamic array must deallocate its dimensions")
+	}
+	if err := runtime.CloseOwnedObjectReferences(shrunk); err != nil {
+		t.Fatalf("release pre-Erase array: %v", err)
+	}
+	if state.releases != 4 {
+		t.Fatalf("releases after Erase = %d, want 4", state.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(erased); err != nil {
+		t.Fatalf("close erased array value: %v", err)
+	}
+	if state.releases != state.clones {
+		t.Fatalf("unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
