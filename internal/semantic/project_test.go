@@ -1423,6 +1423,49 @@ func TestAnalyzeProjectSemanticsDiagnosesAmbiguousUnqualifiedReference(t *testin
 	}
 }
 
+func TestAnalyzeProjectSemanticsDiagnosesAmbiguousModuleDeclarationExpression(t *testing.T) {
+	library, _ := project.New("Library")
+	for _, moduleName := range []string{"API1", "API2"} {
+		_, err := library.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Name: "Run", Kind: ast.SubProcedure},
+			},
+		}, moduleName+".bas")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	value := &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Run"}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{
+			&ast.ConstantDeclaration{Name: "Value", Value: value},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %#v, want one ambiguity diagnostic", analysis.Diagnostics)
+	}
+	diagnostic := analysis.Diagnostics[0]
+	if diagnostic.Code != "SEM013" {
+		t.Fatalf("diagnostic code = %q, want SEM013", diagnostic.Code)
+	}
+	if diagnostic.Span != value.GetSpan() {
+		t.Fatalf("diagnostic span = %#v, want identifier span %#v", diagnostic.Span, value.GetSpan())
+	}
+}
+
 func TestAnalyzeProjectSemanticsDiagnosesAmbiguousLocalDeclarationExpression(t *testing.T) {
 	library, _ := project.New("Library")
 	for _, moduleName := range []string{"API1", "API2"} {
