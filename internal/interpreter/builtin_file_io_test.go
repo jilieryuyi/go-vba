@@ -8787,3 +8787,31 @@ Seek #1, 1 / 0`
 		t.Fatalf("Err.Number = %d, %v; want 52 (Bad file name or number), before evaluating position", got, err)
 	}
 }
+
+
+func TestSequentialFileStatementsRejectUnopenedHandleBeforeExpressions(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		source string
+	}{
+		{name: "Input", source: "Input #1, missingTarget"},
+		{name: "Write", source: "Write #1, 1 / 0"},
+		{name: "Print", source: "Print #1, 1 / 0"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			source := "On Error Resume Next\n" + test.source
+			if err := executeFileSourceResultForTest(ctx, source); err != nil {
+				t.Fatalf("execute %s against unopened file: %v", test.name, err)
+			}
+			value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+			if err != nil {
+				t.Fatalf("read Err.Number: %v", err)
+			}
+			got, err := value.Int64()
+			if err != nil || got != 52 {
+				t.Fatalf("Err.Number = %d, %v; want 52 before evaluating %s operands", got, err, test.name)
+			}
+		})
+	}
+}
