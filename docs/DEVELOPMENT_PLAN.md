@@ -10163,3 +10163,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused tests and full suite with actionable runner logs.
 - Normative references: Microsoft Learn EOF Function, Get Statement, Loc Function; MS-VBAL §5.4.5.12 Get Statement.
 - Test commit: `f7dae469d50761785b647a225044ac2b8f3cb655`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Random Put preserves the last-Get EOF state
+
+- [x] Add `TestRandomPutDoesNotClearLastGetEOF` to the existing `internal/interpreter/binary_file_io_test.go` module test file.
+- [x] Create a physically incomplete Random Get and verify EOF=True.
+- [x] Perform a complete Random Put to an earlier record and verify EOF remains True while Loc publishes the written record.
+- [x] Perform a subsequent complete Random Get and verify EOF becomes False and Loc reflects the read record.
+- [x] Keep the regression with the existing Binary/Random file-pointer tests; no new test file.
+- [ ] Execute the focused Random Get/Put/EOF tests and full `go test ./...` on a runner with actionable logs.
+- [ ] Continue the LP-05 state-transition matrix for Lock/Unlock, Print/Write, and failed provider operations; distinguish last-Get EOF from pointer and write side effects.
+- Test commit: `e751837f0d50cc5a5531e57b5d3de9b2f667f583`. Runtime execution remains unverified; no test pass is claimed.
+- Protocol scope: isolates successful Random Put from the last-Get EOF state; does not claim complete EOF/Loc or file-I/O conformance.
