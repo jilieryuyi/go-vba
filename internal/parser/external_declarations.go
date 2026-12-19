@@ -77,7 +77,7 @@ func (p *Parser) parseExternalDeclaration() ast.Declaration {
 		p.advance()
 	}
 	if p.peek().Kind == token.LeftParen {
-		decl.Parameters = p.parseParameterList()
+		decl.Parameters = p.parseParameterList(false)
 	}
 	if isFunction && p.matchKeyword("as") {
 		decl.ReturnType = p.parseTypeReference()
