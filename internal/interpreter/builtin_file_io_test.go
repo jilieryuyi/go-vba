@@ -3667,3 +3667,60 @@ Lock #1, 9 To 12`)
 		t.Fatal("Close #1 did not unregister the recovered file")
 	}
 }
+
+// TestVBALockAndUnlockRangeStatementsRetryProviderFailures verifies that
+// the VBA statement path preserves lock state and propagates provider errors
+// for both single-range Lock and Unlock, then succeeds after recovery.
+func TestVBALockAndUnlockRangeStatementsRetryProviderFailures(t *testing.T) {
+	t.Run("Lock # retries after provider failure", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "source-lock-retry.dat"
+		fs.files[path] = &memoryVBAStream{}
+		executeFileSource(t, ctx, `Open "source-lock-retry.dat" For Binary Access Read Write As #1`)
+		file := ctx.openFiles[1]
+		base := file.stream
+		providerErr := errors.New("source-level Lock provider failure")
+		file.stream = failingVBAFileRangeLocker{VBAFileStream: base, lockErr: providerErr}
+		if err := executeFileSourceResultForTest(ctx, "Lock #1, 2 To 5"); !errors.Is(err, providerErr) {
+			t.Fatalf("source-level Lock # = %v, want provider error", err)
+		}
+		if len(file.locked) != 0 || len(fs.files[path].locks) != 0 {
+			t.Fatalf("failed source-level Lock # published state: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+		file.stream = base
+		executeFileSource(t, ctx, "Lock #1, 2 To 5")
+		key := vbaFileRange{start: 2, end: 5}
+		if len(file.locked) != 1 || len(fs.files[path].locks) != 1 {
+			t.Fatalf("retried source-level Lock # state: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+		if _, ok := file.locked[key]; !ok {
+			t.Fatalf("retried source-level Lock # missing range %#v", key)
+		}
+		executeFileSource(t, ctx, "Close #1")
+	})
+
+	t.Run("Unlock # range retries after provider failure", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "source-unlock-retry.dat"
+		fs.files[path] = &memoryVBAStream{}
+		executeFileSource(t, ctx, `Open "source-unlock-retry.dat" For Binary Access Read Write As #2
+Lock #2, 3 To 7`)
+		file := ctx.openFiles[2]
+		base := file.stream
+		providerErr := errors.New("source-level range Unlock provider failure")
+		file.stream = failingVBAFileRangeLocker{VBAFileStream: base, unlockErr: providerErr}
+		if err := executeFileSourceResultForTest(ctx, "Unlock #2, 3 To 7"); !errors.Is(err, providerErr) {
+			t.Fatalf("source-level Unlock # range = %v, want provider error", err)
+		}
+		key := vbaFileRange{start: 3, end: 7}
+		if _, ok := file.locked[key]; !ok || len(fs.files[path].locks) != 1 {
+			t.Fatalf("failed source-level Unlock # lost state: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+		file.stream = base
+		executeFileSource(t, ctx, "Unlock #2, 3 To 7")
+		if len(file.locked) != 0 || len(fs.files[path].locks) != 0 {
+			t.Fatalf("retried source-level Unlock # left state: bookkeeping=%#v provider=%#v", file.locked, fs.files[path].locks)
+		}
+		executeFileSource(t, ctx, "Close #2")
+	})
+}
