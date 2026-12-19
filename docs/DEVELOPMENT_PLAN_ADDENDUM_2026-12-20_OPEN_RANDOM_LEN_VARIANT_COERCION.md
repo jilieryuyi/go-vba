@@ -80,5 +80,5 @@
 - [x] Extend the consolidated file-I/O test to verify initial Loc=0, Seek does not change Loc, successful Get updates Loc, a subsequent Seek preserves the previous completed record, and successful Put updates Loc.
 - [ ] Run focused Random Get/Put/Loc tests and the full Go suite; CI jobs remain queued without runner logs.
 - Normative reference: https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/loc-function
-- Implementation commit: `d46062ca09dd610226e0718cf969b167d2a443f3`.
+- Implementation commits: `d46062ca09dd610226e0718cf969b167d2a443f3`, `4ecb0b5d86d30d2f6df68fa96b9e410f9e43a57d`.
 - Status: regression correction committed; runtime/CI execution remains unverified.
