@@ -1,3 +1,12 @@
+## 2026-12-19 — Dynamic nested UDT descriptor fixture correction and CI recheck
+
+- [x] Source-audit the stream codec API and correct the regression fixture to construct `VBAUDTStreamLayout` with `NewVBAUDTStreamLayout`, `ElementNested`, and the exact typed descriptor dimensions.
+- [x] Keep all cases in the existing `internal/interpreter/vba_udt_layout_test.go`; no additional test file.
+- [x] Commit: `7f4118eeb0814fe43cb3e9dd19ae838904e995e6` (fixture correction); `897c2687689896da34efaa3661d5fd13645241df` (tracked follow-up).
+- [ ] Focused test execution and full test verification remain unconfirmed.
+- [ ] CI run #25186 (`50470591406`): Windows native Automation failed while its job exposed no steps; Go 1.23 Linux was still queued at last inspection. This is infrastructure/status evidence only, not proof of test success or failure.
+- Next: validate the dynamic Variant array descriptor grammar and its element type/length boundaries; then audit Get/Put file-pointer and record-length semantics.
+
 ## 2026-12-19 — Dynamic nested UDT array descriptor boundary matrix
 
 - [x] Add a consolidated Random/Binary regression matrix for invalid dynamic nested-UDT array ranks, truncated dimension descriptors, zero element counts, Long upper-bound overflow, truncated nested elements, and truncated following members.
