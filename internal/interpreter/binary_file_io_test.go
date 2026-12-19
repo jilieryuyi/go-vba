@@ -2068,6 +2068,14 @@ func (s *failOnceAbsoluteSeekVBAFileStream) Seek(offset int64, whence int) (int6
 	return s.VBAFileStream.Seek(offset, whence)
 }
 
+func (s *failOnceAbsoluteSeekVBAFileStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return errors.New("underlying stream does not support truncation")
+	}
+	return resizer.Truncate(size)
+}
+
 // TestRandomPutRecordAdvanceFailureKeepsCommittedRecordState verifies that a
 // fully written Random record remains committed when positioning at the next
 // implicit record boundary fails.
@@ -2107,5 +2115,56 @@ func TestRandomPutRecordAdvanceFailureKeepsCommittedRecordState(t *testing.T) {
 	}
 	if got, want := fs.files[path].data, []byte{0xaa, 0xbb, 0xcc, 0xdd, 5, 6}; !bytes.Equal(got, want) {
 		t.Fatalf("bytes after failed post-write advance = %v, want committed record %v", got, want)
+	}
+}
+
+
+// TestRandomSeekPositionFailureAfterExtensionRestoresCursorAndLastGetState
+// distinguishes a provider failure at the final positioning step from a
+// failure to extend the file. The extension is already committed, but the
+// failed Seek must restore the pre-operation cursor and preserve last-Get
+// EOF/Loc state.
+func TestRandomSeekPositionFailureAfterExtensionRestoresCursorAndLastGetState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-position-provider-failure-after-extension.dat"
+	original := []byte{1, 2, 3, 4, 5, 6}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	if err := ctx.OpenFileNumber(164, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(164, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileRecord(164, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+
+	file := ctx.openFiles[164]
+	providerErr := errors.New("provider rejected final Random Seek position")
+	stream := &failOnceAbsoluteSeekVBAFileStream{
+		VBAFileStream: file.stream,
+		target:        8,
+		seekErr:       providerErr,
+	}
+	file.stream = stream
+
+	if _, err := ctx.SeekFileRecord(164, 3); !errors.Is(err, providerErr) {
+		t.Fatalf("Random Seek positioning error = %v, want provider error", err)
+	}
+	if !stream.failed {
+		t.Fatal("provider did not reject the final Random Seek position")
+	}
+	if eof, err := ctx.EOF(164); err != nil || !eof {
+		t.Fatalf("EOF after failed Random Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(164); err != nil || loc != 0 {
+		t.Fatalf("Loc after failed Random Seek = %d, %v; want unchanged 0", loc, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after failed Random Seek = %d, %v; want restored position 6", cursor, err)
+	}
+	want := append(append([]byte(nil), original...), make([]byte, 6)...)
+	if got := fs.files[path].data; !bytes.Equal(got, want) {
+		t.Fatalf("file after failed final positioning = %v, want committed extension %v", got, want)
 	}
 }
