@@ -1044,3 +1044,36 @@ func TestGetAttrRejectsEmptyPathBeforeFilesystemLookup(t *testing.T) {
 		t.Fatal("GetAttr with an empty pathname must fail")
 	}
 }
+
+
+func TestDirEmptyPathResetsEnumerationCursor(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"alpha.txt": {Size: 1},
+		"beta.txt":  {Size: 2},
+	}})
+
+	eval := func(expression string) string {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		got, err := value.Text()
+		if err != nil {
+			t.Fatalf("%s result is not a string: %v", expression, err)
+		}
+		return got
+	}
+
+	first := eval(`Dir("*.txt")`)
+	if first == "" {
+		t.Fatal("Dir wildcard search unexpectedly returned no first entry")
+	}
+	if got := eval(`Dir("")`); got != "" {
+		t.Fatalf(`Dir("") = %q, want empty string`, got)
+	}
+	if got := eval(`Dir()`); got != "" {
+		t.Fatalf("Dir() after Dir(\"\") = %q, want empty string because the prior enumeration was reset", got)
+	}
+}
