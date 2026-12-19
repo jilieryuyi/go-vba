@@ -23319,3 +23319,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Tests remain in `internal/interpreter/binary_file_io_test.go`; no additional test file was created.
 - Validation: not executed in this session. Previous GitHub Actions run #25274 failed in both jobs without step/log details; this is treated as infrastructure/diagnostic blockage, not as evidence of a source failure or a passing suite.
 - Test commit: `d05a6a97a0c072c7f8b02849155491e812423708`.
+
+
+## 2026-12-19 — Rejected Random Get preserves prior physical-EOF state
+
+- Added `TestRandomGetInvalidRecordPreservesPreviousIncompleteEOFState` to the existing `internal/interpreter/get_put_file_test.go`.
+- The test first performs a physically incomplete four-byte Random Get from a three-byte stream, then rejects record zero and a record number above the VBA Long maximum. It checks that invalid requests do not move the stream, do not publish a completed Loc record, and do not clear EOF's prior incomplete-Get state.
+- Test commit: `411b2049c6fb605783c78d39ffd5cbd4eda612e7`.
+- Plan tracking commit: `aff75e097117c5ef52f5f1c1a67f0ddb06a9e478`.
+- Validation: execution is pending; no test pass is claimed. CI failures remain non-blocking and must be distinguished from actual test execution.
