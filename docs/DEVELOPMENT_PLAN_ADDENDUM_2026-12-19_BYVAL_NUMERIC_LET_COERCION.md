@@ -56,3 +56,21 @@ This closes scalar source-level setter value semantics only. Array-valued setter
 - [ ] Preserve declared ByRef behavior for setter index parameters.
 - [ ] Keep array-valued final setter parameters isolated for their dedicated array semantics review.
 - [ ] Add regression coverage to the existing consolidated Host/property test module files, not a new one.
+
+## 2026-12-19 — Host named Property Let/Set value binding
+
+### Progress
+- [x] Host named-argument Property Let/Set scalar final value parameters declared ByRef are no longer sampled, leased, staged, or written back through the supplied Host reference.
+- [x] The final value is rebound as a local forced-ByVal argument; numeric typed initialization therefore follows the same Let-coercion path as other forced-ByVal parameters.
+- [x] Earlier index parameters continue to use their declared ByRef references and transaction handling.
+- [x] Added regression coverage in the existing consolidated `internal/interpreter/property_test.go`: final Host value reference receives zero reads/writes, ByRef index reference receives one read/write and is updated, and setter stores the mutated local value.
+- [ ] Add equivalent Property Set Host named-argument coverage.
+- [ ] Verify Host omitted/default/optional argument layouts and duplicate aliases around setter value parameter.
+- [ ] Audit array-valued setter value parameters separately; no conformance claim.
+- [ ] Run focused and full test suites once an actionable runner is available.
+
+### Commits
+- Host named setter implementation: `ba791445e6a36443fff3c1daea312e8471c62aa4`.
+- Host named setter regression and follow-up assertions: `e6b1e2aa173ee0c9775da39e808ba94928cb8b74`, `34ec42a2a51c0847605d6790431b1d66b95cfd7d`, `122ad64e8558400f97bd28632f1050011efc09c7`.
+
+This closes only scalar Host named Property Let binding by inspection and regression authoring; runtime test execution remains pending. Overall MS-VBAL protocol coverage is not 100%.
