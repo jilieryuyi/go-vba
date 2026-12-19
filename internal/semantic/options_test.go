@@ -1,12 +1,14 @@
 package semantic
 
-// ---- Consolidated from option_explicit_test.go ----
 import (
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 )
+
+// ---- Consolidated from option_explicit_test.go ----
 
 func TestDiagnoseUndeclaredIdentifiersRequiresOptionExplicit(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 2, Column: 1}, End: source.Position{Line: 2, Column: 6}}
@@ -58,13 +60,6 @@ func TestResolveAndDiagnoseOptionExplicitCollectsStatementReferences(t *testing.
 
 
 // ---- Consolidated from options_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/lexer"
-	"github.com/jilieryuyi/go-vba/internal/parser"
-)
 
 func parseOptionsModule(t *testing.T, name, sourceText string) *ast.Module {
 	t.Helper()
