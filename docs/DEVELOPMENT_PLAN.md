@@ -1,3 +1,14 @@
+## 2026-12-19 — Random stream UDT Variant prefix plus malformed dynamic-array descriptor
+
+- [x] Add a source-level malformed-record matrix where a valid Currency Variant member precedes a malformed dynamic Long-array descriptor and a trailing Byte member.
+- [x] Verify the decoder reaches the correct variable-width member boundary after the Variant and leaves the original Variant, array bounds/elements, and trailing scalar unchanged on failure.
+- [x] Verify a complete fixed-length Random record is consumed despite the logical UDT payload being malformed.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Execute focused stream UDT tests and the full Go suite on a runner with actionable logs.
+- [ ] Add equivalent nested dynamic UDT-array malformed-member cases for stream-layout UDTs; audit malformed Variant descriptors and payload truncation separately.
+- Test commit: pending.
+- Protocol scope: validates declaration-order cursoring across a successfully decoded Variant prefix into a malformed dynamic-array member; does not establish full MS-VBAL UDT coverage.
+
 ## 2026-12-19 — Random stream-layout UDT malformed dynamic-array record boundaries
 
 - [x] Add a source-level Random Get malformed descriptor matrix for stream-layout UDTs with a dynamic Long array followed by a scalar Byte.
@@ -6,7 +17,7 @@
 - [x] Keep all cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused Random stream UDT tests and `go test ./...` on a functioning runner. No test pass is claimed without execution evidence.
 - [ ] Extend equivalent malformed dynamic-member matrix to Variant and nested UDT arrays; then compare Random full-record advancement with Binary staged-peek cursor semantics.
-- Test commit: `0c7ed2a970c8d8589cb62bb4278929bb99e0bb2b`. GitHub Actions returned no associated push run at checkpoint; focused execution remains unverified.
+- Test commits: `0c7ed2a970c8d8589cb62bb4278929bb99e0bb2b` (test addition) and `014168ef78119445b075cfe14e6dec02a2d23bd6` (fixture hardening). GitHub Actions returned no associated push run at checkpoint; focused execution remains unverified.
 - Protocol scope: distinguishes malformed logical payload in a completely read Random record from a physically truncated Random record; not a claim of complete MS-VBAL UDT coverage.
 
 ## 2026-12-19 — Random source-level UDT variable-width member integration
