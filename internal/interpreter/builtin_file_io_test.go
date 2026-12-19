@@ -2995,3 +2995,67 @@ func TestLockUnlockProviderFailuresPreserveBookkeeping(t *testing.T) {
 		}
 	})
 }
+
+
+// failOnceCloseVBAFileStream models a provider whose first Close fails without
+// releasing the underlying stream or its locks, but whose retry succeeds.
+type failOnceCloseVBAFileStream struct {
+	VBAFileStream
+	closeErr error
+	failed bool
+}
+
+func (s *failOnceCloseVBAFileStream) Close() error {
+	if !s.failed {
+		s.failed = true
+		return s.closeErr
+	}
+	return s.VBAFileStream.Close()
+}
+
+// TestCloseFailureRetainsFileAndLockStateForRetry verifies that failed Close
+// leaves the file number and lock bookkeeping intact, while a successful retry
+// releases provider locks and unregisters the file number.
+func TestCloseFailureRetainsFileAndLockStateForRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "close-failure-retains-locks.dat"
+	fs.files[path] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(174, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	start, end := int64(2), int64(6)
+	if err := ctx.LockFileNumber(174, &start, &end); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[174]
+	providerErr := errors.New("provider close failed before releasing locks")
+	stream := &failOnceCloseVBAFileStream{VBAFileStream: file.stream, closeErr: providerErr}
+	file.stream = stream
+
+	if err := ctx.CloseFileNumber(174); !errors.Is(err, providerErr) {
+		t.Fatalf("first Close = %v, want provider error", err)
+	}
+	if ctx.openFiles[174] != file {
+		t.Fatal("failed Close must retain the registered file handle")
+	}
+	key := vbaFileRange{start: start, end: end}
+	if _, exists := file.locked[key]; !exists {
+		t.Fatalf("failed Close lost lock bookkeeping for %#v", key)
+	}
+	if len(fs.files[path].locks) != 1 {
+		t.Fatalf("failed Close released provider lock unexpectedly: %#v", fs.files[path].locks)
+	}
+
+	if err := ctx.CloseFileNumber(174); err != nil {
+		t.Fatalf("retry Close after provider recovery: %v", err)
+	}
+	if ctx.openFiles[174] != nil {
+		t.Fatal("successful Close retry must unregister the file number")
+	}
+	if len(fs.files[path].locks) != 0 {
+		t.Fatalf("successful Close retry did not release provider locks: %#v", fs.files[path].locks)
+	}
+	if !fs.files[path].closed {
+		t.Fatal("successful Close retry did not close the provider stream")
+	}
+}
