@@ -23619,3 +23619,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Implementation commits: `6fc3e394bcbd40b76a9c41cd43e250ec1924db49`, `24b33d6eb2bdc55b47a1381665fe872b60be2b61`; test commit: `a4f2ae34651fef0c04f5d950e1637d0254e76f84`.
 - CI run #25606 (`50502919618`) was queued for the test commit; no steps or test output were available at inspection. The latest implementation commit is newer than that run; validation remains pending.
 - This is a provider-boundary hardening, not an MS-VBAL coverage claim. Protocol coverage remains unquantified and below the declared 100% target until the normative clause matrix is complete.
+
+
+## 2026-12-20 — Source-level Open mode/access conformance
+
+- Added `TestOpenSourceRejectsModeAccessCombinations` to the existing file-I/O test module. It exercises three invalid combinations through the source parser and interpreter (Input + Write, Output + Read, Append + Read), then verifies no file number is registered and no provider stream is created.
+- This complements the existing lower-level `OpenFileNumber` mode/access matrix with source-level integration coverage. It does not establish full Open statement conformance.
+- Test commit: `c7308e26f1f1337e893114e4781a574b8fcb65cc`.
+- Focused/full test execution remains pending; the latest CI status must be checked independently. No pass is claimed.
+- MS-VBAL reference: 5.4.5.1 Open Statement, Static Semantics (Input requires Read; Output requires Write; Append permits Write or Read Write).
