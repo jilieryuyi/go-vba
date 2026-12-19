@@ -40,3 +40,11 @@
 - [ ] CI/test execution pending; no pass is claimed.
 - Implementation: `ba791445e6a36443fff3c1daea312e8471c62aa4`.
 - Regression updates: `e6b1e2aa173ee0c9775da39e808ba94928cb8b74`, `34ec42a2a51c0847605d6790431b1d66b95cfd7d`, `122ad64e8558400f97bd28632f1050011efc09c7`.
+
+## 2026-12-19 — Host named Property Set regression
+
+- [x] Added `TestHostNamedPropertySetTreatsFinalByRefValueAsByVal` to the consolidated `internal/interpreter/property_test.go`.
+- [x] Covers Object-valued Property Set with a final declaration marked ByRef: the final Host reference has no reads/writes, the preceding ByRef index updates, and mutation of the local setter value does not overwrite caller storage.
+- [ ] Optional/Missing argument layouts, omitted optional indexes, duplicate aliases, and array-valued setter parameters remain open.
+- [ ] CI run #25696 (`50507377319`) for this test commit is queued; no execution result is available. No test pass is claimed.
+
