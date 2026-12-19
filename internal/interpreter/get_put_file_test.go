@@ -10152,3 +10152,33 @@ func TestGetEvaluatesRecordNumberBeforeResolvingTarget(t *testing.T) {
 		t.Fatalf("target was resolved before invalid record position: %v", err)
 	}
 }
+
+func TestBinaryGetIntoArrayElementVariableExpression(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-array-element.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Integer(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("values", values, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \""+path+"\" For Binary Access Read Write As #149\nGet #149,, values(0)\nClose #149")
+	got, err := ctx.Variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements, err := got.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := elements[0].Int64()
+	if err != nil || first != 0x1234 {
+		t.Fatalf("values(0) = %d, %v; want %d", first, err, 0x1234)
+	}
+	second, err := elements[1].Int64()
+	if err != nil || second != 0 {
+		t.Fatalf("values(1) = %d, %v; want untouched zero", second, err)
+	}
+}
