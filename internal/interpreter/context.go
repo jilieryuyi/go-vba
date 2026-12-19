@@ -4596,6 +4596,27 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
 	}
+
+	// Evaluate and coerce the optional position before evaluating the target.
+	// Reuse the converted value across mode-specific read paths.
+	var recordPosition int64
+	var recordPositionPtr *int64
+	if statement.RecordNumber != nil {
+		positionName := "Get position"
+		if file.mode == VBAFileRandom {
+			positionName = "Get record"
+		}
+		recordPosition, err = c.evaluateFilePosition(statement.RecordNumber, positionName)
+		if err != nil {
+			return err
+		}
+		recordPositionPtr = &recordPosition
+	} else if file.mode == VBAFileRandom {
+		recordPosition, err = c.SeekFileNumber(number, nil)
+		if err != nil {
+			return err
+		}
+	}
 	current, err := c.Evaluate(statement.Target)
 	if err != nil {
 		return err
@@ -4708,34 +4729,12 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	var data []byte
 	var value runtime.Variant
 	if file.mode == VBAFileRandom {
-		record := int64(0)
-		if statement.RecordNumber != nil {
-			record, err = c.evaluateFilePosition(statement.RecordNumber, "Get record")
-		} else {
-			record, err = c.SeekFileNumber(number, nil)
-		}
-		if err != nil {
-			return err
-		}
-		data, err = c.GetFileRecord(number, record)
+		data, err = c.GetFileRecord(number, recordPosition)
 	} else if file.mode == VBAFileBinary && udtStreamLayout != nil {
-		var position *int64
-		if statement.RecordNumber != nil {
-			value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
-			if evalErr != nil { return evalErr }
-			position = &value
-		}
-		data, udtBinaryStart, err = c.PeekFileBytes(number, position)
+		data, udtBinaryStart, err = c.PeekFileBytes(number, recordPositionPtr)
 		udtBinaryStartValid = err == nil
 	} else if file.mode == VBAFileBinary && binaryVariantArray {
-		var position *int64
-		if statement.RecordNumber != nil {
-			value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
-			if evalErr != nil {
-				return evalErr
-			}
-			position = &value
-		}
+		position := recordPositionPtr
 		// Binary Variant arrays have no array bounds descriptor. The caller's
 		// already allocated destination supplies the element count and each
 		// String element's byte width.
@@ -4795,15 +4794,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			}
 		}
 	} else if variantTarget {
-		var position int64
-		var positionPtr *int64
-		if statement.RecordNumber != nil {
-			position, err = c.evaluateFilePosition(statement.RecordNumber, "Get position")
-			if err != nil {
-				return err
-			}
-			positionPtr = &position
-		}
+		positionPtr := recordPositionPtr
 		header, readErr := c.GetFileBytes(number, positionPtr, 2)
 		if readErr != nil {
 			return readErr
@@ -4832,7 +4823,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		}
 		var payloadPosition *int64
 		if positionPtr != nil {
-			next := position + 2
+			next := recordPosition + 2
 			payloadPosition = &next
 		}
 		payload, readErr := c.GetFileBytes(number, payloadPosition, payloadSize)
@@ -4841,15 +4832,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		}
 		data = append(header, payload...)
 	} else {
-		var position *int64
-		if statement.RecordNumber != nil {
-			value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Get position")
-			if evalErr != nil {
-				return evalErr
-			}
-			position = &value
-		}
-		data, err = c.GetFileBytes(number, position, size)
+		data, err = c.GetFileBytes(number, recordPositionPtr, size)
 	}
 	if err != nil {
 		return err
