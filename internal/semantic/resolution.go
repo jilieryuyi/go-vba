@@ -115,6 +115,9 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 					if variable == nil {
 						continue
 					}
+					if variable.Type != nil {
+						addExpression(variable.Type.FixedLength)
+					}
 					for _, bound := range variable.Dimensions {
 						if bound != nil {
 							addExpression(bound.Lower)
@@ -123,6 +126,9 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 					}
 				}
 			case *ast.ConstantDeclaration:
+				if declaration.Type != nil {
+					addExpression(declaration.Type.FixedLength)
+				}
 				addExpression(declaration.Value)
 			}
 		case *ast.RandomizeStatement:
