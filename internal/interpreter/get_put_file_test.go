@@ -7616,3 +7616,35 @@ func TestBinaryGetZeroByteCountClearsEOFWithoutConsumingBytes(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomGetImplicitRetryAfterExplicitRecordEOFReadsNextUncompletedRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-explicit-eof-implicit-retry.dat"
+	base := &memoryVBAStream{data: []byte{101, 0, 0, 0, 202, 0, 0, 0, 47, 1, 0, 0}}
+	fs.files[path] = base
+	if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil { t.Fatal(err) }
+	if err := executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read Write As #130 Len = 4\nGet #130, 1, value"); err != nil { t.Fatal(err) }
+	got, err := ctx.Variables.Get("value")
+	if err != nil { t.Fatal(err) }
+	if number, _ := got.Int64(); number != 101 { t.Fatalf("first Random Get = %v, want 101", got) }
+
+	file := ctx.openFiles[130]
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: base, limit: 2, err: io.EOF}
+	partial, err := ctx.GetFileRecord(130, 2)
+	if !errors.Is(err, io.ErrUnexpectedEOF) || len(partial) != 2 { t.Fatalf("explicit record 2 partial Get = %v, %v; want two bytes and io.ErrUnexpectedEOF", partial, err) }
+	if loc, err := ctx.Loc(130); err != nil || loc != 1 { t.Fatalf("Loc after incomplete record 2 = %d, %v; want last complete record 1", loc, err) }
+	if eof, err := ctx.EOF(130); err != nil || !eof { t.Fatalf("EOF after incomplete record 2 = %v, %v; want true", eof, err) }
+
+	// Restore the underlying provider and omit the record argument. The failed
+	// record was never completed, so implicit Get retries record 2, not 3.
+	file.stream = base
+	if err := executeFileSource(t, ctx, "Get #130,, value"); err != nil { t.Fatalf("implicit Get retry after truncated explicit record: %v", err) }
+	got, err = ctx.Variables.Get("value")
+	if err != nil { t.Fatal(err) }
+	if number, _ := got.Int64(); number != 202 { t.Fatalf("implicit Get after failed record 2 = %v, want record 2 value 202", got) }
+	if loc, err := ctx.Loc(130); err != nil || loc != 2 { t.Fatalf("Loc after implicit retry = %d, %v; want 2", loc, err) }
+	if eof, err := ctx.EOF(130); err != nil || eof { t.Fatalf("EOF after successful implicit retry = %v, %v; want false", eof, err) }
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 { t.Fatalf("cursor after implicit retry = %d, %v; want 8", cursor, err) }
+	if err := ctx.CloseFileNumber(130); err != nil { t.Fatal(err) }
+}
