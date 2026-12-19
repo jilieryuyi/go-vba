@@ -5173,6 +5173,9 @@ func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) er
 	if err != nil {
 		return err
 	}
+	if c.openFile(number, "Seek") == nil {
+		return fmt.Errorf("Seek: file number %d is not open", number)
+	}
 	value, err := c.Evaluate(statement.Position)
 	if err != nil {
 		return err
