@@ -1,3 +1,15 @@
+## 2026-12-20 — Seek recovery when provider moves before returning an error
+
+- [x] Add a provider double that actually moves the backing cursor to the requested absolute offset and then returns an injected error once.
+- [x] Cover both Binary byte-position Seek and Random record-position Seek.
+- [x] Verify Binary/Random file extension remains in place after the positioning failure.
+- [x] Verify the helper restores and validates the original stream cursor despite the provider's partial side effect.
+- [x] Verify `Loc` and incomplete-Get `EOF` remain unchanged, and retry reaches the requested position.
+- [x] Keep the provider double and regressions in `internal/interpreter/get_put_file_test.go`; no additional test file and no runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; recent Actions runs are queued without runner execution.
+- Protocol scope: failure recovery when a stream provider mutates its cursor before returning a Seek error; not a claim that every provider failure mode or the complete language protocol is covered.
+- Test commit: `f0b323e431d46925347767d7ba852ca72aa7a587`.
+
 ## 2026-12-20 — Binary Seek positioning failure after extension
 
 - [x] Inject a one-shot failure in the Binary Seek positioning operation after writable-file extension succeeds.
