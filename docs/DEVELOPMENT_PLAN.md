@@ -1,3 +1,12 @@
+## 2026-12-19 — Numeric statement-label fixture correction
+
+- [x] Correct the consolidated procedure-parser numeric-label boundary fixture in `internal/parser/parser_test.go`: use actual newline characters between the procedure declaration, numeric label, and terminator. The previous escaped-backslash form fed one physical source line to the lexer and did not exercise the intended procedure-label parser path.
+- [x] Preserve the existing table-driven boundary matrix (zero, leading-zero zero, signed-32-bit maximum, leading-zero maximum, first out-of-range value, uint32 overflow, and very large decimal overflow) in the same parser test file.
+- [ ] Execute the focused parser boundary test, full Go suite, race, vet, formatting, and Windows native Automation against the fix; no passing result is claimed until runner output is available.
+- Fix commit: `bf290d0d5bf41fa6b74e8c4de3744543f2ade88b`.
+- CI baseline: prior push run #25631 (`50504315520`) for `05fcb6de` was queued for both Linux Go 1.23 and Windows native Automation, with no steps/logs. The fix commit had no push run at the time of inspection.
+- Protocol scope: repairs a parser test-fixture defect; it does not add or claim a new VBA language feature.
+
 ## 2026-12-19 — Follow-up fixes from CI #25507
 
 - [x] Fix `context.go` stateful GoTo target scope: keep the stateful target available to the Do/While/With transfer branch.
