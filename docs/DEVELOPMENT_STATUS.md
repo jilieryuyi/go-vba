@@ -1,3 +1,11 @@
+## 2026-12-20 — Seek logical-position overflow boundary
+
+- Added `TestSeekCurrentPositionRejectsUnrepresentableLogicalPosition` to `internal/interpreter/get_put_file_test.go`. It covers Binary byte offsets and Random record offsets at the maximum signed stream position and checks that the 1-based logical position conversion returns `runtime.ErrOverflow`.
+- Test commit: `32c961f71a68b9d57a1b6d5372bf524f4bd02c93`; plan commit: `475e948c0d99ac732cc007d369a0cfa32e46f00f`.
+- CI baseline observed before this increment: push run #25862 (`50515035036`) for prior HEAD `ee467c738854b39f6a6f7a0d0f3e8da278806483` was queued. Earlier run #25737 (`50508986439`) also had both Go and Windows Automation jobs queued with `steps=null`; no actionable logs or test result were available.
+- Validation: this increment has not been executed locally or by an Actions runner yet. No pass is claimed. Check the new test commit's push run after the documentation commit.
+- Protocol scope: Seek logical-position overflow boundary only. LP-01 and related protocol work remain in progress; no overall protocol coverage percentage is claimed.
+
 ## 2026-12-19 — Follow-up fixes from CI #25507
 
 - [x] Fix `context.go` stateful GoTo target scope: keep the stateful target available to the Do/While/With transfer branch.
