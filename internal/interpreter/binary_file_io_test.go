@@ -1657,3 +1657,39 @@ func TestBinaryZeroByteGetClearsPriorIncompleteEOFWithoutMovingLoc(t *testing.T)
 		t.Fatalf("stream cursor after zero-byte Get = %d, %v; want unchanged EOF position 1", got, err)
 	}
 }
+
+
+func TestPeekFileBytesRestoresCursorAndCommitAdvancesByConsumedWidth(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["peek.dat"] = &memoryVBAStream{data: []byte{10, 20, 30, 40, 50}}
+	if err := ctx.OpenFileNumber(30, "peek.dat", VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if _, err := fs.files["peek.dat"].Seek(2, io.SeekStart); err != nil { t.Fatal(err) }
+	data, start, err := ctx.PeekFileBytes(30, nil)
+	if err != nil { t.Fatal(err) }
+	if start != 2 || !bytes.Equal(data, []byte{30, 40, 50}) { t.Fatalf("peek = %v at %d", data, start) }
+	if position, _ := fs.files["peek.dat"].Seek(0, io.SeekCurrent); position != 2 { t.Fatalf("peek moved cursor to %d", position) }
+	if err := ctx.CommitPeekedFileBytes(30, start, 2); err != nil { t.Fatal(err) }
+	if position, _ := fs.files["peek.dat"].Seek(0, io.SeekCurrent); position != 4 { t.Fatalf("commit cursor = %d, want 4", position) }
+}
+
+func TestPeekFileBytesExplicitPositionDoesNotChangeOriginalCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["peek-position.dat"] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
+	if err := ctx.OpenFileNumber(31, "peek-position.dat", VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if _, err := fs.files["peek-position.dat"].Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+	position := int64(3)
+	data, start, err := ctx.PeekFileBytes(31, &position)
+	if err != nil { t.Fatal(err) }
+	if start != 2 || !bytes.Equal(data, []byte{3, 4}) { t.Fatalf("explicit peek = %v at %d", data, start) }
+	if current, _ := fs.files["peek-position.dat"].Seek(0, io.SeekCurrent); current != 1 { t.Fatalf("explicit peek changed original cursor to %d", current) }
+	if err := ctx.CommitPeekedFileBytes(31, start, 1); err != nil { t.Fatal(err) }
+	if current, _ := fs.files["peek-position.dat"].Seek(0, io.SeekCurrent); current != 3 { t.Fatalf("explicit commit cursor = %d, want 3", current) }
+}
+
+func TestCommitPeekedFileBytesRejectsInvalidOffsets(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := ctx.OpenFileNumber(32, "peek-invalid.dat", VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	for _, tc := range []struct{ start int64; count int }{{-1, 0}, {0, -1}, {math.MaxInt64, 1}} {
+		if err := ctx.CommitPeekedFileBytes(32, tc.start, tc.count); err == nil { t.Errorf("commit (%d, %d) unexpectedly succeeded", tc.start, tc.count) }
+	}
+}
