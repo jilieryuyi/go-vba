@@ -6819,18 +6819,24 @@ func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 	for _, tc := range []struct {
 		name string
 		missingIndex bool
+		suppliedIndex bool
 		wantIndex int64
+		wantIndexReference int64
 	}{
 		{name: "optional index omitted by name", wantIndex: 6},
 		{name: "optional index explicitly Missing", missingIndex: true, wantIndex: 6},
+		{name: "optional ByRef index supplied after final value", suppliedIndex: true, wantIndex: 9, wantIndexReference: 9},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			valueReference := &propertySetterHostArgumentReference{value: source.Clone()}
-			args := make([]HostCallArgument, 0, 2)
+			args := []HostCallArgument{{Name: "newValue", Value: source.Clone(), Reference: valueReference}}
+			var indexReference *propertySetterHostArgumentReference
 			if tc.missingIndex {
 				args = append(args, HostCallArgument{Name: "index", Value: runtime.Missing()})
+			} else if tc.suppliedIndex {
+				indexReference = &propertySetterHostArgumentReference{value: runtime.Long(8)}
+				args = append(args, HostCallArgument{Name: "index", Value: runtime.Long(8), Reference: indexReference})
 			}
-			args = append(args, HostCallArgument{Name: "newValue", Value: source.Clone(), Reference: valueReference})
 			_, callErr := class.AssignPropertyWithNamedArguments("Child", args, ast.SetAssignment)
 			if callErr != nil {
 				t.Fatalf("assign named Property Set: %v", callErr)
@@ -6844,6 +6850,14 @@ func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 			if got := readIndex(); got != tc.wantIndex {
 				t.Errorf("stored index = %d, want %d", got, tc.wantIndex)
 			}
+			if indexReference != nil {
+				if got, valueErr := indexReference.value.Int64(); valueErr != nil || got != tc.wantIndexReference {
+					t.Errorf("Optional ByRef index reference = %v, %v; want %d", indexReference.value, valueErr, tc.wantIndexReference)
+				}
+				if indexReference.reads != 1 || indexReference.writes != 1 {
+					t.Errorf("Optional ByRef index callbacks = reads %d, writes %d; want one read and one write", indexReference.reads, indexReference.writes)
+				}
+			}
 			stored, getErr := ctx.Evaluate(parseExpressionForContext("item.Child"))
 			if getErr != nil {
 				t.Fatal(getErr)
@@ -6854,4 +6868,3 @@ func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 		})
 	}
 }
-
