@@ -1,3 +1,13 @@
+## 2026-12-20 — Open provider nil-stream contract
+
+- [x] Extend the existing Open provider fixture to model a provider returning `(nil, nil)`.
+- [x] Verify Open rejects the invalid provider result with an explicit nil-stream error and does not register the requested file number.
+- [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: Open stream acquisition/provider contract and failed-open state atomicity; this validates an implementation boundary supporting the VBA Open statement, not a separately specified language clause.
+- Test commit: `94da047615f44c70faef729e33266866e4303c43`.
+- CI: latest observed prior run #25946 (`50519217022`) remained queued; the new test commit has not yet been observed in Actions.
+
 ## 2026-12-20 — Open same-path association mode matrix
 
 - [x] Extend the existing Open/file-I/O test suite to cover additional Input, Binary, and Random associations to a path already open under another file number.
