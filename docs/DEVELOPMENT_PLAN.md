@@ -9778,3 +9778,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - **LP-05/LP-06:** Extended the existing fixed-array + nested-UDT Binary round-trip to byte position 3, with prefix/sentinel preservation and unchanged member/bound assertions. Test commit `1131b1b00763fbee85e4a22cc8145d8dc379c0d3`; malformed nested-member nonzero-offset rollback remains open.
 
 - **LP-05/LP-06:** Extended the existing malformed nested fixed-String UDT Binary Get regression to explicit byte position 3; it asserts parent/nested destination atomicity, payload-consumed cursor position, and preservation of prefix/payload/sentinel bytes. Commits `b48aa0ac88f8005962885545d43faa4a5b14606c` and `150adba292a0f48a278973d8ce9b5d1f03171bc1`. Truncated nested payload at nonzero offset remains open.
+
+- **LP-05/LP-06:** Added nonzero-offset Binary Get EOF tests for truncation inside a nested child and inside the parent tail; assertions cover parent/nested destination atomicity, cursor after physically available bytes, and unchanged source bytes. Test commit `a21247f583f22f6e651acf9d26369ce963883a87`. Runtime/spec cursor comparison and next-Get recovery audit remain open.
