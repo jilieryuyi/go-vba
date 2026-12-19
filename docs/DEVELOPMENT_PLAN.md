@@ -11720,3 +11720,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Verify compile and focused/full Go tests; Actions remain queued and no local Go execution evidence is available in this session.
 - Commits: `80fe0bc651d81aaee05f95303763d825e1d4047a` (recursive expression traversal), `b034280565139afd32c0b5ee0db1be04526bde25` (regression test).
 - Status: recursive expression substitution is implemented for the current AST expression variants; runtime validation remains blocked by queued CI. Protocol coverage remains unmeasured.
+- Follow-up: formatted the recursive binder to standard Go layout in `ed69c48a87fd6938e7a4031f53feb2a4fe8c2ecc`; test execution is still pending CI.
