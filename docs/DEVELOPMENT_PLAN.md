@@ -5,7 +5,7 @@
 - [x] Recognize `#` as a file-number marker after `Width` and `Reset`, avoiding false unterminated-date diagnostics for these statements.
 - [x] Tighten `canSharePropertyName`: only distinct Property Get/Let/Set accessors may share a name; ordinary procedures and non-property declarations now conflict.
 - [x] Correct the numeric statement-label diagnostic mismatch: numeric statement labels now emit the established PAR252 code consistently in statement-list and procedure parsing; consolidated parser tests assert PAR252.
-- [ ] Run consolidated parser/lexer/semantic/interpreter tests and full CI; latest push run #25620 was queued at the 2026-12-19 23:18 +08:00 check (no pass claimed).
+- [ ] Run consolidated parser/lexer/semantic/interpreter tests and full CI; latest push latest run #25624 (Test and Windows native Automation jobs) was queued at the 2026-12-19 23:18 +08:00 check (no pass claimed).
 - [ ] Investigate Windows native Automation and unsafe.Pointer vet findings after the Linux compile/test gate is green.
 - Fix commits: `93e4c4d2`, `1cf5fb21`, `81223a33`.
 - CI: run #25615 was still queued at the last status check; the earlier #25507 log remains the source of the listed failures. Do not treat queued jobs as a pass.
