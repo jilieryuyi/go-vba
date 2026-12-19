@@ -255,6 +255,15 @@ func (c *EvaluationContext) OpenFileNumberWithLock(number int, path string, mode
 	if c.openFiles[number] != nil {
 		return fmt.Errorf("%w: %d", ErrFileAlreadyOpen, number)
 	}
+	// MS-VBAL §5.4.5.1 prohibits Append/Output from associating a path
+	// that is already associated with any currently open file number.
+	if mode == VBAFileAppend || mode == VBAFileOutput {
+		for openNumber, openFile := range c.openFiles {
+			if openFile != nil && openFile.path == path {
+				return fmt.Errorf("%w: path %q is already associated with file number %d", ErrFileAlreadyOpen, path, openNumber)
+			}
+		}
+	}
 	if mode < VBAFileInput || mode > VBAFileRandom {
 		return fmt.Errorf("%w: Open mode %d", ErrBadFileMode, mode)
 	}
