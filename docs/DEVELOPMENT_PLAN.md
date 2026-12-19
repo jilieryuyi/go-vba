@@ -11730,5 +11730,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to the existing `internal/semantic/project_test.go` covering outer With members, nested With receiver paths, nested members, and source-AST immutability.
 - [ ] Audit other semantic consumers that walk expressions independently; this change covers lexical reference collection, not every semantic subsystem or runtime evaluation.
 - [ ] Execute focused/full Go tests when Actions runners become available.
-- Commits: `f062ed36a7c1bd3da6ec33fd8e0e904df6d08635` (With-aware lexical resolution), `82d536dca9317b89df327312f68eff8b4a36ee63` (regression test), `f814f4096079d5e72ead2e1bfc1f43ab73945a17` and `fb0939578fe23b07fab1c88bba761438d5ec18bc` (test fixture corrections).
+- Commits: `f062ed36a7c1bd3da6ec33fd8e0e904df6d08635` (With-aware lexical resolution), `82d536dca9317b89df327312f68eff8b4a36ee63` (regression test), `f814f4096079d5e72ead2e1bfc1f43ab73945a17` and `fb0939578fe23b07fab1c88bba761438d5ec18bc` and `c5641a64e53d7f00f489db714bdd86213d2ab25d` (test fixture corrections).
 - Status: lexical reference collection now resolves With-relative member paths across nested statement bodies; CI validation remains blocked by queued runners. Protocol coverage remains unmeasured.
