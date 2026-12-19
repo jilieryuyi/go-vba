@@ -23677,3 +23677,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file was created. Test commits: `af6a237a` (initial case matrix), `1c26164d` (corrected source Lock clause syntax).
 - Validation remains pending; do not treat committed test source as a passing test. The previously inspected CI run #25874 was queued without job steps/logs; inspect the latest push run after this test commit.
 - Next: audit restrictive Open Lock provider failure/error mapping, then continue FileLen/LOF/EOF/Loc/FreeFile/Close. LP-05 remains in progress; no overall 100% protocol coverage claim.
+
+
+## 2026-12-20 — Restrictive Open Lock source failure regression
+
+- Extended `TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit` in the existing `internal/interpreter/builtin_file_io_test.go` with a VBA source-level `Open ... Lock Read` case against a legacy provider lacking `FileSystemIOLocking`.
+- The test asserts the restrictive request fails before provider stream creation and file-number registration. The direct API case also asserts no stale file handle is registered.
+- No test file added. Test commit: `2ceeba56`.
+- Validation pending; source committed does not imply test pass. Latest observed Actions run #25880 was queued with both Go 1.23 and Windows native Automation jobs lacking steps/logs. Check the test commit's push run.
+- Remaining: validate exact provider failure-to-VBA error mapping and continue LP-05 FileLen/LOF/EOF/Loc/FreeFile/Close boundaries. Overall protocol coverage remains unmeasured; 100% is not claimed.
