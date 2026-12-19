@@ -6128,7 +6128,7 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 		if err != nil {
 			return err
 		}
-		converted, err := runtime.CLng(value)
+		converted, err := runtime.CInt(value)
 		if err != nil {
 			return fmt.Errorf("Open Len: %w", err)
 		}
