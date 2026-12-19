@@ -11691,3 +11691,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Confirm all recent Go changes compile and pass after GitHub Actions runners start; current observed Actions jobs remain queued with zero steps.
 - Commits: `038fb5e7dc239797d49a627b9c9a424d06e9f09f` (class/local target type resolution), `446381a559572a36fb91729ebb38d7d52914a69c` (class/local regression test), `085297de138580f76f2ea247428540a323b3a311` (recursive context propagation and comment correction).
 - Status: static classification expanded to class data members and locally declared targets; executable validation and remaining expression forms are open. Protocol coverage remains unmeasured.
+
+## 2026-12-20 — Get property accessors are not variable lvalues
+
+- [x] Make the Get target classifier explicitly distinguish a public class data field from a Property Get procedure: data fields are checked by declared type; property procedures are diagnosed as non-variable targets (SEM030), not silently treated as variables or incorrectly reported by declared return type.
+- [x] Add regression coverage in the existing `internal/semantic/project_test.go` module-level test; assert both forbidden Object field diagnostics and the separate non-variable Property Get diagnostic.
+- [x] Clarify the classifier contract and the remaining unknown/dynamic-binding boundary in code comments.
+- [ ] Extend the same lvalue classification to indexed class fields, imported/external object members, and qualified module members where the binder has enough declaration identity.
+- [ ] Run focused and full Go tests when Actions runners are available; latest observed workflows are still queued with zero steps.
+- Commits: `f21d061fea18997dc4687d8532f4090364890ba4` (Property Get regression), `5f1b993e01704fb93acd80716c8153fd4a5382da` (classifier contract clarification).
+- Status: statically resolved Property Get members are now explicitly rejected as non-variable targets; dynamic/late-bound member resolution remains open. Protocol coverage remains unmeasured.
