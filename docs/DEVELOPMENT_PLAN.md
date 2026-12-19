@@ -1,3 +1,13 @@
+## 2026-12-20 — Seek logical-position overflow boundary
+
+- [x] Add a provider double that reports the largest signed stream offset for a current-position query.
+- [x] Cover Binary byte-position and Random record-position conversion to VBA's 1-based logical position.
+- [x] Assert both paths return `runtime.ErrOverflow` rather than wrapping the logical position.
+- [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused/full/race/vet/formatting and Windows Native Automation; Actions execution remains queued and no test pass is claimed.
+- Protocol scope: host stream offset to VBA logical-position overflow boundary; not a claim of complete Seek or language-protocol coverage.
+- Test commit: `32c961f71a68b9d57a1b6d5372bf524f4bd02c93`.
+
 ## 2026-12-20 — Current-position Seek boundaries
 
 - [x] Add table-driven coverage for Binary `Seek #n` without a position at the beginning, interior, EOF, and beyond EOF.
