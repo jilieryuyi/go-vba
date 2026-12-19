@@ -1049,3 +1049,39 @@ func TestDirEmptyPathResetsEnumerationCursor(t *testing.T) {
 		t.Fatal("Dir without a pathname after Dir(\"\") must fail")
 	}
 }
+
+
+func TestDirRequiresPathnameBeforeStartingOrResumingEnumeration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"alpha.txt": {Size: 1},
+	}})
+
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir()`)); err == nil {
+		t.Fatal("Dir without an initial pathname must fail")
+	}
+	eval := func(expression string) string {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("%s: %v", expression, err)
+		}
+		got, err := value.Text()
+		if err != nil {
+			t.Fatalf("%s result is not a string: %v", expression, err)
+		}
+		return got
+	}
+	if got := eval(`Dir("*.txt")`); got != "alpha.txt" {
+		t.Fatalf("first Dir = %q, want alpha.txt", got)
+	}
+	if got := eval(`Dir()`); got != "" {
+		t.Fatalf("Dir at end of enumeration = %q, want empty string", got)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir()`)); err == nil {
+		t.Fatal("Dir after enumeration exhaustion must require a new pathname")
+	}
+	if got := eval(`Dir("*.txt")`); got != "alpha.txt" {
+		t.Fatalf("Dir after restarting enumeration = %q, want alpha.txt", got)
+	}
+}
