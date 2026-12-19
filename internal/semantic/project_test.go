@@ -1,14 +1,16 @@
 package semantic
 
-// ---- Consolidated from internal/semantic/project_analysis_test.go ----
 import (
 	"errors"
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
+	"reflect"
 )
+
+// ---- Consolidated from internal/semantic/project_analysis_test.go ----
 
 func TestAnalyzeProjectSemanticsUsesBuiltinsAndDiagnosesUnknownNames(t *testing.T) {
 	model, err := project.New("Demo")
@@ -454,13 +456,6 @@ func TestAnalyzeProjectSemanticsReportsPropertyNameConflictWithoutAborting(t *te
 
 
 // ---- Consolidated from internal/semantic/project_constant_defaults_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/token"
-)
 
 func integerConstant(value string) ast.Expression {
 	return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
@@ -625,13 +620,6 @@ func TestAnalyzeProjectSemanticsHonorsOptionPrivateForImportedConstants(t *testi
 
 
 // ---- Consolidated from internal/semantic/project_exports_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/token"
-)
 
 func TestBuildProjectExportViewFiltersAccessAndModuleOptions(t *testing.T) {
 	model, _ := project.New("Library")
@@ -752,14 +740,6 @@ func TestBuildProjectExportViewExportsOnlyExplicitlyExposedClasses(t *testing.T)
 
 
 // ---- Consolidated from internal/semantic/project_loader_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/source"
-)
 
 type projectLoaderMap map[string]string
 
@@ -854,13 +834,6 @@ func TestLoadProjectSourcesDoesNotPublishSyntaxInvalidProject(t *testing.T) {
 
 
 // ---- Consolidated from internal/semantic/project_reference_graph_test.go ----
-import (
-	"errors"
-	"reflect"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/project"
-)
 
 func graphProject(t *testing.T, name, guid string) *project.Project {
 	t.Helper()
@@ -967,13 +940,6 @@ func TestBuildProjectReferenceGraphFindsSelfReferenceAndRejectsNil(t *testing.T)
 
 
 // ---- Consolidated from internal/semantic/project_references_refresh_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-)
 
 func TestProjectReferenceResolverRefreshRebuildsExportSnapshots(t *testing.T) {
 	library, err := project.New("RefreshLibrary")
@@ -1088,14 +1054,6 @@ func TestProjectReferenceResolverRefreshObservesReferenceGraphChanges(t *testing
 
 
 // ---- Consolidated from internal/semantic/project_references_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/token"
-)
 
 func referenceProject(t *testing.T, name, moduleName, memberName string, access ast.AccessModifier) *project.Project {
 	t.Helper()
@@ -2878,13 +2836,6 @@ func TestQualifiedUDTArrayWithUnknownAliasDoesNotBecomeVariant(t *testing.T) {
 
 
 // ---- Consolidated from internal/semantic/project_scopes_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-)
 
 func TestBuildProjectScopesIndexesModuleDeclarations(t *testing.T) {
 	model, _ := project.New("Sample")
