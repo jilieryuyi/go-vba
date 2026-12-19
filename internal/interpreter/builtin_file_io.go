@@ -69,6 +69,11 @@ type vbaFileRange struct {
 
 // VBAFileStream is the host-owned stream contract. Size must report the
 // current logical file length. The interpreter never opens OS paths itself.
+// Close must be failure-atomic: when it returns an error, the stream remains
+// open and its provider-owned resources (including range locks) remain
+// available for a retry. A successful Close releases all stream resources and
+// locks. This guarantee is required because the interpreter retains the file
+// number and lock bookkeeping after a failed Close.
 type VBAFileStream interface {
 	io.Reader
 	io.Writer
