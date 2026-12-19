@@ -5949,7 +5949,7 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 
 	// A Put is not a Get: it updates Loc to the written record but must not
 	// clear EOF's state for the previous physically incomplete Get.
-	executeFileSource(t, ctx, "Put #203, 2, record")
+	executeFileSource(t, ctx, "record.First = 0\nrecord.Second = 0\nPut #203, 2, record")
 	eof, err = ctx.EOF(203)
 	if err != nil || !eof {
 		t.Fatalf("EOF after Random Put following truncated Get = %v, err=%v; want true", eof, err)
