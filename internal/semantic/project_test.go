@@ -3417,3 +3417,64 @@ func TestAnalyzeProjectSemanticsRequiresGetTargetToBeVariable(t *testing.T) {
 	}
 	t.Fatalf("expected Get variable-classification diagnostic, got %+v", analysis.Diagnostics)
 }
+
+func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing.T) {
+	model, err := project.New("GetClassAndLocalTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	classModule := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+			}},
+		},
+	}
+	localObject := &ast.LocalDeclarationStatement{
+		Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "localObject", Type: &ast.TypeReference{Name: "Object"}},
+		}},
+	}
+	getIdentifier := func(name string) ast.Statement {
+		return &ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: name}}
+	}
+	getMember := &ast.GetFileStatement{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Target: &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+			Name: "Payload",
+		},
+	}
+	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+		localObject, getIdentifier("localObject"), getMember,
+	}}
+	mainModule := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}},
+			}},
+			procedure,
+		},
+	}
+	for _, module := range []*ast.Module{classModule, mainModule} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			count++
+		}
+	}
+	if count != 2 {
+		t.Fatalf("forbidden Get target diagnostics = %d, want 2; diagnostics=%+v", count, analysis.Diagnostics)
+	}
+}
