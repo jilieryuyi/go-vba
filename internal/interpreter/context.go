@@ -5652,36 +5652,19 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				break
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated unquoted String field", ErrInputPastEnd)
 			}
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			switch ch {
-			case ',':
+			if ch == ',' {
 				file.inputPendingEmpty = true
 				goto fieldDone
-			case '\r', '\n':
-				if ch == '\r' {
-					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
-					if seekErr != nil {
-						return runtime.Variant{}, seekErr
-					}
-					following, followingErr := readByte()
-					if followingErr == nil && following != '\n' {
-						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
-							return runtime.Variant{}, seekErr
-						}
-						file.inputPendingReadErr = nil
-					}
-					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
-						return runtime.Variant{}, followingErr
-					}
-				}
-				goto fieldDone
-			default:
-				raw.WriteByte(ch)
 			}
+			// MS-VBAL defines an unquoted String field as every character
+			// through the next comma. Physical line endings are data here;
+			// only leading whitespace before the field is discarded.
+			raw.WriteByte(ch)
 		}
 	}
 fieldDone:
