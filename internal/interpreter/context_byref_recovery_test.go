@@ -2,14 +2,409 @@ package interpreter
 
 import (
 	"errors"
-	"reflect"
-	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"reflect"
+	"testing"
 )
 
+// Source: internal/interpreter/context_byref_recovery_aggregation_test.go
+type contextRetryFailOnceReference struct {
+	value runtime.Variant
+	err   error
+	writes int
+}
+
+func (r *contextRetryFailOnceReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *contextRetryFailOnceReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.err != nil {
+		err := r.err
+		r.err = nil
+		return err
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func newContextRetryInstance(ctx *EvaluationContext, name string, reference *contextRetryFailOnceReference, original int64) *classInstance {
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: name}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1, argumentIndex: 0, reference: reference,
+			original: runtime.Long(int32(original)), status: HostByRefCompensationFailed,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+	ctx.registerClassInstance(instance)
+	return instance
+}
+
+func TestContextByRefRecoveryAttemptsAllInstancesAndAggregatesFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	firstFailure := errors.New("first instance restore failed")
+	secondFailure := errors.New("second instance restore failed")
+	firstRef := &contextRetryFailOnceReference{value: runtime.Long(91), err: firstFailure}
+	secondRef := &contextRetryFailOnceReference{value: runtime.Long(92), err: secondFailure}
+	first := newContextRetryInstance(ctx, "ContextRetryFirst", firstRef, 11)
+	second := newContextRetryInstance(ctx, "ContextRetrySecond", secondRef, 22)
+
+	err := ctx.RetryHostByRefCompensations()
+	if !errors.Is(err, firstFailure) || !errors.Is(err, secondFailure) {
+		t.Fatalf("aggregate retry error = %v, want both instance failures", err)
+	}
+	if firstRef.writes != 1 || secondRef.writes != 1 {
+		t.Fatalf("first-pass restore attempts = %d/%d, want both instances attempted once",
+			firstRef.writes, secondRef.writes)
+	}
+	if first.PendingHostByRefCompensations() != 1 || second.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("pending tasks after failed pass = %d/%d, want 1/1",
+			first.PendingHostByRefCompensations(), second.PendingHostByRefCompensations())
+	}
+	stats := ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 2 ||
+		stats.Queue.Total != 2 || stats.Queue.Failed != 2 {
+		t.Fatalf("context recovery stats after failures = %+v, want two registered failed obligations", stats)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry after transient failures: %v", err)
+	}
+	if got, _ := firstRef.value.Int64(); got != 11 {
+		t.Fatalf("first Host value after retry = %d, want 11", got)
+	}
+	if got, _ := secondRef.value.Int64(); got != 22 {
+		t.Fatalf("second Host value after retry = %d, want 22", got)
+	}
+	if firstRef.writes != 2 || secondRef.writes != 2 {
+		t.Fatalf("total restore attempts = %d/%d, want 2/2", firstRef.writes, secondRef.writes)
+	}
+	stats = ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 0 || stats.Queue.Total != 0 {
+		t.Fatalf("context recovery stats after successful retry = %+v, want two registered instances and empty queues", stats)
+	}
+}
+
+// Source: internal/interpreter/context_byref_recovery_cross_instance_enqueue_test.go
+type crossInstanceRecoveryReference struct {
+	value runtime.Variant
+	onWrite func()
+	writes int
+}
+
+func (r *crossInstanceRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *crossInstanceRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	if r.onWrite != nil {
+		r.onWrite()
+	}
+	return nil
+}
+
+func enqueueContextRecovery(instance *classInstance, reference runtime.ArgumentReference, original int64) {
+	instance.byRefRecoveryMu.Lock()
+	id := instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
+		id: id, argumentIndex: int(id), reference: reference,
+		original: runtime.Long(int32(original)), status: HostByRefCompensationPending,
+	})
+	instance.byRefRecoveryMu.Unlock()
+}
+
+func TestContextByRefRecoveryCrossInstanceEnqueueFollowsInstanceSnapshotOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	firstRef := &crossInstanceRecoveryReference{value: runtime.Long(90)}
+	secondRef := &crossInstanceRecoveryReference{value: runtime.Long(80)}
+	first := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "CrossEnqueueFirst"}},
+	}
+	second := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "CrossEnqueueSecond"}},
+	}
+	ctx.registerClassInstance(first)
+	ctx.registerClassInstance(second)
+
+	// The first instance publishes work to the not-yet-visited second
+	// instance. The second publishes work back to the already-visited first.
+	firstPublished, secondPublished := false, false
+	firstRef.onWrite = func() {
+		if !firstPublished {
+			firstPublished = true
+			enqueueContextRecovery(second, secondRef, 20)
+		}
+	}
+	secondRef.onWrite = func() {
+		if !secondPublished {
+			secondPublished = true
+			enqueueContextRecovery(first, firstRef, 10)
+		}
+	}
+	enqueueContextRecovery(first, firstRef, 10)
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("first context recovery pass: %v", err)
+	}
+	if firstRef.writes != 1 || secondRef.writes != 1 {
+		t.Fatalf("first-pass callback writes = %d/%d, want 1/1; later instance should be visited dynamically",
+			firstRef.writes, secondRef.writes)
+	}
+	if got, _ := firstRef.value.Int64(); got != 10 {
+		t.Fatalf("first Host value after first pass = %d, want 10", got)
+	}
+	if got, _ := secondRef.value.Int64(); got != 20 {
+		t.Fatalf("second Host value after first pass = %d, want 20", got)
+	}
+	if first.PendingHostByRefCompensations() != 1 || second.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("pending tasks after first pass = %d/%d, want 1/0",
+			first.PendingHostByRefCompensations(), second.PendingHostByRefCompensations())
+	}
+	stats := ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 1 || stats.Queue.Total != 1 {
+		t.Fatalf("stats after first pass = %+v, want one task retained on earlier instance", stats)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("second context recovery pass: %v", err)
+	}
+	if firstRef.writes != 2 || secondRef.writes != 1 {
+		t.Fatalf("callback writes after second pass = %d/%d, want 2/1", firstRef.writes, secondRef.writes)
+	}
+	if first.PendingHostByRefCompensations() != 0 || second.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("pending tasks after second pass = %d/%d, want 0/0",
+			first.PendingHostByRefCompensations(), second.PendingHostByRefCompensations())
+	}
+}
+
+// Source: internal/interpreter/context_byref_recovery_new_instance_snapshot_test.go
+func TestContextByRefRecoveryDefersNewlyRegisteredInstanceUntilNextPass(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	publisherRef := &crossInstanceRecoveryReference{value: runtime.Long(90)}
+	newInstanceRef := &crossInstanceRecoveryReference{value: runtime.Long(80)}
+	publisher := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryPublisher"}},
+	}
+	ctx.registerClassInstance(publisher)
+
+	var registered *classInstance
+	published := false
+	publisherRef.onWrite = func() {
+		if published {
+			return
+		}
+		published = true
+		registered = &classInstance{
+			context: ctx,
+			class: &classDefinition{module: &ast.Module{Name: "RegisteredDuringRecovery"}},
+		}
+		ctx.registerClassInstance(registered)
+		enqueueContextRecovery(registered, newInstanceRef, 20)
+	}
+	enqueueContextRecovery(publisher, publisherRef, 10)
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("first context recovery pass: %v", err)
+	}
+	if registered == nil {
+		t.Fatal("Host callback did not register the new class instance")
+	}
+	if publisherRef.writes != 1 || newInstanceRef.writes != 0 {
+		t.Fatalf("writes after first pass = publisher %d/new instance %d, want 1/0",
+			publisherRef.writes, newInstanceRef.writes)
+	}
+	if registered.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("new instance pending recovery = %d, want 1", registered.PendingHostByRefCompensations())
+	}
+	stats := ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 1 || stats.Queue.Total != 1 {
+		t.Fatalf("stats after first pass = %+v, want new instance registered with one pending task", stats)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("second context recovery pass: %v", err)
+	}
+	if newInstanceRef.writes != 1 {
+		t.Fatalf("new instance callback writes after second pass = %d, want 1", newInstanceRef.writes)
+	}
+	if got, _ := newInstanceRef.value.Int64(); got != 20 {
+		t.Fatalf("new instance Host value = %d, want 20", got)
+	}
+	if registered.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("new instance pending recovery after second pass = %d, want 0",
+			registered.PendingHostByRefCompensations())
+	}
+	stats = ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 0 || stats.Queue.Total != 0 {
+		t.Fatalf("stats after second pass = %+v, want both instances retained and all queues empty", stats)
+	}
+}
+
+// Source: internal/interpreter/context_byref_recovery_panic_isolation_test.go
+type contextIsolationPanicOnceReference struct {
+	value runtime.Variant
+	writes int
+	panicked bool
+}
+
+func (r *contextIsolationPanicOnceReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *contextIsolationPanicOnceReference) Write(value runtime.Variant) error {
+	r.writes++
+	if !r.panicked {
+		r.panicked = true
+		panic("context recovery isolation test panic")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+type contextIsolationRecordingReference struct {
+	value runtime.Variant
+	writes int
+}
+
+func (r *contextIsolationRecordingReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *contextIsolationRecordingReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestContextByRefRecoveryContinuesAfterInstanceCallbackPanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	panicking := &contextIsolationPanicOnceReference{value: runtime.Long(90)}
+	later := &contextIsolationRecordingReference{value: runtime.Long(80)}
+
+	first := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "ContextRecoveryPanickingInstance"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1, argumentIndex: 0, reference: panicking,
+			original: runtime.Long(10), status: HostByRefCompensationFailed,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+	second := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "ContextRecoveryLaterInstance"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1, argumentIndex: 1, reference: later,
+			original: runtime.Long(20), status: HostByRefCompensationFailed,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+	ctx.registerClassInstance(first)
+	ctx.registerClassInstance(second)
+
+	err := ctx.RetryHostByRefCompensations()
+	var panicErr *HostByRefCompensationPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("context recovery error = %v, want aggregated Host ByRef panic", err)
+	}
+	if panicking.writes != 1 {
+		t.Fatalf("panicking instance callback writes = %d, want 1", panicking.writes)
+	}
+	if got, _ := later.value.Int64(); got != 20 || later.writes != 1 {
+		t.Fatalf("later instance after earlier panic: value=%d writes=%d, want 20/1", got, later.writes)
+	}
+	firstTasks := first.HostByRefCompensationTasks()
+	if len(firstTasks) != 1 || firstTasks[0].Status != HostByRefCompensationFailed ||
+		firstTasks[0].FailureKind != HostByRefCompensationFailurePanic {
+		t.Fatalf("panicking instance retained tasks = %+v, want one failed panic task", firstTasks)
+	}
+	if second.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("later instance pending tasks = %d, want 0", second.PendingHostByRefCompensations())
+	}
+	stats := ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 1 ||
+		stats.Queue.Total != 1 || stats.Queue.Failed != 1 || stats.Queue.Panics != 1 {
+		t.Fatalf("context recovery stats after isolated panic = %+v, want only first instance retained", stats)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry panicking instance after transient panic: %v", err)
+	}
+	if got, _ := panicking.value.Int64(); got != 10 {
+		t.Fatalf("panicking instance Host value after retry = %d, want 10", got)
+	}
+	if panicking.writes != 2 || later.writes != 1 {
+		t.Fatalf("callback writes after retry = %d/%d, want 2/1; completed instance must not replay", panicking.writes, later.writes)
+	}
+	if stats := ctx.HostByRefRecoveryStats(); stats.InstancesWithPendingRecovery != 0 || stats.Queue.Total != 0 {
+		t.Fatalf("context recovery stats after retry = %+v, want empty queues", stats)
+	}
+}
+
+// Source: internal/interpreter/context_byref_recovery_partial_success_test.go
+func TestContextByRefRecoveryPartialSuccessDoesNotReplayCompletedInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	transientFailure := errors.New("second instance Host destination temporarily unavailable")
+	firstRef := &contextRetryFailOnceReference{value: runtime.Long(91)}
+	secondRef := &contextRetryFailOnceReference{value: runtime.Long(92), err: transientFailure}
+	first := newContextRetryInstance(ctx, "ContextPartialSuccessFirst", firstRef, 11)
+	second := newContextRetryInstance(ctx, "ContextPartialSuccessSecond", secondRef, 22)
+
+	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, transientFailure) {
+		t.Fatalf("first recovery pass error = %v, want second instance failure", err)
+	}
+	if firstRef.writes != 1 || secondRef.writes != 1 {
+		t.Fatalf("first-pass Host writes = %d/%d, want 1/1", firstRef.writes, secondRef.writes)
+	}
+	if got, _ := firstRef.value.Int64(); got != 11 {
+		t.Fatalf("first Host value after partial success = %d, want 11", got)
+	}
+	if got, _ := secondRef.value.Int64(); got != 92 {
+		t.Fatalf("second Host value after failed restore = %d, want unchanged 92", got)
+	}
+	if first.PendingHostByRefCompensations() != 0 || second.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("pending tasks after partial success = %d/%d, want 0/1",
+			first.PendingHostByRefCompensations(), second.PendingHostByRefCompensations())
+	}
+	stats := ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 1 ||
+		stats.Queue.Total != 1 || stats.Queue.Failed != 1 {
+		t.Fatalf("stats after partial success = %+v, want exactly one failed obligation", stats)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry remaining instance: %v", err)
+	}
+	if firstRef.writes != 1 {
+		t.Fatalf("completed first instance was replayed: writes=%d, want 1", firstRef.writes)
+	}
+	if secondRef.writes != 2 {
+		t.Fatalf("remaining second instance writes=%d, want 2", secondRef.writes)
+	}
+	if got, _ := secondRef.value.Int64(); got != 22 {
+		t.Fatalf("second Host value after retry = %d, want 22", got)
+	}
+	if first.PendingHostByRefCompensations() != 0 || second.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("pending tasks after final retry = %d/%d, want 0/0",
+			first.PendingHostByRefCompensations(), second.PendingHostByRefCompensations())
+	}
+	stats = ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 0 || stats.Queue.Total != 0 {
+		t.Fatalf("stats after final retry = %+v, want empty recovery queues", stats)
+	}
+}
+
+// Source: internal/interpreter/context_byref_recovery_real_construction_test.go
 // constructionRecoveryReference models a Host callback that re-enters the
 // interpreter and constructs a real VBA class while Context recovery is active.
 type constructionRecoveryReference struct {
