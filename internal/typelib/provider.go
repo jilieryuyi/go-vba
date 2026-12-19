@@ -1,4 +1,4 @@
-﻿package typelib
+package typelib
 
 import (
 	"context"
