@@ -11472,3 +11472,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate static exclusions (Object, named class, recursively incompatible UDT) before provider reads, and preserve existing identifier-target behavior.
 - Validation status: audit only; no implementation change in this section. CI runs #25969–#25971 remain queued with no job steps/logs.
 - Normative mapping: MS-VBAL §5.4.5.12, static semantics and runtime read/Let-coercion rules.
+
+## 2026-12-20 — Get now resolves variable-expression l-values
+
+- [x] Removed the scalar-identifier-only restriction in `executeGetFile`.
+- [x] Resolve the Get destination through the interpreter's shared `resolveLValue` path after file-number/open-file/record-position processing; read the existing destination value from that storage cell for serialization sizing and decode decisions.
+- [x] Commit the decoded value through the same resolved cell with Let assignment, preserving the destination abstraction for array elements, UDT fields, module members, and supported property-backed l-values without re-evaluating the target expression during assignment.
+- [x] Added `TestBinaryGetIntoArrayElementVariableExpression` to `get_put_file_test.go`, asserting only the selected element changes.
+- [ ] Add coverage for UDT member and nested UDT member Get targets, plus invalid/nonassignable expressions and statically prohibited target types.
+- [ ] Confirm runtime tests and Windows CI after queued runners execute; runs #25972–#25974 remain queued with no logs/steps.
+- Validation status: implementation and focused test committed; execution unconfirmed.
+- Normative mapping: MS-VBAL §5.4.5.12 static semantics require a variable-expression classified as a variable, not only a simple identifier.
