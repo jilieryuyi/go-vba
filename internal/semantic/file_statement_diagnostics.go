@@ -222,6 +222,24 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		if node == nil {
 			return ResolvedType{}, false, false
 		}
+		// A qualified standard-module lvalue (ModuleName.Variable) is a
+		// variable target even though the module name is not a value in scope.
+		// Prefer an actual in-scope receiver so a local variable can still
+		// shadow a module name and use ordinary instance-member resolution.
+		if receiver, ok := node.Receiver.(*ast.IdentifierExpression); ok && receiver != nil {
+			if _, shadowed := scope.Lookup(receiver.Name); !shadowed {
+				if member, found := scopes.ResolveQualifiedModuleMember(moduleName, receiver.Name, node.Name); found {
+					if member.Kind != VariableSymbol {
+						return ResolvedType{}, false, true
+					}
+					resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
+					if !ok {
+						return ResolvedType{}, false, false
+					}
+					return resolved, true, true
+				}
+			}
+		}
 		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, moduleName, scope, scopes, references)
 		if !known || !receiverVariable {
 			return ResolvedType{}, false, false
