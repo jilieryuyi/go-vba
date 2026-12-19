@@ -10593,3 +10593,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `787277f05007cde469a88534f50f81dbe080ca73`.
 - Protocol boundary: this is a host stream-provider failure regression, not a standalone MS-VBAL conformance claim.
 
+## 2026-12-19 — Random Put zero-progress provider write
+
+- [x] Add `TestRandomPutZeroProgressWriteCanBeRetried` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Inject a `(0, nil)` write result for a non-empty Random record and verify it is normalized to `io.ErrShortWrite`.
+- [x] Verify file bytes and the last completed Loc are unchanged; confirm the cursor remains at the requested record start.
+- [x] Restore the provider and retry the same record; verify the complete payload, Loc, and next-record cursor.
+- [x] Keep the regression in the existing Get/Put test module; no new test file and no runtime implementation change.
+- [ ] Execute focused Random Put tests and full `go test ./...`; no pass is claimed until CI provides runner output.
+- Test commit: `94d45f013110e938da6692a5ed6f886bb5a76b4b`.
+- Protocol boundary: covers the host stream Writer zero-progress contract and VBA Random Put error propagation; it is not an independent MS-VBAL rule claim.
