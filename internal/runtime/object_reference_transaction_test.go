@@ -4,7 +4,6 @@ import (
 	"errors"
 	"reflect"
 	"testing"
-	testing
 )
 
 // Source: object_reference_transaction_array_default_alias_test.go
