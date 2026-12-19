@@ -7738,3 +7738,61 @@ func TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength(t *test
 		})
 	}
 }
+
+// TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF verifies that a
+// provider I/O failure is distinct from a physically incomplete Random record.
+// Retrying the requested record after provider recovery must publish it once.
+func TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF(t *testing.T) {
+	for _, priorEOF := range []bool{false, true} {
+		name := "prior EOF false"
+		if priorEOF { name = "prior EOF true" }
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "random-get-provider-read-failure-retry.dat"
+			base := &memoryVBAStream{data: []byte{11, 0, 0, 0, 22, 0, 0, 0}}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(134, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+			if err := ctx.SetRandomRecordLength(134, 4); err != nil { t.Fatal(err) }
+
+			file := ctx.openFiles[134]
+			file.lastLoc = 1
+			file.lastGetIncomplete = priorEOF
+			providerErr := errors.New("injected provider read failure")
+			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: base, limit: 2, err: providerErr}
+
+			partial, err := ctx.GetFileRecord(134, 2)
+			if !errors.Is(err, providerErr) || errors.Is(err, io.EOF) {
+				t.Fatalf("Random Get provider error = %v; want injected non-EOF error", err)
+			}
+			if len(partial) != 2 || !bytes.Equal(partial, []byte{22, 0}) {
+				t.Fatalf("partial provider read = %v; want [22 0]", partial)
+			}
+			if loc, locErr := ctx.Loc(134); locErr != nil || loc != 1 {
+				t.Fatalf("Loc after provider failure = %d, %v; want prior complete record 1", loc, locErr)
+			}
+			if eof, eofErr := ctx.EOF(134); eofErr != nil || eof != priorEOF {
+				t.Fatalf("EOF after non-EOF provider failure = %v, %v; want preserved %v", eof, eofErr, priorEOF)
+			}
+
+			// Restore the provider and retry the same record. The failed read
+			// must not cause implicit advancement or publish a partial value.
+			file.stream = base
+			got, err := ctx.GetFileRecord(134, 2)
+			if err != nil { t.Fatalf("retry Random Get: %v", err) }
+			if !bytes.Equal(got, []byte{22, 0, 0, 0}) {
+				t.Fatalf("retried record = %v; want [22 0 0 0]", got)
+			}
+			if loc, locErr := ctx.Loc(134); locErr != nil || loc != 2 {
+				t.Fatalf("Loc after successful retry = %d, %v; want 2", loc, locErr)
+			}
+			if eof, eofErr := ctx.EOF(134); eofErr != nil || eof {
+				t.Fatalf("EOF after successful retry = %v, %v; want false", eof, eofErr)
+			}
+			if cursor, seekErr := base.Seek(0, io.SeekCurrent); seekErr != nil || cursor != 8 {
+				t.Fatalf("cursor after successful retry = %d, %v; want 8", cursor, seekErr)
+			}
+			if err := ctx.CloseFileNumber(134); err != nil { t.Fatal(err) }
+		})
+	}
+}
+
