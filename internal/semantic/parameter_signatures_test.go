@@ -1,14 +1,15 @@
 package semantic
 
-// ---- Consolidated from parameter_defaults_test.go ----
 import (
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/source"
 	"github.com/jilieryuyi/go-vba/internal/token"
+	"strings"
 )
+
+// ---- Consolidated from parameter_defaults_test.go ----
 
 func TestDiagnoseOptionalParameterDefaults(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 2, Column: 20}, End: source.Position{Line: 2, Column: 30}}
@@ -144,13 +145,6 @@ func TestDiagnoseOptionalParameterDefaultEvaluationFailure(t *testing.T) {
 
 
 // ---- Consolidated from parameter_signatures_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/source"
-)
 
 func TestDiagnoseParameterSignaturesForHostConstructedAST(t *testing.T) {
 	span := source.Span{Start: source.Position{Line: 3, Column: 5}, End: source.Position{Line: 3, Column: 18}}
@@ -264,14 +258,6 @@ func TestDiagnoseParameterSignaturesRejectsParamArrayInPropertyValuePosition(t *
 
 
 // ---- Consolidated from property_signatures_test.go ----
-import (
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/project"
-	"github.com/jilieryuyi/go-vba/internal/token"
-)
 
 func propertyParameter(name, typeName string) *ast.Parameter {
 	return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: ast.ByRef}
