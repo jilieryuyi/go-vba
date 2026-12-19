@@ -1489,3 +1489,60 @@ func TestVBAFileBinaryVariantArrayStringWithoutDestinationWidthIsAtomic(t *testi
 		}
 	}
 }
+
+
+// TestVBAFileVariantEmptyStringAndMalformedANSIStringBoundaries covers empty
+// Variant Strings adjacent to other subtypes, the reserved extended-length
+// marker, and strict rejection of undefined Windows-1252 bytes.
+func TestVBAFileVariantEmptyStringAndMalformedANSIStringBoundaries(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		random bool
+		want []byte
+	}{
+		{name: "Binary", want: []byte{0x08, 0x00, 0x08, 0x00, 'x', 0x03, 0x00, 42, 0, 0, 0, 0x08, 0x00}},
+		{name: "Random", random: true, want: []byte{0x08, 0x00, 0, 0, 0x08, 0x00, 1, 0, 'x', 0x03, 0x00, 42, 0, 0, 0, 0x08, 0x00, 0, 0}},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			values := []runtime.Variant{runtime.String(""), runtime.String("x"), runtime.Long(42), runtime.String("")}
+			var encoded []byte
+			for _, value := range values {
+				part, err := encodeVBAFileVariant(value, mode.random)
+				if err != nil { t.Fatalf("encode %s: %v", value.Kind(), err) }
+				encoded = append(encoded, part...)
+			}
+			if !bytes.Equal(encoded, mode.want) {
+				t.Fatalf("adjacent Variant values = %x, want %x", encoded, mode.want)
+			}
+			offset := 0
+			for index, want := range values {
+				got, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded[offset:], mode.random)
+				if err != nil { t.Fatalf("decode element %d at %d: %v", index, offset, err) }
+				if consumed <= 0 { t.Fatalf("element %d consumed %d bytes", index, consumed) }
+				if equal, equalErr := got.Equal(want); equalErr != nil || !equal {
+					t.Errorf("element %d = %v, want %v (equal=%v err=%v)", index, got, want, equal, equalErr)
+				}
+				offset += consumed
+			}
+			if offset != len(encoded) { t.Fatalf("consumed %d of %d bytes", offset, len(encoded)) }
+		})
+	}
+
+	// 0xffff is reserved as the extended-length marker, not an ordinary
+	// 65535-byte payload length in the currently supported implementation.
+	for _, payload := range [][]byte{
+		{0x08, 0x00, 0xff, 0xff},
+		{0x08, 0x00, 0xff, 0xff, 'x'},
+	} {
+		if _, consumed, err := decodeVBAFileVariantWithCodec(runtime.Empty(), payload, true, VBAWindows1252FileTextCodec{}); err == nil || consumed != 0 {
+			t.Fatalf("accepted extended-length Variant String %x (consumed=%d err=%v)", payload, consumed, err)
+		}
+	}
+
+	// Windows-1252 leaves 0x81 undefined. Decoding must fail without exposing
+	// a partially decoded value or a nonzero consumed length.
+	malformed := []byte{0x08, 0x00, 1, 0, 0x81}
+	if _, consumed, err := decodeVBAFileVariantWithCodec(runtime.String("keep"), malformed, true, VBAWindows1252FileTextCodec{}); err == nil || consumed != 0 {
+		t.Fatalf("accepted malformed ANSI Variant String (consumed=%d err=%v)", consumed, err)
+	}
+}

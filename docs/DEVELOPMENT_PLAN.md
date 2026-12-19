@@ -1,3 +1,15 @@
+## 2026-12-19 — Empty and malformed Variant String boundaries
+
+- [x] Add adjacent empty/non-empty String and Long Variant cases for Binary and Random wire formats.
+- [x] Assert exact descriptor/payload framing and sequential decode consumption, including zero-length strings.
+- [x] Verify Random `0xFFFF` extended-length markers are rejected without consumption.
+- [x] Verify undefined Windows-1252 byte `0x81` is rejected without returning a partial value or consumed length.
+- [x] Keep all Variant codec cases in the existing `vba_variant_file_codec_test.go`.
+- [ ] Run focused Variant codec tests and full suite on a runner with actionable logs.
+- [ ] Continue checking source-level Get atomicity and protocol-defined extended-length behavior.
+- Test commit: pending.
+- Protocol scope: boundary tests for supported empty strings and strict malformed-byte handling; does not claim full MS-VBAL file statement coverage.
+
 ## 2026-12-19 — UDT dynamic Variant-array ANSI String byte framing
 
 - [x] Add a consolidated stream-layout test for dynamic Variant-array String elements using the production Windows-1252 codec.
