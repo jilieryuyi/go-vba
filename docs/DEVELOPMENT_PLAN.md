@@ -1,3 +1,13 @@
+## 2026-12-19 — Random Seek extension failure preserves last-Get EOF
+
+- [x] Add a regression in the existing `internal/interpreter/binary_file_io_test.go` for a physically incomplete Random Get followed by a provider failure while extending the file for a later Random Seek.
+- [x] Assert the failed Seek preserves EOF=True from the last incomplete Get, keeps Loc unchanged, restores/retains the pre-Seek cursor, and does not mutate file bytes.
+- [x] Reuse the existing `failingTruncateVBAFileStream` helper; no new test file.
+- [ ] Execute the focused regression, related Random Seek/Get tests, and full `go test ./...` on a runner with actionable logs.
+- [ ] Continue LP-05 audit for Random Put post-write record advancement failure and Close/lock release semantics.
+- Test commit: `20feb50db6cfdcd5b4119de44f152feaf3d6bb74`. Runtime execution remains unverified; no test pass is claimed.
+- Protocol scope: isolates provider extension failure from the last-Get EOF state; does not claim complete Random Seek or file-I/O conformance.
+
 
 ## 2026-12-19 — Random EOF describes the last Get across Seek
 
