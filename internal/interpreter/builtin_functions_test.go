@@ -1748,3 +1748,27 @@ func TestVBAMacIDPreservesAllFourByteValues(t *testing.T) {
 		t.Fatalf("MacID high-bit signature = %d, want signed Long %d", negativeValue, int64(int32(0xff414243)))
 	}
 }
+
+
+func TestVBAMacIDAcceptsEverySingleByteAtEveryPosition(t *testing.T) {
+	// The OSType payload is four raw bytes. Exhaust each byte value at each
+	// position so future text/rune normalization cannot silently narrow the
+	// accepted byte domain or change the big-endian packing order.
+	for position := 0; position < 4; position++ {
+		for value := 0; value <= 0xff; value++ {
+			input := []byte{0x11, 0x22, 0x33, 0x44}
+			input[position] = byte(value)
+			got, err := builtinMacID([]runtime.Variant{runtime.String(string(input))})
+			if err != nil {
+				t.Fatalf("position %d byte 0x%02x: %v", position, value, err)
+			}
+			wantBits := uint32(input[0])<<24 | uint32(input[1])<<16 | uint32(input[2])<<8 | uint32(input[3])
+			want := int64(int32(wantBits))
+			actual, err := got.Int64()
+			if err != nil || got.Kind() != runtime.LongKind || actual != want {
+				t.Fatalf("position %d byte 0x%02x: kind=%s value=%d err=%v; want signed Long %d",
+					position, value, got.Kind(), actual, err, want)
+			}
+		}
+	}
+}
