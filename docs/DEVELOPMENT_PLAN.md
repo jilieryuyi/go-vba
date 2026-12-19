@@ -1,3 +1,14 @@
+## 2026-12-19 — Random String DBCS serialization
+
+- [x] Remove the one-byte-per-character restriction for Random-mode variable-length String serialization. The two-byte descriptor records the encoded payload byte length, so host codecs may emit multibyte sequences.
+- [x] Decode Random String payloads by the descriptor byte count and validate that the codec returns valid UTF-8; do not incorrectly require decoded Unicode character count to equal encoded byte count.
+- [x] Preserve Binary-mode fixed-width behavior: without a byte-length descriptor, continue requiring one encoded byte per VBA character until the Binary Get width contract is separately specified and tested.
+- [x] Add a DBCS test codec and byte-exact Random String round-trip regression in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file.
+- [x] Clarify `VBAFileTextCodec` documentation: custom host codecs may be single-byte or multibyte; built-in Windows 125x adapters remain explicit single-byte implementations.
+- [ ] Execute focused binary-codec tests, full Go tests, race, vet, formatting, and Windows native Automation. No passing result is claimed until Actions provides executable logs.
+- Fix commits: `63236e19`, `5c39ef7a`, `3363176b`, `8e61d73e`, `2b5718af`.
+- Protocol mapping: MS-VBAL §5.4.5.11 Put Statement specifies a two-byte Random String length descriptor and ANSI String payload. The external character encoding is host-defined (§5.4.5). This increment interprets the descriptor as encoded payload bytes; retain reference-runtime verification as an open validation item.
+
 ## 2026-12-19 — Numeric statement-label fixture correction
 
 - [x] Correct the consolidated procedure-parser numeric-label boundary fixture in `internal/parser/parser_test.go`: use actual newline characters between the procedure declaration, numeric label, and terminator. The previous escaped-backslash form fed one physical source line to the lexer and did not exercise the intended procedure-label parser path.
