@@ -9948,3 +9948,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add equivalent Random Seek extension failure coverage and post-write Random record-advance failure coverage.
 - [ ] Audit Lock/Unlock provider errors for lock-map consistency and retry semantics.
 - Status: regression committed in `cc5308e149c682bcbf1a261e4bc0e5c88e57df95`; runtime execution unverified. LP-05 remains **In progress**; CI failure is non-blocking.
+
+
+## 2026-12-19 — LP-05 Lock/Unlock provider-failure bookkeeping
+
+- [x] Add a failing range-lock provider wrapper to the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Verify failed Lock does not publish local bookkeeping and a retry succeeds after provider recovery.
+- [x] Verify failed single-range Unlock retains both local and provider lock state and can be retried.
+- [x] Verify failed Unlock-all retains every lock and can be retried after provider recovery.
+- [x] Keep all cases with existing file-I/O statement tests; no new test file.
+- [ ] Execute focused Lock/Unlock tests and full `go test ./...` when an actionable runner is available.
+- Status: test committed as `01f12c930e2090131d3a834cd680d3427817f4aa`; runtime execution remains unverified. LP-05 remains **In progress**.
