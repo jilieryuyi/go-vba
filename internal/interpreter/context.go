@@ -6187,6 +6187,11 @@ func (c *EvaluationContext) executeCloseFile(statement *ast.CloseFileStatement) 
 		if err != nil {
 			return err
 		}
+		// MS-VBAL §5.4.5.2 specifies that Close ignores each valid file
+		// number that is not currently open; it must not raise Error 52.
+		if c.openFile(number, "Close") == nil {
+			continue
+		}
 		if err := c.CloseFileNumber(number); err != nil {
 			return err
 		}
