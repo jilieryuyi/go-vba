@@ -493,6 +493,9 @@ func decodeVBAUDTFixedStringWithCodec(data []byte, codec VBAFileTextCodec) (runt
 	if !utf8.ValidString(value) {
 		return runtime.Variant{}, fmt.Errorf("fixed String ANSI codec returned invalid UTF-8")
 	}
+	// Fixed-width fields currently require one decoded UTF-16 code unit per
+	// stored byte. Whether a reference runtime permits DBCS fixed Strings needs
+	// separate byte-level conformance evidence.
 	if len(utf16.Encode([]rune(value))) != len(data) {
 		return runtime.Variant{}, fmt.Errorf("fixed String ANSI codec decoded %d UTF-16 code units from %d bytes", len(utf16.Encode([]rune(value))), len(data))
 	}
@@ -514,7 +517,10 @@ func encodeVBAUDTFixedStringWithCodec(value string, width int, codec VBAFileText
 		return nil, fmt.Errorf("fixed String: text codec is nil")
 	}
 	// Fixed String width is measured in VBA characters (UTF-16 code units),
-	// not UTF-8 bytes. Truncate only at complete Unicode scalar boundaries.
+	// not UTF-8 bytes. The current on-disk implementation additionally requires
+	// one ANSI byte per code unit; multibyte fixed-String framing is not yet
+	// established against a reference VBA runtime. Truncate only at complete
+	// Unicode scalar boundaries.
 	var bounded strings.Builder
 	units := 0
 	for _, r := range value {
