@@ -2521,3 +2521,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the case in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
 - [ ] Execute focused Variant codec and Get/Put integration tests on a functioning Go runner; no test pass is claimed without execution output.
 - [ ] Extend coverage to multidimensional Get/Put source integration, UDT-contained Variant arrays, and file cursor behavior; this codec-level case does not close LP-03/LP-06.
+
+
+## 2026-12-19 — Random multidimensional dynamic Variant-array Get/Put integration
+
+- [x] Add a source-level Random-mode Put/Get round trip for a heterogeneous 2×2 dynamic Variant array with bounds `(-1 To 0, 2 To 3)`.
+- [x] Verify the emitted rank/dimension descriptor and representative element descriptor/payload bytes, including Random String length metadata and record padding.
+- [x] Erase the dynamic array before Get so the integration path must reconstruct rank, sizes, and lower bounds from the Random record descriptor.
+- [x] Verify all four values by their original two-dimensional VBA subscripts after Get.
+- [x] Keep the integration case in the existing `internal/interpreter/get_put_file_test.go` file alongside related Get/Put tests.
+- [ ] Execute the focused Get/Put test and `go test ./...` on a functioning Go runner; no test pass is claimed without execution output.
+- [ ] Continue auditing UDT-contained Variant arrays, malformed dynamic descriptors, and cursor behavior at record boundaries; this single round trip does not close LP-03/LP-06.
