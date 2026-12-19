@@ -10176,3 +10176,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue the LP-05 state-transition matrix for Lock/Unlock, Print/Write, and failed provider operations; distinguish last-Get EOF from pointer and write side effects.
 - Test commit: `e751837f0d50cc5a5531e57b5d3de9b2f667f583`. Runtime execution remains unverified; no test pass is claimed.
 - Protocol scope: isolates successful Random Put from the last-Get EOF state; does not claim complete EOF/Loc or file-I/O conformance.
+
+
+## 2026-12-19 — Binary/Random Lock and Unlock preserve last-Get EOF
+
+- [x] Add Binary and Random regressions in the existing `internal/interpreter/binary_file_io_test.go` after an incomplete Get establishes EOF=True.
+- [x] Verify successful Lock and Unlock do not replace the last-Get EOF result, change Loc, or move the stream cursor.
+- [x] Reuse the existing Binary/Random file-I/O module test file; no new test file.
+- [ ] Execute the focused lock/EOF regression and full `go test ./...` on a runner with actionable logs; commit creation is not a test pass.
+- [ ] Continue LP-05 provider-failure audit for failed Lock/UnlockAll and CloseAllFiles retry semantics, distinguishing VBA-visible protocol behavior from provider-specific partial-failure contracts.
+- Test commit: `7de2bae0e1acfb56d6c5d102b7ad5b2217635ee1`. Runtime execution remains unverified.
+- Protocol scope: verifies that Lock/Unlock do not supersede the most recent Get result used by EOF; it does not establish all lock-range conflict, provider failure, or cross-process locking behavior.
