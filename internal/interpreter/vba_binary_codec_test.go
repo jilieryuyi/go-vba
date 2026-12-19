@@ -1764,6 +1764,25 @@ func TestVBAFileRandomStringCodecSupportsDBCSByteLengths(t *testing.T) {
 	}
 }
 
+func TestVBAFileRandomStringCodecRejectsMalformedDBCSPayloads(t *testing.T) {
+	codec := testDBCSFileTextCodec{}
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "truncated descriptor", data: []byte{2}},
+		{name: "truncated DBCS payload", data: []byte{2, 0, 0x81}},
+		{name: "invalid DBCS lead byte", data: []byte{1, 0, 0x81}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := decodeVBAFileStringWithCodec(runtime.String(""), test.data, true, codec); err == nil {
+				t.Fatal("expected malformed Random DBCS string to be rejected")
+			}
+		})
+	}
+}
+
 type testDBCSFileTextCodec struct{}
 
 func (testDBCSFileTextCodec) Encode(value string) ([]byte, error) {
