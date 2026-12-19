@@ -3630,3 +3630,40 @@ func TestVBACloseStatementCanRetryProviderFailureFromSource(t *testing.T) {
 		t.Fatal("successful source-level Close retry did not close the provider stream")
 	}
 }
+
+
+// TestVBAUnlockAllStatementCanRetryProviderFailureFromSource verifies that a
+// failed provider UnlockAll is surfaced by the VBA Unlock # statement without
+// losing interpreter/provider lock state, and that the same source statement
+// can complete after the provider recovers.
+func TestVBAUnlockAllStatementCanRetryProviderFailureFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	executeFileSource(t, ctx, `Open "unlock-retry.bin" For Binary Access Read Write As #1
+Lock #1, 2 To 5
+Lock #1, 9 To 12`)
+
+	file := ctx.openFiles[1]
+	if file == nil {
+		t.Fatal("Open did not register file number 1")
+	}
+	base := file.stream
+	providerErr := errors.New("source-level UnlockAll provider failure")
+	file.stream = failingVBAFileRangeLocker{VBAFileStream: base, unlockAllErr: providerErr}
+
+	if err := executeFileSourceResultForTest(ctx, "Unlock #1"); !errors.Is(err, providerErr) {
+		t.Fatalf("first source-level Unlock # = %v, want provider error", err)
+	}
+	if len(file.locked) != 2 || len(fs.files["unlock-retry.bin"].locks) != 2 {
+		t.Fatalf("failed source-level Unlock # lost locks: bookkeeping=%#v provider=%#v", file.locked, fs.files["unlock-retry.bin"].locks)
+	}
+
+	file.stream = base
+	executeFileSource(t, ctx, "Unlock #1")
+	if len(file.locked) != 0 || len(fs.files["unlock-retry.bin"].locks) != 0 {
+		t.Fatalf("retried source-level Unlock # left locks: bookkeeping=%#v provider=%#v", file.locked, fs.files["unlock-retry.bin"].locks)
+	}
+	executeFileSource(t, ctx, "Close #1")
+	if ctx.openFiles[1] != nil {
+		t.Fatal("Close #1 did not unregister the recovered file")
+	}
+}
