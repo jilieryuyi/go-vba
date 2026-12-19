@@ -3,17 +3,688 @@ package interpreter
 import (
 	"errors"
 	"fmt"
-	"path"
-	"strings"
-	"testing"
-	"time"
-
 	"github.com/jilieryuyi/go-vba/internal/lexer"
 	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"io/fs"
+	"path"
+	"strings"
+	"testing"
+	"time"
 )
 
+// Source: internal/interpreter/builtin_filesystem_contract_regression_test.go
+func TestOpenStatementPropagatesProviderClassificationToErrNumber(t *testing.T) {
+	tests := []struct {
+		name        string
+		providerErr error
+		wantNumber  int64
+	}{
+		{name: "missing file", providerErr: fs.ErrNotExist, wantNumber: 53},
+		{name: "missing parent path", providerErr: ErrPathNotFound, wantNumber: 76},
+		{name: "wrapped missing parent path", providerErr: fmt.Errorf("host adapter: %w", ErrPathNotFound), wantNumber: 76},
+		{name: "joined missing parent path", providerErr: errors.Join(errors.New("open failed"), ErrPathNotFound), wantNumber: 76},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(&openFailureFileSystem{
+				testFileSystem: filesystemFixture(),
+				openErr:        test.providerErr,
+			})
+
+			if err := executeFileSourceResultForTest(ctx, `On Error Resume Next
+Open "missing/item.txt" For Input As #61`); err != nil {
+				t.Fatalf("execute Open statement: %v", err)
+			}
+
+			value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+			if err != nil {
+				t.Fatalf("read Err.Number: %v", err)
+			}
+			got, err := value.Int64()
+			if err != nil {
+				t.Fatalf("convert Err.Number: %v", err)
+			}
+			if got != test.wantNumber {
+				t.Fatalf("Err.Number = %d, want %d", got, test.wantNumber)
+			}
+			if ctx.openFiles[61] != nil {
+				t.Fatal("failed Open statement left a file number registered")
+			}
+		})
+	}
+}
+
+func TestFileCopyPreservesMissingDestinationPathClassification(t *testing.T) {
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		copyErr:        ErrPathNotFound,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+
+	_, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("source.txt", "missing-parent/copy.txt")`))
+	if err == nil {
+		t.Fatal("FileCopy unexpectedly succeeded")
+	}
+	if !errors.Is(err, ErrPathNotFound) {
+		t.Fatalf("FileCopy error %v does not retain ErrPathNotFound", err)
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 76 || mapped.Description != "Path not found" {
+		t.Fatalf("mapped error = %#v, want VBA 76 Path not found", mapped)
+	}
+}
+
+func TestRmDirPreservesProviderSpecificNonEmptyDirectoryError(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		75,
+		"Path/File access error",
+		"Test.FileSystem.RemoveDir",
+		"",
+		0,
+		errors.New("directory is not empty"),
+	)
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		removeDirErr:   hostErr,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+
+	_, err := ctx.Evaluate(parseExpressionForContext(`RmDir("folder")`))
+	if err == nil {
+		t.Fatal("RmDir unexpectedly succeeded")
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 75 || mapped.Description != "Path/File access error" ||
+		mapped.Source != "Test.FileSystem.RemoveDir" {
+		t.Fatalf("mapped error = %#v, want provider-specified VBA 75 metadata", mapped)
+	}
+	// MapError retains the HostError's underlying Cause rather than the
+	// HostError wrapper itself.
+	if mapped.Cause == nil || mapped.Cause.Error() != "directory is not empty" {
+		t.Fatalf("mapped cause = %v, want original non-empty-directory cause", mapped.Cause)
+	}
+}
+
+type rangeLockFailureStream struct {
+	VBAFileStream
+	lockErr       error
+	unlockErr     error
+	unlockAllErr  error
+	lockCalls     int
+	unlockCalls   int
+	unlockAllCalls int
+}
+
+func (s *rangeLockFailureStream) LockFileRange(int64, int64) error {
+	s.lockCalls++
+	return s.lockErr
+}
+
+func (s *rangeLockFailureStream) UnlockFileRange(int64, int64) error {
+	s.unlockCalls++
+	return s.unlockErr
+}
+
+func (s *rangeLockFailureStream) UnlockAllFileRanges() error {
+	s.unlockAllCalls++
+	return s.unlockAllErr
+}
+
+func TestLockUnlockProviderFailuresDoNotCorruptLocalLockState(t *testing.T) {
+	stream := &rangeLockFailureStream{lockErr: errors.New("provider lock failed")}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.openFiles[1] = &vbaOpenFile{mode: VBAFileBinary, stream: stream}
+	start, end := int64(2), int64(5)
+
+	if err := ctx.LockFileNumber(1, &start, &end); err == nil {
+		t.Fatal("Lock should preserve provider failure")
+	}
+	if len(ctx.openFiles[1].locked) != 0 {
+		t.Fatalf("failed Lock changed local state: %#v", ctx.openFiles[1].locked)
+	}
+
+	stream.lockErr = nil
+	if err := ctx.LockFileNumber(1, &start, &end); err != nil {
+		t.Fatalf("Lock after provider recovery: %v", err)
+	}
+	if len(ctx.openFiles[1].locked) != 1 {
+		t.Fatalf("successful Lock state = %#v, want one range", ctx.openFiles[1].locked)
+	}
+
+	stream.unlockErr = errors.New("provider unlock failed")
+	if err := ctx.UnlockFileNumber(1, &start, &end); err == nil {
+		t.Fatal("Unlock should preserve provider failure")
+	}
+	if len(ctx.openFiles[1].locked) != 1 {
+		t.Fatalf("failed Unlock lost local lock state: %#v", ctx.openFiles[1].locked)
+	}
+
+	stream.unlockErr = nil
+	if err := ctx.UnlockFileNumber(1, &start, &end); err != nil {
+		t.Fatalf("Unlock after provider recovery: %v", err)
+	}
+	if len(ctx.openFiles[1].locked) != 0 {
+		t.Fatalf("successful Unlock left local state: %#v", ctx.openFiles[1].locked)
+	}
+
+	if err := ctx.LockFileNumber(1, nil, nil); err != nil {
+		t.Fatalf("whole-file Lock: %v", err)
+	}
+	stream.unlockAllErr = errors.New("provider unlock-all failed")
+	if err := ctx.UnlockFileNumber(1, nil, nil); err == nil {
+		t.Fatal("Unlock all should preserve provider failure")
+	}
+	if len(ctx.openFiles[1].locked) != 1 {
+		t.Fatalf("failed Unlock all lost local lock state: %#v", ctx.openFiles[1].locked)
+	}
+
+	stream.unlockAllErr = nil
+	if err := ctx.UnlockFileNumber(1, nil, nil); err != nil {
+		t.Fatalf("Unlock all after provider recovery: %v", err)
+	}
+	if len(ctx.openFiles[1].locked) != 0 {
+		t.Fatalf("successful Unlock all left local state: %#v", ctx.openFiles[1].locked)
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_copy_path_errors_test.go
+func TestFileCopyDistinguishesMissingFileFromMissingPath(t *testing.T) {
+	tests := []struct {
+		name       string
+		providerErr error
+		wantNumber int
+		wantDesc   string
+		wantCause  error
+	}{
+		{
+			name:        "source file missing",
+			providerErr: fs.ErrNotExist,
+			wantNumber:  53,
+			wantDesc:    "File not found",
+			wantCause:   fs.ErrNotExist,
+		},
+		{
+			name:        "parent path missing",
+			providerErr: ErrPathNotFound,
+			wantNumber:  76,
+			wantDesc:    "Path not found",
+			wantCause:   ErrPathNotFound,
+		},
+		{
+			name:        "wrapped parent path missing",
+			providerErr: errors.Join(errors.New("provider copy failed"), ErrPathNotFound),
+			wantNumber:  76,
+			wantDesc:    "Path not found",
+			wantCause:   ErrPathNotFound,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			provider := &filesystemMutationFailureProvider{
+				testFileSystem: filesystemFixture(),
+				copyErr:        test.providerErr,
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(provider)
+
+			_, err := ctx.Evaluate(parseExpressionForContext(`FileCopy("source.txt", "copy.txt")`))
+			if err == nil {
+				t.Fatal("FileCopy unexpectedly succeeded")
+			}
+			if !errors.Is(err, test.wantCause) {
+				t.Fatalf("FileCopy error %v does not retain provider cause %v", err, test.wantCause)
+			}
+
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != test.wantNumber || mapped.Description != test.wantDesc {
+				t.Fatalf("mapped error = %#v, want (%d, %q)", mapped, test.wantNumber, test.wantDesc)
+			}
+		})
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_kill_path_errors_test.go
+func TestKillPreservesProviderPathNotFoundClassification(t *testing.T) {
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		removeErr:      ErrPathNotFound,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+
+	_, err := ctx.Evaluate(parseExpressionForContext(`Kill("missing-parent/source.txt")`))
+	if err == nil {
+		t.Fatal("Kill unexpectedly succeeded")
+	}
+	if !errors.Is(err, ErrPathNotFound) {
+		t.Fatalf("Kill error %v does not retain ErrPathNotFound", err)
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 76 || mapped.Description != "Path not found" {
+		t.Fatalf("mapped error = %#v, want VBA 76 Path not found", mapped)
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_mutation_errors_test.go
+type filesystemMutationFailureProvider struct {
+	*testFileSystem
+	copyErr      error
+	removeErr    error
+	removeAllErr error
+	makeDirErr   error
+	removeDirErr error
+	changeDirErr error
+	setAttrErr   error
+}
+
+func (p *filesystemMutationFailureProvider) CopyFile(string, string) error {
+	return p.copyErr
+}
+func (p *filesystemMutationFailureProvider) RemoveFile(string) error {
+	return p.removeErr
+}
+func (p *filesystemMutationFailureProvider) RemoveFiles(string) error {
+	return p.removeAllErr
+}
+func (p *filesystemMutationFailureProvider) MakeDir(string) error {
+	return p.makeDirErr
+}
+func (p *filesystemMutationFailureProvider) RemoveDir(string) error {
+	return p.removeDirErr
+}
+func (p *filesystemMutationFailureProvider) ChangeDir(string) error {
+	return p.changeDirErr
+}
+func (p *filesystemMutationFailureProvider) SetAttributes(string, int32) error {
+	return p.setAttrErr
+}
+
+func TestFilesystemMutationBuiltinsPreserveProviderErrorClassification(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		provider   func() *filesystemMutationFailureProvider
+		wantNumber int
+		wantDesc   string
+	}{
+		{
+			name: "FileCopy destination exists", expression: `FileCopy("source.txt", "copy.txt")`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), copyErr: fs.ErrExist}
+			},
+			wantNumber: 58, wantDesc: "File already exists",
+		},
+		{
+			name: "Kill permission denied", expression: `Kill("source.txt")`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), removeErr: fs.ErrPermission}
+			},
+			wantNumber: 70, wantDesc: "Permission denied",
+		},
+		{
+			name: "Kill wildcard no match", expression: `Kill("*.missing")`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), removeAllErr: fs.ErrNotExist}
+			},
+			wantNumber: 53, wantDesc: "File not found",
+		},
+		{
+			name: "MkDir already exists", expression: `MkDir("newdir")`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), makeDirErr: fs.ErrExist}
+			},
+			wantNumber: 58, wantDesc: "File already exists",
+		},
+		{
+			name: "RmDir permission denied", expression: `RmDir("folder")`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), removeDirErr: fs.ErrPermission}
+			},
+			wantNumber: 70, wantDesc: "Permission denied",
+		},
+		{
+			name: "ChDir permission denied", expression: `ChDir("folder")`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), changeDirErr: fs.ErrPermission}
+			},
+			wantNumber: 70, wantDesc: "Permission denied",
+		},
+		{
+			name: "SetAttr permission denied", expression: `SetAttr("source.txt", 1)`,
+			provider: func() *filesystemMutationFailureProvider {
+				return &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), setAttrErr: fs.ErrPermission}
+			},
+			wantNumber: 70, wantDesc: "Permission denied",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(test.provider())
+			_, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+			if err == nil {
+				t.Fatal("filesystem operation unexpectedly succeeded")
+			}
+			var wantCause error
+			switch test.wantNumber {
+			case 53:
+				wantCause = fs.ErrNotExist
+			case 58:
+				wantCause = fs.ErrExist
+			case 70:
+				wantCause = fs.ErrPermission
+			}
+			if !errors.Is(err, wantCause) {
+				t.Fatalf("operation error %v does not retain provider cause %v", err, wantCause)
+			}
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != test.wantNumber || mapped.Description != test.wantDesc {
+				t.Fatalf("mapped error = %#v, want (%d, %q)", mapped, test.wantNumber, test.wantDesc)
+			}
+		})
+	}
+}
+
+func filesystemFixture() *testFileSystem {
+	return &testFileSystem{entries: map[string]VBAFileInfo{
+		"source.txt": {Size: 12},
+		"folder":     {IsDir: true, Attributes: vbDirectoryAttr},
+	}}
+}
+
+func TestFilesystemMutationBuiltinsPreserveWrappedHostError(t *testing.T) {
+	hostErr := fmt.Errorf("adapter wrapper: %w", fs.ErrPermission)
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		removeErr:      hostErr,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+	_, err := ctx.Evaluate(parseExpressionForContext(`Kill("source.txt")`))
+	if err == nil {
+		t.Fatal("Kill unexpectedly succeeded")
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 70 {
+		t.Fatalf("mapped error = %#v, want VBA 70", mapped)
+	}
+	if !errors.Is(mapped.Cause, fs.ErrPermission) {
+		t.Fatalf("mapped cause %v does not retain fs.ErrPermission", mapped.Cause)
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_open_file_guard_test.go
+func TestFileCopyAndKillRejectOpenFiles(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		openPath   string
+	}{
+		{name: "FileCopy open source", expression: `FileCopy("source.txt", "copy.txt")`, openPath: "source.txt"},
+		{name: "FileCopy open destination", expression: `FileCopy("source.txt", "copy.txt")`, openPath: "copy.txt"},
+		{name: "Kill open file", expression: `Kill("source.txt")`, openPath: "source.txt"},
+		{name: "SetAttr open file", expression: `SetAttr("source.txt", 1)`, openPath: "source.txt"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(&filesystemMutationFailureProvider{testFileSystem: filesystemFixture()})
+			ctx.openFiles[1] = &vbaOpenFile{
+				path: test.openPath, mode: VBAFileInput, access: VBAFileRead,
+				stream: &memoryVBAStream{},
+			}
+			_, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+			if !errors.Is(err, ErrFileAlreadyOpen) {
+				t.Fatalf("operation error = %v, want ErrFileAlreadyOpen", err)
+			}
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != 55 || mapped.Description != "File already open" {
+				t.Fatalf("mapped error = %#v, want VBA 55 File already open", mapped)
+			}
+		})
+	}
+}
+
+func TestFileCopyAndKillUseProviderPathIdentityForOpenFiles(t *testing.T) {
+	provider := &caseInsensitivePathIdentityFileSystem{
+		testFileSystem: filesystemFixture(),
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+	ctx.openFiles[1] = &vbaOpenFile{
+		path: `DOCS\SOURCE.TXT`, mode: VBAFileInput, access: VBAFileRead,
+		stream: &memoryVBAStream{},
+	}
+	for _, expression := range []string{
+		`FileCopy("docs/source.txt", "copy.txt")`,
+		`Kill("docs/source.txt")`,
+		`SetAttr("docs/source.txt", 1)`,
+	} {
+		_, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if !errors.Is(err, ErrFileAlreadyOpen) {
+			t.Fatalf("%s error = %v, want ErrFileAlreadyOpen", expression, err)
+		}
+	}
+}
+
+
+func TestKillWildcardPreservesProviderOpenFileError(t *testing.T) {
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		removeAllErr:   ErrFileAlreadyOpen,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+	ctx.openFiles[1] = &vbaOpenFile{
+		path: "source.txt", mode: VBAFileInput, access: VBAFileRead,
+		stream: &memoryVBAStream{},
+	}
+	_, err := ctx.Evaluate(parseExpressionForContext(`Kill("*.txt")`))
+	if !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("wildcard Kill error = %v, want ErrFileAlreadyOpen", err)
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 55 {
+		t.Fatalf("wildcard Kill mapped error = %#v, want VBA 55", mapped)
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_path_errors_test.go
+func TestDirectoryOperationsMapMissingPathToVBA76(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		provider   *filesystemMutationFailureProvider
+	}{
+		{
+			name:       "MkDir parent path missing",
+			expression: `MkDir("missing-parent/new-folder")`,
+			provider: &filesystemMutationFailureProvider{
+				testFileSystem: filesystemFixture(),
+				makeDirErr:     ErrPathNotFound,
+			},
+		},
+		{
+			name:       "RmDir target path missing",
+			expression: `RmDir("missing-folder")`,
+			provider:   &filesystemMutationFailureProvider{testFileSystem: filesystemFixture()},
+		},
+		{
+			name:       "ChDir target path missing",
+			expression: `ChDir("missing-folder")`,
+			provider:   &filesystemMutationFailureProvider{testFileSystem: filesystemFixture()},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(test.provider)
+			_, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+			if err == nil {
+				t.Fatal("directory operation unexpectedly succeeded")
+			}
+			if !errors.Is(err, ErrPathNotFound) {
+				t.Fatalf("operation error %v does not retain ErrPathNotFound", err)
+			}
+			if !errors.Is(err, fs.ErrNotExist) && test.name != "MkDir parent path missing" {
+				t.Fatalf("missing directory error %v does not retain fs.ErrNotExist", err)
+			}
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != 76 || mapped.Description != "Path not found" {
+				t.Fatalf("mapped error = %#v, want VBA 76 Path not found", mapped)
+			}
+		})
+	}
+}
+
+
+type filesystemStatFailureProvider struct {
+	*testFileSystem
+	statErr error
+}
+
+func (p *filesystemStatFailureProvider) Stat(string) (VBAFileInfo, error) {
+	return VBAFileInfo{}, p.statErr
+}
+
+func TestFilesystemMetadataBuiltinsMapStatFailuresToVBARuntimeErrors(t *testing.T) {
+	tests := []struct {
+		name        string
+		expression  string
+		providerErr error
+		wantNumber  int
+		wantDesc    string
+	}{
+		{name: "FileLen missing file", expression: "FileLen(\"missing.txt\")", providerErr: fs.ErrNotExist, wantNumber: 53, wantDesc: "File not found"},
+		{name: "FileDateTime missing file", expression: "FileDateTime(\"missing.txt\")", providerErr: fs.ErrNotExist, wantNumber: 53, wantDesc: "File not found"},
+		{name: "GetAttr missing file", expression: "GetAttr(\"missing.txt\")", providerErr: fs.ErrNotExist, wantNumber: 53, wantDesc: "File not found"},
+		{name: "SetAttr missing file", expression: "SetAttr(\"missing.txt\", 1)", providerErr: fs.ErrNotExist, wantNumber: 53, wantDesc: "File not found"},
+		{name: "FileLen missing path", expression: "FileLen(\"missing-parent/file.txt\")", providerErr: ErrPathNotFound, wantNumber: 76, wantDesc: "Path not found"},
+		{name: "FileDateTime missing path", expression: "FileDateTime(\"missing-parent/file.txt\")", providerErr: ErrPathNotFound, wantNumber: 76, wantDesc: "Path not found"},
+		{name: "GetAttr missing path", expression: "GetAttr(\"missing-parent/file.txt\")", providerErr: ErrPathNotFound, wantNumber: 76, wantDesc: "Path not found"},
+		{name: "SetAttr missing path", expression: "SetAttr(\"missing-parent/file.txt\", 1)", providerErr: ErrPathNotFound, wantNumber: 76, wantDesc: "Path not found"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(&filesystemStatFailureProvider{
+				testFileSystem: filesystemFixture(),
+				statErr:        test.providerErr,
+			})
+
+			_, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+			if err == nil {
+				t.Fatal("metadata builtin unexpectedly succeeded")
+			}
+			if !errors.Is(err, test.providerErr) {
+				t.Fatalf("operation error %v does not retain provider error %v", err, test.providerErr)
+			}
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != test.wantNumber || mapped.Description != test.wantDesc {
+				t.Fatalf("mapped error = %#v, want VBA %d %q", mapped, test.wantNumber, test.wantDesc)
+			}
+		})
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_rename_errors_test.go
+type renameFailureFileSystem struct {
+	*testFileSystem
+	renameErr error
+}
+
+func (fs *renameFailureFileSystem) RenameFile(source, destination string) error {
+	return fs.renameErr
+}
+
+func TestNameStatementMapsProviderErrorsEndToEnd(t *testing.T) {
+	tests := []struct {
+		name        string
+		providerErr error
+		wantNumber  int
+		wantDesc    string
+	}{
+		{name: "source missing", providerErr: fmt.Errorf("source lookup: %w", fs.ErrNotExist), wantNumber: 53, wantDesc: "File not found"},
+		{name: "destination exists", providerErr: fmt.Errorf("destination check: %w", fs.ErrExist), wantNumber: 58, wantDesc: "File already exists"},
+		{name: "different drive", providerErr: fmt.Errorf("volume check: %w", ErrDifferentDrive), wantNumber: 74, wantDesc: "Can't rename with different drive"},
+		{name: "path access", providerErr: fmt.Errorf("sandbox policy: %w", ErrPathFileAccess), wantNumber: 75, wantDesc: "Path/File access error"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			provider := &renameFailureFileSystem{
+				testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{"old.txt": {Size: 7}}},
+				renameErr:      test.providerErr,
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.SetFileSystem(provider)
+
+			err := executeFilesystemStatementForTest(t, ctx, `Name "old.txt" As "new.txt"`)
+			if err == nil {
+				t.Fatal("Name unexpectedly succeeded")
+			}
+			if !errors.Is(err, test.providerErr) {
+				t.Fatalf("Name error %v does not retain provider error %v", err, test.providerErr)
+			}
+			mapped := MapExecutionError(err)
+			if mapped == nil || mapped.Number != test.wantNumber || mapped.Description != test.wantDesc {
+				t.Fatalf("mapped error = %#v, want (%d, %q)", mapped, test.wantNumber, test.wantDesc)
+			}
+		})
+	}
+}
+
+func TestNameStatementRequiresRenameCapability(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(&metadataOnlyFileSystem{})
+	err := executeFilesystemStatementForTest(t, ctx, `Name "old.txt" As "new.txt"`)
+	if err == nil {
+		t.Fatal("Name must fail when the provider does not implement FileSystemRenamer")
+	}
+	if errors.Is(err, ErrBadFileNumber) || errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("missing capability was misclassified as a VBA file-number/open error: %v", err)
+	}
+}
+
+func TestNameStatementPreservesHostErrorMetadataFromProvider(t *testing.T) {
+	hostErr := runtime.NewHostError(
+		440,
+		"Office storage rename was rejected",
+		"Office.FileSystem.Rename",
+		"office-help.chm",
+		17,
+		fs.ErrPermission,
+	)
+	provider := &renameFailureFileSystem{
+		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{"old.txt": {Size: 7}}},
+		renameErr:      hostErr,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+
+	err := executeFilesystemStatementForTest(t, ctx, `Name "old.txt" As "new.txt"`)
+	mapped := MapExecutionError(err)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 440 || mapped.Description != "Office storage rename was rejected" ||
+		mapped.Source != "Office.FileSystem.Rename" || mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 17 {
+		t.Fatalf("provider HostError metadata was not preserved: %#v", mapped)
+	}
+	if !errors.Is(mapped.Cause, fs.ErrPermission) {
+		t.Fatalf("mapped cause %v does not retain fs.ErrPermission", mapped.Cause)
+	}
+}
+
+// Source: internal/interpreter/builtin_filesystem_test.go
 type testFileSystem struct {
 	entries map[string]VBAFileInfo
 	current string
