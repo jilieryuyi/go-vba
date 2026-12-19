@@ -4589,6 +4589,10 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if err != nil {
 		return err
 	}
+	file := c.openFile(number, "Get")
+	if file == nil {
+		return fmt.Errorf("Get: file number %d is not open", number)
+	}
 	current, err := c.Evaluate(statement.Target)
 	if err != nil {
 		return err
@@ -4636,10 +4640,6 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: UDT array element %s has no explicitly registered byte layout for its declaration identity", typeName)
 		}
 		udtArrayLayout = &layout
-	}
-	file := c.openFile(number, "Get")
-	if file == nil {
-		return fmt.Errorf("Get: file number %d is not open", number)
 	}
 	if udtStreamLayout != nil && file.mode != VBAFileRandom && file.mode != VBAFileBinary {
 		return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
