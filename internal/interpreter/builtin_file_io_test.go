@@ -8592,7 +8592,7 @@ func TestOpenDefaultsToSharedLockWithoutProviderLockingCapability(t *testing.T) 
 			lockClause := ""
 			if explicitShared {
 				name = test.name + "/explicit Shared"
-				lockClause = " Shared"
+				lockClause = " Lock Shared"
 			}
 			t.Run(name, func(t *testing.T) {
 				ctx := NewEvaluationContext(semantic.ModuleOptions{})
