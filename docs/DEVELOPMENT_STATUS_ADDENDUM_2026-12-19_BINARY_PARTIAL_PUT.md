@@ -22,3 +22,14 @@ This is host-provider contract/error-path coverage. The partial physical write c
 1. Add invalid `io.Writer` byte-count tests (negative and greater-than-buffer) and verify no fabricated Loc update.
 2. Review the difference between partial count plus non-nil error and partial count plus nil error for Binary and Random Put.
 3. Return to normative LP-05 Random record padding, record length, and error precedence after provider-contract tests.
+
+## Normative Random record remainder clarification
+
+- [x] Re-audit the existing `TestRandomFileRecordPutPreservesExistingBufferRemainder` rather than adding a duplicate.
+- [x] Clarify its comment: retaining existing bytes is this implementation's behavior and matches the VBA Put statement documentation's description of the file buffer.
+- [x] Preserve the distinction that MS-VBAL §5.4.5.11 specifies the remaining bytes as undefined. Do not claim deterministic fill bytes as a language-protocol requirement.
+- References:
+  - [MS-VBAL §5.4.5.11 Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf): Random Put's remaining bytes are undefined; overlong data raises error 59.
+  - [VBA Put statement documentation](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement): describes the gap as padded with existing file-buffer contents.
+- Classification: the implementation preserves existing bytes, but this test is a compatibility/implementation-behavior regression, not proof of an MS-VBAL-mandated padding value.
+- [ ] Continue auditing source-level Random Put serialization and error precedence against the MS-VBAL static/runtime semantics, including the `record-number` Let-coercion and record-length boundary.
