@@ -8304,3 +8304,44 @@ func TestFileInputStatementsFollowBinaryAndSequentialModeMatrix(t *testing.T) {
 		}
 	})
 }
+
+
+type statFailureOpenFileSystem struct {
+	*memoryIOFileSystem
+	statErr error
+}
+
+func (fsys *statFailureOpenFileSystem) Stat(path string) (VBAFileInfo, error) {
+	return VBAFileInfo{}, fsys.statErr
+}
+
+// FileLen must not substitute a live post-Open size when the pre-Open
+// snapshot failed; LOF remains the query for the current open-stream size.
+func TestFileLenDoesNotReplaceFailedPreOpenSnapshotWithLiveSize(t *testing.T) {
+	ctx, base := newFileIOContext()
+	path := "filelen-preopen-stat-failure.dat"
+	base.files[path] = &memoryVBAStream{data: []byte("before")}
+	providerErr := fs.ErrPermission
+	ctx.SetFileSystem(&statFailureOpenFileSystem{memoryIOFileSystem: base, statErr: providerErr})
+
+	if err := ctx.OpenFileNumber(181, path, VBAFileAppend, VBAFileWrite); err != nil {
+		t.Fatalf("Open existing file: %v", err)
+	}
+	if _, err := ctx.WriteFileNumber(181, []byte("-after")); err != nil {
+		t.Fatalf("append write: %v", err)
+	}
+
+	_, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, fmt.Sprintf("FileLen(%q)", path)))
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("FileLen error = %v; want captured pre-Open Stat error %v", err, providerErr)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 70 {
+		t.Fatalf("FileLen mapped error = %#v; want VBA error 70", mapped)
+	}
+	if got, err := ctx.LOF(181); err != nil || got != int32(len("before-after")) {
+		t.Fatalf("LOF = %d, %v; want current length %d", got, err, len("before-after"))
+	}
+	if err := ctx.CloseFileNumber(181); err != nil {
+		t.Fatal(err)
+	}
+}
