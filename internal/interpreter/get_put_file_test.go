@@ -10005,6 +10005,45 @@ func TestSeekPositionBooleanLetCoercionPreservesFileState(t *testing.T) {
 }
 
 
+// TestSeekPositionDecimalCoercionUsesBankersRounding verifies that Seek's
+// Variant-to-Long conversion rounds halfway values to the nearest even Long.
+func TestSeekPositionDecimalCoercionUsesBankersRounding(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		expr     string
+		wantPos  int64
+		wantByte int64
+	}{
+		{name: "2.5 rounds to even 2", expr: "2.5", wantPos: 2, wantByte: 1},
+		{name: "3.5 rounds to even 4", expr: "3.5", wantPos: 4, wantByte: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "seek-decimal-rounding.dat"
+			stream := &memoryVBAStream{data: []byte("abcdefgh"), pos: 0}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(195, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if err := executeFileSourceResultForTest(ctx, "Seek #195, "+tc.expr); err != nil {
+				t.Fatalf("Seek with decimal position %s failed: %v", tc.expr, err)
+			}
+			if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != tc.wantByte {
+				t.Fatalf("cursor after Seek %s = %d, %v; want byte offset %d", tc.expr, cursor, err, tc.wantByte)
+			}
+			if loc, err := ctx.Loc(195); err != nil || loc != tc.wantPos-1 {
+				t.Fatalf("Loc after Seek %s = %d, %v; want %d", tc.expr, loc, err, tc.wantPos-1)
+			}
+			if size, err := ctx.LOF(195); err != nil || size != 8 {
+				t.Fatalf("LOF after Seek %s = %d, %v; want unchanged 8", tc.expr, size, err)
+			}
+			if err := ctx.CloseFileNumber(195); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // TestSeekPositionNumericStringCoercionMovesBinaryCursor verifies that a
 // numeric String position is coerced to Long before applying Binary Seek.
 func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
