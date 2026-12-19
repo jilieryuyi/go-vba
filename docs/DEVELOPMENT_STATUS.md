@@ -1,3 +1,10 @@
+## 2026-12-19 — Source-level Unlock # retries provider UnlockAll failure
+
+- Added `TestVBAUnlockAllStatementCanRetryProviderFailureFromSource` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- The regression drives the actual VBA `Unlock #` statement against a provider that fails UnlockAll once; it verifies both provider locks and interpreter bookkeeping survive the error, then verifies the same statement succeeds after provider recovery.
+- The test closes the recovered file number through source-level `Close #`. No new test file was created.
+- Validation: source/test committed; focused and full Go test execution remain unverified. No passing result is claimed.
+
 ## 2026-12-19 — Close failure retains lock state for retry
 
 - Added `TestCloseFailureRetainsFileAndLockStateForRetry` and `failOnceCloseVBAFileStream` to the existing `internal/interpreter/builtin_file_io_test.go`.
