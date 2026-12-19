@@ -5739,7 +5739,7 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 
 func TestBinaryGetPutUDTStreamLayoutFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	fs.files["stream-binary.dat"] = &memoryVBAStream{}
+	fs.files["stream-binary.dat"] = &memoryVBAStream{data: []byte{0xAA, 0xBB, 0, 0, 0, 0, 0xCC}}
 	module := &ast.Module{Name: "BinaryStreamRoundTrip", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
 			{Name: "First", Type: &ast.TypeReference{Name: "Long"}},
@@ -5754,12 +5754,13 @@ func TestBinaryGetPutUDTStreamLayoutFromSource(t *testing.T) {
 		"First": runtime.Long(0x01020304), "Second": runtime.Byte(5),
 	})
 	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
-	executeFileSource(t, ctx, "Open \"stream-binary.dat\" For Binary Access Read Write As #204\nPut #204, 1, record\nrecord.First = 0\nrecord.Second = 0\nGet #204, 1, record")
+	executeFileSource(t, ctx, "Open \"stream-binary.dat\" For Binary Access Read Write As #204\nPut #204, 3, record\nrecord.First = 0\nrecord.Second = 0\nGet #204, 3, record")
 	got, err := ctx.Variables.Get("record")
 	if err != nil { t.Fatal(err) }
 	first, _ := got.Field("First"); firstValue, _ := first.Int64()
 	second, _ := got.Field("Second"); secondValue, _ := second.Int64()
 	if firstValue != 0x01020304 || secondValue != 5 { t.Fatalf("Binary UDT Get = (%d, %d)", firstValue, secondValue) }
+	if want := []byte{0xAA, 0xBB, 4, 3, 2, 1, 5, 0xCC}; !bytes.Equal(fs.files["stream-binary.dat"].data, want) { t.Fatalf("Binary UDT bytes = %x, want %x", fs.files["stream-binary.dat"].data, want) }
 	position, err := ctx.SeekFileNumber(204, nil)
 	if err != nil { t.Fatal(err) }
 	if position != 6 { t.Fatalf("Binary cursor = %d, want 6 after 5-byte UDT", position) }
