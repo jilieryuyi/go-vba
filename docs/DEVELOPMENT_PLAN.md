@@ -1,3 +1,13 @@
+## 2026-12-20 — Binary/Random Get invalid provider read counts
+
+- [x] Add a fault-injection reader returning impossible counts (negative and greater than the supplied buffer) while deliberately mutating its buffer.
+- [x] Cover both Binary and Random Get in the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [x] Assert malformed counts return an error and no partial value; provider scratch-buffer mutations do not escape into the caller-visible result.
+- [x] Assert Loc retains the last successfully completed Get position and EOF is not misreported as physical EOF.
+- [ ] Execute focused tests, `go test ./...`, race, vet, formatting, and Windows native Automation when CI runners become available.
+- Protocol boundary: Go `io.Reader` provider contract and MS-VBAL Binary/Random Get atomic value completion; malformed provider counts are host-adapter failures, not VBA EOF.
+- Status: regression coverage committed; execution remains unverified.
+
 ## 2026-12-20 — Random Open Len scientific-notation midpoint coercion
 
 - [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` Open Random Len source matrix with scientific-notation numeric literals and numeric Strings at both Integer midpoints (1.5E0 and 2.5E0).
