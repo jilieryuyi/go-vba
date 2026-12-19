@@ -471,3 +471,85 @@ func (c *EvaluationContext) BuildVBAUDTStreamLayout(moduleName, typeName string)
 	}
 	return resolve(typeName)
 }
+
+
+// RegisterVBAUDTStreamLayout installs a declaration-ordered stream layout only
+// when its canonical declaration identity belongs to this evaluation context.
+// It is separate from RegisterVBAUDTLayout and never changes fixed ABI layouts.
+func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout) error {
+	if c == nil {
+		return fmt.Errorf("VBA UDT stream layout: nil evaluation context")
+	}
+	identity := strings.TrimSpace(layout.TypeIdentity)
+	if identity == "" {
+		return fmt.Errorf("VBA UDT stream layout %s: declaration identity is required", layout.Name)
+	}
+	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
+	if err != nil {
+		return err
+	}
+	validated.TypeIdentity = identity
+	var declaration *ast.UserTypeDeclaration
+	for _, module := range c.modules {
+		if module == nil {
+			continue
+		}
+		for key, registeredIdentity := range module.udtIdentities {
+			if registeredIdentity == identity {
+				declaration = module.userTypes[key]
+				break
+			}
+		}
+		if declaration != nil {
+			break
+		}
+	}
+	if declaration == nil {
+		return fmt.Errorf("VBA UDT stream layout %s: declaration identity %q is not registered in this context", layout.Name, identity)
+	}
+	if !strings.EqualFold(declaration.Name, validated.Name) || len(declaration.Fields) != len(validated.Fields) {
+		return fmt.Errorf("VBA UDT stream layout %s does not match declaration %s", validated.Name, declaration.Name)
+	}
+	for i, field := range validated.Fields {
+		declared := declaration.Fields[i]
+		if declared == nil || !strings.EqualFold(strings.TrimSpace(declared.Name), field.Name) {
+			return fmt.Errorf("VBA UDT stream layout %s: field %d does not match declaration order", validated.Name, i+1)
+		}
+	}
+	if c.udtStreamLayouts == nil {
+		c.udtStreamLayouts = make(map[string]VBAUDTStreamLayout)
+	}
+	if existing, ok := c.udtStreamLayouts[identity]; ok {
+		if !strings.EqualFold(existing.Name, validated.Name) || len(existing.Fields) != len(validated.Fields) {
+			return fmt.Errorf("VBA UDT stream layout identity collision for %q", identity)
+		}
+		for i := range existing.Fields {
+			if !strings.EqualFold(existing.Fields[i].Name, validated.Fields[i].Name) {
+				return fmt.Errorf("VBA UDT stream layout identity collision for %q", identity)
+			}
+		}
+	}
+	snapshot, err := cloneVBAUDTStreamLayout(&validated, make(map[*VBAUDTStreamLayout]bool))
+	if err != nil {
+		return err
+	}
+	c.udtStreamLayouts[identity] = snapshot
+	return nil
+}
+
+// registeredVBAUDTStreamLayout returns an isolated snapshot keyed by canonical
+// UDT declaration identity, never by the potentially ambiguous display name.
+func (c *EvaluationContext) registeredVBAUDTStreamLayout(identity string) (VBAUDTStreamLayout, bool) {
+	if c == nil {
+		return VBAUDTStreamLayout{}, false
+	}
+	layout, ok := c.udtStreamLayouts[strings.TrimSpace(identity)]
+	if !ok {
+		return VBAUDTStreamLayout{}, false
+	}
+	cloned, err := cloneVBAUDTStreamLayout(&layout, make(map[*VBAUDTStreamLayout]bool))
+	if err != nil {
+		return VBAUDTStreamLayout{}, false
+	}
+	return cloned, true
+}
