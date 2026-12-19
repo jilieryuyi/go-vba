@@ -11483,3 +11483,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Confirm runtime tests and Windows CI after queued runners execute; runs #25972–#25974 remain queued with no logs/steps.
 - Validation status: implementation and focused test committed; execution unconfirmed.
 - Normative mapping: MS-VBAL §5.4.5.12 static semantics require a variable-expression classified as a variable, not only a simple identifier.
+
+
+## 2026-12-20 — Get invalid indexed target failure atomicity
+
+- [x] Add a source-level Binary Get regression targeting an out-of-range array element.
+- [x] Assert target-resolution failure does not consume stream bytes, mutate the existing array element, or unregister the open file number.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Scope: Get variable-expression target resolution and failure-side-effect safety. This is a targeted interpreter semantic regression, not a claim of complete Get or language-protocol coverage.
+- Test commit: `df20ec439dfca8aca120bb09b0b55f5ffe827c5b`.
+- CI: push run is pending observation; latest previously observed run #50521270083 remained queued with both jobs not yet started.
