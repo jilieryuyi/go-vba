@@ -4957,6 +4957,29 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	if file == nil {
 		return fmt.Errorf("Put: file number %d is not open", number)
 	}
+
+	// MS-VBAL §5.4.5.11 defines the optional record number as a Long
+	// before the data value is written. Evaluate and coerce it before
+	// evaluating the data expression so an invalid position takes precedence.
+	var record int64
+	var position *int64
+	if statement.RecordNumber != nil {
+		positionName := "Put position"
+		if file.mode == VBAFileRandom {
+			positionName = "Put record"
+		}
+		record, err = c.evaluateFilePosition(statement.RecordNumber, positionName)
+		if err != nil {
+			return err
+		}
+		position = &record
+	} else if file.mode == VBAFileRandom {
+		record, err = c.SeekFileNumber(number, nil)
+		if err != nil {
+			return err
+		}
+	}
+
 	value, err := c.Evaluate(statement.Value)
 	if err != nil {
 		return err
@@ -5060,29 +5083,12 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		return err
 	}
 	if file.mode == VBAFileRandom {
-		record := int64(0)
-		if statement.RecordNumber != nil {
-			record, err = c.evaluateFilePosition(statement.RecordNumber, "Put record")
-		} else {
-			record, err = c.SeekFileNumber(number, nil)
-		}
-		if err != nil {
-			return err
-		}
 		if int64(len(data)) > file.recordLen {
 			return fmt.Errorf("Put: value width %d exceeds Random record length %d", len(data), file.recordLen)
 		}
 		buffer := make([]byte, int(file.recordLen))
 		copy(buffer, data)
 		return c.PutFileRecord(number, record, buffer)
-	}
-	var position *int64
-	if statement.RecordNumber != nil {
-		value, evalErr := c.evaluateFilePosition(statement.RecordNumber, "Put position")
-		if evalErr != nil {
-			return evalErr
-		}
-		position = &value
 	}
 	return c.PutFileBytes(number, position, data)
 }
