@@ -4928,11 +4928,29 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		if typeErr != nil {
 			return typeErr
 		}
-		layout, exists := c.registeredVBAUDTLayout(value)
-		if !exists {
-			return fmt.Errorf("Put: UDT %s has no explicitly registered byte layout for its declaration identity", typeName)
+		identity, identityErr := value.UserDefinedTypeIdentity()
+		if identityErr != nil {
+			return identityErr
 		}
-		data, err = EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
+		if streamLayout, exists := c.registeredVBAUDTStreamLayout(identity); exists {
+			fields, fieldsErr := value.Fields()
+			if fieldsErr != nil {
+				return fieldsErr
+			}
+			if file.mode == VBAFileRandom {
+				data, err = streamLayout.EncodeRandomWithCodec(fields, c.currentFileTextCodec())
+			} else if file.mode == VBAFileBinary {
+				data, err = streamLayout.EncodeBinaryWithCodec(fields, c.currentFileTextCodec())
+			} else {
+				return fmt.Errorf("Put: UDT values are not supported in %s mode", file.mode)
+			}
+		} else {
+			layout, exists := c.registeredVBAUDTLayout(value)
+			if !exists {
+				return fmt.Errorf("Put: UDT %s has no explicitly registered stream or byte layout for its declaration identity", typeName)
+			}
+			data, err = EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
+		}
 	} else if variantValue {
 		data, err = encodeVBAFileVariantWithCodec(value, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else {
