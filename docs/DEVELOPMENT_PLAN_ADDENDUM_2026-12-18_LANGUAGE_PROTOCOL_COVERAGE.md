@@ -2605,3 +2605,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Inspect push Actions run #25135 for the current head: it concluded `failure`, but the connector exposes no executable job-step evidence. Per project policy this is CI infrastructure evidence only, does not block implementation, and is neither a source-level test failure nor a passing test result.
 - Status: LP-05 remains **In progress**; LP-03/LP-06 remain **In progress**; LP-07 remains **CI infrastructure degraded / non-blocking**. No 100% protocol-coverage claim and no test-pass claim is made.
 - Normative references: [MS-VBAL §5.4.5.11 Put Statement](https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca), [Office VBA Get statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/get-statement), and [MS-VBAL §5.4.5.1 Open Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b).
+
+
+## 2026-12-19 — Dynamic UDT tail truncation and live Get/Put integration gap
+
+- [x] Add `TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix` to the consolidated `internal/interpreter/vba_udt_layout_test.go`; it checks dynamic Long-array member + following Long, Random/Binary parity, exact consumed bytes, every strict prefix, and atomic decoder failure.
+- [x] Trace `executePutFile` and the corresponding Get path: source-level UDT operations currently use the fixed `VBAUDTLayout` registry and fixed-layout codec, while `VBAUDTStreamLayout` is a separate codec and is not yet connected to source execution.
+- [ ] LP-05 P0 bridge: add declaration-identity-scoped stream-layout registration/lookup and integrate it into source Get/Put while retaining fixed-layout compatibility.
+- [ ] After integration, add Random and Binary source-level round trips with dynamic-array member followed by scalar; assert no partial destination mutation on malformed/truncated input and verify implicit/explicit record cursor behavior.
+- [ ] Do not report source-level support based on codec-only tests. Do not change partial-read cursor semantics without normative/reference-runtime evidence.
+- Test commits: `ab8d58f7b053f0e9e167e90b08e0bc9ae15f6632`, `ffe0d00efd67eb7b5e031ab1f51e35f4ab6bd9ba`. Execution unverified; no CI pass claimed.
