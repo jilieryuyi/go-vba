@@ -9759,3 +9759,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Normative basis: MS-VBAL §5.4.5.11 defines Binary Put's record-number as a byte position; §5.4.5.12 defines Binary Get's record-number as a byte position. https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
 - Test commit: `15cadb2a668993d8fecd2ed1bfaa018e8e0e7475`.
 - Status: LP-05/LP-06 remain **In progress**; this adds a targeted explicit-offset regression but does not establish complete Binary UDT protocol coverage.
+
+
+## 2026-12-19 progress update — Binary UDT explicit offsets
+
+- **LP-05 (UDT): In progress.** Added source-level nonzero Binary byte-position round trips for both fixed-width scalar UDTs and variable-width UDTs containing Variant/dynamic-array members. Prefix/sentinel preservation is asserted.
+- **LP-06 (Get/Put): In progress.** Explicit Binary position handling now has regression coverage across simple and variable-width UDT payloads. Nonzero-offset malformed/truncated rollback and broader cursor semantics remain open.
+- **Test organization:** all additions remain in `internal/interpreter/get_put_file_test.go`; no test file proliferation.
+- **Validation:** CI failures without actionable step logs remain non-blocking. No local test pass or 100% protocol coverage is claimed.
+- **Next:** test nonzero-offset malformed/truncated Binary UDT Get; then audit Binary cursor and Random record semantics against MS-VBAL §§5.4.5.10–5.4.5.12.
