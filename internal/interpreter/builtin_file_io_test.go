@@ -4553,6 +4553,41 @@ func TestInputUnquotedStringRequiresCommaTerminator(t *testing.T) {
 	}
 }
 
+func TestInputNumericFieldRequiresTerminatingCharacter(t *testing.T) {
+	t.Run("EOF after final digit is input past end", func(t *testing.T) {
+		ctx, base := newFileIOContext()
+		base.files["input-numeric-eof.txt"] = &memoryVBAStream{data: []byte("17")}
+		if err := ctx.OpenFileNumber(49, "input-numeric-eof.txt", VBAFileInput, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.readInputFieldFileNumber(49, runtime.DoubleKind); !errors.Is(err, ErrInputPastEnd) {
+			t.Fatalf("numeric field error = %v; want ErrInputPastEnd", err)
+		}
+	})
+
+	t.Run("comma terminates numeric field and preserves next field", func(t *testing.T) {
+		ctx, base := newFileIOContext()
+		base.files["input-numeric-delimiter.txt"] = &memoryVBAStream{data: []byte("17,tail")}
+		if err := ctx.OpenFileNumber(50, "input-numeric-delimiter.txt", VBAFileInput, VBAFileRead); err != nil {
+			t.Fatal(err)
+		}
+		value, err := ctx.readInputFieldFileNumber(50, runtime.DoubleKind)
+		if err != nil {
+			t.Fatalf("numeric field = %v; want no error", err)
+		}
+		if got, _ := value.Float64(); got != 17 {
+			t.Fatalf("numeric field = %v; want 17", got)
+		}
+		next, err := ctx.readInputFieldFileNumber(50, runtime.StringKind)
+		if err != nil {
+			t.Fatalf("following String field = %v; want no error", err)
+		}
+		if got, _ := next.Text(); got != "tail" {
+			t.Fatalf("following String field = %q; want tail", got)
+		}
+	})
+}
+
 func TestInputFieldRetainsReadErrorAfterFieldDelimiter(t *testing.T) {
 	ctx, base := newFileIOContext()
 	base.files["input-delimiter-error.txt"] = &memoryVBAStream{data: []byte("a,b")}
