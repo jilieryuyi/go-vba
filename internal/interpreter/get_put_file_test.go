@@ -7709,7 +7709,11 @@ func TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength(t *test
 			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), payload[:4+prefixLength]...)}
 			if err := ctx.Variables.Declare("value", runtime.Long(99), false); err != nil { t.Fatal(err) }
 			executeFileSource(t, ctx, fmt.Sprintf("Open %q For Random Access Read As #133 Len = 4", path))
-			if _, err := ctx.GetFileRecord(133, 2); !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) { t.Fatalf("Get record 2 with %d-byte prefix error = %v; want physical EOF", prefixLength, err) }
+			tokens, lexDiagnostics := lexer.New("Get #133, 2, value").Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil { t.Fatalf("Get record 2 with %d-byte prefix unexpectedly succeeded", prefixLength) }
 			got, err := ctx.Variables.Get("value")
 			if err != nil { t.Fatal(err) }
 			if equal, equalErr := got.Equal(runtime.Long(99)); equalErr != nil || !equal { t.Fatalf("destination after %d-byte truncated record = %v, equal=%v err=%v; want unchanged 99", prefixLength, got, equal, equalErr) }
