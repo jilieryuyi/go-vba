@@ -7364,6 +7364,91 @@ func (s invalidCountVBAStream) Write([]byte) (int, error) {
 	return s.count, nil
 }
 
+type partialThenZeroProgressVBAStream struct {
+	VBAFileStream
+	firstRead bool
+	calls int
+}
+
+func (s *partialThenZeroProgressVBAStream) Read(data []byte) (int, error) {
+	s.calls++
+	if !s.firstRead {
+		s.firstRead = true
+		if len(data) > 2 {
+			data = data[:2]
+		}
+		return s.VBAFileStream.Read(data)
+	}
+	return 0, nil
+}
+
+// TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress verifies that
+// bytes consumed before a provider stalls are reported without committing an
+// incomplete Random record or misclassifying the failure as physical EOF.
+func TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom {
+			name = "Random"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "partial-zero-progress-" + name + ".dat"
+			base := &memoryVBAStream{data: []byte("ABCDEFGH")}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(143, path, mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(143, 4); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.GetFileRecord(143, 1); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				position := int64(1)
+				if _, err := ctx.GetFileBytes(143, &position, 1); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			provider := &partialThenZeroProgressVBAStream{VBAFileStream: base}
+			ctx.openFiles[143].stream = provider
+			var got []byte
+			var err error
+			if mode == VBAFileRandom {
+				got, err = ctx.GetFileRecord(143, 2)
+			} else {
+				position := int64(3)
+				got, err = ctx.GetFileBytes(143, &position, 4)
+			}
+			if !errors.Is(err, io.ErrNoProgress) || !bytes.Equal(got, []byte("CD")) {
+				t.Fatalf("Get after partial progress = %q, %v; want CD and io.ErrNoProgress", got, err)
+			}
+			if provider.calls != 101 {
+				t.Fatalf("provider Read calls = %d, want 101 (one partial plus 100 empty)", provider.calls)
+			}
+			wantLoc := int64(1)
+			if mode == VBAFileBinary {
+				wantLoc = 4
+			}
+			if loc, err := ctx.Loc(143); err != nil || loc != wantLoc {
+				t.Fatalf("Loc after partial zero-progress Get = %d, %v; want %d", loc, err, wantLoc)
+			}
+			if eof, err := ctx.EOF(143); err != nil || eof {
+				t.Fatalf("EOF after partial zero-progress Get = %v, %v; want false", eof, err)
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+				t.Fatalf("stream cursor after partial zero-progress Get = %d, %v; want 4", cursor, err)
+			}
+			if err := ctx.CloseFileNumber(143); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 type zeroProgressVBAStream struct {
 	VBAFileStream
 	calls int

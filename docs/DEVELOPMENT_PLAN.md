@@ -1,3 +1,13 @@
+## 2026-12-20 — Partial Binary/Random Get followed by zero-progress reads
+
+- [x] Add a provider that returns two valid bytes once, then repeatedly returns `(0, nil)`.
+- [x] Cover both Binary Get and Random record Get in the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Assert the partial bytes and `io.ErrNoProgress` are both preserved after the bounded retry loop.
+- [x] Assert Binary Loc advances to the actual consumed byte position while Random Loc remains the last completed record.
+- [x] Assert EOF remains false and the provider cursor reflects the two consumed bytes.
+- [ ] Execute focused tests and full CI suite; execution remains blocked by queued GitHub runners.
+- Status: regression committed; runtime verification pending.
+
 ## 2026-12-20 — Binary/Random Get zero-progress provider reads
 
 - [x] Add a zero-progress provider that repeatedly returns `(0, nil)` and counts calls.
