@@ -2887,3 +2887,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full test suites when a functioning runner is available; no pass is claimed yet.
 - Test commit: `d05a6a97a0c072c7f8b02849155491e812423708`.
 - Status: additional LP-05/LP-06 regression coverage committed; normative validation and runtime execution remain open.
+
+
+## 2026-12-19 — MS-VBAL Variant descriptor table audit
+
+- [x] Compare the complete declared-Variant descriptor set against MS-VBAL §5.4.5.11: Empty 00, Null 01, Integer 02, Long 03, Single 04, Double 05, Currency 06, Date 07, String 08, Error 10, Boolean 11, Decimal 14, and LongLong 20 (second byte zero for every descriptor).
+- [x] Confirm the existing descriptor table test enumerates all 13 normative entries and round-trips each in both Binary and Random modes.
+- [x] Confirm the existing descriptor-domain tests exhaust all 65,536 possible 16-bit values and reject every value outside the normative set through the decoder path.
+- [x] Confirm unsupported Object, UDT, and unknown value kinds are rejected, rather than assigning them invented wire descriptors.
+- [x] Reuse the existing `internal/interpreter/vba_variant_file_codec_test.go`; no redundant test or test file added.
+- [ ] Execute the focused Variant codec tests and full `go test ./...` on a functioning runner; runtime verification remains pending.
+- Status: normative descriptor-domain audit **complete at source/test level**; runtime verification remains pending. This closes the descriptor-table item only; broader LP-05/LP-06 protocol coverage remains **In progress**.
+- Normative source: [MS-VBAL §5.4.5.11 Put Statement and Variant Data File Type Descriptors](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
