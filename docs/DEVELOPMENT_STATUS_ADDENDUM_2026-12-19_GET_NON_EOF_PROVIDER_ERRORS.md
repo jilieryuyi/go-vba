@@ -17,6 +17,7 @@
 - [x] Cover a provider that repeatedly returns (0, nil): Binary and Random Get surface `io.ErrNoProgress`, do not set EOF, and preserve Loc and the underlying cursor.
 - [x] Verify a non-EOF provider failure after a prior successful Get preserves the last completed Loc in both Binary and Random modes while exposing only the physically consumed prefix and cursor.
 - [x] Cover Binary Get with an explicit 1-based Position under partial physical EOF, checking consumed-byte Loc/cursor and successful retry at a different Position clears EOF.
+- [x] Cover source-level Binary `Get #, position, variable` truncation: destination remains unchanged while Loc, EOF, and the physical cursor reflect the partial read.
 - [x] Keep related tests in the existing Get/Put module test file; no additional test file beyond this focused status record.
 - [ ] Run the focused test and `go test ./...` on a functioning runner; runtime execution is not yet verified.
 

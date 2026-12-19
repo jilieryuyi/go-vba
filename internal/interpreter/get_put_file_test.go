@@ -7564,3 +7564,25 @@ func TestBinaryGetPartialReadAtExplicitPositionTracksActualPosition(t *testing.T
 	if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != 8 { t.Fatalf("cursor after explicit-position retry = %d, %v; want 8", cursor, err) }
 	if err := ctx.CloseFileNumber(127); err != nil { t.Fatal(err) }
 }
+
+
+// TestBinaryGetStatementAtExplicitPositionKeepsDestinationAtomicOnEOF covers
+// the source-level Get path: an explicit-position truncated Long must not
+// publish a partially decoded value into the destination variable.
+func TestBinaryGetStatementAtExplicitPositionKeepsDestinationAtomicOnEOF(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-get-explicit-position-atomic.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("xxAB")}
+	if err := ctx.Variables.Declare("value", runtime.Long(123456), false); err != nil { t.Fatal(err) }
+	if err := executeFileSource(t, ctx, "Open \""+path+"\" For Binary Access Read Write As #128"); err != nil { t.Fatal(err) }
+	file := ctx.openFiles[128]
+	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 2, err: io.EOF}
+	if err := executeFileSource(t, ctx, "Get #128, 3, value"); !errors.Is(err, io.ErrUnexpectedEOF) { t.Fatalf("explicit-position Get error = %v; want io.ErrUnexpectedEOF", err) }
+	got, err := ctx.Variables.Get("value")
+	if err != nil { t.Fatal(err) }
+	if number, err := got.Int64(); err != nil || number != 123456 { t.Fatalf("destination after truncated explicit-position Get = %v, %v; want unchanged 123456", got, err) }
+	if loc, err := ctx.Loc(128); err != nil || loc != 4 { t.Fatalf("Loc after truncated explicit-position Get = %d, %v; want 4", loc, err) }
+	if eof, err := ctx.EOF(128); err != nil || !eof { t.Fatalf("EOF after truncated explicit-position Get = %v, %v; want true", eof, err) }
+	if cursor, err := file.stream.Seek(0, io.SeekCurrent); err != nil || cursor != 4 { t.Fatalf("cursor after truncated explicit-position Get = %d, %v; want 4", cursor, err) }
+	if err := ctx.CloseFileNumber(128); err != nil { t.Fatal(err) }
+}
