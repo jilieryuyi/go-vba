@@ -8163,3 +8163,50 @@ func TestRandomPutExtentFailureRetainsWrittenPrefixAndCanRetry(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(141); err != nil { t.Fatal(err) }
 }
+
+// TestRandomSeekExtentFailurePreservesCursorAndCanRetry verifies that a
+// failed file extension prevents Random Seek from moving the stream, while a
+// later retry extends the file and positions at the requested record.
+func TestRandomSeekExtentFailurePreservesCursorAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-extent-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("....")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(142, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(142, 4); err != nil { t.Fatal(err) }
+	if _, err := base.Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+
+	extentErr := errors.New("injected Random Seek extent failure")
+	provider := &failOnceTruncateVBAStream{VBAFileStream: base, err: extentErr}
+	file := ctx.openFiles[142]
+	file.stream = provider
+	file.lastLoc = 1
+
+	if _, err := ctx.SeekFileRecord(142, 3); !errors.Is(err, extentErr) {
+		t.Fatalf("SeekFileRecord extent error = %v; want injected failure", err)
+	}
+	if got, want := string(fs.files[path].data), "...."; got != want {
+		t.Fatalf("file after failed Random Seek extension = %q; want %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+		t.Fatalf("cursor after failed Random Seek extension = %d, %v; want unchanged cursor 1", cursor, err)
+	}
+	if loc, err := ctx.Loc(142); err != nil || loc != 1 {
+		t.Fatalf("Loc after failed Random Seek extension = %d, %v; want prior Loc 1", loc, err)
+	}
+
+	gotRecord, err := ctx.SeekFileRecord(142, 3)
+	if err != nil || gotRecord != 3 {
+		t.Fatalf("retry SeekFileRecord = %d, %v; want record 3", gotRecord, err)
+	}
+	if got, want := string(fs.files[path].data), "....\x00\x00\x00\x00\x00\x00\x00\x00"; got != want {
+		t.Fatalf("file after successful Random Seek extension = %q; want %q", got, want)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful Random Seek = %d, %v; want record 3 offset 8", cursor, err)
+	}
+	if loc, err := ctx.Loc(142); err != nil || loc != 3 {
+		t.Fatalf("Loc after successful Random Seek = %d, %v; want 3", loc, err)
+	}
+	if err := ctx.CloseFileNumber(142); err != nil { t.Fatal(err) }
+}
