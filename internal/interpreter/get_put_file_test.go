@@ -7011,8 +7011,7 @@ func TestBinaryPutVariableLengthStringUsesRawBytesAtExplicitPosition(t *testing.
 	executeFileSource(t, ctx, `Dim value As String
 value = "abc"
 Open "`+path+`" For Binary Access Read Write As #224
-Put #224, 3, value
-Close #224`)
+Put #224, 3, value`)
 
 	if got, want := string(fs.files[path].data), "01abc56789"; got != want {
 		t.Fatalf("Binary Put String bytes = %q, want %q", got, want)
