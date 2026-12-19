@@ -2671,3 +2671,7 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Extend source-level round trips to nested UDT and dynamic/fixed array members.
 - Validation: commits were pushed to `main`; no local Go test execution is available through the GitHub connector, and a push workflow result was not yet visible at the time of this update. No test-pass claim is made.
 - Status: LP-05 has Random source-level UDT Put/Get coverage added but remains **In progress** pending actual test execution and broader type coverage. LP-03/LP-06 remain **In progress**; protocol coverage is not yet 100%.
+
+
+- Follow-up correction: declaration-derived registration validation resolves the owning module through `moduleRuntimeName`; it does not rely on a nonexistent module name field.
+- CI observation for prior documentation head `be4fa2b1900baa88246050feac80e631c1a01e88`: workflow #25160 concluded `failure`; job names were reported but no step details were available, so this does not identify an actionable code failure. Per project policy, development continues.
