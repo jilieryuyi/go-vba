@@ -6535,6 +6535,9 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
 	object, err := instance.Object()
 	if err != nil {
 		t.Fatal(err)
@@ -6565,10 +6568,7 @@ func TestHostNamedPropertyLetTreatsFinalByRefValueAsByVal(t *testing.T) {
 	if valueReference.reads != 0 || valueReference.writes != 0 {
 		t.Errorf("final Property Let value callbacks = reads %d, writes %d; want no access to caller storage", valueReference.reads, valueReference.writes)
 	}
-	stored, err := ctx.Evaluate(parseExpressionForContext("item.stored"))
-	_ = stored
-	_ = err
-	storedValue, evalErr := class.getProperty("stored", nil, ctx)
+	storedValue, evalErr := ctx.Evaluate(parseExpressionForContext("item.stored"))
 	if evalErr != nil {
 		t.Fatal(evalErr)
 	}
