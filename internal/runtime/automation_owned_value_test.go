@@ -2,10 +2,109 @@ package runtime
 
 import (
 	"errors"
+	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
+	testing
 )
 
+// Source: automation_owned_value_adoption_retry_test.go
+type lateSnapshotCleanupObject struct {
+	closeCalls int
+}
+
+func (o *lateSnapshotCleanupObject) CloneAutomationObjectReference() (Object, error) {
+	return &lateSnapshotCleanupObject{}, nil
+}
+
+func (o *lateSnapshotCleanupObject) Close() error {
+	o.closeCalls++
+	if o.closeCalls == 1 {
+		return errors.New("injected first Release failure")
+	}
+	return nil
+}
+
+func TestAutomationOwnedValueRetainsSnapshotCleanupAfterOwnerClose(t *testing.T) {
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTEmpty})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close source owner: %v", err)
+	}
+
+	snapshotObject := &lateSnapshotCleanupObject{}
+	err = owner.retainSnapshotCleanup(AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value:   snapshotObject,
+	})
+	if err == nil {
+		t.Fatal("expected injected snapshot Release failure")
+	}
+	if snapshotObject.closeCalls != 1 {
+		t.Fatalf("Release calls = %d, want 1", snapshotObject.closeCalls)
+	}
+
+	if err := owner.RetryPendingCleanup(); err != nil {
+		t.Fatalf("retry cleanup on closed owner: %v", err)
+	}
+	if snapshotObject.closeCalls != 2 {
+		t.Fatalf("Release calls after retry = %d, want 2", snapshotObject.closeCalls)
+	}
+}
+
+func TestAutomationAdoptionErrorRetriesRollbackScope(t *testing.T) {
+	object := &lateSnapshotCleanupObject{}
+	var scope AutomationResourceScope
+	if _, err := scope.Own(object.Close); err != nil {
+		t.Fatal(err)
+	}
+	firstErr := scope.Close()
+	if firstErr == nil {
+		t.Fatal("expected initial cleanup failure")
+	}
+	adoptionErr := &AutomationAdoptionError{
+		Cause:   errors.New("injected adoption failure"),
+		Cleanup: &scope,
+	}
+	var recovered *AutomationAdoptionError
+	if !errors.As(adoptionErr, &recovered) {
+		t.Fatalf("errors.As did not find AutomationAdoptionError: %T", adoptionErr)
+	}
+	if err := recovered.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if object.closeCalls != 2 {
+		t.Fatalf("Release calls = %d, want 2", object.closeCalls)
+	}
+}
+
+
+func TestAutomationAdoptionErrorNilReceiverAndCauseUnwrap(t *testing.T) {
+	var nilErr *AutomationAdoptionError
+	if got := nilErr.Error(); got != "<nil>" {
+		t.Fatalf("Error() = %q, want %q", got, "<nil>")
+	}
+	if got := nilErr.Unwrap(); got != nil {
+		t.Fatalf("Unwrap() = %v, want nil", got)
+	}
+	if err := nilErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup() = %v, want nil", err)
+	}
+
+	cause := errors.New("adoption provider failed")
+	adoptionErr := &AutomationAdoptionError{Cause: cause}
+	if got := adoptionErr.Unwrap(); got != cause {
+		t.Fatalf("Unwrap() = %v, want original cause %v", got, cause)
+	}
+	if !errors.Is(adoptionErr, cause) {
+		t.Fatal("errors.Is did not find the original adoption cause")
+	}
+}
+
+// Source: automation_owned_value_cleanup_test.go
 func TestAutomationOwnedValueRetriesOnlyFailedArrayLeaves(t *testing.T) {
 	first := &automationOwnedObjectFixture{}
 	second := &automationOwnedObjectFixture{failClose: true}
@@ -578,5 +677,525 @@ func TestAutomationOwnedValueRejectsSnapshotAfterCloseRequested(t *testing.T) {
 	}
 	if current.closed != 1 {
 		t.Fatalf("current value Release count = %d, want 1", current.closed)
+	}
+}
+
+// Source: automation_owned_value_close_snapshot_race_test.go
+type closeDuringSnapshotCloneObject struct {
+	cloneEntered chan struct{}
+	cloneRelease chan struct{}
+	closeCalls      *int
+	cloneCloseCalls *int
+	failFirst       bool
+	blockClone   bool
+}
+
+func (o *closeDuringSnapshotCloneObject) CloneAutomationObjectReference() (Object, error) {
+	if o.blockClone {
+		close(o.cloneEntered)
+		<-o.cloneRelease
+		return nil, errors.New("injected clone failure after owner close")
+	}
+	return &closeDuringSnapshotCloneObject{closeCalls: o.cloneCloseCalls, failFirst: o.failFirst}, nil
+}
+
+func (o *closeDuringSnapshotCloneObject) Close() error {
+	if o.closeCalls == nil {
+		return nil
+	}
+	*o.closeCalls++
+	if o.failFirst && *o.closeCalls == 1 {
+		return errors.New("injected rollback release failure")
+	}
+	return nil
+}
+
+func TestAutomationOwnedValueSnapshotRetainsRollbackAfterConcurrentClose(t *testing.T) {
+	rollbackCalls := 0
+	blocker := &closeDuringSnapshotCloneObject{
+		cloneEntered: make(chan struct{}),
+		cloneRelease: make(chan struct{}),
+		blockClone:   true,
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: &closeDuringSnapshotCloneObject{
+				cloneCloseCalls: &rollbackCalls, failFirst: true,
+			}},
+			{VARTYPE: AutomationVTDispatch, Value: blocker},
+		},
+	}
+	owner, err := AdoptAutomationOwnedValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snapshotDone := make(chan error, 1)
+	go func() {
+		_, snapshotErr := owner.Snapshot()
+		snapshotDone <- snapshotErr
+	}()
+	<-blocker.cloneEntered
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("Close during active snapshot: %v", err)
+	}
+	close(blocker.cloneRelease)
+	snapshotErr := <-snapshotDone
+	if snapshotErr == nil {
+		t.Fatal("Snapshot succeeded despite nested clone failure")
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(snapshotErr, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("Snapshot error does not expose rollback cleanup: %T %v", snapshotErr, snapshotErr)
+	}
+	if rollbackCalls != 2 {
+		t.Fatalf("rollback Release attempts = %d, want 2 (failed rollback plus automatic retry)", rollbackCalls)
+	}
+	owner.mu.Lock()
+	pending := len(owner.pendingCleanup)
+	closed := owner.closed
+	owner.mu.Unlock()
+	if !closed {
+		t.Fatal("owner was not closed")
+	}
+	if pending != 0 {
+		t.Fatalf("pending cleanup scopes = %d, want 0 after automatic retry", pending)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if rollbackCalls != 2 {
+		t.Fatalf("rollback Release attempts after idempotent Close = %d, want 2", rollbackCalls)
+	}
+}
+
+// Source: automation_owned_value_concurrent_close_test.go
+func TestAutomationOwnedValueConcurrentCloseIsNotLostDuringPendingRetry(t *testing.T) {
+	current := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: current})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var block atomic.Bool
+	started := make(chan struct{})
+	release := make(chan struct{})
+	rejected := &reentrantOwnedReferenceObject{
+		failFirst: true,
+		onClose: func() error {
+			if block.Load() {
+				select {
+				case <-started:
+				default:
+					close(started)
+				}
+				<-release
+			}
+			return nil
+		},
+	}
+	if _, err := owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected}); err == nil {
+		t.Fatal("Replace should fail while rejected value's first cleanup fails")
+	}
+	pending := rejected.lastClone
+	if pending == nil || pending.closeCalls != 1 {
+		t.Fatalf("rejected clone close calls = %v, want one failed attempt", pending)
+	}
+	pending.failFirst = false
+	block.Store(true)
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- owner.RetryPendingCleanup() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("pending cleanup callback did not start")
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("concurrent Close: %v", err)
+	}
+	if current.closed != 0 {
+		t.Fatal("current value closed before pending cleanup callback completed")
+	}
+	close(release)
+
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("RetryPendingCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("pending cleanup retry did not finish")
+	}
+	if current.closed != 1 {
+		t.Fatalf("current value close count = %d, want 1; concurrent Close request was lost", current.closed)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if current.closed != 1 {
+		t.Fatalf("current value was closed repeatedly: %d", current.closed)
+	}
+}
+
+// Source: automation_owned_value_nested_rollback_order_test.go
+type nestedRollbackOrderObject struct {
+	name       string
+	order      *[]string
+	closeCalls int
+	failFirst  bool
+	failClone  bool
+}
+
+func (o *nestedRollbackOrderObject) CloneAutomationObjectReference() (Object, error) {
+	if o.failClone {
+		return nil, errors.New("injected deepest clone failure")
+	}
+	return &nestedRollbackOrderObject{
+		name:      o.name,
+		order:     o.order,
+		failFirst: o.failFirst,
+	}, nil
+}
+
+func (o *nestedRollbackOrderObject) Close() error {
+	o.closeCalls++
+	*o.order = append(*o.order, o.name)
+	if o.failFirst && o.closeCalls == 1 {
+		return errors.New("injected first rollback Release failure: " + o.name)
+	}
+	return nil
+}
+
+func TestCloneOwnedAutomationValueNestedRollbackPreservesReverseOrderAcrossRetries(t *testing.T) {
+	var releaseOrder []string
+	first := &nestedRollbackOrderObject{name: "first", order: &releaseOrder, failFirst: true}
+	second := &nestedRollbackOrderObject{name: "second", order: &releaseOrder, failFirst: true}
+	deepest := &nestedRollbackOrderObject{name: "deepest", order: &releaseOrder, failClone: true}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+			Value: []AutomationValue{{
+				VARTYPE: AutomationVTArray | AutomationVTVariant,
+				Bounds:  []ArrayBound{{Lower: 0, Upper: 2}},
+				Value: []AutomationValue{
+					{VARTYPE: AutomationVTUnknown, Value: first},
+					{VARTYPE: AutomationVTDispatch, Value: second},
+					{VARTYPE: AutomationVTUnknown, Value: deepest},
+				},
+			}},
+		}},
+	}
+
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("CloneOwnedAutomationValue succeeded despite deepest clone failure")
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("clone error did not retain rollback cleanup: %T %v", err, err)
+	}
+	if want := []string{"second", "first"}; !reflect.DeepEqual(releaseOrder, want) {
+		t.Fatalf("initial rollback order = %v, want %v", releaseOrder, want)
+	}
+	if first.closeCalls != 1 || second.closeCalls != 1 {
+		t.Fatalf("initial rollback calls: first=%d second=%d, want 1 each", first.closeCalls, second.closeCalls)
+	}
+	if deepest.closeCalls != 0 {
+		t.Fatalf("source object at failing leaf was released %d times", deepest.closeCalls)
+	}
+
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if want := []string{"second", "first", "second", "first"}; !reflect.DeepEqual(releaseOrder, want) {
+		t.Fatalf("release order after retry = %v, want %v", releaseOrder, want)
+	}
+	if first.closeCalls != 2 || second.closeCalls != 2 {
+		t.Fatalf("retry calls: first=%d second=%d, want 2 each", first.closeCalls, second.closeCalls)
+	}
+	if deepest.closeCalls != 0 {
+		t.Fatalf("source object at failing leaf was released %d times", deepest.closeCalls)
+	}
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent RetryCleanup: %v", err)
+	}
+	if first.closeCalls != 2 || second.closeCalls != 2 {
+		t.Fatal("successful rollback cleanup was repeated")
+	}
+}
+
+// Source: automation_owned_value_panic_retry_test.go
+type panicOnceOwnedAutomationObject struct {
+	attempts int
+	panicErr error
+}
+
+func (object *panicOnceOwnedAutomationObject) CloneAutomationObjectReference() (Object, error) {
+	return &panicOnceOwnedAutomationObject{panicErr: object.panicErr}, nil
+}
+
+func (object *panicOnceOwnedAutomationObject) Close() error {
+	object.attempts++
+	if object.attempts == 1 {
+		panic(object.panicErr)
+	}
+	return nil
+}
+
+func TestAutomationOwnedValueRetriesOnlyPanickingCOMLeaf(t *testing.T) {
+	panicCause := errors.New("native IUnknown::Release panic")
+	completed := &automationOwnedObjectFixture{}
+	panicking := &panicOnceOwnedAutomationObject{panicErr: panicCause}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: completed},
+			{VARTYPE: AutomationVTDispatch, Value: panicking},
+		},
+	}
+	owner, err := AdoptAutomationOwnedValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstErr := owner.Close()
+	if !errors.Is(firstErr, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("first Close error = %v, want cleanup panic classification", firstErr)
+	}
+	if !errors.Is(firstErr, panicCause) {
+		t.Fatalf("first Close error = %v, want original panic cause", firstErr)
+	}
+	if completed.closed != 1 {
+		t.Fatalf("completed leaf releases = %d, want 1", completed.closed)
+	}
+	if panicking.attempts != 1 {
+		t.Fatalf("panicking leaf attempts = %d, want 1", panicking.attempts)
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if completed.closed != 1 {
+		t.Fatalf("successful leaf was released again: %d", completed.closed)
+	}
+	if panicking.attempts != 2 {
+		t.Fatalf("panicking leaf attempts after retry = %d, want 2", panicking.attempts)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("Close after successful retry: %v", err)
+	}
+	if panicking.attempts != 2 {
+		t.Fatalf("successful retry repeated Release: attempts=%d", panicking.attempts)
+	}
+}
+
+// Source: automation_owned_value_rejected_replace_test.go
+func TestAutomationOwnedValueRejectedReplaceRetainsFailedCleanup(t *testing.T) {
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)})
+	if err != nil { t.Fatal(err) }
+	if err := owner.Close(); err != nil { t.Fatal(err) }
+
+	rejected := &automationOwnedObjectFixture{failClose: true}
+	_, err = owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected})
+	if err == nil { t.Fatal("Replace succeeded on a closed owner") }
+	if rejected.closed != 1 { t.Fatalf("initial rejected cleanup attempts = %d, want 1", rejected.closed) }
+
+	rejected.failClose = false
+	if err := owner.Close(); err != nil { t.Fatalf("retry rejected replacement cleanup: %v", err) }
+	if rejected.closed != 2 { t.Fatalf("rejected cleanup attempts after retry = %d, want 2", rejected.closed) }
+	if err := owner.Close(); err != nil { t.Fatal(err) }
+	if rejected.closed != 2 { t.Fatal("successful rejected cleanup was repeated") }
+}
+
+func TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue(t *testing.T) {
+	current := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: current})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rejected := &automationOwnedObjectFixture{failClose: true}
+	_, err = owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected})
+	if err == nil {
+		t.Fatal("Replace unexpectedly succeeded")
+	}
+	if rejected.closed != 1 {
+		t.Fatalf("initial rejected cleanup attempts = %d, want 1", rejected.closed)
+	}
+
+	if err := owner.RetryPendingCleanup(); err == nil {
+		t.Fatal("RetryPendingCleanup succeeded while rejected cleanup still fails")
+	}
+	if rejected.closed != 2 {
+		t.Fatalf("failed pending retry attempts = %d, want 2", rejected.closed)
+	}
+	if current.closed != 0 {
+		t.Fatal("RetryPendingCleanup released the currently owned value")
+	}
+
+	rejected.failClose = false
+	if err := owner.RetryPendingCleanup(); err != nil {
+		t.Fatalf("RetryPendingCleanup: %v", err)
+	}
+	if rejected.closed != 3 {
+		t.Fatalf("successful pending retry attempts = %d, want 3", rejected.closed)
+	}
+	if err := owner.RetryPendingCleanup(); err != nil {
+		t.Fatalf("RetryPendingCleanup after success: %v", err)
+	}
+	if rejected.closed != 3 {
+		t.Fatal("successfully cleaned rejected value was released again")
+	}
+
+	snapshot, err := owner.Snapshot()
+	if err != nil {
+		t.Fatalf("current owner was not usable after pending cleanup: %v", err)
+	}
+	if err := CloseOwnedAutomationValue(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if current.closed != 0 {
+		t.Fatal("closing snapshot released current owner's reference")
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if current.closed != 1 {
+		t.Fatalf("current value close count = %d, want 1", current.closed)
+	}
+}
+
+func TestAutomationOwnedValueRetryPendingCleanupIsNilSafe(t *testing.T) {
+	var owner *AutomationOwnedValue
+	if err := owner.RetryPendingCleanup(); err != nil {
+		t.Fatalf("nil owner RetryPendingCleanup: %v", err)
+	}
+}
+
+// Source: automation_owned_value_snapshot_nested_clone_retry_test.go
+type nestedCloneRollbackObject struct {
+	closeCalls     *int
+	failClone      bool
+	failFirstClose bool
+}
+
+func (o *nestedCloneRollbackObject) CloneAutomationObjectReference() (Object, error) {
+	if o.failClone {
+		return nil, errors.New("injected nested clone failure")
+	}
+	return &nestedCloneRollbackObject{closeCalls: o.closeCalls, failFirstClose: o.failFirstClose}, nil
+}
+
+func (o *nestedCloneRollbackObject) Close() error {
+	if o.closeCalls == nil {
+		return nil
+	}
+	*o.closeCalls++
+	if o.failFirstClose && *o.closeCalls == 1 {
+		return errors.New("injected rollback Release failure")
+	}
+	return nil
+}
+
+func TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure(t *testing.T) {
+	rollbackCalls := 0
+	first := &nestedCloneRollbackObject{closeCalls: &rollbackCalls, failFirstClose: true}
+	second := &nestedCloneRollbackObject{failClone: true}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: first},
+			{VARTYPE: AutomationVTDispatch, Value: second},
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/nested-clone-rollback", value)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = BeginAutomationOwnedReferenceTransaction(cell)
+	if err == nil {
+		t.Fatal("Begin should fail when the second nested clone fails")
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("Begin error should expose retained clone cleanup, got %T: %v", err, err)
+	}
+	if rollbackCalls != 1 {
+		t.Fatalf("rollback Release attempts = %d, want 1", rollbackCalls)
+	}
+	if len(cell.pending) != 1 {
+		t.Fatalf("retained source owners = %d, want 1", len(cell.pending))
+	}
+
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if rollbackCalls != 3 {
+		t.Fatalf("Release attempts after retry = %d, want 3 (source plus failed clone)", rollbackCalls)
+	}
+	if len(cell.pending) != 0 {
+		t.Fatalf("pending owners after retry = %d, want 0", len(cell.pending))
+	}
+}
+
+// Source: automation_owned_value_variant_conversion_retry_test.go
+type variantConversionCleanupObject struct {
+	closeCalls int
+}
+
+func (o *variantConversionCleanupObject) CloneAutomationObjectReference() (Object, error) {
+	return &variantConversionCleanupObject{}, nil
+}
+
+func (o *variantConversionCleanupObject) Close() error {
+	o.closeCalls++
+	if o.closeCalls == 1 {
+		return errors.New("injected conversion snapshot Release failure")
+	}
+	return nil
+}
+
+func TestAutomationOwnedValueRetainsFailedVariantConversionSnapshotCleanup(t *testing.T) {
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTEmpty})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshotObject := &variantConversionCleanupObject{}
+	snapshot := AutomationValue{VARTYPE: AutomationVTUnknown, Value: snapshotObject}
+
+	err = owner.retainSnapshotCleanup(snapshot)
+	if err == nil {
+		t.Fatal("snapshot cleanup should report the injected Release failure")
+	}
+	if snapshotObject.closeCalls != 1 {
+		t.Fatalf("snapshot Release calls = %d, want 1", snapshotObject.closeCalls)
+	}
+	if len(owner.pendingCleanup) != 1 {
+		t.Fatalf("pending cleanup scopes = %d, want 1", len(owner.pendingCleanup))
+	}
+
+	if err := owner.RetryPendingCleanup(); err != nil {
+		t.Fatalf("RetryPendingCleanup: %v", err)
+	}
+	if snapshotObject.closeCalls != 2 {
+		t.Fatalf("snapshot Release calls after retry = %d, want 2", snapshotObject.closeCalls)
+	}
+	if len(owner.pendingCleanup) != 0 {
+		t.Fatalf("pending cleanup scopes after retry = %d, want 0", len(owner.pendingCleanup))
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("Close owner: %v", err)
 	}
 }
