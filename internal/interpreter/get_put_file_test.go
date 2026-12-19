@@ -4045,15 +4045,13 @@ func TestBinaryGetNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
 
 	// The 8-byte Binary payload contains an invalid ASCII byte in the nested
 	// fixed String, followed by otherwise valid nested and parent fields.
-	fs.files["binary-nested-udt-invalid-text.dat"] = &memoryVBAStream{data: []byte{
-		0xff, 'x', 7, 0,
-		0x2a, 0, 0, 0,
-	}}
+	sourceData := []byte{0xaa, 0xbb, 0xff, 'x', 7, 0, 0x2a, 0, 0, 0, 0xcc}
+	fs.files["binary-nested-udt-invalid-text.dat"] = &memoryVBAStream{data: append([]byte(nil), sourceData...)}
 	if err := ctx.OpenFileNumber(140, "binary-nested-udt-invalid-text.dat", VBAFileBinary, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
 
-	tokens, lexDiagnostics := lexer.New("Get #140,, record").Scan()
+	tokens, lexDiagnostics := lexer.New("Get #140, 3, record").Scan()
 	if len(lexDiagnostics) != 0 {
 		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
 	}
@@ -4095,8 +4093,11 @@ func TestBinaryGetNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
 		t.Fatalf("Tail after failed Binary Get = %d, want unchanged 99", tail)
 	}
 	position, err := ctx.openFiles[140].stream.Seek(0, io.SeekCurrent)
-	if err != nil || position != 8 {
+	if err != nil || position != 10 {
 		t.Fatalf("Binary stream position after nested UDT decode failure = %d, %v; want 8", position, err)
+	}
+	if !bytes.Equal(fs.files["binary-nested-udt-invalid-text.dat"].data, sourceData) {
+		t.Fatal("failed nonzero-offset nested UDT Get modified source bytes")
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
 		t.Fatal(err)
