@@ -3630,3 +3630,65 @@ func TestResolveStatementsKeepsWithReceiverAcrossNestedControlFlowAndRestoresSco
 		t.Fatal("lexical resolution mutated the original nested With expression")
 	}
 }
+
+
+func TestResolveStatementsTraversesBlocksWithinWithScope(t *testing.T) {
+	relative := func(name string) ast.Expression {
+		return &ast.MemberExpression{Name: name}
+	}
+	outside := &ast.ExpressionStatement{Expression: relative("Outside")}
+	statements := []ast.Statement{
+		&ast.WithStatement{
+			Receiver: &ast.IdentifierExpression{Name: "customer"},
+			Body: []ast.Statement{
+				&ast.BlockStatement{Statements: []ast.Statement{
+					&ast.BlockStatement{Statements: []ast.Statement{
+						&ast.ExpressionStatement{Expression: relative("Inner")},
+					}},
+					&ast.AssignmentStatement{
+						Target: relative("Value"),
+						Value:  &ast.IdentifierExpression{Name: "input"},
+					},
+				}},
+			},
+		},
+		outside,
+	}
+	scope := NewScope("test", ProcedureScope, nil)
+	for _, symbol := range []*Symbol{
+		{Name: "customer", Kind: VariableSymbol},
+		{Name: "input", Kind: VariableSymbol},
+	} {
+		if err := scope.Declare(symbol); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	bindings := ResolveStatements(statements, scope)
+	customerReferences := 0
+	inputReferences := 0
+	for _, binding := range bindings {
+		switch binding.Name {
+		case "customer":
+			if binding.Symbol != nil {
+				customerReferences++
+			}
+		case "input":
+			if binding.Symbol != nil {
+				inputReferences++
+			}
+		}
+		if binding.Node == outside.Expression {
+			t.Fatal("leading-dot expression after With inherited the previous receiver")
+		}
+	}
+	if customerReferences != 3 {
+		t.Fatalf("With receiver references = %d, want 3 (receiver plus two block members); bindings=%#v", customerReferences, bindings)
+	}
+	if inputReferences != 1 {
+		t.Fatalf("ordinary identifier references = %d, want 1; bindings=%#v", inputReferences, bindings)
+	}
+	if statements[0].(*ast.WithStatement).Body[0].(*ast.BlockStatement).Statements[0].(*ast.BlockStatement).Statements[0].(*ast.ExpressionStatement).Expression.(*ast.MemberExpression).Receiver != nil {
+		t.Fatal("block traversal mutated the original AST")
+	}
+}
