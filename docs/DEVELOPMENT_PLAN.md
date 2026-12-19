@@ -1,3 +1,11 @@
+## 2026-12-20 — Seek supersedes Random Get retry position
+
+- [x] Extend the partial non-EOF provider-error recovery scenario through a subsequent source-level `Seek`.
+- [x] Verify an omitted-record Get after Seek reads the newly selected record, not a stale retry record.
+- [x] Assert the destination, Loc, and underlying cursor reflect the Seek-selected record.
+- [ ] Focused/full/race/vet and Windows Automation execution remain pending queued Actions runners.
+- Status: cross-operation regression coverage committed; runtime verification pending.
+
 ## 2026-12-20 — Random implicit Get after non-EOF provider failure
 
 - [x] Exercise a source-level explicit Random Get that fails after consuming a partial record with a non-EOF provider error.

@@ -8042,6 +8042,22 @@ func TestRandomGetImplicitRetryAfterNonEOFProviderErrorRetriesSameRecord(t *test
 	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
 		t.Fatalf("cursor after implicit retry = %d, %v; want 8", cursor, err)
 	}
+	// A later Seek must supersede the implicit record position established
+	// by the retry; the following omitted-record Get starts at record 3.
+	executeFileSource(t, ctx, "Seek #145, 3\nGet #145,, value")
+	got, err = ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 303 {
+		t.Fatalf("implicit Get after Seek following retry = %v, want 303", got)
+	}
+	if loc, err := ctx.Loc(145); err != nil || loc != 3 {
+		t.Fatalf("Loc after Seek+Get = %d, %v; want 3", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 12 {
+		t.Fatalf("cursor after Seek+Get = %d, %v; want 12", cursor, err)
+	}
 	if err := ctx.CloseFileNumber(145); err != nil {
 		t.Fatal(err)
 	}
