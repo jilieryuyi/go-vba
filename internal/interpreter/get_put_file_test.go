@@ -4147,8 +4147,9 @@ func TestBinaryGetNestedUDTTruncatedPayloadPreservesDestinationAtNonzeroOffset(t
 				"Child": originalChild, "Tail": runtime.Long(99),
 			})
 			if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+			// End the physical stream at the truncated payload boundary so
+			// the short read cannot consume a trailing byte as payload.
 			sourceData := append([]byte{0xaa, 0xbb}, tc.payload...)
-			sourceData = append(sourceData, 0xcc)
 			fs.files["binary-nested-udt-truncated.dat"] = &memoryVBAStream{data: append([]byte(nil), sourceData...)}
 			if err := ctx.OpenFileNumber(141, "binary-nested-udt-truncated.dat", VBAFileBinary, VBAFileRead); err != nil { t.Fatal(err) }
 			tokens, lexDiagnostics := lexer.New("Get #141, 3, record").Scan()
