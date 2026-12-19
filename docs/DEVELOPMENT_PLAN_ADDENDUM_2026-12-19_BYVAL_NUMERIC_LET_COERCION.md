@@ -74,3 +74,12 @@ This closes scalar source-level setter value semantics only. Array-valued setter
 - Host named setter regression and follow-up assertions: `e6b1e2aa173ee0c9775da39e808ba94928cb8b74`, `34ec42a2a51c0847605d6790431b1d66b95cfd7d`, `122ad64e8558400f97bd28632f1050011efc09c7`.
 
 This closes only scalar Host named Property Let binding by inspection and regression authoring; runtime test execution remains pending. Overall MS-VBAL protocol coverage is not 100%.
+
+## 2026-12-19 — Host named Property Set regression
+
+- [x] Added Property Set counterpart to the Host named Property Let regression in the existing `internal/interpreter/property_test.go`.
+- [x] Regression supplies an Object value through a Host reference declared ByRef, then mutates the setter's local value to Nothing.
+- [x] Asserts the preceding ByRef index is written back, the final value Host reference receives no reads/writes, and the stored object value reflects only the local setter mutation.
+- [ ] Validate optional/missing/named argument permutations and duplicate aliases; no broad claim from this focused case.
+- [ ] Run the focused property test and full test suite when an actionable CI runner is available.
+
