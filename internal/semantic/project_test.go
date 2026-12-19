@@ -3342,3 +3342,71 @@ func TestBuildProjectScopesRetainsPropertyNameConflictForDiagnostics(t *testing.
 		t.Fatalf("property conflict symbols = %#v, want both declarations retained", moduleScope.LookupAll("item"))
 	}
 }
+
+func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T) {
+	model, err := project.New("GetTypes")
+	if err != nil { t.Fatal(err) }
+	classModule := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	typesModule := &ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "ContainsObject", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Object"}}}},
+			&ast.UserTypeDeclaration{Name: "NestedObject", Fields: []*ast.VariableDeclarator{{Name: "Inner", Type: &ast.TypeReference{Name: "ContainsObject"}}}},
+			&ast.UserTypeDeclaration{Name: "ContainsClass", Fields: []*ast.VariableDeclarator{{Name: "Customer", Type: &ast.TypeReference{Name: "Customer"}}}},
+			&ast.UserTypeDeclaration{Name: "SafeRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+		},
+	}
+	get := func(name string) ast.Statement {
+		return &ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: name}}
+	}
+	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+		get("objectValue"), get("classValue"), get("directUDT"), get("nestedUDT"), get("classUDT"),
+		get("safeUDT"), get("variantValue"),
+	}}
+	mainModule := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "objectValue", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "classValue", Type: &ast.TypeReference{Name: "Customer"}},
+				{Name: "directUDT", Type: &ast.TypeReference{Name: "ContainsObject"}},
+				{Name: "nestedUDT", Type: &ast.TypeReference{Name: "NestedObject"}},
+				{Name: "classUDT", Type: &ast.TypeReference{Name: "ContainsClass"}},
+				{Name: "safeUDT", Type: &ast.TypeReference{Name: "SafeRecord"}},
+				{Name: "variantValue", Type: &ast.TypeReference{IsVariant: true, Name: "Variant"}},
+			}},
+			procedure,
+		},
+	}
+	for _, item := range []*ast.Module{classModule, typesModule, mainModule} {
+		if _, err := model.AddModule(item, item.Name); err != nil { t.Fatal(err) }
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	count := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType { count++ }
+	}
+	if count != 5 {
+		t.Fatalf("forbidden Get target diagnostics = %d, want 5; diagnostics=%+v", count, analysis.Diagnostics)
+	}
+}
+
+func TestAnalyzeProjectSemanticsRequiresGetTargetToBeVariable(t *testing.T) {
+	model, err := project.New("GetTargetClassification")
+	if err != nil { t.Fatal(err) }
+	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+		&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Answer"}},
+	}}
+	module := &ast.Module{Name: "Main", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.ConstantDeclaration{Name: "Answer", Value: integerConstant("42")},
+		procedure,
+	}}
+	if _, err := model.AddModule(module, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable { return }
+	}
+	t.Fatalf("expected Get variable-classification diagnostic, got %+v", analysis.Diagnostics)
+}
