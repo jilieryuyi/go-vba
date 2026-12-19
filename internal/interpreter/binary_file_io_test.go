@@ -2010,3 +2010,42 @@ func TestFailedSeekExtensionPreservesLastGetState(t *testing.T) {
 		t.Fatalf("failed Seek extension changed file bytes: %v, want %v", got, original)
 	}
 }
+
+
+// TestFailedRandomSeekExtensionPreservesLastGetState verifies that a failed
+// Random record extension does not replace EOF/Loc state from the last Get or
+// move the stream cursor away from the incomplete read position.
+func TestFailedRandomSeekExtensionPreservesLastGetState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-extension-provider-failure.dat"
+	original := []byte{1, 2, 3, 4, 5, 6}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	if err := ctx.OpenFileNumber(162, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(162, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileRecord(162, 2); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+	}
+	file := ctx.openFiles[162]
+	providerErr := errors.New("provider refused Random record extension")
+	file.stream = failingTruncateVBAFileStream{VBAFileStream: file.stream, truncateErr: providerErr}
+
+	if _, err := ctx.SeekFileRecord(162, 3); !errors.Is(err, providerErr) {
+		t.Fatalf("Random Seek extension error = %v, want provider error", err)
+	}
+	if eof, err := ctx.EOF(162); err != nil || !eof {
+		t.Fatalf("EOF after failed Random Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+	}
+	if loc, err := ctx.Loc(162); err != nil || loc != 0 {
+		t.Fatalf("Loc after failed Random Seek = %d, %v; want unchanged 0", loc, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after failed Random Seek = %d, %v; want unchanged 6", cursor, err)
+	}
+	if got := fs.files[path].data; !bytes.Equal(got, original) {
+		t.Fatalf("failed Random Seek extension changed file bytes: %v, want %v", got, original)
+	}
+}
