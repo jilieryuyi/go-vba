@@ -6517,3 +6517,51 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 		})
 	}
 }
+
+
+// TestRandomGetVariantExtendedLengthMarkerPreservesDestinationAndConsumesRecord
+// verifies that the reserved 0xffff Random String length marker is rejected
+// without treating it as an ordinary 65535-byte length. A physically complete
+// record is consumed even though its logical Variant payload is unsupported.
+func TestRandomGetVariantExtendedLengthMarkerPreservesDestinationAndConsumesRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	const recordLength = 8
+	wire := []byte{0x08, 0x00, 0xff, 0xff, 0xaa, 0xbb, 0xcc, 0xdd}
+	fs.files["random-variant-extended-length.dat"] = &memoryVBAStream{data: append([]byte(nil), wire...)}
+	executeFileSource(t, ctx, `Dim value As Variant
+value = 77
+Open "random-variant-extended-length.dat" For Random Access Read As #143 Len = 8`)
+
+	tokens, lexDiagnostics := lexer.New("Get #143, 1, value").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random Get accepted the reserved 0xffff extended-length marker")
+	}
+
+	got, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, equalErr := got.Equal(runtime.Long(77)); equalErr != nil || !equal {
+		t.Fatalf("destination after failed Get = %v (%s), want unchanged Long(77), equal=%v err=%v", got, got.Kind(), equal, equalErr)
+	}
+	position, err := ctx.openFiles[143].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != recordLength {
+		t.Fatalf("Random cursor after malformed complete record = %d, want %d", position, recordLength)
+	}
+	if ctx.openFiles[143].lastGetIncomplete {
+		t.Fatal("complete malformed Random record must not be marked as physically incomplete")
+	}
+	if !bytes.Equal(fs.files["random-variant-extended-length.dat"].data, wire) {
+		t.Fatal("failed Random Get modified source bytes")
+	}
+}
