@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	testing
 )
 
 // Source: automation_owned_value_adoption_retry_test.go
