@@ -7698,3 +7698,25 @@ func TestBinaryGetExplicitPositionAtAndBeyondEOF(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength(t *testing.T) {
+	for prefixLength := 0; prefixLength < 4; prefixLength++ {
+		t.Run(fmt.Sprintf("prefix_%d", prefixLength), func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := fmt.Sprintf("random-get-truncated-prefix-%d.dat", prefixLength)
+			payload := []byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), payload[:4+prefixLength]...)}
+			if err := ctx.Variables.Declare("value", runtime.Long(99), false); err != nil { t.Fatal(err) }
+			executeFileSource(t, ctx, fmt.Sprintf("Open %q For Random Access Read As #133 Len = 4", path))
+			if _, err := ctx.GetFileRecord(133, 2); !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) { t.Fatalf("Get record 2 with %d-byte prefix error = %v; want physical EOF", prefixLength, err) }
+			got, err := ctx.Variables.Get("value")
+			if err != nil { t.Fatal(err) }
+			if equal, equalErr := got.Equal(runtime.Long(99)); equalErr != nil || !equal { t.Fatalf("destination after %d-byte truncated record = %v, equal=%v err=%v; want unchanged 99", prefixLength, got, equal, equalErr) }
+			if eof, err := ctx.EOF(133); err != nil || !eof { t.Fatalf("EOF after %d-byte prefix = %v, %v; want true", prefixLength, eof, err) }
+			if loc, err := ctx.Loc(133); err != nil || loc != 0 { t.Fatalf("Loc after incomplete first Get = %d, %v; want 0", loc, err) }
+			if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != int64(4+prefixLength) { t.Fatalf("cursor after %d-byte prefix = %d, %v; want %d", prefixLength, position, err, 4+prefixLength) }
+			if err := ctx.CloseFileNumber(133); err != nil { t.Fatal(err) }
+		})
+	}
+}
