@@ -27,3 +27,5 @@
 ## Status
 - Test authoring is committed; execution and independent runtime/spec verification are pending.
 - This increment does not claim that Open Len or LP-05 is complete, and does not change production behavior.
+
+- [x] Correct the Date fixture to `#1/1/1900#`, whose VBA/OLE Automation serial is 2; the previous `#1/2/1900#` expectation was off by one day. Fixture correction commit: `da71f69b4d7bfa755f4c177518ef852199d7cd1c`.
