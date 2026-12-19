@@ -2840,3 +2840,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Continue the normative audit of MS-VBAL §5.4.5.12, including whether all malformed/truncated read paths update EOF and Loc consistently.
 - Test commits: da15cc31a675d79797e524b29b43273b25ccdfa1, cd8b1e9c9af0d30f3c8db699c9bb823d578111ef.
 - Status: incomplete Binary read, successful subsequent read, and complete-but-undecodable payload now have explicit EOF/Loc assertions; LP-05/LP-06 remain **In progress**.
+
+- Test-fixture correction: the truncated Binary source now ends exactly at the partial payload boundary (no trailing sentinel byte can be consumed as part of the requested fixed-size read). The expected cursor therefore measures prefix plus physically available payload only. Correction commit: bd57673fc8777e7c2d4674d70d999fa1b7a0d835.
