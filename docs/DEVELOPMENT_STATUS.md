@@ -23256,3 +23256,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Latest observed push Actions run #25096 (`50466208508`): Go 1.23 and Windows native Automation jobs both failed with `steps: null` and no job logs. No source-level test result is available; no test pass is claimed. CI failure does not block the next development increment.
 - Next protocol work is LP-03/LP-06 Variant array and Get assignment/cursor atomicity, followed by LP-05 file I/O boundary/error-precedence coverage and the revision-specific MS-VBAL 3.0 audit (LP-08).
 - Test ownership remains consolidated: Variant file codec cases in `internal/interpreter/vba_variant_file_codec_test.go`; Binary/Random file-state cases in `internal/interpreter/binary_file_io_test.go`; MacID cases in `internal/interpreter/builtin_functions_test.go`. No new test files were introduced in this checkpoint.
+
+
+## 2026-12-19 — MacID exhaustive byte-position regression
+
+- Added an exhaustive test that injects every byte value 0x00..0xFF at each of the four OSType positions (1,024 cases) and checks big-endian packing plus signed VBA Long semantics.
+- Test remains consolidated in `internal/interpreter/builtin_functions_test.go`; no new test file.
+- Test commit: `e9e9a9951aa6cb538a6854d9da8aa8911b566d7b`.
+- Validation: no workflow run is associated with this commit yet, and no local test execution output is available. This is committed regression coverage, not a claimed passing test.
