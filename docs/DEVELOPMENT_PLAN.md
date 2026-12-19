@@ -1,3 +1,14 @@
+## 2026-12-20 — Open path-conflict existing-mode matrix
+
+- [x] Expand the existing Output/Append duplicate-path test across pre-existing Input, Binary, and Random associations.
+- [x] Verify both Output and Append reject every already-associated path with VBA error 55.
+- [x] Verify the original association remains registered, the attempted file number stays unopened, and rejected Output does not truncate existing contents.
+- [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.4.5.1 Open path-association restriction; six existing-mode/attempted-mode combinations now covered. This remains targeted Open coverage, not a complete clause audit.
+- Test commit: `0038d1613fb46fc963011ea50c305f8e955eba6c`.
+- CI: previous runs #25947–#25948 were queued; this commit's workflow status is pending observation.
+
 ## 2026-12-20 — Open provider nil-stream contract
 
 - [x] Extend the existing Open provider fixture to model a provider returning `(nil, nil)`.
