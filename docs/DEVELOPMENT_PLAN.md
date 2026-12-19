@@ -9770,3 +9770,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - **Next:** test nonzero-offset malformed/truncated Binary UDT Get; then audit Binary cursor and Random record semantics against MS-VBAL §§5.4.5.10–5.4.5.12.
 
 - **LP-05/LP-06 follow-up:** Added nonzero-offset Binary UDT truncation regression (explicit byte position 3); failed Get must preserve destination, original cursor, and source bytes. Tracked in the protocol-coverage addendum. Test commit `6c75a9123b6b384dd732dae9abcdcdc29ae08f49`. Validation remains pending actionable runner output.
+
+- **LP-05/LP-06:** Extended malformed Binary UDT dynamic-array descriptor cases to explicit byte position 3, preserving destination, cursor, and source bytes across invalid rank/dimension/overflow/truncation. Test commit `002e327ac2bad6a519fe3115a11b56c0d535657c`; malformed Variant-element descriptors at nonzero offsets remain next.
