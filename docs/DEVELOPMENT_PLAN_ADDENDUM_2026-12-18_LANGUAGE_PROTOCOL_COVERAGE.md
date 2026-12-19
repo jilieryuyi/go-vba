@@ -2657,3 +2657,17 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Fix full-shape stream registration validation before allowing same-identity re-registration.
 - Validation: GitHub push workflow for head `345e570102d4b36fbbce493e9788cabbde6d5fa4` had not appeared at query time; no test result is claimed. Previous CI failures remain non-blocking.
 - Status: LP-05 now has partial source-level Put integration; Get remains unimplemented. LP-03/LP-05/LP-06 remain **In progress**. No 100% coverage claim.
+
+
+## 2026-12-19 — Random UDT stream Get and registration shape validation
+
+- [x] Add Random-mode source-level Get dispatch for declaration-identity registered stream UDT layouts; decode declaration-order members and rebuild the value with its canonical UDT identity.
+- [x] Keep Random record padding outside the member decoder's consumed stream width; reject stream-layout Get in non-Random modes before reading.
+- [x] Add source-level Random Put/Get round-trip coverage to the existing `get_put_file_test.go`, checking restored scalar fields and declaration identity.
+- [x] Strengthen `RegisterVBAUDTStreamLayout`: derive the expected layout from the registered declaration and compare the complete field shape, including nested/array metadata; reject same-identity incompatible registrations.
+- [x] Add a same-name/different-field-type registration regression to the existing `vba_udt_layout_resolver_test.go`.
+- [ ] Implement Binary UDT Get with a length-aware, non-destructive decode/read strategy; do not consume a partial stream before validating the complete value.
+- [ ] Add truncated-record Get tests proving destination values remain unchanged and verify cursor behavior on malformed UDT members.
+- [ ] Extend source-level round trips to nested UDT and dynamic/fixed array members.
+- Validation: commits were pushed to `main`; no local Go test execution is available through the GitHub connector, and a push workflow result was not yet visible at the time of this update. No test-pass claim is made.
+- Status: LP-05 has Random source-level UDT Put/Get coverage added but remains **In progress** pending actual test execution and broader type coverage. LP-03/LP-06 remain **In progress**; protocol coverage is not yet 100%.
