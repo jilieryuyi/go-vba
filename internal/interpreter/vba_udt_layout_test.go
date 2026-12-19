@@ -5684,18 +5684,25 @@ func TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix(t *testing.T) {
 // malformed dynamic nested-UDT array descriptors and truncated elements are
 // rejected atomically in both Random and Binary UDT streams.
 func TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix(t *testing.T) {
-	child := mustVBAUDTStreamLayoutForTest(t, "DynamicNestedElement", []VBAUDTStreamField{
+	type dimension struct {
+		count uint32
+		lower int32
+	}
+	child, err := NewVBAUDTStreamLayout("DynamicNestedElement", []VBAUDTStreamField{
 		{Name: "Value", Kind: runtime.ByteKind},
 	})
-	parent := mustVBAUDTStreamLayoutForTest(t, "DynamicNestedContainer", []VBAUDTStreamField{
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTStreamLayout("DynamicNestedContainer", []VBAUDTStreamField{
 		{Name: "Prefix", Kind: runtime.IntegerKind},
 		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: &child},
 		{Name: "Tail", Kind: runtime.LongKind},
 	})
-	makeDescriptor := func(rank uint16, dimensions ...struct {
-		count uint32
-		lower int32
-	}) []byte {
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeDescriptor := func(rank uint16, dimensions ...dimension) []byte {
 		wire := make([]byte, 2+8*len(dimensions))
 		binary.LittleEndian.PutUint16(wire[:2], rank)
 		for i, dimension := range dimensions {
@@ -5704,10 +5711,6 @@ func TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix(t *testing.T) {
 			binary.LittleEndian.PutUint32(wire[offset+4:offset+8], uint32(dimension.lower))
 		}
 		return wire
-	}
-	type dimension struct {
-		count uint32
-		lower int32
 	}
 	prefix := []byte{0x34, 0x12}
 	invalid := []struct {
