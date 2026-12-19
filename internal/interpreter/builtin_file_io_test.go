@@ -7891,6 +7891,52 @@ func (fs *countingOpenFileSystem) OpenFile(path string, mode VBAFileMode, access
 // TestOpenRejectsInvalidModeAccessAndLockBeforeProviderOpen verifies that
 // invalid Open option combinations are rejected before the provider can create
 // or mutate a file stream.
+// TestOpenSourceRejectsModeAccessCombinations verifies the MS-VBAL
+// Open statement's mode/access constraints through parsing and execution,
+// not only through the lower-level file API.
+func TestOpenSourceRejectsModeAccessCombinations(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		path   string
+		number int
+	}{
+		{
+			name:   "Input requires Read",
+			source: `Open "source-input-write.dat" For Input Access Write As #231`,
+			path:   "source-input-write.dat",
+			number: 231,
+		},
+		{
+			name:   "Output requires Write",
+			source: `Open "source-output-read.dat" For Output Access Read As #232`,
+			path:   "source-output-read.dat",
+			number: 232,
+		},
+		{
+			name:   "Append rejects Read only",
+			source: `Open "source-append-read.dat" For Append Access Read As #233`,
+			path:   "source-append-read.dat",
+			number: 233,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			if err := executeFileSourceResultForTest(ctx, test.source); err == nil {
+				t.Fatalf("%s unexpectedly succeeded", test.source)
+			}
+			if ctx.openFiles[test.number] != nil {
+				t.Fatalf("%s registered file number %d despite invalid mode/access", test.source, test.number)
+			}
+			if provider.files[test.path] != nil {
+				t.Fatalf("%s reached the provider despite invalid mode/access", test.source)
+			}
+		})
+	}
+}
+
 func TestOpenRejectsInvalidModeAccessAndLockBeforeProviderOpen(t *testing.T) {
 	tests := []struct {
 		name          string
