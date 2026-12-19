@@ -8995,3 +8995,32 @@ Unlock #57, 2 To 4`); err != nil {
 		t.Fatal(err)
 	}
 }
+
+
+func TestLockSinglePositionDefaultsToOneByteOrRecord(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := executeFileSourceResultForTest(ctx, `Open "single-position-lock.dat" For Binary As #58
+Lock #58, 6`); err != nil {
+		t.Fatalf("execute single-position Lock: %v", err)
+	}
+	want := vbaFileRange{start: 6, end: 6}
+	file := ctx.openFiles[58]
+	if file == nil {
+		t.Fatal("file association unexpectedly missing")
+	}
+	if _, exists := file.locked[want]; !exists {
+		t.Fatalf("single-position Lock bookkeeping = %#v, want %#v", file.locked, want)
+	}
+	if _, exists := fs.files["single-position-lock.dat"].locks[want]; !exists {
+		t.Fatalf("single-position provider lock = %#v, want %#v", fs.files["single-position-lock.dat"].locks, want)
+	}
+	if err := executeFileSourceResultForTest(ctx, "Unlock #58, 6"); err != nil {
+		t.Fatalf("execute matching single-position Unlock: %v", err)
+	}
+	if len(file.locked) != 0 || len(fs.files["single-position-lock.dat"].locks) != 0 {
+		t.Fatalf("matching single-position Unlock left locks: interpreter=%#v provider=%#v", file.locked, fs.files["single-position-lock.dat"].locks)
+	}
+	if err := ctx.CloseFileNumber(58); err != nil {
+		t.Fatal(err)
+	}
+}
