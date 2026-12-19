@@ -14,7 +14,8 @@ const (
 
 // DiagnoseGetFileTargets enforces the MS-VBAL §5.4.5.12 declaration-type
 // restriction for statically classifiable variable, array-element, and UDT/class
-// field targets. Dynamic dispatch and property lvalues remain unresolved.
+// data-field targets. Property accessors are not variable targets; dynamic dispatch
+// and late-bound members remain unresolved.
 func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope *Scope, scopes *ProjectScopes, references *ProjectReferenceResolver) []source.Diagnostic {
 	if scope == nil || scopes == nil {
 		return nil
@@ -27,7 +28,7 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 			case *ast.GetFileStatement:
 				targetType, variableTarget, known := resolveGetTargetExpression(node.Target, moduleName, scope, scopes, references)
 				if !known {
-					continue // Complex late-bound targets are checked by the expression binder.
+					continue // The receiver or member requires unresolved dynamic binding.
 				}
 				targetSpan := node.Target.GetSpan()
 				if !variableTarget {
@@ -94,9 +95,9 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 }
 
 
-// resolveGetTargetExpression classifies simple variables, array elements and
-// statically resolvable UDT fields. Late-bound object members are left to the
-// expression binder rather than guessed from runtime values.
+// resolveGetTargetExpression classifies variables, array elements, and
+// statically resolvable UDT/class data fields. It deliberately does not treat
+// property procedures as variable lvalues or guess late-bound member types.
 func resolveGetTargetExpression(expression ast.Expression, moduleName string, scope *Scope, scopes *ProjectScopes, references *ProjectReferenceResolver) (ResolvedType, bool, bool) {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
