@@ -1005,3 +1005,16 @@ func TestNameStatementUsesProviderPathIdentityForOpenFileGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestFileDateTimeRejectsEmptyPathBeforeFilesystemLookup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// An empty key makes the fake provider return valid metadata if Stat is
+	// called. FileDateTime must reject the missing pathname itself instead.
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"": {ModifiedAt: time.Date(2026, 12, 19, 10, 11, 12, 0, time.UTC)},
+	}})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileDateTime("")`)); err == nil {
+		t.Fatal("FileDateTime with an empty pathname must fail")
+	}
+}
