@@ -122,3 +122,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Regression-test commit: 93268308e737950406918325deaf9e102ceb6a2e.
 - Test-helper correction commit: 13f28dbde3334c95e2426eb6dcaf32b3732a4c37.
 - Classification: language-level Seek runtime error precedence; protocol coverage pending executable verification.
+
+
+## Sequential file statement error precedence audit
+
+- [x] Input # now checks that the file number is open before resolving destination variables.
+- [x] Write # and Print # now check that the file number is open before evaluating output expressions.
+- [x] Added TestSequentialFileStatementsRejectUnopenedHandleBeforeExpressions with Input target-resolution and Write/Print division-by-zero regressions in the existing file-I/O test file.
+- [ ] Run focused and full Go tests; CI runs are queued and no passing result is claimed.
+- Protocol basis: MS-VBAL §5.4.5.6, §5.4.5.8, and §5.4.5.10 specify Error 52 for a file number that is not currently open before the statement's data processing.
+- Implementation commit: be5266b39910aeb18060a5794bdb9e196d6796b0.
+- Regression-test commit: a75a5ad15dd8fbc8e2d9c8ea4c6967c8c8c621b2.
+- Classification: language-level file-statement runtime error precedence; protocol coverage pending executable verification.
