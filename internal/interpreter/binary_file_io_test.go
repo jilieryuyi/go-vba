@@ -2393,3 +2393,32 @@ func TestBinarySeekBeyondEOFReadOnlyDoesNotExtend(t *testing.T) {
 		t.Fatalf("read-only Binary Get changed file bytes: %v, want %v", got, want)
 	}
 }
+
+
+// TestRandomOpenDefaultsRecordLengthTo128 verifies the Open-statement default
+// from MS-VBAL §5.4.5.1 when no Len clause is supplied.
+func TestRandomOpenDefaultsRecordLengthTo128(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-default-record-length.dat"
+	fs.files[path] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(169, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := ctx.openFiles[169].recordLen; got != 128 {
+		t.Fatalf("default Random record length = %d, want 128", got)
+	}
+	if got, err := ctx.SeekFileNumber(169, nil); err != nil || got != 1 {
+		t.Fatalf("initial Random Seek() = %d, %v; want first record 1", got, err)
+	}
+	record := int64(2)
+	if got, err := ctx.SeekFileNumber(169, &record); err != nil || got != 2 {
+		t.Fatalf("Random Seek(2) with default Len = %d, %v; want record 2", got, err)
+	}
+	if got := len(fs.files[path].data); got != 256 {
+		t.Fatalf("file size after seeking to default-length record 2 = %d, want 256", got)
+	}
+	if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 128 {
+		t.Fatalf("cursor at default-length record 2 = %d, %v; want byte offset 128", got, err)
+	}
+}
