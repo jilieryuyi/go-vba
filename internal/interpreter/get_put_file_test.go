@@ -9837,3 +9837,53 @@ func TestBinaryPutPartialWriteTracksAcceptedBytesAndCanRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+// maxCurrentPositionVBAStream simulates a provider whose current absolute
+// position is at the largest signed offset representable by io.Seeker.
+type maxCurrentPositionVBAStream struct {
+	VBAFileStream
+}
+
+func (s *maxCurrentPositionVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if offset == 0 && whence == io.SeekCurrent {
+		return int64(^uint64(0) >> 1), nil
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+// TestSeekCurrentPositionRejectsUnrepresentableLogicalPosition verifies that
+// Binary byte positions and Random record positions cannot overflow when
+// converted to VBA's 1-based logical position.
+func TestSeekCurrentPositionRejectsUnrepresentableLogicalPosition(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		mode      VBAFileMode
+		recordLen int64
+	}{
+		{name: "Binary byte position", mode: VBAFileBinary},
+		{name: "Random record position", mode: VBAFileRandom, recordLen: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "seek-current-position-overflow.dat"
+			base := &memoryVBAStream{data: []byte("x")}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(190, path, tc.mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if tc.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(190, tc.recordLen); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx.openFiles[190].stream = &maxCurrentPositionVBAStream{VBAFileStream: base}
+			if _, err := ctx.SeekFileNumber(190, nil); !errors.Is(err, runtime.ErrOverflow) {
+				t.Fatalf("Seek current position error = %v; want runtime.ErrOverflow", err)
+			}
+			if err := ctx.CloseFileNumber(190); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
