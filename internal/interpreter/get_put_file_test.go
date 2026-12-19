@@ -7027,3 +7027,102 @@ Put #224, 3, value`)
 		t.Fatal(err)
 	}
 }
+
+
+// TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset
+// complements the successful fixed-array/nested-member round trip with a
+// physically truncated payload. A failed Get must not publish any decoded
+// prefix of the UDT into the destination value.
+func TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	module := &ast.Module{Name: "BinaryNestedTruncated", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Child", Fields: []*ast.VariableDeclarator{
+			{Name: "Code", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Flag", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Samples", Type: &ast.TypeReference{Name: "Integer"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: resolverInteger("-1"), Upper: resolverInteger("1")}}},
+			{Name: "Nested", Type: &ast.TypeReference{Name: "Child"}},
+			{Name: "Tail", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	childLayout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Child")
+	if err != nil { t.Fatal(err) }
+
+	wireSamples, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 1}}, runtime.Integer(0))
+	if err != nil { t.Fatal(err) }
+	for i, value := range []int16{101, 202, 303} {
+		if err := wireSamples.SetArrayAt([]int64{int64(i-1)}, runtime.Integer(value)); err != nil { t.Fatal(err) }
+	}
+	wireChild := runtime.UserDefinedValueWithIdentity("Child", childLayout.TypeIdentity, map[string]runtime.Variant{
+		"Code": runtime.Long(0x10203040), "Flag": runtime.Byte(7),
+	})
+	encoded, err := layout.EncodeBinary(map[string]runtime.Variant{
+		"Samples": wireSamples, "Nested": wireChild, "Tail": runtime.Long(0x55667788),
+	})
+	if err != nil { t.Fatal(err) }
+	if len(encoded) < 2 { t.Fatalf("encoded UDT unexpectedly short: %x", encoded) }
+
+	// Keep a two-byte prefix, then truncate the final byte of the UDT tail.
+	// This ensures the read starts at a nonzero Binary byte position.
+	streamData := append([]byte{0xAA, 0xBB}, encoded[:len(encoded)-1]...)
+	fs.files["stream-binary-nested-truncated.dat"] = &memoryVBAStream{data: streamData}
+
+	destinationSamples, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 4, Upper: 6}}, runtime.Integer(-1))
+	if err != nil { t.Fatal(err) }
+	destinationChild := runtime.UserDefinedValueWithIdentity("Child", childLayout.TypeIdentity, map[string]runtime.Variant{
+		"Code": runtime.Long(9), "Flag": runtime.Byte(8),
+	})
+	destination := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"Samples": destinationSamples, "Nested": destinationChild, "Tail": runtime.Long(77),
+	})
+	if err := ctx.Variables.Declare("record", destination, false); err != nil { t.Fatal(err) }
+
+	tokens, lexDiagnostics := lexer.New("Open \"stream-binary-nested-truncated.dat\" For Binary Access Read Write As #208\nGet #208, 3, record").Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.Execute(statements); err == nil { t.Fatal("expected truncated fixed-array/nested UDT Get to fail") }
+
+	got, err := ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	gotSamples, err := got.Field("Samples")
+	if err != nil { t.Fatal(err) }
+	bounds, err := gotSamples.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 4, Upper: 6}) {
+		t.Fatalf("destination Samples bounds after failed Get = %#v; want [4,6]", bounds)
+	}
+	for i := int64(4); i <= 6; i++ {
+		value, err := gotSamples.ArrayAt([]int64{i})
+		if err != nil { t.Fatal(err) }
+		if equal, err := value.Equal(runtime.Integer(-1)); err != nil || !equal {
+			t.Fatalf("destination Samples(%d) = %v, equal=%v err=%v; want unchanged -1", i, value, equal, err)
+		}
+	}
+	gotChild, err := got.Field("Nested")
+	if err != nil { t.Fatal(err) }
+	code, err := gotChild.Field("Code")
+	if err != nil { t.Fatal(err) }
+	if equal, err := code.Equal(runtime.Long(9)); err != nil || !equal { t.Fatalf("Nested.Code after failed Get = %v, equal=%v err=%v", code, equal, err) }
+	flag, err := gotChild.Field("Flag")
+	if err != nil { t.Fatal(err) }
+	if equal, err := flag.Equal(runtime.Byte(8)); err != nil || !equal { t.Fatalf("Nested.Flag after failed Get = %v, equal=%v err=%v", flag, equal, err) }
+	tail, err := got.Field("Tail")
+	if err != nil { t.Fatal(err) }
+	if equal, err := tail.Equal(runtime.Long(77)); err != nil || !equal { t.Fatalf("Tail after failed Get = %v, equal=%v err=%v", tail, equal, err) }
+
+	if eof, err := ctx.EOF(208); err != nil || !eof { t.Fatalf("EOF after truncated UDT Get = %v, %v; want true", eof, err) }
+	position, err := fs.files["stream-binary-nested-truncated.dat"].Seek(0, io.SeekCurrent)
+	if err != nil { t.Fatal(err) }
+	if position != int64(len(streamData)) {
+		t.Fatalf("cursor after truncated UDT Get = %d, want physical EOF %d", position, len(streamData))
+	}
+	if !bytes.Equal(fs.files["stream-binary-nested-truncated.dat"].data[:2], []byte{0xAA, 0xBB}) {
+		t.Fatalf("Get changed nonzero-offset prefix: %x", fs.files["stream-binary-nested-truncated.dat"].data[:2])
+	}
+}
