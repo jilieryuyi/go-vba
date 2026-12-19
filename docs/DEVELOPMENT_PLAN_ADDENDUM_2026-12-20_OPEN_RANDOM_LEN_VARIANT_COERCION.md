@@ -28,6 +28,7 @@
 - [x] Correct the Date fixture to `#1/1/1900#`, whose VBA/OLE Automation serial is 2; the previous `#1/2/1900#` expectation was off by one day. Fixture correction commit: `da71f69b4d7bfa755f4c177518ef852199d7cd1c`.
 
 - [x] Add numeric-String fractional midpoint cases (`"1.5"` -> 2 and `"2.5"` -> 2) to the existing Open Len test function, verifying Integer banker's rounding through the source-level Open statement. Commit: `a7a7e53ec2a336810dd2ca47ce4a63fb4525ca17`.
+- [x] Extend the same consolidated source matrix with exponent-form numeric literals and numeric Strings at both midpoint values (`1.5E0` and `2.5E0`), asserting midpoint-to-even coercion. This is an incremental regression expansion; execution remains pending.
 - [ ] Execute the focused test and full suite; CI remains queued, so no pass is claimed.
 
 

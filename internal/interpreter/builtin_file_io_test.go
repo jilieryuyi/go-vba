@@ -8242,6 +8242,10 @@ func TestOpenRandomLenCoversDateAndScientificNotationCoercion(t *testing.T) {
 		{name: "Date serial converts to Integer", expression: "#1/1/1900#", wantLength: 2},
 		{name: "scientific notation numeric literal", expression: "1E2", wantLength: 100},
 		{name: "scientific notation numeric String", expression: "\"1E2\"", wantLength: 100},
+		{name: "scientific notation literal midpoint rounds to even", expression: "1.5E0", wantLength: 2},
+		{name: "scientific notation literal even midpoint stays even", expression: "2.5E0", wantLength: 2},
+		{name: "scientific notation String midpoint rounds to even", expression: "\"1.5E0\"", wantLength: 2},
+		{name: "scientific notation String even midpoint stays even", expression: "\"2.5E0\"", wantLength: 2},
 	}
 
 	for i, test := range tests {

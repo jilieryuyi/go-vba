@@ -1,3 +1,13 @@
+## 2026-12-20 — Random Open Len scientific-notation midpoint coercion
+
+- [x] Extend the existing `internal/interpreter/builtin_file_io_test.go` Open Random Len source matrix with scientific-notation numeric literals and numeric Strings at both Integer midpoints (1.5E0 and 2.5E0).
+- [x] Assert VBA Integer Let-coercion uses midpoint-to-even rounding for both expression types (2 and 2 respectively), alongside existing Date serial and integral exponent cases.
+- [x] Keep coverage in the existing file-I/O test file; no new test file.
+- [ ] Execute focused Open Len tests, full Go suite, race, vet, and Windows native Automation; current Actions jobs are queued, so no pass is claimed.
+- [ ] Continue remaining Open Len locale-sensitive string and conversion/error-precedence cases, then broaden the audit to other MS-VBAL file statement requirements.
+- Protocol mapping: MS-VBAL §5.5.1.2 numeric Let-coercion and §5.4.5.1 Open Len.
+- Status: regression cases committed; execution and reference-runtime verification pending.
+
 ## 2026-12-20 — Random Open Len rollback
 
 - [x] Exercise source-level `Open ... For Random ... Len = 32768` failure.
