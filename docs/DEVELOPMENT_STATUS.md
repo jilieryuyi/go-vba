@@ -1,3 +1,11 @@
+## 2026-12-19 — Close failure retains lock state for retry
+
+- Added `TestCloseFailureRetainsFileAndLockStateForRetry` and `failOnceCloseVBAFileStream` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- Failed Close must preserve the registered file number, range-lock bookkeeping, and provider lock; a successful retry must close the stream, release locks, and unregister the file number.
+- No new test file was created.
+- Test commit: `9a7a1eb44c343fc421f654acfdf67ba1cf8b0a22`.
+- Validation: source/test committed; focused and full Go test execution remain unverified. No passing result is claimed.
+
 ## 2026-12-19 — Random Put commits data before failed implicit record advance
 
 - Added `TestRandomPutRecordAdvanceFailureKeepsCommittedRecordState` and its one-shot absolute-seek provider to the existing `internal/interpreter/binary_file_io_test.go`.
