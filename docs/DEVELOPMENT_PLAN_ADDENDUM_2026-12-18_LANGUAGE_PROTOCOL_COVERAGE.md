@@ -2751,3 +2751,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Normative basis: MS-VBAL §§5.4.5.11–5.4.5.12 (Binary Put/Get byte-position semantics): https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
 - Test commit: `15cadb2a668993d8fecd2ed1bfaa018e8e0e7475`.
 - Status: LP-05/LP-06 remain **In progress**; no 100% protocol-coverage or test-pass claim.
+
+
+## 2026-12-19 — Variable-width Binary UDT nonzero-position integration
+
+- [x] Extend the existing `TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource` in `internal/interpreter/get_put_file_test.go` to Put/Get a UDT containing a Variant, a dynamic Long array with a nonzero lower bound, and a trailing Byte at Binary byte position 3.
+- [x] Seed a two-byte prefix and a sentinel after the payload region; assert the prefix and sentinel remain unchanged after the variable-width write.
+- [x] Retain field, array-bound, element, and trailing-member round-trip assertions. No new test file created.
+- [ ] Execute focused tests and full Go suite on an available runner. No pass is claimed without test output.
+- [ ] Extend this matrix to nonzero-offset malformed/truncated Get and verify cursor remains at the requested starting byte on failure; include nonzero-offset nested/fixed-array cases.
+- Test commit: `7fa85db90f1524096af8f66843c55b0cd97bd6db`.
+- Status: LP-05/LP-06 remain **In progress**. This is targeted nonzero-offset coverage for a variable-width member layout, not a complete protocol-conformance claim.
