@@ -4950,6 +4950,10 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	if err != nil {
 		return err
 	}
+	file := c.openFile(number, "Put")
+	if file == nil {
+		return fmt.Errorf("Put: file number %d is not open", number)
+	}
 	value, err := c.Evaluate(statement.Value)
 	if err != nil {
 		return err
@@ -4966,10 +4970,6 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		dynamicArray = value.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 		dynamicElementKind = cell.arrayElementDefault.Kind()
 		arrayElementDefault = cell.arrayElementDefault
-	}
-	file := c.openFile(number, "Put")
-	if file == nil {
-		return fmt.Errorf("Put: file number %d is not open", number)
 	}
 	var data []byte
 	if value.Kind() == runtime.ArrayKind && !dynamicArray && arrayElementDefault.Kind() == runtime.UserDefinedKind {
