@@ -4520,6 +4520,39 @@ func TestInputFieldRewindClearsDeferredEOFFromLookahead(t *testing.T) {
 	}
 }
 
+func TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-unquoted-multiline.txt"] = &memoryVBAStream{data: []byte("first\\r\\nsecond,tail,")}
+	if err := ctx.OpenFileNumber(47, "input-unquoted-multiline.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ctx.readInputFieldFileNumber(47, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("first unquoted field = %v; want no error", err)
+	}
+	if got, _ := first.Text(); got != "first\\r\\nsecond" {
+		t.Fatalf("first unquoted field = %q; want physical line ending preserved through comma", got)
+	}
+	second, err := ctx.readInputFieldFileNumber(47, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("second unquoted field = %v; want no error", err)
+	}
+	if got, _ := second.Text(); got != "tail" {
+		t.Fatalf("second unquoted field = %q; want tail", got)
+	}
+}
+
+func TestInputUnquotedStringRequiresCommaTerminator(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-unquoted-no-comma.txt"] = &memoryVBAStream{data: []byte("unterminated")}
+	if err := ctx.OpenFileNumber(48, "input-unquoted-no-comma.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.readInputFieldFileNumber(48, runtime.StringKind); !errors.Is(err, ErrInputPastEnd) {
+		t.Fatalf("unterminated unquoted field error = %v; want ErrInputPastEnd", err)
+	}
+}
+
 func TestInputFieldRetainsReadErrorAfterFieldDelimiter(t *testing.T) {
 	ctx, base := newFileIOContext()
 	base.files["input-delimiter-error.txt"] = &memoryVBAStream{data: []byte("a,b")}
