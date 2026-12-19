@@ -4624,6 +4624,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if file == nil {
 		return fmt.Errorf("Get: file number %d is not open", number)
 	}
+	if udtStreamLayout != nil && file.mode != VBAFileRandom {
+		return fmt.Errorf("Get: declaration stream UDT is currently supported only in Random mode")
+	}
 	randomFixedVariantArray := file.mode == VBAFileRandom && current.Kind() == runtime.ArrayKind && cell.arrayDeclared && cell.arrayFixed && cell.arrayElementDefault.Kind() == runtime.EmptyKind
 	size := 0
 	if !variantTarget {
