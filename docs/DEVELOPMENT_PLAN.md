@@ -1,3 +1,15 @@
+## 2026-12-19 — UDT dynamic Variant-array ANSI String byte framing
+
+- [x] Add a consolidated stream-layout test for dynamic Variant-array String elements using the production Windows-1252 codec.
+- [x] Cover a four-byte encoded "café", an intervening Long Variant, and a one-byte Euro-sign payload.
+- [x] Assert exact Random framing (Variant descriptor + byte length + ANSI bytes), following UDT Long alignment, round-trip values, and full consumption.
+- [x] Verify Binary UDT entry points preserve the same member-stream representation and consumption.
+- [x] Keep coverage in the existing `vba_udt_layout_test.go` module test file.
+- [ ] Execute focused UDT Variant-array ANSI test and full Go suite on a runner with actionable logs.
+- [ ] Continue auditing protocol tables and unsupported/extended Variant String lengths against the language specification.
+- Test commit: pending.
+- Protocol scope: strengthens Windows-1252 Variant String coverage inside UDT dynamic Variant arrays; does not imply all code pages or all MS-VBAL file-I/O rules are complete.
+
 ## 2026-12-19 — Late malformed Variant payload after a valid UDT array element
 
 - [x] Extend the Binary/Random source-level UDT regression with a second-element Long descriptor whose payload is truncated.
