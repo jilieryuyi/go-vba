@@ -5521,3 +5521,62 @@ func TestVBAUDTStreamLayoutVariantAndDynamicVariantArrayRoundTrip(t *testing.T) 
 		if equal, err := got.Equal(want); err != nil || !equal { t.Errorf("Items(%d) = %v (%s), want %v (%s), equal=%v err=%v", index-2, got, got.Kind(), want, want.Kind(), equal, err) }
 	}
 }
+
+
+// TestVBAUDTStreamRandomNestedVariantArrayAndMalformedTail verifies that nested sequential UDT fields preserve Variant and
+// dynamic Variant-array payloads, and that a malformed later member does not
+// expose a partially decoded parent value.
+func TestVBAUDTStreamRandomNestedVariantArrayAndMalformedTail(t *testing.T) {
+	child, err := NewVBAUDTStreamLayout("Child", []VBAUDTStreamField{
+		{Name: "Payload", Variant: true, Kind: runtime.EmptyKind},
+		{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	if err != nil { t.Fatal(err) }
+	parent, err := NewVBAUDTStreamLayout("Parent", []VBAUDTStreamField{
+		{Name: "Prefix", Kind: runtime.IntegerKind},
+		{Name: "Child", Kind: runtime.UserDefinedKind, Nested: &child},
+		{Name: "Tail", Kind: runtime.LongKind},
+	})
+	if err != nil { t.Fatal(err) }
+	items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	for i, value := range []runtime.Variant{runtime.String("nested"), runtime.Boolean(true)} {
+		if err := items.SetArrayAt([]int64{int64(i-1)}, value); err != nil { t.Fatal(err) }
+	}
+	childValue := runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+		"Payload": runtime.Currency(12345),
+		"Items": items,
+	})
+	encoded, err := parent.EncodeRandom(map[string]runtime.Variant{
+		"Prefix": runtime.Integer(7), "Child": childValue, "Tail": runtime.Long(0x12345678),
+	})
+	if err != nil { t.Fatalf("EncodeRandom: %v", err) }
+	withTrailing := append(append([]byte(nil), encoded...), 0xaa, 0xbb)
+	decoded, consumed, err := parent.DecodeRandom(withTrailing)
+	if err != nil { t.Fatalf("DecodeRandom: %v", err) }
+	if consumed != len(encoded) { t.Fatalf("consumed = %d, want %d", consumed, len(encoded)) }
+	if equal, err := decoded["Prefix"].Equal(runtime.Integer(7)); err != nil || !equal { t.Fatalf("Prefix = %v, equal=%v, err=%v", decoded["Prefix"], equal, err) }
+	gotChild := decoded["Child"]
+	if name, _ := gotChild.UserDefinedTypeName(); name != "Child" { t.Fatalf("nested type = %q, want Child", name) }
+	payload, err := gotChild.Field("Payload")
+	if err != nil { t.Fatal(err) }
+	if equal, err := payload.Equal(runtime.Currency(12345)); err != nil || !equal { t.Fatalf("nested Payload = %v, equal=%v, err=%v", payload, equal, err) }
+	gotItems, err := gotChild.Field("Items")
+	if err != nil { t.Fatal(err) }
+	bounds, err := gotItems.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) { t.Fatalf("nested Items bounds = %#v", bounds) }
+	for i, want := range []runtime.Variant{runtime.String("nested"), runtime.Boolean(true)} {
+		got, err := gotItems.ArrayAt([]int64{int64(i-1)})
+		if err != nil { t.Fatal(err) }
+		if equal, err := got.Equal(want); err != nil || !equal { t.Errorf("nested Items(%d) = %v, want %v (equal=%v err=%v)", i-1, got, want, equal, err) }
+	}
+	if equal, err := decoded["Tail"].Equal(runtime.Long(0x12345678)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", decoded["Tail"], equal, err) }
+
+	// Removing one byte from the final Long makes the later parent member
+	// malformed after the nested child has already decoded successfully.
+	truncated := append([]byte(nil), encoded[:len(encoded)-1]...)
+	partial, partialConsumed, decodeErr := parent.DecodeRandom(truncated)
+	if decodeErr == nil { t.Fatal("expected truncated trailing Long to be rejected") }
+	if partialConsumed != 0 || partial != nil { t.Fatalf("truncated parent returned consumed=%d fields=%#v; want 0 and nil", partialConsumed, partial) }
+}
