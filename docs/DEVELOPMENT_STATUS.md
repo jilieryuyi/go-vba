@@ -23228,3 +23228,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `0adf5504fa2c745becf2e5958af24d93be7458b0`.
 - Execution remains unverified; no passing test is claimed. CI startup failures remain non-blocking.
 - Next: nested Variant array atomicity and Get statement commit/cursor boundaries.
+
+
+## 2026-12-19 — MacID intrinsic implementation
+
+- Registered `MacID` in the standard built-in function catalog.
+- Converted four-byte constants to a VBA Long using classic big-endian OSType packing; added arity and length validation.
+- Added `TestVBAMacIDBuiltin` to the existing `internal/interpreter/builtin_functions_test.go`, covering TEXT, OBIN, XLS8 and invalid argument counts/lengths. No one-off test file was added.
+- Commits: implementation `d7ca3bd2`, byte-range correction `be209024`, tests `b3effea0` and `df1c3559`, plan `133ab410`.
+- Validation: source and tests are committed, but no local Go test output is available. The last observed Actions run (#25086) failed at workflow level; no pass is claimed. Continue development regardless of this infrastructure failure.
+- Remaining: validate non-ASCII MacRoman mapping and platform-specific behavior against a Macintosh VBA reference runtime.
