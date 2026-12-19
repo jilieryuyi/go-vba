@@ -154,7 +154,10 @@ type vbaOpenFile struct {
 	lastGetIncomplete   bool
 	lastLoc             int64
 	stream              VBAFileStream
+	// locked tracks the exact VBA Lock range arguments after Long coercion.
+	// lockedProviderRefs coalesces ranges that map to the same host lock.
 	locked              map[vbaFileRange]struct{}
+	lockedProviderRefs  map[vbaFileRange]int
 }
 
 // vbaStreamSize returns the provider's logical length and rejects negative
@@ -368,9 +371,19 @@ func (c *EvaluationContext) openFile(number int, operation string) *vbaOpenFile 
 }
 
 
+// providerRangeForVBALock maps a VBA range to the provider's effective lock.
+// Sequential modes lock the whole file, but the original range remains part of
+// the VBA Lock/Unlock pairing identity.
+func providerRangeForVBALock(file *vbaOpenFile, requested vbaFileRange) vbaFileRange {
+	if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
+		return vbaFileRange{}
+	}
+	return requested
+}
+
 // LockFileNumber restricts external access to the whole file or an inclusive
- // 1-based record (Random) / byte (Binary) range. Sequential modes lock the
- // whole file regardless of the supplied range, as required by VBA.
+// 1-based record (Random) / byte (Binary) range. Sequential modes apply a
+// whole-file provider lock while retaining the requested range for pairing.
 func (c *EvaluationContext) LockFileNumber(number int, start, end *int64) error {
 	file := c.openFile(number, "Lock")
 	if file == nil {
@@ -380,31 +393,37 @@ func (c *EvaluationContext) LockFileNumber(number int, start, end *int64) error 
 	if !ok {
 		return fmt.Errorf("Lock: stream provider does not support range locking")
 	}
-	rangeKey := vbaFileRange{}
+	requested := vbaFileRange{}
 	if start != nil || end != nil {
 		if start == nil || end == nil || *start < 1 || *end < *start {
 			return fmt.Errorf("Lock: range must satisfy 1 <= start <= end")
 		}
-		rangeKey = vbaFileRange{start: *start, end: *end}
-		if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
-			rangeKey = vbaFileRange{}
-		}
+		requested = vbaFileRange{start: *start, end: *end}
 	}
 	if file.locked == nil {
 		file.locked = make(map[vbaFileRange]struct{})
 	}
-	if _, exists := file.locked[rangeKey]; exists {
-		return fmt.Errorf("Lock: range %d..%d is already locked", rangeKey.start, rangeKey.end)
+	if _, exists := file.locked[requested]; exists {
+		return fmt.Errorf("Lock: range %d..%d is already locked", requested.start, requested.end)
 	}
-	if err := locking.LockFileRange(rangeKey.start, rangeKey.end); err != nil {
-		return fmt.Errorf("Lock %d (%d..%d): %w", number, rangeKey.start, rangeKey.end, err)
+	providerRange := providerRangeForVBALock(file, requested)
+	if file.lockedProviderRefs == nil {
+		file.lockedProviderRefs = make(map[vbaFileRange]int)
 	}
-	file.locked[rangeKey] = struct{}{}
+	if file.lockedProviderRefs[providerRange] == 0 {
+		if err := locking.LockFileRange(providerRange.start, providerRange.end); err != nil {
+			return fmt.Errorf("Lock %d (%d..%d): %w", number, providerRange.start, providerRange.end, err)
+		}
+	}
+	file.lockedProviderRefs[providerRange]++
+	file.locked[requested] = struct{}{}
 	return nil
 }
 
 // UnlockFileNumber removes all locks when no range is supplied, or removes
-// only an exact range established by a prior Lock on the same file number.
+// only the exact requested range established by a prior Lock on this number.
+// A sequential-mode range still pairs by its original arguments even though
+// the provider sees only one whole-file lock.
 func (c *EvaluationContext) UnlockFileNumber(number int, start, end *int64) error {
 	file := c.openFile(number, "Unlock")
 	if file == nil {
@@ -419,22 +438,27 @@ func (c *EvaluationContext) UnlockFileNumber(number int, start, end *int64) erro
 			return fmt.Errorf("Unlock %d (all): %w", number, err)
 		}
 		file.locked = nil
+		file.lockedProviderRefs = nil
 		return nil
 	}
 	if start == nil || end == nil || *start < 1 || *end < *start {
 		return fmt.Errorf("Unlock: range must satisfy 1 <= start <= end")
 	}
-	rangeKey := vbaFileRange{start: *start, end: *end}
-	if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
-		rangeKey = vbaFileRange{}
+	requested := vbaFileRange{start: *start, end: *end}
+	if _, exists := file.locked[requested]; !exists {
+		return fmt.Errorf("Unlock: range %d..%d does not match a prior Lock", requested.start, requested.end)
 	}
-	if _, exists := file.locked[rangeKey]; !exists {
-		return fmt.Errorf("Unlock: range %d..%d does not match a prior Lock", rangeKey.start, rangeKey.end)
+	providerRange := providerRangeForVBALock(file, requested)
+	refs := file.lockedProviderRefs[providerRange]
+	if refs <= 1 {
+		if err := locking.UnlockFileRange(providerRange.start, providerRange.end); err != nil {
+			return fmt.Errorf("Unlock %d (%d..%d): %w", number, providerRange.start, providerRange.end, err)
+		}
+		delete(file.lockedProviderRefs, providerRange)
+	} else {
+		file.lockedProviderRefs[providerRange] = refs - 1
 	}
-	if err := locking.UnlockFileRange(rangeKey.start, rangeKey.end); err != nil {
-		return fmt.Errorf("Unlock %d (%d..%d): %w", number, rangeKey.start, rangeKey.end, err)
-	}
-	delete(file.locked, rangeKey)
+	delete(file.locked, requested)
 	return nil
 }
 

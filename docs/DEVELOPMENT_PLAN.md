@@ -1,3 +1,13 @@
+## 2026-12-19 — Sequential Lock/Unlock pairing and provider whole-file lock accounting
+
+- [x] Keep the requested, Long-coerced Lock range as the VBA pairing identity for Input, Output, and Append modes instead of replacing it with the provider's whole-file range.
+- [x] Coalesce sequential-mode requests into one provider whole-file lock while reference-counting distinct VBA ranges; release the provider lock only after the last matching ranged Unlock.
+- [x] Reject a ranged Unlock that does not match a prior ranged Lock, while preserving the existing no-range Unlock-all behavior.
+- [x] Add consolidated Input/Output/Append regressions for exact range pairing, mismatch state preservation, and multiple logical ranges sharing one provider lock.
+- [ ] Execute focused Lock/Unlock tests and full `go test ./...` with actionable runner output.
+- Status: implementation and regression tests committed; runtime execution remains pending. This is a targeted LP-05 Lock/Unlock conformance increment, not completion of the full file-I/O protocol.
+- Protocol references: MS-VBAL §5.4.5.4 (Lock Statement, updated 2024-11-12); Microsoft VBA Lock/Unlock documentation states paired arguments must match and sequential Input/Output modes operate on the entire file. The current published MS-VBAL revision is 3.0 (2026-08-18); LP-08 revision audit remains open.
+
 ## 2026-12-19 — Source-level Lock/Unlock range provider failure retries
 
 - [x] Add a source-level `Lock #` regression that injects a provider failure, verifies no lock state is published, then retries successfully after provider recovery.

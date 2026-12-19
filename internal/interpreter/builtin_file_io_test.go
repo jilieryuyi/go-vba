@@ -4298,8 +4298,8 @@ Unlock #51, 4 To 8`)
 func TestLockUnlockWholeFileAndSequentialModeSemantics(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	executeFileSource(t, ctx, `Open "sequential-lock.txt" For Output As #52
-Lock #52, missingStart To missingEnd
-Unlock #52, anotherMissingStart To anotherMissingEnd`)
+Lock #52, 2 To 5
+Unlock #52, 2 To 5`)
 	stream := fs.files["sequential-lock.txt"]
 	if len(stream.locks) != 0 {
 		t.Fatalf("whole-file lock should be released: %#v", stream.locks)
@@ -6515,8 +6515,8 @@ func TestUnlockAllFailureAndRetryPreserveLastGetEOF(t *testing.T) {
 
 
 // TestSequentialFileLocksAlwaysUseWholeFileRange verifies that Input, Output,
-// and Append ignore record/byte range arguments and lock the entire file.
-// The provider contract represents the whole-file lock as the pair (0, 0).
+// and Append pass a whole-file lock to the provider while retaining the exact
+// range arguments used by VBA for Lock/Unlock pairing.
 func TestSequentialFileLocksAlwaysUseWholeFileRange(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -6543,6 +6543,7 @@ func TestSequentialFileLocksAlwaysUseWholeFileRange(t *testing.T) {
 				t.Fatalf("Lock with range arguments: %v", err)
 			}
 			wholeFile := vbaFileRange{}
+			requested := vbaFileRange{start: 2, end: 5}
 			if len(stream.locks) != 1 {
 				t.Fatalf("provider locks = %#v, want exactly one whole-file lock", stream.locks)
 			}
@@ -6550,20 +6551,24 @@ func TestSequentialFileLocksAlwaysUseWholeFileRange(t *testing.T) {
 				t.Fatalf("provider lock = %#v, want whole-file key (0, 0)", stream.locks)
 			}
 			if len(ctx.openFiles[177].locked) != 1 {
-				t.Fatalf("interpreter lock bookkeeping = %#v, want one whole-file lock", ctx.openFiles[177].locked)
+				t.Fatalf("interpreter lock bookkeeping = %#v, want requested range", ctx.openFiles[177].locked)
 			}
-			if _, exists := ctx.openFiles[177].locked[wholeFile]; !exists {
-				t.Fatalf("interpreter bookkeeping = %#v, want whole-file key (0, 0)", ctx.openFiles[177].locked)
+			if _, exists := ctx.openFiles[177].locked[requested]; !exists {
+				t.Fatalf("interpreter bookkeeping = %#v, want requested range %#v", ctx.openFiles[177].locked, requested)
 			}
 
-			// Sequential modes still address the same whole-file lock even if
-			// Unlock is written with different valid range expressions.
 			unlockStart, unlockEnd := int64(9), int64(12)
-			if err := ctx.UnlockFileNumber(177, &unlockStart, &unlockEnd); err != nil {
-				t.Fatalf("Unlock whole-file lock: %v", err)
+			if err := ctx.UnlockFileNumber(177, &unlockStart, &unlockEnd); err == nil {
+				t.Fatal("Unlock with a different range must not release the Lock")
+			}
+			if len(stream.locks) != 1 || len(ctx.openFiles[177].locked) != 1 {
+				t.Fatalf("mismatched Unlock changed state: provider=%#v bookkeeping=%#v", stream.locks, ctx.openFiles[177].locked)
+			}
+			if err := ctx.UnlockFileNumber(177, &start, &end); err != nil {
+				t.Fatalf("Unlock matching range: %v", err)
 			}
 			if len(stream.locks) != 0 || len(ctx.openFiles[177].locked) != 0 {
-				t.Fatalf("whole-file lock remains after Unlock: provider=%#v bookkeeping=%#v", stream.locks, ctx.openFiles[177].locked)
+				t.Fatalf("whole-file lock remains after matching Unlock: provider=%#v bookkeeping=%#v", stream.locks, ctx.openFiles[177].locked)
 			}
 			if err := ctx.CloseFileNumber(177); err != nil {
 				t.Fatal(err)
@@ -6572,6 +6577,68 @@ func TestSequentialFileLocksAlwaysUseWholeFileRange(t *testing.T) {
 	}
 }
 
+func TestSequentialFileRangeLocksShareProviderLockUntilAllPairsUnlock(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   VBAFileMode
+		access VBAFileAccess
+	}{
+		{name: "Input", mode: VBAFileInput, access: VBAFileRead},
+		{name: "Output", mode: VBAFileOutput, access: VBAFileWrite},
+		{name: "Append", mode: VBAFileAppend, access: VBAFileWrite},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "sequential-lock-refcount-" + strings.ToLower(test.name) + ".dat"
+			if test.mode == VBAFileInput {
+				fs.files[path] = &memoryVBAStream{data: []byte("input")}
+			}
+			if err := ctx.OpenFileNumber(184, path, test.mode, test.access); err != nil {
+				t.Fatal(err)
+			}
+			firstStart, firstEnd := int64(2), int64(5)
+			secondStart, secondEnd := int64(9), int64(12)
+			if err := ctx.LockFileNumber(184, &firstStart, &firstEnd); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.LockFileNumber(184, &secondStart, &secondEnd); err != nil {
+				t.Fatal(err)
+			}
+			whole := vbaFileRange{}
+			first := vbaFileRange{start: 2, end: 5}
+			second := vbaFileRange{start: 9, end: 12}
+			file := ctx.openFiles[184]
+			if len(fs.files[path].locks) != 1 || len(file.locked) != 2 {
+				t.Fatalf("after two logical locks: provider=%#v interpreter=%#v", fs.files[path].locks, file.locked)
+			}
+			if _, ok := fs.files[path].locks[whole]; !ok {
+				t.Fatalf("provider did not retain whole-file lock: %#v", fs.files[path].locks)
+			}
+			if _, ok := file.locked[first]; !ok {
+				t.Fatalf("first VBA range missing: %#v", file.locked)
+			}
+			if _, ok := file.locked[second]; !ok {
+				t.Fatalf("second VBA range missing: %#v", file.locked)
+			}
+			if err := ctx.UnlockFileNumber(184, &firstStart, &firstEnd); err != nil {
+				t.Fatal(err)
+			}
+			if len(fs.files[path].locks) != 1 || len(file.locked) != 1 {
+				t.Fatalf("first Unlock released shared provider lock: provider=%#v interpreter=%#v", fs.files[path].locks, file.locked)
+			}
+			if err := ctx.UnlockFileNumber(184, &secondStart, &secondEnd); err != nil {
+				t.Fatal(err)
+			}
+			if len(fs.files[path].locks) != 0 || len(file.locked) != 0 {
+				t.Fatalf("last Unlock retained provider/bookkeeping state: provider=%#v interpreter=%#v", fs.files[path].locks, file.locked)
+			}
+			if err := ctx.CloseFileNumber(184); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 // overlapRejectingVBAFileRangeLocker models a host whose locking mechanism
 // rejects overlapping ranges. MS-VBAL leaves the concrete lock mechanism and
