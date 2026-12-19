@@ -1,3 +1,15 @@
+## 2026-12-19 — UDT fixed String character-width versus wire-byte-width
+
+- [x] Cross-checked the fixed-length String declaration limit (1..65,526 characters) against MS-VBAL §5.2.3.1.4 and §2.1 Data Values and Value Types.
+- [x] Confirmed the protocol distinction: `Len` for a UDT is its serialized file size, while `LenB` can differ for DBCS and reports in-memory UDT size including implementation padding. This rules out treating the declared fixed-String character width as universally identical to ANSI wire-byte width.
+- [x] Kept the existing one-byte-per-UTF-16-unit implementation boundary explicit and covered by the focused regression; no unsupported DBCS wire format was invented.
+- [ ] Design a variable-width UDT codec path that can calculate per-field encoded byte lengths while preserving declared character counts and declaration order.
+- [ ] Add a decoder contract that can consume exactly N encoded characters from a multibyte stream; the current `VBAFileTextCodec.Decode([]byte) (string,error)` does not report consumed bytes and cannot safely delimit adjacent fields.
+- [ ] Validate fixed String members, fixed String arrays, nested UDTs, Random records, and Binary streams against a real VBA-compatible runtime under both SBCS and DBCS code pages.
+- [ ] Reconcile Random record length and `Len(UDT)` with runtime-computed serialized byte size; retain `LenB` as in-memory size rather than file record size.
+- Normative references: [MS-VBAL Variable Type Declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d27d3dae-ac46-4113-8927-c7f60d844dbf), [Data Values and Value Types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2), [Len / LenB](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/a4d9985a-e2cb-489c-a20a-5da09d77a59e), [Character Encodings](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/6fb0e924-7189-4ce6-a0ea-49bac1c25832).
+- This is a conformance-gap finding, not a claim that DBCS fixed UDT strings are implemented.
+
 ## 2026-12-19 — UDT fixed-length String DBCS boundary
 
 - [x] Audited UDT fixed-length String encode/decode: declaration width is counted in UTF-16 code units, while the current wire codec also requires exactly one ANSI byte per code unit.
