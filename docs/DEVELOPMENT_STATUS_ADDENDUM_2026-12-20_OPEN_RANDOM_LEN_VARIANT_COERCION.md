@@ -1,0 +1,18 @@
+# Development status — Open Random Len coercion matrix — 2026-12-20
+
+- [x] Continued directly on `main`.
+- [x] Added Boolean, Date, scientific-notation, Null, and Error Variant Open Random Len cases to the existing `internal/interpreter/builtin_file_io_test.go` file.
+- [x] Rejected-value cases assert the expected VBA error and that no stream/file-number registration occurs.
+- [x] Accepted-value cases assert the resulting record length and close the file.
+- [x] Added the corresponding incremental plan record in `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_OPEN_RANDOM_LEN_VARIANT_COERCION.md`.
+- [ ] Focused and full Go test execution: pending; do not infer success from committed tests.
+- [ ] Normative/reference-runtime confirmation for the newly covered coercion cases: pending.
+- [ ] Overall MS-VBAL protocol coverage: not 100%; LP-05 remains in progress.
+
+## Commits
+- Tests: `a3a60fcaca1eabcc974745efcdadee4709d7b159`.
+- Plan addendum: `8b87b5ac3f9b4e33214a7c7b341619c91fe7e563`.
+
+## CI
+- The latest previously observed push workflow for `ebea5803d9228b688acae2f156490a89543529dd` was Queued; both jobs had no assigned steps. This is infrastructure/runner state, not a passing test result.
+- Recheck Actions for the new commits and record the actual job state before claiming validation.
