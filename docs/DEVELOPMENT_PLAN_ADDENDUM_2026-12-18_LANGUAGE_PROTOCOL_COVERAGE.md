@@ -2415,3 +2415,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Consolidate all regressions in internal/interpreter/builtin_filesystem_test.go.
 - [ ] Run focused and full Go tests when a runner is available; no test pass is claimed without execution output.
 - Normative reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function.
+
+
+## 2026-12-19 — Dir Macintosh attribute capability boundary
+
+- [x] Recognize the documented Macintosh-only vbAlias flag (64) without treating it as a Windows flag.
+- [x] Accept MacID values greater than 256 only through an explicit filesystem-provider capability; unsupported providers return a clear error instead of fabricating file-type matches.
+- [x] Delegate MacID pathname interpretation and file-type selection to the provider, which owns host-specific filesystem semantics.
+- [x] Filter alias entries only when vbAlias is requested; retain tests in internal/interpreter/builtin_filesystem_test.go.
+- [ ] Run focused and full Go tests on a functioning runner; no test pass is claimed without execution output.
+- Normative references: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/macid-function.
