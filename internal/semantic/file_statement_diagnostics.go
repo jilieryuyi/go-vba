@@ -46,24 +46,42 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 					})
 				}
 			case *ast.BlockStatement:
-				if node != nil { visit(node.Statements) }
+				if node != nil {
+					visit(node.Statements)
+				}
 			case *ast.IfStatement:
 				if node != nil {
 					for _, branch := range node.Branches { if branch != nil { visit(branch.Body) } }
 					visit(node.ElseBody)
 				}
 			case *ast.ForStatement:
-				if node != nil { visit(node.Body) }
+				if node != nil {
+					visit(node.Body)
+				}
 			case *ast.ForEachStatement:
-				if node != nil { visit(node.Body) }
+				if node != nil {
+					visit(node.Body)
+				}
 			case *ast.DoStatement:
-				if node != nil { visit(node.Body) }
+				if node != nil {
+					visit(node.Body)
+				}
 			case *ast.WhileStatement:
-				if node != nil { visit(node.Body) }
+				if node != nil {
+					visit(node.Body)
+				}
 			case *ast.SelectStatement:
-				if node != nil { for _, clause := range node.Cases { if clause != nil { visit(clause.Body) } } }
+				if node != nil {
+					for _, clause := range node.Cases {
+						if clause != nil {
+							visit(clause.Body)
+						}
+					}
+				}
 			case *ast.WithStatement:
-				if node != nil { visit(node.Body) }
+				if node != nil {
+					visit(node.Body)
+				}
 			}
 		}
 	}
@@ -72,11 +90,6 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 }
 
 
-type getTargetExpressionInfo struct {
-	typeInfo ResolvedType
-	isVariable bool
-	known bool
-}
 
 // resolveGetTargetExpression classifies simple variables, array elements and
 // statically resolvable UDT fields. Late-bound object members are left to the
@@ -84,9 +97,13 @@ type getTargetExpressionInfo struct {
 func resolveGetTargetExpression(expression ast.Expression, scope *Scope, scopes *ProjectScopes) (ResolvedType, bool, bool) {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
-		if node == nil || scope == nil { return ResolvedType{}, false, false }
+		if node == nil || scope == nil {
+			return ResolvedType{}, false, false
+		}
 		symbol, found := scope.Lookup(node.Name)
-		if !found || symbol == nil { return ResolvedType{}, false, false }
+		if !found || symbol == nil {
+			return ResolvedType{}, false, false
+		}
 		if symbol.Kind != VariableSymbol && symbol.Kind != ParameterSymbol {
 			return ResolvedType{}, false, true
 		}
@@ -106,7 +123,9 @@ func resolveGetTargetExpression(expression ast.Expression, scope *Scope, scopes 
 			return ResolvedType{}, false, false
 		}
 		field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, node.Name)
-		if err != nil { return ResolvedType{}, false, false }
+		if err != nil {
+			return ResolvedType{}, false, false
+		}
 		return field.Type, true, true
 	default:
 		return ResolvedType{}, false, false
@@ -119,18 +138,28 @@ func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, refere
 		return true
 	case UserDefinedType:
 		identity := resolved.IdentityKey()
-		if active[identity] { return false }
+		if active[identity] {
+			return false
+		}
 		active[identity] = true
 		defer delete(active, identity)
-		if resolved.Symbol == nil { return false }
+		if resolved.Symbol == nil {
+			return false
+		}
 		declaration, ok := resolved.Symbol.Node.(*ast.UserTypeDeclaration)
-		if !ok || declaration == nil { return false }
+		if !ok || declaration == nil {
+			return false
+		}
 		for _, field := range declaration.Fields {
-			if field == nil || field.Type == nil { continue }
+			if field == nil || field.Type == nil {
+				continue
+			}
 			var fieldType ResolvedType
 			var err error
 			if len(field.Type.ProjectAliases) > 0 {
-				if references == nil { continue }
+				if references == nil {
+					continue
+				}
 				fieldType, err = references.ResolveQualifiedTypeReference(field.Type)
 			} else {
 				fieldType, err = scopes.ResolveTypeReference(resolved.ModuleName, field.Type)
