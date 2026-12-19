@@ -7736,3 +7736,84 @@ func TestOpenLenEmptyCoercesToZeroAcrossModes(t *testing.T) {
 		})
 	}
 }
+
+
+// TestOpenSequentialLenUsesIntegerLetCoercionAcrossModes extends the Random
+// Len conversion matrix to the sequential modes that consume the same clause.
+func TestOpenSequentialLenUsesIntegerLetCoercionAcrossModes(t *testing.T) {
+	modes := []struct {
+		name string
+		mode string
+	}{
+		{name: "Input", mode: "Input"},
+		{name: "Output", mode: "Output"},
+		{name: "Append", mode: "Append"},
+	}
+	for _, mode := range modes {
+		for _, test := range []struct {
+			name string
+			expr string
+			want int
+		}{
+			{name: "lower midpoint rounds to even", expr: "1.5", want: 2},
+			{name: "even midpoint remains even", expr: "2.5", want: 2},
+			{name: "upper midpoint rounds to even", expr: "3.5", want: 4},
+			{name: "numeric string", expr: "\"5\"", want: 5},
+		} {
+			t.Run(mode.name+"/"+test.name, func(t *testing.T) {
+				provider := &sequentialBufferTestFileSystem{
+					testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+				}
+				ctx := NewEvaluationContext(semantic.ModuleOptions{})
+				ctx.SetFileSystem(provider)
+				source := fmt.Sprintf("Open %q For %s As #128 Len = %s", "sequential-"+strings.ToLower(mode.name)+".dat", mode.mode, test.expr)
+				if err := executeFileSourceResultForTest(ctx, source); err != nil {
+					t.Fatalf("%s: %v", source, err)
+				}
+				if provider.stream == nil || provider.stream.bufferSize != test.want {
+					t.Fatalf("sequential buffer size = %#v; want %d after Integer Let-coercion", provider.stream, test.want)
+				}
+				if ctx.openFiles[128] == nil {
+					t.Fatal("successful Open did not register its file number")
+				}
+				if err := ctx.CloseAllFiles(); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}
+
+// TestOpenSequentialLenRejectsInvalidIntegerCoercionsAcrossModes verifies
+// conversion errors precede provider stream creation for sequential Open modes.
+func TestOpenSequentialLenRejectsInvalidIntegerCoercionsAcrossModes(t *testing.T) {
+	for _, mode := range []string{"Input", "Output", "Append"} {
+		for _, test := range []struct {
+			name string
+			expr string
+			want int
+		}{
+			{name: "non-numeric string", expr: "\"not a number\"", want: 13},
+			{name: "Integer overflow after midpoint rounding", expr: "32767.5", want: 6},
+		} {
+			t.Run(mode+"/"+test.name, func(t *testing.T) {
+				provider := &sequentialBufferTestFileSystem{
+					testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{}, current: "/"},
+				}
+				ctx := NewEvaluationContext(semantic.ModuleOptions{})
+				ctx.SetFileSystem(provider)
+				source := fmt.Sprintf("Open %q For %s As #129 Len = %s", "invalid-sequential-len.dat", mode, test.expr)
+				err := executeFileSourceResultForTest(ctx, source)
+				if err == nil {
+					t.Fatalf("%s: expected coercion error", source)
+				}
+				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != test.want {
+					t.Fatalf("%s error = %v, mapped %#v; want VBA error %d", source, err, mapped, test.want)
+				}
+				if provider.stream != nil || ctx.openFiles[129] != nil {
+					t.Fatal("invalid sequential Len must fail before stream creation or file registration")
+				}
+			})
+		}
+	}
+}
