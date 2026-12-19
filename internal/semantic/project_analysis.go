@@ -134,6 +134,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 				}
 			}
 		}
+		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceBindings(declarationBindings, references)...)
 		moduleBodyBindings := ResolveStatements(module.Syntax.Body, moduleScope)
 		if err := result.Bindings.bindIdentifiers(moduleBodyBindings); err != nil {
 			return nil, err
