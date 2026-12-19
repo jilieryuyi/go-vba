@@ -9874,3 +9874,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep all regression cases in `internal/interpreter/get_put_file_test.go`.
 - [ ] Execute focused/full Go tests once a runner reaches test steps; execution remains unverified.
 - Status: test assertions authored; LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Random Put does not supersede the previous Get for EOF
+
+- [x] Extend `TestRandomGetUDTStreamTruncationPreservesDestination`: after a physically incomplete record-1 Get, write a zero-valued UDT to record 2 with `Put`.
+- [x] Assert the write updates `Loc=2` and leaves the stream at byte 32, while `EOF=True` and `lastGetIncomplete=true` remain associated with the preceding incomplete Get.
+- [x] Continue the existing recovery path with an explicit Seek and complete Get; verify the subsequent Get clears EOF state and decodes the written zero-valued record.
+- [x] Keep coverage in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused/full Go tests when CI reaches test steps; execution remains unverified.
+- Status: regression assertions authored; LP-05/LP-06 remain **In progress**.
