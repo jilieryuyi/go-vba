@@ -139,6 +139,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, err
 			}
+			if path == "" {
+				return runtime.Variant{}, fmt.Errorf("FileLen: pathname must not be empty")
+			}
 			fs, err := c.requireFileSystem("FileLen")
 			if err != nil {
 				return runtime.Variant{}, err
