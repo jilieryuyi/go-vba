@@ -10457,3 +10457,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression committed; implementation behavior unchanged; no test pass is claimed.
 - Test commits: `ae465215beb0fd2601bb5b5684fdcef5dd888a23`, `17e3cbb953e132e00be1cdc3d63a2ffb0ac109e1`, `a0fe2571e03db37c0ceacee1047202f858a16ac8`.
 - Specification: [Microsoft VBA Put statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement).
+
+
+## 2026-12-19 — Random dynamic-array maximum-rank encoder boundary
+
+- [x] Compare encoder and decoder rank boundaries: decoder already had a 60-dimension acceptance regression; encoder lacked a matching maximum-rank boundary case.
+- [x] Add `TestRandomDynamicArrayEncoderAcceptsMaximumProtocolRank` to the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [x] Assert all 60 dimension count/lower-bound fields, scalar payload placement, exact consumed byte count, and decode round-trip bounds.
+- [x] Keep codec-level serialization tests together; no new test file.
+- [ ] Execute focused codec tests and full `go test ./...`; runtime verification remains pending.
+- Status: encoder boundary regression committed; implementation unchanged; no test pass is claimed.
+- Test commit: `3dbcbc1f0667267121d46685f83e4acb9726246c`.
