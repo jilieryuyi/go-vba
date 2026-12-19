@@ -1,3 +1,11 @@
+## 2026-12-19 — Repair malformed import in consolidated runtime array tests
+
+- [x] Trace the actionable CI compile failure to a stray bare `testing` token in the import block of the consolidated `internal/runtime/array_test.go`.
+- [x] Remove the malformed token without changing test bodies or assertions.
+- [ ] Re-run formatting, focused runtime tests, full `go test ./...`, race, vet, and Windows cross-compilation on the follow-up push.
+- CI evidence: run #25460 (test commit `1e57d90`) reached executable steps and reported `internal/runtime/array_test.go:7:9: missing import path`; go test, race, vet, and both Windows cross-compilation stages were blocked by this parse error. Formatting step also failed. This is an actionable source issue, not the earlier runner-allocation failure.
+- Fix commit: `d06b5e6d9404358d3926ecf9f92968756fffbc9c`. The CI failure did not block protocol development; it was repaired immediately and validation is being retried.
+
 ## 2026-12-19 — Sequential UnlockAll failure preserves coalesced provider references
 
 - [x] Add a consolidated Input/Output/Append regression for two distinct VBA Lock ranges sharing one whole-file provider lock.
