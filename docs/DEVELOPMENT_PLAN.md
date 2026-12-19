@@ -10563,3 +10563,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `5bf4230fcb50aa08a96ae5df5376b1ed40d0efc2`. Execution is pending; no test pass is claimed.
 - Protocol scope: distinguishes non-EOF provider failure from physically incomplete Random Get; does not claim complete Random Get or file-I/O conformance.
 
+## 2026-12-19 — Complete Get payload with deferred provider error
+
+- [x] Add `TestBinaryAndRandomGetCompleteReadWinsOverDeferredProviderError` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Cover Binary byte reads and Random record reads when the provider returns the entire requested byte count together with a non-nil error.
+- [x] Assert a complete payload is accepted, EOF remains false, Loc reflects the completed read, and the cursor reaches the requested end.
+- [x] Reuse the existing provider fault-injection helper; no new test file and no runtime behavior change.
+- [ ] Execute focused and full tests; CI runner execution is still pending, so no pass is claimed.
+- Test commit: `19c94f3225a5afa2e8fa52f5b57d54fd829b1cc9`.
+- Protocol boundary: exercises Go stream-provider read semantics at the VBA Get boundary; does not by itself establish a new MS-VBAL rule.
+
