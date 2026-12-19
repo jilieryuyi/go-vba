@@ -9747,3 +9747,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] P0: add source-level round-trip, following-scalar alignment, malformed/truncated descriptor, destination atomicity, and implicit/explicit cursor tests to the existing `get_put_file_test.go`.
 - [ ] Confirm record-boundary and cursor semantics against the applicable MS-VBAL Get/Put clauses and reference behavior before changing partial-read cursor policy.
 - Validation: commits `ab8d58f7b053f0e9e167e90b08e0bc9ae15f6632` and `ffe0d00efd67eb7b5e031ab1f51e35f4ab6bd9ba` contain tests only; no local Go execution or successful Actions result is available. CI failure/queue does not block this plan.
+
+
+## 2026-12-19 — Binary UDT nonzero-position integration boundary
+
+- [x] Extend the existing `TestBinaryGetPutUDTStreamLayoutFromSource` in `internal/interpreter/get_put_file_test.go` to Put and Get a declaration-identity stream-layout UDT at explicit Binary byte position 3 rather than only at the beginning of the file.
+- [x] Preserve and assert the two-byte prefix and trailing sentinel around the five-byte UDT payload; this verifies explicit-position addressing, exact member width, and that the following byte is not overwritten.
+- [x] Keep the regression in the existing file-I/O integration test file; no new test file.
+- [ ] Execute the focused Binary UDT source test and full Go suite on a functioning runner. No test pass is claimed until execution evidence is available.
+- [ ] Continue LP-05/LP-06 with nonzero-position coverage for variable-width UDT members, malformed/truncated descriptors at nonzero offsets, and cursor behavior after successful/failed staged Get.
+- Normative basis: MS-VBAL §5.4.5.11 defines Binary Put's record-number as a byte position; §5.4.5.12 defines Binary Get's record-number as a byte position. https://learn.microsoft.com/th-th/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca
+- Test commit: `15cadb2a668993d8fecd2ed1bfaa018e8e0e7475`.
+- Status: LP-05/LP-06 remain **In progress**; this adds a targeted explicit-offset regression but does not establish complete Binary UDT protocol coverage.
