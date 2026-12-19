@@ -23550,3 +23550,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Implementation commit: `5b10073d2c506778d686f0b865a77f4951b3df0a`; test commit: `722363a77743da25652acdde9aa19605e610a40f`; plan commit: `9f378e5a39355f91f295ce1cee832227126c18de`.
 - Validation remains pending; no Go test pass is claimed. CI remains non-blocking.
 - Normative source: [MS-VBAL Lock Statement §5.4.5.4](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ff8a0e5-4e44-45a3-92a6-3c77cea3e3c5).
+
+
+## 2026-12-19 — Binary/Random positioning failure recovery continuation
+
+- Reviewed `main` through `db2c22b182cb4f4d995a0cf1fafa79d4dabb8643` and confirmed the latest Random Seek extension/positioning plus Binary Get/Put explicit-position failure/retry cases remain consolidated in `internal/interpreter/get_put_file_test.go`.
+- Current source inspection confirms `context.go` already routes scalar UDT Get/Put through registered codec-aware `VBAUDTStreamLayout` for Binary and Random modes. Older notes describing that bridge as missing are stale. Dynamic UDT array handling remains a distinct fixed-layout path and is not considered covered by scalar stream-layout integration.
+- Push run #25596 (`50502005198`) is queued for both Go 1.23 and Windows native Automation. Both jobs have no steps/logs yet; this is pending infrastructure state, not a source pass or failure.
+- No test pass is claimed. LP-05/LP-06 remain in progress; continue with specification-backed Random record length/padding/error-precedence and source-level UDT shape coverage. No overall protocol coverage percentage is claimed.
