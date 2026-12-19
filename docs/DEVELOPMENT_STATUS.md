@@ -23695,3 +23695,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file was created. Test commit: 4af009c81665c7ce94f9887a607e42ad984f1361.
 - Validation remains pending; no local test execution or CI pass is claimed. Inspect the push run and its actual job steps/logs before reporting validation.
 - Protocol scope: targeted MS-VBAL §5.4.5.3 sequential Seek mode/access and file-extension behavior. LP-01 clause accounting and overall 100% language-protocol coverage remain open.
+
+
+## 2026-12-20 — Main-branch continuation checkpoint
+
+- Current branch: main. Latest source test commit: 4af009c81665c7ce94f9887a607e42ad984f1361; plan update: f3a29c1a0ed55e1532f020bc9f89a4fc75c87c00; this status checkpoint follows those commits.
+- Recounted DEVELOPMENT_PLAN.md after the new task entry: 3,471 completed checkboxes / 5,401 registered tasks = 64.27% task-delivery completion. This is not MS-VBAL protocol coverage, test coverage, or VBA compatibility.
+- Push CI run #25890 (ID 50516750591), associated with the test commit, is queued. Both Test (Go 1.23) and Windows native Automation (Go 1.23) have status=queued and steps=null; no local execution or CI pass is claimed.
+- Next validation: inspect the queued run until actionable job steps/logs appear; then run focused file-I/O tests, full Go tests, race, vet, formatting, and Windows native Automation. Continue LP-01 clause accounting and LP-05 Open/Seek/FileLen/LOF/EOF/Loc/FreeFile/Close coverage; overall protocol coverage remains unmeasured and the 100% target is not yet met.
