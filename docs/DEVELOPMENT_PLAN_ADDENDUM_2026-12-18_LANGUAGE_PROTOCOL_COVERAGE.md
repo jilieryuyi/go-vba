@@ -2387,3 +2387,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Reuse `internal/interpreter/builtin_filesystem_test.go`; no new test file.
 - [ ] Execute focused filesystem tests and `go test ./...` on a functioning runner; no passing test result is claimed until executable output is available.
 - Normative basis: Microsoft VBA GetAttr documents a required pathname string expression specifying a file name. https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/getattr-function.
+
+
+## 2026-12-19 — Dir empty-path enumeration reset
+
+- [x] Lock down the documented distinction between `Dir()` (continue the active enumeration) and `Dir("")` (an explicit empty pathname starts no search and clears the previous cursor).
+- [x] Add a regression that starts a wildcard enumeration, calls `Dir("")`, then verifies `Dir()` cannot resume stale matches.
+- [x] Keep the case in `internal/interpreter/builtin_filesystem_test.go`; no additional test file.
+- [ ] Run focused filesystem tests and `go test ./...` when a functioning runner is available; no test pass is claimed yet.
+- Reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function.
