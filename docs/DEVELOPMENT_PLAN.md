@@ -1,3 +1,15 @@
+## 2026-12-20 — Nested UDT Get-target field path coverage
+
+- [x] Extend the existing semantic Get-target regression file with a nested UDT path: `OuterRecord.Inner.Payload` where the leaf is Object, plus a Long control field.
+- [x] Assert exactly one forbidden-type diagnostic and preserve the complete Get target span.
+- [x] Keep the regression in `internal/semantic/project_test.go`; no additional test file or runtime behavior change.
+- [ ] Obtain Actions execution evidence for source commit `f7533feb0abae5694e5f65a8aad7e57b9208224c`; the workflow lookup has not yet returned a run for this commit.
+- [ ] Recheck earlier Run #26127 (`50556648994`): Linux Go 1.23 and Windows Native Automation jobs remain queued with no steps, so the prior array-element test is not yet validated.
+- [ ] Next: exercise nested UDT paths across imported type ownership and array-valued intermediate fields; verify the latter remains unresolved until indexed, then test indexed element field resolution where AST semantics support it.
+- Status: nested UDT leaf type regression committed; execution pending. This does not close all §5.4.5.12 cases. Overall protocol coverage remains unmeasured; 100% remains the release target.
+
+---
+
 ## 2026-12-20 — Get array-element declared-type coverage
 
 - [x] Extend the consolidated semantic Get-target matrix with indexed array-element destinations.
