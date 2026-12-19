@@ -144,7 +144,7 @@ func (c *EvaluationContext) PeekFileBytes(number int, position *int64) ([]byte, 
 func (c *EvaluationContext) CommitPeekedFileBytes(number int, start int64, count int) error {
 	file := c.openFile(number, "Get")
 	if file == nil { return fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number) }
-	if file.mode != VBAFileBinary || count < 0 || int64(count) > math.MaxInt64-start {
+	if file.mode != VBAFileBinary || start < 0 || count < 0 || int64(count) > math.MaxInt64-start {
 		return fmt.Errorf("Get: invalid staged Binary read commit")
 	}
 	end := start + int64(count)
