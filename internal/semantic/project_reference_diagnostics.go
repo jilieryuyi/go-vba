@@ -9,6 +9,30 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
+// DiagnoseProjectReferenceBindings reports ambiguous unqualified identifiers
+// found while resolving declaration expressions (constant values, enum values,
+// parameter defaults, array bounds, and similar declaration operands).
+func DiagnoseProjectReferenceBindings(bindings []IdentifierBinding, resolver *ProjectReferenceResolver) []source.Diagnostic {
+	if resolver == nil {
+		return nil
+	}
+	var diagnostics []source.Diagnostic
+	for _, binding := range bindings {
+		node, ok := binding.Node.(*ast.IdentifierExpression)
+		if !ok || node == nil {
+			continue
+		}
+		if _, err := resolver.ResolveUnqualified(node.Name); errors.Is(err, ErrAmbiguousReferencedName) {
+			diagnostics = append(diagnostics, source.Diagnostic{
+				Code: "SEM013", Severity: source.SeverityError,
+				Message: fmt.Sprintf("unqualified project reference name %q is ambiguous: %v", node.Name, err),
+				Span: node.GetSpan(),
+			})
+		}
+	}
+	return diagnostics
+}
+
 // DiagnoseProjectReferenceStatements validates qualified project-reference
 // expressions in a statement tree. Ordinary object member access is left to
 // the object type resolver and Host Adapter.
