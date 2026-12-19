@@ -7403,6 +7403,24 @@ func TestOpenRandomLenUsesIntegerLetCoercion(t *testing.T) {
 	}
 }
 
+func TestOpenRandomLenUsesIntegerOverflowSemantics(t *testing.T) {
+	ctx, provider := newFileIOContext()
+	err := executeFileSourceResultForTest(ctx, `Open "integer-overflow-len.dat" For Random As #118 Len = 32767.5`)
+	if err == nil {
+		t.Fatal("Random Len=32767.5 should overflow when Let-coerced to VBA Integer")
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 6 {
+		t.Fatalf("Random Len=32767.5 error = %v, mapped %#v; want VBA overflow error 6", err, mapped)
+	}
+	if ctx.openFiles[118] != nil {
+		t.Fatal("overflowing Random Len left a file number registered")
+	}
+	if stream := provider.files["integer-overflow-len.dat"]; stream != nil {
+		t.Fatal("overflowing Random Len should fail before opening the stream")
+	}
+}
+
 func TestOpenRandomLenAcceptsBothVBAIntegerBoundaries(t *testing.T) {
 	for _, test := range []struct {
 		name   string
