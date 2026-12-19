@@ -23,3 +23,28 @@
 
 ## Exit criteria
 This closes one numeric ByVal initialization mismatch only. LP-01/LP-03/LP-08 remain in progress; no overall 100% MS-VBAL coverage or test pass is claimed.
+
+## 2026-12-19 — Property setter value-parameter runtime semantics
+
+### Normative basis
+- MS-VBAL 3.0 §5.3.1.7 explicitly states that a Property Let/Set `value-param` always has ByVal runtime semantics, even if the declaration omits the passing mechanism or spells ByRef.
+- The index parameters preceding the final value parameter retain their declared passing mechanism.
+- This is a language rule, not an optional host compatibility mode.
+
+### Progress
+- [x] Source-level scalar Property Let/Set assignment no longer binds the final value parameter to caller storage when declared ByRef.
+- [x] Host-facing simple property setter invocation likewise creates a local ByVal value for scalar value parameters declared ByRef.
+- [x] Forced-ByVal numeric parameter initialization now uses `runtime.LetCoerceNumeric` for numeric source/target kinds, preserving pre-rounding range checks.
+- [x] Update existing consolidated `internal/interpreter/property_test.go` cases: caller scalar values remain unchanged; ByRef index parameters still write through; Property Set object variables are not replaced by local setter writes.
+- [x] Add a source-level Property Let Double-to-Long overflow-before-rounding regression; verify the setter body is not entered and caller value is unchanged.
+- [ ] Audit host named-argument property dispatch for the same final-value rule.
+- [ ] Audit array-valued Property Let/Set value parameters. The current implementation retains a dedicated ByRef array path because its array descriptor/storage semantics need a separate normative review; do not count this as closed.
+- [ ] Run focused property/procedure tests and full `go test ./...` on an actionable runner.
+
+### Commits
+- Forced-ByVal numeric Let-coercion: `07afe8cfb9b0f45962e8eccf713afb8ee9ac9b00`.
+- Source Property Let/Set scalar ByVal semantics: `06469ed6e9ef928b6a36a0a97db644d1716cbb9d`.
+- Host property setter scalar ByVal semantics: `482c73736ce74f4ea6f9b0fb657d31b8fce8c9c5`.
+- Regression and expectation updates: `27ec4c2cb3f61a3329e97517499d2d4bd6b0e942`, `66726a849f758047420386dbf5b23ab25844b3f3`, `1883e766db866da55a91bc1351cf1a5a32c8381c`.
+
+This closes scalar source-level setter value semantics only. Array-valued setter conformance and complete parameter coercion remain open; overall protocol coverage is not 100%.
