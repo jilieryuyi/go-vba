@@ -4707,10 +4707,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		}
 		var binaryStart int64
 		data, binaryStart, err = c.PeekFileBytes(number, position)
-		if err == nil {
-			// Keep the zero-based offset until decoding succeeds.
-			file.lastLoc = binaryStart
-		}
+		_ = binaryStart // The cursor is restored by PeekFileBytes until decode commits.
 	} else if file.mode == VBAFileBinary && binaryVariantArray {
 		var position *int64
 		if statement.RecordNumber != nil {
