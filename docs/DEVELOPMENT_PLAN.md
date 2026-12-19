@@ -1,3 +1,11 @@
+## 2026-12-20 — Random Put Seek after implicit retry
+
+- [x] Extend partial-provider-error implicit Put recovery through a later Random `Seek`.
+- [x] Verify the next omitted-record Put follows the new Seek target instead of stale retry state.
+- [x] Assert complete record bytes, Loc, and stream cursor across the gap.
+- [ ] Focused/full/race/vet and Windows Automation execution remain pending queued Actions runners.
+- Status: cross-operation regression coverage committed; runtime verification pending.
+
 ## 2026-12-20 — Random implicit Put after partial provider failure
 
 - [x] Cover a partial explicit Random Put followed by source-level omitted-record Put.
