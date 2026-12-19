@@ -73,3 +73,12 @@
 
 
 - [x] Host named Property Set ByVal regression now supplies the final value before the index, covering reordered named-argument mapping.
+
+## 2026-12-19 — Optional ByRef and shared Host identity regressions
+
+- [x] Property Set Optional/Missing coverage now also supplies an actual Optional ByRef index after the final value argument and verifies one read/write round trip.
+- [x] Added a shared adapter identity case where the final scalar ByVal setter value and preceding ByRef index point at the same Host reference object. Exactly one read/write is expected for the index; the final value must not create a second access.
+- [x] Repaired malformed duplicate setup text in the earlier Host Property Let test.
+- [ ] Duplicate named aliases and cross-wrapper transaction-domain collision cases remain open.
+- [ ] CI still queued; no test execution or pass is claimed.
+
