@@ -6998,3 +6998,30 @@ Close #223`)
 		t.Fatalf("Random Variant String round-trip = %q, %v; want A", got, err)
 	}
 }
+
+
+// TestBinaryPutVariableLengthStringUsesRawBytesAtExplicitPosition verifies
+// that Binary Put writes a variable-length String without a length descriptor,
+// overwrites from the requested 1-based byte position, and preserves the tail.
+func TestBinaryPutVariableLengthStringUsesRawBytesAtExplicitPosition(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-put-string-explicit-position.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("0123456789")}
+
+	executeFileSource(t, ctx, `Dim value As String
+value = "abc"
+Open "`+path+`" For Binary Access Read Write As #224
+Put #224, 3, value
+Close #224`)
+
+	if got, want := string(fs.files[path].data), "01abc56789"; got != want {
+		t.Fatalf("Binary Put String bytes = %q, want %q", got, want)
+	}
+	position, err := ctx.openFiles[224].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 5 {
+		t.Fatalf("Binary cursor after positioned String Put = %d, want 5", position)
+	}
+}
