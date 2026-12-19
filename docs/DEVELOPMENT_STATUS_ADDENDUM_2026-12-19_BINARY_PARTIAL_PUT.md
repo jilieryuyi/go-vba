@@ -191,3 +191,12 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [ ] Focused/full Go tests and CI execution remain pending; no pass claim made.
 - Protocol classification: Reset integration coverage; no implementation change was needed because the statement already delegates to the tested CloseAllFiles lifecycle.
 - Regression-test commit: fffea4a0c46f39c8737a004cfa695ad434d0583a.
+
+
+## Sequential Lock/Unlock shared-provider reference coverage
+
+- [x] Added `TestSequentialLockRangesShareWholeFileProviderLockUntilLastUnlock` in the existing file-I/O test file.
+- [x] The test acquires two distinct VBA ranges on one sequential Output file, confirms both map to one provider whole-file lock, unlocks one exact range without releasing the shared provider lock, then verifies `Unlock #n` clears all interpreter ranges, provider reference counts, and provider locks.
+- [ ] Focused/full Go tests and CI execution remain pending.
+- Protocol/runtime coverage classification: sequential-mode whole-file locking with distinct VBA Lock/Unlock pairing identities; this adds regression coverage without changing runtime behavior.
+- Regression-test commit: 02585aa79d53228e9b46519ec7ed46175225eb3d.
