@@ -23426,3 +23426,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push workflow run 50477187038 for test commit 38ee28b9f0ff6af753b8fd6752c2ebfa4ce9945d failed in Test (Go 1.23) and Windows native Automation (Go 1.23).
 - Both jobs report steps=null. This is an infrastructure/runner observability failure, not evidence of a Go test pass or source failure.
 - Focused and full Go test execution remain unverified; implementation work continues.
+
+
+## 2026-12-19 — Failure-atomic VBA file stream Close contract
+
+- Clarified `VBAFileStream.Close`: an error must leave the stream open and preserve provider-owned resources/locks; success releases them. This makes explicit the assumption required by interpreter retry bookkeeping.
+- Reuses `TestCloseFailureRetainsFileAndLockStateForRetry` and `TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks` in the existing `internal/interpreter/builtin_file_io_test.go`.
+- Follow-up: add source-level `Close #` retry coverage and audit concrete providers.
+- Detailed plan/progress: [Close failure-atomicity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_CLOSE_FAILURE_ATOMICITY.md).
+- Implementation commit: `d96000d5006f6c95ea48941ebb1e4f8a2be8d910`; plan commit: `92fbd1fcb283a69e5e22d74a9fa6487f2df0235a`.
+- Validation: not executed in this session; no passing result is claimed.
