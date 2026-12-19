@@ -26,3 +26,12 @@ MS-VBAL EOF semantics concern whether a complete record can be read. A provider-
 ## Test ownership
 
 All Random/Binary Get/Put record and byte-transfer tests remain grouped in `internal/interpreter/get_put_file_test.go`.
+
+## Follow-up — complete payload plus deferred provider error
+
+- [x] Add Binary and Random coverage for a provider returning the full requested byte count with a non-nil error.
+- [x] Verify full payload completion wins over the accompanying deferred error, with EOF false, completed Loc, and the expected cursor.
+- [x] Reuse the same module test file and existing fault-injection helper.
+- [ ] Execute tests; CI remains queued and no pass is claimed.
+- Test commit: `19c94f3225a5afa2e8fa52f5b57d54fd829b1cc9`.
+
