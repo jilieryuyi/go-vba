@@ -1,3 +1,14 @@
+## 2026-12-20 — FreeFile scalar Variant Let-coercion matrix
+
+- [x] Extend the existing public FreeFile built-in test with Boolean, numeric String, nonnumeric String, and Empty arguments.
+- [x] Verify False and Empty coerce to Integer 0 and select range 0; numeric Strings "0" and "1" select ranges 0 and 1.
+- [x] Verify True (Integer -1) and a nonnumeric String are rejected rather than silently selecting a range.
+- [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL FreeFile built-in argument semantics and Variant Let-coercion; scalar conversion cases only, not complete built-in or language-protocol coverage.
+- Test commits: `52588b35ad14b90acb38f0c6ac8be97aa2ae85c7`, `77be0faee0c10b24518f807fd242043736504076`.
+- CI: push run #25942 (`50519027545`) is queued; Go 1.23 and Windows native Automation have not started, so execution and pass/failure remain unverified.
+
 ## 2026-12-20 — FreeFile Integer-coercion midpoint boundaries
 
 - [x] Extend the existing public built-in argument validation test with positive and negative halfway values.
