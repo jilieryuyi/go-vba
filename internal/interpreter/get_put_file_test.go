@@ -5640,6 +5640,39 @@ func TestFileRecordNumberUsesLongLetCoercion(t *testing.T) {
 		}
 	})
 
+	t.Run("Random Put rejects records outside the positive Long range", func(t *testing.T) {
+		for _, record := range []string{"0.4", "2147483648"} {
+			t.Run(record, func(t *testing.T) {
+				ctx, fs := newFileIOContext()
+				path := "random-put-record-long-range-" + strings.ReplaceAll(record, ".", "_") + ".dat"
+				original := []byte("........")
+				stream := &memoryVBAStream{data: append([]byte(nil), original...), pos: 2}
+				fs.files[path] = stream
+				if err := ctx.OpenFileNumber(144, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+					t.Fatal(err)
+				}
+				if err := ctx.SetRandomRecordLength(144, 4); err != nil {
+					t.Fatal(err)
+				}
+				if err := executeFileSourceResultForTest(ctx, "Put #144, "+record+", 42"); err == nil {
+					t.Fatalf("Random Put accepted record argument %s outside the positive Long range", record)
+				}
+				if got := fs.files[path].data; !bytes.Equal(got, original) {
+					t.Fatalf("file changed after rejected record %s: %v; want %v", record, got, original)
+				}
+				if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 2 {
+					t.Fatalf("cursor after rejected record %s = %d, %v; want unchanged 2", record, position, err)
+				}
+				if loc, err := ctx.Loc(144); err != nil || loc != 0 {
+					t.Fatalf("Loc after rejected record %s = %d, %v; want unchanged 0", record, loc, err)
+				}
+				if err := ctx.CloseFileNumber(144); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	})
+
 	t.Run("Random Get rounds midpoint to even Long", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
 		path := "random-get-record-long-coercion.dat"
