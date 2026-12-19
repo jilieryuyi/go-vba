@@ -7,7 +7,7 @@
 - [x] Keep all Variant codec cases in the existing `vba_variant_file_codec_test.go`.
 - [ ] Run focused Variant codec tests and full suite on a runner with actionable logs.
 - [ ] Continue checking source-level Get atomicity and protocol-defined extended-length behavior.
-- Test commit: pending.
+- Test commit: `a53da6732c13ffbd230d6c89a2e2ca9ef9e1a794`. No Push workflow run was returned for this commit; execution remains unverified.
 - Protocol scope: boundary tests for supported empty strings and strict malformed-byte handling; does not claim full MS-VBAL file statement coverage.
 
 ## 2026-12-19 — UDT dynamic Variant-array ANSI String byte framing
