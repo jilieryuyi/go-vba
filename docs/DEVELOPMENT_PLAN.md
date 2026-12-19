@@ -9574,3 +9574,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in `internal/interpreter/builtin_functions_test.go`; no new test file.
 - [ ] Execute the focused MacID test and full Go suite on a functioning runner. The commit has no Actions run associated yet; do not claim a test pass.
 - Test commit: `e9e9a9951aa6cb538a6854d9da8aa8911b566d7b`.
+
+
+## 2026-12-19 — Variant Empty/Null adjacent-value boundaries
+
+- [x] Add `TestVBAFileVariantEmptyAndNullDescriptorsDoNotConsumeFollowingValues` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- [x] Verify Binary and Random Variant streams serialize Empty and Null as descriptor-only values (exactly two bytes) and preserve the following Long value in an adjacent stream.
+- [x] Assert each decoder consumption count, decoded value, and complete stream exhaustion; no new test file.
+- [ ] Execute focused Variant codec tests and `go test ./...` on a functioning runner. Commit has no associated push workflow run yet; no passing result is claimed.
+- Test commit: `5e84a701923fcd8f29f8dd81a81bf3179d0ae8d8`.
+- [ ] Continue LP-03/LP-06 with normative evidence for nested Variant array descriptors and the Get assignment/cursor commit boundary; do not infer nested-array wire behavior from the scalar codec.
