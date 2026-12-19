@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -1772,7 +1771,6 @@ type testInvalidUTF8DecodeTextCodec struct{}
 
 func (testInvalidUTF8DecodeTextCodec) Encode(string) ([]byte, error) { return []byte{'A'}, nil }
 func (testInvalidUTF8DecodeTextCodec) Decode([]byte) (string, error) { return string([]byte{0xff}), nil }
-}
 
 type testMultiByteTextCodec struct{}
 
