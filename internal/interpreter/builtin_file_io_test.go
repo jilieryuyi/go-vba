@@ -2735,6 +2735,37 @@ func TestSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor(t *testin
 	}
 }
 
+// TestRandomSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor
+// verifies that Random record-to-byte conversion does not commit the cursor or
+// file extension when the host provider rejects the required resize.
+func TestRandomSeekPastEOFPropagatesProviderResizeFailureWithoutMovingCursor(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-seek-resize-failure.dat"
+	stream := &memoryVBAStream{data: []byte("ABCDEF"), pos: 2}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(179, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(179, 4); err != nil {
+		t.Fatal(err)
+	}
+	resizeErr := errors.New("random provider resize failed")
+	ctx.openFiles[179].stream = &failingVBAStreamResizer{memoryVBAStream: stream, err: resizeErr}
+
+	if got, err := ctx.SeekFileRecord(179, 3); !errors.Is(err, resizeErr) {
+		t.Fatalf("SeekFileRecord(3) error = %v; want wrapped resize error (position %d)", err, got)
+	}
+	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 2 {
+		t.Fatalf("cursor after Random resize failure = %d, %v; want unchanged 2", got, err)
+	}
+	if got, err := ctx.LOF(179); err != nil || got != 6 {
+		t.Fatalf("LOF after Random resize failure = %d, %v; want unchanged 6", got, err)
+	}
+	if got, err := ctx.EOF(179); err != nil || !got {
+		t.Fatalf("EOF after Random resize failure = %v, %v; want true at original cursor", got, err)
+	}
+}
+
 func TestSeekPastEOFRejectsWritableProviderWithoutResizeCapability(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "seek-no-resize-capability.dat"
