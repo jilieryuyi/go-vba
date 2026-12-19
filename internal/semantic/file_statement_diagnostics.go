@@ -25,7 +25,7 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 		for _, statement := range items {
 			switch node := statement.(type) {
 			case *ast.GetFileStatement:
-				targetType, variableTarget, known := resolveGetTargetExpression(node.Target, scope, scopes)
+				targetType, variableTarget, known := resolveGetTargetExpression(node.Target, moduleName, scope, scopes, references)
 				if !known {
 					continue // Complex late-bound targets are checked by the expression binder.
 				}
@@ -94,7 +94,7 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 // resolveGetTargetExpression classifies simple variables, array elements and
 // statically resolvable UDT fields. Late-bound object members are left to the
 // expression binder rather than guessed from runtime values.
-func resolveGetTargetExpression(expression ast.Expression, scope *Scope, scopes *ProjectScopes) (ResolvedType, bool, bool) {
+func resolveGetTargetExpression(expression ast.Expression, moduleName string, scope *Scope, scopes *ProjectScopes, references *ProjectReferenceResolver) (ResolvedType, bool, bool) {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		if node == nil || scope == nil {
@@ -107,29 +107,82 @@ func resolveGetTargetExpression(expression ast.Expression, scope *Scope, scopes 
 		if symbol.Kind != VariableSymbol && symbol.Kind != ParameterSymbol {
 			return ResolvedType{}, false, true
 		}
-		if symbol.DeclaredType == nil {
-			return ResolvedType{Name: "Variant", Kind: VariantType}, true, true
+		resolved, ok := resolveGetTargetSymbolType(symbol, moduleName, scopes, references)
+		if !ok {
+			return ResolvedType{}, false, false
 		}
-		return *symbol.DeclaredType, true, true
+		return resolved, true, true
 	case *ast.IndexExpression:
 		if node == nil { return ResolvedType{}, false, false }
 		// Array type references resolve to their element type in the current
 		// declaration model, so indexing preserves the resolved element type.
-		return resolveGetTargetExpression(node.Target, scope, scopes)
+		return resolveGetTargetExpression(node.Target, moduleName, scope, scopes, references)
 	case *ast.MemberExpression:
 		if node == nil { return ResolvedType{}, false, false }
 		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, scope, scopes)
-		if !known || !receiverVariable || receiverType.Kind != UserDefinedType {
+		if !known || !receiverVariable {
 			return ResolvedType{}, false, false
 		}
-		field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, node.Name)
-		if err != nil {
+		switch receiverType.Kind {
+		case UserDefinedType:
+			field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, node.Name)
+			if err != nil {
+				return ResolvedType{}, false, false
+			}
+			return field.Type, true, true
+		case ClassInstanceType:
+			member, found := scopes.ResolveClassInstanceMember(moduleName, receiverType.Name, node.Name)
+			if !found || member == nil {
+				return ResolvedType{}, false, false
+			}
+			if member.Kind != VariableSymbol {
+				return ResolvedType{}, false, true
+			}
+			resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
+			if !ok {
+				return ResolvedType{}, false, false
+			}
+			return resolved, true, true
+		default:
 			return ResolvedType{}, false, false
 		}
-		return field.Type, true, true
 	default:
 		return ResolvedType{}, false, false
 	}
+}
+
+
+func resolveGetTargetSymbolType(symbol *Symbol, moduleName string, scopes *ProjectScopes, references *ProjectReferenceResolver) (ResolvedType, bool) {
+	if symbol == nil {
+		return ResolvedType{}, false
+	}
+	if symbol.DeclaredType != nil {
+		return *symbol.DeclaredType, true
+	}
+	var reference *ast.TypeReference
+	switch declaration := symbol.Node.(type) {
+	case *ast.VariableDeclarator:
+		reference = declaration.Type
+	case *ast.Parameter:
+		reference = declaration.Type
+	}
+	if reference == nil {
+		return ResolvedType{Name: "Variant", Kind: VariantType}, true
+	}
+	var resolved ResolvedType
+	var err error
+	if len(reference.ProjectAliases) > 0 {
+		if references == nil {
+			return ResolvedType{}, false
+		}
+		resolved, err = references.ResolveQualifiedTypeReference(reference)
+	} else {
+		resolved, err = scopes.ResolveTypeReference(moduleName, reference)
+	}
+	if err != nil {
+		return ResolvedType{}, false
+	}
+	return resolved, true
 }
 
 func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, references *ProjectReferenceResolver, active map[string]bool) bool {
