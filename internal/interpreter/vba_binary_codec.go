@@ -162,8 +162,11 @@ func encodeVBAFileStringWithCodec(value runtime.Variant, random bool, codec VBAF
 	encoded, err := codec.Encode(text)
 	if err != nil { return nil, fmt.Errorf("VBA file I/O: ANSI encoding: %w", err) }
 	// Binary strings have no length descriptor, so their byte width remains
-	// tied to the destination's fixed VBA character width. Random strings carry
-	// an explicit byte-length descriptor and may use host DBCS encodings.
+	// tied to the destination's fixed VBA character width. For Random strings,
+	// this implementation currently writes the encoded payload byte count in
+	// the descriptor. MS-VBAL calls it the String length but does not explicitly
+	// define the unit for multibyte host encodings; reference-runtime validation
+	// remains required before treating this byte-count interpretation as final.
 	if !random && len(encoded) != len(utf16.Encode([]rune(text))) {
 		return nil, fmt.Errorf("VBA file I/O: Binary ANSI strings must encode each VBA character as exactly one byte")
 	}
@@ -183,7 +186,9 @@ func decodeVBAFileString(destination runtime.Variant, data []byte, random bool) 
 	return decodeVBAFileStringWithCodec(destination, data, random, VBAASCIIFileTextCodec{})
 }
 
-// decodeVBAFileStringWithCodec decodes a byte-counted ANSI String payload.
+// decodeVBAFileStringWithCodec decodes a Random String using this implementation's
+// current byte-count descriptor interpretation; multibyte compatibility remains
+// subject to reference-runtime validation.
 func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, random bool, codec VBAFileTextCodec) (runtime.Variant, error) {
 	current, err := destination.Text()
 	if err != nil { return runtime.Variant{}, err }
