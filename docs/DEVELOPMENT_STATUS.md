@@ -23566,3 +23566,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `28af4ae3f397e2b6c45d0bc52a750c1b23d824fd`.
 - Validation is pending; no local test execution or CI pass is claimed. The previous run #25598 remained queued when last inspected.
 - LP-03/LP-05/LP-06 remain in progress; no overall protocol coverage percentage is claimed.
+
+
+## 2026-12-19 — Malformed file-provider read count regression
+
+- Added `TestReadFullVBAStreamRejectsInvalidProviderByteCounts` to the existing `internal/interpreter/get_put_file_test.go` file. It covers a negative count and a count larger than the supplied buffer.
+- The regression verifies the helper returns an error, reports zero consumed bytes, and leaves the destination buffer untouched. No new test file was created.
+- Test commit: `444a8d4680233bbe5d26b94bb817219e19e69b48`.
+- Plan update commit: `c24bba6124282b1b2d8326999a4f332fbf59bc78`.
+- CI run #25599 (`50502733203`) is queued. No executable job steps or results are available yet; no local execution or passing result is claimed.
+- This closes one provider-contract test gap only. LP-01/LP-02/LP-03/LP-05/LP-06/LP-08 remain in progress; LP-04 remains evidence-deferred; LP-07 remains CI-degraded/non-blocking. Overall MS-VBAL protocol coverage is not yet measured as 100%.
