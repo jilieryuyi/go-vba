@@ -1,3 +1,12 @@
+## 2026-12-20 — Seek Boolean-to-Long coercion boundaries
+
+- [x] Add source-level Binary Seek coverage for both False and True position operands.
+- [x] Assert VBA Long coercion leads to the positive-position range error (VBA error 5).
+- [x] Assert rejected operands preserve cursor, LOF, Loc, and prior incomplete-Get EOF state.
+- [x] Keep the cases in the existing `internal/interpreter/get_put_file_test.go` file.
+- [ ] Execute focused/full/race/vet/formatting and Windows Native Automation; no pass is claimed until runners complete.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position validation; targeted matrix only.
+
 ## 2026-12-20 — Seek Variant-to-Long coercion failure boundaries
 
 - [x] Add source-level Binary and Random Seek coverage for Null, Error Variant (`CVErr(13)`), and Empty position operands.

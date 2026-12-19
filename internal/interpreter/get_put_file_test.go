@@ -9953,3 +9953,52 @@ func TestSeekPositionVariantLetCoercionErrorsPreserveFileState(t *testing.T) {
 		}
 	}
 }
+
+
+// TestSeekPositionBooleanLetCoercionPreservesFileState verifies VBA Boolean
+// values undergo Long coercion before Seek's positive-position range check.
+func TestSeekPositionBooleanLetCoercionPreservesFileState(t *testing.T) {
+	for _, operand := range []struct {
+		name       string
+		expression string
+	}{
+		{name: "False", expression: "False"},
+		{name: "True", expression: "True"},
+	} {
+		t.Run(operand.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "seek-boolean-" + strings.ToLower(operand.name) + ".dat"
+			stream := &memoryVBAStream{data: []byte("abcdefgh"), pos: 3}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(192, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[192]
+			file.lastLoc = 2
+			file.lastGetIncomplete = true
+
+			err := executeFileSourceResultForTest(ctx, "Seek #192, "+operand.expression)
+			if err == nil {
+				t.Fatalf("Seek with %s operand should fail after Long coercion", operand.name)
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
+				t.Fatalf("Seek with %s error = %v, mapped %#v; want VBA error 5", operand.name, err, mapped)
+			}
+			if cursor, seekErr := stream.Seek(0, io.SeekCurrent); seekErr != nil || cursor != 3 {
+				t.Fatalf("cursor after rejected Seek = %d, %v; want unchanged 3", cursor, seekErr)
+			}
+			if size, sizeErr := ctx.LOF(192); sizeErr != nil || size != 8 {
+				t.Fatalf("LOF after rejected Seek = %d, %v; want unchanged 8", size, sizeErr)
+			}
+			if loc, locErr := ctx.Loc(192); locErr != nil || loc != 2 {
+				t.Fatalf("Loc after rejected Seek = %d, %v; want unchanged 2", loc, locErr)
+			}
+			if eof, eofErr := ctx.EOF(192); eofErr != nil || !eof {
+				t.Fatalf("EOF after rejected Seek = %v, %v; want prior incomplete-Get state true", eof, eofErr)
+			}
+			if err := ctx.CloseFileNumber(192); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

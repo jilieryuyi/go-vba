@@ -1,3 +1,10 @@
+## 2026-12-20 — Seek Boolean-to-Long coercion regression
+
+- Added `TestSeekPositionBooleanLetCoercionPreservesFileState` to the consolidated `internal/interpreter/get_put_file_test.go`.
+- Binary Seek now covers False and True operands, asserting VBA error 5 after Long coercion and unchanged cursor, LOF, Loc, and prior incomplete-Get EOF state.
+- No new test file created. Validation is pending; no local execution or CI pass is claimed.
+- Protocol scope: targeted MS-VBAL §5.5.1.2 and §5.4.5.3 Boolean coercion/range behavior, not full protocol coverage.
+
 ## 2026-12-20 — Seek Variant-to-Long coercion failure boundaries
 
 - Added `TestSeekPositionVariantLetCoercionErrorsPreserveFileState` to the consolidated `internal/interpreter/get_put_file_test.go`.
