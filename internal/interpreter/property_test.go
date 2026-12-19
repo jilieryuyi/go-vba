@@ -5715,7 +5715,7 @@ func TestPropertySetByRefErrorResumesCallerAndPreservesErrState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if source.Kind() != runtime.NothingKind {
+	if source.Kind() != runtime.ObjectKind {
 		t.Errorf("sourceObject kind = %s, want original Object reference", source.Kind())
 	}
 	continued, err := ctx.Evaluate(parseExpressionForContext("continued"))
