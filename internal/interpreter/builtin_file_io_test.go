@@ -8979,7 +8979,7 @@ func TestOpenAllowsReadAndRandomAssociationsForAlreadyOpenPath(t *testing.T) {
 		{name: "Random", mode: VBAFileRandom, access: VBAFileReadWrite},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			ctx, provider := newFileIOContext()
+			ctx, _ := newFileIOContext()
 			path := "shared-read-association.dat"
 			if err := ctx.OpenFileNumber(201, path, VBAFileBinary, VBAFileReadWrite); err != nil {
 				t.Fatalf("open first association: %v", err)
@@ -9002,7 +9002,6 @@ func TestOpenAllowsReadAndRandomAssociationsForAlreadyOpenPath(t *testing.T) {
 			if err := ctx.CloseFileNumber(201); err != nil {
 				t.Fatalf("close first association: %v", err)
 			}
-			_ = provider
 		})
 	}
 }
