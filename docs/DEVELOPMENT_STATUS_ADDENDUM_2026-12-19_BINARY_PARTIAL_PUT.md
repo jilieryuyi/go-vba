@@ -38,6 +38,7 @@ This is host-provider contract/error-path coverage. The partial physical write c
 
 - [x] Audited the existing `TestFileRecordNumberUsesLongLetCoercion`: midpoint-to-even coercion is already exercised for Random Put/Get and Binary Put/Get; Seek has separate coercion and range coverage.
 - [x] Added source-level Random Put rejection coverage for `0.4` (coerces to zero, invalid 1-based record) and `2147483648` (outside positive VBA Long range).
+- [x] Added the upper midpoint `3.5` case, proving ties-to-even selects record 4 (complementing the existing `2.5` to record 2 case).
 - [x] Verify rejected arguments leave file bytes, stream cursor, and Loc unchanged.
 - Classification: language-level argument coercion/range validation coverage, not provider-contract testing.
 - [ ] CI execution pending; this GitHub edit path has not run local Go tests.
