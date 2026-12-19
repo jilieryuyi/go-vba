@@ -2828,3 +2828,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Compare the observed EOF cursor contract with MS-VBAL and existing Binary Get implementation; separately test recovery/next Get after EOF if the specification requires it.
 - Test commit: `a21247f583f22f6e651acf9d26369ce963883a87`.
 - Status: malformed nested-value and physically truncated nested-payload failure paths now have nonzero-offset coverage; LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Binary Get EOF state and recovery after nested UDT failure
+
+- [x] Extend the nonzero-offset nested UDT truncation test to assert EOF becomes True after an incomplete Binary Get.
+- [x] Perform a subsequent complete one-byte Binary Get at an explicit position and assert the cursor and EOF state recover (EOF=False).
+- [x] Extend the complete-payload/invalid-fixed-String test to assert the distinction between decode failure and physical EOF: the full payload is consumed (Loc=10) but EOF=False.
+- [x] Keep all cases in internal/interpreter/get_put_file_test.go; no additional test file created.
+- [ ] Run focused and full tests on a functioning runner; no pass is claimed until output is available.
+- [ ] Continue the normative audit of MS-VBAL §5.4.5.12, including whether all malformed/truncated read paths update EOF and Loc consistently.
+- Test commits: da15cc31a675d79797e524b29b43273b25ccdfa1, cd8b1e9c9af0d30f3c8db699c9bb823d578111ef.
+- Status: incomplete Binary read, successful subsequent read, and complete-but-undecodable payload now have explicit EOF/Loc assertions; LP-05/LP-06 remain **In progress**.
