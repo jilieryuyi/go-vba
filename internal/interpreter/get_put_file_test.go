@@ -8449,3 +8449,77 @@ func TestReadFullVBAStreamRejectsInvalidProviderByteCounts(t *testing.T) {
 		})
 	}
 }
+
+// TestPutGetRandomStringUsesEvaluationContextDBCSCodec verifies that the
+// configured multibyte codec reaches the real Random Put/Get path. The
+// descriptor currently records encoded byte length; reference-runtime
+// confirmation of that unit remains an explicit conformance follow-up.
+func TestPutGetRandomStringUsesEvaluationContextDBCSCodec(t *testing.T) {
+	t.Run("round trip and record cursor", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(testDBCSFileTextCodec{}); err != nil {
+			t.Fatalf("SetFileTextCodec: %v", err)
+		}
+		const path = "dbcs-random-string.dat"
+		fs.files[path] = &memoryVBAStream{}
+
+		executeFileSource(t, ctx, `Dim payload As String
+Open "dbcs-random-string.dat" For Random As #191 Len = 8
+payload = "中"
+Put #191, 1, payload
+payload = ""
+Get #191, 1, payload
+Close #191`)
+
+		want := []byte{2, 0, 0x81, 0x40, 0, 0, 0, 0}
+		if got := fs.files[path].data; !bytes.Equal(got, want) {
+			t.Fatalf("Random DBCS String record = %x, want %x", got, want)
+		}
+		value, err := ctx.Variables.Get("payload")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != "中" {
+			t.Fatalf("Random DBCS String round-trip = %q, want 中", got)
+		}
+		if got := fs.files[path].pos; got != 8 {
+			t.Fatalf("stream position after Random Get = %d, want next record offset 8", got)
+		}
+	})
+
+	t.Run("malformed payload does not assign destination", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		if err := ctx.SetFileTextCodec(testDBCSFileTextCodec{}); err != nil {
+			t.Fatalf("SetFileTextCodec: %v", err)
+		}
+		const path = "dbcs-random-string-invalid.dat"
+		fs.files[path] = &memoryVBAStream{data: []byte{2, 0, 0x81, 0, 0, 0, 0, 0}}
+		if err := ctx.Variables.Declare("payload", runtime.String("unchanged"), false); err != nil {
+			t.Fatal(err)
+		}
+
+		tokens, lexDiagnostics := lexer.New(`Open "dbcs-random-string-invalid.dat" For Random As #192 Len = 8
+Get #192, 1, payload`).Scan()
+		if len(lexDiagnostics) != 0 {
+			t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+		}
+		statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+		if len(parseDiagnostics) != 0 {
+			t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+		}
+		if err := ctx.Execute(statements); err == nil {
+			t.Fatal("Get with malformed DBCS payload succeeded")
+		}
+		value, err := ctx.Variables.Get("payload")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != "unchanged" {
+			t.Fatalf("destination after malformed DBCS Get = %q, want unchanged", got)
+		}
+		if got := fs.files[path].pos; got != 8 {
+			t.Fatalf("stream position after malformed record Get = %d, want 8", got)
+		}
+	})
+}
+
