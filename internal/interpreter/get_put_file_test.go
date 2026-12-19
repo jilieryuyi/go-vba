@@ -10136,3 +10136,19 @@ func TestPutEvaluatesRecordNumberBeforeDataExpression(t *testing.T) {
 		t.Fatalf("invalid Put wrote bytes before failing: %v", got)
 	}
 }
+
+func TestGetEvaluatesRecordNumberBeforeResolvingTarget(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-record-before-target.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{42, 0, 0, 0}}
+	err := executeFileSourceResultForTest(ctx, "Open \""+path+"\" For Binary Access Read Write As #148\nGet #148, \"not-a-position\", missingTarget")
+	if err == nil {
+		t.Fatal("expected invalid Get record position to fail")
+	}
+	if !strings.Contains(err.Error(), "Get position") {
+		t.Fatalf("error = %v; want record-position coercion error before target resolution", err)
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "missingtarget") {
+		t.Fatalf("target was resolved before invalid record position: %v", err)
+	}
+}
