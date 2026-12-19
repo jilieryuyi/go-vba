@@ -6773,3 +6773,54 @@ func TestRandomGetImplicitRecordAdvancesByConfiguredRecordLength(t *testing.T) {
 		t.Fatalf("Loc after second Random Get = %d, %v; want record 2", got, err)
 	}
 }
+
+
+func TestRandomGetTruncatedRecordSetsEOFWithoutCommittingDestination(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-get-truncated-record.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{
+		0x11, 0x22, 0x33, 0x44, // complete record 1
+		0x55, 0x66, 0x77, // incomplete record 2
+	}}
+	if err := ctx.Variables.Declare("value", runtime.Long(77), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read As #15 Len = 4\nGet #15, 1, value")
+	if eof, err := ctx.EOF(15); err != nil || eof {
+		t.Fatalf("EOF after complete Random Get = %v, %v; want false", eof, err)
+	}
+
+	tokens, lexDiagnostics := lexer.New("Get #15, 2, value").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("expected truncated Random record Get to fail")
+	}
+
+	got, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, equalErr := got.Equal(runtime.Long(0x44332211)); equalErr != nil || !equal {
+		t.Fatalf("destination after truncated Get = %v, equal=%v err=%v; want previous complete value", got, equal, equalErr)
+	}
+	if eof, err := ctx.EOF(15); err != nil || !eof {
+		t.Fatalf("EOF after truncated Random Get = %v, %v; want true", eof, err)
+	}
+	if loc, err := ctx.Loc(15); err != nil || loc != 1 {
+		t.Fatalf("Loc after truncated second record = %d, %v; want last completed record 1", loc, err)
+	}
+	if position, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || position != 7 {
+		t.Fatalf("cursor after truncated Random Get = %d, %v; want consumed file extent 7", position, err)
+	}
+
+	executeFileSource(t, ctx, "Seek #15, 1")
+	if eof, err := ctx.EOF(15); err != nil || eof {
+		t.Fatalf("EOF after explicit Seek = %v, %v; want false", eof, err)
+	}
+}
