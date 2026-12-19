@@ -5798,6 +5798,9 @@ func TestRandomSeekRejectsInvalidLongPositionWithoutExtendingFile(t *testing.T) 
 			if err := ctx.SetRandomRecordLength(143, 4); err != nil {
 				t.Fatal(err)
 			}
+			if _, err := stream.Seek(3, io.SeekStart); err != nil {
+				t.Fatal(err)
+			}
 			if err := executeFileSourceResultForTest(ctx, "Seek #143, "+position); err == nil {
 				t.Fatalf("Random Seek #143, %s should fail after Long coercion/range validation", position)
 			}
