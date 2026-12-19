@@ -9565,3 +9565,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused tests and `go test ./...` when a functioning runner is available. CI runner startup failures remain non-blocking and never count as passing validation.
 
 Progress rule: implementation + same-module regression + normative mapping + available execution evidence are required to mark a protocol task complete. Keep unexecuted tests explicitly marked unverified. The 100% target is measured only after a clause-by-clause matrix exists; registered checkbox completion ratios are not protocol coverage.
+
+
+## 2026-12-19 — MacID exhaustive byte-position matrix
+
+- [x] Extend the existing `TestVBAMacIDPreservesAllFourByteValues` coverage with an exhaustive 256-value sweep at each of the four OSType byte positions (1,024 cases total).
+- [x] Assert raw-byte preservation, big-endian position weighting, VBA Long result kind, and signed two's-complement interpretation for high-bit-leading signatures.
+- [x] Keep the regression in `internal/interpreter/builtin_functions_test.go`; no new test file.
+- [ ] Execute the focused MacID test and full Go suite on a functioning runner. The commit has no Actions run associated yet; do not claim a test pass.
+- Test commit: `e9e9a9951aa6cb538a6854d9da8aa8911b566d7b`.
