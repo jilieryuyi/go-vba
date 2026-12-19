@@ -5785,6 +5785,76 @@ func TestSeekPositionLongCoercionTiesAndRange(t *testing.T) {
 	}
 }
 
+func TestBinarySeekExtendsWritableFileToSelectedByte(t *testing.T) {
+	for _, access := range []VBAFileAccess{VBAFileReadWrite, VBAFileWrite} {
+		name := "read-write"
+		if access == VBAFileWrite {
+			name = "write-only"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "binary-seek-extends-" + name + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCD")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(149, path, VBAFileBinary, access); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[149]
+			file.lastLoc = 2
+			file.lastGetIncomplete = true
+			if err := executeFileSourceResultForTest(ctx, "Seek #149, 9"); err != nil {
+				t.Fatalf("Seek to Binary byte 9: %v", err)
+			}
+			if got, err := ctx.LOF(149); err != nil || got != 9 {
+				t.Fatalf("LOF after Binary Seek to byte 9 = %d, %v; want 9", got, err)
+			}
+			if got, err := ctx.Loc(149); err != nil || got != 2 {
+				t.Fatalf("Loc after Binary Seek = %d, %v; want last completed Get/Put position 2", got, err)
+			}
+			if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 8 {
+				t.Fatalf("cursor after Binary Seek = %d, %v; want byte offset 8", got, err)
+			}
+			if eof, err := ctx.EOF(149); err != nil || !eof {
+				t.Fatalf("EOF after Binary Seek = %v, %v; want prior incomplete-Get state true", eof, err)
+			}
+			if err := ctx.CloseFileNumber(149); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestBinarySeekDoesNotExtendReadOnlyFile(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-seek-read-only-no-extension.dat"
+	stream := &memoryVBAStream{data: []byte("ABCD")}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(150, path, VBAFileBinary, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[150]
+	file.lastLoc = 3
+	file.lastGetIncomplete = false
+	if err := executeFileSourceResultForTest(ctx, "Seek #150, 9"); err != nil {
+		t.Fatalf("read-only Seek to Binary byte 9: %v", err)
+	}
+	if got, err := ctx.LOF(150); err != nil || got != 4 {
+		t.Fatalf("LOF after read-only Binary Seek = %d, %v; want unchanged 4", got, err)
+	}
+	if got, err := ctx.Loc(150); err != nil || got != 3 {
+		t.Fatalf("Loc after read-only Binary Seek = %d, %v; want 3", got, err)
+	}
+	if got, err := stream.Seek(0, io.SeekCurrent); err != nil || got != 8 {
+		t.Fatalf("cursor after read-only Binary Seek = %d, %v; want 8", got, err)
+	}
+	if eof, err := ctx.EOF(150); err != nil || eof {
+		t.Fatalf("EOF after read-only Binary Seek = %v, %v; want false", eof, err)
+	}
+	if err := ctx.CloseFileNumber(150); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRandomSeekExtendsWritableFileToSelectedRecord(t *testing.T) {
 	for _, access := range []VBAFileAccess{VBAFileReadWrite, VBAFileWrite} {
 		name := "read-write"
