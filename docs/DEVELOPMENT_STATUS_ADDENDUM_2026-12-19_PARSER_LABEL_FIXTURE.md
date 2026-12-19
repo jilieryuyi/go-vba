@@ -16,6 +16,6 @@ Plan commit: `cbfde00c5c7292059ece68bf38bec7bf671a9f64`.
 
 ## CI evidence at inspection
 - Previous main-head push run #25631 (`50504315520`) was queued for both Go 1.23 and Windows native Automation jobs; neither job had steps or logs.
-- No push workflow run was returned for the implementation commit at the time of inspection.
+- Follow-up push run #25632 (`50504636615`) was created for the implementation commit; both Go 1.23 and Windows native Automation jobs remain queued with `steps: null` and no logs at the latest check.
 - No test, race, vet, formatting, or Windows Automation pass is claimed.
 
