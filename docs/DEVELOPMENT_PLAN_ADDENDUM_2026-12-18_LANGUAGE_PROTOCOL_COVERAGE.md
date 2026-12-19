@@ -2644,3 +2644,16 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Add end-to-end source tests to the existing `get_put_file_test.go` for dynamic scalar array + following scalar, nested UDT, Random/Binary round trips, malformed/truncated input, destination atomicity, and cursor/record semantics.
 - Validation: push run #25148 for commit `22f49fd343e62d1d5e829634486adc98665eac4c` concluded `failure`; no actionable test-step evidence was retrieved. Source-level test execution remains unverified. CI remains non-blocking by project policy.
 - Status: LP-03/LP-05/LP-06 remain **In progress**. LP-05 has a new resolver/registry foundation but source-level integration is still open. No protocol-coverage percentage or passing-test claim is made.
+
+
+## 2026-12-19 — First source-level UDT Put integration slice
+
+- [x] Route source-level `Put #` for a UDT value through the context-registered declaration stream layout when the UDT value's canonical declaration identity matches a registered layout.
+- [x] Select Random or Binary stream encoding based on the actual open file mode; reject UDT Put in other modes.
+- [x] Preserve the explicit fixed ABI-layout fallback for legacy host-registered UDT values when no stream layout is registered.
+- [x] Add Random and Binary source-level Put regressions to the existing `get_put_file_test.go`, checking declaration-order little-endian field serialization and Random record padding. No new test file.
+- [ ] Implement source-level Get using the stream layout. Random can decode a complete record; Binary needs a protocol-correct way to determine variable UDT byte length without consuming bytes speculatively or losing cursor atomicity.
+- [ ] Add Random/Binary Get round trips and failure atomicity tests; then cover nested UDT and dynamic arrays through source statements.
+- [ ] Fix full-shape stream registration validation before allowing same-identity re-registration.
+- Validation: GitHub push workflow for head `345e570102d4b36fbbce493e9788cabbde6d5fa4` had not appeared at query time; no test result is claimed. Previous CI failures remain non-blocking.
+- Status: LP-05 now has partial source-level Put integration; Get remains unimplemented. LP-03/LP-05/LP-06 remain **In progress**. No 100% coverage claim.
