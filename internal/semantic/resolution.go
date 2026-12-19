@@ -96,6 +96,10 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 		case *ast.AssignmentStatement:
 			addExpression(node.Target)
 			addExpression(node.Value)
+		case *ast.GetFileStatement:
+			addExpression(node.FileNumber)
+			addExpression(node.RecordNumber)
+			addExpression(node.Target)
 		case *ast.ExpressionStatement:
 			addExpression(node.Expression)
 		case *ast.IfStatement:
