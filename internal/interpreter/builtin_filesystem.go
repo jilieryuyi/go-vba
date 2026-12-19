@@ -237,9 +237,9 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if err != nil {
 				return runtime.Variant{}, fmt.Errorf("SetAttr attributes: %w", err)
 			}
-			// VBA exposes ReadOnly, Hidden, System and Archive as mutable
-			// attributes. Volume and Directory are descriptive, not SetAttr
-			// targets; unknown bits are rejected instead of silently ignored.
+			// VBA exposes ReadOnly, Hidden, System, Archive and the Macintosh-only
+			// Alias attribute as SetAttr targets. Volume and Directory are not
+			// mutable targets; unknown bits are rejected rather than ignored.
 			const mutableAttributes = int64(1 | 2 | 4 | 32 | 64)
 			if attributeValue < 0 || attributeValue & ^mutableAttributes != 0 {
 				return runtime.Variant{}, fmt.Errorf("SetAttr: invalid attribute mask %d", attributeValue)
