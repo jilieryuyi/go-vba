@@ -129,6 +129,8 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 					result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(procedure.Body, procedureScope, references)...)
 					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressions(procedure.Body, procedureScope, options)...)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseLocalDeclarationTypesWithReferences(module.Name, procedure.Body, scopes, references)...)
+
+					result.Diagnostics = append(result.Diagnostics, DiagnoseGetFileTargets(module.Name, procedure.Body, procedureScope, scopes, references)...)
 				}
 			}
 		}
@@ -143,6 +145,8 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		result.Diagnostics = append(result.Diagnostics, DiagnoseLocalDeclarationTypesWithReferences(module.Name, module.Syntax.Body, scopes, references)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(declarationBindings, options, references)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(module.Syntax.Body, moduleScope, references)...)
+
+		result.Diagnostics = append(result.Diagnostics, DiagnoseGetFileTargets(module.Name, module.Syntax.Body, moduleScope, scopes, references)...)
 	}
 	return result, nil
 }
