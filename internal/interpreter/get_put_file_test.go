@@ -1949,8 +1949,30 @@ func TestPutRejectsThreeLevelNestedUDTIdentityMismatchAtomically(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			executeFileSource(t, ctx, "Put #48, 1, record")
-			t.Fatal("Put unexpectedly accepted a third-level nested UDT identity mismatch")
+			tokens, lexDiagnostics := lexer.New("Put #48, 1, record").Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("Put unexpectedly accepted a third-level nested UDT identity mismatch")
+			}
+			if !bytes.Equal(fs.files[path].data, original) {
+				t.Fatalf("failed Put changed file bytes: got %x, want %x", fs.files[path].data, original)
+			}
+			position, err := ctx.openFiles[48].stream.Seek(0, io.SeekCurrent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if position != 0 {
+				t.Fatalf("file position after rejected Put = %d, want 0", position)
+			}
+			if !ctx.IsFileNumberOpen(48) {
+				t.Fatal("file was closed after rejected Put")
+			}
 		})
 	}
 }
