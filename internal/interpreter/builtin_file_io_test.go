@@ -3081,6 +3081,13 @@ func TestFileStatementNumberCoercionUsesIntegerAndMapsError52(t *testing.T) {
 		`Seek #32768, 1`,
 		`Lock #32768`,
 		`Unlock #32768`,
+		`Get #32768, 1`,
+		`Put #32768, 1`,
+		`Print #32768, "x"`,
+		`Write #32768, "x"`,
+		`Input #32768, value`,
+		`Line Input #32768, value`,
+		`Width #32768, 80`,
 	} {
 		t.Run(source, func(t *testing.T) {
 			ctx, _ := newFileIOContext()
