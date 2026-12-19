@@ -1250,6 +1250,58 @@ func TestRandomGetPutExplicitUDTLayoutFromSource(t *testing.T) {
 	}
 }
 
+
+// TestRandomPutRejectsUDTThatExceedsRecordLengthWithoutMutation verifies
+// that a UDT whose encoded layout exceeds Len fails before touching the
+// destination record or advancing the Random stream.
+func TestRandomPutRejectsUDTThatExceedsRecordLengthWithoutMutation(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	original := []byte{0xde, 0xad, 0xbe, 0xef}
+	fs.files["short-udt-record.dat"] = &memoryVBAStream{data: append([]byte(nil), original...)}
+	layout, err := NewVBAUDTLayout("Record", []VBAUDTFieldLayout{
+		{Name: "Code", Kind: runtime.IntegerKind, Offset: 0},
+		{Name: "Total", Kind: runtime.CurrencyKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil {
+		t.Fatal(err)
+	}
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Code": runtime.Integer(17), "Total": runtime.Currency(987654),
+	})
+	if err := ctx.Variables.Declare("record", record, false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Open \"short-udt-record.dat\" For Random As #33 Len = 4")
+
+	tokens, lexDiagnostics := lexer.New("Put #33, 1, record").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Random Put accepted a UDT larger than the configured record length")
+	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 59 {
+		t.Fatalf("oversized UDT Random Put error = %#v, want VBA error 59 (Bad record length)", mapped)
+	}
+	if !bytes.Equal(fs.files["short-udt-record.dat"].data, original) {
+		t.Fatalf("oversized UDT Random Put modified file: got %x, want %x", fs.files["short-udt-record.dat"].data, original)
+	}
+	position, err := ctx.openFiles[33].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 0 {
+		t.Fatalf("oversized UDT Random Put moved stream cursor to %d, want 0", position)
+	}
+	_ = ctx.CloseFileNumber(33)
+}
+
 // TestVBAUDTLayoutRejectsDynamicAndNestedArrayMembers verifies that UDT
 // layouts reject dynamic array members and arrays nested inside fixed arrays.
 // The runtime Kind model intentionally has no VariantKind: Variant is a
