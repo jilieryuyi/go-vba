@@ -6820,32 +6820,45 @@ func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 		name string
 		missingIndex bool
 		suppliedIndex bool
+		aliasFinalReference bool
 		wantIndex int64
 		wantIndexReference int64
 	}{
 		{name: "optional index omitted by name", wantIndex: 6},
 		{name: "optional index explicitly Missing", missingIndex: true, wantIndex: 6},
 		{name: "optional ByRef index supplied after final value", suppliedIndex: true, wantIndex: 9, wantIndexReference: 9},
+		{name: "final ByVal value shares index Host identity", suppliedIndex: true, aliasFinalReference: true, wantIndex: 9, wantIndexReference: 9},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			valueReference := &propertySetterHostArgumentReference{value: source.Clone()}
-			args := []HostCallArgument{{Name: "newValue", Value: source.Clone(), Reference: valueReference}}
 			var indexReference *propertySetterHostArgumentReference
+			if tc.suppliedIndex {
+				indexReference = &propertySetterHostArgumentReference{value: runtime.Long(8)}
+			}
+			valueReference := &propertySetterHostArgumentReference{value: source.Clone()}
+			if tc.aliasFinalReference {
+				valueReference = indexReference
+			}
+			args := []HostCallArgument{{Name: "newValue", Value: source.Clone(), Reference: valueReference}}
 			if tc.missingIndex {
 				args = append(args, HostCallArgument{Name: "index", Value: runtime.Missing()})
 			} else if tc.suppliedIndex {
-				indexReference = &propertySetterHostArgumentReference{value: runtime.Long(8)}
 				args = append(args, HostCallArgument{Name: "index", Value: runtime.Long(8), Reference: indexReference})
 			}
 			_, callErr := class.AssignPropertyWithNamedArguments("Child", args, ast.SetAssignment)
 			if callErr != nil {
 				t.Fatalf("assign named Property Set: %v", callErr)
 			}
-			if valueReference.reads != 0 || valueReference.writes != 0 {
-				t.Errorf("final value reference callbacks = reads %d, writes %d; want no access", valueReference.reads, valueReference.writes)
-			}
-			if valueReference.value.Kind() != runtime.ObjectKind {
-				t.Errorf("caller final value kind = %s, want unchanged Object", valueReference.value.Kind())
+			if tc.aliasFinalReference {
+				if valueReference.reads != 1 || valueReference.writes != 1 {
+					t.Errorf("shared Host reference callbacks = reads %d, writes %d; want exactly the index's one read/write", valueReference.reads, valueReference.writes)
+				}
+			} else {
+				if valueReference.reads != 0 || valueReference.writes != 0 {
+					t.Errorf("final value reference callbacks = reads %d, writes %d; want no access", valueReference.reads, valueReference.writes)
+				}
+				if valueReference.value.Kind() != runtime.ObjectKind {
+					t.Errorf("caller final value kind = %s, want unchanged Object", valueReference.value.Kind())
+				}
 			}
 			if got := readIndex(); got != tc.wantIndex {
 				t.Errorf("stored index = %d, want %d", got, tc.wantIndex)
@@ -6868,3 +6881,4 @@ func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 		})
 	}
 }
+
