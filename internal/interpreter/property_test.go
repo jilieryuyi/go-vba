@@ -2820,8 +2820,8 @@ func TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve(t *testing.T
 }
 
 
-// Property Let's value parameter follows the same ByRef l-value rules as an
-// ordinary procedure parameter, including a field nested in a Variant array.
+// A scalar Property Let value parameter is runtime ByVal even when declared
+// ByRef. Passing a nested UDT field must therefore not alias the caller's field.
 func TestClassPropertyLetByRefVariantArrayNestedUDTFieldDoesNotWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -2867,8 +2867,8 @@ func TestClassPropertyLetByRefVariantArrayNestedUDTFieldDoesNotWriteBack(t *test
 }
 
 
-// Parentheses around a ByRef Property Let value expression force a temporary
-// value, matching the language's ordinary procedure-argument semantics.
+// Property Let value parameters are already runtime ByVal; parentheses do not
+// change the caller-storage boundary.
 func TestClassPropertyLetParenthesizedByRefValueDoesNotMutateCaller(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
