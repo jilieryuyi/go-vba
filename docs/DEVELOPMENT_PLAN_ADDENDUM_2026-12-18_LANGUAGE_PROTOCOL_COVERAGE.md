@@ -2899,3 +2899,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused Variant codec tests and full `go test ./...` on a functioning runner; runtime verification remains pending.
 - Status: normative descriptor-domain audit **complete at source/test level**; runtime verification remains pending. This closes the descriptor-table item only; broader LP-05/LP-06 protocol coverage remains **In progress**.
 - Normative source: [MS-VBAL §5.4.5.11 Put Statement and Variant Data File Type Descriptors](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
+
+
+## 2026-12-19 — Fixed-array and nested-UDT Binary Get truncation at nonzero offset
+
+- [x] Add `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset` to the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [x] Exercise a Binary Get beginning at byte position 3 with a fixed Integer array, nested UDT, and trailing Long; truncate the final payload byte.
+- [x] Assert the destination array bounds/elements, nested fields, and trailing field remain unchanged after the failed Get.
+- [x] Assert EOF is set, the cursor reflects the physically consumed bytes through EOF, and the two-byte prefix remains unchanged.
+- [ ] Execute the focused regression and full `go test ./...` on a functioning runner; the test is committed but not yet executed, so no pass is claimed.
+- Test commit: `fb0e547f9cad286f1418c03e9ac30883351b1835`.
+- Status: adds the missing truncated fixed-array + nested-UDT case at a nonzero Binary position. LP-05/LP-06 remain **In progress**; normative cursor/EOF behavior and runtime execution still require validation.
