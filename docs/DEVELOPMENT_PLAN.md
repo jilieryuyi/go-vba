@@ -6,7 +6,7 @@
 - [x] Reuse `internal/interpreter/get_put_file_test.go`; no additional test file.
 - [ ] Execute focused stream UDT tests and the full Go suite on a runner with actionable logs.
 - [ ] Add equivalent nested dynamic UDT-array malformed-member cases for stream-layout UDTs; audit malformed Variant descriptors and payload truncation separately.
-- Test commit: pending.
+- Test commit: `706867875ca0fc0693c21df4c12ea539d5a0a723`. No associated push workflow run was returned; focused execution remains unverified.
 - Protocol scope: validates declaration-order cursoring across a successfully decoded Variant prefix into a malformed dynamic-array member; does not establish full MS-VBAL UDT coverage.
 
 ## 2026-12-19 — Random stream-layout UDT malformed dynamic-array record boundaries
