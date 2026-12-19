@@ -11582,3 +11582,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.11 Put; recursive UDT value compatibility and Binary/Random failure atomicity.
 - Test commits: `5e0a7e4b8e7c5dbead601382789cff525bb659b2`, `fbd57499ff4018bbac8a22f00e52226c25ed2476`.
 
+## 2026-12-20 — Three-level nested UDT Get failure atomicity
+
+- [x] Added `TestBinaryAndRandomGetThreeLevelNestedUDTDecodeFailurePreservesDestination` for Binary and Random modes.
+- [x] Corrupts a fixed-String payload at the third UDT nesting level while keeping the rest of the record structurally valid.
+- [x] Verifies deep leaf fields, middle-level fields, and root fields remain unchanged after Get fails.
+- [x] Verifies the source bytes remain unchanged, the complete payload position is consumed, and the file association remains open.
+- [x] Reuses `internal/interpreter/get_put_file_test.go`.
+- [ ] CI/test execution pending; no pass claimed.
+- Protocol mapping: MS-VBAL §5.4.5.10 Get and §5.4.5.11 Put; recursive UDT decode error handling and destination atomicity.
+- Test commit: `1ad8dbbdef6c85d80091acf679845f3a67c130b7`.
+
