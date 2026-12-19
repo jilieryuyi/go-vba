@@ -1,3 +1,14 @@
+## 2026-12-19 — Late malformed Variant payload after a valid UDT array element
+
+- [x] Extend the Binary/Random source-level UDT regression with a second-element Long descriptor whose payload is truncated.
+- [x] Retain the unknown-descriptor case and the valid first Long element to ensure failure occurs after a successfully decoded prefix.
+- [x] Verify UDT destination atomicity and the mode-specific cursor contract for both malformed forms.
+- [x] Reuse the existing consolidated `get_put_file_test.go` module test file.
+- [ ] Run focused and full Go tests on a runner with actionable logs.
+- [ ] Continue auditing Variant String framing and protocol-defined Binary width requirements.
+- Test commit: pending.
+- Protocol scope: adds a recognized fixed-width subtype truncation case; does not establish complete Variant subtype or file-I/O protocol coverage.
+
 ## 2026-12-19 — Binary/Random UDT Variant array late-element failure and cursor comparison
 
 - [x] Add a source-level UDT test with a dynamic Variant array whose first element is a valid Long and second element has an unknown descriptor.

@@ -6265,15 +6265,24 @@ func TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestinati
 // Random's full-record advancement with Binary's staged, non-advancing failure.
 func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination(t *testing.T) {
 	const recordLength = 20
-	record := make([]byte, recordLength)
-	binary.LittleEndian.PutUint16(record[:2], 0x1234) // Prefix
-	copy(record[2:12], []byte{
-		1, 0, // one dimension
-		2, 0, 0, 0, // two elements
-		0xff, 0xff, 0xff, 0xff, // lower bound -1
-	})
-	copy(record[12:18], []byte{0x03, 0x00, 0xd2, 0x04, 0x00, 0x00}) // Long(1234)
-	copy(record[18:20], []byte{0xff, 0xff}) // invalid second Variant descriptor
+	malformedElements := []struct {
+		name string
+		data []byte
+	}{
+		{name: "unknown descriptor", data: []byte{0xff, 0xff}},
+		{name: "truncated Long payload", data: []byte{0x03, 0x00, 0xd2, 0x04}},
+	}
+	for _, malformed := range malformedElements {
+		t.Run(malformed.name, func(t *testing.T) {
+			record := make([]byte, recordLength)
+			binary.LittleEndian.PutUint16(record[:2], 0x1234) // Prefix
+			copy(record[2:12], []byte{
+				1, 0, // one dimension
+				2, 0, 0, 0, // two elements
+				0xff, 0xff, 0xff, 0xff, // lower bound -1
+			})
+			copy(record[12:18], []byte{0x03, 0x00, 0xd2, 0x04, 0x00, 0x00}) // Long(1234)
+			copy(record[18:], malformed.data)
 
 	for _, mode := range []struct {
 		name string
@@ -6348,6 +6357,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 			if mode.name == "Random" && ctx.openFiles[213].lastGetIncomplete {
 				t.Fatal("complete malformed Random record must not be marked as physically incomplete")
 			}
+		})
 		})
 	}
 }
