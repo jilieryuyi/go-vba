@@ -1,3 +1,14 @@
+## 2026-12-20 — FreeFile Integer-coercion midpoint boundaries
+
+- [x] Extend the existing public built-in argument validation test with positive and negative halfway values.
+- [x] Verify midpoint-to-even conversion maps 0.5 and -0.5 to range 0 (lowest free number 1).
+- [x] Verify 1.5 and -1.5 round to out-of-domain Integer values and are rejected.
+- [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL FreeFile built-in argument semantics and Variant Let-coercion; midpoint/range boundary cases only, not complete built-in or language-protocol coverage.
+- Test commit: `4955a290787a267af84a68953b011d9282eb0e53`.
+- CI: push run #25939 (`50518884516`) is queued; Go 1.23 and Windows native Automation jobs have `steps: null`, so execution and pass/failure remain unverified.
+
 ## 2026-12-20 — Random Seek upper midpoint-to-Long coercion
 
 - [x] Extend the existing Random Seek source-level coercion suite with the upper halfway operand 3.5.
