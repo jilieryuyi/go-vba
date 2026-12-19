@@ -2313,3 +2313,53 @@ func TestParsedProcedureEndLabelIsRegisteredAsARuntimeBranchTarget(t *testing.T)
 		t.Fatalf("caller result = %v, %v; want 42 after procedure completion", value, valueErr)
 	}
 }
+
+func TestByValNumericParameterUsesLetCoercionRangeBeforeRounding(t *testing.T) {
+	cases := []struct {
+		name       string
+		typeName   string
+		expression string
+		wantErr    bool
+		want       int64
+	}{
+		{name: "Long upper bound", typeName: "Long", expression: "EchoLong(2147483647.0)", want: 2147483647},
+		{name: "Long above upper bound before rounding", typeName: "Long", expression: "EchoLong(2147483647.1)", wantErr: true},
+		{name: "Integer upper bound", typeName: "Integer", expression: "EchoInteger(32767.0)", want: 32767},
+		{name: "Integer above upper bound before rounding", typeName: "Integer", expression: "EchoInteger(32767.4)", wantErr: true},
+		{name: "Integer lower bound below range before rounding", typeName: "Integer", expression: "EchoInteger(-32768.4)", wantErr: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			procedureName := "Echo" + tc.typeName
+			module := &ast.Module{Declarations: []ast.Declaration{
+				procedure(procedureName, ast.FunctionProcedure,
+					[]*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: tc.typeName}}},
+					&ast.TypeReference{Name: tc.typeName}, procedureName+" = value"),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("%s succeeded, want VBA Overflow (error 6)", tc.expression)
+				}
+				var runtimeErr *runtime.RuntimeError
+				if !errors.As(err, &runtimeErr) || runtimeErr.Number != runtime.ErrNumberOverflow {
+					t.Fatalf("%s error = %v, want VBA error %d", tc.expression, err, runtime.ErrNumberOverflow)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("%s: %v", tc.expression, err)
+			}
+			if value, valueErr := got.Int64(); valueErr != nil || value != tc.want {
+				t.Fatalf("%s result = %d, %v; want %d", tc.expression, value, valueErr, tc.want)
+			}
+		})
+	}
+}
+
