@@ -3030,3 +3030,62 @@ func TestAdditionalWindowsANSIFileTextCodecsRoundTripCompleteByteTables(t *testi
 		})
 	}
 }
+
+
+func TestRandomDynamicArrayEncoderAcceptsMaximumProtocolRank(t *testing.T) {
+	// The Random dynamic-array descriptor supports at most 60 dimensions.
+	// Use a single element in each dimension so the test isolates descriptor
+	// rank and wire layout rather than large allocation behavior.
+	bounds := make([]runtime.ArrayBound, 60)
+	for dimension := range bounds {
+		bounds[dimension] = runtime.ArrayBound{Lower: int64(dimension - 30), Upper: int64(dimension - 30)}
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0x12345678))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	encoded, err := encodeVBAFileDynamicArray(array, runtime.LongKind)
+	if err != nil {
+		t.Fatalf("encode 60-dimensional Random array: %v", err)
+	}
+	wantLength := 2 + 8*60 + 4
+	if len(encoded) != wantLength {
+		t.Fatalf("encoded 60-dimensional array length = %d, want %d", len(encoded), wantLength)
+	}
+	if got := binary.LittleEndian.Uint16(encoded[:2]); got != 60 {
+		t.Fatalf("encoded rank = %d, want 60", got)
+	}
+	for dimension, bound := range bounds {
+		offset := 2 + dimension*8
+		if got := binary.LittleEndian.Uint32(encoded[offset : offset+4]); got != 1 {
+			t.Errorf("dimension %d element count = %d, want 1", dimension+1, got)
+		}
+		if got := int32(binary.LittleEndian.Uint32(encoded[offset+4 : offset+8])); got != int32(bound.Lower) {
+			t.Errorf("dimension %d lower bound = %d, want %d", dimension+1, got, bound.Lower)
+		}
+	}
+	if got := binary.LittleEndian.Uint32(encoded[len(encoded)-4:]); got != 0x12345678 {
+		t.Fatalf("encoded scalar payload = %#x, want %#x", got, uint32(0x12345678))
+	}
+
+	decoded, consumed, err := decodeVBAFileDynamicArrayWithConsumed(runtime.Long(0), encoded)
+	if err != nil {
+		t.Fatalf("decode maximum-rank encoder output: %v", err)
+	}
+	if consumed != len(encoded) {
+		t.Fatalf("decoded bytes consumed = %d, want %d", consumed, len(encoded))
+	}
+	decodedBounds, err := decoded.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decodedBounds) != len(bounds) {
+		t.Fatalf("decoded rank = %d, want %d", len(decodedBounds), len(bounds))
+	}
+	for dimension, want := range bounds {
+		if decodedBounds[dimension] != want {
+			t.Errorf("decoded dimension %d bounds = %#v, want %#v", dimension+1, decodedBounds[dimension], want)
+		}
+	}
+}
