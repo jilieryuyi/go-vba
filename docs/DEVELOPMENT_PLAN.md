@@ -10187,3 +10187,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue LP-05 provider-failure audit for failed Lock/UnlockAll and CloseAllFiles retry semantics, distinguishing VBA-visible protocol behavior from provider-specific partial-failure contracts.
 - Test commit: `7de2bae0e1acfb56d6c5d102b7ad5b2217635ee1`. Runtime execution remains unverified.
 - Protocol scope: verifies that Lock/Unlock do not supersede the most recent Get result used by EOF; it does not establish all lock-range conflict, provider failure, or cross-process locking behavior.
+
+
+## 2026-12-19 — failed and retried UnlockAll preserves last-Get EOF
+
+- [x] Add a Random-mode regression in the existing `internal/interpreter/builtin_file_io_test.go` after an incomplete Get establishes EOF=True.
+- [x] Verify provider-rejected UnlockAll retains both provider locks and interpreter bookkeeping, and does not alter EOF.
+- [x] Restore the provider, retry UnlockAll successfully, verify all locks are released and EOF still reflects the prior incomplete Get.
+- [x] Keep the test with existing Lock/Unlock provider-failure cases; no new test file.
+- [ ] Run the focused test and full Go suite on an available runner; no test pass is claimed without execution output.
+- [ ] Extend LP-05 with lock conflict semantics, provider partial-side-effect behavior, and sequential-mode whole-file locking against the normative contract.
+- Test commit: `25228bc33b64b9afa6e8dbb409cb9b2e361554f7`. Runtime verification remains pending.
