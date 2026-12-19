@@ -7373,6 +7373,36 @@ func TestVBAFileNumberDomainAndFreeFileUpperBoundary(t *testing.T) {
 }
 
 
+// TestOpenRandomLenUsesIntegerLetCoercion verifies that the Open Len
+// expression is Let-coerced to VBA Integer (including midpoint-to-even
+// rounding) before it configures the Random record size.
+func TestOpenRandomLenUsesIntegerLetCoercion(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		lenExpr string
+		want int64
+	}{
+		{name: "lower midpoint rounds to even", lenExpr: "1.5", want: 2},
+		{name: "even midpoint remains even", lenExpr: "2.5", want: 2},
+		{name: "upper midpoint rounds to even", lenExpr: "3.5", want: 4},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			source := fmt.Sprintf("Open \"%s.dat\" For Random As #117 Len = %s", test.name, test.lenExpr)
+			if err := executeFileSourceResultForTest(ctx, source); err != nil {
+				t.Fatalf("%s: %v", source, err)
+			}
+			file := ctx.openFiles[117]
+			if file == nil || file.recordLen != test.want {
+				t.Fatalf("Random record length = %#v; want %d after Integer Let coercion", file, test.want)
+			}
+			if err := ctx.CloseFileNumber(117); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestOpenRandomLenAcceptsBothVBAIntegerBoundaries(t *testing.T) {
 	for _, test := range []struct {
 		name   string
