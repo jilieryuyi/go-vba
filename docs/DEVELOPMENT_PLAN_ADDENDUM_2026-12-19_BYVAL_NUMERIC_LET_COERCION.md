@@ -102,3 +102,5 @@ This closes only scalar Host named Property Let binding by inspection and regres
 - [ ] Audit duplicate aliases and shared Host storage identities across index/value arguments.
 - [ ] Run focused and full tests when CI runners become available.
 
+
+- [x] Reordered the named arguments in the Host Property Set ByVal regression (final value before index) to cover name-based parameter mapping independent of input order.
