@@ -3059,3 +3059,57 @@ func TestCloseFailureRetainsFileAndLockStateForRetry(t *testing.T) {
 		t.Fatal("successful Close retry did not close the provider stream")
 	}
 }
+
+
+// TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks verifies that a bulk
+// close attempts every handle, retains a failed handle and its provider locks,
+// and can complete that handle on a later CloseAllFiles call.
+func TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "close-all-retry-retains-locks.dat"
+	fs.files[path] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(174, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.OpenFileNumber(175, "close-all-retry-peer.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	start, end := int64(4), int64(9)
+	if err := ctx.LockFileNumber(174, &start, &end); err != nil {
+		t.Fatal(err)
+	}
+
+	file := ctx.openFiles[174]
+	providerErr := errors.New("bulk close provider failure")
+	file.stream = &failOnceCloseVBAFileStream{VBAFileStream: file.stream, closeErr: providerErr}
+
+	if err := ctx.CloseAllFiles(); !errors.Is(err, providerErr) {
+		t.Fatalf("first CloseAllFiles = %v, want provider error", err)
+	}
+	if ctx.openFiles[174] != file {
+		t.Fatal("failed bulk close must retain the failed file number")
+	}
+	if ctx.openFiles[175] != nil {
+		t.Fatal("bulk close must continue and close unaffected handles")
+	}
+	key := vbaFileRange{start: start, end: end}
+	if _, exists := file.locked[key]; !exists {
+		t.Fatalf("failed bulk close lost lock bookkeeping for %#v", key)
+	}
+	if len(fs.files[path].locks) != 1 {
+		t.Fatalf("failed bulk close released provider lock: %#v", fs.files[path].locks)
+	}
+
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatalf("retry CloseAllFiles: %v", err)
+	}
+	if ctx.openFiles[174] != nil {
+		t.Fatal("successful bulk-close retry must unregister the file number")
+	}
+	if len(fs.files[path].locks) != 0 {
+		t.Fatalf("successful bulk-close retry left provider locks: %#v", fs.files[path].locks)
+	}
+	if !fs.files[path].closed {
+		t.Fatal("successful bulk-close retry did not close the provider stream")
+	}
+}
