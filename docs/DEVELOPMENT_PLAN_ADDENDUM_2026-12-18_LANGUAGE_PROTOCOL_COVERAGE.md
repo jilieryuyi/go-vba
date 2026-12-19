@@ -2433,5 +2433,6 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Return `GetAttr` as VBA `Integer` rather than `Long`; preserve the directory bit when metadata uses either supported directory representation.
 - [x] Reject `SetAttr` against a file that is currently open in this evaluation context, before invoking provider metadata mutation.
 - [x] Accept the documented `vbAlias` (64) value at the language boundary and let the filesystem provider decide whether the host supports it; keep unsupported-host behavior explicit.
-- [ ] Add regression tests in the existing `builtin_filesystem_test.go` and run focused/full Go tests; no passing test result is claimed without execution output.
+- [x] Add regression tests in the existing `builtin_filesystem_test.go` for Integer return kind, directory-bit synthesis, open-file rejection, and provider rejection of unsupported vbAlias.
+- [ ] Run focused filesystem tests and `go test ./...` when a runner is available; no passing test result is claimed without execution output.
 - Normative references: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/getattr-function, https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/setattr-statement, and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-getattr-and-setattr-constants.
