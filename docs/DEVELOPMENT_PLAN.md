@@ -11655,3 +11655,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Confirm whether the normative MS-VBAL Get target rule requires additional declaration-level rejection beyond the runtime Object-kind rejection; extend only with clause-backed tests for Object, named Class, Variant-contained Object, and UDT distinctions.
 - Test commit: `d7242f939aff8b69be4f9228a959c588ac9caded`.
 - Status: regression test authored, not yet executed. No pass or protocol coverage percentage is claimed.
+
+## 2026-12-20 — MS-VBAL §5.4.5.12 Get static type gate
+
+- [x] Added semantic diagnostics for simple identifier Get targets: the target must resolve to a variable/parameter symbol, and declared Object or named Class types are rejected.
+- [x] Added recursive UDT inspection: nested UDT fields are followed by resolved declaration identity; Object/Class members anywhere in the nested declaration tree reject the Get target.
+- [x] Added Get file-number, record-number, and target expressions to lexical statement reference collection so Option Explicit analysis sees Get operands.
+- [x] Added consolidated semantic tests in `internal/semantic/project_test.go` for direct Object, named Class, direct/nested Object UDT, UDT containing named Class, valid scalar UDT, Variant, and non-variable constant target.
+- [x] Runtime regression remains consolidated in `internal/interpreter/get_put_file_test.go`.
+- [ ] Current static target classification deliberately covers simple identifier targets only. Extend member/index/qualified variable expressions through the expression binder before claiming complete §5.4.5.12 coverage.
+- [ ] Execute focused semantic and Get/Put tests plus full CI; all latest Actions jobs remain queued with zero executed steps. No test pass is claimed.
+- [ ] Confirm cross-project qualified UDT recursion and edge cases involving cyclic/invalid UDT declarations with clause-backed tests.
+- Commits: `42eab13bb3132d4ee0224f68846be2e429337902` (analysis integration), `60ce93d4ae9bfa89cf22d9f0fdbd4c35ab269582` (Get reference collection), `54af21849141f7a9ccf9d082f0be322757905f8e` (diagnostic implementation), `61a4a482a5fad8b654ca07220ad1228e8a29039b` (semantic tests), `ee1f43f4ae34ba11a4b956802253769a887413a4` (public UDT test fixtures).
+- Status: initial identifier-target static checks implemented; full grammar coverage and executable validation remain open. No protocol coverage percentage is claimed.
