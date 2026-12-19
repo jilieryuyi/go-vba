@@ -8750,3 +8750,22 @@ Put #1,, 1 / 0`
 		t.Fatalf("Err.Number = %d, %v; want 52 (Bad file name or number), before evaluating data expression", got, err)
 	}
 }
+
+
+func TestGetRejectsUnopenedFileBeforeResolvingTarget(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := `Dim values() As Integer
+On Error Resume Next
+Get #1,, values`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute Get against unopened file: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 52 {
+		t.Fatalf("Err.Number = %d, %v; want 52 (Bad file name or number), before resolving the unallocated target array", got, err)
+	}
+}
