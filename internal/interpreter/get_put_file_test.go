@@ -6903,9 +6903,11 @@ func TestBinaryAndRandomGetPartialReadEOFAndLocRecovery(t *testing.T) {
 }
 
 
-// TestRandomFileRecordPutPreservesExistingBufferRemainder verifies that a
-// short Random-mode Put overwrites only the supplied prefix. The remainder of
-// an existing record belongs to the file buffer and must not be zero-filled.
+// TestRandomFileRecordPutPreservesExistingBufferRemainder verifies this
+// implementation's short-record behavior: only the supplied prefix is
+// overwritten and existing buffer bytes are retained. This matches the VBA
+// Put documentation's existing-buffer description, while MS-VBAL specifies
+// the remaining bytes as undefined; it is not a universal protocol guarantee.
 func TestRandomFileRecordPutPreservesExistingBufferRemainder(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["record-buffer.dat"] = &memoryVBAStream{data: []byte{
