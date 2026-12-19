@@ -2551,3 +2551,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep the cases in the existing `internal/interpreter/get_put_file_test.go` module test file.
 - [ ] Execute the focused UDT layout tests and `go test ./...` on a functioning Go runner; no test pass is claimed without execution output.
 - [ ] Verify the MS-VBAL UDT member restrictions separately against the normative specification before adding any test that labels a specific source declaration as a Variant member. Do not treat unsupported runtime Kind combinations as proof of Variant-specific protocol coverage.
+
+
+## 2026-12-19 — Sequential UDT Variant and dynamic Variant-array stream coverage
+
+- [x] Distinguish explicit fixed-offset UDT layouts (`VBAUDTLayout`) from declaration-ordered sequential stream layouts (`VBAUDTStreamLayout`); the latter explicitly supports Variant members and dynamic array members.
+- [x] Add one consolidated regression in `internal/interpreter/vba_udt_layout_test.go` covering a scalar Variant member plus a dynamic Variant-array member in the same sequential UDT stream.
+- [x] Verify heterogeneous element subtype descriptors/payloads, negative lower-bound preservation, and exact consumed-byte accounting when trailing bytes follow the UDT stream value.
+- [ ] Run focused UDT layout tests and full Go suite on a functioning runner; no execution result is currently available.
+- [ ] Extend coverage to nested sequential UDT containing Variant/dynamic-array fields and malformed later fields, verifying the decoder reports exact consumed length and does not expose partial values.
+- [ ] Continue checking each supported stream-field shape against the MS-VBAL record serialization requirements; this item does not establish 100% protocol coverage.
