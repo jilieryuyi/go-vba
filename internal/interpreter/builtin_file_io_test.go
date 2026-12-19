@@ -8861,3 +8861,40 @@ Open "second.bin" For Random As #1 Len = 1 / 0`
 		t.Fatal(err)
 	}
 }
+
+
+func TestCloseIgnoresUnopenedFileNumbersAndContinuesList(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	source := `Open "close-list.txt" For Output As #2
+On Error Resume Next
+Close #1, #2`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute Close with unopened and open file numbers: %v", err)
+	}
+	if ctx.openFiles[2] != nil {
+		t.Fatalf("Close did not close the later open file number: %#v", ctx.openFiles[2])
+	}
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 0 {
+		t.Fatalf("Err.Number = %d, %v; unopened file numbers in Close must be ignored without Error 52", got, err)
+	}
+}
+
+func TestCloseSingleUnopenedFileNumberIsNoOp(t *testing.T) {
+	ctx, _ := newFileIOContext()
+	if err := executeFileSourceResultForTest(ctx, "On Error Resume Next\nClose #1"); err != nil {
+		t.Fatalf("Close unopened file number: %v", err)
+	}
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 0 {
+		t.Fatalf("Err.Number = %d, %v; Close of an unopened file number is a no-op, want no error", got, err)
+	}
+}
