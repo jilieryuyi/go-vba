@@ -58,3 +58,15 @@
 - Implementation commits: `097fac83e511caaddb46723b170844cfcefe113e`, `cdf18496fcf060b15c4470566ad1bf98b60fd7db`, `8a8a80899a7624a92d15312d3becce17ab8ca528`, `09c184ddbad96088e1a97e21d35745cbb645cd75`, `b742a2e835570e34b185a481511561ca14f07fa8`, `38293450999dee3a5e9ff0523ef8d64bf4bccd58`, `1251c19804fb671aca282e061a3ddbf4d9b02af0`.
 - Normative basis: [MS-VBAL §5.4.5.1 Open Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/29a62f38-5bf6-4e08-9dae-0094e377058b), operation/mode/access table.
 - Status: implementation and matrix test are committed; execution is unverified. The policy test exercises the central matrix and entry points now call the policy, but end-to-end integration and CI remain outstanding.
+
+
+## 2026-12-20 — Preserve FileLen's pre-Open snapshot failure
+
+- [x] Capture the original Stat error alongside the pre-Open size snapshot on each open file handle.
+- [x] When FileLen targets an open file whose pre-Open Stat failed, return that captured error rather than re-statting and reporting a live post-Open size that violates the snapshot contract.
+- [x] Keep LOF as the current open-stream length query; add a regression case where Append modifies the file after a pre-Open metadata permission failure.
+- [x] Verify the preserved host error still maps to VBA error 70 in the regression test.
+- [ ] Run focused FileLen/LOF tests and full Go suite; Actions runner results are not yet available.
+- Normative basis: MS-VBAL §6.1.2.5.1.2 FileLen: for an already-open file, the result is its size immediately before Open; Microsoft reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function
+- Implementation commits: `21474039d031d6b5e3d184ca7a4ffa3989fc4d5e`, `c9cc01403e0620bd4718edd08cadfb333d358aac`, `fefd45d11c82f0ae6d00676b5ce353c257d9ef64`.
+- Status: source and regression test committed; runtime/CI execution remains unverified.
