@@ -1,3 +1,13 @@
+## 2026-12-20 — Qualified module Get target visibility matrix
+
+- [x] Added a Private Object module variable and a corresponding external Get target to the existing qualified-module regression.
+- [x] The diagnostic-count assertion checks that only the Public Object target produces SEM031; Public Long remains valid and the Private member is not treated as an exported variable.
+- [x] Kept all semantic cases in internal/semantic/project_test.go.
+- [ ] Focused/full test execution remains pending. Earlier implementation/test push runs #26110 and #26111 were queued without runners; inspect again before declaring validation.
+- Protocol scope: MS-VBAL §5.4.5.12 public/private visibility for qualified standard-module variable target classification. Overall protocol coverage remains unmeasured; 100% is the target.
+
+---
+
 ## 2026-12-20 — Qualified standard-module Get target classification
 
 - [x] Implement qualified ModuleName.Variable resolution for statically classifiable standard-module lvalues in internal/semantic/file_statement_diagnostics.go.
