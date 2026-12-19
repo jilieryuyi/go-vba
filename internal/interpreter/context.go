@@ -379,6 +379,7 @@ type EvaluationContext struct {
 	userTypes                map[string]*ast.UserTypeDeclaration
 	userTypeIdentities       map[string]string
 	udtLayouts               map[string]VBAUDTLayout
+	udtStreamLayouts         map[string]VBAUDTStreamLayout
 	objectFactories          map[string]func() (runtime.Object, error)
 	objectReferenceResolver  ObjectReferenceResolver
 	dictionaryKeyComparer    runtime.DictionaryKeyComparer
@@ -526,6 +527,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		userTypes:           make(map[string]*ast.UserTypeDeclaration),
 		userTypeIdentities:  make(map[string]string),
 		udtLayouts:          make(map[string]VBAUDTLayout),
+		udtStreamLayouts:    make(map[string]VBAUDTStreamLayout),
 		objectFactories:     make(map[string]func() (runtime.Object, error)),
 		fileTextCodec:       VBAASCIIFileTextCodec{},
 		openFiles:           make(map[int]*vbaOpenFile),
