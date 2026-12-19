@@ -7953,3 +7953,46 @@ func TestRandomPutSeekFailureDoesNotModifyFileOrAdvanceLoc(t *testing.T) {
 	if err := ctx.CloseFileNumber(137); err != nil { t.Fatal(err) }
 }
 
+// TestRandomPutZeroProgressWriteCanBeRetried verifies that a provider returning
+// (0, nil) for a non-empty record is normalized to io.ErrShortWrite. No record
+// is committed, and the same record can be retried after provider recovery.
+func TestRandomPutZeroProgressWriteCanBeRetried(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-zero-progress-put-retry.dat"
+	original := []byte("........")
+	base := &memoryVBAStream{data: append([]byte(nil), original...)}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(138, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(138, 4); err != nil { t.Fatal(err) }
+
+	file := ctx.openFiles[138]
+	file.lastLoc = 1
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: base, limit: 0}
+	if err := ctx.PutFileRecord(138, 2, []byte("ABCD")); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("zero-progress Random Put error = %v; want io.ErrShortWrite", err)
+	}
+	if !bytes.Equal(fs.files[path].data, original) {
+		t.Fatalf("file changed after zero-progress Put: %q; want %q", fs.files[path].data, original)
+	}
+	if loc, err := ctx.Loc(138); err != nil || loc != 1 {
+		t.Fatalf("Loc after zero-progress Put = %d, %v; want prior record 1", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+		t.Fatalf("cursor after zero-progress Put = %d, %v; want target record offset 4", cursor, err)
+	}
+
+	file.stream = base
+	if err := ctx.PutFileRecord(138, 2, []byte("ABCD")); err != nil {
+		t.Fatalf("retry Random Put after zero-progress write: %v", err)
+	}
+	if got, want := string(fs.files[path].data), "....ABCD"; got != want {
+		t.Fatalf("file after successful retry = %q; want %q", got, want)
+	}
+	if loc, err := ctx.Loc(138); err != nil || loc != 2 {
+		t.Fatalf("Loc after successful retry = %d, %v; want 2", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful retry = %d, %v; want 8", cursor, err)
+	}
+	if err := ctx.CloseFileNumber(138); err != nil { t.Fatal(err) }
+}
