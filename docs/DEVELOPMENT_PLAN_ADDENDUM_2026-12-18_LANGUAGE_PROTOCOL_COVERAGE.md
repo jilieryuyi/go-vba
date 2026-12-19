@@ -2943,3 +2943,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused semantic tests and full Go suite. Workflow runs #26056 and #26057 were still queued at last inspection; new commits must be checked for runner execution before any pass is claimed.
 - Commits: `0a8b855c8e9f58030641be90c22745a69b8a4203` (implementation), `785b600a6a387cbbd469dc5606e714f8c7c58dc5` (regression).
 - Status: BlockStatement lexical traversal implemented and regression committed; execution evidence pending.
+
+
+## 2026-12-20 — Complete lexical reference collection for file/control statements
+
+- [x] Audited `ast.Statement` variants in `internal/ast/statements.go` against `ResolveStatements`; identified unvisited operands in Randomize, Open/Close, Rename, Print/Width, LineInput, Write/Input, Put, Seek, Lock/Unlock, Error, OnBranch, LSet/RSet, RaiseEvent name, ReDim target, and Erase targets.
+- [x] Extend the existing `internal/semantic/resolution.go` walker to collect each expression operand and lexical name without introducing a new test file.
+- [x] Add one consolidated regression to `internal/semantic/statement_resolution_test.go` covering all newly handled statement families and asserting each expected lexical reference appears exactly once.
+- [ ] Execute the focused semantic test and full `go test ./...`; CI evidence is pending and no test pass is claimed.
+- [ ] Continue AST-variant audit for declaration initializers and ensure every newly introduced statement type remains covered as the AST evolves.
+- Commits: `1605cbc241a1c32038d31c6500adf0d1d09e3fcb` (implementation), `d96954578172315dbb28b3ff206499beb7ab834b` (tests).
+- Status: file/control statement operands now included in lexical collection at source/test level; runtime verification remains open.
