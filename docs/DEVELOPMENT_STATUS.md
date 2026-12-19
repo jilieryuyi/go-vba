@@ -23344,3 +23344,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `ea4cd7a48c40b6847bc6c8005880baa7005c9313`.
 - Validation status: source/test change committed; focused and full test execution remain unverified pending a runner that exposes actionable steps/logs. CI failure does not block the next protocol audit.
 - Next: audit Lock/Unlock and failed Put/Seek state transitions; retain tests in the existing file-I/O test file.
+
+## 2026-12-19 — Partial Put failure preserves last-Get EOF
+
+- Added `TestPartialPutFailurePreservesLastGetEOF` to the existing `internal/interpreter/binary_file_io_test.go`, covering Binary and Random.
+- After an incomplete Get, a provider accepts a write prefix and returns an error. The regression asserts EOF remains true; Binary Loc advances by accepted bytes; Random Loc does not publish an incomplete record; actual bytes and cursor retain the accepted prefix.
+- Test commit: `c2c842ea6e064e7f6089b9a565746067126740fe`.
+- Validation: test source committed, but focused/full Go test execution is unverified because available Actions jobs have failed without actionable steps/logs. No pass is claimed.
+- Next: continue LP-05 provider-failure audit for positioning, extension, and close/lock paths.
