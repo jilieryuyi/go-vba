@@ -10960,3 +10960,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `a4f2ae34651fef0c04f5d950e1637d0254e76f84`.
 - CI run #25606 (`50502919618`) was queued for the test commit; subsequent implementation commits are newer than that run. No passing result is claimed.
 - Protocol boundary: defensive host-provider isolation only; does not increase the claimed MS-VBAL language-feature coverage by itself.
+
+
+## 2026-12-20 — Source-level Open mode/access conformance
+
+- [x] Add source-level integration coverage for the MS-VBAL Open mode/access constraints: Input requires Read, Output requires Write, and Append permits Write or Read Write but rejects Read-only.
+- [x] Assert invalid combinations fail before file-number registration and before the filesystem provider is called.
+- [x] Keep the cases in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused and full tests; GitHub Actions is queued and no pass is claimed.
+- [ ] Extend the same source-level matrix to positive accepted combinations and validate exact VBA error mapping against the normative/runtime evidence.
+- Test commit: `c7308e26f1f1337e893114e4781a574b8fcb65cc`.
+- Normative basis: MS-VBAL 5.4.5.1 Open Statement, Static Semantics.
