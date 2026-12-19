@@ -129,31 +129,42 @@ func TestResolveStatementsCollectsFileIOAndRemainingExpressionOperands(t *testin
 }
 
 
-func TestResolveStatementsCollectsOptionAndLocalDeclarationExpressions(t *testing.T) {
+func TestResolveStatementsCollectsOptionExpression(t *testing.T) {
+	id := func(name string) ast.Expression { return &ast.IdentifierExpression{Name: name} }
+	statements := []ast.Statement{&ast.OptionStatement{Value: id("optionValue")}}
+	bindings := ResolveStatements(statements, NewScope("Run", ProcedureScope, nil))
+	if len(bindings) != 1 || bindings[0].Name != "optionValue" {
+		t.Fatalf("collected bindings = %#v, want optionValue", bindings)
+	}
+}
+
+func TestResolveAndDiagnoseOptionExplicitCollectsLocalDeclarationExpressionsOnce(t *testing.T) {
 	id := func(name string) ast.Expression { return &ast.IdentifierExpression{Name: name} }
 	statements := []ast.Statement{
-		&ast.OptionStatement{Value: id("optionValue")},
 		&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{
 			Variables: []*ast.VariableDeclarator{{
 				Name: "matrix",
-				Dimensions: []*ast.ArrayBound{{Lower: id("lowerBound"), Upper: id("upperBound")}},
+				Dimensions: []*ast.ArrayBound{{Lower: id("missingLower"), Upper: id("missingUpper")}},
+				Type: &ast.TypeReference{Name: "String", FixedLength: id("missingLength")},
 			}},
 		}},
 		&ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{
-			Name: "limit", Value: id("constantValue"),
+			Name: "limit", Value: id("missingConstantValue"),
 		}},
 	}
-	bindings := ResolveStatements(statements, NewScope("Run", ProcedureScope, nil))
+	diagnostics := ResolveAndDiagnoseOptionExplicit(statements, NewScope("Run", ProcedureScope, nil), ModuleOptions{Explicit: true})
 	got := make(map[string]int)
-	for _, binding := range bindings {
-		got[binding.Name]++
-	}
-	for _, name := range []string{"optionValue", "lowerBound", "upperBound", "constantValue"} {
-		if got[name] != 1 {
-			t.Errorf("reference %q count = %d, bindings = %#v", name, got[name], bindings)
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "SEM007" {
+			got[diagnostic.Message]++
 		}
 	}
-	if len(bindings) != 4 {
-		t.Errorf("collected %d bindings, want 4", len(bindings))
+	for _, name := range []string{"missingLower", "missingUpper", "missingLength", "missingConstantValue"} {
+		if got["variable or type is not declared: "+name] != 1 {
+			t.Errorf("expected exactly one SEM007 for %s; diagnostics = %#v", name, diagnostics)
+		}
+	}
+	if len(got) != 4 {
+		t.Errorf("got %d distinct SEM007 diagnostics, want 4: %#v", len(got), got)
 	}
 }
