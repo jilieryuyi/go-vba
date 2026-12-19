@@ -14,7 +14,6 @@ import (
 )
 
 // Source: host_argument_transaction_mutation_batch_recovery_gate_open_linux_test.go
-package govba
 
 func TestRecoveryGateOpenRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
@@ -54,7 +53,6 @@ func TestRecoveryGateOpenRejectsFIFOWithoutBlocking(t *testing.T) {
 }
 
 // Source: host_argument_transaction_mutation_batch_recovery_lease_root_sync_linux_test.go
-package govba
 
 func TestFileMutationBatchRecoveryLeaseReleaseRejectsRootReplacementDuringDirectorySync(t *testing.T) {
 	parent := t.TempDir()
@@ -119,7 +117,6 @@ func TestFileMutationBatchRecoveryLeaseReleaseRejectsRootReplacementDuringDirect
 }
 
 // Source: host_argument_transaction_mutation_receipt_read_linux_test.go
-package govba
 
 func TestReceiptJournalReadRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
@@ -146,7 +143,6 @@ func TestReceiptJournalReadRejectsFIFOWithoutBlocking(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_epoch_read_linux_test.go
-package govba
 
 func TestRecoveryEpochReaderRejectsSymlinkAndPreservesTarget(t *testing.T) {
 	root := t.TempDir()
@@ -210,7 +206,6 @@ func TestRecoveryEpochReaderAcceptsRegularCounter(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_lease_marker_read_linux_test.go
-package govba
 
 func TestRecoveryLeaseMarkerReaderRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
@@ -252,7 +247,6 @@ func TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_lease_temp_linux_test.go
-package govba
 
 func TestRecoveryLeaseOrphanTempCleanupRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
@@ -295,7 +289,6 @@ func TestRecoveryLeaseOrphanTempCleanupRejectsFIFOWithoutBlocking(t *testing.T) 
 }
 
 // Source: host_argument_transaction_recovery_temp_cleanup_linux_test.go
-package govba
 
 func TestRecoveryTempCleanupRejectsFIFO(t *testing.T) {
 	root := t.TempDir()
@@ -349,7 +342,6 @@ func TestRecoveryTempCleanupContinuesAfterNonRegularEntry(t *testing.T) {
 }
 
 // Source: host_argument_transaction_registry_wal_checkpoint_linux_test.go
-package govba
 
 func TestWALSnapshotPublicationStaysInPinnedDirectoryAfterPathReplacement(t *testing.T) {
 	parent := t.TempDir()
@@ -443,7 +435,6 @@ func TestWALSnapshotOpenRejectsSymlinkEntry(t *testing.T) {
 }
 
 // Source: host_argument_transaction_staging_fifo_linux_test.go
-package govba
 
 // A FIFO at a payload path must be rejected without blocking the recovery
 // reader while it waits for a writer that may never arrive.
@@ -463,7 +454,6 @@ func TestStagingPayloadReadRejectsFIFOWithoutBlocking(t *testing.T) {
 }
 
 // Source: host_argument_transaction_staging_marker_linux_test.go
-package govba
 
 func TestStagingPayloadReadRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
@@ -495,7 +485,6 @@ func TestStagingPayloadReadRejectsReplacedRoot(t *testing.T) {
 }
 
 // Source: host_argument_transaction_staging_publish_linux_test.go
-package govba
 
 func TestStagingPublicationRejectsReplacedRoot(t *testing.T) {
 	parent := t.TempDir()
@@ -555,7 +544,6 @@ func TestStagingPublicationIsNoReplace(t *testing.T) {
 }
 
 // Source: host_argument_transaction_staging_temp_linux_test.go
-package govba
 
 func TestStagingTempCreationRejectsReplacedRoot(t *testing.T) {
 	parent := t.TempDir()
@@ -592,7 +580,6 @@ func TestStagingTempCreationUsesPrivateExclusiveFile(t *testing.T) {
 }
 
 // Source: host_argument_transaction_staging_writer_lease_linux_test.go
-package govba
 
 func TestStaleStagingWriterLeaseRejectsSymlinkMarker(t *testing.T) {
 	root := t.TempDir()
@@ -665,7 +652,6 @@ func TestOrphanStagingTempRecoveryRejectsFIFOWithoutBlocking(t *testing.T) {
 }
 
 // Source: host_argument_transaction_staging_writer_marker_linux_test.go
-package govba
 
 func TestStagingWriterMarkerRemovalRejectsSymlinkMarker(t *testing.T) {
 	root := t.TempDir()
@@ -767,7 +753,6 @@ func TestStagingWriterMarkerCreationRejectsReplacedRoot(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_linux_cleanup_test.go
-package govba
 
 func TestLinuxTransactionStoreCleanupSurfacesUnlinkFailureAndClosesHandle(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "staging.tmp")
@@ -805,7 +790,6 @@ func TestLinuxTransactionStoreCleanupSurfacesUnlinkFailureAndClosesHandle(t *tes
 }
 
 // Source: host_argument_transaction_store_directory_linux_crash_test.go
-package govba
 
 func TestLinuxTransactionStorePublicationCrashHelper(t *testing.T) {
 	root := os.Getenv("GOVBA_TXN_PUBLISH_CRASH_ROOT")
@@ -903,7 +887,6 @@ func TestLinuxTransactionStorePublicationProcessCrashBoundaries(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_linux_test.go
-package govba
 
 func TestTransactionStoreDirectoryReadUsesPinnedDirectoryEntry(t *testing.T) {
 	parent := t.TempDir()
@@ -974,15 +957,8 @@ func TestTransactionStorePublicationIsDirectoryRelativeAndNoReplace(t *testing.T
 
 
 // ---- Consolidated from host_argument_platform_tag_test.go ----
-import (
-	"context"
-	"os"
-	"path/filepath"
-	"testing"
-)
 
 // Source: host_argument_transaction_mutation_batch_recovery_gate_unix_test.go
-package govba
 
 func TestRecoveryLeaseGateRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 	root := t.TempDir()
