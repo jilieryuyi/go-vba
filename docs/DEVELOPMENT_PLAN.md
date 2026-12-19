@@ -10303,7 +10303,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Make the `VBAFileStream.Close` provider contract explicit: an error must leave the stream open and provider resources/locks intact; success releases them.
 - [x] Reuse existing fail-once Close and CloseAllFiles retry regressions in `internal/interpreter/builtin_file_io_test.go`; no new test file.
-- [ ] Add source-level `Close #` retry coverage with an injected fail-once provider.
+- [x] Add source-level `Close #` retry coverage with an injected fail-once provider in the existing `builtin_file_io_test.go`.
 - [ ] Run focused Close/Lock/Unlock tests and `go test ./...` with actionable runner output.
 - [ ] Audit concrete providers for the failure-atomic Close guarantee.
-- Status: **In progress**; interface contract committed in `d96000d5006f6c95ea48941ebb1e4f8a2be8d910`; detailed progress: [Close failure-atomicity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_CLOSE_FAILURE_ATOMICITY.md). No test pass is claimed.
+- Status: **In progress**; interface contract committed in `d96000d5006f6c95ea48941ebb1e4f8a2be8d910`, source-level retry regression in `109ee39a8b4c5b07532618de9d8376c553aef511`; detailed progress: [Close failure-atomicity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-19_CLOSE_FAILURE_ATOMICITY.md). No test pass is claimed.
