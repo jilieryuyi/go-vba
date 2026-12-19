@@ -60,5 +60,6 @@ func ResolveAndDiagnoseOptionExplicit(statements []ast.Statement, scope *Scope, 
 	if !options.Explicit {
 		return nil
 	}
-	return DiagnoseUndeclaredIdentifiers(ResolveStatements(statements, scope), options)
+	diagnostics := DiagnoseUndeclaredIdentifiers(ResolveStatements(statements, scope), options)
+	return append(diagnostics, diagnoseLocalDeclarationExpressions(statements, scope, options)...)
 }
