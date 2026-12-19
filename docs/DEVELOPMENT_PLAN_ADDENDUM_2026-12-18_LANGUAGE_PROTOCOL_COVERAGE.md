@@ -2711,3 +2711,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Verify commit advances only by the decoder-consumed byte count.
 - [x] Reject negative staged offsets/counts and integer-overflowing commits.
 - [ ] Bound memory usage for very large Binary streams without imposing an undocumented protocol payload limit; investigate incremental field-by-field decoding as the long-term approach.
+
+
+### Binary UDT complex-member integration coverage
+
+- [x] Add source-level Binary Put/Get round-trip for a Variant member, a dynamic Long array with non-zero lower bound, and a trailing scalar member.
+- [x] Verify decoded Variant value, dynamic-array bounds/elements, and following scalar field.
+- [ ] Add end-to-end fixed-array and nested-UDT Binary Get cases; retain malformed/truncation transactional assertions.
+- [ ] Replace whole-remainder staging with bounded/incremental decoding without inventing a protocol size ceiling.
+- Status: Binary UDT coverage now includes scalar and complex variable-width members at the source execution layer; fixed arrays and nested UDT integration remain open.
