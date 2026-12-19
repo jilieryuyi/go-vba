@@ -2463,8 +2463,8 @@ func TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError(t *t
 
 // Source: internal/interpreter/property_let_byref_error_semantics_test.go
 // A runtime error after a Property Let body has started does not roll back
-// writes performed through true ByRef aliases. Binding failures are tested
-// separately: this case distinguishes call setup from callee execution.
+// writes through ByRef index parameters. The final value parameter is runtime
+// ByVal even when its declaration says ByRef.
 func TestPropertyLetByRefChangesRemainVisibleWhenSetterReturnsError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -2504,7 +2504,7 @@ func TestPropertyLetByRefChangesRemainVisibleWhenSetterReturnsError(t *testing.T
 	if err == nil {
 		t.Fatal("expected the setter's unresolved continuation call to fail")
 	}
-	for name, want := range map[string]int64{"indexValue": 5, "sourceValue": 12} {
+	for name, want := range map[string]int64{"indexValue": 5, "sourceValue": 10} {
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
 		if evalErr != nil {
 			t.Fatalf("read %s after setter error: %v", name, evalErr)
