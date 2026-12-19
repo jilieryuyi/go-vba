@@ -371,6 +371,28 @@ func (c *EvaluationContext) openFile(number int, operation string) *vbaOpenFile 
 }
 
 
+// normalizeVBALockRange applies the MS-VBAL optional-bound defaults:
+// no range means whole-file (0,0), an omitted start means 1, and an omitted
+// end means the same position as start (a single byte or record).
+func normalizeVBALockRange(start, end *int64) (vbaFileRange, error) {
+	if start == nil && end == nil {
+		return vbaFileRange{}, nil
+	}
+	first, last := int64(1), int64(0)
+	if start != nil {
+		first = *start
+	}
+	if end != nil {
+		last = *end
+	} else {
+		last = first
+	}
+	if first < 1 || last < first {
+		return vbaFileRange{}, fmt.Errorf("range must satisfy 1 <= start <= end")
+	}
+	return vbaFileRange{start: first, end: last}, nil
+}
+
 // providerRangeForVBALock maps a VBA range to the provider's effective lock.
 // Sequential modes lock the whole file, but the original range remains part of
 // the VBA Lock/Unlock pairing identity.
@@ -393,12 +415,9 @@ func (c *EvaluationContext) LockFileNumber(number int, start, end *int64) error 
 	if !ok {
 		return fmt.Errorf("Lock: stream provider does not support range locking")
 	}
-	requested := vbaFileRange{}
-	if start != nil || end != nil {
-		if start == nil || end == nil || *start < 1 || *end < *start {
-			return fmt.Errorf("Lock: range must satisfy 1 <= start <= end")
-		}
-		requested = vbaFileRange{start: *start, end: *end}
+	requested, err := normalizeVBALockRange(start, end)
+	if err != nil {
+		return fmt.Errorf("Lock: %w", err)
 	}
 	if file.locked == nil {
 		file.locked = make(map[vbaFileRange]struct{})
@@ -441,10 +460,10 @@ func (c *EvaluationContext) UnlockFileNumber(number int, start, end *int64) erro
 		file.lockedProviderRefs = nil
 		return nil
 	}
-	if start == nil || end == nil || *start < 1 || *end < *start {
-		return fmt.Errorf("Unlock: range must satisfy 1 <= start <= end")
+	requested, err := normalizeVBALockRange(start, end)
+	if err != nil {
+		return fmt.Errorf("Unlock: %w", err)
 	}
-	requested := vbaFileRange{start: *start, end: *end}
 	if _, exists := file.locked[requested]; !exists {
 		return fmt.Errorf("Unlock: range %d..%d does not match a prior Lock", requested.start, requested.end)
 	}
