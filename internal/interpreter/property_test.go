@@ -1,12 +1,14 @@
 package interpreter
 
-// ---- Consolidated from property_get_test.go ----
 import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"testing"
+	"errors"
 )
+
+// ---- Consolidated from property_get_test.go ----
 
 // Source: internal/interpreter/property_get_byref_forwarding_test.go
 // Property Get index arguments are ordinary VBA procedure parameters: a ByRef
@@ -2458,13 +2460,6 @@ func TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError(t *t
 
 
 // ---- Consolidated from property_let_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/property_let_byref_error_semantics_test.go
 // A runtime error after a Property Let body has started does not roll back
@@ -4067,12 +4062,6 @@ func TestPropertyLetNestedNamedParenthesizedAndTrueByRefSlotsStayDistinctOnResum
 
 
 // ---- Consolidated from property_paramarray_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestClassPropertyGetParamArrayCollectsTrailingArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -4138,12 +4127,6 @@ func TestClassPropertyGetRejectsNonFinalParamArray(t *testing.T) {
 
 
 // ---- Consolidated from property_set_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/property_set_byref_error_semantics_test.go
 func TestPropertySetByRefChangesRemainVisibleWhenSetterReturnsError(t *testing.T) {
@@ -5276,13 +5259,6 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 
 
 // ---- Consolidated from property_setter_test.go ----
-import (
-	"errors"
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/property_setter_binding_atomicity_test.go
 func TestPropertyLetByRefBindingFailureDoesNotPartiallyWriteBack(t *testing.T) {
@@ -6047,13 +6023,6 @@ func TestValidatePropertySetterSignatureRejectsDuplicateIndexAndValueName(t *tes
 
 
 // ---- Consolidated from nested_property_accessor_handler_isolation_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Nested property accessors own independent handlers. A handled getter error
 // must not consume the setter's handler, and a handled setter error must not
@@ -6195,13 +6164,6 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 
 
 // ---- Consolidated from nested_property_get_failure_setter_dispatch_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // A failed nested Property Get used as an indexed setter argument must stop
 // evaluation before either the outer Property Let or Property Set is entered.
@@ -6337,13 +6299,6 @@ func TestNestedPropertyGetFailurePreventsOuterIndexedSetterDispatch(t *testing.T
 
 
 // ---- Consolidated from nested_property_get_resume_retry_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Bare Resume retries the complete failed assignment statement, including
 // re-evaluation of a nested indexed Property Get used by the setter index.
