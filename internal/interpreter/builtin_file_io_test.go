@@ -8685,3 +8685,50 @@ func TestSeekSequentialModesMovesAndExtendsAccordingToAccess(t *testing.T) {
 		})
 	}
 }
+
+
+// invalidWriteCountVBAStream violates io.Writer's byte-count contract without
+// consuming bytes, allowing file-I/O state handling to be checked independently.
+type invalidWriteCountVBAStream struct {
+	VBAFileStream
+	count int
+}
+
+func (s invalidWriteCountVBAStream) Write([]byte) (int, error) {
+	return s.count, nil
+}
+
+func TestWriteFileNumberRejectsInvalidProviderByteCountsWithoutStateChanges(t *testing.T) {
+	for _, count := range []int{-1, 5} {
+		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "invalid-write-count.dat"
+			base := &memoryVBAStream{data: []byte("original")}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(311, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			ctx.openFiles[311].stream = invalidWriteCountVBAStream{VBAFileStream: base, count: count}
+
+			written, err := ctx.WriteFileNumber(311, []byte("data"))
+			if err == nil || !strings.Contains(err.Error(), "invalid byte count") {
+				t.Fatalf("WriteFileNumber error = %v; want invalid byte-count error", err)
+			}
+			if written != 0 {
+				t.Fatalf("reported bytes written = %d; want 0 for invalid provider count", written)
+			}
+			if got := string(base.data); got != "original" {
+				t.Fatalf("file data = %q; want unchanged original contents", got)
+			}
+			if position, seekErr := base.Seek(0, io.SeekCurrent); seekErr != nil || position != 0 {
+				t.Fatalf("provider cursor = %d, %v; want unchanged position 0", position, seekErr)
+			}
+			if loc, locErr := ctx.Loc(311); locErr != nil || loc != 0 {
+				t.Fatalf("Loc = %d, %v; want unchanged 0", loc, locErr)
+			}
+			if err := ctx.CloseFileNumber(311); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
