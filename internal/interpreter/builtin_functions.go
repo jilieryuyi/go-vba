@@ -218,11 +218,6 @@ func builtinMacID(arguments []runtime.Variant) (runtime.Variant, error) {
 	if len(value) != 4 {
 		return runtime.Variant{}, fmt.Errorf("MacID: constant must contain exactly four single-byte characters")
 	}
-	for i := 0; i < len(value); i++ {
-		if value[i] < 0x20 || value[i] > 0x7e {
-			return runtime.Variant{}, fmt.Errorf("MacID: constant must contain printable ASCII characters")
-		}
-	}
 	code := uint32(value[0])<<24 | uint32(value[1])<<16 | uint32(value[2])<<8 | uint32(value[3])
 	return runtime.Long(int32(code)), nil
 }
