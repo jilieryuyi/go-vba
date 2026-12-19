@@ -17,7 +17,6 @@ import (
 )
 
 // Source: host_argument_transaction_mutation_batch_recovery_gate_windows_test.go
-package govba
 
 func TestWindowsRecoveryGateLockFileExAcquisitionAndRelease(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "operation.recovery-gate")
@@ -150,7 +149,6 @@ func TestWindowsRecoveryGateRootRelativeOpenRejectsReparsePoint(t *testing.T) {
 }
 
 // Source: host_argument_transaction_recovery_lease_marker_root_windows_test.go
-package govba
 
 func TestWindowsRecoveryLeaseMarkerRootPublishReadRemove(t *testing.T) {
 	root := t.TempDir()
@@ -245,7 +243,6 @@ func TestWindowsRecoveryLeaseMarkerRootRejectsReplacement(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_windows_cleanup_test.go
-package govba
 
 func TestWindowsTransactionStoreCleanupReportsUnlinkFailureAndClosesHandle(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "staging.tmp")
@@ -309,7 +306,6 @@ func TestWindowsTransactionStoreCleanupReportsCloseFailure(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_windows_concurrency_test.go
-package govba
 
 func TestWindowsTransactionStoreConcurrentPublicationIsNoReplace(t *testing.T) {
 	root := t.TempDir()
@@ -389,7 +385,6 @@ func TestWindowsTransactionStoreConcurrentPublicationIsNoReplace(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_windows_crash_test.go
-package govba
 
 func TestWindowsTransactionStorePublicationCrashHelper(t *testing.T) {
 	root := os.Getenv("GOVBA_TXN_PUBLISH_CRASH_ROOT")
@@ -485,7 +480,6 @@ func TestWindowsTransactionStorePublicationProcessCrashBoundaries(t *testing.T) 
 }
 
 // Source: host_argument_transaction_store_directory_windows_fault_test.go
-package govba
 
 func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing.T) {
 	tests := []struct {
@@ -579,7 +573,6 @@ func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing
 }
 
 // Source: host_argument_transaction_store_directory_windows_layout_test.go
-package govba
 
 func TestWindowsTransactionStoreNativeStructureLayouts(t *testing.T) {
 	pointerSize := int(unsafe.Sizeof(uintptr(0)))
@@ -648,7 +641,6 @@ func TestWindowsTransactionStoreFileLinkInformationLayout(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_windows_ntstatus_test.go
-package govba
 
 func TestWindowsTransactionStoreNTStatusErrorMapping(t *testing.T) {
 	tests := []struct {
@@ -785,7 +777,6 @@ func TestWindowsTransactionStoreRejectsUnexpectedPending(t *testing.T) {
 }
 
 // Source: host_argument_transaction_store_directory_windows_test.go
-package govba
 
 func TestWindowsTransactionStoreDirectoryRelativeRead(t *testing.T) {
 	parent := t.TempDir()
