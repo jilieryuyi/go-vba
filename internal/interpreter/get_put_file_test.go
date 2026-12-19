@@ -1888,6 +1888,74 @@ func TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically(t *testing.T) {
 	}
 }
 
+
+func TestPutRejectsThreeLevelNestedUDTIdentityMismatchAtomically(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{{"Binary", VBAFileBinary}, {"Random", VBAFileRandom}} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			original := []byte{0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87}
+			path := "three-level-nested-identity.bin"
+			if tt.mode == VBAFileRandom {
+				path = "three-level-nested-identity.dat"
+			}
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+
+			leafLayout, err := NewVBAUDTLayout("DeepLeaf", []VBAUDTFieldLayout{
+				{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			leafLayout.TypeIdentity = "project:expected:DeepLeaf"
+			middleLayout, err := NewVBAUDTLayout("DeepMiddle", []VBAUDTFieldLayout{
+				{Name: "Leaf", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &leafLayout},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 4},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			middleLayout.TypeIdentity = "project:expected:DeepMiddle"
+			rootLayout, err := NewVBAUDTLayout("DeepRoot", []VBAUDTFieldLayout{
+				{Name: "Middle", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &middleLayout},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 8},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(rootLayout); err != nil {
+				t.Fatal(err)
+			}
+
+			leaf := runtime.UserDefinedValueWithIdentity("DeepLeaf", "project:foreign:DeepLeaf", map[string]runtime.Variant{
+				"Value": runtime.Long(101),
+			})
+			middle := runtime.UserDefinedValueWithIdentity("DeepMiddle", middleLayout.TypeIdentity, map[string]runtime.Variant{
+				"Leaf": leaf, "Tail": runtime.Long(202),
+			})
+			root := runtime.UserDefinedValue("DeepRoot", map[string]runtime.Variant{
+				"Middle": middle, "Tail": runtime.Long(303),
+			})
+			if err := ctx.Variables.Declare("record", root, false); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.OpenFileNumber(48, path, tt.mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if tt.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(48, len(original)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			executeFileSource(t, ctx, "Put #48, 1, record")
+			t.Fatal("Put unexpectedly accepted a third-level nested UDT identity mismatch")
+		})
+	}
+}
+
+
 func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["identity-get.bin"] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
