@@ -2502,3 +2502,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep both cases in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
 - [ ] Execute focused Variant codec tests and `go test ./...` on a functioning Go runner; no pass is claimed without execution output.
 - Protocol boundary: Binary Variant String has no per-element length prefix; Get therefore requires the caller's destination String width. This is a precondition, not an implementation of automatic width inference.
+
+
+## 2026-12-19 — Complete scalar subtype coverage for Variant arrays
+
+- [x] Add one table-driven Binary/Random Variant-array round-trip regression spanning Empty, Null, Integer, Long, Single, Double, Currency, Date, String, Error, Boolean, Decimal, and LongLong.
+- [x] Use an explicit eight-character destination String in Binary mode to exercise the no-length-prefix contract; Random mode starts from Empty and verifies descriptor-based String length decoding.
+- [x] Keep the coverage in the existing `internal/interpreter/vba_variant_file_codec_test.go` module test file.
+- [ ] Execute focused Variant codec tests and `go test ./...`; no test pass is claimed until a functioning runner reports results.
+- [ ] Continue auditing array Get/Put integration, file cursor behavior, multidimensional bounds, and normative descriptor constraints; scalar-array round trips alone do not establish full LP-03 completion.
