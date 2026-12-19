@@ -1785,6 +1785,109 @@ func TestPutRejectsDynamicUDTArrayWithNestedDeclarationIdentityMismatchAtomicall
 	_ = ctx.CloseFileNumber(46)
 }
 
+
+func TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode VBAFileMode
+	}{
+		{name: "Binary", mode: VBAFileBinary},
+		{name: "Random", mode: VBAFileRandom},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			original := []byte{0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x17, 0x28, 0x39, 0x4A, 0x5B, 0x6C}
+			path := "fixed-nested-identity.bin"
+			if tt.mode == VBAFileRandom {
+				path = "fixed-nested-identity.dat"
+			}
+			fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+
+			childLayout, err := NewVBAUDTLayout("ArrayChild", []VBAUDTFieldLayout{
+				{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			childIdentity := "project:expected:ArrayChild"
+			childLayout.TypeIdentity = childIdentity
+			parentLayout, err := NewVBAUDTLayout("ArrayParent", []VBAUDTFieldLayout{
+				{
+					Name: "Items", Kind: runtime.ArrayKind, Offset: 0,
+					ArrayBounds: []runtime.ArrayBound{{Lower: -1, Upper: 0}},
+					ElementKind: runtime.UserDefinedKind, ArrayElementNested: &childLayout,
+				},
+				{Name: "Tail", Kind: runtime.LongKind, Offset: 8},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil {
+				t.Fatal(err)
+			}
+
+			defaultChild := runtime.UserDefinedValueWithIdentity("ArrayChild", childIdentity, map[string]runtime.Variant{
+				"Value": runtime.Long(0),
+			})
+			wrongChild := runtime.UserDefinedValueWithIdentity("ArrayChild", "project:foreign:ArrayChild", map[string]runtime.Variant{
+				"Value": runtime.Long(99),
+			})
+			items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultChild)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := items.SetArrayAt([]int64{-1}, wrongChild); err != nil {
+				t.Fatal(err)
+			}
+			parent := runtime.UserDefinedValueWithIdentity("ArrayParent", parentLayout.TypeIdentity, map[string]runtime.Variant{
+				"Items": items, "Tail": runtime.Long(7),
+			})
+			if err := ctx.Variables.Declare("record", parent, false); err != nil {
+				t.Fatal(err)
+			}
+
+			if tt.mode == VBAFileRandom {
+				if err := ctx.OpenFileNumber(47, path, tt.mode, VBAFileReadWrite); err != nil {
+					t.Fatal(err)
+				}
+				if err := ctx.SetRandomRecordLength(47, len(original)); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := ctx.OpenFileNumber(47, path, tt.mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			statement := "Put #47, 1, record"
+			if tt.mode == VBAFileBinary {
+				statement = "Put #47, 1, record"
+			}
+			tokens, lexDiagnostics := lexer.New(statement).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %+v", parseDiagnostics)
+			}
+			if err := ctx.Execute(statements); err == nil {
+				t.Fatal("expected nested fixed-array UDT identity mismatch to reject Put")
+			}
+			if !bytes.Equal(fs.files[path].data, original) {
+				t.Fatalf("failed Put changed file bytes: got %x, want %x", fs.files[path].data, original)
+			}
+			position, err := ctx.openFiles[47].stream.Seek(0, io.SeekCurrent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if position != 0 {
+				t.Fatalf("file position after rejected Put = %d, want 0", position)
+			}
+			if _, ok := ctx.openFiles[47]; !ok {
+				t.Fatal("file was closed after rejected Put")
+			}
+		})
+	}
+}
+
 func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["identity-get.bin"] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
