@@ -4152,6 +4152,9 @@ func TestAnalyzeProjectSemanticsDiagnosesQualifiedModuleGetTargets(t *testing.T)
 				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
 				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
 			}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "PrivatePayload", Type: &ast.TypeReference{Name: "Object"}},
+			}},
 		},
 	}
 	getModuleMember := func(name string) ast.Statement {
@@ -4170,6 +4173,7 @@ func TestAnalyzeProjectSemanticsDiagnosesQualifiedModuleGetTargets(t *testing.T)
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				getModuleMember("Payload"),
 				getModuleMember("Count"),
+				getModuleMember("PrivatePayload"),
 			}},
 		},
 	}
