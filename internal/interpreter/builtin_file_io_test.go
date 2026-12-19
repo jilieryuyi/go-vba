@@ -8833,3 +8833,31 @@ Width #1, 1 / 0`
 		t.Fatalf("Err.Number = %d, %v; want 52 before evaluating line width", got, err)
 	}
 }
+
+
+func TestOpenRejectsDuplicateFileNumberBeforeEvaluatingLen(t *testing.T) {
+	ctx, provider := newFileIOContext()
+	source := `Open "already-open.bin" For Binary As #1
+On Error Resume Next
+Open "second.bin" For Random As #1 Len = 1 / 0`
+	if err := executeFileSourceResultForTest(ctx, source); err != nil {
+		t.Fatalf("execute duplicate Open: %v", err)
+	}
+	value, err := ctx.Evaluate(parseFileIOBuiltinExpr(t, "Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number: %v", err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 55 {
+		t.Fatalf("Err.Number = %d, %v; want 55 (File already open) before evaluating Len", got, err)
+	}
+	if ctx.openFiles[1] == nil || ctx.openFiles[1].path != "already-open.bin" {
+		t.Fatalf("duplicate Open replaced the existing association: %#v", ctx.openFiles[1])
+	}
+	if provider.files["second.bin"] != nil {
+		t.Fatal("duplicate Open must not create or open the second path")
+	}
+	if err := ctx.CloseFileNumber(1); err != nil {
+		t.Fatal(err)
+	}
+}
