@@ -1,3 +1,13 @@
+## 2026-12-20 — Random Seek upper midpoint-to-Long coercion
+
+- [x] Extend the existing Random Seek source-level coercion suite with the upper halfway operand 3.5.
+- [x] Verify ties-to-even selects Long record 4 and that the subsequent Get reads the fourth record.
+- [x] Keep Random and Binary midpoint cases together in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; Random upper-midpoint boundary complements existing 2.5 coverage, not complete Seek or language-protocol coverage.
+- Test commit: `118e01ad4db3a8dd3e1733bf1812947c4ab338d8`.
+- CI: push run #25937 (`50518796648`) is queued; test execution and pass/failure remain unverified.
+
 ## 2026-12-20 — Seek decimal-to-Long banker's rounding boundaries
 
 - [x] Add source-level Binary Seek coverage for halfway decimal operands 2.5 and 3.5.
@@ -11,13 +21,13 @@
 
 ## 2026-12-20 — Seek non-numeric String coercion failure boundaries
 
-- [x] Extend the existing Binary/Random Seek Variant-to-Long coercion matrix with a non-numeric String operand (\`"not-a-number"\`).
+- [x] Extend the existing Binary/Random Seek Variant-to-Long coercion matrix with a non-numeric String operand (`"not-a-number"`).
 - [x] Assert the operand maps to VBA error 13 (Type mismatch) in both Binary and Random modes.
 - [x] Reuse the existing state-preservation assertions for stream cursor, LOF, Loc, and prior incomplete-Get EOF state.
-- [x] Keep all Seek coercion cases in \`internal/interpreter/get_put_file_test.go\`; no new test file.
-- [ ] Execute focused file-I/O tests, full \`go test ./...\`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
+- [x] Keep all Seek coercion cases in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused file-I/O tests, full `go test ./...`, race, vet, gofmt, and Windows native Automation; no pass is claimed before execution.
 - Protocol mapping: MS-VBAL §5.5.1.2 Variant Let-coercion and §5.4.5.3 Seek position; invalid String failure-path coverage only, not complete Seek or language-protocol coverage.
-- Test commit: \`e826ff386b306dbca960d6703b934f093c4347fc\`.
+- Test commit: `e826ff386b306dbca960d6703b934f093c4347fc`.
 - CI: push run #25931 (`50518533075`) is queued; Go 1.23 and Windows native Automation jobs have no runner steps yet, so execution and pass/failure remain unverified.
 
 ## 2026-12-20 — Random Seek numeric-String coercion success path
@@ -2859,8 +2869,8 @@ The completed item is a test-only contract model, not a production transaction i
 
 ## 2026-12-05 — Automation ByRef 快照失败与 Handler 失败隔离
 
-- 新增 \`TestAutomationEventByRefSnapshotFailurePreventsAllWrites\`（代码提交 \`0ab6db8\`）：第二个参数读取快照失败时，验证第一个参数也没有被写入，且底层引用保持原值。当前实现先完成全部快照，再进入写入阶段，此测试将其固定为回归约束。
-- 新增 \`TestAutomationEventByRefHandlerFailureDoesNotWriteBack\`（代码提交 \`0ab6db8\`）：VBA WithEvents Handler 执行 \`Err.Raise\` 失败后，宿主 ByRef 引用保持原值，确认失败 Handler 不会进入写回阶段。
+- 新增 `TestAutomationEventByRefSnapshotFailurePreventsAllWrites`（代码提交 `0ab6db8`）：第二个参数读取快照失败时，验证第一个参数也没有被写入，且底层引用保持原值。当前实现先完成全部快照，再进入写入阶段，此测试将其固定为回归约束。
+- 新增 `TestAutomationEventByRefHandlerFailureDoesNotWriteBack`（代码提交 `0ab6db8`）：VBA WithEvents Handler 执行 `Err.Raise` 失败后，宿主 ByRef 引用保持原值，确认失败 Handler 不会进入写回阶段。
 - 本轮只增加测试，没有改变生产逻辑；生产代码已有“快照阶段任一 Read 失败立即返回”和“invokeNamedProcedure 失败立即返回”的顺序保护。
 - 尚未本地执行 Go 测试；CI 待检查。
 
@@ -2868,9 +2878,9 @@ The completed item is a test-only contract model, not a production transaction i
 
 ## 2026-12-05 — Automation ByRef 别名顺序与回滚错误链
 
-- 生产修复（\`4bf9076\`）：当 Automation ByRef 写回失败且回滚也失败时，改用 \`errors.Join\` 同时包装原始写回错误与回滚错误。调用方现在可分别通过 \`errors.Is\` 识别两类底层错误，而不只是从错误字符串中看到回滚信息。
-- 新增测试（\`11b5b83\`）：\`TestAutomationEventByRefAliasedArgumentsUseParameterOrder\` 固定同一引用被两个参数别名引用时按参数声明顺序写入，成功情况下后一个参数的值 22 成为最终值。
-- 新增测试（\`11b5b83\`）：\`TestAutomationEventByRefRollbackErrorRemainsDiscoverable\` 验证第二次写入失败且回滚也失败时，\`errors.Is\` 能分别发现写入错误和回滚错误。
+- 生产修复（`4bf9076`）：当 Automation ByRef 写回失败且回滚也失败时，改用 `errors.Join` 同时包装原始写回错误与回滚错误。调用方现在可分别通过 `errors.Is` 识别两类底层错误，而不只是从错误字符串中看到回滚信息。
+- 新增测试（`11b5b83`）：`TestAutomationEventByRefAliasedArgumentsUseParameterOrder` 固定同一引用被两个参数别名引用时按参数声明顺序写入，成功情况下后一个参数的值 22 成为最终值。
+- 新增测试（`11b5b83`）：`TestAutomationEventByRefRollbackErrorRemainsDiscoverable` 验证第二次写入失败且回滚也失败时，`errors.Is` 能分别发现写入错误和回滚错误。
 - 之前已有别名回滚测试覆盖：第二次写入失败但回滚成功时，共享引用恢复到最初值。以上行为是当前 GoVBA 写回策略的明确约定，不宣称所有第三方 COM Server 都必然采用相同的内部参数别名语义。
 - 本轮已复核生产代码和测试 diff；未在本地执行 Go 测试。CI 结果待检查。
 
@@ -2878,7 +2888,7 @@ The completed item is a test-only contract model, not a production transaction i
 
 ## 2026-12-05 — Automation ByRef 别名参数回滚
 
-- 新增 \`TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue\`（代码提交 \`0d8ff26\`）：两个 Automation 事件参数指向同一个 DispatchReference，第二次写入注入失败；验证回滚后共享引用恢复为最初的值 10。
+- 新增 `TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue`（代码提交 `0d8ff26`）：两个 Automation 事件参数指向同一个 DispatchReference，第二次写入注入失败；验证回滚后共享引用恢复为最初的值 10。
 - 该用例覆盖普通多参数回滚之外的别名边界：参数引用可能重合，不能假设每个 ByRef 参数都对应独立存储单元。
 - 本轮只增加回归测试，未改写回算法；已复核代码 diff，尚未本地执行 Go 测试。现有算法按参数顺序提交写回，并在失败时逆序尝试回滚；本测试将验证这一策略对别名引用的表现。
 - 后续还需明确成功写回时同一引用出现多次的最终值规则，并覆盖 rollback 本身失败时错误信息是否同时保留原始写回错误与回滚错误。
@@ -2897,10 +2907,10 @@ The completed item is a test-only contract model, not a production transaction i
 
 ## 2026-12-05 — 多个 WithEvents 订阅者的局部错误恢复
 
-- 新增 \`TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber\`（代码提交 \`8a71481\`）：同一事件源依次绑定两个真实 VBA WithEvents 接收者。第一个接收者通过 \`On Error GoTo Failed\` 捕获并恢复错误 779，随后继续处理事件参数；第二个接收者仍须收到同一次事件。
+- 新增 `TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber`（代码提交 `8a71481`）：同一事件源依次绑定两个真实 VBA WithEvents 接收者。第一个接收者通过 `On Error GoTo Failed` 捕获并恢复错误 779，随后继续处理事件参数；第二个接收者仍须收到同一次事件。
 - 断言覆盖第一接收者的后续语句、捕获的 Err.Number=779，以及第二接收者收到的参数值 41。该场景区别于“回调返回 nil”的宿主层测试，直接经过 VBA Handler 与事件订阅链路。
 - 本轮只增加集成回归测试，未改动生产运行时代码；已复核 GitHub commit diff，尚未在本地执行 Go 测试。
-- 后续 CI 需要确认该测试可编译、可运行；若通过，再补充两个接收者先后顺序及未处理错误阻断的对照场景。既有 \`TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch\` 已覆盖宿主订阅者未处理错误时停止分发。
+- 后续 CI 需要确认该测试可编译、可运行；若通过，再补充两个接收者先后顺序及未处理错误阻断的对照场景。既有 `TestRaiseEventPropagatesHandlerErrorAndStopsCurrentDispatch` 已覆盖宿主订阅者未处理错误时停止分发。
 - 当前尚未观察到该提交的 push workflow run，不得标记验收通过。
 
 ---
@@ -5384,10 +5394,10 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [x] 在 Host Adapter 并发协议中明确：相同 identity 不自动意味着共享锁、版本域或事务；Adapter 必须保证 lease、snapshot、CAS 指向同一底层存储。
 - [ ] 为多个 VersionedArray wrapper 增加同等确定性选择测试，并验证值、metadata、token 来自同一原子快照。
 - [x] 对 Adapter wrapper 的共同 storage/transaction handle 建立可执行契约测试。
-- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 \`go test ./...\`、\`go test -race ./...\` 与 \`go vet ./...\`。
-- **实现提交：** \`9735469f0c5d23b59e65d87be9d18dcf4683b150\`。
-- **测试提交：** \`7415708dfd3f21cc429974e8a68b09e18e1b2d1b\`。
-- **协议文档提交：** \`31c3fd34ea290179818d268a3cc199fe33aee31b\`。
+- [ ] Go 1.23 CI 验收 gofmt、定向测试、全量 `go test ./...`、`go test -race ./...` 与 `go vet ./...`。
+- **实现提交：** `9735469f0c5d23b59e65d87be9d18dcf4683b150`。
+- **测试提交：** `7415708dfd3f21cc429974e8a68b09e18e1b2d1b`。
+- **协议文档提交：** `31c3fd34ea290179818d268a3cc199fe33aee31b`。
 
 
 ### P10-HOST-VERSIONED-ARRAY-ALIAS-ORDER — 数组版本化 alias provider 确定性
