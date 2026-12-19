@@ -10004,3 +10004,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol scope: strengthens file-handle/lock cleanup failure semantics; does not claim additional MS-VBAL language coverage by itself.
 
 - CI evidence for test commit 8e56b969: push run 50477059486 failed in both “Test (Go 1.23)” and “Windows native Automation (Go 1.23)” jobs; both jobs expose steps=null. This is not an executable test result and does not block continued development.
+
+
+## 2026-12-19 — CloseAllFiles aggregates every provider failure
+
+- [x] Add TestCloseAllFilesJoinsEveryProviderCloseFailure to the existing internal/interpreter/builtin_file_io_test.go.
+- [x] Verify all registered streams are attempted in deterministic numeric file-number order when multiple Close calls fail.
+- [x] Verify errors.Join exposes every provider failure and all failed handles remain registered for retry.
+- [x] Reuse existing close-tracking filesystem/helper; no new test file.
+- [ ] Execute focused CloseAllFiles tests and full go test ./... on an actionable runner.
+- Test commit: 38ee28b9f0ff6af753b8fd6752c2ebfa4ce9945d. Runtime execution remains unverified; no test pass is claimed.
+- Protocol scope: covers bulk-close multi-error aggregation and retry bookkeeping, not the entirety of the VBA file-I/O protocol.
