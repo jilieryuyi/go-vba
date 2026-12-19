@@ -25,5 +25,5 @@ Plan commit: `1a5124245d055f2ea642aca3a77078eb9c27896b`.
 
 ## CI
 - The last observed run #25632 (`50504636615`) remained queued for both Go 1.23 and Windows native Automation, with no steps/logs.
-- No new push run was returned for the DBCS implementation commit at the time of inspection.
+- Follow-up push run #25636 (`50504851473`) was created for the DBCS implementation commit; both Go 1.23 and Windows native Automation jobs remain queued with `steps: null` and no logs at the latest check.
 - No test/race/vet/formatting/Windows pass is claimed.
