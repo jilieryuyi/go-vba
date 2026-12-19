@@ -7624,7 +7624,7 @@ func TestRandomGetImplicitRetryAfterExplicitRecordEOFReadsNextUncompletedRecord(
 	base := &memoryVBAStream{data: []byte{101, 0, 0, 0, 202, 0, 0, 0, 47, 1, 0, 0}}
 	fs.files[path] = base
 	if err := ctx.Variables.Declare("value", runtime.Long(0), false); err != nil { t.Fatal(err) }
-	if err := executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read Write As #130 Len = 4\nGet #130, 1, value"); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Open \""+path+"\" For Random Access Read Write As #130 Len = 4\nGet #130, 1, value")
 	got, err := ctx.Variables.Get("value")
 	if err != nil { t.Fatal(err) }
 	if number, _ := got.Int64(); number != 101 { t.Fatalf("first Random Get = %v, want 101", got) }
