@@ -26,3 +26,13 @@
 - Object/class static exclusions and recursively incompatible UDT layouts remain open.
 - LP-05 and overall language-protocol coverage remain in progress; 100% coverage is not claimed.
 - Test organization constraint preserved: no new test file was created.
+
+## 2026-12-20 — Get Object destination exclusion
+
+- [x] Add Object-variable destination regression in `internal/interpreter/get_put_file_test.go`.
+- [x] Verify rejection occurs before stream consumption; file handle and bytes remain unchanged.
+- [x] Confirmed by source inspection that `executeGetFile` validates supported destination layout/value size before provider read; Object has no supported fixed file representation.
+- [ ] Named-class declaration-level exclusion and recursive UDT compatibility remain to be audited.
+- [ ] Focused and full Go/Windows CI execution remain pending.
+- Test commit: `e17d73d6c6f21a11cf6a9fbe318377958dda7ef3`.
+
