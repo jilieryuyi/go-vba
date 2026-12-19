@@ -9884,3 +9884,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused/full Go tests when CI reaches test steps; execution remains unverified.
 - Status: regression assertions authored; LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Rejected Random Put preserves prior Get state
+
+- [x] Extend the existing Random UDT truncation regression test with an oversized 17-byte payload against `Len=16`.
+- [x] Assert the rejected write returns `ErrBadRecordLength` before seeking, leaves file bytes/cursor untouched, retains `Loc=1`, and preserves `EOF=True` from the preceding incomplete Get.
+- [x] Retain the successful source-level UDT Put follow-up, which advances `Loc` to record 2 without clearing the prior Get EOF state.
+- [x] Keep related assertions in `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Runtime execution pending CI runner availability; do not treat zero-step jobs as test results.
+- Status: regression coverage authored; LP-05 and LP-06 remain **In progress**.
