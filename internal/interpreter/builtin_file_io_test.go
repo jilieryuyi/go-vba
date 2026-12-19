@@ -3078,11 +3078,32 @@ func TestFileAttrValidatesArgumentsAndUnsupportedReturnTypes(t *testing.T) {
 // Source: internal/interpreter/builtin_file_io_open_path_errors_test.go
 type openFailureFileSystem struct {
 	*testFileSystem
-	openErr error
+	openErr  error
+	nilStream bool
 }
 
 func (p *openFailureFileSystem) OpenFile(string, VBAFileMode, VBAFileAccess) (VBAFileStream, error) {
+	if p.nilStream {
+		return nil, nil
+	}
 	return nil, p.openErr
+}
+
+func TestOpenRejectsNilProviderStreamWithoutRegisteringFileNumber(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	provider := &openFailureFileSystem{
+		testFileSystem: filesystemFixture(),
+		nilStream:      true,
+	}
+	ctx.SetFileSystem(provider)
+
+	err := ctx.OpenFileNumber(240, "nil-stream.dat", VBAFileBinary, VBAFileReadWrite)
+	if err == nil || !strings.Contains(err.Error(), "provider returned a nil stream") {
+		t.Fatalf("OpenFileNumber error = %v; want nil-stream provider error", err)
+	}
+	if ctx.openFiles[240] != nil {
+		t.Fatalf("nil provider stream registered file number 240: %#v", ctx.openFiles[240])
+	}
 }
 
 func TestOpenPreservesMissingFileAndMissingPathClassification(t *testing.T) {
