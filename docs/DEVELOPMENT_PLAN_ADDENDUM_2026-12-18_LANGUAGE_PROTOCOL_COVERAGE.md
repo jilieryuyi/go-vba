@@ -2423,5 +2423,6 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Accept MacID values greater than 256 only through an explicit filesystem-provider capability; unsupported providers return a clear error instead of fabricating file-type matches.
 - [x] Delegate MacID pathname interpretation and file-type selection to the provider, which owns host-specific filesystem semantics.
 - [x] Filter alias entries only when vbAlias is requested; retain tests in internal/interpreter/builtin_filesystem_test.go.
+- [ ] Audit/implement the MacID(constant) intrinsic conversion and Windows/macOS platform-specific error behavior; this change currently routes numeric MacID selectors only.
 - [ ] Run focused and full Go tests on a functioning runner; no test pass is claimed without execution output.
 - Normative references: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/dir-function and https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/macid-function.
