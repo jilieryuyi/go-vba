@@ -35,3 +35,11 @@ All Random/Binary Get/Put record and byte-transfer tests remain grouped in `inte
 - [ ] Execute tests; CI remains queued and no pass is claimed.
 - Test commit: `19c94f3225a5afa2e8fa52f5b57d54fd829b1cc9`.
 
+## Follow-up — Random Get seek failure
+
+- [x] Inject a provider seek failure without moving the backing stream cursor.
+- [x] Verify failed seek preserves EOF and Loc for prior EOF false/true, consumes no data, and allows retry after provider recovery.
+- [x] Keep regression in `internal/interpreter/get_put_file_test.go`.
+- [ ] Execute tests; CI remains queued and no pass is claimed.
+- Test commit: `5092baa1fb78027e3616cd92858d6a0ff7f3f3ae`.
+
