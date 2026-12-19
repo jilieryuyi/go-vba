@@ -534,8 +534,8 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 	if file == nil {
 		return 0, fmt.Errorf("%w: Write file number %d is not open", ErrBadFileNumber, number)
 	}
-	if file.mode == VBAFileInput || file.access == VBAFileRead {
-		return 0, fmt.Errorf("%w: Write file number %d is not writable", ErrBadFileMode, number)
+	if err := validateVBAFileOperation(file, "Write"); err != nil {
+		return 0, fmt.Errorf("Write file number %d: %w", number, err)
 	}
 	n, err := file.stream.Write(data)
 	if n < 0 || n > len(data) {
