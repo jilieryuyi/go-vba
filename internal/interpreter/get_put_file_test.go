@@ -5844,3 +5844,63 @@ func TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource(t *testing.T) {
 	if equal, err := tail.Equal(runtime.Byte(9)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", tail, equal, err) }
 	if len(fs.files["stream-binary-complex.dat"].data) == 0 { t.Fatal("Binary Put wrote no data") }
 }
+
+
+func TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["stream-binary-nested.dat"] = &memoryVBAStream{}
+	module := &ast.Module{Name: "BinaryNestedStream", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Child", Fields: []*ast.VariableDeclarator{
+			{Name: "Code", Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "Flag", Type: &ast.TypeReference{Name: "Byte"}},
+		}},
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			{Name: "Samples", Type: &ast.TypeReference{Name: "Integer"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: resolverInteger("-1"), Upper: resolverInteger("1")}}},
+			{Name: "Nested", Type: &ast.TypeReference{Name: "Child"}},
+			{Name: "Tail", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	childLayout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Child")
+	if err != nil { t.Fatal(err) }
+	samples, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 1}}, runtime.Integer(0))
+	if err != nil { t.Fatal(err) }
+	for i, value := range []int16{101, 202, 303} {
+		if err := samples.SetArrayAt([]int64{int64(i-1)}, runtime.Integer(value)); err != nil { t.Fatal(err) }
+	}
+	nested := runtime.UserDefinedValueWithIdentity("Child", childLayout.TypeIdentity, map[string]runtime.Variant{
+		"Code": runtime.Long(0x10203040), "Flag": runtime.Byte(7),
+	})
+	original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+		"Samples": samples, "Nested": nested, "Tail": runtime.Long(0x55667788),
+	})
+	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Open \"stream-binary-nested.dat\" For Binary Access Read Write As #207\nPut #207, 1, record\nrecord.Tail = 0\nGet #207, 1, record")
+	got, err := ctx.Variables.Get("record")
+	if err != nil { t.Fatal(err) }
+	gotSamples, err := got.Field("Samples")
+	if err != nil { t.Fatal(err) }
+	bounds, err := gotSamples.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 1}) { t.Fatalf("Samples bounds = %#v", bounds) }
+	for i, want := range []int16{101, 202, 303} {
+		value, err := gotSamples.ArrayAt([]int64{int64(i-1)})
+		if err != nil { t.Fatal(err) }
+		if equal, err := value.Equal(runtime.Integer(want)); err != nil || !equal { t.Errorf("Samples(%d) = %v, want %d (equal=%v err=%v)", i-1, value, want, equal, err) }
+	}
+	gotNested, err := got.Field("Nested")
+	if err != nil { t.Fatal(err) }
+	code, err := gotNested.Field("Code")
+	if err != nil { t.Fatal(err) }
+	if equal, err := code.Equal(runtime.Long(0x10203040)); err != nil || !equal { t.Fatalf("Nested.Code = %v, equal=%v, err=%v", code, equal, err) }
+	flag, err := gotNested.Field("Flag")
+	if err != nil { t.Fatal(err) }
+	if equal, err := flag.Equal(runtime.Byte(7)); err != nil || !equal { t.Fatalf("Nested.Flag = %v, equal=%v, err=%v", flag, equal, err) }
+	tail, err := got.Field("Tail")
+	if err != nil { t.Fatal(err) }
+	if equal, err := tail.Equal(runtime.Long(0x55667788)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", tail, equal, err) }
+	if len(fs.files["stream-binary-nested.dat"].data) == 0 { t.Fatal("Binary Put wrote no data") }
+}
