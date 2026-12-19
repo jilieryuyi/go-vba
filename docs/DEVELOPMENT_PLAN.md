@@ -10338,3 +10338,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Random Seek and full Go tests with actionable runner output.
 - Status: regression committed; runtime execution remains pending.
 - Test commits: `ec2c6418c0bbacef7a8992e4dbd8bc9abed62e6a`, `01012768f8288f7ed4bcb902a18a76d23ec11e4a`.
+
+
+## 2026-12-19 — Runtime error mapping and Automation dispatch-reference test ownership
+
+- [x] Consolidate the five runtime error-mapping test files into `internal/runtime/errors_test.go`; preserve every test and helper declaration.
+- [x] Consolidate the four dispatch-reference lifecycle/lease/expiry/borrowed-object cleanup files into `internal/runtime/automation_dispatch_reference_lifecycle_test.go`; keep the core binding/writeback contract tests separate.
+- [x] Preserve source-file provenance comments and merge imports without changing test bodies or assertions.
+- [ ] Execute focused runtime tests and full `go test ./...` on a runner with actionable output; no test pass is claimed by source consolidation.
+- [ ] Resume P0 language-protocol work: finish LP-01 clause matrix and continue LP-02/LP-03/LP-05/LP-06 with normative clause, implementation, test, and validation evidence. Test-file consolidation is not protocol coverage.

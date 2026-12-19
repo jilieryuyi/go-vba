@@ -23462,3 +23462,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Covers Random mode record-to-byte extension failure with 4-byte records, ensuring the host error is preserved and cursor, LOF, and prior EOF state remain unchanged.
 - No new test file created. Commits: `ec2c6418c0bbacef7a8992e4dbd8bc9abed62e6a` and expectation correction `01012768f8288f7ed4bcb902a18a76d23ec11e4a`.
 - Validation: not executed; no passing result is claimed.
+
+
+## 2026-12-19 — Runtime error mapping and Automation dispatch-reference test ownership
+
+- Consolidated five error-mapping test files into `internal/runtime/errors_test.go` and four dispatch-reference lifecycle/lease/expiry/borrowed-object cleanup files into `internal/runtime/automation_dispatch_reference_lifecycle_test.go`.
+- Preserved the original test/helper bodies and assertions; each merged section records its original source path. The core dispatch-reference binding/writeback tests remain in their own file.
+- Validation: source organization only; focused and full Go test execution remain unverified. No passing result is claimed.
+- Protocol status: no protocol clause is marked complete by this refactor. LP-01 and the P0 protocol work remain active.
