@@ -1,3 +1,14 @@
+## 2026-12-20 — Current-position Seek boundaries
+
+- [x] Add table-driven coverage for Binary `Seek #n` without a position at the beginning, interior, EOF, and beyond EOF.
+- [x] Add Random current-position coverage at record starts, interior bytes, final bytes, EOF, and beyond EOF.
+- [x] Verify Random reports the containing 1-based record (integer division by record length plus one), including exact record boundaries.
+- [x] Verify querying the logical position does not move the stream cursor or extend/modify the file.
+- [x] Keep all cases in `internal/interpreter/get_put_file_test.go`.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; Actions runner execution has not yet been observed.
+- Protocol scope: current logical position reporting for Binary byte offsets and Random record offsets; does not establish full language-protocol coverage.
+- Test commit: `e9e02bc17874e12b7f89a841075b500071a4daf7`.
+
 ## 2026-12-20 — Random Seek position-query and cursor-restore failures
 
 - [x] Mirror Binary-mode initial `Seek(0, io.SeekCurrent)` query failure coverage for Random record positioning.
