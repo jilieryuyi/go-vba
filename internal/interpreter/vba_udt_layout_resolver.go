@@ -426,11 +426,9 @@ func (c *EvaluationContext) BuildVBAUDTStreamLayout(moduleName, typeName string)
 			if field.IsArray || len(field.Dimensions) != 0 {
 				if len(field.Dimensions) == 0 {
 					if member.Kind == runtime.UserDefinedKind {
-						return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic UDT arrays are not yet supported by declaration resolution", declaration.Name, field.Name)
-					}
-					member = VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: member.Kind, ElementSize: member.FixedStringSize, Encoding: member.Encoding}
-					if member.ElementKind == runtime.StringKind {
-						return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic String arrays require explicit element-width metadata", declaration.Name, field.Name)
+						member = VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.UserDefinedKind, ElementNested: member.Nested}
+					} else {
+						member = VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: member.Kind, ElementSize: member.FixedStringSize, Encoding: member.Encoding}
 					}
 				} else {
 					bounds := make([]runtime.ArrayBound, 0, len(field.Dimensions))
