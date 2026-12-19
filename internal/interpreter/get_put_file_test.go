@@ -6967,3 +6967,34 @@ Close #222`)
 		t.Fatalf("Random Put String bytes = %x, want %x", got, want)
 	}
 }
+
+
+// TestRandomPutVariantStringPreservesRecordBufferSuffix verifies that a
+// variable-length String held in a Variant writes both descriptors while
+// preserving the existing bytes in the unused part of a Random record.
+func TestRandomPutVariantStringPreservesRecordBufferSuffix(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-variant-string-buffer-suffix.dat"
+	original := []byte{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+
+	executeFileSource(t, ctx, `Dim value As Variant
+value = "A"
+Open "`+path+`" For Random Access Read Write As #223 Len = 8
+Put #223, 1, value
+value = Empty
+Get #223, 1, value
+Close #223`)
+
+	want := []byte{0x08, 0x00, 0x01, 0x00, 'A', 0x15, 0x16, 0x17}
+	if got := fs.files[path].data; !bytes.Equal(got, want) {
+		t.Fatalf("Random Put Variant String bytes = %x, want %x", got, want)
+	}
+	value, err := ctx.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Text(); err != nil || got != "A" {
+		t.Fatalf("Random Variant String round-trip = %q, %v; want A", got, err)
+	}
+}
