@@ -1,3 +1,12 @@
+## 2026-12-19 — Random String DBCS malformed-input boundaries
+
+- [x] Add regression coverage for a truncated two-byte Random String descriptor, a descriptor whose DBCS payload is truncated, and an invalid DBCS byte sequence.
+- [x] Keep these cases beside the existing Random String DBCS round-trip in `internal/interpreter/vba_binary_codec_test.go`; no new test file.
+- [ ] Run focused/full Go tests, race, vet, formatting, and Windows native Automation when Actions workers execute.
+- [ ] Resolve the MS-VBAL `FFFF` Random String length marker for strings exceeding 64 KiB. The specification states that the first two bytes are `FF FF` for values above 64 KiB, but does not define a subsequent extended-length field in the Put table. Do not invent a 32-bit extension; obtain a reference-runtime byte capture or additional normative clarification before implementation.
+- Protocol evidence: MS-VBAL §5.4.5.11, https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca (String row: Random mode length prefix; `FF FF` marker above 64 KiB).
+- Test commit: `43aad58a`.
+
 ## 2026-12-19 — Random String DBCS serialization
 
 - [x] Remove the one-byte-per-character restriction for Random-mode variable-length String serialization. The two-byte descriptor records the encoded payload byte length, so host codecs may emit multibyte sequences.
