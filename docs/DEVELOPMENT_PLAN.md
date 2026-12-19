@@ -1,3 +1,13 @@
+## 2026-12-19 — UDT fixed-length String DBCS boundary
+
+- [x] Audited UDT fixed-length String encode/decode: declaration width is counted in UTF-16 code units, while the current wire codec also requires exactly one ANSI byte per code unit.
+- [x] Added a regression test to the existing `vba_udt_layout_test.go` module test file, proving the current DBCS rejection boundary without creating another test file.
+- [x] Qualified codec comments so the SBCS restriction is not mistaken for a proven MS-VBAL rule.
+- [ ] Determine from reference VBA byte captures whether fixed-length UDT String members and fixed String array elements can use DBCS encodings, and whether width is applied before or after encoding.
+- [ ] If DBCS is supported by the reference runtime, revise fixed-width framing and add round-trip, truncation, malformed-sequence, and nested-UDT coverage.
+- Normative context: MS-VBAL defines fixed-length String as a character-counted value and Put stores fixed Strings in ANSI form without a length prefix; the cited table does not fully specify DBCS byte-width mapping. [MS-VBAL Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca), [Data Values and Value Types](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/c86480b2-aef2-4488-b177-f55e13cc51f2).
+- Commits: implementation comments `de9ad7571d58329ca4d542fd0ac9da6ccda07e91`; focused regression `a8c92b6d11e35f7d3d4da80572868882c772f476`.
+
 ## 2026-12-19 — Random String length-unit conformance audit
 
 - [x] Qualify implementation comments: interpreting the Random String descriptor as encoded payload bytes is the current implementation behavior, not a fully verified MS-VBAL rule for multibyte host encodings.
