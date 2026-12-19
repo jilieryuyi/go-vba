@@ -49,6 +49,12 @@ type FileSystemIOLocking interface {
 // VBAFileRangeLocking is an optional stream capability for Lock/Unlock.
 // Positions are 1-based and inclusive. The pair (0, 0) represents the whole
 // file; UnlockAllFileRanges removes every lock associated with this stream.
+// Each operation is failure-atomic: when it returns a non-nil error, the
+// provider's lock set must be unchanged. This lets the interpreter update its
+// lock bookkeeping only after a successful provider operation and safely
+// retry a failed operation. Providers must not return an error after partially
+// applying a Lock or Unlock; implementations unable to provide this guarantee
+// must adapt their underlying API before implementing this interface.
 // Implementations must also release all locks when the stream is closed.
 type VBAFileRangeLocking interface {
 	LockFileRange(start, end int64) error
