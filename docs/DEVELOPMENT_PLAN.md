@@ -1,3 +1,13 @@
+## 2026-12-19 — Random Put short-record remainder semantics
+
+- [x] Compared MS-VBAL §5.4.5.11 with the Microsoft VBA Put statement reference for Random-mode short records.
+- [x] Corrected implementation comments: MS-VBAL says bytes after a short payload and before the record boundary are undefined; it does not mandate preserving existing file contents.
+- [x] Kept the existing implementation behavior: write the serialized prefix, preserve already-existing trailing bytes, and let the stream provider determine bytes created by extending beyond EOF. This is an implementation choice, not a protocol guarantee.
+- [x] Confirmed existing tests already cover preserving record remainder across file boundaries, extension to record boundary, next-record positioning, and oversized-record error handling; no extra test file or redundant test was added.
+- [ ] Compare reference VBA runtime behavior for short records over pre-populated files and writes extending beyond EOF; document observed behavior separately from normative guarantees.
+- [ ] Revisit whether file-buffer semantics require any additional state beyond the current stream-preserving implementation.
+- Normative reference: [MS-VBAL §5.4.5.11 Put Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca). User-facing behavior reference: [Microsoft VBA Put Statement](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/put-statement).
+
 ## 2026-12-19 — Fixed String sequential DBCS decoding contract
 
 - [x] Audited the current codec boundary: `VBAFileTextCodec.Decode([]byte) (string, error)` decodes a complete byte slice but cannot report how many encoded bytes represent a requested number of VBA characters.
