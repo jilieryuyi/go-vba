@@ -10820,3 +10820,39 @@ func TestBinaryGetRejectsObjectDestinationBeforeReading(t *testing.T) {
 		t.Fatalf("failed Get changed file contents: %v", got)
 	}
 }
+
+// TestBinaryGetRejectsNamedClassDestinationBeforeReading verifies that a
+// variable declared as a named class remains an invalid Get target even after
+// it has been assigned a live class instance. The stream must not advance.
+func TestBinaryGetRejectsNamedClassDestinationBeforeReading(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-named-class-target.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+	className := "GetFileClassTargetProbe"
+	if err := ctx.RegisterClassModule(&ast.Module{Name: className, Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+
+	source := "Dim target As " + className + "\n" +
+		"Set target = New " + className + "\n" +
+		"Open \"" + path + "\" For Binary Access Read Write As #153\n" +
+		"Get #153,, target"
+	if err := executeFileSourceResultForTest(ctx, source); err == nil {
+		t.Fatal("Get into a named class instance succeeded, want unsupported-target error")
+	}
+
+	file := ctx.openFiles[153]
+	if file == nil {
+		t.Fatal("Get target failure unexpectedly closed the file")
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatalf("query stream position: %v", err)
+	}
+	if position != 0 {
+		t.Fatalf("failed Get consumed %d bytes, want no stream movement", position)
+	}
+	if got := fs.files[path].data; !bytes.Equal(got, []byte{0x34, 0x12}) {
+		t.Fatalf("failed Get changed file contents: %v", got)
+	}
+}
