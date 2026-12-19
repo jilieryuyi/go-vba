@@ -7049,3 +7049,68 @@ Lock #2, 3 To 7`)
 		executeFileSource(t, ctx, "Close #2")
 	})
 }
+
+// TestSequentialFileUnlockAllFailureRetainsCoalescedProviderReferences verifies
+// that a failed whole-file UnlockAll does not discard the logical reference
+// count shared by multiple VBA ranges in sequential modes.
+func TestSequentialFileUnlockAllFailureRetainsCoalescedProviderReferences(t *testing.T) {
+	tests := []struct {
+		name   string
+		mode   VBAFileMode
+		access VBAFileAccess
+	}{
+		{name: "Input", mode: VBAFileInput, access: VBAFileRead},
+		{name: "Output", mode: VBAFileOutput, access: VBAFileWrite},
+		{name: "Append", mode: VBAFileAppend, access: VBAFileWrite},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "sequential-unlock-all-retry-" + strings.ToLower(test.name) + ".dat"
+			if test.mode == VBAFileInput {
+				fs.files[path] = &memoryVBAStream{data: []byte("input")}
+			}
+			if err := ctx.OpenFileNumber(185, path, test.mode, test.access); err != nil {
+				t.Fatal(err)
+			}
+			firstStart, firstEnd := int64(2), int64(5)
+			secondStart, secondEnd := int64(9), int64(12)
+			if err := ctx.LockFileNumber(185, &firstStart, &firstEnd); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.LockFileNumber(185, &secondStart, &secondEnd); err != nil {
+				t.Fatal(err)
+			}
+
+			file := ctx.openFiles[185]
+			base := file.stream
+			whole := vbaFileRange{}
+			if got := file.lockedProviderRefs[whole]; got != 2 {
+				t.Fatalf("coalesced provider references = %d, want 2; refs=%#v", got, file.lockedProviderRefs)
+			}
+			if len(fs.files[path].locks) != 1 {
+				t.Fatalf("provider locks = %#v, want one whole-file lock", fs.files[path].locks)
+			}
+
+			providerErr := errors.New("sequential UnlockAll failed")
+			file.stream = failingVBAFileRangeLocker{VBAFileStream: base, unlockAllErr: providerErr}
+			if err := ctx.UnlockFileNumber(185, nil, nil); !errors.Is(err, providerErr) {
+				t.Fatalf("UnlockAll = %v, want provider error", err)
+			}
+			if len(file.locked) != 2 || file.lockedProviderRefs[whole] != 2 || len(fs.files[path].locks) != 1 {
+				t.Fatalf("failed UnlockAll changed state: logical=%#v refs=%#v provider=%#v", file.locked, file.lockedProviderRefs, fs.files[path].locks)
+			}
+
+			file.stream = base
+			if err := ctx.UnlockFileNumber(185, nil, nil); err != nil {
+				t.Fatalf("retry UnlockAll: %v", err)
+			}
+			if len(file.locked) != 0 || len(file.lockedProviderRefs) != 0 || len(fs.files[path].locks) != 0 {
+				t.Fatalf("successful UnlockAll retained state: logical=%#v refs=%#v provider=%#v", file.locked, file.lockedProviderRefs, fs.files[path].locks)
+			}
+			if err := ctx.CloseFileNumber(185); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
