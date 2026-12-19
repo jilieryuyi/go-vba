@@ -626,7 +626,7 @@ func TestDirFailedNewSearchClearsPreviousCursor(t *testing.T) {
 		t.Fatalf("initial Dir = %q", got)
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("*.txt", 32)`)); err == nil {
-		t.Fatal("invalid pattern must fail")
+		t.Fatal("invalid attribute mask must fail")
 	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("Dir()")); err == nil {
 		t.Fatal("Dir without a pathname after a failed search must fail")
