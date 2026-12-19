@@ -1,3 +1,12 @@
+## 2026-12-19 — Source-level Lock/Unlock range provider failure retries
+
+- [x] Add a source-level `Lock #` regression that injects a provider failure, verifies no lock state is published, then retries successfully after provider recovery.
+- [x] Add a source-level ranged `Unlock #` regression that injects a provider failure, verifies provider and interpreter lock state remain intact, then retries successfully.
+- [x] Keep both cases in `internal/interpreter/builtin_file_io_test.go` alongside existing Lock/Unlock module tests.
+- [ ] Execute focused Lock/Unlock source tests and full `go test ./...` on a runner with actionable output.
+- [ ] Continue LP-05 audit of provider failure atomicity, file-number ownership, and MS-VBAL error precedence.
+- Runtime execution remains unverified; no passing result is claimed.
+
 ## 2026-12-19 — Source-level Unlock # retries provider UnlockAll failure
 
 - [x] Add a regression in the existing `internal/interpreter/builtin_file_io_test.go` that opens a Binary file, locks two ranges, injects a provider `UnlockAllFileRanges` failure, and executes the actual VBA `Unlock #` statement.
