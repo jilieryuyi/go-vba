@@ -2561,3 +2561,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Run focused UDT layout tests and full Go suite on a functioning runner; no execution result is currently available.
 - [ ] Extend coverage to nested sequential UDT containing Variant/dynamic-array fields and malformed later fields, verifying the decoder reports exact consumed length and does not expose partial values.
 - [ ] Continue checking each supported stream-field shape against the MS-VBAL record serialization requirements; this item does not establish 100% protocol coverage.
+
+
+## 2026-12-19 — Nested sequential UDT Variant-array and malformed-tail coverage
+
+- [x] Add a nested sequential UDT whose child layout contains both a scalar Variant member and a dynamic Variant-array member.
+- [x] Exercise parent Random-stream encoding/decoding with a scalar prefix and trailing scalar, proving nested fields compose in declaration order and preserve following-field alignment.
+- [x] Verify nested Variant subtype, dynamic-array heterogeneous values, and negative lower bounds after decoding.
+- [x] Truncate the final parent scalar after the nested child has decoded; assert the decoder returns an error with zero consumed bytes and no partially exposed field map.
+- [x] Keep the regression in the existing `internal/interpreter/vba_udt_layout_test.go` module test file.
+- [ ] Execute focused UDT tests and the full Go suite on a functioning runner; no pass is claimed without runner output.
+- [ ] Continue LP-05/LP-06 with nested malformed descriptors at each field boundary, zero-length arrays, and record-length/cursor interaction in the actual file I/O integration path.
