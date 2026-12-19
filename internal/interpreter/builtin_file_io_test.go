@@ -7431,6 +7431,32 @@ func TestOpenRandomLenUsesLetCoercionForEmptyAndString(t *testing.T) {
 		}
 	})
 
+	t.Run("numeric String midpoint uses Integer banker's rounding", func(t *testing.T) {
+		for _, test := range []struct {
+			expression string
+			want        int64
+		}{
+			{expression: "1.5", want: 2},
+			{expression: "2.5", want: 2},
+		} {
+			t.Run(test.expression, func(t *testing.T) {
+				ctx, _ := newFileIOContext()
+				number := 201
+				source := fmt.Sprintf("Open \"numeric-string-midpoint-%s.dat\" For Random As #%d Len = \"%s\"", strings.ReplaceAll(test.expression, ".", "-"), number, test.expression)
+				if err := executeFileSourceResultForTest(ctx, source); err != nil {
+					t.Fatalf("%s: %v", source, err)
+				}
+				file := ctx.openFiles[number]
+				if file == nil || file.recordLen != test.want {
+					t.Fatalf("Random record length = %#v; want %d after numeric String Integer coercion", file, test.want)
+				}
+				if err := ctx.CloseFileNumber(number); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	})
+
 	t.Run("non-numeric string raises Type mismatch", func(t *testing.T) {
 		ctx, provider := newFileIOContext()
 		err := executeFileSourceResultForTest(ctx, `Open "invalid-string-len.dat" For Random As #121 Len = "not a number"`)
