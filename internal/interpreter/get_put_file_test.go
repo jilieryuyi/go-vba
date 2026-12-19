@@ -9550,6 +9550,122 @@ func TestBinaryAndRandomSeekRestoreCursorWhenProviderMovesThenErrors(t *testing.
 	}
 }
 
+// failOnceAtCurrentPositionVBAStream injects a failure while querying the
+// current absolute stream position.
+type failOnceAtCurrentPositionVBAStream struct {
+	VBAFileStream
+	err error
+	failed bool
+}
+
+func (s *failOnceAtCurrentPositionVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekCurrent && offset == 0 && !s.failed {
+		s.failed = true
+		return 0, s.err
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+// moveThenFailAndFailRestoreVBAStream moves to the target, reports an error,
+// then fails the helper's one attempt to restore the original position.
+type moveThenFailAndFailRestoreVBAStream struct {
+	VBAFileStream
+	target int64
+	original int64
+	seekErr error
+	restoreErr error
+	targetFailed bool
+	restoreFailed bool
+}
+
+func (s *moveThenFailAndFailRestoreVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && offset == s.target && !s.targetFailed {
+		s.targetFailed = true
+		position, err := s.VBAFileStream.Seek(offset, whence)
+		if err != nil { return position, err }
+		return position, s.seekErr
+	}
+	if whence == io.SeekStart && offset == s.original && s.targetFailed && !s.restoreFailed {
+		s.restoreFailed = true
+		return 0, s.restoreErr
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+// TestBinarySeekPositionQueryAndRestoreFailuresPreserveErrorContext covers
+// failures before positioning and failures while recovering a provider that
+// moved its cursor before returning an error.
+func TestBinarySeekPositionQueryAndRestoreFailuresPreserveErrorContext(t *testing.T) {
+	t.Run("current position query failure", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-seek-current-query-failure.dat"
+		base := &memoryVBAStream{data: []byte("....")}
+		fs.files[path] = base
+		if err := ctx.OpenFileNumber(154, path, VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+		if _, err := base.Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+		file := ctx.openFiles[154]
+		file.lastLoc = 2
+		file.lastGetIncomplete = true
+		queryErr := errors.New("injected current-position query failure")
+		file.stream = &failOnceAtCurrentPositionVBAStream{VBAFileStream: base, err: queryErr}
+		position := int64(9)
+		if _, err := ctx.SeekFileNumber(154, &position); !errors.Is(err, queryErr) {
+			t.Fatalf("Seek error = %v; want query error", err)
+		}
+		if got := len(fs.files[path].data); got != 9 {
+			t.Fatalf("file length after query failure = %d; want completed extension length 9", got)
+		}
+		if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+			t.Fatalf("cursor after query failure = %d, %v; want unchanged 1", cursor, err)
+		}
+		if loc, err := ctx.Loc(154); err != nil || loc != 2 { t.Fatalf("Loc = %d, %v; want 2", loc, err) }
+		if eof, err := ctx.EOF(154); err != nil || !eof { t.Fatalf("EOF = %v, %v; want true", eof, err) }
+		if got, err := ctx.SeekFileNumber(154, &position); err != nil || got != 9 {
+			t.Fatalf("Seek retry = %d, %v; want 9", got, err)
+		}
+		if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+			t.Fatalf("cursor after retry = %d, %v; want 8", cursor, err)
+		}
+		if err := ctx.CloseFileNumber(154); err != nil { t.Fatal(err) }
+	})
+
+	t.Run("restore failure retains both errors", func(t *testing.T) {
+		ctx, fs := newFileIOContext()
+		path := "binary-seek-restore-failure.dat"
+		base := &memoryVBAStream{data: []byte("....")}
+		fs.files[path] = base
+		if err := ctx.OpenFileNumber(155, path, VBAFileBinary, VBAFileReadWrite); err != nil { t.Fatal(err) }
+		if _, err := base.Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+		file := ctx.openFiles[155]
+		file.lastLoc = 3
+		file.lastGetIncomplete = true
+		seekErr := errors.New("injected target positioning failure")
+		restoreErr := errors.New("injected cursor restoration failure")
+		file.stream = &moveThenFailAndFailRestoreVBAStream{
+			VBAFileStream: base, target: 8, original: 1,
+			seekErr: seekErr, restoreErr: restoreErr,
+		}
+		position := int64(9)
+		if _, err := ctx.SeekFileNumber(155, &position); !errors.Is(err, seekErr) || !errors.Is(err, restoreErr) {
+			t.Fatalf("Seek error = %v; want both target and restoration errors", err)
+		}
+		if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+			t.Fatalf("cursor after failed restoration = %d, %v; want provider's moved offset 8", cursor, err)
+		}
+		if loc, err := ctx.Loc(155); err != nil || loc != 3 { t.Fatalf("Loc = %d, %v; want 3", loc, err) }
+		if eof, err := ctx.EOF(155); err != nil || !eof { t.Fatalf("EOF = %v, %v; want true", eof, err) }
+		if got, err := ctx.SeekFileNumber(155, &position); err != nil || got != 9 {
+			t.Fatalf("Seek retry = %d, %v; want 9", got, err)
+		}
+		if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+			t.Fatalf("cursor after retry = %d, %v; want 8", cursor, err)
+		}
+		if loc, err := ctx.Loc(155); err != nil || loc != 3 { t.Fatalf("Loc after retry = %d, %v; want 3", loc, err) }
+		if eof, err := ctx.EOF(155); err != nil || !eof { t.Fatalf("EOF after retry = %v, %v; want true", eof, err) }
+		if err := ctx.CloseFileNumber(155); err != nil { t.Fatal(err) }
+	})
+}
+
 // TestBinaryPutPartialWriteTracksAcceptedBytesAndCanRetry verifies that a
 // failed Binary Put publishes only the byte position actually accepted by the
 // provider. A short nil-error Write is normalized to io.ErrShortWrite; retrying
