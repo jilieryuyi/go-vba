@@ -1,3 +1,13 @@
+## 2026-12-19 — Random source-level UDT variable-width member integration
+
+- [x] Add a source-level Random Get/Put round-trip for a registered stream-layout UDT containing a scalar Variant, a dynamic Long array with non-zero/negative lower bound, and a trailing Byte member.
+- [x] Verify decoded Variant value, dynamic array bounds and element order, trailing scalar alignment, and fixed Random record extent/padding.
+- [x] Keep the regression in the existing `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute the focused Random UDT integration test, broader Get/Put tests, and `go test ./...` on a functioning runner. No test pass is claimed until execution is observed.
+- [ ] Add malformed dynamic member cases to the source-level Random integration path, including full-record cursor advancement and destination atomicity; compare behavior with the Binary staged-decode path.
+- Test commit: pending.
+- Protocol scope: closes a source-level positive-path gap between the already exercised Binary complex UDT stream and Random scalar-only UDT stream; does not claim complete UDT grammar coverage.
+
 ## 2026-12-19 — Declared Variant subtype semantic round-trip matrix
 
 - [x] Extend the existing MS-VBAL Variant descriptor table regression to exercise every currently supported subtype in both Binary and Random modes.
