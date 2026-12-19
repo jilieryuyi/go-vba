@@ -103,3 +103,15 @@
 - [ ] Run focused and full Go tests; Actions execution is still pending runner availability.
 - Implementation commits: `a074534caad47c2e98a11c9a62f4c543e4976edc` (test coverage), `1cca178baaae1c5e57850a15383105a80c8fdf8c` (fixture escape cleanup).
 - Status: boundary regressions committed. No production behavior change was made because the audited CR lookahead path restores a non-LF byte and EOF is derived from the resulting stream cursor.
+
+
+## 2026-12-20 — Clear deferred Input read errors after lookahead rollback
+
+- [x] Reproduce the legal Reader case where Read returns one byte together with `io.EOF`, then Input # performs CR lookahead and seeks back to preserve the next field's first byte.
+- [x] Clear the deferred read error whenever Input # successfully rewinds a lookahead or delimiter byte; otherwise the next field could observe a stale EOF before rereading the restored byte.
+- [x] Apply the state reset to every backward-seek path in `readInputFieldFileNumber`, including CRLF probes and non-delimiter lookahead.
+- [x] Add a regression in the existing `builtin_file_io_test.go` using the existing data-plus-error stream helper; verify both quoted first field and following unquoted field are read intact.
+- [ ] Run focused file-I/O tests and the full Go suite; Actions runner execution remains to be checked.
+- Normative context: [MS-VBAL §5.4.5.10 Input Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f41b8636-a3f5-4501-b1a9-78058017c232) requires fields to be consumed in order from the current file pointer; Microsoft documents Input # field delimiters and EOF behavior.
+- Implementation commits: `8b8556902a460514fcaa543591e10069b5b1b8e4`, `92a569eb1d39c9b82e3d0f15490fc4aacdc22f31`; regression commit: `5a427b6935bf8f1a2468e4599d17f99cfcd3626f`.
+- Status: fix and regression committed; runtime/CI verification is pending.
