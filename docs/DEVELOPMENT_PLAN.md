@@ -10468,3 +10468,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused codec tests and full `go test ./...`; runtime verification remains pending.
 - Status: encoder boundary regression committed; implementation unchanged; no test pass is claimed.
 - Test commit: `3dbcbc1f0667267121d46685f83e4acb9726246c`.
+
+
+## 2026-12-19 — Random dynamic-array rank upper rejection boundary
+
+- [x] Pair the existing 60-dimension encoder acceptance case with a one-over-limit rejection case.
+- [x] Add `TestRandomDynamicArrayEncoderRejectsRankAboveProtocolMaximum` to the existing `internal/interpreter/vba_binary_codec_test.go`.
+- [x] Construct a 61-dimensional array with one element per dimension so the test isolates rank validation rather than payload size.
+- [x] Keep array codec boundary tests in the existing codec test file.
+- [ ] Execute focused codec tests and full `go test ./...`; runtime verification remains pending.
+- Status: encoder rank rejection regression committed; implementation unchanged; no test pass is claimed.
+- Test commit: `1a1acb310481cd5cafc3cb8199145708bb6d55fe`.
