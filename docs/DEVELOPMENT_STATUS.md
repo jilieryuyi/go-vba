@@ -1,3 +1,14 @@
+## 2026-12-19 — Close retry preserves multiple logical and provider locks
+
+- [x] Add a table-driven Close failure/retry regression for Binary, Input, Output, and Append modes.
+- [x] Lock two distinct ranges and verify failed Close preserves both VBA pairing identities and provider locks.
+- [x] Verify Sequential Input/Output/Append coalesce provider locking to one whole-file lock while retaining two logical references.
+- [x] Retry Close after a fail-once provider error and verify the file number, logical locks, provider references, and provider locks are all cleared only after successful Close.
+- [x] Keep coverage in `internal/interpreter/builtin_file_io_test.go`; no additional test file.
+- [ ] Verify focused tests and full Linux/Windows CI results for this commit.
+- Test commit: `6a1b6cacb720504faba8184558ba06cdc3f0a891`.
+- Protocol scope: strengthens LP-05 Close lifecycle retry coverage; it does not establish full MS-VBAL file-I/O conformance.
+
 ## 2026-12-19 — Follow-up repair of test merge and parser call sites
 
 - [x] Remove the duplicate closure in the consolidated UDT Get test in `internal/interpreter/get_put_file_test.go`.
