@@ -5904,3 +5904,60 @@ func TestBinaryGetPutUDTFixedArrayAndNestedUDTMembersFromSource(t *testing.T) {
 	if equal, err := tail.Equal(runtime.Long(0x55667788)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", tail, equal, err) }
 	if len(fs.files["stream-binary-nested.dat"].data) == 0 { t.Fatal("Binary Put wrote no data") }
 }
+
+
+func TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCursor(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "zero rank", data: []byte{0, 0}},
+		{name: "rank exceeds limit", data: []byte{61, 0}},
+		{name: "zero dimension size", data: []byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9}},
+		{name: "upper bound overflows Long", data: []byte{1, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f, 9}},
+		{name: "truncated dimension descriptor", data: []byte{1, 0, 1, 0, 0}},
+	}
+	for index, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			fileName := fmt.Sprintf("stream-binary-invalid-array-%d.dat", index)
+			fs.files[fileName] = &memoryVBAStream{data: append([]byte(nil), tc.data...)}
+			module := &ast.Module{Name: fmt.Sprintf("BinaryInvalidArray%d", index), Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+					{Name: "Values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+					{Name: "Tail", Type: &ast.TypeReference{Name: "Byte"}},
+				}},
+			}}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
+			if err != nil { t.Fatal(err) }
+			if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+			emptyArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(0))
+			if err != nil { t.Fatal(err) }
+			original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
+				"Values": emptyArray, "Tail": runtime.Byte(77),
+			})
+			if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
+			source := fmt.Sprintf("Open %q For Binary Access Read Write As #208\nGet #208, 1, record", fileName)
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+			statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+			if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+			if err := ctx.Execute(statements); err == nil { t.Fatal("malformed dynamic-array descriptor unexpectedly decoded") }
+			got, err := ctx.Variables.Get("record")
+			if err != nil { t.Fatal(err) }
+			tail, err := got.Field("Tail")
+			if err != nil { t.Fatal(err) }
+			if equal, err := tail.Equal(runtime.Byte(77)); err != nil || !equal { t.Fatalf("failed Get changed Tail: %v (equal=%v err=%v)", tail, equal, err) }
+			gotArray, err := got.Field("Values")
+			if err != nil { t.Fatal(err) }
+			bounds, err := gotArray.ArrayBounds()
+			if err != nil { t.Fatal(err) }
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 0}) { t.Fatalf("failed Get changed array bounds: %#v", bounds) }
+			position, err := ctx.SeekFileNumber(208, nil)
+			if err != nil { t.Fatal(err) }
+			if position != 1 { t.Fatalf("failed Get moved Binary cursor to %d, want 1", position) }
+			if !bytes.Equal(fs.files[fileName].data, tc.data) { t.Fatal("failed Get modified source bytes") }
+		})
+	}
+}
