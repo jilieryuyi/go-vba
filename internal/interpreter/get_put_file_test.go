@@ -10117,3 +10117,22 @@ func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPutEvaluatesRecordNumberBeforeDataExpression(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "put-record-before-data.bin"
+	fs.files[path] = &memoryVBAStream{}
+	err := executeFileSourceResultForTest(ctx, "Open \""+path+"\" For Binary Access Read Write As #147\nPut #147, \"not-a-position\", 1 / 0")
+	if err == nil {
+		t.Fatal("expected invalid Put record position to fail")
+	}
+	if !strings.Contains(err.Error(), "Put position") {
+		t.Fatalf("error = %v; want record-position coercion error before data evaluation", err)
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "division") {
+		t.Fatalf("data expression was evaluated before invalid record position: %v", err)
+	}
+	if got := fs.files[path].data; len(got) != 0 {
+		t.Fatalf("invalid Put wrote bytes before failing: %v", got)
+	}
+}
