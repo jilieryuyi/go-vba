@@ -3059,6 +3059,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	o.context.declarationScope = classDeclarationScope(o.class)
 	defer func() { o.context.declarationScope = previousDeclarationScope }()
 	parameters := procedure.Parameters
+	isScalarSetterValueParameter := func(parameterIndex int, parameter *ast.Parameter) bool {
+		if procedure.Kind != ast.PropertyLetProcedure && procedure.Kind != ast.PropertySetProcedure {
+			return false
+		}
+		if parameterIndex != len(parameters)-1 || parameter == nil {
+			return false
+		}
+		return !parameter.IsArray && len(parameter.Dimensions) == 0
+	}
 	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
 	if signatureErr != nil {
 		return runtime.Variant{}, updated, signatureErr
@@ -3114,7 +3123,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+		if parameter == nil || isScalarSetterValueParameter(parameterIndex, parameter) || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 			continue
 		}
 		identity, identityErr := sampleHostArgumentIdentity(reference)
@@ -3139,7 +3148,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+		if parameter == nil || isScalarSetterValueParameter(parameterIndex, parameter) || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 			continue
 		}
 		identity := referenceKeyByParameter[parameterIndex]
@@ -3188,7 +3197,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || isNilHostArgumentReference(reference) ||
+		if parameter == nil || isScalarSetterValueParameter(parameterIndex, parameter) || parameter.Passing != ast.ByRef || isNilHostArgumentReference(reference) ||
 			supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 			continue
 		}
@@ -3298,7 +3307,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			reference := supplied[inputIndex].Reference
 			// An explicit Missing sentinel on an Optional argument represents an
 			// omitted argument, not a caller-owned storage location.
-			if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			if parameter == nil || isScalarSetterValueParameter(parameterIndex, parameter) || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 				continue
 			}
 			key := referenceKeyByParameter[parameterIndex]
@@ -3368,6 +3377,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		if err != nil {
 			return runtime.Variant{}, updated, err
 		}
+		// MS-VBAL 3.0 §5.3.1.7: the final scalar value parameter of a
+		// Property Let/Set is runtime ByVal even if declared ByRef. Do not
+		// bind its Host reference, and keep its local value eligible for the
+		// ordinary typed ByVal Let-coercion performed at frame entry.
+		if last := len(parameters)-1; last >= 0 && last < len(bound) &&
+			isScalarSetterValueParameter(last, parameters[last]) && last < len(values) &&
+			values[last].Kind() != runtime.MissingKind && parameters[last].Passing == ast.ByRef {
+			bound[last] = procedureArgument{value: values[last].Clone(), forcedByVal: true}
+		}
 		// Stage each distinct caller-owned location once. Parameters carrying the
 		// same explicit identity receive separate typed cells backed by one shared
 		// staged value, so writes through one alias are immediately visible to the
@@ -3392,7 +3410,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 			parameter := parameters[parameterIndex]
 			reference := supplied[inputIndex].Reference
-			if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || !hasReferenceSnapshot[parameterIndex] {
+			if parameter == nil || isScalarSetterValueParameter(parameterIndex, parameter) || parameter.Passing != ast.ByRef || reference == nil || !hasReferenceSnapshot[parameterIndex] {
 				continue
 			}
 			key := referenceKeyByParameter[parameterIndex]
