@@ -1,3 +1,14 @@
+## 2026-12-19 — Close failure retains lock state for retry
+
+- [x] Add a provider that fails its first Close without closing the underlying stream, then succeeds on retry.
+- [x] Lock a Binary byte range and verify failed Close retains the registered file number, interpreter lock bookkeeping, and provider lock.
+- [x] Verify successful Close retry unregisters the file number, closes the stream, and releases provider locks.
+- [x] Keep the regression in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [ ] Execute focused Close/Lock/Unlock tests and full `go test ./...`; record actionable runner output when available.
+- [ ] Continue audit for CloseAllFiles retries, partial UnlockAll provider behavior, and protocol wording for file lock lifetime.
+- Test commit: `9a7a1eb44c343fc421f654acfdf67ba1cf8b0a22`. Runtime execution remains unverified; no test pass is claimed.
+- Protocol scope: verifies retry bookkeeping and successful provider close lock release; does not establish provider guarantees when Close partially releases resources before returning an error.
+
 ## 2026-12-19 — Random Put commits data before failed implicit record advance
 
 - [x] Add a regression in the existing `internal/interpreter/binary_file_io_test.go` that injects a one-shot provider failure while positioning after a complete Random Put.
