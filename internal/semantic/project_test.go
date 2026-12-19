@@ -3576,3 +3576,57 @@ func TestResolveStatementsBindsNestedWithRelativeReferences(t *testing.T) {
 		t.Fatal("lexical resolution mutated the original leading-dot expression")
 	}
 }
+
+
+func TestResolveStatementsKeepsWithReceiverAcrossNestedControlFlowAndRestoresScope(t *testing.T) {
+	relative := func(name string) ast.Expression {
+		return &ast.MemberExpression{Name: name}
+	}
+	statements := []ast.Statement{
+		&ast.WithStatement{
+			Receiver: &ast.IdentifierExpression{Name: "customer"},
+			Body: []ast.Statement{
+				&ast.IfStatement{Branches: []*ast.IfBranch{{
+					Condition: relative("Enabled"),
+					Body: []ast.Statement{
+						&ast.AssignmentStatement{
+							Target: relative("Value"),
+							Value:  relative("Input"),
+						},
+					},
+				}}},
+				&ast.ForStatement{
+					Variable: "index",
+					From:     relative("First"),
+					To:       relative("Last"),
+					Body:     []ast.Statement{&ast.ExpressionStatement{Expression: relative("Item")}},
+				},
+			},
+		},
+		// A leading-dot expression after End With must not inherit customer.
+		&ast.ExpressionStatement{Expression: relative("Outside")},
+	}
+	scope := NewScope("test", ProcedureScope, nil)
+	if err := scope.Declare(&Symbol{Name: "customer", Kind: VariableSymbol}); err != nil {
+		t.Fatal(err)
+	}
+
+	bindings := ResolveStatements(statements, scope)
+	customerReferences := 0
+	for _, binding := range bindings {
+		if binding.Name == "customer" && binding.Symbol != nil {
+			customerReferences++
+		}
+	}
+	if customerReferences != 7 {
+		t.Fatalf("resolved customer references = %d, want 7 (With receiver, If condition, assignment target/value, For bounds, and loop body); bindings=%#v", customerReferences, bindings)
+	}
+	for _, binding := range bindings {
+		if binding.Node == statements[1].(*ast.ExpressionStatement).Expression {
+			t.Fatal("leading-dot expression outside With unexpectedly produced a lexical binding")
+		}
+	}
+	if statements[0].(*ast.WithStatement).Body[0].(*ast.IfStatement).Branches[0].Condition.(*ast.MemberExpression).Receiver != nil {
+		t.Fatal("lexical resolution mutated the original nested With expression")
+	}
+}
