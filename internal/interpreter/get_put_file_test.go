@@ -8205,8 +8205,8 @@ func TestRandomSeekExtentFailurePreservesCursorAndCanRetry(t *testing.T) {
 	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
 		t.Fatalf("cursor after successful Random Seek = %d, %v; want record 3 offset 8", cursor, err)
 	}
-	if loc, err := ctx.Loc(142); err != nil || loc != 3 {
-		t.Fatalf("Loc after successful Random Seek = %d, %v; want 3", loc, err)
+	if loc, err := ctx.Loc(142); err != nil || loc != 1 {
+		t.Fatalf("Loc after successful Random Seek = %d, %v; want last completed record 1", loc, err)
 	}
 	if err := ctx.CloseFileNumber(142); err != nil { t.Fatal(err) }
 }
