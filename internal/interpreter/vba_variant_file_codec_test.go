@@ -1223,3 +1223,46 @@ func TestVBAFileRandomStringEncoderRespectsRecommendedLimitAndNeverEmitsExtended
 		t.Fatal("string beyond the configured MS-VBAL recommended limit must be rejected")
 	}
 }
+
+
+func TestVBAFileVariantEmptyAndNullDescriptorsDoNotConsumeFollowingValues(t *testing.T) {
+	// Empty and Null have descriptor-only payloads in both Binary and Random
+	// Variant streams. In particular, they must not consume bytes belonging
+	// to the next adjacent value.
+	for _, random := range []bool{false, true} {
+		mode := map[bool]string{false: "Binary", true: "Random"}[random]
+		t.Run(mode, func(t *testing.T) {
+			values := []runtime.Variant{runtime.Empty(), runtime.Null(), runtime.Long(0x12345678)}
+			var stream []byte
+			for _, value := range values {
+				encoded, err := encodeVBAFileVariant(value, random)
+				if err != nil {
+					t.Fatalf("encode %s: %v", value.Kind(), err)
+				}
+				stream = append(stream, encoded...)
+			}
+
+			offset := 0
+			for index, want := range values {
+				got, consumed, err := decodeVBAFileVariant(runtime.Empty(), stream[offset:], random)
+				if err != nil {
+					t.Fatalf("decode value %d (%s): %v", index, want.Kind(), err)
+				}
+				if consumed <= 0 || consumed > len(stream)-offset {
+					t.Fatalf("decode value %d consumed %d bytes with %d remaining", index, consumed, len(stream)-offset)
+				}
+				equal, equalErr := got.Equal(want)
+				if equalErr != nil || !equal {
+					t.Fatalf("decoded value %d = %v; want %v (equal=%v, err=%v)", index, got, want, equal, equalErr)
+				}
+				if index < 2 && consumed != 2 {
+					t.Fatalf("descriptor-only %s consumed %d bytes; want exactly 2", want.Kind(), consumed)
+				}
+				offset += consumed
+			}
+			if offset != len(stream) {
+				t.Fatalf("decoded %d of %d stream bytes; trailing=%x", offset, len(stream), stream[offset:])
+			}
+		})
+	}
+}
