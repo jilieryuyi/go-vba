@@ -2773,3 +2773,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Add equivalent failure-rollback cases for malformed Variant descriptors and dynamic-array descriptors at nonzero offsets; confirm cursor semantics against MS-VBAL before expanding assertions.
 - Test commit: `6c75a9123b6b384dd732dae9abcdcdc29ae08f49`.
 - Status: nonzero-offset truncation is now represented for a fixed-width UDT payload; malformed variable-width payloads remain open. LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Malformed Binary UDT dynamic-array descriptors at nonzero offsets
+
+- [x] Extend `TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCursor` in the existing `internal/interpreter/get_put_file_test.go` to place malformed descriptor payloads after a two-byte prefix and address them using Binary byte position 3.
+- [x] Cover zero rank, excessive rank, zero dimension size, Long upper-bound overflow, and truncated dimension descriptors at the nonzero offset.
+- [x] Assert destination fields and array bounds remain unchanged, cursor remains at its pre-Get position, and prefix/payload/trailing sentinel source bytes are preserved.
+- [ ] Add equivalent nonzero-offset malformed Variant-element descriptor coverage for UDT dynamic Variant arrays; distinguish malformed descriptor from truncated payload and confirm Binary cursor behavior.
+- [ ] Execute focused tests and full Go suite on a functioning runner; no test pass is claimed without logs.
+- Test commit: `002e327ac2bad6a519fe3115a11b56c0d535657c`.
+- Status: nonzero-offset malformed dynamic-array descriptor coverage added; malformed Variant element descriptors at nonzero offsets remain open. LP-05/LP-06 remain **In progress**.
