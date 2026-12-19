@@ -135,48 +135,21 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 	return c.nextDirMatch()
 }
 
-// matchVBADirPattern implements the wildcard operators accepted by VBA Dir:
-// * (zero or more characters), ? (one character), # (one decimal digit), and
-// bracket character lists/ranges. Matching is case-insensitive, as on Windows.
+// matchVBADirPattern implements the two wildcard operators defined for VBA Dir:
+// * matches zero or more characters and ? matches exactly one character.
+// Other characters, including # and square brackets, are literal in Dir
+// patterns (the richer character-class syntax belongs to Like matching).
+// Matching is case-insensitive to model Windows file lookup.
 func matchVBADirPattern(pattern, name string) (bool, error) {
-	patternRunes := []rune(pattern)
 	var normalized strings.Builder
-	for i := 0; i < len(patternRunes); i++ {
-		ch := patternRunes[i]
-		if ch == '\\' {
-			normalized.WriteRune(ch)
-			if i+1 < len(patternRunes) {
-				i++
-				normalized.WriteRune(patternRunes[i])
-			}
+	for _, ch := range pattern {
+		if ch == '[' {
+			// path.Match treats '[' as a character-class opener. Escape it so
+			// Dir treats it as an ordinary filename character instead.
+			normalized.WriteString(`\\[`)
 			continue
 		}
-		if ch == '#' {
-			normalized.WriteString("[0-9]")
-			continue
-		}
-		if ch != '[' {
-			normalized.WriteRune(ch)
-			continue
-		}
-
-		// Go's path.Match uses ^ for a negated class; VBA Dir uses !.
 		normalized.WriteRune(ch)
-		classStart := i + 1
-		classEnd := classStart
-		for classEnd < len(patternRunes) && patternRunes[classEnd] != ']' {
-			classEnd++
-		}
-		if classEnd == len(patternRunes) {
-			normalized.WriteString(string(patternRunes[classStart:]))
-			break
-		}
-		if classStart < classEnd && patternRunes[classStart] == '!' {
-			normalized.WriteRune('^')
-			classStart++
-		}
-		normalized.WriteString(string(patternRunes[classStart : classEnd+1]))
-		i = classEnd
 	}
 	return path.Match(strings.ToLower(normalized.String()), strings.ToLower(name))
 }
