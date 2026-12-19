@@ -1133,6 +1133,45 @@ func TestVBAFileVariantArrayRoundTripCoversEveryScalarSubtype(t *testing.T) {
 	}
 }
 
+// TestVBAFileVariantArrayRoundTripPreservesMultidimensionalBounds verifies the flattened Variant element stream does not erase
+// the destination's multidimensional shape or non-zero/negative subscripts.
+func TestVBAFileVariantArrayRoundTripPreservesMultidimensionalBounds(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -2, Upper: -1}, {Lower: 3, Upper: 4}}
+	makeArray := func(values []runtime.Variant) runtime.Variant {
+		t.Helper()
+		array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+		if err != nil { t.Fatal(err) }
+		indices := [][]int64{{-2, 3}, {-2, 4}, {-1, 3}, {-1, 4}}
+		for i, value := range values {
+			if err := array.SetArrayAt(indices[i], value); err != nil { t.Fatal(err) }
+		}
+		return array
+	}
+	values := []runtime.Variant{runtime.String("alpha"), runtime.Long(42), runtime.Boolean(true), runtime.String("omega")}
+	for _, random := range []bool{false, true} {
+		mode := map[bool]string{false: "Binary", true: "Random"}[random]
+		t.Run(mode, func(t *testing.T) {
+			wire, err := encodeVBAFileVariantArrayElements(makeArray(values), random)
+			if err != nil { t.Fatalf("encode %s: %v", mode, err) }
+			placeholders := []runtime.Variant{runtime.String("xxxxx"), runtime.Empty(), runtime.Empty(), runtime.String("xxxxx")}
+			got, err := decodeVBAFileVariantArrayInto(makeArray(placeholders), wire, random)
+			if err != nil { t.Fatalf("decode %s: %v", mode, err) }
+			gotBounds, err := got.ArrayBounds()
+			if err != nil { t.Fatal(err) }
+			if len(gotBounds) != len(bounds) || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+				t.Fatalf("decoded bounds = %+v, want %+v", gotBounds, bounds)
+			}
+			indices := [][]int64{{-2, 3}, {-2, 4}, {-1, 3}, {-1, 4}}
+			for i, index := range indices {
+				value, err := got.ArrayAt(index)
+				if err != nil { t.Fatalf("ArrayAt(%v): %v", index, err) }
+				equal, equalErr := value.Equal(values[i])
+				if equalErr != nil || !equal { t.Errorf("ArrayAt(%v) = %v, want %v (equal=%v, err=%v)", index, value, values[i], equal, equalErr) }
+			}
+		})
+	}
+}
+
 // TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement verifies
 // that a syntactically complete first element is not published when a later
 // Variant descriptor is invalid. Both file modes must preserve the complete
