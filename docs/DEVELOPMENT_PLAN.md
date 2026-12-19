@@ -11534,3 +11534,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit: `d4aeeaacbec6f0da420ad3a41e10927f24b848ea`.
 - CI observation: all recent workflow runs #25982–#25988 remain queued with no job steps started; treat this as runner/queue blockage, not a test pass or code failure.
 
+## 2026-12-20 — UDT array Get identity failure atomicity
+
+- [x] Strengthened `TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity` with a non-empty Binary payload.
+- [x] Asserted declaration-identity validation rejects the destination before reading bytes, preserves the open file association, leaves the stream cursor at zero, and does not modify the payload.
+- [x] Reused `internal/interpreter/get_put_file_test.go`; no additional test file.
+- [ ] Focused/full Go and Windows CI execution remains pending; queued workflows are not pass evidence.
+- Protocol mapping: MS-VBAL §5.4.5.12 UDT array destination declaration compatibility plus failure-side-effect ordering. This covers the fixed UDT-array destination mismatch boundary; nested composite graph compatibility remains open.
+- Test commit: `5edcf4e62baa096b2bc9a04fcc65a367f1670095`.
+
