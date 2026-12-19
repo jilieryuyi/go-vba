@@ -10027,4 +10027,31 @@ func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
 	if err := ctx.CloseFileNumber(193); err != nil {
 		t.Fatal(err)
 	}
+
+	// Random Seek uses the same Variant-to-Long coercion before translating
+	// the 1-based record number into a byte offset.
+	randomPath := "seek-numeric-string-random.dat"
+	randomStream := &memoryVBAStream{data: []byte("abcdefgh"), pos: 0}
+	fs.files[randomPath] = randomStream
+	if err := ctx.OpenFileNumber(194, randomPath, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(194, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := executeFileSourceResultForTest(ctx, `Seek #194, "3"`); err != nil {
+		t.Fatalf("Random Seek with numeric String position failed: %v", err)
+	}
+	if cursor, err := randomStream.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after Random numeric String Seek = %d, %v; want byte offset 8", cursor, err)
+	}
+	if size, err := ctx.LOF(194); err != nil || size != 12 {
+		t.Fatalf("LOF after Random numeric String Seek = %d, %v; want record-3 extent 12", size, err)
+	}
+	if loc, err := ctx.Loc(194); err != nil || loc != 3 {
+		t.Fatalf("Loc after Random numeric String Seek = %d, %v; want record 3", loc, err)
+	}
+	if err := ctx.CloseFileNumber(194); err != nil {
+		t.Fatal(err)
+	}
 }
