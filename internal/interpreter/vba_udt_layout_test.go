@@ -5652,6 +5652,9 @@ func TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix(t *testing.T) {
 				if consumed != 0 {
 					t.Errorf("prefix %d consumed %d bytes on failure, want 0", prefix, consumed)
 				}
+				if decoded != nil {
+					t.Errorf("prefix %d returned partial fields on failure: %#v", prefix, decoded)
+				}
 			}
 
 			withFollowing := append(append([]byte(nil), randomBytes...), 0xaa, 0xbb)
