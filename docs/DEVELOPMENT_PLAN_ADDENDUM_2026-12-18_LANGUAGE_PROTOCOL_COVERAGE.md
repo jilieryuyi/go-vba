@@ -2851,3 +2851,5 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Verify zero-byte Get semantics against the exact MS-VBAL Binary Get rule and run focused/full tests on a functioning runner.
 - Test commit: 1aaf3914840fd2ee62071afb9c1886135f469a2d.
 - Status: explicit coverage now includes incomplete read, zero-byte Get, successful subsequent Get, and complete-but-undecodable payload; LP-06 remains **In progress** pending normative and runtime verification.
+
+- Normative clarification: MS-VBAL §5.4.5.12 specifies the Binary Get byte-position and value/descriptor read sizes, but does not define a standalone zero-byte Get operation (the grammar requires a variable). Therefore the zero-byte primitive test is an internal API regression only and is **not counted** as protocol coverage until a reachable language-level case and normative basis are established. Reference: https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
