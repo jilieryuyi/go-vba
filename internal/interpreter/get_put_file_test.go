@@ -8252,3 +8252,49 @@ func TestRandomSeekPositionFailureRetainsExtendedFileAndCanRetry(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(143); err != nil { t.Fatal(err) }
 }
+
+// TestBinaryGetPositionSeekFailurePreservesStateAndCanRetry verifies that a
+// failed explicit Binary Get positioning seek does not alter the cursor,
+// Loc, or prior EOF state, and that the same Get can be retried.
+func TestBinaryGetPositionSeekFailurePreservesStateAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-get-position-seek-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("ABCD")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(144, path, VBAFileBinary, VBAFileRead); err != nil { t.Fatal(err) }
+	file := ctx.openFiles[144]
+	file.lastLoc = 4
+	file.lastGetIncomplete = false
+	if _, err := base.Seek(1, io.SeekStart); err != nil { t.Fatal(err) }
+
+	seekErr := errors.New("injected Binary Get position failure")
+	file.stream = &failOnceAtSeekVBAStream{VBAFileStream: base, offset: 2, err: seekErr}
+	position := int64(3)
+	if data, err := ctx.GetFileBytes(144, &position, 2); !errors.Is(err, seekErr) || len(data) != 0 {
+		t.Fatalf("Binary Get after positioning failure = %q, %v; want empty data and injected error", data, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+		t.Fatalf("cursor after failed Binary Get positioning = %d, %v; want restored cursor 1", cursor, err)
+	}
+	if loc, err := ctx.Loc(144); err != nil || loc != 4 {
+		t.Fatalf("Loc after failed Binary Get positioning = %d, %v; want prior Loc 4", loc, err)
+	}
+	if eof, err := ctx.EOF(144); err != nil || eof {
+		t.Fatalf("EOF after failed Binary Get positioning = %v, %v; want unchanged false", eof, err)
+	}
+
+	data, err := ctx.GetFileBytes(144, &position, 2)
+	if err != nil || string(data) != "CD" {
+		t.Fatalf("retry Binary Get = %q, %v; want CD", data, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
+		t.Fatalf("cursor after successful Binary Get = %d, %v; want 4", cursor, err)
+	}
+	if loc, err := ctx.Loc(144); err != nil || loc != 4 {
+		t.Fatalf("Loc after successful Binary Get = %d, %v; want 4", loc, err)
+	}
+	if eof, err := ctx.EOF(144); err != nil || eof {
+		t.Fatalf("EOF after successful Binary Get = %v, %v; want false", eof, err)
+	}
+	if err := ctx.CloseFileNumber(144); err != nil { t.Fatal(err) }
+}
