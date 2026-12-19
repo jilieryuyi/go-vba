@@ -192,7 +192,7 @@ func decodeVBAFileStringWithCodec(destination runtime.Variant, data []byte, rand
 	if random {
 		if len(data) < 2 { return runtime.Variant{}, fmt.Errorf("VBA file I/O: short Random string descriptor") }
 		length = int(binary.LittleEndian.Uint16(data[:2]))
-		if length == 0xffff { return runtime.Variant{}, fmt.Errorf("VBA file I/O: extended-length strings are not supported") }
+		if length == 0xffff { return runtime.Variant{}, fmt.Errorf("VBA file I/O: Random String 0xffff length marker is reserved and not supported") }
 		offset = 2
 	}
 	if length > maxVBAFileStringLength { return runtime.Variant{}, fmt.Errorf("VBA file I/O: string length %d exceeds supported maximum %d", length, maxVBAFileStringLength) }
