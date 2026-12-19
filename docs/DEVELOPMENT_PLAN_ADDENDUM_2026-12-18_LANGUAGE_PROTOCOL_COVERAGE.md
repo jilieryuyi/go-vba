@@ -2542,3 +2542,12 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Keep both cases together in the existing `internal/interpreter/get_put_file_test.go` module test file.
 - [ ] Execute the focused UDT layout tests and `go test ./...` on a functioning Go runner; no test pass is claimed without execution output.
 - [ ] Continue LP-06 with supported nested UDT/fixed-array combinations, field offsets, and malformed-record atomicity. Variant-array-in-UDT is tracked as a protocol rejection boundary, not an implementation feature.
+
+
+## 2026-12-19 — UDT array-shape rejection boundary (scope correction)
+
+- [x] Correct the prior test scope: the runtime `Kind` enum has no `VariantKind`; Variant is represented by a container whose actual value subtype is separate. A test must not refer to a nonexistent kind or claim to construct a Variant-typed field.
+- [x] Replace that invalid test with focused validation cases for a dynamic array UDT member and an array whose element kind is itself Array; both are rejected by the explicit fixed-layout validator.
+- [x] Keep the cases in the existing `internal/interpreter/get_put_file_test.go` module test file.
+- [ ] Execute the focused UDT layout tests and `go test ./...` on a functioning Go runner; no test pass is claimed without execution output.
+- [ ] Verify the MS-VBAL UDT member restrictions separately against the normative specification before adding any test that labels a specific source declaration as a Variant member. Do not treat unsupported runtime Kind combinations as proof of Variant-specific protocol coverage.
