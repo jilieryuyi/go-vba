@@ -3003,3 +3003,15 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [x] Folded Get operand assertions into the existing consolidated file-I/O reference collection test, avoiding a separate test function for the same module scenario.
 - Commits: `af7f4fd77add46ee674bbf5d56a03c373a27208f`, `2757569cc5897c042cdec47458412d6d33108aba`.
 - Status: source-level correction and test consolidation committed; CI execution still required.
+
+
+## 2026-12-20 — Deduplicate local declaration Option Explicit diagnostics
+
+- [x] Audited the two local-declaration paths and found array-bound/Const-value operands were diagnosed through both `ResolveStatements` and `diagnoseLocalDeclarationExpressions`, while fixed-length String expressions used only the latter.
+- [x] Removed local declarations from the statement-only lexical collector; declaration operands now use the dedicated declaration-expression diagnostic traversal.
+- [x] Updated `ResolveAndDiagnoseOptionExplicit` to include nested local declaration expressions through that same dedicated path, preserving its public Option Explicit behavior.
+- [x] Added a consolidated regression in `internal/semantic/statement_resolution_test.go` for array bounds, fixed-length String size, and Const initializer; each must produce exactly one SEM007.
+- [x] Extended the project-level regression in `internal/semantic/project_test.go` to cover local array bounds and Const initializers alongside fixed-length expressions.
+- [ ] Execute focused tests and full Go suite; GitHub Actions runner execution remains pending.
+- Commits: `d87dadc15fa6127d3f9897dacc629e924e72deae` (implementation), `51cfd870a038c940256d1a86e7d633b1946f9127` (focused regression), `4c79a3f7dac6af7b21d104f1bc5d31421b57716e` (project regression).
+- Status: duplicate diagnostic path removed at source level; CI verification pending.
