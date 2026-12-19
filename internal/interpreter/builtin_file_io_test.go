@@ -7371,3 +7371,42 @@ func TestVBAFileNumberDomainAndFreeFileUpperBoundary(t *testing.T) {
 		t.Fatalf("close file-number boundary fixtures: %v", err)
 	}
 }
+
+
+func TestOpenRandomLenAcceptsBothVBAIntegerBoundaries(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		number int
+		length int
+	}{
+		{name: "minimum", number: 114, length: 1},
+		{name: "maximum", number: 115, length: math.MaxInt16},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, _ := newFileIOContext()
+			source := fmt.Sprintf("Open \"%s.dat\" For Random As #%d Len = %d", test.name, test.number, test.length)
+			if err := executeFileSourceResultForTest(ctx, source); err != nil {
+				t.Fatalf("%s: %v", source, err)
+			}
+			file := ctx.openFiles[test.number]
+			if file == nil || file.recordLen != int64(test.length) {
+				t.Fatalf("Random record length = %#v; want %d", file, test.length)
+			}
+			if err := ctx.CloseFileNumber(test.number); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	ctx, provider := newFileIOContext()
+	err := executeFileSourceResultForTest(ctx, `Open "zero-length.dat" For Random As #116 Len = 0`)
+	if err == nil {
+		t.Fatal("Random Len=0 should be rejected below the VBA Integer minimum")
+	}
+	if ctx.openFiles[116] != nil {
+		t.Fatal("invalid Random Len left a file number registered")
+	}
+	if stream := provider.files["zero-length.dat"]; stream != nil {
+		t.Fatal("invalid Random Len should be rejected before opening the stream")
+	}
+}
