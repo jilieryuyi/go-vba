@@ -6944,3 +6944,26 @@ func TestRandomFileRecordPutPreservesExistingBufferRemainder(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+// TestRandomPutVariableLengthStringPreservesRecordBufferSuffix verifies the
+// Put statement's variable-length String descriptor and confirms that the
+// unused part of a short Random record retains the pre-existing file-buffer
+// bytes.
+func TestRandomPutVariableLengthStringPreservesRecordBufferSuffix(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-string-buffer-suffix.dat"
+	original := []byte{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17}
+	fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+
+	executeFileSource(t, ctx, `Dim value As String
+value = "A"
+Open "`+path+`" For Random Access Read Write As #222 Len = 8
+Put #222, 1, value
+Close #222`)
+
+	want := []byte{0x01, 0x00, 'A', 0x13, 0x14, 0x15, 0x16, 0x17}
+	if got := fs.files[path].data; !bytes.Equal(got, want) {
+		t.Fatalf("Random Put String bytes = %x, want %x", got, want)
+	}
+}
