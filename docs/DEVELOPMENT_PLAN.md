@@ -11680,3 +11680,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] CI remains queued with zero steps; no focused/full test result is available. Verify all sequential commits once a runner starts.
 - Commits: `8cb9c66c4ca793b528257edc1d6da03407a531de` (member/index classification), `f2b8976e7d3ba6298115ff973154fb05977df5fe` (UDT member tests), `7c437e1fdc33c262cc553937c809614c254911a7` (indexed UDT test), `1ba7fbc5e56cbef9dd37d4248eda68e07c08ed82` (diagnostic formatting), `bcd822ddaca0dc9147ca83196f8073f4addefa44` (expected diagnostic count).
 - Status: static coverage expanded for UDT fields and array elements; full expression classification and executable validation remain open. Protocol coverage remains unmeasured.
+
+## 2026-12-20 — Get class-member and local declaration resolution
+
+- [x] Resolve statically declared Object/Class/UDT types from procedure-local variables and parameters when their symbols do not carry pre-bound `DeclaredType` metadata.
+- [x] Extend Get target classification through class-instance receivers using `ResolveClassInstanceMember`; public class data members are classified by their declared type and current module visibility.
+- [x] Add a consolidated semantic regression test covering a local Object variable and an Object-typed public class field reached through an instance member expression. Tests remain in `internal/semantic/project_test.go`.
+- [x] Fix the recursive member-resolution call to propagate module/reference context; update the diagnostic comment to reflect the supported static cases.
+- [ ] Property accessor lvalues, default members, With-relative targets, late-bound dispatch, and qualified module-member paths are not fully classified yet. Do not treat this increment as complete Get grammar coverage.
+- [ ] Confirm all recent Go changes compile and pass after GitHub Actions runners start; current observed Actions jobs remain queued with zero steps.
+- Commits: `038fb5e7dc239797d49a627b9c9a424d06e9f09f` (class/local target type resolution), `446381a559572a36fb91729ebb38d7d52914a69c` (class/local regression test), `085297de138580f76f2ea247428540a323b3a311` (recursive context propagation and comment correction).
+- Status: static classification expanded to class data members and locally declared targets; executable validation and remaining expression forms are open. Protocol coverage remains unmeasured.
