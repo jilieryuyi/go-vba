@@ -1,3 +1,15 @@
+## 2026-12-19 — Follow-up fixes from CI #25507
+
+- [x] Fix `context.go` stateful GoTo target scope: keep the stateful target available to the Do/While/With transfer branch.
+- [x] Define the missing `ErrForLoopNotInitialized` interpreter error used by GoTo/Resume entry into an uninitialized For loop.
+- [x] Recognize `#` as a file-number marker after `Width` and `Reset`, avoiding false unterminated-date diagnostics for these statements.
+- [x] Tighten `canSharePropertyName`: only distinct Property Get/Let/Set accessors may share a name; ordinary procedures and non-property declarations now conflict.
+- [ ] Correct the numeric statement-label diagnostic mismatch (PAR286 vs expected PAR252).
+- [ ] Run the consolidated parser/lexer/semantic/interpreter tests and full CI; no local test execution is available through the GitHub source-edit workflow.
+- [ ] Investigate Windows native Automation and unsafe.Pointer vet findings after the Linux compile/test gate is green.
+- Fix commits: `93e4c4d2`, `1cf5fb21`, `81223a33`.
+- CI: run #25615 was still queued at the last status check; the earlier #25507 log remains the source of the listed failures. Do not treat queued jobs as a pass.
+
 ## 2026-12-19 — CI #25507 diagnosis and immediate source repairs
 
 - [x] Inspect the failed Linux and Windows jobs for the main-branch file-I/O/lock test head (`6a1b6cacb720504faba8184558ba06cdc3f0a891`).
