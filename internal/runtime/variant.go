@@ -1,4 +1,4 @@
-﻿// Package runtime implements VBA language values without depending on an Office host.
+// Package runtime implements VBA language values without depending on an Office host.
 package runtime
 
 import (
