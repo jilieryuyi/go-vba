@@ -23703,3 +23703,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Recounted DEVELOPMENT_PLAN.md after the new task entry: 3,471 completed checkboxes / 5,401 registered tasks = 64.27% task-delivery completion. This is not MS-VBAL protocol coverage, test coverage, or VBA compatibility.
 - Push CI run #25890 (ID 50516750591), associated with the test commit, is queued. Both Test (Go 1.23) and Windows native Automation (Go 1.23) have status=queued and steps=null; no local execution or CI pass is claimed.
 - Next validation: inspect the queued run until actionable job steps/logs appear; then run focused file-I/O tests, full Go tests, race, vet, formatting, and Windows native Automation. Continue LP-01 clause accounting and LP-05 Open/Seek/FileLen/LOF/EOF/Loc/FreeFile/Close coverage; overall protocol coverage remains unmeasured and the 100% target is not yet met.
+
+
+## 2026-12-20 — Get invalid indexed target failure atomicity
+
+- Added `TestBinaryGetOutOfRangeArrayElementTargetPreservesStreamAndValue` to the consolidated `internal/interpreter/get_put_file_test.go`.
+- The source-level Binary Get targets an out-of-range array element; the test checks that the stream cursor remains at byte zero, the existing array element remains unchanged, and the open file association remains available after the target-resolution error.
+- Test commit: `df20ec439dfca8aca120bb09b0b55f5ffe827c5b`; plan commit: `55708576ef548bd5ddaa0b46d75206236880f134`.
+- Validation remains pending. No local Go test or CI pass is claimed.
