@@ -1,3 +1,11 @@
+## 2026-12-19 — Source-level Lock/Unlock range provider failure retries
+
+- Added `TestVBALockAndUnlockRangeStatementsRetryProviderFailures` to `internal/interpreter/builtin_file_io_test.go`.
+- Source-level `Lock #` now has a regression proving provider errors do not publish lock state and a later retry succeeds.
+- Source-level ranged `Unlock #` now has a regression proving provider/interpreter state is retained after failure and a later retry releases the exact range.
+- Both cases reuse the existing in-memory provider and failure-injection adapter; no new test file was created.
+- Validation: committed source/test only; focused and full Go test execution remain unverified.
+
 ## 2026-12-19 — Source-level Unlock # retries provider UnlockAll failure
 
 - Added `TestVBAUnlockAllStatementCanRetryProviderFailureFromSource` to the existing `internal/interpreter/builtin_file_io_test.go`.
