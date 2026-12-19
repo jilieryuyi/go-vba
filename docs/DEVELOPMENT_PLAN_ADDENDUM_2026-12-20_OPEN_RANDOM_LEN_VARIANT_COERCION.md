@@ -128,3 +128,13 @@
 - Normative source: [MS-VBAL §5.4.5.10 Input Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f41b8636-a3f5-4501-b1a9-78058017c232). The Microsoft VBA Input # reference also describes comma-delimited fields and Input past EOF behavior.
 - Implementation commit: `c4dd210ae21bced38ed6eb1816b00a4060189973`; regression commits: `2d8fd362e69a68e597fa55695b5a0f62a783588f`, `7e84e962fd5c35aea2853f8d9a8606a50bbab504`.
 - Status: implementation and regression tests committed; runtime/CI verification pending.
+
+## 2026-12-20 — Numeric Input # EOF boundary
+
+- [x] Compare numeric-field scanning with MS-VBAL §5.4.5.10: numeric input continues until a terminating non-numeric character is read; an EOF encountered while scanning for that terminator is Input past end of file (error 62).
+- [x] Correct typed numeric Input # parsing to return `ErrInputPastEnd` when EOF arrives before a terminating character instead of silently accepting a truncated final field.
+- [x] Add consolidated regressions for an unterminated final numeric token and for a comma-terminated numeric field followed by a String field.
+- [ ] Run focused/full Go tests; CI runner execution remains pending.
+- Normative source: [MS-VBAL §5.4.5.10 Input Statement](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/f41b8636-a3f5-4501-b1a9-78058017c232).
+- Implementation commit: `8d7498c58821b5f8ef4d180295988551c99abb19`; regression commit: `6c661ea7b5e4680aa3281d782dd12d48ab3d0659`.
+- Status: implementation and regression tests committed; runtime/CI verification pending.
