@@ -23264,3 +23264,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test remains consolidated in `internal/interpreter/builtin_functions_test.go`; no new test file.
 - Test commit: `e9e9a9951aa6cb538a6854d9da8aa8911b566d7b`.
 - Validation: no workflow run is associated with this commit yet, and no local test execution output is available. This is committed regression coverage, not a claimed passing test.
+
+
+## 2026-12-19 — Variant Empty/Null adjacent-value regression
+
+- Added `TestVBAFileVariantEmptyAndNullDescriptorsDoNotConsumeFollowingValues` in the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- Both Binary and Random modes verify descriptor-only Empty and Null values consume exactly two bytes and do not eat the following adjacent Variant Long value. The test also checks decoded values, per-value byte consumption, and complete stream exhaustion.
+- No new test file created. Commit: `5e84a701923fcd8f29f8dd81a81bf3179d0ae8d8`.
+- Validation: no Actions run is associated with this commit yet; no local test execution output is available. Test is committed but unverified.
+- Next: continue nested Variant array protocol evidence and Get assignment/cursor boundary coverage. CI remains non-blocking.
