@@ -9443,6 +9443,113 @@ func TestBinaryAndRandomGetRejectInconsistentSuccessfulSeek(t *testing.T) {
 	}
 }
 
+// moveThenFailOnceAtSeekVBAStream moves the backing cursor to the requested
+// absolute offset, then returns an error once. It models providers that violate
+// the usual no-side-effect-on-error assumption of Seek.
+type moveThenFailOnceAtSeekVBAStream struct {
+	VBAFileStream
+	offset int64
+	err error
+	failed bool
+}
+
+func (s *moveThenFailOnceAtSeekVBAStream) Seek(offset int64, whence int) (int64, error) {
+	if whence == io.SeekStart && offset == s.offset && !s.failed {
+		s.failed = true
+		position, err := s.VBAFileStream.Seek(offset, whence)
+		if err != nil {
+			return position, err
+		}
+		return position, s.err
+	}
+	return s.VBAFileStream.Seek(offset, whence)
+}
+
+// TestBinaryAndRandomSeekRestoreCursorWhenProviderMovesThenErrors verifies
+// that failed positioning is failure-atomic even when the provider moves the
+// underlying cursor before returning its error.
+func TestBinaryAndRandomSeekRestoreCursorWhenProviderMovesThenErrors(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom {
+			name = "Random"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "seek-move-then-error-" + name + ".dat"
+			base := &memoryVBAStream{data: []byte("....")}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(153, path, mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(153, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := base.Seek(1, io.SeekStart); err != nil {
+				t.Fatal(err)
+			}
+			file := ctx.openFiles[153]
+			file.lastLoc = 2
+			file.lastGetIncomplete = true
+			seekErr := errors.New(name + " provider moved cursor then failed")
+			file.stream = &moveThenFailOnceAtSeekVBAStream{
+				VBAFileStream: base,
+				offset: 8,
+				err: seekErr,
+			}
+
+			if mode == VBAFileBinary {
+				position := int64(9)
+				if _, err := ctx.SeekFileNumber(153, &position); !errors.Is(err, seekErr) {
+					t.Fatalf("Binary Seek error = %v; want injected error", err)
+				}
+				if got, want := len(fs.files[path].data), 9; got != want {
+					t.Fatalf("file length after failed Binary positioning = %d; want retained extension %d", got, want)
+				}
+			} else {
+				if _, err := ctx.SeekFileRecord(153, 3); !errors.Is(err, seekErr) {
+					t.Fatalf("Random Seek error = %v; want injected error", err)
+				}
+				if got, want := len(fs.files[path].data), 12; got != want {
+					t.Fatalf("file length after failed Random positioning = %d; want retained extension %d", got, want)
+				}
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 1 {
+				t.Fatalf("%s cursor after provider moved then errored = %d, %v; want restored 1", name, cursor, err)
+			}
+			if loc, err := ctx.Loc(153); err != nil || loc != 2 {
+				t.Fatalf("%s Loc after failed Seek = %d, %v; want prior value 2", name, loc, err)
+			}
+			if eof, err := ctx.EOF(153); err != nil || !eof {
+				t.Fatalf("%s EOF after failed Seek = %v, %v; want preserved true", name, eof, err)
+			}
+
+			if mode == VBAFileBinary {
+				position := int64(9)
+				if got, err := ctx.SeekFileNumber(153, &position); err != nil || got != 9 {
+					t.Fatalf("Binary Seek retry = %d, %v; want 9", got, err)
+				}
+			} else if got, err := ctx.SeekFileRecord(153, 3); err != nil || got != 3 {
+				t.Fatalf("Random Seek retry = %d, %v; want record 3", got, err)
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+				t.Fatalf("%s cursor after retry = %d, %v; want offset 8", name, cursor, err)
+			}
+			if loc, err := ctx.Loc(153); err != nil || loc != 2 {
+				t.Fatalf("%s Loc after successful Seek = %d, %v; want preserved value 2", name, loc, err)
+			}
+			if eof, err := ctx.EOF(153); err != nil || !eof {
+				t.Fatalf("%s EOF after successful Seek = %v, %v; want preserved true", name, eof, err)
+			}
+			if err := ctx.CloseFileNumber(153); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // TestBinaryPutPartialWriteTracksAcceptedBytesAndCanRetry verifies that a
 // failed Binary Put publishes only the byte position actually accepted by the
 // provider. A short nil-error Write is normalized to io.ErrShortWrite; retrying
