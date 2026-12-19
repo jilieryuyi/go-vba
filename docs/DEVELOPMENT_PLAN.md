@@ -10092,3 +10092,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Binary/Random Seek tests and `go test ./...` with actionable runner logs.
 - [ ] Audit project clause mapping against the currently published MS-VBAL revision 3.0 (published 2026-08-18); existing older revision references must not be treated as proof of current-revision coverage.
 - Test commit: `6423bdaca0096cb54dca510bae6b43b838afe1d3`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Read-only Seek query and Loc invariants
+
+- [x] Extend the existing Random read-only Seek test to assert `Seek(fileNumber)` reports the new record position after an explicit reposition beyond EOF.
+- [x] Extend the Binary read-only Seek test to assert `Seek(fileNumber)` reports the new 1-based byte position after repositioning beyond EOF.
+- [x] In both modes, assert `Loc(fileNumber)` remains unchanged by positioning alone; Loc tracks the last read/written location, whereas Seek reports the next-operation position.
+- [x] Keep all related assertions in `internal/interpreter/binary_file_io_test.go`, alongside the existing mode-specific Seek tests.
+- [ ] Execute focused tests and full suite on a runner with actionable logs.
+- Normative references: MS-VBAL §5.4.5.3 (Seek statement) and §6.1.2.5.1.8–§6.1.2.5.1.10 (Loc, LOF, Seek function); Microsoft's public VBA reference also distinguishes the next-operation position returned by Seek from Loc's last-read/written position. Current accessible MS-VBAL PDF is Release 2014-04-30; no unsupported claim is made here that this is a newly published 2026 revision.
+- Test commit: `3dea8beb8686fae8399f295f2fd8e0385d69e55b`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
