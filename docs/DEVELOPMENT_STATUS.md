@@ -23558,3 +23558,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Current source inspection confirms `context.go` already routes scalar UDT Get/Put through registered codec-aware `VBAUDTStreamLayout` for Binary and Random modes. Older notes describing that bridge as missing are stale. Dynamic UDT array handling remains a distinct fixed-layout path and is not considered covered by scalar stream-layout integration.
 - Push run #25596 (`50502005198`) is queued for both Go 1.23 and Windows native Automation. Both jobs have no steps/logs yet; this is pending infrastructure state, not a source pass or failure.
 - No test pass is claimed. LP-05/LP-06 remain in progress; continue with specification-backed Random record length/padding/error-precedence and source-level UDT shape coverage. No overall protocol coverage percentage is claimed.
+
+
+## 2026-12-19 — Random stream-layout UDT record-length boundary
+
+- Added `TestRandomPutStreamLayoutUDTRejectsRecordOverflowWithoutMutation` in the existing `internal/interpreter/get_put_file_test.go`. It drives source-level Random Put through a registered declaration stream layout with an encoded UDT larger than Len and asserts VBA error 59, unchanged file contents, cursor, and Loc.
+- Test commit: `28af4ae3f397e2b6c45d0bc52a750c1b23d824fd`.
+- Validation is pending; no local test execution or CI pass is claimed. The previous run #25598 remained queued when last inspected.
+- LP-03/LP-05/LP-06 remain in progress; no overall protocol coverage percentage is claimed.
