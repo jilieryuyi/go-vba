@@ -23273,3 +23273,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file created. Commit: `5e84a701923fcd8f29f8dd81a81bf3179d0ae8d8`.
 - Validation: no Actions run is associated with this commit yet; no local test execution output is available. Test is committed but unverified.
 - Next: continue nested Variant array protocol evidence and Get assignment/cursor boundary coverage. CI remains non-blocking.
+
+
+## 2026-12-19 — Scalar Variant array-value descriptor boundary
+
+- Added `TestVBAFileVariantScalarRejectsArrayPayload` to the existing `internal/interpreter/vba_variant_file_codec_test.go`.
+- Confirms that a Variant currently holding an array cannot be serialized through the scalar Binary or Random descriptor encoder; this preserves the distinction between scalar Variant descriptors and the dedicated Variant-array path.
+- No new test file. Test commit: `09e909b861c67ebfbff04b6518b4756a9fd7d33a`.
+- Validation remains unverified: Actions run #25097 failed before runner assignment with empty runner names and zero steps; no test execution is evidenced and no pass is claimed.
+- Next: determine nested Variant-array semantics from MS-VBAL 3.0/reference runtime, then cover array serialization and Get assignment/cursor commit boundaries. CI remains non-blocking.
