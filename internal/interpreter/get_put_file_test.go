@@ -6910,6 +6910,8 @@ func TestBinaryAndRandomGetPartialReadNonEOFErrorPreservesState(t *testing.T) {
 				if _, err := ctx.GetFileRecord(144, 1); err != nil {
 					t.Fatal(err)
 				}
+			} else if _, err := ctx.GetFileBytes(144, nil, 2); err != nil {
+				t.Fatal(err)
 			}
 			file := ctx.openFiles[144]
 			file.stream = prefixThenErrorReadVBAStream{VBAFileStream: base, limit: 2, err: providerErr}
@@ -6920,14 +6922,18 @@ func TestBinaryAndRandomGetPartialReadNonEOFErrorPreservesState(t *testing.T) {
 			} else {
 				got, err = ctx.GetFileRecord(144, 2)
 			}
-			if !errors.Is(err, providerErr) || !bytes.Equal(got, []byte("CD")) && mode == VBAFileBinary || !bytes.Equal(got, []byte("EF")) && mode == VBAFileRandom {
+			wantData := []byte("CD")
+			if mode == VBAFileRandom {
+				wantData = []byte("EF")
+			}
+			if !errors.Is(err, providerErr) || !bytes.Equal(got, wantData) {
 				t.Fatalf("%s partial Get = %q, %v; want two bytes and provider error", name, got, err)
 			}
 			wantLoc := int64(1)
 			wantCursor := int64(6)
 			if mode == VBAFileBinary {
-				wantLoc = 3
-				wantCursor = 3
+				wantLoc = 4
+				wantCursor = 4
 			}
 			if loc, err := ctx.Loc(144); err != nil || loc != wantLoc {
 				t.Fatalf("Loc after partial provider error = %d, %v; want %d", loc, err, wantLoc)
