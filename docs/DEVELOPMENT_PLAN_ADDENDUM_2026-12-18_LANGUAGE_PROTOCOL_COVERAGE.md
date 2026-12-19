@@ -2921,3 +2921,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - Implementation commit: `5b10073d2c506778d686f0b865a77f4951b3df0a`; regression commit: `722363a77743da25652acdde9aa19605e610a40f`.
 - Normative source: [MS-VBAL Lock Statement §5.4.5.4](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ff8a0e5-4e44-45a3-92a6-3c77cea3e3c5); corresponding Unlock semantics are in §5.4.5.5.
 - Status: closes this optional-range normalization gap only; LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-20 — With lexical scope through nested control flow
+
+- [x] Extend the existing `internal/semantic/project_test.go` module test file with a regression covering With-relative references inside nested If conditions, assignment targets/values, For bounds, and loop bodies.
+- [x] Assert the With receiver is resolved for each in-scope leading-dot reference and is not inherited by a leading-dot expression after End With.
+- [x] Assert the source AST remains unchanged; no additional test file created.
+- [ ] Audit other semantic consumers that traverse expressions independently of `ResolveStatements`; this test validates lexical collection only and does not claim full With semantics.
+- [ ] Execute the focused semantic test and `go test ./...` on an available runner. The latest push workflow run #26055 is queued with both Go and Windows native Automation jobs still queued; no test execution or pass is claimed.
+- Test commit: `65b21577ec8387b16b9f1998c8a9a276bc7d82e3`.
+- Status: nested-control-flow With lexical regression added; semantic audit and runtime verification remain open.
