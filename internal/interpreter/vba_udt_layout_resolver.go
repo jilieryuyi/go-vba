@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -490,6 +491,7 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 	}
 	validated.TypeIdentity = identity
 	var declaration *ast.UserTypeDeclaration
+	var declarationModule *ModuleContext
 	for _, module := range c.modules {
 		if module == nil {
 			continue
@@ -497,6 +499,7 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 		for key, registeredIdentity := range module.udtIdentities {
 			if registeredIdentity == identity {
 				declaration = module.userTypes[key]
+				declarationModule = module
 				break
 			}
 		}
@@ -504,8 +507,16 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 			break
 		}
 	}
-	if declaration == nil {
+	if declaration == nil || declarationModule == nil {
 		return fmt.Errorf("VBA UDT stream layout %s: declaration identity %q is not registered in this context", layout.Name, identity)
+	}
+	expected, err := c.BuildVBAUDTStreamLayout(declarationModule.name, declaration.Name)
+	if err != nil {
+		return fmt.Errorf("VBA UDT stream layout %s: resolve declaration before registration: %w", layout.Name, err)
+	}
+	if !strings.EqualFold(declaration.Name, validated.Name) || len(declaration.Fields) != len(validated.Fields) ||
+		!reflect.DeepEqual(validated.Fields, expected.Fields) {
+		return fmt.Errorf("VBA UDT stream layout %s does not match declaration-derived field shape for %s", validated.Name, declaration.Name)
 	}
 	if !strings.EqualFold(declaration.Name, validated.Name) || len(declaration.Fields) != len(validated.Fields) {
 		return fmt.Errorf("VBA UDT stream layout %s does not match declaration %s", validated.Name, declaration.Name)
@@ -520,13 +531,8 @@ func (c *EvaluationContext) RegisterVBAUDTStreamLayout(layout VBAUDTStreamLayout
 		c.udtStreamLayouts = make(map[string]VBAUDTStreamLayout)
 	}
 	if existing, ok := c.udtStreamLayouts[identity]; ok {
-		if !strings.EqualFold(existing.Name, validated.Name) || len(existing.Fields) != len(validated.Fields) {
+		if !strings.EqualFold(existing.Name, validated.Name) || !reflect.DeepEqual(existing.Fields, validated.Fields) {
 			return fmt.Errorf("VBA UDT stream layout identity collision for %q", identity)
-		}
-		for i := range existing.Fields {
-			if !strings.EqualFold(existing.Fields[i].Name, validated.Fields[i].Name) {
-				return fmt.Errorf("VBA UDT stream layout identity collision for %q", identity)
-			}
 		}
 	}
 	snapshot, err := cloneVBAUDTStreamLayout(&validated, make(map[*VBAUDTStreamLayout]bool))
