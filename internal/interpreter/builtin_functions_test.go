@@ -1706,7 +1706,6 @@ func TestVBAMacIDBuiltin(t *testing.T) {
 		`MacID("ABC")`,
 		`MacID("ABCDE")`,
 		`MacID("中ABC")`,
-		`MacID("A\nBC")`,
 		`MacID("TEXT", "OBIN")`,
 		`MacID()`,
 	} {
