@@ -23291,3 +23291,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Confirmed existing `get_put_file_test.go` cases cover failed Binary and Random Variant-array Get preserving the destination after an earlier valid element; those tests remain consolidated in the module file.
 - Test commit: `fafc60541951d29fa849f652b3767fcd3e6adf83`. Execution remains unverified; no test pass is claimed.
 - Remaining: complete the array value restrictions audit and check reference-runtime behavior before deciding whether any distinct nested-array representation is required.
+
+
+## 2026-12-19 — Dynamic UDT member boundary regression and integration-path audit
+
+- Added `TestVBAUDTStreamDynamicArrayTailRejectsEveryTruncatedPrefix` to the existing `internal/interpreter/vba_udt_layout_test.go`.
+- The regression encodes a dynamic Long-array UDT member followed by a Long scalar; checks Random/Binary byte parity, exact consumed-byte accounting, following-byte preservation, and rejection of every strict encoded prefix with zero consumed bytes and no partial decoded field map.
+- Test commits: `ab8d58f7b053f0e9e167e90b08e0bc9ae15f6632` and assertion hardening `ffe0d00efd67eb7b5e031ab1f51e35f4ab6bd9ba`. No new test file.
+- Important integration finding: the live `executePutFile` / Get execution path in `context.go` currently serializes UDT values through the fixed `VBAUDTLayout` registry and `EncodeVBAUDTValueWithCodec` / `decodeVBAUDTIntoWithCodec`; the richer declaration-ordered `VBAUDTStreamLayout` codec (including dynamic UDT members) is not yet wired into source-level Get/Put. Therefore the new test is codec-level coverage, not proof of source-level file-I/O support.
+- LP-05 implementation next step is now explicitly the missing integration bridge: define a safe registration/lookup path for stream layouts tied to the declared UDT identity, route source-level Get/Put through it for variable-width members, and preserve the existing fixed-layout path for compatibility. Only then add the source-level Random/Binary tests to `get_put_file_test.go`.
+- Actions push run #25137 was queued at the time checked. No test execution result is available; tests remain unverified and CI remains non-blocking. No protocol-coverage percentage or 100% claim is made.
