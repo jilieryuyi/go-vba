@@ -64,8 +64,8 @@ This closes scalar source-level setter value semantics only. Array-valued setter
 - [x] The final value is rebound as a local forced-ByVal argument; numeric typed initialization therefore follows the same Let-coercion path as other forced-ByVal parameters.
 - [x] Earlier index parameters continue to use their declared ByRef references and transaction handling.
 - [x] Added regression coverage in the existing consolidated `internal/interpreter/property_test.go`: final Host value reference receives zero reads/writes, ByRef index reference receives one read/write and is updated, and setter stores the mutated local value.
-- [ ] Add equivalent Property Set Host named-argument coverage.
-- [ ] Verify Host omitted/default/optional argument layouts and duplicate aliases around setter value parameter.
+- [x] Add equivalent Property Set Host named-argument coverage in the consolidated property test file.
+- [ ] Verify Host omitted/default/optional argument layouts and duplicate aliases around setter value parameter; current coverage now includes omitted and explicit Missing Optional index slots with a final ByRef scalar value reference.
 - [ ] Audit array-valued setter value parameters separately; no conformance claim.
 - [ ] Run focused and full test suites once an actionable runner is available.
 
@@ -82,4 +82,14 @@ This closes only scalar Host named Property Let binding by inspection and regres
 - [x] Asserts the preceding ByRef index is written back, the final value Host reference receives no reads/writes, and the stored object value reflects only the local setter mutation.
 - [ ] Validate optional/missing/named argument permutations and duplicate aliases; no broad claim from this focused case.
 - [ ] Run the focused property test and full test suite when an actionable CI runner is available.
+
+
+
+## 2026-12-19 — Host named Optional/Missing setter index layouts
+
+- [x] Added `TestHostNamedPropertyLetOptionalMissingIndexKeepsFinalValueByVal` to the existing `internal/interpreter/property_test.go`.
+- [x] Covers an omitted Optional index supplied only by naming the final value parameter, and an explicit Host `Missing` placeholder for the Optional index.
+- [x] Both layouts exercise an Optional ByRef index default and a final scalar ByRef setter value supplied with a Host reference; the final value reference must receive zero reads/writes and remain unchanged.
+- [ ] Broaden to optional index ByRef reference identity, reordered named arguments, and duplicate alias collision cases.
+- [ ] Execute focused and full tests when CI runners become available.
 
