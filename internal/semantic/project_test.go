@@ -4199,3 +4199,69 @@ func TestAnalyzeProjectSemanticsDiagnosesQualifiedModuleGetTargets(t *testing.T)
 		t.Fatalf("qualified module Get diagnostics: forbidden=%d non-variable=%d, want 1 and 0; all=%+v", forbidden, nonVariable, analysis.Diagnostics)
 	}
 }
+
+
+// TestAnalyzeProjectSemanticsPrefersShadowingReceiverForQualifiedGetTarget
+// ensures a local value named like a standard module is resolved as the
+// receiver, rather than being misclassified as ModuleName.Variable.
+func TestAnalyzeProjectSemanticsPrefersShadowingReceiverForQualifiedGetTarget(t *testing.T) {
+	model, err := project.New("QualifiedModuleGetTargetShadowing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := &ast.Module{
+		Name: "Storage", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name: "Payload", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}
+	box := &ast.Module{
+		Name: "Box", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name: "Payload", Type: &ast.TypeReference{Name: "Object"},
+			}}},
+		},
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Storage", Type: &ast.TypeReference{Name: "Box"},
+			}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Target: &ast.MemberExpression{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Storage"},
+						Name: "Payload",
+					},
+				},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{storage, box, main} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var forbidden []source.Diagnostic
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden = append(forbidden, diagnostic)
+		}
+	}
+	if len(forbidden) != 1 {
+		t.Fatalf("forbidden Get target diagnostics = %#v, want exactly one from shadowing Box.Payload (Object), not Storage.Payload (Long)", analysis.Diagnostics)
+	}
+	if forbidden[0].Span != testSpan() {
+		t.Fatalf("diagnostic span = %#v, want Get target span %#v", forbidden[0].Span, testSpan())
+	}
+}
