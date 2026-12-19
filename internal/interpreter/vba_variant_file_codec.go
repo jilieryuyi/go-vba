@@ -95,6 +95,8 @@ func decodeVBAFileVariantWithCodec(destination runtime.Variant, data []byte, ran
 		stringDestination := destination
 		if random {
 			stringDestination = runtime.String("")
+		} else if destination.Kind() != runtime.StringKind {
+			return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: Binary Variant String Get requires a String destination to determine the payload width")
 		}
 		value, err := decodeVBAFileStringWithCodec(stringDestination, payload, random, codec)
 		if err != nil {
