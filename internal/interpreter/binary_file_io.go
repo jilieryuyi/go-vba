@@ -345,9 +345,10 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
 	// Random Put consumes a complete fixed-length record even when the
-	// serialized value is shorter. The contents of the unused suffix are
-	// unspecified by MS-VBAL, but the file extent must reach the next record
-	// boundary before the implicit file-pointer position advances.
+	// serialized value is shorter. MS-VBAL specifies that the unused space is
+	// padded with the existing contents of the file buffer; writing only the
+	// serialized prefix preserves those bytes. When the record extends beyond
+	// EOF, the provider owns the contents of newly allocated bytes.
 	if int64(n) < file.recordLen {
 		if err := extendVBAFileForSeek(file, offset+file.recordLen); err != nil {
 			return fmt.Errorf("Put: complete record %d extent: %w", record, err)
