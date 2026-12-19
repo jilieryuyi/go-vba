@@ -7,7 +7,7 @@
 - [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
 - [ ] Execute focused Random UDT Variant-array tests and full `go test ./...` on a runner with actionable logs.
 - [ ] Extend source-level cases to multiple elements where an earlier Variant element decodes successfully before a later element fails; compare Binary cursor behavior.
-- Test commit: pending.
+- Test commit: `e677893069bdbb7134e2d2bc93d50bb017111e45`. Push workflow runs: #25199 (queued/pending); test execution remains unverified.
 - Protocol scope: exercises Variant descriptor/payload failure through the source-level UDT Random Get path; does not establish full Variant or UDT protocol coverage.
 
 ## 2026-12-19 — Dynamic Variant-array malformed element descriptors and payloads
