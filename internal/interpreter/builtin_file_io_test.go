@@ -5533,9 +5533,9 @@ func TestSequentialLineInputEOFTracksConsumedLineTerminators(t *testing.T) {
 		contents   string
 		lines      []string
 		wantEOF    []bool
-		wantErrors []bool
+		wantEmptyReadError bool
 	}{
-		{name: "empty file", contents: "", wantErrors: []bool{true}, wantEOF: []bool{true}},
+		{name: "empty file", contents: "", wantEmptyReadError: true, wantEOF: []bool{true}},
 		{name: "unterminated final line", contents: "tail", lines: []string{"tail"}, wantEOF: []bool{true}},
 		{name: "LF terminated final line", contents: "tail\\n", lines: []string{"tail"}, wantEOF: []bool{true}},
 		{name: "CR terminated final line", contents: "tail\\r", lines: []string{"tail"}, wantEOF: []bool{true}},
@@ -5562,7 +5562,7 @@ func TestSequentialLineInputEOFTracksConsumedLineTerminators(t *testing.T) {
 					t.Fatalf("EOF after line %d = %v, %v; want %v", lineIndex, eof, err, test.wantEOF[lineIndex])
 				}
 			}
-			if len(test.wantErrors) != 0 {
+			if test.wantEmptyReadError {
 				if _, err := ctx.ReadLineFileNumber(201 + i); !errors.Is(err, io.EOF) {
 					t.Fatalf("Line Input on empty file = %v; want io.EOF", err)
 				}
