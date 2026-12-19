@@ -10490,3 +10490,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: descriptor table/domain audit complete at source/test level; broader LP-05/LP-06 coverage remains **In progress**.
 - Documentation commit: `15efd586592ccebd4655ee644d063e02a2fd46e0`.
 - Normative source: [MS-VBAL §5.4.5.11](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca).
+
+
+## 2026-12-19 — LOF VBA Long result boundary
+
+- [x] Audit `LOF`'s language-visible result type: MS-VBAL exposes file length as a VBA Long, so values above signed 32-bit maximum must not wrap when surfaced to VBA.
+- [x] Add `TestLOFEnforcesVBALongLengthBoundary` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Cover exactly `math.MaxInt32` as accepted and `math.MaxInt32+1` as rejected through both the context primitive and the language builtin.
+- [x] Keep the regression in the existing file-I/O builtins test module; no new test file and no implementation change (the existing guard was correct).
+- [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
+- Status: LOF Long-boundary regression committed; implementation unchanged; no test pass is claimed.
+- Test commit: `50738b479c2c1e71ed330914678e86194b83302d`.
+- Normative reference: [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf).
