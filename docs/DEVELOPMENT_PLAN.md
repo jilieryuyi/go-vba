@@ -10408,3 +10408,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve source-file provenance comments and merge imports without changing test bodies or assertions.
 - [ ] Execute focused runtime tests and full `go test ./...` on a runner with actionable output; no test pass is claimed by source consolidation.
 - [ ] Resume P0 language-protocol work: finish LP-01 clause matrix and continue LP-02/LP-03/LP-05/LP-06 with normative clause, implementation, test, and validation evidence. Test-file consolidation is not protocol coverage.
+
+
+## 2026-12-19 — Random Put existing record-buffer remainder
+
+- [x] Audit short Random-mode Put: existing suffix bytes are preserved; only the supplied serialized prefix is overwritten.
+- [x] Add a two-record regression to the existing `internal/interpreter/get_put_file_test.go`, asserting untouched suffix bytes and next-record cursor positions.
+- [x] Record the focused scope and remaining provider-failure work in [Random Put buffer remainder addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-19_RANDOM_PUT_BUFFER_REMAINDER.md).
+- [ ] Execute the focused regression and full `go test ./...` with actionable runner output; commit creation is not a test pass.
+- [ ] Extend LP-05 with partial provider write/resize failure semantics and distinguish normative record-boundary behavior from host stream guarantees.
+- Status: regression added; implementation behavior unchanged; runtime verification pending.
+- Test commit: `3232a82a8278b67aba8b635745c4d6154f0bbb55`.
+- Plan commit: `4985ff29066bb7a3ce933f6f9f776c013921f726`.
