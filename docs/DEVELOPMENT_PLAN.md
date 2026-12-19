@@ -9915,3 +9915,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep related assertions in `internal/interpreter/get_put_file_test.go`; no additional test file.
 - [ ] Runtime execution pending CI runner availability; do not treat zero-step jobs as test results.
 - Status: regression coverage authored; LP-05 and LP-06 remain **In progress**.
+
+## 2026-12-19 — Successful Put preserves EOF from the last Get
+
+- [x] Extend the existing `internal/interpreter/binary_file_io_test.go` with Binary and Random cases that first perform a physically incomplete Get and then a successful Put.
+- [x] Assert successful Put does not clear EOF, because EOF describes the last executed Get; independently assert the expected Put cursor and Loc updates.
+- [x] Keep both mode cases in the existing file-I/O module test file; no new test file.
+- [ ] Execute focused `TestSuccessfulPutPreservesEOFFromLastGet`, related EOF/Put tests, and `go test ./...` on a runner with actionable logs.
+- [ ] Continue the LP-05 state-transition audit for failed Put, Lock/Unlock, failed Seek, and other non-Get operations.
+- Implementation/test commit: `ea4cd7a48c40b6847bc6c8005880baa7005c9313`. Runtime test execution is pending; no pass is claimed.
+- Protocol scope: verifies only that successful Binary/Random Put does not supersede the last-Get EOF result. It does not establish complete EOF, Put, or file-I/O clause coverage.
