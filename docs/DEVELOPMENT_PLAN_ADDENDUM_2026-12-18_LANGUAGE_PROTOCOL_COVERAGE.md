@@ -2932,3 +2932,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute the focused semantic test and `go test ./...` on an available runner. The latest push workflow run #26055 is queued with both Go and Windows native Automation jobs still queued; no test execution or pass is claimed.
 - Test commit: `65b21577ec8387b16b9f1998c8a9a276bc7d82e3`.
 - Status: nested-control-flow With lexical regression added; semantic audit and runtime verification remain open.
+
+
+## 2026-12-20 — Block statement traversal in lexical resolution
+
+- [x] Audit the semantic statement walkers adjacent to With handling. `DiagnoseGetFileTargets` already carries a With receiver stack through its supported statement containers; `ResolveStatements` handled If/loop/Select bodies but omitted `ast.BlockStatement`.
+- [x] Fix `ResolveStatements` to visit nested `BlockStatement.Statements`, preserving the active With receiver stack and restoring scope naturally on block return.
+- [x] Add a regression to the existing `internal/semantic/project_test.go` covering nested blocks, leading-dot members, ordinary identifiers, post-With scope restoration, and AST immutability.
+- [ ] Continue the broader audit of semantic passes and runtime expression walkers; this increment closes only the lexical resolver's BlockStatement omission.
+- [ ] Execute focused semantic tests and full Go suite. Workflow runs #26056 and #26057 were still queued at last inspection; new commits must be checked for runner execution before any pass is claimed.
+- Commits: `0a8b855c8e9f58030641be90c22745a69b8a4203` (implementation), `785b600a6a387cbbd469dc5606e714f8c7c58dc5` (regression).
+- Status: BlockStatement lexical traversal implemented and regression committed; execution evidence pending.
