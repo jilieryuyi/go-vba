@@ -10002,3 +10002,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute the focused CloseAllFiles tests and full go test ./... when a runner exposes actionable steps/logs.
 - Test commit: 8e56b969d858e08948c8fa6605a1165ad4aa77ea. Runtime execution remains unverified; no test pass is claimed.
 - Protocol scope: strengthens file-handle/lock cleanup failure semantics; does not claim additional MS-VBAL language coverage by itself.
+
+- CI evidence for test commit 8e56b969: push run 50477059486 failed in both “Test (Go 1.23)” and “Windows native Automation (Go 1.23)” jobs; both jobs expose steps=null. This is not an executable test result and does not block continued development.
