@@ -16,3 +16,5 @@
 ## CI
 - The latest previously observed push workflow for `ebea5803d9228b688acae2f156490a89543529dd` was Queued; both jobs had no assigned steps. This is infrastructure/runner state, not a passing test result.
 - Recheck Actions for the new commits and record the actual job state before claiming validation.
+
+- [x] Corrected the Go-quoted scientific-notation String fixture before CI validation; correction commit: `a097c8796a6d967e3e119f277966f3150cdbc85a`.
