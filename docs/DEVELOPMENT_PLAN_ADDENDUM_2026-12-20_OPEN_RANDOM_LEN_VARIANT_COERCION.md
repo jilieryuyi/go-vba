@@ -71,3 +71,14 @@
 - Normative basis: MS-VBAL §6.1.2.5.1.2 FileLen: for an already-open file, the result is its size immediately before Open; Microsoft reference: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/filelen-function
 - Implementation commits: `21474039d031d6b5e3d184ca7a4ffa3989fc4d5e`, `c9cc01403e0620bd4718edd08cadfb333d358aac`, `fefd45d11c82f0ae6d00676b5ce353c257d9ef64`, `0f93f59b0f949c71d5828a6283fc7aa1cf2c7169`.
 - Status: source and regression test committed; runtime/CI execution remains unverified.
+
+
+## 2026-12-20 — Correct Random-mode Loc regression semantics
+
+- [x] Cross-check Loc against Microsoft's VBA reference: Random mode reports the number of the last record read from or written to the file; Seek only changes the next record position.
+- [x] Correct the existing regression assertion that incorrectly expected Loc to follow a Seek target.
+- [x] Extend the consolidated file-I/O test to verify initial Loc=0, Seek does not change Loc, successful Get updates Loc, a subsequent Seek preserves the previous completed record, and successful Put updates Loc.
+- [ ] Run focused Random Get/Put/Loc tests and the full Go suite; CI jobs remain queued without runner logs.
+- Normative reference: https://learn.microsoft.com/en-us/office/vba/Language/Reference/user-interface-help/loc-function
+- Implementation commit: `d46062ca09dd610226e0718cf969b167d2a443f3`.
+- Status: regression correction committed; runtime/CI execution remains unverified.
