@@ -1821,11 +1821,6 @@ type testInvalidUTF8DecodeTextCodec struct{}
 func (testInvalidUTF8DecodeTextCodec) Encode(string) ([]byte, error) { return []byte{'A'}, nil }
 func (testInvalidUTF8DecodeTextCodec) Decode([]byte) (string, error) { return string([]byte{0xff}), nil }
 
-type testMultiByteTextCodec struct{}
-
-func (testMultiByteTextCodec) Encode(string) ([]byte, error) { return []byte{0x41, 0x42}, nil }
-func (testMultiByteTextCodec) Decode([]byte) (string, error) { return "A", nil }
-
 func TestVBAASCIIFileTextCodecPreservesASCIIAndRejectsNonASCII(t *testing.T) {
 	codec := VBAASCIIFileTextCodec{}
 	encoded, err := codec.Encode("ASCII\x00 text")
