@@ -23531,3 +23531,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Preserved the original test/helper bodies and assertions; each merged section records its original source path. The core dispatch-reference binding/writeback tests remain in their own file.
 - Validation: source organization only; focused and full Go test execution remain unverified. No passing result is claimed.
 - Protocol status: no protocol clause is marked complete by this refactor. LP-01 and the P0 protocol work remain active.
+
+
+## 2026-12-19 — Fixed-array/nested-UDT Binary Get truncation regression
+
+- Added a nonzero-offset Binary Get regression for a UDT containing a fixed array, nested UDT, and trailing scalar. The payload is truncated at its final byte.
+- The test asserts failed Get leaves the complete destination graph unchanged, sets EOF, advances the underlying cursor only through physically available bytes, and preserves the prefix before the requested byte position.
+- Test remains in `internal/interpreter/get_put_file_test.go`; no new test file was created.
+- Test commit: `fb0e547f9cad286f1418c03e9ac30883351b1835`; plan tracking commit: `01032095542581b43b5bfc2f66919c646f759b72`.
+- Validation: push workflow run #25539 is queued at the time of recording. No test pass is claimed until executable job steps and results are available.
+- Protocol status: LP-05/LP-06 remain **In progress**. See [language protocol coverage plan update](DEVELOPMENT_PLAN_ADDENDUM_2026-12-18_LANGUAGE_PROTOCOL_COVERAGE.md).
