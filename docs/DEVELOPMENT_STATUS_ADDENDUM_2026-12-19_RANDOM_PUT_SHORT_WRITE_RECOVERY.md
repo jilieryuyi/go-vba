@@ -14,6 +14,7 @@
 - [x] Retry the same Random record and verify the complete retry overwrites the partial prefix, advances to the next record boundary, and publishes the completed record in `Loc`.
 - [x] Add the matching Binary-mode short-write case: verify actual accepted-byte `Loc`/cursor semantics, then retry at the same explicit byte position and verify the final payload.
 - [x] Characterize full-count-plus-error provider results for Random and Binary Put: accepted payload bytes and `Loc` are retained, while the provider error is returned and no Random next-record seek is attempted.
+- [x] Reject negative and over-reported provider write counts for both Binary and Random Put without changing file bytes or publishing a new `Loc`.
 - [x] Reuse the existing provider wrapper and existing module test file; no new test file.
 - [ ] Execute focused tests and `go test ./...` with actionable runner output.
 
