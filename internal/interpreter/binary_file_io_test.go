@@ -2490,3 +2490,74 @@ func TestRandomPutDoesNotClearLastGetEOF(t *testing.T) {
 		t.Fatalf("Loc after subsequent complete Random Get = %d, %v; want record 1", loc, err)
 	}
 }
+
+
+// TestFileLocksDoNotReplaceLastGetEOF verifies that Lock and Unlock are not
+// Get operations and therefore cannot replace the EOF result established by
+// the most recent incomplete Binary/Random Get (MS-VBAL §6.1.2.5.1.3).
+func TestFileLocksDoNotReplaceLastGetEOF(t *testing.T) {
+	tests := []struct {
+		name string
+		mode VBAFileMode
+	}{
+		{name: "Binary", mode: VBAFileBinary},
+		{name: "Random", mode: VBAFileRandom},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "lock-preserves-last-get-eof-" + strings.ToLower(test.name) + ".dat"
+			fs.files[path] = &memoryVBAStream{data: []byte{0x11}}
+			const number = 223
+			if err := ctx.OpenFileNumber(number, path, test.mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if test.mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(number, 4); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.GetFileRecord(number, 1); !errors.Is(err, io.ErrUnexpectedEOF) {
+					t.Fatalf("incomplete Random Get = %v, want io.ErrUnexpectedEOF", err)
+				}
+			} else {
+				if _, err := ctx.GetFileBytes(number, nil, 4); !errors.Is(err, io.ErrUnexpectedEOF) {
+					t.Fatalf("incomplete Binary Get = %v, want io.ErrUnexpectedEOF", err)
+				}
+			}
+			if eof, err := ctx.EOF(number); err != nil || !eof {
+				t.Fatalf("EOF after incomplete Get = %v, %v; want true", eof, err)
+			}
+			beforeLoc, err := ctx.Loc(number)
+			if err != nil {
+				t.Fatal(err)
+			}
+			beforeCursor, err := fs.files[path].Seek(0, io.SeekCurrent)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			start, end := int64(1), int64(1)
+			if err := ctx.LockFileNumber(number, &start, &end); err != nil {
+				t.Fatalf("Lock: %v", err)
+			}
+			if eof, err := ctx.EOF(number); err != nil || !eof {
+				t.Fatalf("EOF after Lock = %v, %v; want last-Get state true", eof, err)
+			}
+			if err := ctx.UnlockFileNumber(number, &start, &end); err != nil {
+				t.Fatalf("Unlock: %v", err)
+			}
+			if eof, err := ctx.EOF(number); err != nil || !eof {
+				t.Fatalf("EOF after Unlock = %v, %v; want last-Get state true", eof, err)
+			}
+			if loc, err := ctx.Loc(number); err != nil || loc != beforeLoc {
+				t.Fatalf("Loc after Lock/Unlock = %d, %v; want unchanged %d", loc, err, beforeLoc)
+			}
+			if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != beforeCursor {
+				t.Fatalf("cursor after Lock/Unlock = %d, %v; want unchanged %d", cursor, err, beforeCursor)
+			}
+			if err := ctx.CloseFileNumber(number); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
