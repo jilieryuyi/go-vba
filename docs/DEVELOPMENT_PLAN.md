@@ -11633,3 +11633,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] After executable CI is available, run focused file-I/O tests, `go test ./...`, race, vet, formatting, Windows cross-compilation and native Automation; record exact run IDs and results.
 - [ ] Resume the next explicit MS-VBAL §5.4.5.12 Get static-semantics gap: named-class destination exclusion and recursive UDT declaration compatibility, then continue the clause-by-clause protocol inventory. Keep related cases in `get_put_file_test.go`.
 - Status: runner queue remains the immediate blocker. No test pass, protocol percentage, or 100% completion is claimed; overall language-protocol coverage is still unmeasured.
+
+## 2026-12-20 — Continued validation-gate checkpoint
+
+- [x] Re-read the current `main` plan and verify the prior Get/Put audit remains the next language-protocol work item.
+- [x] Recheck run #26017 (ID `50523045982`): Linux Go 1.23 and Windows native Automation remain `queued`; both report zero executed steps and no conclusion.
+- [x] Verify the relevant consolidated suites remain `internal/interpreter/get_put_file_test.go` and `internal/interpreter/builtin_file_io_test.go`.
+- [x] Confirm the current implementation has an explicit UDT layout resolver that rejects Object/Variant fields and recursively resolves nested UDT declarations; do not conflate these UDT storage-layout checks with the separate MS-VBAL Get destination static-semantics rule.
+- [ ] Before changing Get runtime behavior, locate the declaration/type-classification path used by semantic analysis and establish how named class instances are represented at compile time versus runtime Object values.
+- [ ] Add named-class destination rejection and recursive UDT compatibility tests only after the normative/static type rule and existing resolver path are confirmed; keep tests in `get_put_file_test.go`.
+- [ ] Await executable CI evidence for the already accumulated file-I/O changes; queued jobs are not passing tests. Then run focused tests, `go test ./...`, race, vet, formatting and Windows native Automation, fixing any concrete failures.
+- Status: no runtime edit in this checkpoint because CI still has not executed and the class-vs-Object static classification path needs a targeted audit. Overall MS-VBAL clause coverage and the 100% goal remain open and unmeasured.
