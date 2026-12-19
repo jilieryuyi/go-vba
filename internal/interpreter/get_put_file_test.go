@@ -7334,6 +7334,25 @@ func TestRandomPutImplicitRetryAfterPartialProviderErrorRetriesSameRecord(t *tes
 	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 20 {
 		t.Fatalf("cursor after Seek+implicit Put = %d, %v; want 20", cursor, err)
 	}
+	// A subsequent omitted-record Get must use the position established by
+	// Seek, not the record retained by the earlier partial-Put retry.
+	if err := ctx.Variables.Declare("observed", runtime.Long(-1), false); err != nil {
+		t.Fatal(err)
+	}
+	executeFileSource(t, ctx, "Seek #146, 2\nGet #146,, observed")
+	observed, err := ctx.Variables.Get("observed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equal, err := observed.Equal(runtime.Long(47)); err != nil || !equal {
+		t.Fatalf("implicit Get after Put retry and Seek = %v, equal=%v err=%v; want 47", observed, equal, err)
+	}
+	if loc, err := ctx.Loc(146); err != nil || loc != 2 {
+		t.Fatalf("Loc after implicit Get following Seek = %d, %v; want 2", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after implicit Get following Seek = %d, %v; want 8", cursor, err)
+	}
 	if err := ctx.CloseFileNumber(146); err != nil {
 		t.Fatal(err)
 	}
