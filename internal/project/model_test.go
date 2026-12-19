@@ -1,12 +1,18 @@
 package project
 
-// ---- Consolidated from discovery_test.go ----
 import (
 	"testing"
 	"testing/fstest"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"errors"
+	"io/fs"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"context"
+	"strings"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
+
+// ---- Consolidated from discovery_test.go ----
 
 func TestDiscoverSourceFilesFiltersAndSortsRecursively(t *testing.T) {
 	filesystem := fstest.MapFS{
@@ -74,14 +80,6 @@ func TestDiscoverSourceFilesRejectsMissingRootAndNilFS(t *testing.T) {
 
 
 // ---- Consolidated from filesystem_test.go ----
-import (
-	"errors"
-	"io/fs"
-	"testing"
-	"testing/fstest"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-)
 
 func TestLoadFilesReadsBasAndClsFromFS(t *testing.T) {
 	filesystem := fstest.MapFS{
@@ -139,12 +137,6 @@ func TestLoadFilesReportsReadErrorsAndNilProviders(t *testing.T) {
 
 
 // ---- Consolidated from loader_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/source"
-)
 
 func TestLoadSourcesBuildsProjectAndModuleIndexes(t *testing.T) {
 	loaded, diagnostics, err := LoadSources("Accounting", "{PROJECT-1}", []ModuleSource{
@@ -231,12 +223,6 @@ func TestLoadSourcesPreservesLexerDiagnosticsAndDoesNotPublish(t *testing.T) {
 
 
 // ---- Consolidated from model_test.go ----
-import (
-	"errors"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-)
 
 func TestProjectAddsModuleAndIndexesProcedures(t *testing.T) {
 	project, err := New("Sample")
@@ -416,14 +402,6 @@ func TestSameNamedProjectsCanUseDistinctGUIDIdentities(t *testing.T) {
 
 
 // ---- Consolidated from typelibraries_test.go ----
-import (
-	"context"
-	"errors"
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/typelib"
-)
 
 type failingTypeLibraryProvider struct { err error }
 
@@ -850,13 +828,6 @@ func TestProjectTypeLibraryResolutionUsesNormalizedIdentity(t *testing.T) {
 
 
 // ---- Consolidated from vbp_loader_test.go ----
-import (
-	"strings"
-	"testing"
-	"testing/fstest"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-)
 
 func TestLoadVBPLoadsDeclaredModulesInManifestOrder(t *testing.T) {
 	filesystem := fstest.MapFS{
@@ -950,11 +921,6 @@ func TestLoadVBPRejectsUnsupportedModuleExtensionAndNilProvider(t *testing.T) {
 
 
 // ---- Consolidated from vbp_reference_test.go ----
-import (
-	"strings"
-	"testing"
-	"testing/fstest"
-)
 
 func TestParseVBPReferenceExtractsKnownFieldsAndPreservesRaw(t *testing.T) {
 	raw := "*\\G{00000000-0000-0000-0000-000000000001}#1.2#1033#C:\\Windows\\System32\\stdole2.tlb#OLE Automation"
@@ -1039,10 +1005,6 @@ func TestLoadVBPRejectsDuplicateReferenceAliasesAtomically(t *testing.T) {
 
 
 // ---- Consolidated from vbp_test.go ----
-import (
-	"strings"
-	"testing"
-)
 
 func TestParseVBPManifestPreservesPropertiesFilesAndReferences(t *testing.T) {
 	input := "\uFEFFType=Exe\r\nName=Billing\r\nStartup=\"MainForm\"\r\nModule=Core; src\\Core.bas\r\nClass=Invoice; classes/Invoice.cls\r\nForm=MainForm; forms/Main.frm\r\nReference=*\\G{00000000-0000-0000-0000-000000000001}#1.0#0#..\\lib\\types.tlb#Types\r\nCustomSetting=Keep=Everything\r\n"
