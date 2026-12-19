@@ -3713,7 +3713,11 @@ func TestAnalyzeProjectSemanticsChecksFixedLengthStringExpressionsAtEveryDeclara
 				Variables: []*ast.VariableDeclarator{{
 					Name: "localText",
 					Type: &ast.TypeReference{Name: "String", FixedLength: identifier("missingLocalLength")},
+					Dimensions: []*ast.ArrayBound{{Upper: identifier("missingLocalUpperBound")}},
 				}},
+			}},
+			&ast.LocalDeclarationStatement{Declaration: &ast.ConstantDeclaration{
+				Name: "localLimit", Value: identifier("missingLocalConstantValue"),
 			}},
 		},
 	}
@@ -3741,12 +3745,12 @@ func TestAnalyzeProjectSemanticsChecksFixedLengthStringExpressionsAtEveryDeclara
 			got[diagnostic.Message]++
 		}
 	}
-	for _, name := range []string{"missingModuleLength", "missingParameterLength", "missingLocalLength"} {
+	for _, name := range []string{"missingModuleLength", "missingParameterLength", "missingLocalLength", "missingLocalUpperBound", "missingLocalConstantValue"} {
 		if got["variable or type is not declared: "+name] != 1 {
 			t.Errorf("expected exactly one Option Explicit diagnostic for %s; diagnostics = %#v", name, analysis.Diagnostics)
 		}
 	}
-	if len(got) != 3 {
-		t.Errorf("got %d distinct fixed-length diagnostics, want 3: %#v", len(got), got)
+	if len(got) != 5 {
+		t.Errorf("got %d distinct fixed-length diagnostics, want 5: %#v", len(got), got)
 	}
 }
