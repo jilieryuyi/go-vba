@@ -8102,3 +8102,64 @@ func TestBinaryPutZeroProgressWriteCanBeRetried(t *testing.T) {
 	}
 	if err := ctx.CloseFileNumber(140); err != nil { t.Fatal(err) }
 }
+
+type failOnceTruncateVBAStream struct {
+	VBAFileStream
+	err error
+	failed bool
+}
+
+func (s *failOnceTruncateVBAStream) Truncate(size int64) error {
+	if !s.failed {
+		s.failed = true
+		return s.err
+	}
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok { return fmt.Errorf("backing stream does not support truncate") }
+	return resizer.Truncate(size)
+}
+
+// TestRandomPutExtentFailureRetainsWrittenPrefixAndCanRetry covers a short
+// Random record whose payload is accepted before the provider fails to extend
+// the record extent to its configured length.
+func TestRandomPutExtentFailureRetainsWrittenPrefixAndCanRetry(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-extent-failure-retry.dat"
+	base := &memoryVBAStream{data: []byte("....")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(141, path, VBAFileRandom, VBAFileReadWrite); err != nil { t.Fatal(err) }
+	if err := ctx.SetRandomRecordLength(141, 4); err != nil { t.Fatal(err) }
+
+	extentErr := errors.New("injected record extent failure")
+	provider := &failOnceTruncateVBAStream{VBAFileStream: base, err: extentErr}
+	file := ctx.openFiles[141]
+	file.stream = provider
+	file.lastLoc = 1
+
+	if err := ctx.PutFileRecord(141, 2, []byte("AB")); !errors.Is(err, extentErr) {
+		t.Fatalf("Random Put extent error = %v; want injected failure", err)
+	}
+	if got, want := string(fs.files[path].data), "....AB"; got != want {
+		t.Fatalf("file after extent failure = %q; want accepted prefix %q", got, want)
+	}
+	if loc, err := ctx.Loc(141); err != nil || loc != 2 {
+		t.Fatalf("Loc after extent failure = %d, %v; want accepted record 2", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 6 {
+		t.Fatalf("cursor after extent failure = %d, %v; want 6", cursor, err)
+	}
+
+	if err := ctx.PutFileRecord(141, 2, []byte("AB")); err != nil {
+		t.Fatalf("retry Random Put after extent recovery: %v", err)
+	}
+	if got, want := string(fs.files[path].data), "....AB\x00\x00"; got != want {
+		t.Fatalf("file after successful extent retry = %q; want %q", got, want)
+	}
+	if loc, err := ctx.Loc(141); err != nil || loc != 2 {
+		t.Fatalf("Loc after successful retry = %d, %v; want 2", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 8 {
+		t.Fatalf("cursor after successful retry = %d, %v; want 8", cursor, err)
+	}
+	if err := ctx.CloseFileNumber(141); err != nil { t.Fatal(err) }
+}
