@@ -109,3 +109,16 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Implementation commit: a390c6cddf9a1b2e8b8baf3ba7f847a0a0fe6d1d.
 - Regression commit: 96bbd00417e16f3864bf553660e52c983f2caf4f.
 - Classification: language-level Get runtime error precedence; protocol coverage pending executable verification.
+
+
+## Seek unopened-file error precedence
+
+- [x] Moved Seek's open-file-number validation directly after file-number evaluation and before evaluating the position expression.
+- [x] Added TestSeekRejectsUnopenedFileBeforeEvaluatingPosition in the existing internal/interpreter/builtin_file_io_test.go; the position expression deliberately divides by zero and Err.Number must remain 52.
+- [x] Corrected the Err.Number assertions in the earlier Put/Get precedence tests to use the existing parseFileIOBuiltinExpr test helper (the previous helper name did not exist).
+- [ ] Run focused and full Go tests on a functioning runner; no passing result is claimed from source commits alone.
+- Protocol basis: MS-VBAL §5.4.5.3 Seek Statement explicitly raises error 52 for a file number that is not currently open before specifying evaluation and Let-coercion of the position expression.
+- Implementation commit: 51bc70aecb689727d0c7e8bd7c383dca0ee7c920.
+- Regression-test commit: 93268308e737950406918325deaf9e102ceb6a2e.
+- Test-helper correction commit: 13f28dbde3334c95e2426eb6dcaf32b3732a4c37.
+- Classification: language-level Seek runtime error precedence; protocol coverage pending executable verification.
