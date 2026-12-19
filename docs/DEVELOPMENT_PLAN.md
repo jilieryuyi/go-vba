@@ -1,3 +1,13 @@
+## 2026-12-20 — Open mode/access/lock validation side effects
+
+- [x] Cover out-of-range mode and lock enum values.
+- [x] Cover invalid Input, Output, and Append access combinations.
+- [x] Assert all invalid option combinations return `ErrBadFileMode` before provider `OpenFile` is called and before a handle is registered.
+- [ ] Extend this direct API coverage to source-level VBA Open expression evaluation and error precedence; keep specification requirements distinct from runtime API validation order.
+- [ ] Run focused/full/race/vet and Windows Automation CI when runners execute.
+- Test commit: `6187248c31d885b868d89db66e9a5dcf213c1cb9`.
+- Scope: validates the direct interpreter API's side-effect boundary, not the complete VBA Open statement grammar or precedence.
+
 ## 2026-12-20 — Duplicate Open file-number side-effect ordering
 
 - [x] Verify an occupied VBA file number rejects a second Open with `ErrFileAlreadyOpen`.
