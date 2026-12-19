@@ -11505,3 +11505,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Protocol mapping: MS-VBAL §5.4.5.12 variable-expression target semantics; nested UDT member success path only. Static exclusions and broader UDT graph compatibility remain open.
 - Test commit: `8a5602e8daa7dbf29aa6708eaeb52ab3bcf3cb68`.
 - CI: preceding runs #50521419029 and #50521438739 remain queued; inspect this commit's push run when available.
+
+## 2026-12-20 — Get non-variable target rejection
+
+- [x] Add a source-level Binary Get regression using a non-assignable arithmetic expression as the destination.
+- [x] Assert target validation fails before consuming stream bytes and leaves the open file association and payload unchanged.
+- [x] Reuse `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused Get/file-I/O tests and the full Go/Windows CI matrix; committed test source is not execution evidence.
+- Scope: MS-VBAL §5.4.5.12 variable-expression destination classification. This covers the non-variable rejection boundary only; Object/class and recursively incompatible UDT static exclusions remain open.
+- Test commit: `7cab19ca5e80227ff45ef3969825cbe4fddea9af`.
+- CI status: inspect the push run for this commit; no pass is claimed until jobs execute.
+
