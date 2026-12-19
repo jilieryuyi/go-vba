@@ -2784,3 +2784,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused tests and full Go suite on a functioning runner; no test pass is claimed without logs.
 - Test commit: `002e327ac2bad6a519fe3115a11b56c0d535657c`.
 - Status: nonzero-offset malformed dynamic-array descriptor coverage added; malformed Variant element descriptors at nonzero offsets remain open. LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Malformed Binary UDT Variant elements at nonzero offsets
+
+- [x] Extend `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination` in the existing `internal/interpreter/get_put_file_test.go`: Binary mode now reads the UDT from byte position 3 after a two-byte prefix; Random mode retains record-position coverage.
+- [x] Cover an unknown later Variant descriptor and a truncated later Long Variant payload after an earlier valid array element.
+- [x] Assert all UDT fields, existing Variant-array bounds/elements, file bytes, and Binary cursor rollback remain unchanged on failure; retain Random full-record cursor/incomplete-read assertions.
+- [ ] Obtain focused and full-suite execution evidence on a functioning Go runner. CI failure without actionable logs is non-blocking and is not a passing test result.
+- [ ] Continue auditing Binary Get semantics for valid and invalid variable-width payloads against MS-VBAL, then extend the same offset matrix to fixed arrays/nested UDTs.
+- Test commit: `6edabe87d1c8d74bc078cabe5dc2ce5f5b5f64b6`.
+- Status: malformed dynamic-array descriptors and malformed Variant elements now have nonzero-offset UDT coverage; LP-05/LP-06 remain **In progress**.
