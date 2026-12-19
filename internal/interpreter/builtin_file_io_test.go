@@ -7970,7 +7970,7 @@ func TestOpenRandomLenCoversDateAndScientificNotationCoercion(t *testing.T) {
 		expression string
 		wantLength int64
 	}{
-		{name: "Date serial converts to Integer", expression: "#1/2/1900#", wantLength: 2},
+		{name: "Date serial converts to Integer", expression: "#1/1/1900#", wantLength: 2},
 		{name: "scientific notation numeric literal", expression: "1E2", wantLength: 100},
 		{name: "scientific notation numeric String", expression: "\"1E2\"", wantLength: 100},
 	}
