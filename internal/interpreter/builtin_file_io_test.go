@@ -8955,6 +8955,38 @@ func TestCloseSingleUnopenedFileNumberIsNoOp(t *testing.T) {
 }
 
 
+func TestOpenDuplicateFileNumberTakesPriorityOverDuplicatePath(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["occupied-path.bin"] = &memoryVBAStream{data: []byte("preserve me")}
+	if err := ctx.OpenFileNumber(1, "occupied-number.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatalf("open occupied file number: %v", err)
+	}
+	if err := ctx.OpenFileNumber(2, "occupied-path.bin", VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatalf("open occupied path under second number: %v", err)
+	}
+	first := ctx.openFiles[1]
+	second := ctx.openFiles[2]
+	before := append([]byte(nil), fs.files["occupied-path.bin"].data...)
+
+	err := ctx.OpenFileNumber(1, "occupied-path.bin", VBAFileOutput, VBAFileWrite)
+	if !errors.Is(err, ErrFileAlreadyOpen) {
+		t.Fatalf("Open duplicate file number and path error = %v; want ErrFileAlreadyOpen", err)
+	}
+	if strings.Contains(err.Error(), "path") {
+		t.Fatalf("duplicate path check ran before duplicate file-number check: %v", err)
+	}
+	if ctx.openFiles[1] != first || ctx.openFiles[2] != second {
+		t.Fatalf("failed Open changed existing associations: %#v", ctx.openFiles)
+	}
+	if got := fs.files["occupied-path.bin"].data; !bytes.Equal(got, before) {
+		t.Fatalf("failed Open changed target contents: got %q, want %q", got, before)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatalf("close test handles: %v", err)
+	}
+}
+
+
 func TestOpenOutputAndAppendRejectAlreadyAssociatedPath(t *testing.T) {
 	for _, existing := range []struct {
 		name   string
