@@ -4041,3 +4041,100 @@ func TestAnalyzeProjectSemanticsDiagnosesGetTargetWithCrossProjectNestedObjectUD
 		t.Fatalf("diagnostic span = %#v, want Get target span %#v", forbidden[0].Span, testSpan())
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsDiagnosesGetClassMemberWithNestedObjectUDT(t *testing.T) {
+	model, err := project.New("GetClassNestedUDT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addUDTModule(t, model, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "ObjectLeaf",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Object"},
+			}},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "NestedPayload",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Leaf",
+				Type: &ast.TypeReference{Name: "ObjectLeaf"},
+			}},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "SafePayload",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Value",
+				Type: &ast.TypeReference{Name: "Long"},
+			}},
+		},
+	)
+	classModule := &ast.Module{
+		Name: "Customer",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{
+					{Name: "Payload", Type: &ast.TypeReference{Name: "NestedPayload"}},
+					{Name: "SafePayload", Type: &ast.TypeReference{Name: "SafePayload"}},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(classModule, "Customer.cls"); err != nil {
+		t.Fatal(err)
+	}
+	memberTarget := func(name string) ast.Expression {
+		return &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: &ast.IdentifierExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Name: "customer",
+			},
+			Name: name,
+		}
+	}
+	mainModule := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "customer",
+				Type: &ast.TypeReference{Name: "Customer"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Name: "Read",
+				Kind: ast.SubProcedure,
+				Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: memberTarget("Payload")},
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: memberTarget("SafePayload")},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(mainModule, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var forbidden []source.Diagnostic
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden = append(forbidden, diagnostic)
+		}
+	}
+	if len(forbidden) != 1 {
+		t.Fatalf("forbidden Get target diagnostics = %#v, want exactly one for recursively Object-containing class member", analysis.Diagnostics)
+	}
+	if forbidden[0].Span != testSpan() {
+		t.Fatalf("diagnostic span = %#v, want Get target span %#v", forbidden[0].Span, testSpan())
+	}
+}
