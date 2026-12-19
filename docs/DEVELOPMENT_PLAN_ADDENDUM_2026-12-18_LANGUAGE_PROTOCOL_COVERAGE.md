@@ -3030,3 +3030,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused semantic tests and full Go suite; CI execution evidence remains pending.
 - Commits: `6bd261a2fd22ccd49e329e32bc3fe852b9b65907` (reference-aware local declaration diagnostics), `dbb2ccf16d9bd11633495b0ec1147133d792c1e5` (project-reference expression traversal), `3179af0ac79b7dcd626b1334baa2d2e40cd791ae` (regression).
 - Status: reference-aware local declaration diagnostics and regression committed; CI verification pending.
+
+
+## 2026-12-20 — Project-reference ambiguity in module declaration expressions
+
+- [x] Extend ambiguity diagnostics beyond statement trees to module-level declaration operands resolved by the declaration-expression collector.
+- [x] Add a focused binding-based diagnostic pass for ambiguous unqualified identifiers in constants, enum values, parameter defaults, array bounds, and other declaration expressions.
+- [x] Invoke the pass before module-body bindings are merged, avoiding duplicate diagnostics for statement expressions already handled by statement traversal.
+- [x] Add a regression in the existing `internal/semantic/project_test.go`: an ambiguous imported name in a module-level Const initializer produces exactly one SEM013 at the identifier span.
+- [ ] Execute focused semantic tests and full Go suite; CI execution evidence remains pending.
+- Commits: `5f5bbc60ddbe3556b670e42ad3601a9ae3e3bb29` (diagnostic helper), `249d308254ce60da688f3ca897ff555b0185e551` (analysis integration), `9ed45542bc58c1ce6f31d938de3aa9a1d31eba70` (regression).
+- Status: module declaration expression ambiguity now follows the same SEM013 policy as statement and local declaration expressions; CI verification pending.
