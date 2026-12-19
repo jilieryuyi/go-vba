@@ -1018,3 +1018,16 @@ func TestFileDateTimeRejectsEmptyPathBeforeFilesystemLookup(t *testing.T) {
 		t.Fatal("FileDateTime with an empty pathname must fail")
 	}
 }
+
+
+func TestFileLenRejectsEmptyPathBeforeFilesystemLookup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// A deliberately permissive provider entry proves the built-in validates
+	// the required pathname instead of treating the empty string as a file.
+	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
+		"": {Size: 17},
+	}})
+	if _, err := ctx.Evaluate(parseExpressionForContext(`FileLen("")`)); err == nil {
+		t.Fatal("FileLen with an empty pathname must fail")
+	}
+}
