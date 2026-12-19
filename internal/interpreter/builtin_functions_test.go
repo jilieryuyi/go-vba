@@ -1677,3 +1677,41 @@ func TestVBACVErrAndErrorBuiltins(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAMacIDBuiltin(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, test := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: `MacID("TEXT")`, want: 0x54455854},
+		{expression: `MacID("OBIN")`, want: 0x4f42494e},
+		{expression: `MacID("XLS8")`, want: 0x584c5338},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if value.Kind() != runtime.LongKind {
+			t.Errorf("%s kind = %s, want Long", test.expression, value.Kind())
+		}
+		if got, err := value.Int64(); err != nil || got != test.want {
+			t.Errorf("%s = %d, want %d (err %v)", test.expression, got, test.want, err)
+		}
+	}
+	for _, expression := range []string{
+		`MacID("")`,
+		`MacID("ABC")`,
+		`MacID("ABCDE")`,
+		`MacID("中ABC")`,
+		`MacID("A\nBC")`,
+		`MacID("TEXT", "OBIN")`,
+		`MacID()`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected validation error", expression)
+		}
+	}
+}
