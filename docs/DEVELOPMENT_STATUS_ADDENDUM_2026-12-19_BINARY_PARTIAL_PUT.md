@@ -97,3 +97,15 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - Implementation commit: f695ba557659fcd397fdcc3501accac5a7cc42c3.
 - Regression commit: ed1124974ce7e8f7c4d4364fff4b7b553163f5d4.
 - Classification: language-level Put runtime error precedence; contributes to protocol conformance coverage, pending executable verification.
+
+
+## Get unopened-file error precedence
+
+- [x] Moved Get's open-file-number validation immediately after file-number evaluation, before target variable lookup, array sizing, or UDT layout resolution.
+- [x] Added TestGetRejectsUnopenedFileBeforeResolvingTarget in the existing internal/interpreter/builtin_file_io_test.go. An unallocated dynamic array target would otherwise fail later validation; with an unopened file, Err.Number must be 52.
+- [x] Kept Get regression beside Put/file-I/O error-precedence tests; no new test file.
+- [ ] Run focused and full Go tests on a functioning runner; no passing result is claimed from source commits alone.
+- Protocol basis: MS-VBAL §5.4.5.12 Get Statement runtime semantics requires the file number to identify an open file; unopened file error 52 takes precedence over target-specific read processing.
+- Implementation commit: a390c6cddf9a1b2e8b8baf3ba7f847a0a0fe6d1d.
+- Regression commit: 96bbd00417e16f3864bf553660e52c983f2caf4f.
+- Classification: language-level Get runtime error precedence; protocol coverage pending executable verification.
