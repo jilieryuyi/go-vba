@@ -8957,3 +8957,41 @@ Reset`
 		}
 	}
 }
+
+
+func TestSequentialLockRangesShareWholeFileProviderLockUntilLastUnlock(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "sequential-multiple-locks.txt"
+	if err := executeFileSourceResultForTest(ctx, `Open "`+path+`" For Output As #57
+Lock #57, 2 To 4
+Lock #57, 8 To 10
+Unlock #57, 2 To 4`); err != nil {
+		t.Fatalf("execute sequential multi-range Lock/Unlock: %v", err)
+	}
+	file := ctx.openFiles[57]
+	if file == nil {
+		t.Fatal("sequential file association unexpectedly closed")
+	}
+	if _, exists := file.locked[vbaFileRange{start: 2, end: 4}]; exists {
+		t.Fatal("first exact VBA lock range remains after matching Unlock")
+	}
+	if _, exists := file.locked[vbaFileRange{start: 8, end: 10}]; !exists {
+		t.Fatal("second exact VBA lock range was lost when first range was unlocked")
+	}
+	stream := fs.files[path]
+	if len(stream.locks) != 1 {
+		t.Fatalf("provider whole-file lock was released too early: %#v", stream.locks)
+	}
+	if _, exists := stream.locks[vbaFileRange{}]; !exists {
+		t.Fatalf("sequential mode provider lock should cover whole file: %#v", stream.locks)
+	}
+	if err := executeFileSourceResultForTest(ctx, "Unlock #57"); err != nil {
+		t.Fatalf("Unlock all sequential ranges: %v", err)
+	}
+	if len(file.locked) != 0 || len(file.lockedProviderRefs) != 0 || len(stream.locks) != 0 {
+		t.Fatalf("Unlock all did not clear both lock layers: interpreter=%#v refs=%#v provider=%#v", file.locked, file.lockedProviderRefs, stream.locks)
+	}
+	if err := ctx.CloseFileNumber(57); err != nil {
+		t.Fatal(err)
+	}
+}
