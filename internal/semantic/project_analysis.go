@@ -157,7 +157,13 @@ func resolveDeclarationExpressions(declaration ast.Declaration, scope *Scope) []
 		bindings = append(bindings, ResolveExpression(expression, scope)...)
 	}
 	addType := func(reference *ast.TypeReference) {
-		if reference == nil || reference.Name == "" {
+		if reference == nil {
+			return
+		}
+		// Fixed-length String declarations carry a lexical expression that
+		// must participate in Option Explicit just like array bounds/defaults.
+		addExpression(reference.FixedLength)
+		if reference.Name == "" {
 			return
 		}
 		// Qualified type paths are validated by the reference-aware type
