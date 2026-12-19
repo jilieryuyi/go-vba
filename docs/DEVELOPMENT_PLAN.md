@@ -10694,3 +10694,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue LP-03/LP-06 by comparing stream-layout UDT scalar and dynamic UDT array source paths against MS-VBAL tables, with exact consumed-byte and destination-atomicity assertions.
 - CI: push run #25596 (run ID `50502005198`) for this HEAD is queued. Both Go 1.23 and Windows native Automation jobs are queued with no steps/logs yet. No test execution or pass is claimed.
 - Current plan status: LP-01, LP-02, LP-03, LP-05, LP-06, and LP-08 remain in progress; LP-04 remains evidence-deferred; LP-07 remains CI-degraded/non-blocking. No 100% protocol-coverage claim is made.
+
+
+## 2026-12-19 — Random stream-layout UDT record-length boundary
+
+- [x] Add `TestRandomPutStreamLayoutUDTRejectsRecordOverflowWithoutMutation` to the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Exercise the declaration-identity-aware `VBAUDTStreamLayout` source-level Put path with an encoded UDT wider than the configured Random record length.
+- [x] Assert VBA error 59 (Bad record length), unchanged existing file bytes, unchanged stream cursor, and unchanged Loc.
+- [x] Keep this regression in the existing Get/Put module test file; no extra test file.
+- [ ] Run focused Random UDT tests and full Go/Windows CI; no pass is claimed before executable runner results.
+- Test commit: `28af4ae3f397e2b6c45d0bc52a750c1b23d824fd`.
+- Protocol boundary: verifies Random record-length rejection for the stream-layout UDT serialization route; does not claim all UDT/Random clauses are covered.
