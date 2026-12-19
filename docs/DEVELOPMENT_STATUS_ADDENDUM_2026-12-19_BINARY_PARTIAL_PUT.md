@@ -49,3 +49,10 @@ This is host-provider contract/error-path coverage. The partial physical write c
 - [x] Assert the seek-selected record is written, the following physical record boundary is reached, and `Loc` reports the completed record.
 - Coverage classification: Random file-pointer / implicit record selection behavior. The complementary Seek-to-implicit-Get path was already covered by `TestRandomSeekSetsCurrentRecordForImplicitGet`.
 - [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
+
+## Random Open Len Integer coercion
+
+- [x] Added `TestOpenRandomLenUsesIntegerLetCoercion` in `internal/interpreter/builtin_file_io_test.go`.
+- [x] Covers `Len = 1.5` → 2, `Len = 2.5` → 2, and `Len = 3.5` → 4, asserting VBA Integer midpoint-to-even Let-coercion before Random record-length configuration.
+- Protocol basis: MS-VBAL §5.4.5.1 requires the Len expression to be Let-coercible to Integer in the inclusive range 1..32767; Binary ignores the Len clause. Existing tests already cover boundaries 1 and 32767, invalid 0 and 32768, and Binary ignoring an unresolved expression.
+- [ ] CI execution pending; no local Go test run was performed through the GitHub file-edit workflow.
