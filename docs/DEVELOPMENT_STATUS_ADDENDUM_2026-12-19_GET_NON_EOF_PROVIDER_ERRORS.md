@@ -19,6 +19,7 @@
 - [x] Cover Binary Get with an explicit 1-based Position under partial physical EOF, checking consumed-byte Loc/cursor and successful retry at a different Position clears EOF.
 - [x] Cover source-level Binary `Get #, position, variable` truncation: destination remains unchanged while Loc, EOF, and the physical cursor reflect the partial read.
 - [x] Keep related tests in the existing Get/Put module test file; no additional test file beyond this focused status record.
+- [x] Cover zero-byte Binary Get in implicit and explicit-position forms: EOF is cleared without consuming bytes, and the prior Loc is retained.
 - [ ] Run the focused test and `go test ./...` on a functioning runner; runtime execution is not yet verified.
 
 ## Contract distinction

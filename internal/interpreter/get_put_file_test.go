@@ -7586,3 +7586,33 @@ func TestBinaryGetStatementAtExplicitPositionKeepsDestinationAtomicOnEOF(t *test
 	if cursor, err := file.stream.Seek(0, io.SeekCurrent); err != nil || cursor != 4 { t.Fatalf("cursor after truncated explicit-position Get = %d, %v; want 4", cursor, err) }
 	if err := ctx.CloseFileNumber(128); err != nil { t.Fatal(err) }
 }
+
+
+func TestBinaryGetZeroByteCountClearsEOFWithoutConsumingBytes(t *testing.T) {
+	tests := []struct {
+		name string
+		position *int64
+		wantCursor int64
+		wantLoc int64
+	}{
+		{name: "implicit position", wantCursor: 0, wantLoc: 2},
+		{name: "explicit position", position: func() *int64 { value := int64(5); return &value }(), wantCursor: 4, wantLoc: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "binary-get-zero-count-" + strings.ReplaceAll(tt.name, " ", "-") + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCD")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(129, path, VBAFileBinary, VBAFileRead); err != nil { t.Fatal(err) }
+			file := ctx.openFiles[129]
+			file.lastLoc = 2
+			file.lastGetIncomplete = true
+			if _, err := ctx.GetFileBytes(129, tt.position, 0); err != nil { t.Fatalf("zero-byte Get error = %v", err) }
+			if eof, err := ctx.EOF(129); err != nil || eof { t.Fatalf("EOF after zero-byte Get = %v, %v; want false", eof, err) }
+			if loc, err := ctx.Loc(129); err != nil || loc != tt.wantLoc { t.Fatalf("Loc after zero-byte Get = %d, %v; want %d", loc, err, tt.wantLoc) }
+			if cursor, err := stream.Seek(0, io.SeekCurrent); err != nil || cursor != tt.wantCursor { t.Fatalf("cursor after zero-byte Get = %d, %v; want %d", cursor, err, tt.wantCursor) }
+			if err := ctx.CloseFileNumber(129); err != nil { t.Fatal(err) }
+		})
+	}
+}
