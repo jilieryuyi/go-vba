@@ -1,11 +1,12 @@
 package typelib
 
-// ---- Consolidated from provider_resolution_test.go ----
 import (
 	"context"
 	"strings"
 	"testing"
 )
+
+// ---- Consolidated from provider_resolution_test.go ----
 
 func TestResolveTypeReferenceWithProviderFollowsCrossLibraryAliasChain(t *testing.T) {
 	libC := &Library{
@@ -217,11 +218,6 @@ func TestResolveEnumValueWithProviderRejectsNonEnumAliasTarget(t *testing.T) {
 
 
 // ---- Consolidated from resolver_provider_regression_test.go ----
-import (
-	"context"
-	"strings"
-	"testing"
-)
 
 type resolverProviderFunc func(context.Context, Identity) (*Library, error)
 
