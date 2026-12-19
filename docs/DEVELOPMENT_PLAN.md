@@ -10680,3 +10680,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Binary Get/Put tests and full `go test ./...`; CI runner output remains pending.
 - Test commit: `197ad142aaf545189ce1b11a0d6fc7b31274efa4`.
 - Protocol boundary: provider resilience around Binary Put explicit byte-position semantics; this is robustness coverage rather than a new VBA language rule.
+
+
+## 2026-12-19 — Binary/Random positioning failure recovery continuation
+
+- [x] Review the latest `main` history through `db2c22b182cb4f4d995a0cf1fafa79d4dabb8643`.
+- [x] Confirm Random Seek extension failure and post-extension positioning failure regressions are in the existing `internal/interpreter/get_put_file_test.go`.
+- [x] Confirm Binary Get and Binary Put explicit-position seek failure/retry regressions are in that same existing module test file.
+- [x] Preserve the consolidation rule: no new test file for these Binary/Random Get/Put/Seek cases.
+- [x] Re-audit the current `context.go` integration: source-level Get/Put has a registered `VBAUDTStreamLayout` path for UDT scalar values, including codec-aware Binary/Random encode/decode; the earlier status note saying this bridge was not wired is stale and must not be used as the current implementation description. Dynamic UDT array paths still use fixed byte layouts and need a separate protocol audit.
+- [ ] Execute focused Binary/Random Get/Put/Seek tests, full `go test ./...`, race, vet, formatting, and Windows native Automation with actionable runner output.
+- [ ] Continue LP-05 by auditing Random record length/padding and error precedence at the source statement boundary; add only specification-backed cases to the existing file-I/O test files.
+- [ ] Continue LP-03/LP-06 by comparing stream-layout UDT scalar and dynamic UDT array source paths against MS-VBAL tables, with exact consumed-byte and destination-atomicity assertions.
+- CI: push run #25596 (run ID `50502005198`) for this HEAD is queued. Both Go 1.23 and Windows native Automation jobs are queued with no steps/logs yet. No test execution or pass is claimed.
+- Current plan status: LP-01, LP-02, LP-03, LP-05, LP-06, and LP-08 remain in progress; LP-04 remains evidence-deferred; LP-07 remains CI-degraded/non-blocking. No 100% protocol-coverage claim is made.
