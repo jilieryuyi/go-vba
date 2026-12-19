@@ -737,6 +737,7 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	if err := ctx.Variables.Declare("tooLarge", tooLarge, false); err != nil {
 		t.Fatal(err)
 	}
+	originalBytes := append([]byte(nil), fs.files["array.dat"].data...)
 	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #5 Len = 4")
 	tokens, lexDiagnostics := lexer.New("Put #5, 1, tooLarge").Scan()
 	if len(lexDiagnostics) != 0 {
@@ -750,6 +751,16 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 		t.Fatal("expected oversized Random record to fail")
 	} else if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 59 || mapped.Description != "Bad record length" {
 		t.Fatalf("oversized Random Put error = %#v, want VBA error 59 (Bad record length)", mapped)
+	}
+	if !bytes.Equal(fs.files["array.dat"].data, originalBytes) {
+		t.Fatalf("oversized Random Put modified file bytes: got %x, want unchanged %x", fs.files["array.dat"].data, originalBytes)
+	}
+	position, seekErr := ctx.openFiles[5].stream.Seek(0, io.SeekCurrent)
+	if seekErr != nil {
+		t.Fatal(seekErr)
+	}
+	if position != 0 {
+		t.Fatalf("oversized Random Put moved stream cursor to %d, want unchanged position 0", position)
 	}
 	_ = ctx.CloseFileNumber(5)
 }
