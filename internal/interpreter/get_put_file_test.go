@@ -1705,6 +1705,86 @@ func TestPutRejectsUDTArrayElementsFromDifferentDeclarationIdentity(t *testing.T
 }
 
 
+
+func TestPutRejectsDynamicUDTArrayWithNestedDeclarationIdentityMismatchAtomically(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	original := []byte{0xA1, 0xB2, 0xC3, 0xD4}
+	fs.files["nested-identity.dat"] = &memoryVBAStream{data: append([]byte(nil), original...)}
+
+	childLayout, err := NewVBAUDTLayout("Coordinate", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	childIdentity := "project:expected:Coordinate"
+	childLayout.TypeIdentity = childIdentity
+	parentLayout, err := NewVBAUDTLayout("NestedPoint", []VBAUDTFieldLayout{
+		{Name: "Position", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &childLayout},
+		{Name: "Code", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterVBAUDTLayout(parentLayout); err != nil {
+		t.Fatal(err)
+	}
+
+	newPoint := func(child runtime.Variant) runtime.Variant {
+		return runtime.UserDefinedValueWithIdentity("NestedPoint", "project:expected:NestedPoint", map[string]runtime.Variant{
+			"Position": child,
+			"Code": runtime.Long(7),
+		})
+	}
+	defaultPoint := newPoint(runtime.UserDefinedValueWithIdentity("Coordinate", childIdentity, map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	}))
+	wrongPoint := newPoint(runtime.UserDefinedValueWithIdentity("Coordinate", "project:foreign:Coordinate", map[string]runtime.Variant{
+		"Value": runtime.Long(99),
+	}))
+	points, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: -1}}, wrongPoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Variables.Declare("points", points, false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := ctx.findVisibleVariable("points")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.arrayDeclared = true
+	cell.arrayFixed = false
+	cell.arrayElementDefault = defaultPoint
+
+	executeFileSource(t, ctx, "Open \"nested-identity.dat\" For Random Access Read Write As #46 Len = 32")
+	tokens, lexDiagnostics := lexer.New("Put #46, 1, points").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("expected nested UDT declaration identity mismatch to reject Put")
+	}
+	if !bytes.Equal(fs.files["nested-identity.dat"].data, original) {
+		t.Fatalf("failed Put changed file bytes: got %x, want %x", fs.files["nested-identity.dat"].data, original)
+	}
+	position, err := ctx.LocFileNumber(46)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 0 {
+		t.Fatalf("file position after rejected Put = %d, want 0", position)
+	}
+	if !ctx.IsFileNumberOpen(46) {
+		t.Fatal("file was closed after rejected Put")
+	}
+	_ = ctx.CloseFileNumber(46)
+}
+
 func TestGetRejectsUDTArrayDestinationFromDifferentDeclarationIdentity(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["identity-get.bin"] = &memoryVBAStream{data: []byte{1, 2, 3, 4}}
