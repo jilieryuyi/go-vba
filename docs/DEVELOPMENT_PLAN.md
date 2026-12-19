@@ -1,3 +1,14 @@
+## 2026-12-20 — Binary Seek positioning failure after extension
+
+- [x] Inject a one-shot failure in the Binary Seek positioning operation after writable-file extension succeeds.
+- [x] Verify the extended file length and zero-filled extent remain after positioning failure; extension is intentionally not rolled back.
+- [x] Verify the failed positioning operation leaves the prior stream cursor, `Loc`, and incomplete-Get `EOF` state unchanged.
+- [x] Retry the same Binary Seek and verify the requested 1-based byte position is reached without another extension.
+- [x] Keep the regression in `internal/interpreter/get_put_file_test.go`; no new test file and no runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; Actions runners have remained queued without execution.
+- Protocol scope: Binary Seek post-extension positioning failure and retry semantics; does not establish provider cursor rollback for providers that partially move before returning an error, nor complete language-protocol coverage.
+- Test commit: `f24db1e3a0bc825d090323df8c815fe8b14be275`.
+
 ## 2026-12-20 — Binary Seek extension failure and retry
 
 - [x] Inject a provider-side truncate failure during an explicit Binary Seek beyond EOF.
