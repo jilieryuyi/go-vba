@@ -3365,6 +3365,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T)
 	procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 		get("objectValue"), get("classValue"), get("directUDT"), get("nestedUDT"), get("classUDT"),
 		get("safeUDT"), get("variantValue"),
+		getExpression(&ast.IndexExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "indexedNested"}}),
 		getExpression(&ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "nestedUDT"}, Name: "Inner"}),
 		getExpression(&ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "safeUDT"}, Name: "Value"}),
 	}}
@@ -3376,6 +3377,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetForbiddenDeclaredTypes(t *testing.T)
 				{Name: "classValue", Type: &ast.TypeReference{Name: "Customer"}},
 				{Name: "directUDT", Type: &ast.TypeReference{Name: "ContainsObject"}},
 				{Name: "nestedUDT", Type: &ast.TypeReference{Name: "NestedObject"}},
+				{Name: "indexedNested", Type: &ast.TypeReference{Name: "NestedObject"}, IsArray: true},
 				{Name: "classUDT", Type: &ast.TypeReference{Name: "ContainsClass"}},
 				{Name: "safeUDT", Type: &ast.TypeReference{Name: "SafeRecord"}},
 				{Name: "variantValue", Type: &ast.TypeReference{IsVariant: true, Name: "Variant"}},
