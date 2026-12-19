@@ -1,3 +1,13 @@
+## 2026-12-20 — Random Open Len rollback
+
+- [x] Exercise source-level `Open ... For Random ... Len = 32768` failure.
+- [x] Assert the provider-created stream is closed after the post-Open Len validation fails.
+- [x] Assert the file number is unregistered and reusable by a subsequent valid Input Open.
+- [ ] Cover Random Len coercion/error precedence and provider-independent source evaluation requirements against MS-VBAL.
+- [ ] Continue CI monitoring and run focused/full/race/vet when runners are available.
+- Test commit: `be22a4d6fd04c8202f88af2288a4038a1febf0ce`.
+- Scope: covers invalid upper-bound Random Len rollback; other conversion and provider failure paths remain separate coverage items.
+
 ## 2026-12-20 — Append Open failure recovery
 
 - [x] Verify an Append Open initialization failure does not leave its file number registered.
