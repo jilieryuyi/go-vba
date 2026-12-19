@@ -2720,3 +2720,13 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Add end-to-end fixed-array and nested-UDT Binary Get cases; retain malformed/truncation transactional assertions.
 - [ ] Replace whole-remainder staging with bounded/incremental decoding without inventing a protocol size ceiling.
 - Status: Binary UDT coverage now includes scalar and complex variable-width members at the source execution layer; fixed arrays and nested UDT integration remain open.
+
+
+### Binary UDT fixed-array and nested-member integration coverage
+
+- [x] Add source-level Binary Put/Get round-trip for a fixed Integer array with lower bound -1.
+- [x] Add source-level Binary Put/Get round-trip for a nested UDT containing Long and Byte members.
+- [x] Include a following scalar field to detect incorrect member-width accounting after the array and nested UDT.
+- [ ] Verify all newly added tests on a local Go runner or obtain actionable CI logs; workflow failure remains non-blocking.
+- [ ] Continue auditing MS-VBAL field grammar, including array descriptor variants and error/EOF state semantics.
+- Status: Binary UDT source-level integration now covers scalar, Variant, dynamic array, fixed array, and nested UDT member shapes. This is not yet proof of complete protocol conformance; LP-05/LP-06 remain **In progress**.
