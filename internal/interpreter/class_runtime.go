@@ -2490,13 +2490,10 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		arguments[i] = bound
 	}
 	var valueArgument procedureArgument
-	if valueParameter.Passing == ast.ByRef {
-		// Keep property-value binding aligned with ordinary procedure calls:
-		// parentheses around a ByRef actual argument force a temporary ByVal.
-		// A Property assignment additionally never requires the assigned
-		// expression to be a storage location: `obj.Prop = <expression>`
-		// evaluates the RHS and hands the callee a temporary, exactly as an
-		// explicitly parenthesized ByRef actual argument does.
+	isArrayValue := valueParameter.IsArray || len(valueParameter.Dimensions) > 0
+	if valueParameter.Passing == ast.ByRef && isArrayValue {
+		// Array-valued setter parameters retain their dedicated array-storage
+		// path pending a separate audit of the VBA array calling convention.
 		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
 		if bindErr != nil {
 			if !errors.Is(bindErr, ErrInvalidAssignment) {
@@ -2504,24 +2501,17 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 			}
 			bound = procedureArgument{value: value.Clone(), forcedByVal: true}
 		}
-		if bound.cell != nil && bound.cell.readValue != nil && !bound.cell.refreshByRefValue {
-			// A readable proxy is a Property Get or an indexed dispatch
-			// member, not a storage location the caller named: the expression
-			// only reads it. Binding the callee ByRef parameter to that proxy
-			// would let a callee write (for example `Set newValue = Nothing`)
-			// mutate the member the assignment merely read, and it would also
-			// re-enter external code on the frame-entry refresh. Keep the
-			// snapshot as a ByVal temporary; the invocation boundary releases
-			// it. Array elements and UDT fields opt in to refresh and remain
-			// genuine caller storage.
-			bound.cell = nil
-			bound.forcedByVal = true
-		}
 		valueArgument = bound
-	} else if valueParameter.Passing == ast.ByVal {
-		// The assignment evaluator has already evaluated this expression. Do not
-		// evaluate it again here: it may contain function calls or other effects.
-		valueArgument = procedureArgument{value: value.Clone()}
+	} else {
+		// MS-VBAL 3.0 §5.3.1.7: a Property Let/Set value parameter always
+		// has ByVal runtime semantics, even when its declaration says ByRef.
+		// Only index parameters preserve their declared passing mechanism.
+		// The assignment evaluator already evaluated the RHS, so capture it
+		// exactly once and never bind the caller's storage cell.
+		valueArgument = procedureArgument{
+			value:       value.Clone(),
+			forcedByVal: valueParameter.Passing == ast.ByRef,
+		}
 	}
 	arguments[len(parameters)-1] = valueArgument
 	_, err := o.invokeBound(procedure, arguments)
