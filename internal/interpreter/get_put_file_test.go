@@ -10314,3 +10314,41 @@ func TestBinaryGetRejectsNonVariableTargetBeforeReading(t *testing.T) {
 	}
 }
 
+// TestBinaryGetRejectsObjectDestinationBeforeReading verifies the MS-VBAL Get
+// target restriction for Object variables and preserves the stream on failure.
+func TestBinaryGetRejectsObjectDestinationBeforeReading(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "get-object-target.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+	if err := ctx.Variables.Declare("target", runtime.ObjectValue(new(struct{})), false); err != nil {
+		t.Fatal(err)
+	}
+
+	source := "Open \"" + path + "\" For Binary Access Read Write As #152\nGet #152,, target"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	if err := ctx.Execute(statements); err == nil {
+		t.Fatal("Get into an Object variable succeeded, want unsupported-target error")
+	}
+
+	file := ctx.openFiles[152]
+	if file == nil {
+		t.Fatal("Get target failure unexpectedly closed the file")
+	}
+	position, err := file.stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatalf("query stream position: %v", err)
+	}
+	if position != 0 {
+		t.Fatalf("failed Get consumed %d bytes, want no stream movement", position)
+	}
+	if got := fs.files[path].data; !bytes.Equal(got, []byte{0x34, 0x12}) {
+		t.Fatalf("failed Get changed file contents: %v", got)
+	}
+}
