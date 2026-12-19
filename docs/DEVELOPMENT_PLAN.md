@@ -1,3 +1,13 @@
+## 2026-12-19 — Declared Variant subtype semantic round-trip matrix
+
+- [x] Extend the existing MS-VBAL Variant descriptor table regression to exercise every currently supported subtype in both Binary and Random modes.
+- [x] Verify exact 16-bit descriptor, decoded subtype, semantic value equality, and exact consumed byte count; use an Empty destination for both modes so subtype decoding is not accidentally destination-dependent.
+- [x] Reuse `internal/interpreter/vba_variant_file_codec_test.go`; no new test file.
+- [ ] Execute focused codec tests, UDT stream tests, full Go suite, race, vet, and Windows Automation on runners with actionable logs.
+- [ ] Re-audit the supported descriptor set against the normative MS-VBAL table; tests characterize implementation support and do not alone establish complete protocol coverage.
+- Implementation/test commit: pending.
+- Next: validate Random/Binary Get behavior for String destination width, Variant descriptors, and adjacent file records; then continue Get/Put file-pointer and record-length audit.
+
 ## 2026-12-19 — Dynamic nested UDT descriptor fixture correction and CI recheck
 
 - [x] Source-audit the stream codec API and correct the regression fixture to construct `VBAUDTStreamLayout` with `NewVBAUDTStreamLayout`, `ElementNested`, and the exact typed descriptor dimensions.

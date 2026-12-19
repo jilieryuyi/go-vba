@@ -359,25 +359,39 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			encoded, err := encodeVBAFileVariant(test.value, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(encoded) < 2 {
-				t.Fatalf("encoded Variant has %d bytes, want descriptor", len(encoded))
-			}
-			if got := binary.LittleEndian.Uint16(encoded[:2]); got != test.want {
-				t.Fatalf("descriptor = 0x%04x, want 0x%04x", got, test.want)
-			}
-			decoded, consumed, err := decodeVBAFileVariant(runtime.String("x"), encoded, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if consumed != len(encoded) {
-				t.Fatalf("consumed %d bytes, encoded %d", consumed, len(encoded))
-			}
-			if decoded.Kind() != test.value.Kind() {
-				t.Fatalf("decoded kind = %s, want %s", decoded.Kind(), test.value.Kind())
+			for _, mode := range []struct {
+				name string
+				random bool
+			}{
+				{name: "Binary"},
+				{name: "Random", random: true},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					encoded, err := encodeVBAFileVariant(test.value, mode.random)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if len(encoded) < 2 {
+						t.Fatalf("encoded Variant has %d bytes, want descriptor", len(encoded))
+					}
+					if got := binary.LittleEndian.Uint16(encoded[:2]); got != test.want {
+						t.Fatalf("descriptor = 0x%04x, want 0x%04x", got, test.want)
+					}
+					decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded, mode.random)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if consumed != len(encoded) {
+						t.Fatalf("consumed %d bytes, encoded %d", consumed, len(encoded))
+					}
+					if decoded.Kind() != test.value.Kind() {
+						t.Fatalf("decoded kind = %s, want %s", decoded.Kind(), test.value.Kind())
+					}
+					equal, err := decoded.Equal(test.value)
+					if err != nil || !equal {
+						t.Fatalf("decoded value = %v, equal=%v, err=%v; want %v", decoded, equal, err, test.value)
+					}
+				})
 			}
 		})
 	}
