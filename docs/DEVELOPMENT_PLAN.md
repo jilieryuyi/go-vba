@@ -6,7 +6,7 @@
 - [x] Reuse `internal/interpreter/vba_udt_layout_test.go`; no additional test file.
 - [ ] Execute focused Variant-array and UDT boundary tests plus the full Go suite on a runner with actionable logs.
 - [ ] Add source-level Random Get coverage for malformed Variant elements and verify complete-record cursor advancement and destination atomicity.
-- Test commit: `5ede46a4a3c7853d5fb3df4ca1770e98a474332d`. No associated push workflow run was returned; focused execution remains unverified.
+- Test commit: `5ede46a4a3c7853d5fb3df4ca1770e98a474332d`. CI run #25196 (`50471403969`) concluded failure for Linux Go 1.23 and Windows Automation, but both jobs returned empty `steps` arrays; no test command/log was exposed, so this is not evidence of a source or test failure. Focused execution remains unverified.
 - Protocol scope: tests known/unknown Variant descriptor rejection and fixed-width payload truncation when Variant values occur as dynamic UDT-array elements; not a claim that all MS-VBAL Variant storage cases are complete.
 
 ## 2026-12-19 — Random stream UDT Variant prefix plus malformed dynamic-array descriptor
