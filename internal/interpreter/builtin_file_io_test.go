@@ -7548,3 +7548,33 @@ func TestLockUnlockOptionalRangeBounds(t *testing.T) {
 		})
 	}
 }
+
+
+// TestOpenRandomLenUsesBooleanLetCoercion verifies that Boolean values are
+// converted using VBA numeric Let-coercion before the Random Len range check:
+// True becomes -1 and False becomes 0, so both fail the positive 1..32767 rule.
+func TestOpenRandomLenUsesBooleanLetCoercion(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		expr string
+	}{
+		{name: "True converts to negative one", expr: "True"},
+		{name: "False converts to zero", expr: "False"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := "boolean-len-" + strings.ReplaceAll(test.name, " ", "-") + ".dat"
+			source := fmt.Sprintf("Open %q For Random As #122 Len = %s", path, test.expr)
+			err := executeFileSourceResultForTest(ctx, source)
+			if err == nil {
+				t.Fatalf("%s should be Let-coerced and then rejected by the Len range check", test.expr)
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
+				t.Fatalf("%s Len error = %v, mapped %#v; want Invalid procedure call or argument 5", test.expr, err, mapped)
+			}
+			if ctx.openFiles[122] != nil || provider.files[path] != nil {
+				t.Fatalf("%s Len must fail before opening or registering the file", test.expr)
+			}
+		})
+	}
+}
