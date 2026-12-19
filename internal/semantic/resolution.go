@@ -161,10 +161,6 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 			for _, target := range node.Targets {
 				addExpression(target)
 			}
-		case *ast.GetFileStatement:
-			addExpression(node.FileNumber)
-			addExpression(node.RecordNumber)
-			addExpression(node.Target)
 		case *ast.PutFileStatement:
 			addExpression(node.FileNumber)
 			addExpression(node.RecordNumber)
