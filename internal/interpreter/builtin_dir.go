@@ -189,7 +189,10 @@ func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 }
 
 func (c *EvaluationContext) nextDirMatch() (runtime.Variant, error) {
-	if c.dirCursor == nil || c.dirCursor.next >= len(c.dirCursor.matches) {
+	if c.dirCursor == nil {
+		return runtime.Variant{}, fmt.Errorf("Dir: pathname must be specified before enumeration")
+	}
+	if c.dirCursor.next >= len(c.dirCursor.matches) {
 		c.dirCursor = nil
 		return runtime.String(""), nil
 	}
