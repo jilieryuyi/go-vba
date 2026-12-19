@@ -43,3 +43,11 @@
 - [ ] Focused/full tests remain unverified because recent Actions runs #25982–#25988 are queued and their jobs have not started.
 - Test commit: `d4aeeaacbec6f0da420ad3a41e10927f24b848ea`.
 
+## 2026-12-20 — UDT array Get identity failure atomicity
+
+- [x] Extended the existing mismatched UDT-array Get regression with a four-byte payload.
+- [x] Asserted rejection preserves the open file, cursor position (0), and original bytes.
+- [x] Kept the case in `internal/interpreter/get_put_file_test.go`.
+- [ ] Test execution awaits GitHub Actions runners; no pass claimed.
+- Test commit: `5edcf4e62baa096b2bc9a04fcc65a367f1670095`.
+
