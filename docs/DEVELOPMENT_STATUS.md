@@ -1,3 +1,16 @@
+## 2026-12-20 — Main HEAD #26104 CI queue gate and Get-target continuation
+
+- [x] Confirmed `main` HEAD is `90f69aa3d853c0da4cd388e272f1c3c21541dcd3` (`docs(status): record cross-project Get target coverage`).
+- [x] Checked push run #26104 (ID `50555308493`) attached to that exact commit.
+- [x] Linux `Test (Go 1.23)` job `155993292455` and Windows native Automation job `155993292714` are both `queued`; neither has executed steps or an assigned runner.
+- [x] Classified this accurately as runner queue starvation: no source failure has been observed, but no test/CI pass exists either.
+- [ ] Recheck both jobs after runner allocation; inspect steps and logs, fix actionable failures, and update this record with exact outcomes.
+- [ ] Next protocol gap remains MS-VBAL §5.4.5.12 Get target classification: qualified module-member lvalues, named-class declarations, property/default-member and late-bound destinations. Keep semantic tests in `internal/semantic/project_test.go`; keep interpreter file-I/O tests in the existing module test files.
+- Protocol status: the cross-project nested-Object UDT regression is present in `internal/semantic/project_test.go` (test commit `577fdcb08c88710e1ae91970bdb912c200dad129`). This closes only one cross-project recursive-layout case. Overall clause coverage remains unmeasured; 100% is not claimed.
+- Validation status: no local test execution was performed in this continuation, and queued CI jobs are not counted as passing.
+
+---
+
 ## 2026-12-20 — Cross-project recursive UDT Get-target coverage
 
 - Added TestAnalyzeProjectSemanticsDiagnosesGetTargetWithCrossProjectNestedObjectUDT to internal/semantic/project_test.go.
