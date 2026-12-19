@@ -5949,7 +5949,7 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 
 	// Seeking to a writable later Random record extends the file with zero
 	// bytes. A subsequent complete Get must recover the per-file EOF state.
-	executeFileSource(t, ctx, "Get #203, 2, record")
+	executeFileSource(t, ctx, "Seek #203, 2\nGet #203, 2, record")
 	eof, err = ctx.EOF(203)
 	if err != nil || eof {
 		t.Fatalf("EOF after successful Random UDT recovery Get = %v, err=%v; want false", eof, err)
