@@ -4479,6 +4479,37 @@ func TestInputFieldPreservesReadErrorReturnedWithByte(t *testing.T) {
 }
 
 
+func TestInputFieldRewindClearsDeferredEOFFromLookahead(t *testing.T) {
+	ctx, base := newFileIOContext()
+	base.files["input-rewind-deferred-eof.txt"] = &memoryVBAStream{data: []byte("\"first\"\\rsecond,17")}
+	if err := ctx.OpenFileNumber(44, "input-rewind-deferred-eof.txt", VBAFileInput, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[44]
+	// The ninth byte read is the first byte after CR. Returning it together
+	// with EOF exercises the legal Reader (n > 0, err != nil) case while the
+	// parser subsequently rewinds that lookahead byte.
+	file.stream = &inputReadErrorWithDataStream{
+		VBAFileStream: file.stream,
+		failOnRead:    9,
+		err:           io.EOF,
+	}
+	first, err := ctx.readInputFieldFileNumber(44, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("first Input field = %v; want no error", err)
+	}
+	if got, _ := first.Text(); got != "first" {
+		t.Fatalf("first Input field = %q; want first", got)
+	}
+	second, err := ctx.readInputFieldFileNumber(44, runtime.StringKind)
+	if err != nil {
+		t.Fatalf("second Input field after CR lookahead rewind = %v; want no error", err)
+	}
+	if got, _ := second.Text(); got != "second" {
+		t.Fatalf("second Input field = %q; want second", got)
+	}
+}
+
 func TestInputFieldRetainsReadErrorAfterFieldDelimiter(t *testing.T) {
 	ctx, base := newFileIOContext()
 	base.files["input-delimiter-error.txt"] = &memoryVBAStream{data: []byte("a,b")}
