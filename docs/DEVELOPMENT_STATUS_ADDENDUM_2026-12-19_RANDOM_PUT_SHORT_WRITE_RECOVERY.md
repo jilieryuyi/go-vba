@@ -13,6 +13,7 @@
 - [x] Verify the accepted prefix is visible after failure, the stream remains at the actual accepted-byte position, and Random `Loc` is not advanced for an incomplete record.
 - [x] Retry the same Random record and verify the complete retry overwrites the partial prefix, advances to the next record boundary, and publishes the completed record in `Loc`.
 - [x] Add the matching Binary-mode short-write case: verify actual accepted-byte `Loc`/cursor semantics, then retry at the same explicit byte position and verify the final payload.
+- [x] Characterize full-count-plus-error provider results for Random and Binary Put: accepted payload bytes and `Loc` are retained, while the provider error is returned and no Random next-record seek is attempted.
 - [x] Reuse the existing provider wrapper and existing module test file; no new test file.
 - [ ] Execute focused tests and `go test ./...` with actionable runner output.
 

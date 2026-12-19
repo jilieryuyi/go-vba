@@ -7224,3 +7224,70 @@ func TestBinaryPutShortWriteWithoutProviderErrorRetainsActualBytePosition(t *tes
 		t.Fatal(err)
 	}
 }
+
+
+// TestRandomPutFullPayloadWithProviderErrorRetainsAcceptedRecordState
+// distinguishes a fully accepted payload from a short write when the
+// provider also reports an error. The payload is committed, but the failed
+// operation does not advance the stream to the next record boundary.
+func TestRandomPutFullPayloadWithProviderErrorRetainsAcceptedRecordState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-full-put-provider-error.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("........")}
+	if err := ctx.OpenFileNumber(120, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(120, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	file := ctx.openFiles[120]
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: file.stream, limit: 8, err: io.ErrClosedPipe}
+	err := ctx.PutFileRecord(120, 2, []byte("AB"))
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("PutFileRecord error = %v, want provider error", err)
+	}
+	if got, want := string(fs.files[path].data), "....AB.."; got != want {
+		t.Fatalf("file bytes after fully accepted failed Put = %q, want %q", got, want)
+	}
+	if position, seekErr := file.stream.Seek(0, io.SeekCurrent); seekErr != nil || position != 6 {
+		t.Fatalf("stream position after fully accepted failed Put = %d, %v; want 6 (no next-record advance)", position, seekErr)
+	}
+	if got, locErr := ctx.Loc(120); locErr != nil || got != 2 {
+		t.Fatalf("Loc after fully accepted failed Put = %d, %v; want accepted record 2", got, locErr)
+	}
+	if err := ctx.CloseFileNumber(120); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestBinaryPutFullPayloadWithProviderErrorRetainsAcceptedByteState verifies
+// that Binary Put reports a provider error without discarding the byte count
+// that the provider confirms it accepted.
+func TestBinaryPutFullPayloadWithProviderErrorRetainsAcceptedByteState(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-full-put-provider-error.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte("........")}
+	if err := ctx.OpenFileNumber(121, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+
+	file := ctx.openFiles[121]
+	file.stream = prefixThenErrorVBAStream{VBAFileStream: file.stream, limit: 8, err: io.ErrClosedPipe}
+	err := ctx.PutFileBytes(121, nil, []byte("ABCD"))
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("PutFileBytes error = %v, want provider error", err)
+	}
+	if got, want := string(fs.files[path].data), "ABCD...."; got != want {
+		t.Fatalf("file bytes after fully accepted failed Put = %q, want %q", got, want)
+	}
+	if position, seekErr := file.stream.Seek(0, io.SeekCurrent); seekErr != nil || position != 4 {
+		t.Fatalf("stream position after fully accepted failed Put = %d, %v; want 4", position, seekErr)
+	}
+	if got, locErr := ctx.Loc(121); locErr != nil || got != 4 {
+		t.Fatalf("Loc after fully accepted failed Put = %d, %v; want 4 accepted bytes", got, locErr)
+	}
+	if err := ctx.CloseFileNumber(121); err != nil {
+		t.Fatal(err)
+	}
+}
