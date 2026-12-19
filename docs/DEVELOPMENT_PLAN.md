@@ -9604,3 +9604,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Do not claim all nested array cases covered: verify exact MS-VBAL array value restrictions and reference-runtime behavior, then add any normative layouts still missing.
 - [ ] Execute focused codec/Get-Put tests and full suite when a runner is available; latest observed Actions runs have runner-allocation failures, not source-level test evidence.
 - Test commit: `fafc60541951d29fa849f652b3767fcd3e6adf83`.
+
+
+## 2026-12-19 — LP-05 dynamic UDT member integration bridge
+
+- [x] Add a codec regression for a dynamic-array member followed by a scalar member; verify Random/Binary parity, exact consumed length, and every truncated prefix fails atomically. Keep it in `vba_udt_layout_test.go`.
+- [x] Audit the live source-level Get/Put dispatch and identify that it still routes UDTs through the fixed `VBAUDTLayout` codec; `VBAUDTStreamLayout` is not currently integrated with source-level execution.
+- [ ] P0: introduce stream-layout registration and identity-safe lookup without silently changing existing fixed-layout semantics.
+- [ ] P0: route source-level Random and Binary UDT Get/Put through the stream codec when a matching stream layout is registered; preserve fixed-layout compatibility and enforce Random Len before writing.
+- [ ] P0: add source-level round-trip, following-scalar alignment, malformed/truncated descriptor, destination atomicity, and implicit/explicit cursor tests to the existing `get_put_file_test.go`.
+- [ ] Confirm record-boundary and cursor semantics against the applicable MS-VBAL Get/Put clauses and reference behavior before changing partial-read cursor policy.
+- Validation: commits `ab8d58f7b053f0e9e167e90b08e0bc9ae15f6632` and `ffe0d00efd67eb7b5e031ab1f51e35f4ab6bd9ba` contain tests only; no local Go execution or successful Actions result is available. CI failure/queue does not block this plan.
