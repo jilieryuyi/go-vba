@@ -9828,3 +9828,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused and full Go tests when CI provides an actual runner.
 - Status: regression added; execution unverified. LP-05/LP-06 remain **In progress**.
 - Normative cross-check: MS-VBAL §5.4.5.11 says Random Put emits error 59 when written data exceeds `rec-length`; Microsoft VBA Error 59 guidance also identifies a UDT whose fixed member sizes do not match the Open Len clause.
+
+
+## 2026-12-19 — Random stream-layout UDT truncation cursor assertion
+
+- [x] Extend the existing source-level Random stream-layout UDT truncation regression to assert the underlying stream cursor advances by exactly the physically available bytes (3), not the configured 16-byte record length.
+- [x] Retain destination atomicity, incomplete-Get state, and source-byte preservation assertions.
+- [x] Keep the test in `internal/interpreter/get_put_file_test.go`; no new test file.
+- [ ] Execute focused and full Go tests when CI provides actionable runner steps.
+- Status: assertion added; execution unverified. LP-05/LP-06 remain **In progress**.
