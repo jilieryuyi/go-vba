@@ -31,6 +31,12 @@ type FileSystemDirPathResolver interface {
 	ResolveDirPath(pathname string) (directory, pattern string, err error)
 }
 
+// FileSystemDirMacIDReader is an optional Macintosh-specific capability.
+// Providers implement it only when they can interpret MacID file-type values.
+type FileSystemDirMacIDReader interface {
+	ReadDirByMacID(pathname string, macID int32) ([]VBAFileEntry, error)
+}
+
 const (
 	vbReadOnlyAttr  int32 = 1
 	vbHiddenAttr    int32 = 2
@@ -38,6 +44,7 @@ const (
 	vbVolumeAttr    int32 = 8
 	vbDirectoryAttr int32 = 16
 	vbArchiveAttr   int32 = 32
+	vbAliasAttr     int32 = 64
 )
 
 type directoryCursor struct {
@@ -72,10 +79,10 @@ func (c *EvaluationContext) registerDirFunction() error {
 				return runtime.Variant{}, fmt.Errorf("Dir attributes: %w", err)
 			}
 			n, err := value.Int64()
-			// The VBA Dir attribute set is vbReadOnly/vbHidden/vbSystem/
-			// vbVolume/vbDirectory (0..31). vbArchive belongs to GetAttr/
-			// SetAttr and is not a Dir filter flag.
-			if err != nil || n < 0 || n > 31 {
+			// Windows Dir flags occupy bits 0..4. Macintosh additionally
+			// defines vbAlias (64), while values greater than 256 are MacID
+			// file-type selectors. Provider support is checked in startDir.
+			if err != nil || n < 0 || (n <= 256 && n&^(int64(31)|int64(vbAliasAttr)) != 0) {
 				return runtime.Variant{}, fmt.Errorf("Dir: invalid attributes")
 			}
 			attributes = int32(n)
@@ -92,6 +99,29 @@ func (c *EvaluationContext) startDir(pattern string, attributes int32) (runtime.
 	reader, ok := fs.(FileSystemDirectory)
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("Dir: filesystem provider does not support directory enumeration")
+	}
+	if attributes > 256 {
+		macReader, supported := fs.(FileSystemDirMacIDReader)
+		if !supported {
+			return runtime.Variant{}, fmt.Errorf("Dir: MacID attributes are not supported by this filesystem provider")
+		}
+		entries, err := macReader.ReadDirByMacID(pattern, attributes)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Dir %q: MacID lookup: %w", pattern, err)
+		}
+		matches := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			if entry.Name != "" && entry.Name != "." && entry.Name != ".." {
+				matches = append(matches, entry.Name)
+			}
+		}
+		c.dirCursor = &directoryCursor{matches: matches}
+		return c.nextDirMatch()
+	}
+	if attributes&vbAliasAttr != 0 {
+		if _, supported := fs.(FileSystemDirMacIDReader); !supported {
+			return runtime.Variant{}, fmt.Errorf("Dir: vbAlias is not supported by this filesystem provider")
+		}
 	}
 	var directory, mask string
 	if resolver, ok := fs.(FileSystemDirPathResolver); ok {
@@ -180,6 +210,9 @@ func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 		return false
 	}
 	if attributes&vbSystemAttr != 0 && requested&vbSystemAttr == 0 {
+		return false
+	}
+	if attributes&vbAliasAttr != 0 && requested&vbAliasAttr == 0 {
 		return false
 	}
 	if isDirectory && requested&vbDirectoryAttr == 0 {
