@@ -1,3 +1,14 @@
+## 2026-12-20 — Random Seek file extension and access-mode boundary
+
+- [x] Verify Random Seek to a later record extends a writable file to the selected record's full byte extent.
+- [x] Cover both Random Read Write and Write access.
+- [x] Assert the resulting `LOF`, 1-based `Loc`, and zero-based underlying stream cursor.
+- [x] Verify Random Read-only Seek changes the cursor but does not extend the physical file.
+- [x] Keep the regression cases in the existing `internal/interpreter/get_put_file_test.go`; no new test file and no runtime change.
+- [ ] Focused/full/race/vet/formatting and Windows Native Automation remain pending; recent GitHub Actions runs are still queued without runner execution.
+- Protocol scope: MS-VBAL §5.4.5.3 Random Seek file-size semantics and read-only access boundary; not a claim of complete file-I/O or language-protocol coverage.
+- Test commit: `72a50b014fad607b80bbdb58ccc956a9ac188642`.
+
 ## 2026-12-20 — Random Seek rejects invalid Long positions without side effects
 
 - [x] Cover a fractional position that rounds to zero under Variant-to-Long coercion.
