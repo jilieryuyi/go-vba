@@ -1,3 +1,13 @@
+## 2026-12-19 — Random Put commits data before failed implicit record advance
+
+- [x] Add a regression in the existing `internal/interpreter/binary_file_io_test.go` that injects a one-shot provider failure while positioning after a complete Random Put.
+- [x] Assert the Put reports the positioning error but retains the fully written record, publishes Loc for that completed record, preserves EOF from the previous incomplete Get, and restores the cursor to the committed record boundary.
+- [x] Keep the one-shot seek-failure adapter and test in the existing Binary/Random file-I/O test file; no new test file.
+- [ ] Execute focused Random Put/Get/EOF tests and full `go test ./...` on a runner with actionable logs.
+- [ ] Continue LP-05 provider-failure audit for Close/lock release, and map the remaining file-I/O clauses to implementation and tests.
+- Test commit: `3ed2fd758686a8e223f85b53edb5b212d354e199`. Runtime execution remains unverified; no test pass is claimed.
+- Protocol scope: isolates the fully-written-record/post-write-positioning failure boundary; does not claim complete Random Put conformance.
+
 ## 2026-12-19 — Random Seek extension failure preserves last-Get EOF
 
 - [x] Add a regression in the existing `internal/interpreter/binary_file_io_test.go` for a physically incomplete Random Get followed by a provider failure while extending the file for a later Random Seek.
