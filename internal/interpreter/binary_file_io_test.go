@@ -1798,6 +1798,21 @@ func TestRandomGetValidationPreservesPriorEOFStateAndSuccessfulGetClearsIt(t *te
 		}
 	}
 
+	// Seek changes the next file position but is not a Get statement.
+	// EOF therefore continues to describe the preceding incomplete Get.
+	if got, err := ctx.SeekFileRecord(156, 1); err != nil || got != 1 {
+		t.Fatalf("SeekFileRecord(1) after incomplete Get = %d, %v; want 1", got, err)
+	}
+	if got, err := ctx.EOF(156); err != nil || !got {
+		t.Fatalf("EOF after successful Seek = %v, %v; want prior incomplete-Get state true", got, err)
+	}
+	if got, err := ctx.Loc(156); err != nil || got != 0 {
+		t.Fatalf("Loc after Seek without a completed Get = %d, %v; want 0", got, err)
+	}
+	if cursor, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || cursor != 0 {
+		t.Fatalf("cursor after SeekFileRecord(1) = %d, %v; want 0", cursor, err)
+	}
+
 	if got, err := ctx.GetFileRecord(156, 1); err != nil || !bytes.Equal(got, []byte{1, 2, 3, 4}) {
 		t.Fatalf("subsequent complete Get = %v, %v; want first complete record", got, err)
 	}
