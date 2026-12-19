@@ -21,12 +21,17 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 		return nil
 	}
 	var diagnostics []source.Diagnostic
+	var withReceivers []ast.Expression
 	var visit func([]ast.Statement)
 	visit = func(items []ast.Statement) {
 		for _, statement := range items {
 			switch node := statement.(type) {
 			case *ast.GetFileStatement:
-				targetType, variableTarget, known := resolveGetTargetExpression(node.Target, moduleName, scope, scopes, references)
+				target := node.Target
+				if len(withReceivers) > 0 {
+					target = bindWithRelativeGetTarget(target, withReceivers[len(withReceivers)-1])
+				}
+				targetType, variableTarget, known := resolveGetTargetExpression(target, moduleName, scope, scopes, references)
 				if !known {
 					continue // The receiver or member requires unresolved dynamic binding.
 				}
@@ -85,7 +90,13 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 				}
 			case *ast.WithStatement:
 				if node != nil {
+					receiver := node.Receiver
+					if len(withReceivers) > 0 {
+						receiver = bindWithRelativeGetTarget(receiver, withReceivers[len(withReceivers)-1])
+					}
+					withReceivers = append(withReceivers, receiver)
 					visit(node.Body)
+					withReceivers = withReceivers[:len(withReceivers)-1]
 				}
 			}
 		}
@@ -94,6 +105,39 @@ func DiagnoseGetFileTargets(moduleName string, statements []ast.Statement, scope
 	return diagnostics
 }
 
+
+// bindWithRelativeGetTarget substitutes the nearest With receiver for a
+// leading-dot member while preserving the original AST. Nested member and
+// index expressions are copied only along the path that contains that member.
+func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expression {
+	switch node := expression.(type) {
+	case *ast.MemberExpression:
+		if node.Receiver == nil {
+			return &ast.MemberExpression{
+				NodeBase: node.NodeBase, Receiver: receiver, Name: node.Name,
+			}
+		}
+		bound := bindWithRelativeGetTarget(node.Receiver, receiver)
+		if bound == node.Receiver {
+			return expression
+		}
+		return &ast.MemberExpression{NodeBase: node.NodeBase, Receiver: bound, Name: node.Name}
+	case *ast.IndexExpression:
+		bound := bindWithRelativeGetTarget(node.Target, receiver)
+		if bound == node.Target {
+			return expression
+		}
+		return &ast.IndexExpression{NodeBase: node.NodeBase, Target: bound, Indices: node.Indices}
+	case *ast.ParenthesizedExpression:
+		bound := bindWithRelativeGetTarget(node.Inner, receiver)
+		if bound == node.Inner {
+			return expression
+		}
+		return &ast.ParenthesizedExpression{NodeBase: node.NodeBase, Inner: bound}
+	default:
+		return expression
+	}
+}
 
 // resolveGetTargetExpression classifies variables, array elements, and
 // statically resolvable UDT/class data fields. It deliberately does not treat
