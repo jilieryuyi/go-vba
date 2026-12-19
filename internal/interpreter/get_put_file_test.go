@@ -5804,7 +5804,7 @@ func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T)
 
 func TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	fs.files["stream-binary-complex.dat"] = &memoryVBAStream{}
+	fs.files["stream-binary-complex.dat"] = &memoryVBAStream{data: append([]byte{0xAA, 0xBB}, append(make([]byte, 126), 0xCC)...)}
 	module := &ast.Module{Name: "BinaryComplexStream", Declarations: []ast.Declaration{
 		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
 			{Name: "Payload", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
@@ -5825,7 +5825,7 @@ func TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource(t *testing.T) {
 		"Payload": runtime.Currency(12345), "Values": values, "Tail": runtime.Byte(9),
 	})
 	if err := ctx.Variables.Declare("record", original, false); err != nil { t.Fatal(err) }
-	executeFileSource(t, ctx, "Open \"stream-binary-complex.dat\" For Binary Access Read Write As #206\nPut #206, 1, record\nrecord.Payload = 0\nrecord.Tail = 0\nGet #206, 1, record")
+	executeFileSource(t, ctx, "Open \"stream-binary-complex.dat\" For Binary Access Read Write As #206\nPut #206, 3, record\nrecord.Payload = 0\nrecord.Tail = 0\nGet #206, 3, record")
 	got, err := ctx.Variables.Get("record")
 	if err != nil { t.Fatal(err) }
 	payload, err := got.Field("Payload")
@@ -5844,7 +5844,10 @@ func TestBinaryGetPutUDTVariantAndDynamicArrayMembersFromSource(t *testing.T) {
 	tail, err := got.Field("Tail")
 	if err != nil { t.Fatal(err) }
 	if equal, err := tail.Equal(runtime.Byte(9)); err != nil || !equal { t.Fatalf("Tail = %v, equal=%v, err=%v", tail, equal, err) }
-	if len(fs.files["stream-binary-complex.dat"].data) == 0 { t.Fatal("Binary Put wrote no data") }
+	data := fs.files["stream-binary-complex.dat"].data
+	if len(data) < 129 { t.Fatalf("Binary Put unexpectedly shortened stream to %d bytes", len(data)) }
+	if !bytes.Equal(data[:2], []byte{0xAA, 0xBB}) { t.Fatalf("Binary Put changed prefix: %x", data[:2]) }
+	if data[128] != 0xCC { t.Fatalf("Binary Put changed trailing sentinel at byte 129: %x", data[128]) }
 }
 
 
