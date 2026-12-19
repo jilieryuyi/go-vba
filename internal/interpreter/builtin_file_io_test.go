@@ -7675,3 +7675,64 @@ func TestOpenLenRejectsNullWithInvalidUseOfNullAcrossModes(t *testing.T) {
 		})
 	}
 }
+
+
+// TestOpenLenErrorVariantFailsTypeMismatchAcrossModes verifies that an Error
+// Variant cannot be implicitly Let-coerced to the required Integer Len value.
+func TestOpenLenErrorVariantFailsTypeMismatchAcrossModes(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		open string
+	}{
+		{name: "Input", open: "Input"},
+		{name: "Output", open: "Output"},
+		{name: "Append", open: "Append"},
+		{name: "Random", open: "Random"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := "error-variant-len-" + strings.ToLower(mode.name) + ".dat"
+			source := fmt.Sprintf("Open %q For %s As #126 Len = CVErr(13)", path, mode.open)
+			err := executeFileSourceResultForTest(ctx, source)
+			if err == nil {
+				t.Fatal("Error Variant cannot be Let-coerced to Integer")
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 13 {
+				t.Fatalf("Error Variant Len error = %v, mapped %#v; want VBA error 13", err, mapped)
+			}
+			if ctx.openFiles[126] != nil || provider.files[path] != nil {
+				t.Fatal("Error Variant Len must fail before opening or registering the file")
+			}
+		})
+	}
+}
+
+// TestOpenLenEmptyCoercesToZeroAcrossModes verifies Empty's numeric Let-coercion
+// to Integer occurs before the Open Len positive-range validation.
+func TestOpenLenEmptyCoercesToZeroAcrossModes(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		open string
+	}{
+		{name: "Input", open: "Input"},
+		{name: "Output", open: "Output"},
+		{name: "Append", open: "Append"},
+		{name: "Random", open: "Random"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			ctx, provider := newFileIOContext()
+			path := "empty-len-" + strings.ToLower(mode.name) + ".dat"
+			source := fmt.Sprintf("Open %q For %s As #127 Len = Empty", path, mode.open)
+			err := executeFileSourceResultForTest(ctx, source)
+			if err == nil {
+				t.Fatal("Empty should coerce to zero and fail the Open Len range check")
+			}
+			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
+				t.Fatalf("Empty Len error = %v, mapped %#v; want VBA error 5", err, mapped)
+			}
+			if ctx.openFiles[127] != nil || provider.files[path] != nil {
+				t.Fatal("Empty Len must fail before opening or registering the file")
+			}
+		})
+	}
+}
