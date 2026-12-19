@@ -23584,3 +23584,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - This is the plan checklist ratio only; it is not MS-VBAL protocol coverage, VBA compatibility, or test coverage. Protocol coverage remains unquantified until LP-01 maps every applicable normative clause to implementation, tests, and execution evidence.
 - Current HEAD before this status note: `c24bba6124282b1b2d8326999a4f332fbf59bc78`.
 - Latest Go Actions run #25599 (`50502766928`) has both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` queued with no steps. No CI pass is claimed.
+
+
+## 2026-12-19 — Provider read buffer isolation
+
+- `readFullVBAStream` now reads into a reusable scratch buffer and copies only bytes whose returned count has passed validation. This prevents a provider that writes into its argument and then returns a negative or oversized count from corrupting caller-owned storage.
+- The existing malformed-provider test double now mutates its read argument before returning invalid counts; assertions verify zero consumed bytes and an unchanged destination. Test remains in `internal/interpreter/get_put_file_test.go`.
+- Implementation commits: `6fc3e394bcbd40b76a9c41cd43e250ec1924db49`, `24b33d6eb2bdc55b47a1381665fe872b60be2b61`; test commit: `a4f2ae34651fef0c04f5d950e1637d0254e76f84`.
+- CI run #25606 (`50502919618`) was queued for the test commit; no steps or test output were available at inspection. The latest implementation commit is newer than that run; validation remains pending.
+- This is a provider-boundary hardening, not an MS-VBAL coverage claim. Protocol coverage remains unquantified and below the declared 100% target until the normative clause matrix is complete.
