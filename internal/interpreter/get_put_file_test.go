@@ -6580,8 +6580,13 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 			if !bytes.Equal(fs.files[path].data, streamData) {
 				t.Fatalf("%s failed Get modified source bytes: %x", mode.name, fs.files[path].data)
 			}
-			if mode.name == "Random" && ctx.openFiles[213].lastGetIncomplete {
-				t.Fatal("complete malformed Random record must not be marked as physically incomplete")
+			if mode.name == "Random" {
+				if ctx.openFiles[213].lastGetIncomplete {
+					t.Fatal("complete malformed Random record must not be marked as physically incomplete")
+				}
+				if loc, locErr := ctx.Loc(213); locErr != nil || loc != 1 {
+					t.Fatalf("Loc after complete malformed Random Get = %d, err=%v; want record 1", loc, locErr)
+				}
 			}
 		})
 		})
