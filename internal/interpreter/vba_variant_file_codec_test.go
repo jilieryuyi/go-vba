@@ -1284,3 +1284,23 @@ func TestVBAFileVariantScalarRejectsArrayPayload(t *testing.T) {
 		})
 	}
 }
+
+
+// TestVBAFileVariantArrayRejectsNestedArrayElement ensures that the Variant
+// descriptor table is not extended with an invented Array subtype. The Put
+// descriptor table defines scalar Variant payloads but no array-valued
+// descriptor; a nested array therefore cannot be encoded as one element by
+// the scalar-element wire path.
+func TestVBAFileVariantArrayRejectsNestedArrayElement(t *testing.T) {
+	nested := runtime.Array([]runtime.Variant{runtime.Long(1)})
+	outer := runtime.Array([]runtime.Variant{nested})
+	for _, random := range []bool{false, true} {
+		mode := map[bool]string{false: "Binary", true: "Random"}[random]
+		t.Run(mode, func(t *testing.T) {
+			if _, err := encodeVBAFileVariantArrayElements(outer, random); err == nil ||
+				!strings.Contains(err.Error(), "Variant array element 0: VBA file I/O: unsupported Variant subtype Array") {
+				t.Fatalf("encode nested Variant array error = %v; want explicit unsupported Array-element descriptor error", err)
+			}
+		})
+	}
+}
