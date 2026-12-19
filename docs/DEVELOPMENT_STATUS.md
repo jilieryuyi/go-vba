@@ -23282,3 +23282,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file. Test commit: `09e909b861c67ebfbff04b6518b4756a9fd7d33a`.
 - Validation remains unverified: Actions run #25097 failed before runner assignment with empty runner names and zero steps; no test execution is evidenced and no pass is claimed.
 - Next: determine nested Variant-array semantics from MS-VBAL 3.0/reference runtime, then cover array serialization and Get assignment/cursor commit boundaries. CI remains non-blocking.
+
+
+## 2026-12-19 — Nested Variant-array descriptor boundary
+
+- Audited MS-VBAL 5.4.5.11 Put Statement: its Variant Data File Type Descriptors table defines scalar subtypes and does not define an Array descriptor; Object and UDT values are explicit errors. See the official clause: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/46eeacb8-7a06-4ec8-9736-eea42de4eeca.
+- Added `TestVBAFileVariantArrayRejectsNestedArrayElement` to `internal/interpreter/vba_variant_file_codec_test.go`, covering Binary and Random element serialization and requiring an explicit unsupported Array subtype error. No new test file.
+- Confirmed existing `get_put_file_test.go` cases cover failed Binary and Random Variant-array Get preserving the destination after an earlier valid element; those tests remain consolidated in the module file.
+- Test commit: `fafc60541951d29fa849f652b3767fcd3e6adf83`. Execution remains unverified; no test pass is claimed.
+- Remaining: complete the array value restrictions audit and check reference-runtime behavior before deciding whether any distinct nested-array representation is required.
