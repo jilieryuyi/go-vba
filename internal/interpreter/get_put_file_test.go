@@ -4096,6 +4096,16 @@ func TestBinaryGetNestedUDTDecodeFailurePreservesDestination(t *testing.T) {
 	if err != nil || position != 10 {
 		t.Fatalf("Binary stream position after nested UDT decode failure = %d, %v; want 10", position, err)
 	}
+	// The complete byte payload was consumed; a subsequent value-decoding
+	// error is not an incomplete Get and must not set EOF.
+	eof, err := ctx.EOF(140)
+	if err != nil || eof {
+		t.Fatalf("EOF after complete but malformed nested UDT Get = %v, %v; want false", eof, err)
+	}
+	loc, err := ctx.Loc(140)
+	if err != nil || loc != 10 {
+		t.Fatalf("Loc after complete but malformed nested UDT Get = %d, %v; want 10", loc, err)
+	}
 	if !bytes.Equal(fs.files["binary-nested-udt-invalid-text.dat"].data, sourceData) {
 		t.Fatal("failed nonzero-offset nested UDT Get modified source bytes")
 	}
