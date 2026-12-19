@@ -8163,3 +8163,85 @@ func TestOpenSourceAcceptsEveryNormativeModeAccessPair(t *testing.T) {
 		}
 	})
 }
+
+
+// TestVBAFileOperationModeAccessMatrix verifies every operation/mode/access
+// combination in MS-VBAL §5.4.5.1 against the centralized runtime policy.
+func TestVBAFileOperationModeAccessMatrix(t *testing.T) {
+	modes := []VBAFileMode{VBAFileAppend, VBAFileBinary, VBAFileInput, VBAFileOutput, VBAFileRandom}
+	accesses := []VBAFileAccess{VBAFileRead, VBAFileWrite, VBAFileReadWrite}
+	operations := []struct {
+		name string
+		allowed map[VBAFileMode]map[VBAFileAccess]bool
+	}{
+		{name: "Get", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileBinary: {VBAFileRead:true, VBAFileReadWrite:true},
+			VBAFileRandom: {VBAFileRead:true, VBAFileReadWrite:true},
+		}},
+		{name: "Put", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileBinary: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileRandom: {VBAFileWrite:true, VBAFileReadWrite:true},
+		}},
+		{name: "Input", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileBinary: {VBAFileRead:true, VBAFileReadWrite:true},
+			VBAFileInput: {VBAFileRead:true},
+		}},
+		{name: "Line Input", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileBinary: {VBAFileRead:true, VBAFileReadWrite:true},
+			VBAFileInput: {VBAFileRead:true},
+		}},
+		{name: "Print", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileAppend: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileOutput: {VBAFileWrite:true},
+		}},
+		{name: "Write", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileAppend: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileOutput: {VBAFileWrite:true},
+		}},
+		{name: "Seek", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileAppend: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileBinary: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileInput: {VBAFileRead:true},
+			VBAFileOutput: {VBAFileWrite:true},
+			VBAFileRandom: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+		}},
+		{name: "Width", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileAppend: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileBinary: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileInput: {VBAFileRead:true},
+			VBAFileOutput: {VBAFileWrite:true},
+			VBAFileRandom: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+		}},
+		{name: "Lock", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileAppend: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileBinary: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileInput: {VBAFileRead:true},
+			VBAFileOutput: {VBAFileWrite:true},
+			VBAFileRandom: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+		}},
+		{name: "Unlock", allowed: map[VBAFileMode]map[VBAFileAccess]bool{
+			VBAFileAppend: {VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileBinary: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+			VBAFileInput: {VBAFileRead:true},
+			VBAFileOutput: {VBAFileWrite:true},
+			VBAFileRandom: {VBAFileRead:true, VBAFileWrite:true, VBAFileReadWrite:true},
+		}},
+	}
+	for _, operation := range operations {
+		for _, mode := range modes {
+			for _, access := range accesses {
+				t.Run(fmt.Sprintf("%s/mode-%d/access-%d", operation.name, mode, access), func(t *testing.T) {
+					file := &vbaOpenFile{mode: mode, access: access}
+					gotErr := validateVBAFileOperation(file, operation.name)
+					want := operation.allowed[mode][access]
+					if want && gotErr != nil {
+						t.Fatalf("valid combination rejected: %v", gotErr)
+					}
+					if !want && !errors.Is(gotErr, ErrBadFileMode) {
+						t.Fatalf("invalid combination error = %v; want ErrBadFileMode", gotErr)
+					}
+				})
+			}
+		}
+	}
+}
