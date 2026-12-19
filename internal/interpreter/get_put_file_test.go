@@ -8523,3 +8523,104 @@ Get #192, 1, payload`).Scan()
 	})
 }
 
+// inconsistentSeekResultVBAStream moves the backing cursor but reports an
+// incorrect successful absolute-seek position once. This violates io.Seeker's
+// contract and exercises the interpreter's restore-and-retry boundary.
+type inconsistentSeekResultVBAStream struct {
+	VBAFileStream
+	mismatchOffset int64
+	mismatchOnce bool
+}
+
+func (s *inconsistentSeekResultVBAStream) Seek(offset int64, whence int) (int64, error) {
+	position, err := s.VBAFileStream.Seek(offset, whence)
+	if err != nil {
+		return position, err
+	}
+	if whence == io.SeekStart && offset == s.mismatchOffset && s.mismatchOnce {
+		s.mismatchOnce = false
+		return position + 1, nil
+	}
+	return position, nil
+}
+
+// TestBinaryAndRandomGetRejectInconsistentSuccessfulSeek verifies that a
+// provider cannot silently redirect a Get by returning a successful but
+// incorrect absolute position. The helper must restore the prior cursor and
+// preserve VBA-visible Loc/EOF state so the operation can be retried.
+func TestBinaryAndRandomGetRejectInconsistentSuccessfulSeek(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom {
+			name = "Random"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "inconsistent-successful-seek-" + name + ".dat"
+			payload := []byte{11, 0, 0, 0, 22, 0, 0, 0}
+			base := &memoryVBAStream{data: append([]byte(nil), payload...)}
+			fs.files[path] = base
+			if err := ctx.OpenFileNumber(140, path, mode, VBAFileReadWrite); err != nil {
+				t.Fatal(err)
+			}
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(140, 4); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := ctx.openFiles[140]
+			file.lastLoc = 1
+			file.lastGetIncomplete = true
+			provider := &inconsistentSeekResultVBAStream{
+				VBAFileStream: base,
+				mismatchOffset: 4,
+				mismatchOnce: true,
+			}
+			file.stream = provider
+
+			var got []byte
+			var getErr error
+			if mode == VBAFileBinary {
+				position := int64(5)
+				got, getErr = ctx.GetFileBytes(140, &position, 4)
+			} else {
+				got, getErr = ctx.GetFileRecord(140, 2)
+			}
+			if getErr == nil || len(got) != 0 {
+				t.Fatalf("%s Get with inconsistent seek result = %v, %v; want no data and an error", name, got, getErr)
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 0 {
+				t.Fatalf("cursor after rejected seek = %d, %v; want restored position 0", cursor, err)
+			}
+			if loc, err := ctx.Loc(140); err != nil || loc != 1 {
+				t.Fatalf("Loc after rejected seek = %d, %v; want prior value 1", loc, err)
+			}
+			if eof, err := ctx.EOF(140); err != nil || !eof {
+				t.Fatalf("EOF after rejected seek = %v, %v; want preserved true", eof, err)
+			}
+
+			if mode == VBAFileBinary {
+				position := int64(5)
+				got, getErr = ctx.GetFileBytes(140, &position, 4)
+			} else {
+				got, getErr = ctx.GetFileRecord(140, 2)
+			}
+			if getErr != nil || !bytes.Equal(got, payload[4:8]) {
+				t.Fatalf("%s Get after seek-provider recovery = %v, %v; want %v", name, got, getErr, payload[4:8])
+			}
+			if eof, err := ctx.EOF(140); err != nil || eof {
+				t.Fatalf("EOF after successful retry = %v, %v; want false", eof, err)
+			}
+			wantLoc := int64(8)
+			if mode == VBAFileRandom {
+				wantLoc = 2
+			}
+			if loc, err := ctx.Loc(140); err != nil || loc != wantLoc {
+				t.Fatalf("Loc after successful retry = %d, %v; want %d", loc, err, wantLoc)
+			}
+			if err := ctx.CloseFileNumber(140); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
