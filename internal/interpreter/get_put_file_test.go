@@ -5929,6 +5929,13 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	if !ctx.openFiles[203].lastGetIncomplete {
 		t.Fatal("truncated Random Get did not mark the last Get incomplete")
 	}
+	position, err := ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 3 {
+		t.Fatalf("truncated Random Get cursor = %d, want 3 after consuming available bytes", position)
+	}
 	if len(fs.files["stream-truncated.dat"].data) != 3 {
 		t.Fatalf("truncated source unexpectedly changed: %v", fs.files["stream-truncated.dat"].data)
 	}
