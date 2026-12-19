@@ -3019,3 +3019,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 
 - Follow-up implementation correction: the public `ResolveAndDiagnoseOptionExplicit` wrapper lives in `internal/semantic/option_explicit.go`; it now invokes the dedicated local declaration diagnostic traversal after statement diagnostics. This preserves local declaration checking after removing those operands from the statement-only resolver.
 - Additional commit: `ae9d78b80d966a3485ebb3796b46ff0a4c22c8bb`.
+
+
+## 2026-12-20 — Project-reference diagnostics in local declaration expressions
+
+- [x] Audited the interaction between local declaration Option Explicit checks and referenced-project ambiguity handling.
+- [x] Route local declaration SEM007 checks through `DiagnoseUndeclaredIdentifiersWithReferences`, so ambiguous imported names are not incorrectly downgraded to undeclared-name errors.
+- [x] Extend project-reference statement diagnostics to inspect expression operands inside local declarations, allowing ambiguous unqualified names to produce SEM013 consistently.
+- [x] Add a project-level regression in the existing `internal/semantic/project_test.go`: an ambiguous imported identifier in a local Const initializer produces exactly one SEM013 at the identifier span and no SEM007.
+- [ ] Execute focused semantic tests and full Go suite; CI execution evidence remains pending.
+- Commits: `6bd261a2fd22ccd49e329e32bc3fe852b9b65907` (reference-aware local declaration diagnostics), `dbb2ccf16d9bd11633495b0ec1147133d792c1e5` (project-reference expression traversal), `3179af0ac79b7dcd626b1334baa2d2e40cd791ae` (regression).
+- Status: reference-aware local declaration diagnostics and regression committed; CI verification pending.
