@@ -10526,3 +10526,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
 - Status: file-number domain boundary regression committed; implementation unchanged; no test pass is claimed.
 - Test commit: `8c3c7d3ad37161ebf05fbf92fb9f5aaa3239ae65`.
+
+
+## 2026-12-19 — Open Random Len Integer boundary coverage
+
+- [x] Audit the Random-mode `Open ... Len` record-length boundary: the VBA Integer domain is 1 through 32767; zero is invalid.
+- [x] Add `TestOpenRandomLenAcceptsBothVBAIntegerBoundaries` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Verify source-level `Open` accepts `Len = 1` and `Len = 32767`, configures the exact record length, and rejects `Len = 0` before registering/opening the file.
+- [x] Keep the regression in the existing file-I/O test module; no implementation change because existing validation already enforces the lower and upper bounds.
+- [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
+- Status: Random Open Len minimum/maximum regression committed; implementation unchanged; no test pass is claimed.
+- Test commit: `5c0bbb9e705841ebc5469fe6c260a4ae63e7b05e`.
