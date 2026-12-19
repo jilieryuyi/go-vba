@@ -2817,3 +2817,14 @@ The MS-VBAL §5.4.5.11 Put Statement descriptor table includes the LongLong Vari
 - [ ] Execute focused and full Go tests on a functioning runner; no pass is claimed without actual test output.
 - Test commits: `b48aa0ac88f8005962885545d43faa4a5b14606c`, `150adba292a0f48a278973d8ce9b5d1f03171bc1`.
 - Status: malformed nested fixed-String decode is now covered at a nonzero Binary position; truncated nested payload coverage remains open. LP-05/LP-06 remain **In progress**.
+
+
+## 2026-12-19 — Truncated nested UDT payload at nonzero Binary position
+
+- [x] Add `TestBinaryGetNestedUDTTruncatedPayloadPreservesDestinationAtNonzeroOffset` to the existing `internal/interpreter/get_put_file_test.go` test file.
+- [x] Cover EOF inside the nested child and EOF inside the parent tail, both addressed from Binary byte position 3 after a two-byte prefix.
+- [x] Assert parent and nested destination fields remain unchanged, cursor stops after the physically available payload bytes, and source prefix/payload/sentinel bytes remain unchanged.
+- [ ] Run the focused test and broader Go suite on a functioning runner; no pass is claimed until actual output is available.
+- [ ] Compare the observed EOF cursor contract with MS-VBAL and existing Binary Get implementation; separately test recovery/next Get after EOF if the specification requires it.
+- Test commit: `a21247f583f22f6e651acf9d26369ce963883a87`.
+- Status: malformed nested-value and physically truncated nested-payload failure paths now have nonzero-offset coverage; LP-05/LP-06 remain **In progress**.
