@@ -10502,3 +10502,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: LOF Long-boundary regression committed; implementation unchanged; no test pass is claimed.
 - Test commit: `50738b479c2c1e71ed330914678e86194b83302d`.
 - Normative reference: [MS-VBAL File Statements](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/2fd9c1be-0d9a-4b29-b5ac-c9d51ce483cf).
+
+
+## 2026-12-19 — Loc and Seek VBA Long result boundaries
+
+- [x] Audit the language-visible `Loc` and `Seek` builtins: both return VBA Long even though internal stream positions are represented as int64.
+- [x] Add `TestLocAndSeekEnforceVBALongResultBoundary` to the existing `internal/interpreter/builtin_file_io_test.go`.
+- [x] Cover `Loc` at `math.MaxInt32` and one above, checking both the internal position primitive and the VBA builtin.
+- [x] Cover `Seek`'s one-based current position at `math.MaxInt32` and one above, checking both the internal primitive and VBA builtin.
+- [x] Keep tests in the existing file-I/O builtins test file; no implementation change because builtin guards already reject overflow.
+- [ ] Execute focused file-I/O tests and full `go test ./...`; runtime verification remains pending.
+- Status: Loc/Seek Long-boundary regressions committed; implementation unchanged; no test pass is claimed.
+- Test commit: `865f7e4b314bd81fefb488cad21afd4b40d3d081`.
