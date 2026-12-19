@@ -1,13 +1,17 @@
 package interpreter
 
-// ---- Consolidated from caller_resume_recursive_byref_gosub_test.go ----
 import (
 	"testing"
-
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"errors"
+	"reflect"
+	"strings"
+	"fmt"
 )
+
+// ---- Consolidated from caller_resume_recursive_byref_gosub_test.go ----
 
 // A failure inside the deepest recursive activation's GoSub target propagates
 // to the caller. Bare Resume must replay the whole recursive call, preserve
@@ -113,13 +117,6 @@ func TestCallerResumeRebuildsRecursiveGoSubFramesAndPreservesByRef(t *testing.T)
 
 
 // ---- Consolidated from caller_resume_recursive_byref_retry_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Whole-call Resume must preserve completed ByRef writes from the failed
 // traversal, then forward the same caller cell through every fresh recursive
@@ -210,13 +207,6 @@ func TestCallerResumeRecursiveRetryPreservesByRefWritesAcrossTraversals(t *testi
 
 
 // ---- Consolidated from caller_resume_retries_recursive_call_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Bare Resume in the caller retries the entire recursive procedure call,
 // not merely the deepest failed statement. Every recursive activation must
@@ -305,12 +295,6 @@ func TestCallerResumeRetriesWholeRecursiveCallWithFreshActivationLocals(t *testi
 
 
 // ---- Consolidated from recursive_resume_test.go ----
-import (
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-	"testing"
-)
 
 // Source: internal/interpreter/recursive_resume_next_gosub_callee_with_foreach_test.go
 // A secondary error raised by a callee's active handler must be handled by
@@ -655,13 +639,6 @@ func TestRecursiveResumeRetryInsideGoSubRestoresEachActivation(t *testing.T) {
 
 
 // ---- Consolidated from resume_continuation_context_test.go ----
-import (
-	"errors"
-	"reflect"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 func TestWithResumeContinuationContextRestoresStateAfterError(t *testing.T) {
 	ctx := &EvaluationContext{
@@ -816,13 +793,6 @@ func TestWithWithContextClonesIncomingCompositeReceiverStack(t *testing.T) {
 
 
 // ---- Consolidated from resume_label_caller_gosub_callee_error_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // A caller's suspended GoSub return frame must survive an unhandled error
 // crossing a procedure boundary and a named Resume in the caller's handler.
@@ -924,13 +894,6 @@ func TestCallerNamedResumePreservesGoSubFrameAcrossCalleeError(t *testing.T) {
 
 
 // ---- Consolidated from resume_label_unwinds_nested_foreach_with_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Resume <label> abandons the faulting statement's suspended loop/With
 // continuations and transfers control to the requested label. It must not
@@ -1037,13 +1000,6 @@ func TestResumeLabelUnwindsNestedForEachAndWithState(t *testing.T) {
 
 
 // ---- Consolidated from resume_next_gosub_callee_failure_test.go ----
-import (
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 // Resume Next belongs to the current procedure activation. When a call from
 // inside a GoSub target fails, it skips that call, continues the target, and
@@ -1127,14 +1083,6 @@ func TestResumeNextInsideGoSubContinuesAfterHandledCalleeFailure(t *testing.T) {
 
 
 // ---- Consolidated from resume_state_atomic_test.go ----
-import (
-	"strings"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-)
 
 func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -1278,14 +1226,6 @@ func TestResumeExecutionStateTakeRecoveryTransfersOneShotPayloadAtomically(t *te
 
 
 // ---- Consolidated from resume_state_clone_test.go ----
-import (
-	"errors"
-	"fmt"
-	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
-)
 
 func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	first := ast.Statement(&ast.LabelStatement{Name: "Original"})
