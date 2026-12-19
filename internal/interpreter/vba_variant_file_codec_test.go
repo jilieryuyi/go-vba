@@ -1083,6 +1083,56 @@ func TestVBAFileVariantRandomDescriptorRoundTripCoversEveryScalarSubtype(t *test
 	}
 }
 
+// TestVBAFileVariantArrayRoundTripCoversEveryScalarSubtype verifies that
+// the dedicated array-element stream handles the complete supported scalar
+// Variant descriptor set in both Binary and Random modes.
+func TestVBAFileVariantArrayRoundTripCoversEveryScalarSubtype(t *testing.T) {
+	values := []runtime.Variant{
+		runtime.Empty(), runtime.Null(), runtime.Integer(-7), runtime.Long(123456),
+		runtime.Single(1.5), runtime.Double(2.5), runtime.Currency(15000),
+		runtime.Date(time.Date(2024, 3, 14, 0, 0, 0, 0, time.UTC)),
+		runtime.String("protocol"), runtime.ErrorValue(13), runtime.Boolean(true),
+		mustVBAFileTestDecimal(t, "-123.45"), runtime.LongLong(7),
+	}
+	for _, random := range []bool{false, true} {
+		mode := map[bool]string{false: "Binary", true: "Random"}[random]
+		t.Run(mode, func(t *testing.T) {
+			want := runtime.Array(values)
+			wire, err := encodeVBAFileVariantArrayElements(want, random)
+			if err != nil {
+				t.Fatalf("encode %s Variant array: %v", mode, err)
+			}
+			destinationElements := make([]runtime.Variant, len(values))
+			for i, value := range values {
+				if value.Kind() == runtime.StringKind && !random {
+					// Binary String carries no length prefix; the destination
+					// must supply the exact UTF-16 width expected by Get.
+					destinationElements[i] = runtime.String("xxxxxxxx")
+				} else {
+					destinationElements[i] = runtime.Empty()
+				}
+			}
+			got, err := decodeVBAFileVariantArrayInto(runtime.Array(destinationElements), wire, random)
+			if err != nil {
+				t.Fatalf("decode %s Variant array: %v", mode, err)
+			}
+			decoded, err := got.Elements()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(decoded) != len(values) {
+				t.Fatalf("decoded %d elements, want %d", len(decoded), len(values))
+			}
+			for i, value := range values {
+				equal, equalErr := decoded[i].Equal(value)
+				if equalErr != nil || !equal {
+					t.Errorf("element %d (%s) = %v, want %v (equal=%v, err=%v)", i, value.Kind(), decoded[i], value, equal, equalErr)
+				}
+			}
+		})
+	}
+}
+
 // TestVBAFileVariantArrayDecodeIsAtomicOnMalformedCompleteElement verifies
 // that a syntactically complete first element is not published when a later
 // Variant descriptor is invalid. Both file modes must preserve the complete
