@@ -7364,6 +7364,75 @@ func (s invalidCountVBAStream) Write([]byte) (int, error) {
 	return s.count, nil
 }
 
+type zeroProgressVBAStream struct {
+	VBAFileStream
+	calls int
+}
+
+func (s *zeroProgressVBAStream) Read([]byte) (int, error) {
+	s.calls++
+	return 0, nil
+}
+
+// TestBinaryAndRandomGetStopAfterZeroProgressProviderReads verifies the
+// shared read loop is bounded and does not turn a broken provider into EOF.
+func TestBinaryAndRandomGetStopAfterZeroProgressProviderReads(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		name := "Binary"
+		if mode == VBAFileRandom {
+			name = "Random"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, fs := newFileIOContext()
+			path := "zero-progress-" + name + ".dat"
+			stream := &memoryVBAStream{data: []byte("ABCDEFGH")}
+			fs.files[path] = stream
+			if err := ctx.OpenFileNumber(142, path, mode, VBAFileRead); err != nil {
+				t.Fatal(err)
+			}
+			if mode == VBAFileRandom {
+				if err := ctx.SetRandomRecordLength(142, 4); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.GetFileRecord(142, 1); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				position := int64(1)
+				if _, err := ctx.GetFileBytes(142, &position, 1); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			provider := &zeroProgressVBAStream{VBAFileStream: stream}
+			ctx.openFiles[142].stream = provider
+			var got []byte
+			var err error
+			if mode == VBAFileRandom {
+				got, err = ctx.GetFileRecord(142, 2)
+			} else {
+				position := int64(3)
+				got, err = ctx.GetFileBytes(142, &position, 4)
+			}
+			if !errors.Is(err, io.ErrNoProgress) || len(got) != 0 {
+				t.Fatalf("Get after zero-progress reads = %x, %v; want no data and io.ErrNoProgress", got, err)
+			}
+			if provider.calls != 100 {
+				t.Fatalf("provider Read calls = %d, want bounded limit 100", provider.calls)
+			}
+			if loc, err := ctx.Loc(142); err != nil || loc != 1 {
+				t.Fatalf("Loc after zero-progress reads = %d, %v; want prior completed position 1", loc, err)
+			}
+			if eof, err := ctx.EOF(142); err != nil || eof {
+				t.Fatalf("EOF after zero-progress reads = %v, %v; want false", eof, err)
+			}
+			if err := ctx.CloseFileNumber(142); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 type invalidReadCountVBAStream struct {
 	VBAFileStream
 	count int

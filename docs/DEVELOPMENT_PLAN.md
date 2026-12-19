@@ -1,3 +1,13 @@
+## 2026-12-20 — Binary/Random Get zero-progress provider reads
+
+- [x] Add a zero-progress provider that repeatedly returns `(0, nil)` and counts calls.
+- [x] Exercise the shared Binary and Random Get paths using the existing `internal/interpreter/get_put_file_test.go` file.
+- [x] Assert reads stop at the adapter's 100-iteration no-progress limit and return `io.ErrNoProgress` with no partial value.
+- [x] Assert Loc remains the last completed Get position and EOF remains false; provider no-progress is not physical EOF.
+- [ ] Execute focused tests, full suite, race, vet, and Windows native Automation when CI runners provide actionable execution.
+- Protocol boundary: Go `io.Reader` no-progress contract at the host stream adapter; MS-VBAL EOF remains distinct from provider failure.
+- Status: regression coverage committed; execution remains unverified.
+
 ## 2026-12-20 — Binary/Random Get invalid provider read counts
 
 - [x] Add a fault-injection reader returning impossible counts (negative and greater than the supplied buffer) while deliberately mutating its buffer.
