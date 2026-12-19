@@ -10067,3 +10067,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Binary Seek failure tests, the full Get/Put/Seek/EOF matrix, and `go test ./...` on a runner with actionable logs.
 - [ ] Decide rollback policy for post-Truncate verification failures only after confirming MS-VBAL/provider contract and reference-runtime behavior; current test explicitly documents the existing partial side effect instead of assuming rollback.
 - Test commit: `3a58775be25850d23e7b29239500a55f5cbba0c6`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
+
+
+## 2026-12-19 — Random Seek post-extension size-verification failure
+
+- [x] Add `TestRandomSeekReportsSizeVerificationFailureAfterExtension` to the existing `internal/interpreter/binary_file_io_test.go`.
+- [x] Exercise Random record 2 partial Get (record length 4, physical file length 6), then Seek record 3; the provider permits extension but fails the post-Truncate Size verification.
+- [x] Assert the provider error is discoverable, the extension side effect remains explicit, and the actual cursor stays at byte 6.
+- [x] Assert the prior incomplete-Get EOF state remains true and Random Loc remains at its prior value; failed Seek does not publish the requested record position.
+- [x] Keep Binary and Random Seek extension/verification failures together in the existing file-I/O test file.
+- [ ] Execute focused Binary/Random Seek regressions and full `go test ./...` on a runner with actionable logs.
+- [ ] Continue comparing provider-failure side effects with MS-VBAL §5.4.5.3 and reference VBA behavior; do not infer rollback requirements from successful-operation semantics.
+- Normative cross-reference: MS-VBAL §5.4.5.3 defines Seek behavior; §5.4.5.11–§5.4.5.12 define Random record data operations. This regression covers provider failure handling, not a new claim of full clause coverage.
+- Test commit: `300b4a50e0fd9be4d681dec08ffdd146389d6895`. Runtime execution remains unverified; no pass is claimed. LP-05 remains **In progress**.
