@@ -23960,3 +23960,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Code review caught an important boundary: `VB_UserMemId` also carries negative non-default dispatch IDs (for example `_NewEnum = -4`). The collector now parses unary +/- integer expressions and ignores every nonzero ID rather than flagging negative IDs as malformed.
 - [x] Added the `_NewEnum = -4` regression to `internal/semantic/project_test.go`; no additional test file.
 - [ ] CI execution remains pending; the latest push runs must provide actual steps/logs before validation is claimed.
+
+## 2026-12-20 — Default-member use-site specification audit
+
+- [x] Rechecked main at HEAD ef6e7c6ecd535daed60d7f102409098d1ad1fbb6 before documentation changes.
+- [x] Mapped MS-VBAL 5.6.2.1/5.6.2.2/5.6.2.3/5.6.3 against the current AST and resolver: explicit argument queues, zero-argument simple-value conversion, runtime unnamed-member resolution, and recursion limits are distinct concerns.
+- [x] Confirmed static Object/Variant evaluation remains Variant; a concrete-class default member must not be inferred for late-bound receivers.
+- [x] Confirmed current ResolveExpression binds identifiers/New expressions but intentionally traverses MemberExpression only through its receiver; no semantic default-member use-site binder currently exists.
+- [ ] Implement concrete-class use-site classification and parameter-list compatibility; cover zero-argument, required/Optional/ParamArray, explicit indexed invocation, named-member access, recursion, and Object/Variant late binding in existing internal/semantic/project_test.go.
+- [ ] Inspect actual parser AST fixtures for omitted parentheses/index/call/member-chain forms before transforming or classifying them.
+- [ ] Keep runtime errors and static classification separate; runtime 91/424/438/461 behavior requires matching interpreter dispatch support.
+- CI Run #26204 (ID 50562687247) for HEAD ef6e7c6: Go 1.23 Test job 156016592766 and Windows native Automation job 156016593136 both remain queued, with steps=null; no runner execution or pass is available.
+- Protocol accounting: this audit makes the use-site acceptance criteria explicit but does not close MS-VBAL 5.6.2–5.6.3. Overall protocol coverage remains unmeasured; 100% remains the target.
