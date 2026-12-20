@@ -1,3 +1,13 @@
+## 2026-12-20 — ParamArray omission propagation across invocation bridges
+
+- [x] Audited the Project and Host invocation bridges after introducing the skipped-element sentinel; found both had independent ParamArray packing paths.
+- [x] Updated `invokePublicProcedureWithParent` to omit the sentinel from packed ParamArray values.
+- [x] Updated Host-to-Project argument conversion to preserve Missing markers for omitted ParamArray positions.
+- [x] Added consolidated regressions to `internal/interpreter/procedure_paramarray_evaluation_order_test.go` for source calls, Project invocation, and Host invocation.
+- [ ] Run focused tests and `go test ./...`; check Linux and Windows CI execution and logs.
+- Status: all three interpreter entry paths have explicit implementation and regression coverage; execution/CI verification remains pending.
+- Commits: `da9877890edfaf54a936173ddafe4cc2fd0c63f2`, `2182a393a0657dff366846aec8411af9d34440e6`, `f6f1970058d6e2ad020840b49e99574eacc123be`.
+
 ## 2026-12-20 — Correct ParamArray omitted-element semantics
 
 - [x] Normative audit found the previous rejection rule was incorrect: VBA permits comma placeholders in ParamArray calls to skip elements; Microsoft documents `MySub Arg1, Arg2, 7,, 44` as supplying selected ParamArray values.
