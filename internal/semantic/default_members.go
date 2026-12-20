@@ -104,10 +104,31 @@ func collectDefaultMemberMetadata(module *project.Module) (*DefaultMember, []sou
 }
 
 func vbaIntegerAttributeValue(expression ast.Expression) (int64, bool) {
-	literal, ok := expression.(*ast.LiteralExpression)
-	if !ok || literal == nil || literal.Token.Kind != token.IntegerLiteral {
+	switch node := expression.(type) {
+	case *ast.UnaryExpression:
+		value, ok := vbaIntegerAttributeValue(node.Operand)
+		if !ok {
+			return 0, false
+		}
+		switch node.Operator.Kind {
+		case token.Plus:
+			return value, true
+		case token.Minus:
+			if value == -1<<63 {
+				return 0, false
+			}
+			return -value, true
+		default:
+			return 0, false
+		}
+	case *ast.LiteralExpression:
+		if node == nil || node.Token.Kind != token.IntegerLiteral {
+			return 0, false
+		}
+	default:
 		return 0, false
 	}
+	literal := expression.(*ast.LiteralExpression)
 	value := strings.ReplaceAll(strings.TrimSpace(literal.Token.Lexeme), "_", "")
 	if value == "" {
 		return 0, false
