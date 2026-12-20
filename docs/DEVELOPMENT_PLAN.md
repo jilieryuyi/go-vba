@@ -12435,3 +12435,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused/full Go tests and Windows native Automation after queued CI workers become available.
 - Commit: `6ca7eec467329f54f414c7a09a04d389cd7accf8`.
 - CI: latest observed runs remain queued; no passing/failing result available.
+
+
+## 2026-12-20 — Grouped Property Get/Let receiver regression
+
+- [x] Extend the existing `Customer.Text` fixture with a same-name Public Property Let accepting String, alongside its Public Property Get.
+- [x] Consolidate the receiver-classification assertion into one case: the grouped accessors are accepted as a group, but the scalar String getter is correctly not treated as a concrete class receiver.
+- [x] Keep coverage in `internal/semantic/project_test.go`; no new test file.
+- [ ] Add an explicit scope-level assertion that both accessor declarations survive symbol registration, and add duplicate-Getter rejection coverage at the semantic boundary if the scope layer permits constructing it.
+- [ ] Verify the Object/Variant intermediate return fixtures against parser-produced ASTs and run focused/full tests.
+- Commits: `a9f5cd1c` (fixture), `7876c67c` (test consolidation).
+- CI: latest observed workflow runs remain queued; no test result is available.
