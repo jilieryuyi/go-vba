@@ -12616,3 +12616,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Details: [ParamArray fixed-argument bridge audit](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_PARAMARRAY_FIXED_ARGUMENT_BRIDGES.md).
 - Test commit: `c943afecfbed4b5efee97b50014460b8408dac7a`.
 - Status: source-level audit and regression committed; CI run #26403 is queued, so executable validation remains pending. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — Default-member runtime registration parity
+
+- [x] Align interpreter class registration with semantic default-member discovery: only one public Property Get or Function may be the `VB_UserMemId = 0` default member.
+- [x] Reject public Sub-only declarations, public Sub plus private Property Get, and multiple public getter/function candidates.
+- [x] Add regressions to existing `internal/interpreter/class_runtime_test.go`; no new test file.
+- [ ] Run focused class runtime tests and `go test ./...`; inspect Linux and Windows Actions after runners start.
+- Details: [default-member runtime parity audit](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_RUNTIME_PARITY.md).
+- Implementation commits: `e02672a9f45ea4a705340646d65575c4b407e07d`, `467d725dc8662520240c349f1785b7cd323755db`.
+- Test commits: `d1039a9a2d270a2864b086806d695c88b04a9e7a`, `129be7c11f34c560a64ab61280ecfd980ec8e26c`.
+- Status: code and regression changes committed; CI/test execution pending. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
