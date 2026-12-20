@@ -244,3 +244,32 @@ func (p *ProjectScopes) ResolveUDTField(moduleName, typeName, fieldName string) 
 	}
 	return nil, fmt.Errorf("%w: %s.%s", ErrUnknownUDTField, typeName, fieldName)
 }
+
+// DefaultMemberForType returns the default member only for a concrete class
+// type owned by this project. Variant, Object, UDT, external and foreign
+// project types intentionally remain unresolved for late-bound dispatch.
+func (p *ProjectScopes) DefaultMemberForType(resolved ResolvedType) (*DefaultMember, bool) {
+	if p == nil || resolved.Kind != ClassInstanceType || resolved.Symbol == nil {
+		return nil, false
+	}
+	if resolved.Symbol.Kind != ClassSymbol ||
+		resolved.ProjectIdentity == "" ||
+		resolved.ProjectIdentity != p.ProjectIdentity ||
+		normalizeName(resolved.Symbol.ModuleName) != normalizeName(resolved.Name) {
+		return nil, false
+	}
+	member := p.DefaultMembers[normalizeName(resolved.Name)]
+	if member == nil || normalizeName(member.ModuleName) != normalizeName(resolved.Name) {
+		return nil, false
+	}
+	return member, true
+}
+
+// CanInvokeDefaultMember reports whether a concrete project class's default
+// member can accept the supplied positional argument count. It does not
+// rewrite expressions or consume explicit call arguments.
+func (p *ProjectScopes) CanInvokeDefaultMember(resolved ResolvedType, argumentCount int) bool {
+	member, ok := p.DefaultMemberForType(resolved)
+	return ok && member.AcceptsArgumentCount(argumentCount)
+}
+
