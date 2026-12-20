@@ -12356,3 +12356,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `5fc4f82f1a30f2fb7d4949e627a0d31bb8f0adde` (classifier), `a75d0a1c18ab00437443b057bab385aa28e78696` (signature matrix tests).
 - CI: inspect the latest workflow after plan commit; recent Go 1.23 and Windows jobs remained queued, not passed.
 - Status: a use-site classification primitive is implemented, but no interpreter execution or universal implicit conversion is claimed. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+
+- Follow-up test-fixture correction: Optional uses a Variant parameter and ParamArray uses a ByVal Variant array parameter, avoiding invalid signature examples. Commit: `83e12357e93f97d7992038c34e9600990d88a638`.
