@@ -6793,10 +6793,33 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "omitted ParamArray element is invalid",
+			name: "omitted ParamArray placeholder skips an element",
 			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
 			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
-			want: false,
+			want: true,
+		},
+		{
+			name: "omitted ParamArray placeholder between supplied elements",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
+			arguments: []*ast.Argument{
+				{Value: &ast.IdentifierExpression{Name: "first"}},
+				{Value: &ast.MissingExpression{}},
+				{Value: &ast.IdentifierExpression{Name: "last"}},
+			},
+			want: true,
+		},
+		{
+			name: "omitted ParamArray placeholder after fixed positional argument",
+			parameters: []*ast.Parameter{
+				{Name: "head", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+			},
+			arguments: []*ast.Argument{
+				{Value: &ast.IdentifierExpression{Name: "head"}},
+				{Value: &ast.MissingExpression{}},
+				{Value: &ast.IdentifierExpression{Name: "last"}},
+			},
+			want: true,
 		},
 		{
 			name: "ParamArray accepts empty argument list",
