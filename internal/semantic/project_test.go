@@ -6401,6 +6401,9 @@ func TestDefaultMemberAcceptsArguments(t *testing.T) {
 		{name: "paramarray zero", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, want: true},
 		{name: "paramarray multiple", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Value: value("a")}, {Value: value("b")}}, want: true},
 		{name: "required and paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Value: value("i")}, {Value: value("a")}, {Value: value("b")}}, want: true},
+		{name: "required and empty paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Value: value("i")}}, want: true},
+		{name: "paramarray cannot be supplied by name", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Name: "values", Value: value("a")}}},
+		{name: "paramarray cannot contain an omitted placeholder", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}}},
 		{name: "nil argument", parameters: []*ast.Parameter{{Name: "index", Type: long, Optional: true}}, arguments: []*ast.Argument{nil}},
 		{name: "nil argument value", parameters: []*ast.Parameter{{Name: "index", Type: long, Optional: true}}, arguments: []*ast.Argument{{Name: "index"}}},
 	}
