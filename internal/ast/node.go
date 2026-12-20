@@ -37,6 +37,7 @@ type Module struct {
 	NodeBase
 	Name         string
 	Kind         ModuleKind
+	BodyStartLine int
 	Implements   []string
 	Attributes   []*Attribute
 	Options      []*OptionStatement
