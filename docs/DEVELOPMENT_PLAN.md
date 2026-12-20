@@ -12534,3 +12534,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue parity audit against `planArgumentPositions` for omitted placeholders, ParamArray, and named argument rules; do not count test additions as complete MS-VBAL §5.6 coverage.
 - Test commit: `294dc0cfa4a5ef8780088e3a994131a7f3b283af`.
 - Status: ordering/duplicate regression coverage committed; executable validation pending. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — Optional default-member argument combinations
+
+- [x] Extend the existing default-member argument table with an omitted positional Optional followed by a named Optional argument.
+- [x] Verify named Optional arguments can be supplied out of declaration order (case-insensitively).
+- [x] Verify unknown named parameters are rejected.
+- [x] Keep all regressions in `internal/semantic/project_test.go`; no new test file.
+- [ ] Run focused semantic tests and full Go suite; inspect Actions on the new HEAD.
+- [ ] Continue parser-to-semantic integration checks for omission placeholders and maintain strict parity with the shared procedure argument planner.
+- Test commit: `af7d3d35a366aa30ad98c0c48ec6632b23841ac2`.
+- Status: regression cases committed; execution pending. No overall language protocol coverage percentage is claimed.
