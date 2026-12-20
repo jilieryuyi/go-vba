@@ -24250,3 +24250,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `987b7585a80267e188abb219e270c87d5b9438c5`.
 - Plan commit: f436defe4f0d274a82edc9deac85af71ce526585.
 - Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — ParamArray omission contract documentation correction
+
+- [x] Audited semantic acceptance against the shared interpreter argument planner.
+- [x] Corrected the prior inaccurate plan note: positional omissions within the ParamArray tail represent skipped elements and are valid; named ParamArray arguments are still rejected.
+- [x] No source change required; existing semantic and interpreter tests cover the behavior in consolidated module test files.
+- [ ] Focused and full test validation remains pending while Actions runners are queued.
+- Documentation commits: 9f003ecdb03803f45ac1384de7ad3ad3befc9eed, 1bfa4d3e44215db7900016227c63be1e20a871a3.
+- Overall language protocol coverage remains unmeasured; 100% remains open.
