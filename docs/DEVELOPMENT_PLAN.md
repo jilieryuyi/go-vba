@@ -1,3 +1,16 @@
+## 2026-12-20 — Imported UDT-array rank and nested-field resolution coverage
+
+- [x] Extend the existing imported UDT-array semantic fixture with an Object-bearing element UDT.
+- [x] Cover zero indices and excess indices for a fixed rank-1 UDT array; assert `ErrInvalidUDTArrayIndex`.
+- [x] Cover indexed traversal into an imported UDT array element's nested `Payload` field and assert its resolved Object type.
+- [x] Keep all related cases in `internal/semantic/project_test.go`; no new test file.
+- [x] Commit as `d5606fbd3ff57f29cba5bbb8e50251a97b270fc6`.
+- [ ] Obtain CI execution evidence; Run #26143 (`50557285217`) was still queued at the latest check.
+- [ ] Continue auditing default-member and late-bound Get targets against MS-VBAL §5.4.5.12; do not infer a static type where binding is unresolved.
+- Status: imported UDT-array rank and nested-path regression coverage committed; CI pending. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Nested With over indexed UDT Get-target coverage
 
 - [x] Extend the existing With-relative UDT regression with nested `With record.Lines(i)`.
