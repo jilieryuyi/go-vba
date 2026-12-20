@@ -26,15 +26,15 @@ These findings are an implementation audit, not a claim that every import/export
 
 ## Work plan
 
-- [ ] Define a module-header representation/validation boundary that preserves generic member attributes while distinguishing header attributes.
-- [ ] Enforce procedural-module and class-module header grammar, including required attributes and line boundaries.
-- [ ] Derive the logical module name from the final applicable `VB_Name` value; reconcile it with host-supplied file/module metadata without silently choosing the wrong identity.
-- [ ] Validate the 31-character maximum and case-insensitive project-wide distinct names.
-- [ ] Implement last-attribute-wins semantics and the five class-attribute defaults.
-- [ ] Model source-project versus library-project policy explicitly; do not reject library-project values using source-project rules.
-- [ ] Add parser regressions to `internal/parser/parser_test.go` and project/semantic regressions to existing project test files; do not create per-rule test files.
+- [x] Added a project-loader header boundary that separates attributes before the module body from member attributes after declarations; preserves generic member attributes in the AST.
+- [x] Added header validation for procedural-module VB_Name shape and class-module attribute allowlist/Boolean values; added an opt-in strict loader that requires VB_Name. The compatibility loader continues to accept headerless host-provided source units.
+- [x] When a header is present, derive the logical module name from VB_Name; class-module duplicate VB_Name uses last-attribute-wins. Host/file name remains a fallback only in the compatibility loader.
+- [x] Enforced the 31-character module-name maximum in project registration and source loading; duplicate checks now run against resolved logical names case-insensitively.
+- [~] Last-attribute-wins is implemented for VB_Name and Boolean class attributes are validated. Materializing the five default values as typed class metadata remains open.
+- [ ] Model source-project versus library-project policy explicitly; no True/False policy is applied until project kind is available at the loader boundary.
+- [x] Added project regressions to the existing `internal/project/model_test.go`; parser tests remain consolidated in `internal/parser/parser_test.go` and no per-rule test file was created.
 - [ ] Map each assertion to §4.2 and execute focused tests, full Go tests, vet/race checks, and Linux/Windows CI.
 
 ## Acceptance and status
 
-No §4.2 requirement is marked complete by this audit. The next implementation increment must start with the module-header grammar and logical module-name boundary. Overall MS-VBAL coverage remains unmeasured; the 100% target remains open.
+Partial implementation committed to `main`: see `internal/project/module_header.go`, `internal/project/loader.go`, `internal/project/model.go`, and `internal/project/model_test.go`. The compatibility loader remains permissive for headerless host-provided units; `LoadSourcesStrict` is the explicit conformance path. Class defaults, source/library policy, exact header ordering/line-start grammar enforcement, and executable validation remain open. Overall MS-VBAL coverage remains unmeasured; the 100% target remains open.
