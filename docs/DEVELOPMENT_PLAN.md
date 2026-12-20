@@ -12403,3 +12403,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - Receiver-chain negative matrix added in the existing semantic test file: private Property Get, indexed Property Get requiring an omitted argument, and intrinsic String return types must not be accepted as concrete class receivers. Commit: `e4fadf19c4fae82b1d6f0c923b2fd7f1c784bf8f`.
+
+
+## 2026-12-20 — Preserve grouped Property Get/Let/Set receiver semantics
+
+- [x] Correct receiver-chain lookup to select the unique Public Property Get from a same-named property accessor group instead of requiring exactly one symbol.
+- [x] Continue rejecting ambiguous/missing getters, non-property procedures, non-public getters, getters with required arguments, and non-concrete return types.
+- [x] Extend the existing receiver-chain regression fixture with a same-named Public Property Set, ensuring a writable object property remains resolvable for default-member calls.
+- [ ] Add equivalent Property Let and negative ambiguous-accessor coverage where practical.
+- [ ] Run focused semantic tests and the full CI suite; GitHub Actions jobs for the latest commits remain queued, so no pass is claimed.
+- Commits: `019bc8218d58feb9671829e627695c150675d425` (fix), `219e1f9c9e1881bfdc7743c271378c89c6517392` (regression fixture).
+- Status: property accessor groups no longer cause false-negative receiver resolution; recursive implicit conversion and runtime dispatch remain open.
