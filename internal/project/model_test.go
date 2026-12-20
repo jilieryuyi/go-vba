@@ -1115,12 +1115,71 @@ func TestLoadSourcesRejectsOverlongVBName(t *testing.T) {
 	}
 }
 
-func TestLoadSourcesDetectsDuplicateResolvedVBNamenames(t *testing.T) {
+func TestLoadSourcesDetectsDuplicateResolvedVBNames(t *testing.T) {
 	loaded, _, err := LoadSources("Sample", "", []ModuleSource{
 		{Name: "FirstFile", Kind: ast.StandardModule, Text: "Attribute VB_Name = \"Shared\"\nOption Explicit"},
 		{Name: "SecondFile", Kind: ast.StandardModule, Text: "Attribute VB_Name = \"shared\"\nOption Explicit"},
 	})
 	if err == nil || loaded != nil || !strings.Contains(err.Error(), "duplicate module") {
 		t.Fatalf("project = %#v, err = %v; want case-insensitive duplicate VB_Name rejection", loaded, err)
+	}
+}
+
+
+func TestLoadSourcesAppliesLastVBNameClassAttribute(t *testing.T) {
+	loaded, diagnostics, err := LoadSources("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.ClassModule,
+		Text: "Attribute VB_Name = \"OldName\"\nAttribute VB_Name = \"FinalName\"\nAttribute VB_PredeclaredId = True\nPublic Sub Run()\nEnd Sub",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v", diagnostics)
+	}
+	if _, ok := loaded.FindModule("OldName"); ok {
+		t.Fatal("earlier VB_Name should be superseded")
+	}
+	if _, ok := loaded.FindModule("FinalName"); !ok {
+		t.Fatal("last VB_Name should determine class module identity")
+	}
+}
+
+func TestLoadSourcesRejectsInvalidModuleHeaderAttributes(t *testing.T) {
+	cases := []struct {
+		name string
+		kind ast.ModuleKind
+		text string
+	}{
+		{name: "unknown class attribute", kind: ast.ClassModule, text: "Attribute VB_Name = \"C\"\nAttribute VB_Unknown = False\n"},
+		{name: "non-boolean class attribute", kind: ast.ClassModule, text: "Attribute VB_Name = \"C\"\nAttribute VB_Exposed = 1\n"},
+		{name: "extra procedural module attribute", kind: ast.StandardModule, text: "Attribute VB_Name = \"M\"\nAttribute VB_Exposed = False\n"},
+		{name: "unquoted module name", kind: ast.StandardModule, text: "Attribute VB_Name = M\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			loaded, _, err := LoadSources("Sample", "", []ModuleSource{{
+				Name: "ContainerName", Kind: tc.kind, Text: tc.text,
+			}})
+			if err == nil || loaded != nil {
+				t.Fatalf("project = %#v, err = %v; want header rejection", loaded, err)
+			}
+		})
+	}
+}
+
+func TestLoadSourcesIgnoresMemberAttributeForModuleIdentity(t *testing.T) {
+	loaded, diagnostics, err := LoadSources("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.StandardModule,
+		Text: "Public Sub Run()\nEnd Sub\nAttribute Run.VB_Description = \"procedure\"\n",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v", diagnostics)
+	}
+	if _, ok := loaded.FindModule("ContainerName"); !ok {
+		t.Fatal("member attribute after module body must not replace module identity")
 	}
 }
