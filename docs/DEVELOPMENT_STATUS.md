@@ -1,3 +1,14 @@
+## 2026-12-20 — ParamArray omission propagation across invocation bridges
+
+- [x] Project invocation bridge skips omitted ParamArray sentinel positions rather than appending Missing as an array element.
+- [x] Host invocation bridge carries `Missing` through `ProjectProcedureArgument`, allowing the shared planner and Project packer to skip it consistently.
+- [x] Added bridge regressions (Project and Host) to existing `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
+- [ ] Run focused tests and full suite; no test pass is claimed.
+- [ ] Linux and Windows Actions remain queued in observed runs; recheck after runner scheduling.
+- Commits: `da9877890edfaf54a936173ddafe4cc2fd0c63f2`, `2182a393a0657dff366846aec8411af9d34440e6`, `f6f1970058d6e2ad020840b49e99574eacc123be`.
+
+---
+
 ## 2026-12-20 — Correct ParamArray omitted-element semantics
 
 - [x] Corrected the prior regression premise: VBA permits comma placeholders to skip ParamArray elements; the previous test expecting rejection was wrong.
