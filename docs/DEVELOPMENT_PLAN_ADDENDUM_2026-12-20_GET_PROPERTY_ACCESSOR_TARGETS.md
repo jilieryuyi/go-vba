@@ -49,3 +49,13 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - [ ] Extend the same distinction to member-qualified array fields and array parameters, and validate the focused/full test suites on Linux and Windows.
 - Implementation: `ee2c45d2390c8cb4a051226e519250b861544998`; regression: `eb572d0a796ca306796d41afa0052f2190a947b0`.
 - Validation: pending GitHub Actions; no pass claimed.
+
+
+## UDT array-field postfix access (2026-12-20)
+
+- [x] Recognize a member expression backed by a UDT array field as an array element lvalue when followed by postfix parentheses.
+- [x] Preserve the resolved element type from the UDT field descriptor.
+- [x] Add a regression in the existing semantic project test file for `record.items(1)` as a Binary Get target.
+- [ ] Extend coverage to class-instance array members, imported UDT/class declarations, nested UDT field chains, and array parameters; verify all CI jobs.
+- Implementation: `01a01256c70e0dd09c84dedfbc78d207aca45b4a`; regression: `fd110f80595842c6d88de3fcd77a4d700d89c893`.
+- Validation: pending GitHub Actions; queued runs are not treated as passing.
