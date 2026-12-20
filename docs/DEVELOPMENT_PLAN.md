@@ -12181,3 +12181,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic/parser tests and full Go/Windows CI when runner steps become available; queued jobs are not validation.
 - Normative references: MS-VBAL 5.6.2.1, 5.6.2.2, 5.6.2.3, and 5.6.3 (Microsoft Learn Open Specifications).
 - Status: clause rules and implementation boundaries are now explicit; no use-site behavior is claimed implemented. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+## 2026-12-20 — Default-member parser boundary confirmed
+
+- [x] Extended the existing `TestMemberCallChainAndIndex` in `internal/parser/parser_test.go` to assert the concrete AST shapes for `items(1)`, `customer.Item(index)`, and `customer.Item(index).Name`.
+- [x] Confirmed parser design: parenthesized postfix syntax is intentionally represented as `CallExpression` even when it may be array/index access. The AST retains the callee and ordered argument list; member chains remain nested and are not flattened.
+- [ ] Semantic implementation must therefore classify the target using resolved symbol/type information and preserve the argument queue; it must not convert every parenthesized identifier/member into a call or index based only on syntax.
+- [ ] Continue P0 use-site analysis with concrete class identity, signature compatibility (required/Optional/ParamArray), and Object/Variant late-binding exclusions. Runtime dispatch remains a separate follow-up.
+- Validation: parser regression is committed, but focused/full tests and CI remain pending actual runner execution.
