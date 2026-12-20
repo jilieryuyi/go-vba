@@ -6877,6 +6877,22 @@ func TestProjectAnalysisResolveDefaultMemberFunctionInvocation(t *testing.T) {
 			expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "customer"}},
 			want: false,
 		},
+		{
+			name: "named required argument",
+			expression: &ast.CallExpression{
+				Callee: &ast.IdentifierExpression{Name: "customer"},
+				Arguments: []*ast.Argument{{Name: "index", Value: &ast.IdentifierExpression{Name: "index"}}},
+			},
+			want: true,
+		},
+		{
+			name: "unknown named argument",
+			expression: &ast.CallExpression{
+				Callee: &ast.IdentifierExpression{Name: "customer"},
+				Arguments: []*ast.Argument{{Name: "missing", Value: &ast.IdentifierExpression{Name: "index"}}},
+			},
+			want: false,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
