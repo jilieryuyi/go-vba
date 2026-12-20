@@ -12446,3 +12446,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Verify the Object/Variant intermediate return fixtures against parser-produced ASTs and run focused/full tests.
 - Commits: `a9f5cd1c` (fixture), `7876c67c` (test consolidation).
 - CI: latest observed workflow runs remain queued; no test result is available.
+
+
+## 2026-12-20 — Explicit default Function invocation
+
+- [x] Add explicit CallExpression coverage for a Public Function marked VB_UserMemId = 0.
+- [x] Add equivalent IndexExpression coverage, since the parser intentionally represents both call/index forms and semantic resolution must validate the declared default member.
+- [x] Assert that a Function requiring one argument rejects a zero-argument explicit invocation.
+- [x] Keep the regression in the existing internal/semantic/project_test.go; do not create a separate test file.
+- [ ] Run focused semantic tests and full Go suite; check Linux and Windows Actions results.
+- [ ] Continue auditing named arguments, omitted Optional arguments, ParamArray expansion, and nested implicit conversion boundaries against MS-VBAL §§5.6.2–5.6.3.
+- Acceptance: explicit call and index syntax resolve to the exact Function declaration only when its signature accepts the supplied arguments; no implicit dispatch is inferred for Object/Variant receivers.
+- Status: test committed; execution and CI validation pending. This is incremental clause evidence, not a claim of complete §5.6 coverage.
