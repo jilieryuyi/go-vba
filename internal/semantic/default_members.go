@@ -271,19 +271,20 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 			}
 			return false
 		}
+		if parameters[nextPositional].ParamArray {
+			// ParamArray consumes all remaining positional arguments. A
+			// MissingExpression is a comma placeholder that skips one element;
+			// it does not become a Missing value in the resulting array.
+			continue
+		}
 		if missing {
-			// An omitted positional argument occupies its slot but is only
-			// valid for an Optional parameter; it cannot stand for a value
-			// in a required parameter or an element of a ParamArray.
-			if !parameters[nextPositional].Optional || parameters[nextPositional].ParamArray {
+			// An omitted positional argument occupies its slot and is only
+			// valid for an Optional parameter.
+			if !parameters[nextPositional].Optional {
 				return false
 			}
 			assigned[nextPositional] = true
 			nextPositional++
-			continue
-		}
-		if parameters[nextPositional].ParamArray {
-			// A ParamArray consumes all remaining positional arguments.
 			continue
 		}
 		assigned[nextPositional] = true
