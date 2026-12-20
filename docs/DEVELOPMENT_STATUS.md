@@ -1,3 +1,16 @@
+## 2026-12-20 — Correct ParamArray omitted-element semantics
+
+- [x] Corrected the prior regression premise: VBA permits comma placeholders to skip ParamArray elements; the previous test expecting rejection was wrong.
+- [x] Introduced a dedicated omitted-ParamArray position sentinel distinct from a supplied variadic element.
+- [x] Planner and required-parameter preflight retain the skipped position; executor does not evaluate it and does not append a ParamArray value.
+- [x] Updated `TestParamArrayOmittedPlaceholderSkipsElement` in the existing `internal/interpreter/argument_binding_test.go`: the source call must evaluate the two supplied expressions and produce a two-element ParamArray.
+- [ ] Audit Host argument consumers for handling of the new sentinel.
+- [ ] Focused test, full `go test ./...`, Linux and Windows Actions are pending; no test pass is claimed.
+- [ ] Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+- Commits: `a29021b2cdb9cf8d20101a951c6b570ea9748c5f`, `e3b411a672a042e9eede67efc45d2331b4c84390`, `4423c22a71773f405cb4ec89c8218ad1be8e0fa1`, `5f1f9ce58541d38e0412d1371a1fe7ab80055800`.
+
+---
+
 ## 2026-12-20 — Source-level ParamArray omitted-element preflight
 
 - [x] Audited the current planner: `planArgumentPositions` rejects an omitted placeholder once positional assignment reaches the final ParamArray slot, before argument evaluation.
