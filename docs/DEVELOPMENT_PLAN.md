@@ -3,7 +3,7 @@
 - [x] Cross-checked Microsoft VBA Help: procedures declaring ParamArray require every call argument to be positional, not merely the ParamArray tail itself.
 - [x] Updated the shared source/Host argument planner to reject any named argument whenever the target signature contains ParamArray, before expression evaluation or Host reads.
 - [x] Added a source-level side-effect regression to `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
-- [ ] Add/verify Host bridge named-argument rejection and run focused/full tests.
+- [x] Added Host bridge named-argument rejection to the consolidated ParamArray regression; run focused/full tests when CI runners execute.
 - Status: shared planner rule and source regression committed; Host and CI verification pending.
 - Commits: `345a3e976a67728fc1e2ff610ef848617885b0fd`, `e7390c4aaef2f0f22bfab289cc8a96c3f689e063`.
 - Reference: Microsoft VBA Help, "A procedure with a ParamArray argument cannot be called with named arguments"; MS-VBAL 5.6.13.1.
@@ -33,12 +33,10 @@
 ## 2026-12-20 — Source-level ParamArray omitted-element preflight
 
 - [x] Confirmed the parser preserves an omitted call argument as `ast.MissingExpression`; the argument planner rejects omissions mapped to ParamArray elements.
-- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` to the existing `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
-- [x] The source-level regression calls a ParamArray procedure with an omitted middle element and side-effecting expressions on both sides; it requires rejection before either expression executes.
-- [x] Kept the test in the existing interpreter argument-binding test file; no new test file.
+- [x] Historical note: the initial test premise that an omitted ParamArray placeholder must be rejected was incorrect and has been superseded by the later `Correct ParamArray omitted-element semantics` entry. The original rejection test was replaced with a skip-element test.
 - [ ] Execute the focused test and `go test ./...`; inspect Linux and Windows Actions jobs and repair actionable failures.
 - [ ] Continue MS-VBAL §§5.6.2–5.6.3 audit for named arguments, Optional placeholders, ParamArray expansion and default-member invocation; maintain clause-level evidence.
-- Status: regression committed; runtime validation and overall protocol coverage measurement remain open. 100% remains the target, not a claimed result.
+- Status: superseded; see the later corrected ParamArray omission implementation and tests. Overall protocol coverage remains unmeasured; 100% remains the target.
 - Test commit: `e727893df38fccf705738ecd8b2a3dbb6b8a750d`.
 
 ## 2026-12-20 — Explicit receiver-expression type resolution
