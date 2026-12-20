@@ -7281,3 +7281,27 @@ func TestDiagnoseImplementsDirectiveComparesProcedureSignatures(t *testing.T) {
 	}
 }
 
+
+
+func TestDiagnoseImplementsDirectiveComparesPropertyAccessorSignatures(t *testing.T) {
+	model, err := project.New("Demo")
+	if err != nil { t.Fatal(err) }
+	iface := &ast.Module{Name: "IValues", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+			{Name: "Amount", Type: &ast.TypeReference{Name: "Long"}},
+		}},
+	}}
+	if _, err := model.AddModule(iface, "IValues.cls"); err != nil { t.Fatal(err) }
+	implementation := &ast.Module{Name: "Store", Kind: ast.ClassModule, Implements: []string{"IValues"}, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Name: "IValues_Amount", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "String"}},
+		&ast.ProcedureDeclaration{Name: "IValues_Amount", Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
+			{Name: "value", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByRef},
+		}},
+	}}
+	if _, err := model.AddModule(implementation, "Store.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(model)
+	if countDiagnosticCode(got, "SEM048") != 2 {
+		t.Fatalf("SEM048 count = %d, diagnostics=%+v; want Get and Let value type mismatches", countDiagnosticCode(got, "SEM048"), got)
+	}
+}
+
