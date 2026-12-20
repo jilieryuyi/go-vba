@@ -12359,3 +12359,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - Follow-up test-fixture correction: Optional uses a Variant parameter and ParamArray uses a ByVal Variant array parameter, avoiding invalid signature examples. Commit: `83e12357e93f97d7992038c34e9600990d88a638`.
+
+
+## 2026-12-20 — Default-member signature-shape validation
+
+- [x] Harden `DefaultMember.AcceptsArguments` to validate the procedure's overall parameter shape before mapping individual arguments.
+- [x] Prevent malformed Optional/required ordering and malformed ParamArray declarations from being accepted by explicit or implicit default-member classification.
+- [x] Add regression cases for valid omitted Optional, valid empty ParamArray, required-after-Optional, Optional ParamArray, and non-final ParamArray in the existing semantic project test file.
+- [ ] Reconcile the shared signature predicate with the interpreter's `validateProcedureParameters` rules to avoid drift between static classification and runtime call binding.
+- [ ] Execute focused and full Go tests; current Actions runner queue has not started, so no green CI claim is available.
+- Commits: `9335ab0c5583e990e5165e8620f110950c5d0137` (validation), `525d7a4520c1c582c55f98bdffe63bc7be889821` (regressions).
+- Status: static default-member signature checks now reject malformed signature shapes before argument matching; runtime validation parity and overall protocol coverage remain open.
