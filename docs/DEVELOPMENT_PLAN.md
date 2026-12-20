@@ -12119,3 +12119,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused/full tests and inspect queued Windows native Automation and Go 1.23 CI jobs. No pass is claimed while runners remain queued.
 - Evidence: Microsoft [MS-VBAL 5.6.3 Member Resolution](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ef0cb6d-7cb3-4806-8edf-926a530b4b89) and MS-VBAL 5.6.2.2 (Microsoft specification PDF, page 129).
 - Status: normative contract corrected; implementation and overall 100% protocol coverage remain open/unmeasured.
+
+
+
+## 2026-12-20 — Default-member metadata candidate inventory and implementation gate
+
+- [x] Reconfirm the latest `main` baseline and inspect the existing semantic scope/index architecture before changing behavior.
+- [x] Confirm module attributes are retained on `ast.Module.Attributes`, while procedure declarations are indexed independently in `ProjectScopes`; do not rewrite AST expressions during metadata discovery.
+- [x] Preserve the normative candidate set: public default Property Get OR public default Function marked by `VB_UserMemId = 0`; keep `VB_VarUserMemId` separate.
+- [ ] Implement a class-module-scoped metadata collector that resolves attribute target names to exactly one procedure declaration and rejects malformed, duplicate, missing, inaccessible, or ambiguous candidates without choosing declaration order.
+- [ ] Verify the precise VBA attribute expression/value representation and module/member qualification rules against parser fixtures before numeric conversion or normalization.
+- [ ] Add table-driven metadata tests to the existing `internal/semantic/project_test.go`; parser-preservation cases belong in the existing parser test module. Do not add per-case test files.
+- [ ] Add zero-argument compatibility tests for simple-value evaluation separately from candidate discovery; parameterized defaults must not be invoked as zero-argument values.
+- [ ] Only bind implicit member access for receivers whose concrete class identity is statically known. Object/Variant late-bound receivers remain unresolved absent a binding contract.
+- [ ] Run focused semantic/parser tests, full Go tests, race/vet/format checks, and Windows native Automation CI when runners become actionable.
+- Status: architecture and normative gate revalidated; no default-member runtime behavior change or coverage percentage is claimed. CI run #26179 and the latest #26186/#26185/#26184 family had queued jobs at the last recorded checkpoint; inspect the newest run before claiming validation.
