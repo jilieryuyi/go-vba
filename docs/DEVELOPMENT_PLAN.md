@@ -11936,3 +11936,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused/full Go tests when Actions runners become available.
 - Commits: `f062ed36a7c1bd3da6ec33fd8e0e904df6d08635` (With-aware lexical resolution), `82d536dca9317b89df327312f68eff8b4a36ee63` (regression test), `f814f4096079d5e72ead2e1bfc1f43ab73945a17` and `fb0939578fe23b07fab1c88bba761438d5ec18bc` and `c5641a64e53d7f00f489db714bdd86213d2ab25d` (test fixture corrections).
 - Status: lexical reference collection now resolves With-relative member paths across nested statement bodies; CI validation remains blocked by queued runners. Protocol coverage remains unmeasured.
+
+
+## 2026-12-20 — With-relative imported UDT array Get target coverage
+
+- [x] Add a regression to the existing consolidated `internal/semantic/project_test.go` suite for a leading-dot Get target inside `With order.Lines(i, j)`, where `OrderRecord` and its nested `LineRecord` are imported through a project reference.
+- [x] Assert the imported nested Object leaf is rejected while the sibling Long field remains valid; verify diagnostic spans remain attached to the original Get target.
+- [x] Keep this case in the existing semantic module test file; no new test file.
+- [ ] Run the focused semantic suite and full Go CI; this test-only commit has not yet been executed by a runner.
+- [ ] Continue the Get static-lvalue audit with imported class data members and qualified module-member paths, then cover dynamic/default-member boundaries only where MS-VBAL provides a static classification rule.
+- [ ] Track Actions run status for the new commit and fix any compile/test failures before marking this increment complete.
+- Status: regression authored; execution pending. This closes one combined imported-reference + array-index + With-relative path in the test matrix, not the complete §5.4.5.12 grammar or overall VBA protocol coverage.
+- Test commit: `a0f683052ab80e98bbd4d64e8284fbba7c1422bd`.
