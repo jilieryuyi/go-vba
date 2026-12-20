@@ -11959,3 +11959,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Extend the audit to project-reference-qualified module variables and imported class data fields, preserving project/module identity and access visibility.
 - Status: qualified local standard-module path has a regression test committed; runtime validation and complete Get target grammar coverage remain open. Overall VBA protocol coverage is still unmeasured.
 - Test commit: \`2076bb0b85fb3a1b5d4a8d832525099281ec897b\`.
+
+
+## 2026-12-20 — Project-reference-qualified module Get targets
+
+- [x] Extend Get target classification for the explicit \`ReferenceAlias.ModuleName.MemberName\` AST path.
+- [x] Resolve the member through the referenced project's export snapshot; do not treat the alias as a runtime receiver.
+- [x] Reuse the imported symbol's declaration-bound type and reject non-variable exports.
+- [x] Add a consolidated regression proving imported Public Object module variables are rejected while Public Long siblings remain valid.
+- [x] Keep the regression in \`internal/semantic/project_test.go\`; no new test file.
+- [ ] Run focused/full Go tests and inspect Windows/Ubuntu Actions results; latest observed runner queue has no execution result.
+- [ ] Add access-control cases (Private/Option Private Module) and ambiguous/missing referenced member cases; confirm they remain unresolved rather than being misclassified.
+- Status: implementation and regression committed; CI validation pending. This covers the explicit three-segment project-reference module path only; Get protocol coverage remains incomplete and unmeasured.
+- Commits: \`8eeb5d9333d427d6db137f1b94c3c5b0c5f31c51\` (resolver), \`5e7c4d21e0f5df60775d59edcd677df7efc9e1e5\` (test).
