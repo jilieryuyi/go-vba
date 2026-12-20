@@ -436,5 +436,58 @@ func (p *ProjectAnalysis) CanInvokeDefaultMemberForExpression(moduleName string,
 	}
 	resolved, ok := p.ResolveReceiverType(moduleName, procedure, receiver)
 	return ok && p.Scopes.CanInvokeDefaultMemberArguments(resolved, arguments)
+
+// DefaultMemberInvocation is a statically classified call through a class
+// receiver's unnamed default member. The original AST is not rewritten; the
+// caller retains the source expression and ordered argument queue.
+type DefaultMemberInvocation struct {
+	ReceiverType ResolvedType
+	Member       *DefaultMember
+	Arguments    []*ast.Argument
+}
+
+// ResolveDefaultMemberInvocation classifies call/index syntax whose target is
+// a concrete class receiver. It deliberately does not classify named member
+// access, ordinary function calls, Object/Variant receivers, or late-bound
+// expressions. A nil result means the syntax is not proven to be a default
+// member invocation; it is not itself a diagnostic.
+func (p *ProjectAnalysis) ResolveDefaultMemberInvocation(moduleName string, procedure *ast.ProcedureDeclaration, expression ast.Expression) (*DefaultMemberInvocation, bool) {
+	if p == nil || p.Scopes == nil || expression == nil {
+		return nil, false
+	}
+	var receiver ast.Expression
+	var arguments []*ast.Argument
+	switch node := expression.(type) {
+	case *ast.CallExpression:
+		if node == nil {
+			return nil, false
+		}
+		receiver, arguments = node.Callee, node.Arguments
+	case *ast.IndexExpression:
+		if node == nil {
+			return nil, false
+		}
+		receiver = node.Target
+		arguments = make([]*ast.Argument, 0, len(node.Indices))
+		for _, index := range node.Indices {
+			if index == nil {
+				return nil, false
+			}
+			arguments = append(arguments, &ast.Argument{Value: index})
+		}
+	default:
+		return nil, false
+	}
+	resolved, ok := p.ResolveReceiverType(moduleName, procedure, receiver)
+	if !ok || resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
+		return nil, false
+	}
+	member := p.Scopes.DefaultMembers[normalizeName(resolved.ModuleName)]
+	if member == nil || !member.AcceptsArguments(arguments) {
+		return nil, false
+	}
+	return &DefaultMemberInvocation{ReceiverType: resolved, Member: member, Arguments: arguments}, true
+}
+
 }
 
