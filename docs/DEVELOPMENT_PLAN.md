@@ -1,3 +1,15 @@
+## 2026-12-20 — Indexed Property Get target diagnostic precedence
+
+- [x] Strengthen the existing indexed Property Get/Let regression by making the Get return type Object.
+- [x] Assert the indexed property is diagnosed as SEM030 (not a variable) with the original Get-target span.
+- [x] Assert SEM031 is not also emitted: a callable property's return type must not be reclassified as variable storage.
+- [x] Keep the regression in `internal/semantic/project_test.go`; no new test file.
+- [ ] Run focused and full Go tests; inspect the push CI run and repair any actionable failures.
+- [ ] Continue the MS-VBAL §5.4.5.12 matrix with default-member syntax only after confirming how the parser represents implicit/default member access; preserve unresolved late-bound cases.
+- Status: stronger diagnostic-precedence regression committed; execution/CI validation pending. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Imported UDT-array rank and nested-field resolution coverage
 
 - [x] Extend the existing imported UDT-array semantic fixture with an Object-bearing element UDT.
