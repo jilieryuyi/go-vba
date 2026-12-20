@@ -12134,3 +12134,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Only bind implicit member access for receivers whose concrete class identity is statically known. Object/Variant late-bound receivers remain unresolved absent a binding contract.
 - [ ] Run focused semantic/parser tests, full Go tests, race/vet/format checks, and Windows native Automation CI when runners become actionable.
 - Status: architecture and normative gate revalidated; no default-member runtime behavior change or coverage percentage is claimed. CI run #26179 and the latest #26186/#26185/#26184 family had queued jobs at the last recorded checkpoint; inspect the newest run before claiming validation.
+
+
+## 2026-12-20 — Default-member metadata collector implementation
+
+- [x] Add a typed `DefaultMember` view to `ProjectScopes`, keyed by normalized class-module name; preserve raw AST attributes unchanged.
+- [x] Collect metadata only from class-like modules after procedure indexing. Recognize qualified `Member.VB_UserMemId` attributes with integer value zero.
+- [x] Restrict eligible targets to exactly one Public Property Get or Public Function. Do not infer a default member from a private procedure, a missing target, or unrelated member IDs.
+- [x] Reject malformed qualification/value, duplicate zero-ID attributes, missing/non-public/ineligible targets, multiple eligible procedures for one target, and multiple default members in one class; emit SEM050 and withhold invalid metadata.
+- [x] Keep semantic regression coverage in `internal/semantic/project_test.go`; existing parser preservation coverage remains in `internal/parser/parser_test.go`. No new test file.
+- [ ] Run focused semantic/parser tests and `go test ./...`; the GitHub Actions runner has not yet supplied executable job steps.
+- [ ] Continue with the separate use-site semantics for implicit/default-member invocation, including indexed access and concrete receiver type binding. Object/Variant late binding remains unresolved unless a concrete class identity is available.
+- Status: metadata collection and validation are implemented; semantic expression rewriting/resolution is not claimed complete. Overall MS-VBAL clause coverage remains unmeasured; the 100% target remains open.
