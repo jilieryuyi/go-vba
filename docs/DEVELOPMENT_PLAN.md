@@ -12013,3 +12013,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused/full tests and verify Windows/Ubuntu CI. The Actions backlog remains queued; no pass/fail result is available yet.
 - Status: regression added and committed; runtime validation pending.
 - Test commit: \`29d9254b7d058eebd2850d51bbe6e8095da18961\`.
+
+
+## 2026-12-20 — Referenced Class member types and UDT recursion
+
+- [x] Resolve a referenced Class member's declared type using the owning referenced project's scopes when the importing project's scopes cannot resolve it.
+- [x] Resolve nested UDT fields against the UDT's owning project scopes and reference resolver, preserving project identity across recursive Get-target checks.
+- [x] Add consolidated table-driven tests for a referenced Class Public member typed as a same-project Public UDT containing Object versus a scalar.
+- [x] Keep tests in \`internal/semantic/project_test.go\`.
+- [ ] Run focused/full Go tests and verify Windows/Ubuntu CI. Actions remain queued; no test result is available.
+- Status: implementation and regression tests committed; CI/runtime validation pending.
+- Commits: \`d0f72ec7a169e026a72a8bfe8064ad03739ffdac\`, \`ec6898440dc47cd2cab5746540f308441281fe6c\`, \`46e6d85b6465212b741035e5e4cdc91047695833\`.
