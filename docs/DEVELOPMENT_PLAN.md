@@ -11972,3 +11972,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add access-control cases (Private/Option Private Module) and ambiguous/missing referenced member cases; confirm they remain unresolved rather than being misclassified.
 - Status: implementation and regression committed; CI validation pending. This covers the explicit three-segment project-reference module path only; Get protocol coverage remains incomplete and unmeasured.
 - Commits: \`8eeb5d9333d427d6db137f1b94c3c5b0c5f31c51\` (resolver), \`5e7c4d21e0f5df60775d59edcd677df7efc9e1e5\` (test).
+
+
+## 2026-12-20 — Referenced module Get target visibility boundaries
+
+- [x] Add table-driven semantic regressions for a Private standard-module variable and a Public variable inside an Option Private Module.
+- [x] Assert inaccessible members do not produce Get-target variable/type diagnostics through \`ReferenceAlias.ModuleName.MemberName\`.
+- [x] Keep both cases in the existing \`internal/semantic/project_test.go\` suite.
+- [ ] Execute focused/full Go tests and verify both Windows and Ubuntu CI jobs; Actions are still queued in the latest observations.
+- Status: visibility-boundary regressions committed. The export-view builder already excludes Private members and Option Private Module contents; these tests lock that behavior at the Get-target consumer boundary.
+- Test commit: \`1c06eead01e2df2ab052cd342db0cf5a191d0aa3\`.
