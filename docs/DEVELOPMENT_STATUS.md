@@ -24235,3 +24235,7 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Implementation commit: `fe3aa3f35c177b95cdf841158e45312f355c1006`; test commit: `6d60f1462252b5470a5af78aad451b4ac91f8939`.
 - Details: [VB_UserMemId integer-value parity](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_VB_USERMEMID_INTEGER_PARITY.md).
 - Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+
+- [x] Added the corresponding semantic-analysis test for floating `VB_UserMemId = 0.0` and aligned runtime test assertions with the integer-specific error message.
+- Semantic regression commit: `258cc9fdff7fd1f870991f9295e8017e48c795f5`; interpreter assertion commit: `0c92f1ed9bc689ef27cea0f1a9e7bafa3a122728`.
