@@ -24260,3 +24260,17 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Focused and full test validation remains pending while Actions runners are queued.
 - Documentation commits: 9f003ecdb03803f45ac1384de7ad3ad3befc9eed, 1bfa4d3e44215db7900016227c63be1e20a871a3.
 - Overall language protocol coverage remains unmeasured; 100% remains open.
+
+
+## 2026-12-20 — MS-VBAL 3.0 §4.2 module-header conformance audit
+
+- [x] Checked the normative module-header grammar and static semantics against Microsoft MS-VBAL 3.0 §4.2.
+- [x] Audited `internal/parser/module.go`, `internal/parser/attribute_declarations.go`, `internal/project/loader.go`, `internal/project/model.go`, and `internal/semantic/project_scopes.go`.
+- [x] Identified concrete gaps: no module-kind-specific header grammar enforcement, generic Attribute acceptance in the module loop, module identity still sourced from `ModuleSource.Name` rather than `VB_Name`, and missing complete §4.2 validation for 31-character names, class-attribute defaults/last-wins, and source-project attribute restrictions.
+- [x] Recorded the detailed implementation plan and acceptance criteria in [module-header conformance addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_MODULE_HEADER_CONFORMANCE.md).
+- [ ] Implement header grammar and identity reconciliation without breaking host-supplied module metadata or implementation-specific designer metadata.
+- [ ] Add consolidated parser tests in `internal/parser/parser_test.go` and project/semantic tests in existing module test files.
+- [ ] Run focused/full Go tests, vet/race checks, and inspect Linux/Windows CI after runner allocation.
+- CI at audit time: push run #26430 (ID `50573178978`) has both Linux Go 1.23 and Windows native Automation jobs queued with zero steps; no pass/failure is claimed.
+- Normative reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4599fae2-3f41-4e70-968e-2398741f446b
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
