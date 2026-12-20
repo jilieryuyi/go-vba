@@ -6827,6 +6827,23 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "ParamArray consumes multiple values after omitted placeholders",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
+			arguments: []*ast.Argument{
+				{Value: &ast.MissingExpression{}},
+				{Value: &ast.IdentifierExpression{Name: "first"}},
+				{Value: &ast.MissingExpression{}},
+				{Value: &ast.IdentifierExpression{Name: "last"}},
+			},
+			want: true,
+		},
+		{
+			name: "ParamArray cannot be supplied by name",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
+			arguments: []*ast.Argument{{Name: "values", Value: &ast.IdentifierExpression{Name: "items"}}},
+			want: false,
+		},
+		{
 			name: "required parameter after Optional is invalid",
 			parameters: []*ast.Parameter{
 				{Name: "optionalValue", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
