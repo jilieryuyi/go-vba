@@ -1193,6 +1193,30 @@ func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
 			wantErrorText: "numeric literal",
 		},
 		{
+			name:          "floating zero member id is rejected",
+			attributes:    []*ast.Attribute{attribute("Item.VB_UserMemId", "0.0")},
+			procedures:    map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+			wantErrorText: "numeric literal",
+		},
+		{
+			name:          "fractional member id is rejected",
+			attributes:    []*ast.Attribute{attribute("Item.VB_UserMemId", "0.5")},
+			procedures:    map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+			wantErrorText: "numeric literal",
+		},
+		{
+			name:       "hexadecimal integer zero resolves as default member",
+			attributes: []*ast.Attribute{attribute("Item.VB_UserMemId", "&H0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+			wantMember: "Item",
+		},
+		{
+			name:       "octal integer zero resolves as default member",
+			attributes: []*ast.Attribute{attribute("Item.VB_UserMemId", "&O0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{"item": {publicGetter}},
+			wantMember: "Item",
+		},
+		{
 			name: "multiple default attributes are rejected",
 			attributes: []*ast.Attribute{
 				attribute("Item.VB_UserMemId", "0"),
