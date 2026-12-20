@@ -5260,6 +5260,7 @@ func TestAnalyzeProjectSemanticsChecksReferencedClassInstanceGetTargets(t *testi
 		{name: "public object member", access: ast.PublicAccess, typeName: "Object", wantForbidden: 1},
 		{name: "public scalar member", access: ast.PublicAccess, typeName: "Long"},
 		{name: "private object member", access: ast.PrivateAccess, typeName: "Object"},
+		{name: "friend object member", access: ast.FriendAccess, typeName: "Object"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
