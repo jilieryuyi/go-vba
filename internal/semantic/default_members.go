@@ -184,7 +184,7 @@ func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
 		if parameter.ParamArray {
 			if index != len(parameters)-1 || optionalSeen || parameter.Optional ||
 				parameter.Default != nil || parameter.Passing != ast.ByVal ||
-				!parameter.IsArray || parameter.Type == nil ||
+				!parameter.IsArray || len(parameter.Dimensions) != 0 || parameter.Type == nil ||
 				(!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				return false
 			}
