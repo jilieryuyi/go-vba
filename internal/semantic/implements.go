@@ -31,10 +31,8 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 	var diagnostics []source.Diagnostic
 	implementationContext, resolverErr := buildImplementsProjectContext(model)
 	var projectResolver *ProjectReferenceResolver
-	var projectScopes *ProjectScopes
 	if implementationContext != nil {
 		projectResolver = implementationContext.references
-		projectScopes = implementationContext.scopes
 	}
 	for _, implementation := range model.Modules {
 		if implementation == nil || implementation.Syntax == nil || len(implementation.Syntax.Implements) == 0 {
