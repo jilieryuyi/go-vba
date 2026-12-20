@@ -5600,6 +5600,7 @@ func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 		{name: "octal zero", kind: ast.PropertyGetProcedure, value: "&O0"},
 		{name: "explicit positive zero", kind: ast.PropertyGetProcedure, value: "+0"},
 		{name: "negative zero", kind: ast.PropertyGetProcedure, value: "-0"},
+		{name: "integer type character", kind: ast.PropertyGetProcedure, value: "0%"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
