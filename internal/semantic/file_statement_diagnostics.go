@@ -240,6 +240,26 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 				}
 			}
 		}
+		// A project-reference-qualified module lvalue has the shape
+		// ReferenceAlias.ModuleName.MemberName. Resolve it against the referenced
+		// export snapshot rather than treating the alias as a runtime object.
+		if qualifiedModule, ok := node.Receiver.(*ast.MemberExpression); ok && qualifiedModule != nil {
+			if alias, ok := qualifiedModule.Receiver.(*ast.IdentifierExpression); ok && alias != nil {
+				if _, shadowed := scope.Lookup(alias.Name); !shadowed && references != nil {
+					member, err := references.ResolveQualified(alias.Name, qualifiedModule.Name, node.Name)
+					if err == nil && member != nil {
+						if member.Kind != VariableSymbol {
+							return ResolvedType{}, false, true
+						}
+						resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
+						if !ok {
+							return ResolvedType{}, false, false
+						}
+						return resolved, true, true
+					}
+				}
+			}
+		}
 		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, moduleName, scope, scopes, references)
 		if !known || !receiverVariable {
 			return ResolvedType{}, false, false
