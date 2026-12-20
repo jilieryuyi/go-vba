@@ -1,3 +1,13 @@
+## 2026-12-20 — Resolve qualified Implements interface classes
+
+- [x] Resolve `ReferenceAlias.ClassModule` Implements targets through the loaded project-reference graph.
+- [x] Resolve longer alias paths and explicit `Alias.Module.Type` forms through `ResolveQualifiedTypePath`.
+- [x] Require the resolved target to be an exported class-module type; non-class/unexported/unloaded targets are not silently treated as local classes.
+- [x] Preserve unqualified-name uniqueness/prefix checks across qualified targets and distinguish target identity by owning project plus class name.
+- [x] Add consolidated regressions for a loaded exposed referenced class interface and an unloaded reference target.
+- [ ] Extend signature type comparisons to canonical cross-project type identities, and resolve interface member scopes/default constants in their declaring project.
+- [ ] CI run #26509 is queued; no execution result yet.
+
 ## Implements property-accessor signature follow-up
 
 - [x] Property Get implementations must have no index parameters and their return type must match the public interface variable type.
