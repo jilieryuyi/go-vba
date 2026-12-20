@@ -5719,3 +5719,33 @@ func TestAnalyzeProjectSemanticsDiagnosesInvalidDefaultMemberMetadata(t *testing
 		})
 	}
 }
+
+
+func TestBuildProjectScopesIgnoresNegativeMemberDispatchIDs(t *testing.T) {
+	model, _ := project.New("EnumeratorMemberID")
+	attribute := defaultMemberTestAttribute("_NewEnum", "4")
+	attribute.Value = &ast.UnaryExpression{
+		Operator: token.Token{Kind: token.Minus, Lexeme: "-", Span: testSpan()},
+		Operand: &ast.LiteralExpression{Token: token.Token{
+			Kind: token.IntegerLiteral, Lexeme: "4", Span: testSpan(),
+		}},
+	}
+	module := &ast.Module{
+		Name: "Collection", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{attribute},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "_NewEnum",
+		}},
+	}
+	if _, err := model.AddModule(module, "Collection.cls"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scopes.DefaultMembers["collection"] != nil || len(scopes.DefaultMemberDiagnostics) != 0 {
+		t.Fatalf("negative nonzero member ID was treated as a default member: %#v %#v",
+			scopes.DefaultMembers, scopes.DefaultMemberDiagnostics)
+	}
+}
