@@ -12458,3 +12458,8 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue auditing named arguments, omitted Optional arguments, ParamArray expansion, and nested implicit conversion boundaries against MS-VBAL §§5.6.2–5.6.3.
 - Acceptance: explicit call and index syntax resolve to the exact Function declaration only when its signature accepts the supplied arguments; no implicit dispatch is inferred for Object/Variant receivers.
 - Status: test committed; execution and CI validation pending. This is incremental clause evidence, not a claim of complete §5.6 coverage.
+
+
+- [x] Extended the same explicit default Function invocation matrix with a named required argument (accepted) and an unknown named argument (rejected), reusing DefaultMember.AcceptsArguments signature validation.
+- Commit: 66d6e7f7fccb29603a58bfd1911eb76844079051.
+- [ ] Verify focused and full tests in CI; the GitHub Actions run for the earlier test commit is still queued and no execution result is available.
