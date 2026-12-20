@@ -7305,3 +7305,43 @@ func TestDiagnoseImplementsDirectiveComparesPropertyAccessorSignatures(t *testin
 	}
 }
 
+
+
+func TestDiagnoseImplementsDirectiveResolvesQualifiedReferencedClass(t *testing.T) {
+	library, err := project.New("Contracts")
+	if err != nil { t.Fatal(err) }
+	interfaceModule := &ast.Module{
+		Name: "IWorker", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.LiteralExpression{Token: token.Token{Kind: token.Keyword, Lexeme: "True"}}}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Run", Kind: ast.SubProcedure, Access: ast.PublicAccess},
+		},
+	}
+	if _, err := library.AddModule(interfaceModule, "IWorker.cls"); err != nil { t.Fatal(err) }
+	consumer, err := project.New("Application")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("Contracts", library); err != nil { t.Fatal(err) }
+	implementation := &ast.Module{
+		Name: "Worker", Kind: ast.ClassModule, Implements: []string{"Contracts.IWorker"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "IWorker_Run", Kind: ast.SubProcedure, Access: ast.PrivateAccess},
+		},
+	}
+	if _, err := consumer.AddModule(implementation, "Worker.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(consumer)
+	if hasDiagnosticCode(got, "SEM049") || hasDiagnosticCode(got, "SEM050") || hasDiagnosticCode(got, "SEM047") {
+		t.Fatalf("qualified referenced interface should resolve and be implemented: %+v", got)
+	}
+}
+
+func TestDiagnoseImplementsDirectiveReportsUnresolvedQualifiedReference(t *testing.T) {
+	consumer, err := project.New("Application")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddReference(project.Reference{Name: "Contracts"}); err != nil { t.Fatal(err) }
+	if _, err := consumer.AddModule(&ast.Module{Name: "Worker", Kind: ast.ClassModule, Implements: []string{"Contracts.IWorker"}}, "Worker.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(consumer)
+	if !hasDiagnosticCode(got, "SEM049") {
+		t.Fatalf("diagnostics = %+v, want SEM049 for unloaded qualified interface", got)
+	}
+}
+
