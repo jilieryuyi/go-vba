@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -211,6 +212,27 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 			return ResolvedType{}, false, false
 		}
 		return resolved, true, true
+	case *ast.CallExpression:
+		if node == nil || node.Callee == nil {
+			return ResolvedType{}, false, false
+		}
+		// A call-shaped expression is never a variable storage location.
+		// In particular, obj(args) may be an implicit invocation of the
+		// class's default Property Get; do not mistake its receiver variable
+		// for the property result and accept it as a Binary Get target.
+		calleeType, calleeVariable, known := resolveGetTargetExpression(node.Callee, moduleName, scope, scopes, references)
+		if !known {
+			return ResolvedType{}, false, false
+		}
+		if !calleeVariable {
+			return ResolvedType{}, false, true
+		}
+		if calleeType.Kind == ClassInstanceType && scopes != nil {
+			if scopes.DefaultMembers[strings.ToLower(calleeType.Name)] != nil {
+				return ResolvedType{}, false, true
+			}
+		}
+		return ResolvedType{}, false, false
 	case *ast.IndexExpression:
 		if node == nil {
 			return ResolvedType{}, false, false
