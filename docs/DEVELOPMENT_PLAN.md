@@ -12642,3 +12642,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Added a matching semantic-analysis regression for floating `0.0` in `internal/semantic/project_test.go`; updated interpreter assertions to match the integer-specific diagnostic.
 - Semantic regression commit: `258cc9fdff7fd1f870991f9295e8017e48c795f5`; interpreter assertion commit: `0c92f1ed9bc689ef27cea0f1a9e7bafa3a122728`.
+
+
+## 2026-12-20 — Grouped Property Get/Let/Set receiver parity
+
+- [x] Extended the existing `TestProjectAnalysisResolveDefaultMemberInvocation` fixture so `Customer.Child` contains Public Property Get, Property Let, and Property Set accessors with a concrete class type.
+- [x] Reuse the existing multi-level default-member receiver assertion to prove accessor grouping still selects the unique Property Get rather than treating the group as ambiguous.
+- [x] Keep the regression in `internal/semantic/project_test.go`; no new test file.
+- [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows Actions logs and repair actionable failures.
+- Commit: `987b7585a80267e188abb219e270c87d5b9438c5`.
+- Status: source behavior was already designed to select the unique Public Property Get from a grouped accessor set; this increment locks the Get/Let/Set shape with a regression. MS-VBAL §§5.6.2–5.6.3 coverage remains incremental and total coverage is unmeasured; 100% remains open.
