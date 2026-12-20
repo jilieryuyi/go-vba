@@ -7380,3 +7380,25 @@ func TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity(t *testing
 	}
 }
 
+
+
+func TestDiagnoseImplementsDirectiveRejectsNonScalarPropertyValueParameter(t *testing.T) {
+	model, err := project.New("AccessorContract")
+	if err != nil { t.Fatal(err) }
+	iface := &ast.Module{Name: "IValue", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Count", Type: &ast.TypeReference{Name: "Long"}}}},
+	}}
+	if _, err := model.AddModule(iface, "IValue.cls"); err != nil { t.Fatal(err) }
+	implementation := &ast.Module{Name: "Counter", Kind: ast.ClassModule, Implements: []string{"IValue"}, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Name: "IValue_Count", Kind: ast.PropertyGetProcedure, ReturnType: &ast.TypeReference{Name: "Long"}},
+		&ast.ProcedureDeclaration{Name: "IValue_Count", Kind: ast.PropertyLetProcedure, Parameters: []*ast.Parameter{
+			{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Optional: true},
+		}},
+	}}
+	if _, err := model.AddModule(implementation, "Counter.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(model)
+	if !hasDiagnosticCode(got, "SEM048") {
+		t.Fatalf("optional property value parameter must not satisfy scalar interface variable: %+v", got)
+	}
+}
+
