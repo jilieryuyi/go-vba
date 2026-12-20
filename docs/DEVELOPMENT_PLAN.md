@@ -1,6 +1,16 @@
 ## 2026-12-20 — MS-VBAL §4.1 project-name identifier semantics
 
 - [x] Project construction rejects names that are not valid identifiers: first character must be a letter; subsequent characters must be letters, decimal digits, or underscore.
+- [x] The check uses the implementation's supported Unicode-letter identifier subset.
+- [x] Kept §4.1 SHOULD NOT guidance advisory: names such as VBA and reserved identifiers are not converted into MUST-level errors.
+- [x] Added valid/invalid and SHOULD-vs-MUST regression cases in internal/project/model_test.go.
+- [ ] Execute focused/full Go tests, vet, race checks, and CI; GitHub Actions jobs are still queued.
+- Status: implementation and tests committed; executable verification pending.
+- Commits: 4aa30299, 3741a1a8.
+
+## 2026-12-20 — MS-VBAL §4.1 project-name identifier semantics
+
+- [x] Project construction rejects names that are not valid identifiers: first character must be a letter; subsequent characters must be letters, decimal digits, or underscore.
 - [x] The check is case-insensitive where project identity comparisons are performed and uses the implementation's supported Unicode-letter identifier subset.
 - [x] Kept §4.1 SHOULD NOT guidance advisory: names such as VBA and reserved identifiers are not converted into MUST-level errors.
 - [x] Added valid/invalid and SHOULD-vs-MUST regression cases in internal/project/model_test.go.
