@@ -5784,3 +5784,36 @@ func TestBuildProjectScopesIgnoresNonzeroMemberDispatchIDs(t *testing.T) {
 		})
 	}
 }
+
+func TestDefaultMemberAcceptsArgumentCount(t *testing.T) {
+	long := &ast.TypeReference{Name: "Long"}
+	cases := []struct {
+		name       string
+		parameters []*ast.Parameter
+		count      int
+		want       bool
+	}{
+		{name: "zero parameter", count: 0, want: true},
+		{name: "required parameter missing", parameters: []*ast.Parameter{{Name: "index", Type: long}}, count: 0},
+		{name: "required parameter supplied", parameters: []*ast.Parameter{{Name: "index", Type: long}}, count: 1, want: true},
+		{name: "required parameter extra argument", parameters: []*ast.Parameter{{Name: "index", Type: long}}, count: 2},
+		{name: "optional parameter omitted", parameters: []*ast.Parameter{{Name: "value", Type: long, Optional: true}}, count: 0, want: true},
+		{name: "optional parameter supplied", parameters: []*ast.Parameter{{Name: "value", Type: long, Optional: true}}, count: 1, want: true},
+		{name: "optional parameters omitted", parameters: []*ast.Parameter{{Name: "first", Type: long, Optional: true}, {Name: "second", Type: long, Optional: true}}, count: 0, want: true},
+		{name: "paramarray accepts zero", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 0, want: true},
+		{name: "paramarray accepts many", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 3, want: true},
+		{name: "required then paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 0},
+		{name: "required then paramarray supplied", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 1, want: true},
+		{name: "paramarray must be final", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}, {Name: "later", Type: long}}, count: 1},
+		{name: "negative argument count", count: -1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			member := &DefaultMember{Procedure: &ast.ProcedureDeclaration{Parameters: tc.parameters}}
+			if got := member.AcceptsArgumentCount(tc.count); got != tc.want {
+				t.Fatalf("AcceptsArgumentCount(%d) = %t, want %t", tc.count, got, tc.want)
+			}
+		})
+	}
+}
+
