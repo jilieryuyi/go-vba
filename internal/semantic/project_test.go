@@ -6034,13 +6034,24 @@ func TestProjectAnalysisResolveIdentifierTypeForDefaultMemberReceivers(t *testin
 func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 	model, err := project.New("DefaultMemberInvocation")
 	if err != nil { t.Fatal(err) }
-	child := &ast.Module{
-		Name: "Child", Kind: ast.ClassModule,
+	leaf := &ast.Module{
+		Name: "Leaf", Kind: ast.ClassModule,
 		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
 		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
 			Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
 		}},
+	}
+	if _, err := model.AddModule(leaf, "Leaf.cls"); err != nil { t.Fatal(err) }
+	child := &ast.Module{
+		Name: "Child", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Leaf",
+				ReturnType: &ast.TypeReference{Name: "Leaf"}},
+		},
 	}
 	if _, err := model.AddModule(child, "Child.cls"); err != nil { t.Fatal(err) }
 	customer := &ast.Module{
@@ -6096,6 +6107,7 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 		{name: "index syntax on concrete class", expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "customer"}, Indices: []ast.Expression{&ast.IdentifierExpression{Name: "index"}}}, want: true},
 		{name: "parenthesized receiver", expression: &ast.CallExpression{Callee: &ast.ParenthesizedExpression{Inner: &ast.IdentifierExpression{Name: "customer"}}, Arguments: []*ast.Argument{arg}}, want: true},
 		{name: "parameterless Property Get receiver chain", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Child"}, Arguments: []*ast.Argument{arg}}, want: true},
+		{name: "multi-level Property Get receiver chain", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Child"}, Name: "Leaf"}, Arguments: []*ast.Argument{arg}}, want: true},
 		{name: "private Property Get receiver is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "PrivateChild"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "indexed Property Get receiver is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "IndexedChild"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "non-class Property Get return is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Text"}, Arguments: []*ast.Argument{arg}}, want: false},
