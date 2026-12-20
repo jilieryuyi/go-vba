@@ -1,3 +1,15 @@
+## 2026-12-20 — With-relative indexed UDT Get-target coverage
+
+- [x] Extend the existing With-relative nested-UDT matrix with `.Lines(i).Payload` and the safe sibling `.Lines(i).Count`.
+- [x] Assert exactly two forbidden Object-leaf diagnostics across direct and indexed paths, with the Get-target span preserved.
+- [x] Keep all related coverage in `internal/semantic/project_test.go`; no new test file or speculative resolver change.
+- [x] Commit as `fd77af0364b40dc5e387ed0319f2e4ae28814571`.
+- [ ] Obtain CI execution evidence; prior Run #26139 (`50557114991`) still had both jobs queued when checked.
+- [ ] Continue auditing default-member and late-bound target behavior against MS-VBAL §5.4.5.12.
+- Status: With-relative indexed UDT target regression committed; CI pending. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — With-relative nested UDT Get-target coverage
 
 - [x] Add a semantic regression for a nested leading-dot target inside `With record`: `.Inner.Payload` (Object) versus `.Inner.Count` (Long).
