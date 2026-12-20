@@ -1069,3 +1069,58 @@ func TestParseVBPRejectsNilReader(t *testing.T) {
 		t.Fatalf("manifest=%#v err=%v", manifest, err)
 	}
 }
+
+
+func TestProjectRejectsModuleNamesLongerThan31Characters(t *testing.T) {
+	project, err := New("Sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := strings.Repeat("A", 32)
+	if _, err := project.AddModule(&ast.Module{Name: name}, ""); !errors.Is(err, ErrModuleNameTooLong) {
+		t.Fatalf("AddModule error = %v, want ErrModuleNameTooLong", err)
+	}
+}
+
+func TestLoadSourcesUsesVBNameForModuleIdentity(t *testing.T) {
+	loaded, diagnostics, err := LoadSources("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.StandardModule,
+		Text: "Attribute VB_Name = \"LogicalName\"\nPublic Sub Run()\nEnd Sub",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v", diagnostics)
+	}
+	if loaded == nil {
+		t.Fatal("project was not loaded")
+	}
+	if _, ok := loaded.FindModule("ContainerName"); ok {
+		t.Fatal("host/container name should not override declared VB_Name")
+	}
+	if module, ok := loaded.FindModule("LogicalName"); !ok || module.Name != "LogicalName" {
+		t.Fatalf("VB_Name module lookup = %#v, %v", module, ok)
+	}
+}
+
+func TestLoadSourcesRejectsOverlongVBName(t *testing.T) {
+	name := strings.Repeat("A", 32)
+	loaded, _, err := LoadSources("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.StandardModule,
+		Text: "Attribute VB_Name = \"" + name + "\"\nOption Explicit",
+	}})
+	if err == nil || loaded != nil || !strings.Contains(err.Error(), "31-character limit") {
+		t.Fatalf("project = %#v, err = %v; want 31-character module-name rejection", loaded, err)
+	}
+}
+
+func TestLoadSourcesDetectsDuplicateResolvedVBNamenames(t *testing.T) {
+	loaded, _, err := LoadSources("Sample", "", []ModuleSource{
+		{Name: "FirstFile", Kind: ast.StandardModule, Text: "Attribute VB_Name = \"Shared\"\nOption Explicit"},
+		{Name: "SecondFile", Kind: ast.StandardModule, Text: "Attribute VB_Name = \"shared\"\nOption Explicit"},
+	})
+	if err == nil || loaded != nil || !strings.Contains(err.Error(), "duplicate module") {
+		t.Fatalf("project = %#v, err = %v; want case-insensitive duplicate VB_Name rejection", loaded, err)
+	}
+}
