@@ -6177,6 +6177,11 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
 			want: false,
 		},
+		{
+			name: "ParamArray cannot have explicit bounds",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true, Dimensions: []*ast.ArrayBound{{}}}},
+			want: false,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
