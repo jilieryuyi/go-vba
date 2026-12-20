@@ -3634,3 +3634,26 @@ func TestNamedOptionalArgumentCanBeExplicitlyOmitted(t *testing.T) {
 		t.Fatalf("second argument value = %T, want LiteralExpression", call.Arguments[1].Value)
 	}
 }
+
+
+func TestModuleHeaderAttributesRequireLineStartAndLineEnd(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+	}{
+		{name: "indented header", src: " Attribute VB_Name = \"Module1\"\nOption Explicit"},
+		{name: "colon after header", src: "Attribute VB_Name = \"Module1\": Option Explicit"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, lexDiagnostics := lexer.New(tc.src).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			_, diagnostics := New(tokens).ParseModule("Module1", ast.StandardModule)
+			if len(diagnostics) == 0 {
+				t.Fatal("expected module-header line-boundary diagnostic")
+			}
+		})
+	}
+}
