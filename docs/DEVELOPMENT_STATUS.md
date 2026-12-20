@@ -23941,3 +23941,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Keep the semantic regression matrix in the existing `internal/semantic/project_test.go`; parser preservation cases stay in `internal/parser/parser_test.go`. Cover Property Get and Function candidates plus malformed/duplicate/missing/non-public/ambiguous cases. Keep zero-argument invocation compatibility as a separate use-site rule; do not bind Object/Variant late-bound receivers without concrete class identity.
 - [ ] After implementation, execute focused semantic/parser tests and `go test ./...` where a runner is available; inspect the newest Linux and Windows jobs/logs and repair actionable failures. Queued jobs are not validation evidence.
 - Protocol accounting: this is a named MS-VBAL §5.6.3 / §5.6.2.2 gap. Overall MS-VBAL clause coverage remains unmeasured; do not report task-checkbox completion as protocol coverage. The 100% target remains open.
+
+
+## 2026-12-20 — Default-member metadata collector increment
+
+- [x] Rebased work on the live `main` HEAD `e5094aa42ea605337207a1b2412042bc2b4ccbc8`; no stale baseline writes.
+- [x] Added `internal/semantic/default_members.go`: typed metadata collection for class modules; qualified `VB_UserMemId = 0` only; Public Property Get/Public Function eligibility; deterministic rejection of malformed, duplicate, missing, non-public, ineligible, and multiple-default metadata.
+- [x] Exposed `ProjectScopes.DefaultMembers` and `DefaultMemberDiagnostics`; integrated SEM050 diagnostics into `AnalyzeProjectSemantics`. Invalid metadata is never published as a default member.
+- [x] Added tests to the existing `internal/semantic/project_test.go` for Property Get, Function, nonzero member IDs, malformed values, missing/private targets, duplicate attributes, and multiple defaults. No new test file.
+- [x] Updated `docs/DEVELOPMENT_PLAN.md` with implementation evidence and remaining work.
+- [ ] Focused tests, full Go suite, race/vet, and Windows native Automation remain unverified until Actions provides actual runner steps. Do not treat queued jobs as passing.
+- [ ] Next: implement use-site default-member access semantics only after mapping MS-VBAL expression rules; preserve unresolved Object/Variant late-bound behavior.
+- Protocol accounting: this increment closes only the metadata collection slice, not implicit member invocation or the complete default-member clause. Overall protocol coverage remains unmeasured; 100% remains the target.
