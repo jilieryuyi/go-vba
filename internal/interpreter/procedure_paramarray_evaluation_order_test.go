@@ -164,6 +164,11 @@ func TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation(t *testing.
 	if _, err := ctx.Evaluate(parseExpressionForContext("Collect(head:=NextValue())")); !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("named ParamArray call error = %v, want ErrUnsupportedArgument", err)
 	}
+	if _, _, err := ctx.InvokePublicProcedureWithHostArguments("ParamArrayNamedArguments", "Collect", []HostCallArgument{
+		{Name: "head", Value: runtime.Long(1)},
+	}); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("Host named ParamArray call error = %v, want ErrUnsupportedArgument", err)
+	}
 	counter, err := ctx.Resolve("counter")
 	if err != nil {
 		t.Fatal(err)
