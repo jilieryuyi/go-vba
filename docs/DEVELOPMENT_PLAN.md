@@ -1,3 +1,14 @@
+## 2026-12-20 — Default-member candidate discovery versus call arity
+
+- [x] Extend the existing default-member metadata table with a required-index Property Get, Optional-parameter Property Get, ParamArray Property Get, and Optional-parameter Function.
+- [x] Assert candidate discovery remains independent of call-site arity: a Public Property Get/Function with parameters is still valid default-member metadata; the use site must separately determine whether its argument queue is compatible.
+- [x] Keep all cases in `internal/semantic/project_test.go`; no new test file.
+- [ ] Implement and test the distinct zero-argument compatibility rule at the actual simple-value evaluation/binding boundary; required parameters must block implicit zero-argument conversion, while Optional and ParamArray may accept it.
+- [ ] Preserve explicit indexed/default invocation argument queues and keep Object/Variant late binding unresolved without a concrete class type.
+- [ ] Execute focused/full Go tests and verify Ubuntu plus Windows native Automation CI; the runner queue is still preventing validation.
+- Status: metadata/call-arity separation regression committed; no implicit call behavior is implemented by this test. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+- Test commit: `0e97f7fd2759ab4f56772e7fe2cca829aa5df65c`.
+
 ## 2026-12-20 — Nonzero radix dispatch-ID conformance regressions
 
 - [x] Expand the existing consolidated semantic dispatch-ID test to cover negative decimal IDs and positive hexadecimal/octal IDs.
