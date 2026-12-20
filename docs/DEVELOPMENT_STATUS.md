@@ -23905,3 +23905,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Map implicit/default-member behavior to normative/reference-runtime evidence before changing expression or Get-target classification.
 - [ ] CI: Run #26184 (ID 50558949551) for the pre-documentation HEAD was queued; #26183–#26177 were also queued in the latest snapshot. No job steps or logs were available; validation remains pending and no pass is claimed.
 - Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target, not a reported result.
+
+
+## 2026-12-20 — Default-member normative contract correction
+
+- [x] Verified MS-VBAL 5.6.3: implicit member resolution may select a public default Property Get or a public default Function; the earlier Property-Get-only design was too narrow and has been corrected in the plan.
+- [x] Verified MS-VBAL 5.6.2.2: implicit simple-value evaluation additionally requires the default Property Get/function to accept a zero-argument list.
+- [x] Kept `VB_UserMemId` procedure metadata separate from `VB_VarUserMemId` variable/constant metadata; no unverified conflation.
+- [ ] Implement the class-scoped metadata index and diagnostics, including unique/public candidate rules and zero-argument binding compatibility.
+- [ ] Add regressions to existing semantic/parser test files only.
+- [ ] CI runs #26186, #26185, #26184 remain queued; Go 1.23 Test and Windows native Automation jobs have no steps/logs. No test pass is claimed.
+- Normative sources: MS-VBAL 5.6.3 Member Resolution and 5.6.2.2 Evaluation to a simple data value.
+- Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
