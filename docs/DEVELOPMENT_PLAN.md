@@ -1,3 +1,16 @@
+## 2026-12-20 — Default-member actual argument-list validation
+
+- [x] Add `DefaultMember.AcceptsArguments` for actual AST argument lists, not only argument counts.
+- [x] Validate case-insensitive named-parameter matching, unknown names, duplicate assignments, required omissions, Optional omissions, positional ordering, excess positional arguments and ParamArray consumption.
+- [x] Reject nil/malformed argument nodes and ambiguous/empty parameter names rather than silently treating them as valid calls.
+- [x] Add `ProjectScopes.CanInvokeDefaultMemberArguments` using the existing concrete-project-class gate; argument AST nodes are inspected without mutation.
+- [x] Keep the added regression matrix in `internal/semantic/project_test.go`.
+- [ ] Audit the VBA specification for any permitted named-argument/ParamArray corner cases before treating this predicate as normative conformance.
+- [ ] Integrate at the actual expression binder/evaluator boundary. The repository's current `ResolveExpression` documents that object member names are not resolved there; do not claim implicit member invocation is complete.
+- [ ] Run focused/full Go tests and verify Linux and Windows Actions. CI runner queue is still congested; no passing test result is claimed until jobs complete.
+- Status: argument-list validation API committed; semantic expression binding and full protocol audit remain open.
+- Commits: `ae3b6a107b9fa4699b76aa7722e3fd0abb61c801` (argument validation), `59d6f47d55aeb33255766b153832199e6d046b61` (ambiguous parameter guard), `28fb51664d88254ba84ebb59ef81696dc7b41c55` (ProjectScopes API), `a8b84e622c53cc6c8fd0eddaeca9cb0eb229033d` (tests).
+
 ## 2026-12-20 — Concrete-class default-member type gate
 
 - [x] Add `ProjectScopes.DefaultMemberForType` to expose default-member metadata only for a concrete `ClassInstanceType` whose class symbol and project identity belong to the current project.
