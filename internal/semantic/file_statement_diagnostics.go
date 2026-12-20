@@ -341,6 +341,30 @@ func resolveGetTargetSymbolType(symbol *Symbol, moduleName string, scopes *Proje
 	} else {
 		resolved, err = scopes.ResolveTypeReference(moduleName, reference)
 	}
+	if err != nil && references != nil && symbol.ProjectIdentity != "" {
+		// A member declared by an imported Class is typed in that Class
+		// project's own module/type namespace, not in the importing project's
+		// scopes. Resolve it against the matching reference snapshot.
+		for alias, view := range references.aliases {
+			if view == nil || view.ProjectIdentity != symbol.ProjectIdentity || view.project == nil {
+				continue
+			}
+			referencedScopes, scopeErr := BuildProjectScopes(view.project)
+			if scopeErr != nil {
+				return ResolvedType{}, false
+			}
+			referencedResolver, resolverErr := references.ReferencedResolver(alias)
+			if resolverErr != nil {
+				return ResolvedType{}, false
+			}
+			if len(reference.ProjectAliases) > 0 {
+				resolved, err = referencedResolver.ResolveQualifiedTypeReference(reference)
+			} else {
+				resolved, err = referencedScopes.ResolveTypeReference(moduleName, reference)
+			}
+			break
+		}
+	}
 	if err != nil {
 		return ResolvedType{}, false
 	}
