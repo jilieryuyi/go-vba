@@ -1,0 +1,17 @@
+# Development plan addendum — default-member omitted arguments (2026-12-20)
+
+## LP-01 / MS-VBAL §§5.6.2–5.6.3
+
+- [x] Audit `DefaultMember.AcceptsArguments` against the AST representation of omitted positional arguments (`ast.MissingExpression`).
+- [x] Reject an omitted required positional argument instead of treating the placeholder as a supplied value.
+- [x] Accept an explicit omitted positional slot only when it maps to an Optional parameter.
+- [x] Reject named arguments whose value is an omission placeholder and reject omission placeholders in ParamArray positions.
+- [x] Add table-driven semantic regressions to the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Verify parser-produced AST behavior for omitted arguments and run focused semantic tests.
+- [ ] Run `go test ./...`, `go vet ./...`, race tests, and Windows native Automation CI.
+- [ ] Continue the default-member argument audit for ParamArray expansion, argument ordering, nested implicit conversion, and Object/Variant late binding.
+
+Acceptance: explicit omissions never satisfy required parameters; omission is only accepted in a positional Optional slot. This is incremental clause evidence, not a claim of complete §5.6 coverage or a measured overall protocol percentage.
+
+Implementation commit: `0f678bf4b3b7715b2baf3af2e942cd6f273d606a`.
+Regression commit: `1558a63ad1adaad750981ae5f3518f23b8b8bfe2`.
