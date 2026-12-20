@@ -29,8 +29,13 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 		return nil
 	}
 	var diagnostics []source.Diagnostic
-	projectScopes, _ := BuildProjectScopes(model)
-	projectResolver, resolverErr := BuildProjectReferenceResolver(model)
+	implementationContext, resolverErr := buildImplementsProjectContext(model)
+	var projectResolver *ProjectReferenceResolver
+	var projectScopes *ProjectScopes
+	if implementationContext != nil {
+		projectResolver = implementationContext.references
+		projectScopes = implementationContext.scopes
+	}
 	for _, implementation := range model.Modules {
 		if implementation == nil || implementation.Syntax == nil || len(implementation.Syntax.Implements) == 0 {
 			continue
@@ -123,7 +128,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				continue
 			}
 			seenTargets[identity] = true
-			targetScopes, _ := BuildProjectScopes(targetProject)
+			targetContext, _ := buildImplementsProjectContext(targetProject)
 			for _, declaration := range target.Syntax.Declarations {
 				switch member := declaration.(type) {
 				case *ast.VariableDeclaration:
@@ -150,7 +155,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 							Span: member.GetSpan(),
 						})
 					}
-					diagnostics = append(diagnostics, requireImplementedMethod(implementation, target, member, projectScopes, targetScopes)...)
+					diagnostics = append(diagnostics, requireImplementedMethod(implementation, target, member, implementationContext, targetContext)...)
 				}
 			}
 			for _, declaration := range target.Syntax.Declarations {
@@ -162,7 +167,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 					if variable == nil {
 						continue
 					}
-					diagnostics = append(diagnostics, requireImplementedVariable(targetProject, implementation, target, variable, projectScopes, targetScopes)...)
+					diagnostics = append(diagnostics, requireImplementedVariable(targetProject, implementation, target, variable, implementationContext, targetContext)...)
 				}
 			}
 		}
@@ -185,6 +190,47 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 	return diagnostics
 }
 
+
+
+type implementsProjectContext struct {
+	scopes     *ProjectScopes
+	references *ProjectReferenceResolver
+}
+
+func buildImplementsProjectContext(model *project.Project) (*implementsProjectContext, error) {
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		return nil, err
+	}
+	references, err := BuildProjectReferenceResolver(model)
+	if err != nil {
+		return nil, err
+	}
+	referenceScope := NewScope("project reference aliases", ProjectScope, scopes.TypeLibraries)
+	for _, reference := range model.References {
+		if strings.TrimSpace(reference.Name) == "" {
+			continue
+		}
+		if err := referenceScope.Declare(projectReferenceAliasSymbol(reference.Name)); err != nil {
+			return nil, err
+		}
+	}
+	importScope := references.importScope(referenceScope)
+	if scopes.ProjectMembers != nil {
+		scopes.ProjectMembers.Parent = referenceScope
+		importScope.Parent = scopes.ProjectMembers
+	}
+	for _, module := range model.Modules {
+		if module == nil {
+			continue
+		}
+		if moduleScope, ok := scopes.ModuleScope(module.Name); ok {
+			moduleScope.Parent = importScope
+		}
+	}
+	scopes.bindDeclaredTypesWithReferences(references)
+	return &implementsProjectContext{scopes: scopes, references: references}, nil
+}
 
 func resolveQualifiedImplementsTarget(resolver *ProjectReferenceResolver, targetName string) (*project.Module, *project.Project, bool) {
 	if resolver == nil {
@@ -216,7 +262,7 @@ func resolveQualifiedImplementsTarget(resolver *ProjectReferenceResolver, target
 	return target, targetProject, true
 }
 
-func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration, implementationScopes, interfaceScopes *ProjectScopes) []source.Diagnostic {
+func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration, implementationContext, interfaceContext *implementsProjectContext) []source.Diagnostic {
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
@@ -227,7 +273,7 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 			continue
 		}
 		if candidate.Kind == required.Kind {
-			if sameImplementedProcedureSignature(candidate, required, implementationScopes, interfaceScopes, implementation.Name, interfaceModule.Name) {
+			if sameImplementedProcedureSignature(candidate, required, implementationContext, interfaceContext, implementation.Name, interfaceModule.Name) {
 				return nil
 			}
 			return []source.Diagnostic{{
@@ -246,33 +292,33 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 
 
 
-func implementedVariableAccessorMatches(accessor *ast.ProcedureDeclaration, variableType *ast.TypeReference, implementationScopes *ProjectScopes, implementationModule string, interfaceScopes *ProjectScopes, interfaceModule string) bool {
+func implementedVariableAccessorMatches(accessor *ast.ProcedureDeclaration, variableType *ast.TypeReference, implementationContext *implementsProjectContext, implementationModule string, interfaceContext *implementsProjectContext, interfaceModule string) bool {
 	if accessor == nil {
 		return false
 	}
 	switch accessor.Kind {
 	case ast.PropertyGetProcedure:
-		return len(accessor.Parameters) == 0 && sameImplementedTypeReference(accessor.ReturnType, variableType, implementationScopes, implementationModule, interfaceScopes, interfaceModule)
+		return len(accessor.Parameters) == 0 && sameImplementedTypeReference(accessor.ReturnType, variableType, implementationContext, implementationModule, interfaceContext, interfaceModule)
 	case ast.PropertyLetProcedure, ast.PropertySetProcedure:
 		return len(accessor.Parameters) == 1 && accessor.Parameters[0] != nil &&
 			!accessor.Parameters[0].Optional && !accessor.Parameters[0].ParamArray &&
 			!accessor.Parameters[0].IsArray && len(accessor.Parameters[0].Dimensions) == 0 &&
-			sameImplementedTypeReference(accessor.Parameters[0].Type, variableType, implementationScopes, implementationModule, interfaceScopes, interfaceModule)
+			sameImplementedTypeReference(accessor.Parameters[0].Type, variableType, implementationContext, implementationModule, interfaceContext, interfaceModule)
 	default:
 		return false
 	}
 }
 
-func sameImplementedProcedureSignature(implementation, required *ast.ProcedureDeclaration, implementationScopes, interfaceScopes *ProjectScopes, implementationModule, interfaceModule string) bool {
+func sameImplementedProcedureSignature(implementation, required *ast.ProcedureDeclaration, implementationContext, interfaceContext *implementsProjectContext, implementationModule, interfaceModule string) bool {
 	if implementation == nil || required == nil || len(implementation.Parameters) != len(required.Parameters) {
 		return false
 	}
 	var implementationScope, interfaceScope *Scope
-	if implementationScopes != nil {
-		implementationScope, _ = implementationScopes.ModuleScope(implementationModule)
+	if implementationContext != nil && implementationContext.scopes != nil {
+		implementationScope, _ = implementationContext.scopes.ModuleScope(implementationModule)
 	}
-	if interfaceScopes != nil {
-		interfaceScope, _ = interfaceScopes.ModuleScope(interfaceModule)
+	if interfaceContext != nil && interfaceContext.scopes != nil {
+		interfaceScope, _ = interfaceContext.scopes.ModuleScope(interfaceModule)
 	}
 	for index := range required.Parameters {
 		left, right := implementation.Parameters[index], required.Parameters[index]
@@ -280,7 +326,7 @@ func sameImplementedProcedureSignature(implementation, required *ast.ProcedureDe
 			if left != right { return false }
 			continue
 		}
-		if !sameImplementedTypeReference(left.Type, right.Type, implementationScopes, implementationModule, interfaceScopes, interfaceModule) ||
+		if !sameImplementedTypeReference(left.Type, right.Type, implementationContext, implementationModule, interfaceContext, interfaceModule) ||
 			left.Passing != right.Passing ||
 			left.Optional != right.Optional ||
 			left.ParamArray != right.ParamArray ||
@@ -303,27 +349,30 @@ func sameImplementedProcedureSignature(implementation, required *ast.ProcedureDe
 		}
 	}
 	if required.Kind == ast.FunctionProcedure || required.Kind == ast.PropertyGetProcedure {
-		return sameImplementedTypeReference(implementation.ReturnType, required.ReturnType, implementationScopes, implementationModule, interfaceScopes, interfaceModule)
+		return sameImplementedTypeReference(implementation.ReturnType, required.ReturnType, implementationContext, implementationModule, interfaceContext, interfaceModule)
 	}
 	return true
 }
 
-func sameImplementedTypeReference(left, right *ast.TypeReference, leftScopes *ProjectScopes, leftModule string, rightScopes *ProjectScopes, rightModule string) bool {
+func resolveImplementsType(context *implementsProjectContext, moduleName string, reference *ast.TypeReference) (ResolvedType, error) {
+	if context == nil || context.scopes == nil {
+		return ResolvedType{}, ErrUnknownType
+	}
+	if len(reference.ProjectAliases) > 0 {
+		if context.references == nil {
+			return ResolvedType{}, ErrUnknownProjectReference
+		}
+		return context.references.ResolveQualifiedTypeReference(reference)
+	}
+	return context.scopes.ResolveTypeReference(moduleName, reference)
+}
+
+func sameImplementedTypeReference(left, right *ast.TypeReference, leftContext *implementsProjectContext, leftModule string, rightContext *implementsProjectContext, rightModule string) bool {
 	if left == nil || right == nil {
 		return left == right
 	}
-	var leftResolved, rightResolved ResolvedType
-	var leftErr, rightErr error
-	if leftScopes != nil {
-		leftResolved, leftErr = leftScopes.ResolveTypeReference(leftModule, left)
-	} else {
-		leftErr = ErrUnknownType
-	}
-	if rightScopes != nil {
-		rightResolved, rightErr = rightScopes.ResolveTypeReference(rightModule, right)
-	} else {
-		rightErr = ErrUnknownType
-	}
+	leftResolved, leftErr := resolveImplementsType(leftContext, leftModule, left)
+	rightResolved, rightErr := resolveImplementsType(rightContext, rightModule, right)
 	if leftErr == nil && rightErr == nil {
 		return leftResolved.IdentityKey() == rightResolved.IdentityKey()
 	}
@@ -344,7 +393,7 @@ func sameImplementedDefault(left, right ast.Expression, leftScope, rightScope *S
 	return sameExpressionContract(left, right)
 }
 
-func requireImplementedVariable(model *project.Project, implementation, interfaceModule *project.Module, required *ast.VariableDeclarator, implementationScopes, interfaceScopes *ProjectScopes) []source.Diagnostic {
+func requireImplementedVariable(model *project.Project, implementation, interfaceModule *project.Module, required *ast.VariableDeclarator, implementationContext, interfaceContext *implementsProjectContext) []source.Diagnostic {
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
@@ -377,7 +426,7 @@ func requireImplementedVariable(model *project.Project, implementation, interfac
 			continue
 		}
 		found[candidate.Kind] = true
-		if !implementedVariableAccessorMatches(candidate, required.Type, implementationScopes, implementation.Name, interfaceScopes, interfaceModule.Name) {
+		if !implementedVariableAccessorMatches(candidate, required.Type, implementationContext, implementation.Name, interfaceContext, interfaceModule.Name) {
 			diagnostics = append(diagnostics, source.Diagnostic{
 				Code: diagSEM048, Severity: source.SeverityError,
 				Message: fmt.Sprintf("implemented property %q has a signature that does not match interface variable %q", candidate.Name, required.Name),
