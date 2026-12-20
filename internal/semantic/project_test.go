@@ -5581,7 +5581,7 @@ func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
-		Name: member + ".VB_UserMemId",
+		Name:     member + ".VB_UserMemId",
 		Value: &ast.LiteralExpression{Token: token.Token{
 			Kind: token.IntegerLiteral, Lexeme: value, Span: testSpan(),
 		}},
@@ -5607,7 +5607,7 @@ func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 			}
 			module := &ast.Module{
 				Name: "Customer", Kind: ast.ClassModule,
-				Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+				Attributes:   []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
 				Declarations: []ast.Declaration{procedure},
 			}
 			if _, err := model.AddModule(module, "Customer.cls"); err != nil {
@@ -5652,8 +5652,8 @@ func TestBuildProjectScopesIgnoresNonzeroMemberIDs(t *testing.T) {
 
 func TestAnalyzeProjectSemanticsDiagnosesInvalidDefaultMemberMetadata(t *testing.T) {
 	cases := []struct {
-		name string
-		attributes []*ast.Attribute
+		name         string
+		attributes   []*ast.Attribute
 		declarations []ast.Declaration
 	}{
 		{
@@ -5665,16 +5665,16 @@ func TestAnalyzeProjectSemanticsDiagnosesInvalidDefaultMemberMetadata(t *testing
 			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
 		},
 		{
-			name: "missing target",
+			name:       "missing target",
 			attributes: []*ast.Attribute{defaultMemberTestAttribute("Missing", "0")},
 		},
 		{
-			name: "private target",
-			attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+			name:         "private target",
+			attributes:   []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
 			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
 		},
 		{
-			name: "multiple default members",
+			name:       "multiple default members",
 			attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0"), defaultMemberTestAttribute("Current", "0")},
 			declarations: []ast.Declaration{
 				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"},
@@ -5682,8 +5682,8 @@ func TestAnalyzeProjectSemanticsDiagnosesInvalidDefaultMemberMetadata(t *testing
 			},
 		},
 		{
-			name: "duplicate default attribute",
-			attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0"), defaultMemberTestAttribute("Item", "0")},
+			name:         "duplicate default attribute",
+			attributes:   []*ast.Attribute{defaultMemberTestAttribute("Item", "0"), defaultMemberTestAttribute("Item", "0")},
 			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
 		},
 	}
