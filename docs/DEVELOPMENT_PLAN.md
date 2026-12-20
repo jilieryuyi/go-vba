@@ -1,11 +1,13 @@
-## 2026-12-20 — Default-member metadata model audit
+## 2026-12-20 — Default-member metadata audit correction and integer-literal coverage
 
-- [x] Inspected project scope construction and declaration indexing: class procedures are indexed as procedure symbols and Property Get/Let/Set groups share a name, but no default-member marker is derived from module attributes.
-- [x] Confirmed the parser's `VB_UserMemId = 0` attribute-preservation test is attached to push Run #26180 (ID `50558858750`).
-- [x] Checked Run #26180 jobs: Go 1.23 Test and Windows Native Automation are both queued with no steps; validation remains pending.
-- [ ] Design a typed default-member metadata view linking `VB_UserMemId = 0` to exactly one eligible Property Get accessor; define duplicate/malformed/ambiguous metadata behavior before semantic resolution.
-- [ ] Add semantic cases for a concrete class default Property Get, a non-default property, and an Object/Variant late-bound receiver; keep them in `internal/semantic/project_test.go`.
-- Status: audit identifies the missing semantic bridge (raw class attributes are preserved but not indexed as default-member metadata). No speculative behavior change made; overall protocol coverage remains unmeasured, 100% remains the target.
+- [x] Re-inspected current `main`: `internal/semantic/default_members.go` already defines typed `DefaultMember` metadata and validates class `VB_UserMemId` attributes against eligible Public Property Get / Function declarations.
+- [x] Confirmed `BuildProjectScopes` indexes validated metadata after declaration indexing and `AnalyzeProjectSemantics` publishes `SEM050` diagnostics for invalid metadata.
+- [x] Confirmed existing consolidated `internal/semantic/project_test.go` already covers valid Property Get / Function metadata, nonzero IDs, malformed values, missing/private targets, duplicate attributes, and multiple defaults.
+- [x] Extended `TestBuildProjectScopesIndexesValidatedDefaultMembers` with hexadecimal zero, octal zero, explicit positive zero, and negative zero attribute literal forms; no new test file.
+- [x] Committed test increment as `3615581852c1a0dc7dcf77606714d22414b5076f`.
+- [ ] Inspect push Actions run for this commit and obtain actual Linux Go 1.23 and Windows native Automation execution evidence; queued jobs are not validation.
+- [ ] Continue the clause-to-implementation audit for MS-VBAL default-member binding and late-bound Object/Variant receivers; do not infer a static receiver type where binding is unresolved.
+- Status: prior claim that the typed default-member metadata model was missing was stale and is superseded by this audit. The new literal-form regression is committed but execution is pending. Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
 
 ---
 
