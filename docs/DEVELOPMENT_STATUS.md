@@ -1,3 +1,12 @@
+## 2026-12-20 — Default-member ParamArray required-prefix boundary
+
+- [x] Added two regressions to the existing `internal/semantic/project_test.go`: required fixed prefix omitted entirely, and an omitted positional placeholder incorrectly used for that required prefix.
+- [x] Existing positive coverage still verifies a supplied required prefix with zero ParamArray elements.
+- [ ] Focused semantic test and full `go test ./...` have not been executed in this continuation; no test pass is claimed.
+- [ ] Inspect push Actions for test commit `1377a3e64766070e0d22ca586bfca51083c11a41` and the documentation commits; Linux/Windows job outcomes and logs remain required.
+- Status: regression and plan/status records committed; runtime verification pending. Protocol coverage percentage remains unmeasured.
+- Commits: `1377a3e64766070e0d22ca586bfca51083c11a41` (test), `a8a7b5676f76d4a9b99d0117dbba3d0dc94d111a` (plan).
+
 ## 2026-12-20 — Default-member ParamArray named-call restriction
 
 - [x] Default-member semantic validation now rejects every named argument when the signature contains ParamArray, including named arguments targeting fixed parameters.
