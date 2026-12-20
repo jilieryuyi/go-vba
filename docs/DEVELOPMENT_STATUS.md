@@ -1,3 +1,13 @@
+## 2026-12-20 — MS-VBAL 3.0 §4.2 module audit queued
+
+- [x] Reconfirmed the current published MS-VBAL baseline is revision 3.0, dated 2026-08-18.
+- [x] Added a focused §4.2 module-conformance audit checklist to the development plan, covering module header grammar, attribute static semantics, 31-character name limit, uniqueness, and project/library attribute constraints.
+- [ ] No §4.2 implementation or test is marked complete by this audit-only pass; next step is inspect parser/project validation paths and add consolidated regression tests for demonstrated gaps.
+- [ ] Actions run #26398 (head `ce5cc24913fbdaae50ba080e2937361d7c50470a`) remains queued for both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`; no logs or conclusions are available.
+- [ ] Run focused tests and `go test ./...` when execution capability is available; no local execution is claimed.
+- Status: protocol audit refined to §4.2; measured total coverage remains unestablished.
+- Source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4599fae2-3f41-4e70-968e-2398741f446b
+
 ## 2026-12-20 — Protocol baseline and current CI checkpoint
 
 - [x] Confirmed the latest official MS-VBAL landing page identifies published protocol revision 3.0 dated 2026-08-18; coverage work must be reconciled to this current baseline.
