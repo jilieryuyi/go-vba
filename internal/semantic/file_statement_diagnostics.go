@@ -255,12 +255,19 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 						return calleeType, true, true
 					}
 				case ClassInstanceType:
-					if references == nil || receiverType.ProjectIdentity == "" {
-						if field, found := scopes.ResolveClassInstanceMember(moduleName, receiverType.Name, member.Name); found && field != nil {
-							if declaration, ok := field.Node.(*ast.VariableDeclarator); ok && declaration.IsArray {
-								return calleeType, true, true
+					var field *Symbol
+					if receiverType.ProjectIdentity == "" || receiverType.ProjectIdentity == scopes.ProjectIdentity {
+						field, _ = scopes.ResolveClassInstanceMember(moduleName, receiverType.Name, member.Name)
+					} else if references != nil {
+						for alias, view := range references.aliases {
+							if view != nil && view.ProjectIdentity == receiverType.ProjectIdentity {
+								field, _ = references.ResolveClassInstanceMemberForType(alias, receiverType, member.Name)
+								break
 							}
 						}
+					}
+					if declaration, ok := field.Node.(*ast.VariableDeclarator); field != nil && ok && declaration.IsArray {
+						return calleeType, true, true
 					}
 				}
 			}
