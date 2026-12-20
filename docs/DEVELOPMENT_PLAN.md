@@ -1,11 +1,11 @@
 ## 2026-12-20 — Nonzero radix dispatch-ID conformance regressions
 
 - [x] Expand the existing consolidated semantic dispatch-ID test to cover negative decimal IDs and positive hexadecimal/octal IDs.
-- [x] Include LongLong-suffixed decimal, hexadecimal, and octal forms; assert every nonzero value remains an ordinary dispatch ID and does not publish default-member metadata or emit SEM050.
+- [x] Include LongLong-suffixed decimal, hexadecimal, and octal forms, including negative radix values; assert every nonzero value remains an ordinary dispatch ID and does not publish default-member metadata or emit SEM050.
 - [x] Reuse `internal/semantic/project_test.go`; no additional test file.
 - [ ] Execute focused/full Go tests and inspect Ubuntu plus Windows native Automation CI; all recent Actions runs were still queued at the last check.
 - Status: regression matrix committed; test execution and normative numeric-boundary audit remain open. No overall protocol coverage percentage is claimed.
-- Test commit: `46ad0e8ec3968a1facc9a44f1f28ea967faca04b`.
+- Test commits: `46ad0e8ec3968a1facc9a44f1f28ea967faca04b`, `aeb51fd4e7a706f3e0a57c61b1c3be0592ded6ce`.
 
 ## 2026-12-20 — LongLong radix-form member IDs
 
