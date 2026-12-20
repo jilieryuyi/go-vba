@@ -22,10 +22,8 @@ const (
 	diagSEM050 = "SEM050"
 )
 
-// DiagnoseImplementsDirectives validates the project-local static constraints
-// of MS-VBAL §5.2.4.2. Qualified referenced-project interfaces are intentionally
-// left to a later reference-aware conformance pass; this function never
-// collapses a qualified name to a potentially unrelated local class.
+// DiagnoseImplementsDirectives validates the static constraints of
+// MS-VBAL §5.2.4.2, including interfaces exported by loaded referenced projects.
 func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 	if model == nil {
 		return nil
