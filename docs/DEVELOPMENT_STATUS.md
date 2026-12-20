@@ -1,3 +1,14 @@
+## 2026-12-20 — Source-level ParamArray omitted-element preflight
+
+- [x] Audited the current planner: `planArgumentPositions` rejects an omitted placeholder once positional assignment reaches the final ParamArray slot, before argument evaluation.
+- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` in `internal/interpreter/argument_binding_test.go`. The source call has a missing middle element and side-effecting expressions on both sides; the test asserts `ErrUnsupportedArgument`, zero side effects, and restored procedure frame.
+- [x] Commit: `e727893df38fccf705738ecd8b2a3dbb6b8a750d`.
+- [ ] Focused test and full Go suite have not been executed in this continuation. No test pass is claimed.
+- [ ] Recheck push Actions for this commit; the prior observed Run #26349 for parent HEAD `454350d2` was queued, and no new run was returned for this commit at the first lookup.
+- [ ] Continue the normative MS-VBAL §§5.6.2–5.6.3 matrix; overall protocol coverage remains unmeasured and 100% remains the target.
+
+---
+
 ## 2026-12-20 — VB_UserMemId integer type-declaration suffix
 
 - [x] Found a parser-boundary gap in semantic metadata conversion: the integer suffix `%` was not stripped, while `&` was already accepted.
