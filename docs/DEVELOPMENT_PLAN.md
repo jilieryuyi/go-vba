@@ -1,3 +1,14 @@
+## 2026-12-20 — MS-VBAL §4.2 module/project naming conflicts
+
+- [x] Reject module names that collide case-insensitively with the containing project name.
+- [x] Reject module names that collide with a reference alias or the referenced project's actual name.
+- [x] Reject adding a project/type-library reference whose visible name collides with an existing module.
+- [x] Reject adding the same referenced project under multiple aliases when the target project identity is available.
+- [x] Consolidated regression cases in internal/project/model_test.go; no new test file.
+- [ ] Execute focused/full Go tests, go vet, race checks, and Windows/Linux CI; latest GitHub Actions runs remain queued.
+- Status: implementation and tests committed; runtime verification pending.
+- Commits: 9b868856, fa73be48.
+
 ## 2026-12-20 — MS-VBAL §4.2 project-kind attribute policy
 
 - [x] Added ProjectKind with explicit Unspecified, Source, Host, and Library categories; legacy loaders retain Unspecified behavior.
