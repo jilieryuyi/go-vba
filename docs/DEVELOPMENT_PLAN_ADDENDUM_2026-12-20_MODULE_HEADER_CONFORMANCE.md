@@ -1,3 +1,10 @@
+## Implements property-accessor signature follow-up
+
+- [x] Property Get implementations must have no index parameters and their return type must match the public interface variable type.
+- [x] Property Let/Set implementations must expose exactly the required value parameter and match its declared type to the interface variable type.
+- [x] Emit SEM048 for present-but-incompatible accessors; retain SEM047 for absent required accessor kinds.
+- [x] Add a consolidated regression for mismatched Get/Let value types.
+- [ ] Continue with referenced-project type identity and deeper property value parameter constraints.
 ## 2026-12-20 — Implements method signature conformance increment
 
 - [x] Require equal parameter count for each implemented public interface method.
