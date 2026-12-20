@@ -12388,3 +12388,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - Parser/AST parity confirmed: `parseParameterList` normalizes a ParamArray parameter to `ast.ByVal` and represents the required empty array suffix with `IsArray=true` and no dimensions. Semantic and runtime validators now enforce that normalized AST shape; consolidated regressions cover missing suffix, explicit dimensions, and incorrect passing mode. Commits: `0b33fb2f426720f22af115aa576e74c1ba4c5386`, `c235513645b0fea774c6a7f1877207c41297e3fd`, `9b244d42ad479b9ffc1e4e9b3998ca18078c0975`, `bbe1be935845c5ad6a1d0f07770443c1d9545f14`, `1cdb1fa1493bb80fb8900b166ec14c1e614aab78`, `bd86456915e8102a8c48de79b9f3056d616e6afa`.
+
+
+## 2026-12-20 — Resolve concrete Property Get receivers for default-member calls
+
+- [x] Extend `ResolveReceiverType` to follow a statically typed class receiver through one or more parameterless, Public Property Get declarations whose return types resolve to concrete classes in the same project.
+- [x] Reject ambiguous/missing members, non-public members, non-Property-Get procedures, getters requiring arguments, Object/Variant/external return types, and cross-project identities.
+- [x] Add a consolidated semantic regression proving `customer.Child(index)` resolves the Child class's default member without rewriting the AST.
+- [ ] Add negative regression cases for private getters, indexed getters, ambiguous accessor groups, and non-class return types.
+- [ ] Do not recursively invoke the returned class's default member implicitly yet: that requires context-sensitive value-conversion rules and a bounded cycle policy. The current feature only resolves explicit Property Get receiver chains.
+- [ ] Run focused semantic tests and full CI; all recent Actions jobs are still queued.
+- Commits: `739a696b283cfe5f1733fe3b5201f16c08a8a2c6` (implementation), `8c6a6ebd40dd11c4b44489739ecc1708e22f2b94` (tests).
+- Status: explicit concrete Property Get receiver chains are now classifiable; recursive implicit conversion and runtime dispatch remain separate tasks.
