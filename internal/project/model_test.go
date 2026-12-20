@@ -1403,3 +1403,65 @@ func TestLoadVBPUsesSourceProjectAttributePolicy(t *testing.T) {
 	}
 }
 
+
+
+func TestProjectRejectsModuleNamesConflictingWithProjectOrReferences(t *testing.T) {
+	t.Run("project name", func(t *testing.T) {
+		project, _ := New("Sample")
+		if _, err := project.AddModule(&ast.Module{Name: "sample", Kind: ast.StandardModule}, "sample.bas"); !errors.Is(err, ErrModuleNameConflictsProject) {
+			t.Fatalf("module/project name conflict = %v", err)
+		}
+	})
+	t.Run("reference alias", func(t *testing.T) {
+		project, _ := New("Client")
+		if err := project.AddReference(Reference{Name: "Scripting"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := project.AddModule(&ast.Module{Name: "scripting", Kind: ast.StandardModule}, "scripting.bas"); !errors.Is(err, ErrModuleNameConflictsProject) {
+			t.Fatalf("module/reference alias conflict = %v", err)
+		}
+	})
+	t.Run("referenced project name differs from alias", func(t *testing.T) {
+		project, _ := New("Client")
+		target, _ := New("SharedLibrary")
+		if err := project.AddProjectReference("Shared", target); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := project.AddModule(&ast.Module{Name: "sharedlibrary", Kind: ast.StandardModule}, "sharedlibrary.bas"); !errors.Is(err, ErrModuleNameConflictsProject) {
+			t.Fatalf("module/target project name conflict = %v", err)
+		}
+	})
+}
+
+func TestProjectReferenceRejectsNamesConflictingWithModulesAndTargets(t *testing.T) {
+	t.Run("reference alias conflicts with module", func(t *testing.T) {
+		project, _ := New("Client")
+		if _, err := project.AddModule(&ast.Module{Name: "Utilities", Kind: ast.StandardModule}, "Utilities.bas"); err != nil {
+			t.Fatal(err)
+		}
+		if err := project.AddReference(Reference{Name: "utilities"}); !errors.Is(err, ErrModuleNameConflictsProject) {
+			t.Fatalf("reference/module name conflict = %v", err)
+		}
+	})
+	t.Run("target project name conflicts with module", func(t *testing.T) {
+		project, _ := New("Client")
+		if _, err := project.AddModule(&ast.Module{Name: "SharedLibrary", Kind: ast.StandardModule}, "SharedLibrary.bas"); err != nil {
+			t.Fatal(err)
+		}
+		target, _ := New("SharedLibrary")
+		if err := project.AddProjectReference("Shared", target); !errors.Is(err, ErrModuleNameConflictsProject) {
+			t.Fatalf("target/module name conflict = %v", err)
+		}
+	})
+	t.Run("same target cannot be referenced under two aliases", func(t *testing.T) {
+		project, _ := New("Client")
+		target, _ := New("SharedLibrary")
+		if err := project.AddProjectReference("Shared", target); err != nil {
+			t.Fatal(err)
+		}
+		if err := project.AddProjectReference("SharedAlias", target); !errors.Is(err, ErrDuplicateReference) {
+			t.Fatalf("duplicate referenced project name = %v", err)
+		}
+	})
+}
+
