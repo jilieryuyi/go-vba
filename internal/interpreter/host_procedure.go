@@ -814,7 +814,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		if parameterIndex < 0 {
 			// ParamArray elements are value inputs. Host references are rejected
 			// during argument preflight, so no adapter Read callback belongs here.
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: input.Value.Clone()})
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: input.Value.Clone(), Missing: input.Value.Kind() == runtime.MissingKind})
 			continue
 		}
 		parameter := parameters[parameterIndex]
