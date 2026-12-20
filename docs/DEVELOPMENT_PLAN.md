@@ -1,3 +1,12 @@
+## 2026-12-20 — Reference-aware Implements type resolution hardening
+
+- [x] Construct per-project Implements semantic contexts with the project's imported exports and reference aliases, rather than bare declaration scopes.
+- [x] Resolve explicitly qualified parameter/return/property types through each declaring project's own reference resolver.
+- [x] Compare canonical `TypeIdentity` values; unresolved names do not pass conformance merely because their spelling matches.
+- [x] Keep implementation and interface Optional-default evaluation in their respective project scopes.
+- [ ] Await CI and address compile/test failures; GitHub Actions is still heavily queued.
+- [ ] Add explicit regression coverage for multi-hop `Implements` targets and qualified parameter types; audit spec-defined Let/Set value parameter passing rules.
+
 ## 2026-12-20 — Complete reference-aware Implements conformance pass
 
 - [x] Remove the qualified-name early exit so referenced interfaces proceed through member and property checks.
