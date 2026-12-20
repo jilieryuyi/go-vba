@@ -164,27 +164,48 @@ func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
 	required := 0
 	optionalSeen := false
 	hasParamArray := false
+	seenNames := make(map[string]struct{}, len(parameters))
 	for index, parameter := range parameters {
 		if parameter == nil {
 			return false
 		}
+		name := strings.TrimSpace(parameter.Name)
+		key := normalizeName(name)
+		if key == "" {
+			return false
+		}
+		if _, duplicate := seenNames[key]; duplicate {
+			return false
+		}
+		seenNames[key] = struct{}{}
+		if parameter.Passing != ast.ByRef && parameter.Passing != ast.ByVal {
+			return false
+		}
 		if parameter.ParamArray {
-			// ParamArray is the final, non-Optional parameter by VBA
-			// signature rules. Do not make malformed signatures callable.
-			if index != len(parameters)-1 || parameter.Optional || optionalSeen {
+			if index != len(parameters)-1 || optionalSeen || parameter.Optional ||
+				parameter.Default != nil || parameter.Passing != ast.ByVal ||
+				!parameter.IsArray || parameter.Type == nil ||
+				(!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				return false
 			}
 			hasParamArray = true
 			continue
 		}
-		if parameter.Optional {
-			optionalSeen = true
-			continue
-		}
-		if optionalSeen {
+		if optionalSeen && !parameter.Optional {
 			return false
 		}
-		required++
+		if parameter.Optional {
+			optionalSeen = true
+			if parameter.Default == nil && (parameter.Type == nil ||
+				(!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant"))) {
+				return false
+			}
+		} else {
+			if parameter.Default != nil {
+				return false
+			}
+			required++
+		}
 	}
 	if argumentCount < required {
 		return false
