@@ -6055,6 +6055,19 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
 				ReturnType: &ast.TypeReference{Name: "Child"},
 			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "PrivateChild",
+				ReturnType: &ast.TypeReference{Name: "Child"},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "IndexedChild",
+				Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+				ReturnType: &ast.TypeReference{Name: "Child"},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Text",
+				ReturnType: &ast.TypeReference{Name: "String"},
+			},
 		},
 	}
 	if _, err := model.AddModule(customer, "Customer.cls"); err != nil { t.Fatal(err) }
@@ -6079,6 +6092,9 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 		{name: "index syntax on concrete class", expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "customer"}, Indices: []ast.Expression{&ast.IdentifierExpression{Name: "index"}}}, want: true},
 		{name: "parenthesized receiver", expression: &ast.CallExpression{Callee: &ast.ParenthesizedExpression{Inner: &ast.IdentifierExpression{Name: "customer"}}, Arguments: []*ast.Argument{arg}}, want: true},
 		{name: "parameterless Property Get receiver chain", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Child"}, Arguments: []*ast.Argument{arg}}, want: true},
+		{name: "private Property Get receiver is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "PrivateChild"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "indexed Property Get receiver is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "IndexedChild"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "non-class Property Get return is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Text"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "missing required argument", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "customer"}}, want: false},
 		{name: "named member call", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Item"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "unbound function call", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "CreateCustomer"}, Arguments: []*ast.Argument{arg}}, want: false},
