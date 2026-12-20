@@ -934,7 +934,7 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 		}
 		number, numeric := attributeNumber(attribute.Value)
 		if !numeric {
-			return "", fmt.Errorf("%w: %s.VB_UserMemId must have a numeric literal value", ErrUnsupportedStatement, memberName)
+			return "", fmt.Errorf("%w: %s.VB_UserMemId must have an integer literal value", ErrUnsupportedStatement, memberName)
 		}
 		if number != 0 {
 			continue
