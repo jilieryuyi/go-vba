@@ -1,3 +1,14 @@
+## 2026-12-20 — VB_UserMemId integer type-declaration suffix
+
+- [x] Continued the default-member attribute literal audit and found that `vbaIntegerAttributeValue` accepted the Long suffix `&` but rejected the Integer suffix `%`, although both are integer type-declaration characters.
+- [x] Normalize the trailing `%` as well as `&` before decimal/hex/octal parsing; preserve rejection of non-integer expressions and non-integer suffixes.
+- [x] Added `0%` to the existing default-member metadata table in `internal/semantic/project_test.go`; no new test file.
+- [x] Commits: implementation `07a7ad8d66a720af1d4f22a2ddf488bc0254ea1a`; regression `44bf149e84bd3dae845da78f1bc89e3cffd66013`.
+- [ ] Verify push Run #26213 (ID `50563365353`) and inspect both Go 1.23 and Windows native Automation job outcomes/logs.
+- Status: implementation and regression committed; CI validation pending. This closes an integer-literal normalization gap, not the broader default-member binding or late-bound receiver protocol. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Default-member metadata audit correction and integer-literal coverage
 
 - [x] Re-inspected current `main`: `internal/semantic/default_members.go` already defines typed `DefaultMember` metadata and validates class `VB_UserMemId` attributes against eligible Public Property Get / Function declarations.
