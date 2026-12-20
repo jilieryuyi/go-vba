@@ -1,0 +1,234 @@
+package semantic
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
+)
+
+const (
+	diagSEM041 = "SEM041"
+	diagSEM042 = "SEM042"
+	diagSEM043 = "SEM043"
+	diagSEM044 = "SEM044"
+	diagSEM045 = "SEM045"
+	diagSEM046 = "SEM046"
+	diagSEM047 = "SEM047"
+)
+
+// DiagnoseImplementsDirectives validates the project-local static constraints
+// of MS-VBAL §5.2.4.2. Qualified referenced-project interfaces are intentionally
+// left to a later reference-aware conformance pass; this function never
+// collapses a qualified name to a potentially unrelated local class.
+func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
+	if model == nil {
+		return nil
+	}
+	var diagnostics []source.Diagnostic
+	for _, implementation := range model.Modules {
+		if implementation == nil || implementation.Syntax == nil || len(implementation.Syntax.Implements) == 0 {
+			continue
+		}
+		if implementation.Kind != ast.ClassModule {
+			diagnostics = append(diagnostics, source.Diagnostic{
+				Code: diagSEM041, Severity: source.SeverityError,
+				Message: "Implements directives are valid only in class modules",
+				Span: implementation.Syntax.GetSpan(),
+			})
+			continue
+		}
+
+		type interfacePrefix struct {
+			name   string
+			prefix string
+		}
+		var prefixes []interfacePrefix
+		seenNames := make(map[string]bool)
+		seenTargets := make(map[string]bool)
+		for _, targetName := range implementation.Syntax.Implements {
+			// Qualified names are resolved by the project-reference graph;
+			// do not mistake their final segment for a local class name.
+			if strings.Contains(targetName, ".") {
+				continue
+			}
+			key := normalizeName(targetName)
+			if seenNames[key] {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code: diagSEM042, Severity: source.SeverityError,
+					Message: fmt.Sprintf("duplicate Implements interface name %q", targetName),
+					Span: implementation.Syntax.GetSpan(),
+				})
+				continue
+			}
+			seenNames[key] = true
+
+			target, ok := model.FindModule(targetName)
+			if !ok || target == nil || target.Syntax == nil || target.Kind != ast.ClassModule {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code: diagSEM043, Severity: source.SeverityError,
+					Message: fmt.Sprintf("Implements target %q is not a class module in this project", targetName),
+					Span: implementation.Syntax.GetSpan(),
+				})
+				continue
+			}
+			if strings.EqualFold(target.Name, implementation.Name) {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code: diagSEM044, Severity: source.SeverityError,
+					Message: fmt.Sprintf("class %q cannot implement itself", target.Name),
+					Span: implementation.Syntax.GetSpan(),
+				})
+				continue
+			}
+			identity := normalizeName(target.Name)
+			if seenTargets[identity] {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code: diagSEM042, Severity: source.SeverityError,
+					Message: fmt.Sprintf("interface class %q is listed more than once", target.Name),
+					Span: implementation.Syntax.GetSpan(),
+				})
+				continue
+			}
+			seenTargets[identity] = true
+			prefixes = append(prefixes, interfacePrefix{name: target.Name, prefix: target.Name + "_"})
+
+			for _, declaration := range target.Syntax.Declarations {
+				switch member := declaration.(type) {
+				case *ast.VariableDeclaration:
+					if EffectiveAccess(target.Kind, member) != ast.PublicAccess {
+						continue
+					}
+					for _, variable := range member.Variables {
+						if variable != nil && strings.ContainsRune(variable.Name, '_') {
+							diagnostics = append(diagnostics, source.Diagnostic{
+								Code: diagSEM045, Severity: source.SeverityError,
+								Message: fmt.Sprintf("public interface variable %q contains an underscore", variable.Name),
+								Span: variable.GetSpan(),
+							})
+						}
+					}
+				case *ast.ProcedureDeclaration:
+					if EffectiveAccess(target.Kind, member) != ast.PublicAccess {
+						continue
+					}
+					if strings.ContainsRune(member.Name, '_') {
+						diagnostics = append(diagnostics, source.Diagnostic{
+							Code: diagSEM045, Severity: source.SeverityError,
+							Message: fmt.Sprintf("public interface method %q contains an underscore", member.Name),
+							Span: member.GetSpan(),
+						})
+					}
+					diagnostics = append(diagnostics, requireImplementedMethod(implementation, target, member)...)
+				}
+			}
+			for _, declaration := range target.Syntax.Declarations {
+				variableDeclaration, ok := declaration.(*ast.VariableDeclaration)
+				if !ok || variableDeclaration == nil || EffectiveAccess(target.Kind, variableDeclaration) != ast.PublicAccess {
+					continue
+				}
+				for _, variable := range variableDeclaration.Variables {
+					if variable == nil {
+						continue
+					}
+					diagnostics = append(diagnostics, requireImplementedVariable(implementation, target, variable)...)
+				}
+			}
+		}
+		for i := range prefixes {
+			for j := range prefixes {
+				if i == j {
+					continue
+				}
+				if strings.HasPrefix(normalizeName(prefixes[i].prefix), normalizeName(prefixes[j].prefix)) {
+					diagnostics = append(diagnostics, source.Diagnostic{
+						Code: diagSEM046, Severity: source.SeverityError,
+						Message: fmt.Sprintf("implemented interface prefixes %q and %q overlap", prefixes[i].prefix, prefixes[j].prefix),
+						Span: implementation.Syntax.GetSpan(),
+					})
+					break
+				}
+			}
+		}
+	}
+	return diagnostics
+}
+
+func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration) []source.Diagnostic {
+	if implementation == nil || implementation.Syntax == nil || required == nil {
+		return nil
+	}
+	name := normalizeName(interfaceModule.Name + "_" + required.Name)
+	for _, declaration := range implementation.Syntax.Declarations {
+		candidate, ok := declaration.(*ast.ProcedureDeclaration)
+		if !ok || candidate == nil || normalizeName(candidate.Name) != name {
+			continue
+		}
+		if candidate.Kind == required.Kind {
+			return nil
+		}
+	}
+	return []source.Diagnostic{{
+		Code: diagSEM047, Severity: source.SeverityError,
+		Message: fmt.Sprintf("class %q is missing implemented member %q for interface %q", implementation.Name, interfaceModule.Name+"_"+required.Name, interfaceModule.Name),
+		Span: required.GetSpan(),
+	}}
+}
+
+func requireImplementedVariable(implementation, interfaceModule *project.Module, required *ast.VariableDeclarator) []source.Diagnostic {
+	if implementation == nil || implementation.Syntax == nil || required == nil {
+		return nil
+	}
+	base := normalizeName(interfaceModule.Name + "_" + required.Name)
+	needGet, needLet, needSet := true, false, false
+	if required.Type == nil || required.Type.IsVariant || normalizeName(required.Type.Name) == "variant" {
+		needLet, needSet = true, true
+	} else if required.Type.IsObject || normalizeName(required.Type.Name) == "object" {
+		needSet = true
+	} else if required.Type.Name != "" {
+		// Named class types require Get/Set; intrinsic value types require Get/Let.
+		if !isIntrinsicInterfaceVariableType(required.Type.Name) {
+			needSet = true
+		} else {
+			needLet = true
+		}
+	} else {
+		needLet = true
+	}
+	found := map[ast.ProcedureKind]bool{}
+	for _, declaration := range implementation.Syntax.Declarations {
+		candidate, ok := declaration.(*ast.ProcedureDeclaration)
+		if ok && candidate != nil && normalizeName(candidate.Name) == base {
+			found[candidate.Kind] = true
+		}
+	}
+	var diagnostics []source.Diagnostic
+	for _, requiredKind := range []ast.ProcedureKind{ast.PropertyGetProcedure, ast.PropertyLetProcedure, ast.PropertySetProcedure} {
+		needed := requiredKind == ast.PropertyGetProcedure && needGet ||
+			requiredKind == ast.PropertyLetProcedure && needLet ||
+			requiredKind == ast.PropertySetProcedure && needSet
+		if needed && !found[requiredKind] {
+			kindName := map[ast.ProcedureKind]string{
+				ast.PropertyGetProcedure: "Property Get",
+				ast.PropertyLetProcedure: "Property Let",
+				ast.PropertySetProcedure: "Property Set",
+			}[requiredKind]
+			diagnostics = append(diagnostics, source.Diagnostic{
+				Code: diagSEM047, Severity: source.SeverityError,
+				Message: fmt.Sprintf("class %q is missing %s %q for interface variable %q", implementation.Name, kindName, interfaceModule.Name+"_"+required.Name, required.Name),
+				Span: required.GetSpan(),
+			})
+		}
+	}
+	return diagnostics
+}
+
+func isIntrinsicInterfaceVariableType(name string) bool {
+	switch normalizeName(name) {
+	case "boolean", "byte", "currency", "date", "decimal", "double", "integer", "long", "longlong", "longptr", "single", "string":
+		return true
+	default:
+		return false
+	}
+}
