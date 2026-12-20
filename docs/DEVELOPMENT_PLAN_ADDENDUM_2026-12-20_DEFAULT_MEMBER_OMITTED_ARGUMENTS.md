@@ -15,3 +15,12 @@ Acceptance: explicit omissions never satisfy required parameters; omission is on
 
 Implementation commit: `0f678bf4b3b7715b2baf3af2e942cd6f273d606a`.
 Regression commit: `1558a63ad1adaad750981ae5f3518f23b8b8bfe2`.
+
+
+## Follow-up — ParamArray argument boundaries
+
+- [x] Confirmed the existing table-driven suite already covers zero ParamArray arguments, multiple positional elements, and a required argument followed by multiple ParamArray elements.
+- [x] Added regression cases for a required argument with an empty ParamArray, named ParamArray rejection, and an omitted placeholder in a ParamArray position.
+- [ ] Execute focused semantic tests and full CI; queued GitHub Actions jobs are not treated as passing.
+- Test commit: `7afebf310f054ed323b85d8cb6cba45b8721e97f`.
+- Tests remain consolidated in `internal/semantic/project_test.go`.
