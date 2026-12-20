@@ -389,6 +389,22 @@ func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, refere
 		if !ok || declaration == nil {
 			return false
 		}
+		fieldScopes := scopes
+		fieldReferences := references
+		if references != nil && resolved.ProjectIdentity != "" {
+			for alias, view := range references.aliases {
+				if view == nil || view.ProjectIdentity != resolved.ProjectIdentity || view.project == nil {
+					continue
+				}
+				if referencedScopes, scopeErr := BuildProjectScopes(view.project); scopeErr == nil {
+					fieldScopes = referencedScopes
+				}
+				if referencedResolver, resolverErr := references.ReferencedResolver(alias); resolverErr == nil {
+					fieldReferences = referencedResolver
+				}
+				break
+			}
+		}
 		for _, field := range declaration.Fields {
 			if field == nil || field.Type == nil {
 				continue
@@ -396,14 +412,14 @@ func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, refere
 			var fieldType ResolvedType
 			var err error
 			if len(field.Type.ProjectAliases) > 0 {
-				if references == nil {
+				if fieldReferences == nil {
 					continue
 				}
-				fieldType, err = references.ResolveQualifiedTypeReference(field.Type)
+				fieldType, err = fieldReferences.ResolveQualifiedTypeReference(field.Type)
 			} else {
-				fieldType, err = scopes.ResolveTypeReference(resolved.ModuleName, field.Type)
-				if err != nil && references != nil {
-					if imported, _, importedErr := references.ResolveUnqualifiedType(field.Type.Name); importedErr == nil {
+				fieldType, err = fieldScopes.ResolveTypeReference(resolved.ModuleName, field.Type)
+				if err != nil && fieldReferences != nil {
+					if imported, _, importedErr := fieldReferences.ResolveUnqualifiedType(field.Type.Name); importedErr == nil {
 						fieldType, err = imported, nil
 					}
 				}
