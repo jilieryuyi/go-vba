@@ -24029,3 +24029,17 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Recheck Actions after commit 1104b57d3aa63a59fbb6f0912a4378460b96527a and repair actionable failures.
 - CI observation before this increment: run 50567408480 had both Go 1.23 and Windows native Automation jobs queued, with no steps/logs. It is not evidence of a pass or failure.
 - Status: regression and plan committed; executable validation pending. MS-VBAL §5.6.2–§5.6.3 coverage remains incomplete and total protocol coverage remains unmeasured; 100% is still the acceptance target.
+
+
+## 2026-12-20 — Explicit default Function invocation regression
+
+- [x] Added TestProjectAnalysisResolveDefaultMemberFunctionInvocation to the existing internal/semantic/project_test.go.
+- [x] Cover explicit CallExpression and IndexExpression forms for a Public Function marked VB_UserMemId = 0.
+- [x] Cover rejection when the Function requires an argument and the explicit invocation supplies none.
+- [x] Keep semantic tests consolidated; no new test file.
+- [x] Confirmed test file is present on main (blob d1d2624b38f4971263e2d7f6099feafb9ad69044).
+- [ ] Focused semantic test execution, go test ./..., go vet/race, and Windows native Automation remain unverified because GitHub Actions runners have not started.
+- CI: test commit 1104b57d3aa63a59fbb6f0912a4378460b96527a has push run 50567518353; both Test (Go 1.23) and Windows native Automation (Go 1.23) are queued, with no steps/logs. Earlier run 50567408480 is also queued. Do not report either as passing.
+- [ ] When runners become available, inspect both job logs, repair any failures, and update this status entry with actual conclusions.
+- Protocol scope: MS-VBAL §§5.6.2–5.6.3 explicit default-member call/index forms and argument compatibility. This is test evidence only; implementation completeness and total protocol coverage remain unmeasured.
+- Status: regression committed; executable validation pending.
