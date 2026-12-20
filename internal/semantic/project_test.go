@@ -5576,3 +5576,146 @@ func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
 		t.Fatalf("non-variable indexed Property Get target produced %d forbidden-type diagnostics, want 0; diagnostics=%+v", forbiddenType, analysis.Diagnostics)
 	}
 }
+
+
+func defaultMemberTestAttribute(member, value string) *ast.Attribute {
+	return &ast.Attribute{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name: member + ".VB_UserMemId",
+		Value: &ast.LiteralExpression{Token: token.Token{
+			Kind: token.IntegerLiteral, Lexeme: value, Span: testSpan(),
+		}},
+	}
+}
+
+func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
+	cases := []struct {
+		name string
+		kind ast.ProcedureKind
+	}{
+		{name: "property get", kind: ast.PropertyGetProcedure},
+		{name: "function", kind: ast.FunctionProcedure},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model, err := project.New("DefaultMember")
+			if err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: tc.kind, Name: "Item",
+			}
+			module := &ast.Module{
+				Name: "Customer", Kind: ast.ClassModule,
+				Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+				Declarations: []ast.Declaration{procedure},
+			}
+			if _, err := model.AddModule(module, "Customer.cls"); err != nil {
+				t.Fatal(err)
+			}
+			scopes, err := BuildProjectScopes(model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := scopes.DefaultMembers["customer"]
+			if got == nil || got.Procedure != procedure || got.MemberName != "Item" {
+				t.Fatalf("default member = %#v, want Item procedure %p", got, procedure)
+			}
+			if len(scopes.DefaultMemberDiagnostics) != 0 {
+				t.Fatalf("unexpected default-member diagnostics: %#v", scopes.DefaultMemberDiagnostics)
+			}
+		})
+	}
+}
+
+func TestBuildProjectScopesIgnoresNonzeroMemberIDs(t *testing.T) {
+	model, _ := project.New("NonDefaultMember")
+	module := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "1")},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+		}},
+	}
+	if _, err := model.AddModule(module, "Customer.cls"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scopes.DefaultMembers["customer"] != nil || len(scopes.DefaultMemberDiagnostics) != 0 {
+		t.Fatalf("nonzero member ID produced default metadata or diagnostics: %#v %#v",
+			scopes.DefaultMembers, scopes.DefaultMemberDiagnostics)
+	}
+}
+
+func TestAnalyzeProjectSemanticsDiagnosesInvalidDefaultMemberMetadata(t *testing.T) {
+	cases := []struct {
+		name string
+		attributes []*ast.Attribute
+		declarations []ast.Declaration
+	}{
+		{
+			name: "non-integer value",
+			attributes: []*ast.Attribute{{
+				NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Item.VB_UserMemId",
+				Value: &ast.LiteralExpression{Token: token.Token{Kind: token.StringLiteral, Lexeme: "\"0\"", Span: testSpan()}},
+			}},
+			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
+		},
+		{
+			name: "missing target",
+			attributes: []*ast.Attribute{defaultMemberTestAttribute("Missing", "0")},
+		},
+		{
+			name: "private target",
+			attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
+		},
+		{
+			name: "multiple default members",
+			attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0"), defaultMemberTestAttribute("Current", "0")},
+			declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"},
+				&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Current"},
+			},
+		},
+		{
+			name: "duplicate default attribute",
+			attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0"), defaultMemberTestAttribute("Item", "0")},
+			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model, err := project.New("InvalidDefaultMember")
+			if err != nil {
+				t.Fatal(err)
+			}
+			module := &ast.Module{
+				Name: "Customer", Kind: ast.ClassModule,
+				Attributes: tc.attributes, Declarations: tc.declarations,
+			}
+			if _, err := model.AddModule(module, "Customer.cls"); err != nil {
+				t.Fatal(err)
+			}
+			analysis, err := AnalyzeProjectSemantics(model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := 0
+			for _, diagnostic := range analysis.Diagnostics {
+				if diagnostic.Code == "SEM050" {
+					found++
+				}
+			}
+			if found == 0 {
+				t.Fatalf("expected SEM050 default-member metadata diagnostic, got %#v", analysis.Diagnostics)
+			}
+			if analysis.Scopes.DefaultMembers["customer"] != nil {
+				t.Fatal("invalid default-member metadata was published")
+			}
+		})
+	}
+}
