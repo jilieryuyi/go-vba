@@ -7,6 +7,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
@@ -31,6 +32,8 @@ type ProjectScopes struct {
 	Types           map[*ast.UserTypeDeclaration]*Scope
 	TypeRegistry    *TypeRegistry
 	ModuleOptions   map[string]ModuleOptions
+	DefaultMembers map[string]*DefaultMember
+	DefaultMemberDiagnostics []source.Diagnostic
 }
 
 // BuildProjectScopes creates project, module, procedure and user-type scopes.
@@ -51,6 +54,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		Procedures:      make(map[*ast.ProcedureDeclaration]*Scope),
 		Types:           make(map[*ast.UserTypeDeclaration]*Scope),
 		ModuleOptions:   make(map[string]ModuleOptions),
+		DefaultMembers: make(map[string]*DefaultMember),
 	}
 	result.TypeLibraries.Parent = result.Project
 	seenExternalNames := make(map[string]bool)
@@ -146,6 +150,15 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		result.Modules[normalizeName(module.Name)] = moduleScope
 		if err := indexModuleDeclarations(result, module, moduleScope); err != nil {
 			return nil, fmt.Errorf("module %q: %w", module.Name, err)
+		}
+	}
+	// Default-member metadata is derived only after module procedures have
+	// been indexed, so attributes can be validated against their declarations.
+	for _, module := range model.Modules {
+		member, diagnostics := collectDefaultMemberMetadata(module)
+		result.DefaultMemberDiagnostics = append(result.DefaultMemberDiagnostics, diagnostics...)
+		if member != nil {
+			result.DefaultMembers[normalizeName(module.Name)] = member
 		}
 	}
 	// Every module must be indexed before the merged member layer can be
