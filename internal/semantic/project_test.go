@@ -6163,6 +6163,14 @@ func TestAnalyzeProjectSemanticsDiagnosesInvalidDefaultMemberMetadata(t *testing
 			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
 		},
 		{
+			name: "floating zero value",
+			attributes: []*ast.Attribute{{
+				NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Item.VB_UserMemId",
+				Value: &ast.LiteralExpression{Token: token.Token{Kind: token.FloatingLiteral, Lexeme: "0.0", Span: testSpan()}},
+			}},
+			declarations: []ast.Declaration{&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item"}},
+		},
+		{
 			name:       "missing target",
 			attributes: []*ast.Attribute{defaultMemberTestAttribute("Missing", "0")},
 		},
