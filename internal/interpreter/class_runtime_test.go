@@ -1138,6 +1138,33 @@ func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
 			wantErrorText: "no publicly callable",
 		},
 		{
+			name:       "public Function is a valid default member",
+			attributes: []*ast.Attribute{attribute("Lookup.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"lookup": {{Name: "Lookup", Kind: ast.FunctionProcedure, Access: ast.PublicAccess}},
+			},
+			wantMember: "Lookup",
+		},
+		{
+			name:       "public Sub is not a valid default member",
+			attributes: []*ast.Attribute{attribute("Run.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"run": {{Name: "Run", Kind: ast.SubProcedure, Access: ast.PublicAccess}},
+			},
+			wantErrorText: "no publicly callable",
+		},
+		{
+			name:       "public Sub cannot expose a private Property Get as default",
+			attributes: []*ast.Attribute{attribute("Hidden.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"hidden": {
+					privateGetter,
+					{Name: "Hidden", Kind: ast.SubProcedure, Access: ast.PublicAccess},
+				},
+			},
+			wantErrorText: "no publicly callable",
+		},
+		{
 			name:       "public setter cannot expose a private getter as default",
 			attributes: []*ast.Attribute{attribute("Hidden.VB_UserMemId", "0")},
 			procedures: map[string][]*ast.ProcedureDeclaration{
