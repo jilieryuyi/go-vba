@@ -5,6 +5,7 @@ package project
 import (
 	"errors"
 	"strings"
+	"unicode"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -12,6 +13,7 @@ import (
 
 var (
 	ErrEmptyProjectName   = errors.New("project name is empty")
+	ErrInvalidProjectName = errors.New("project name must be a valid VBA identifier")
 	ErrNilModule          = errors.New("module syntax is nil")
 	ErrEmptyModuleName    = errors.New("module name is empty")
 	ErrModuleNameTooLong  = errors.New("module name exceeds the 31-character limit")
@@ -94,13 +96,41 @@ type Reference struct {
 	Target    *Project
 }
 
-// New creates an empty project with a stable, non-empty name.
+// New creates an empty project with a stable name that conforms to the
+// identifier form required by MS-VBAL §4.1. The specification's SHOULD NOT
+// guidance for "VBA" and reserved identifiers is advisory, not a MUST-level
+// rejection, and is therefore not enforced here.
 func New(name string) (*Project, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, ErrEmptyProjectName
 	}
+	if !isValidProjectIdentifier(name) {
+		return nil, ErrInvalidProjectName
+	}
 	return &Project{Name: name}, nil
+}
+
+// isValidProjectIdentifier accepts the identifier character forms supported
+// by this implementation: a Unicode letter followed by letters, digits, or
+// underscores. It deliberately does not apply the separate SHOULD NOT
+// recommendations for reserved identifiers or the name "VBA".
+func isValidProjectIdentifier(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i, r := range name {
+		if i == 0 {
+			if !unicode.IsLetter(r) {
+				return false
+			}
+			continue
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 // Identity returns the stable identity used to distinguish this loaded
