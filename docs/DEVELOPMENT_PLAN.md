@@ -12414,3 +12414,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic tests and the full CI suite; GitHub Actions jobs for the latest commits remain queued, so no pass is claimed.
 - Commits: `019bc8218d58feb9671829e627695c150675d425` (fix), `219e1f9c9e1881bfdc7743c271378c89c6517392` (regression fixture).
 - Status: property accessor groups no longer cause false-negative receiver resolution; recursive implicit conversion and runtime dispatch remain open.
+
+
+## 2026-12-20 — Multi-level Property Get receiver-chain regression
+
+- [x] Extend the consolidated default-member invocation fixture with a third concrete class (`Leaf`) and a `Child.Leaf` parameterless Public Property Get.
+- [x] Add a nested `customer.Child.Leaf(index)` regression to verify recursive receiver-type resolution across multiple concrete Property Get links.
+- [ ] Add negative multi-level cases where an intermediate getter is private, indexed, or returns Object/Variant; verify no later link can re-establish a concrete type.
+- [ ] Run gofmt, focused semantic tests, full Go tests, vet/race and Windows native Automation once CI runners execute.
+- Commit: `7aca172c4189e6cdfb397a3464265d7bbf8156b1`.
+- Status: multi-level static receiver classification now has a regression test; implicit default-member conversion and interpreter execution remain unimplemented.
