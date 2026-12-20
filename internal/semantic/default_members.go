@@ -194,3 +194,66 @@ func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
 	}
 	return argumentCount <= len(parameters)
 }
+
+// AcceptsArguments validates a concrete argument list against the default
+// member's declared parameters. Names are matched case-insensitively, duplicate
+// assignments and unknown names are rejected, and omitted Optional parameters
+// remain valid. Positional arguments cannot resume after a named argument.
+func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
+	if member == nil || member.Procedure == nil {
+		return false
+	}
+	parameters := member.Procedure.Parameters
+	assigned := make([]bool, len(parameters))
+	nameToIndex := make(map[string]int, len(parameters))
+	for index, parameter := range parameters {
+		if parameter == nil {
+			return false
+		}
+		nameToIndex[normalizeName(parameter.Name)] = index
+	}
+	nextPositional := 0
+	namedSeen := false
+	for _, argument := range arguments {
+		if argument == nil || argument.Value == nil {
+			return false
+		}
+		if argument.Name != "" {
+			namedSeen = true
+			index, ok := nameToIndex[normalizeName(argument.Name)]
+			if !ok || assigned[index] || parameters[index].ParamArray {
+				return false
+			}
+			assigned[index] = true
+			continue
+		}
+		if namedSeen {
+			return false
+		}
+		for nextPositional < len(parameters) && assigned[nextPositional] {
+			nextPositional++
+		}
+		if nextPositional == len(parameters) {
+			if len(parameters) > 0 && parameters[len(parameters)-1].ParamArray {
+				continue
+			}
+			return false
+		}
+		if parameters[nextPositional].ParamArray {
+			// A ParamArray consumes all remaining positional arguments.
+			continue
+		}
+		assigned[nextPositional] = true
+		nextPositional++
+	}
+	for index, parameter := range parameters {
+		if parameter.ParamArray || parameter.Optional {
+			continue
+		}
+		if !assigned[index] {
+			return false
+		}
+	}
+	return true
+}
+
