@@ -6045,7 +6045,13 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 	if _, err := model.AddModule(customer, "Customer.cls"); err != nil { t.Fatal(err) }
 	procedure := &ast.ProcedureDeclaration{Name: "Load", Kind: ast.SubProcedure,
 		Parameters: []*ast.Parameter{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}}
-	if _, err := model.AddModule(&ast.Module{Name: "Orders", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "Orders.bas"); err != nil { t.Fatal(err) }
+	if _, err := model.AddModule(&ast.Module{Name: "Orders", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure,
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			{Name: "lateObject", Type: &ast.TypeReference{IsObject: true}},
+			{Name: "lateVariant", Type: &ast.TypeReference{IsVariant: true}},
+		}},
+	}}, "Orders.bas"); err != nil { t.Fatal(err) }
 	analysis, err := AnalyzeProjectSemantics(model)
 	if err != nil { t.Fatal(err) }
 	arg := &ast.Argument{Value: &ast.IdentifierExpression{Name: "index"}}
@@ -6061,6 +6067,9 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 		{name: "named member call", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Item"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "unbound function call", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "CreateCustomer"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "non-call expression", expression: &ast.IdentifierExpression{Name: "customer"}, want: false},
+		{name: "Object receiver remains late bound", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "lateObject"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "Variant receiver remains late bound", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "lateVariant"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "foreign project New receiver", expression: &ast.CallExpression{Callee: &ast.NewExpression{TypeName: "Customer", ProjectIdentity: "foreign-project"}, Arguments: []*ast.Argument{arg}}, want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
