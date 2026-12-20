@@ -30,10 +30,10 @@ type ProjectScopes struct {
 	Modules         map[string]*Scope
 	Procedures      map[*ast.ProcedureDeclaration]*Scope
 	Types           map[*ast.UserTypeDeclaration]*Scope
-	TypeRegistry    *TypeRegistry
-	ModuleOptions   map[string]ModuleOptions
-	DefaultMembers map[string]*DefaultMember
-	DefaultMemberDiagnostics []source.Diagnostic
+	TypeRegistry              *TypeRegistry
+	ModuleOptions             map[string]ModuleOptions
+	DefaultMembers            map[string]*DefaultMember
+	DefaultMemberDiagnostics  []source.Diagnostic
 }
 
 // BuildProjectScopes creates project, module, procedure and user-type scopes.
