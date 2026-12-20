@@ -4854,10 +4854,10 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 		&ast.UserTypeDeclaration{
 			Access: ast.PublicAccess,
 			Name: "OuterRecord",
-			Fields: []*ast.VariableDeclarator{{
-				Name: "Inner",
-				Type: &ast.TypeReference{Name: "InnerRecord"},
-			}},
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Inner", Type: &ast.TypeReference{Name: "InnerRecord"}},
+				{Name: "Lines", Type: &ast.TypeReference{Name: "InnerRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+			},
 		},
 	)
 	relative := func(name string) ast.Expression {
@@ -4865,6 +4865,11 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 			NodeBase: ast.NodeBase{Span: testSpan()},
 			Name: name,
 		}
+	}
+	indexedLine := &ast.IndexExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Target: relative("Lines"),
+		Indices: []ast.Expression{&ast.MissingExpression{NodeBase: ast.NodeBase{Span: testSpan()}}},
 	}
 	main := &ast.Module{
 		Name: "Main",
@@ -4901,6 +4906,22 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 									Name: "Count",
 								},
 							},
+							&ast.GetFileStatement{
+								NodeBase: ast.NodeBase{Span: testSpan()},
+								Target: &ast.MemberExpression{
+									NodeBase: ast.NodeBase{Span: testSpan()},
+									Receiver: indexedLine,
+									Name: "Payload",
+								},
+							},
+							&ast.GetFileStatement{
+								NodeBase: ast.NodeBase{Span: testSpan()},
+								Target: &ast.MemberExpression{
+									NodeBase: ast.NodeBase{Span: testSpan()},
+									Receiver: indexedLine,
+									Name: "Count",
+								},
+							},
 						},
 					},
 				},
@@ -4923,7 +4944,7 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 			}
 		}
 	}
-	if forbidden != 1 {
-		t.Fatalf("forbidden With-relative nested UDT Get target diagnostics = %d, want 1 (Object leaf only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	if forbidden != 2 {
+		t.Fatalf("forbidden With-relative nested UDT Get target diagnostics = %d, want 2 (Object leaves only); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
