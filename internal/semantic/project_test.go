@@ -4606,8 +4606,8 @@ func TestAnalyzeProjectSemanticsChecksMultidimensionalGetArrayElementTypes(t *te
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "records", Type: &ast.TypeReference{Name: "ContainsObject"}, IsArray: true},
-				{Name: "safeRecords", Type: &ast.TypeReference{Name: "SafeRecord"}, IsArray: true},
+				{Name: "records", Type: &ast.TypeReference{Name: "ContainsObject"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}},
+				{Name: "safeRecords", Type: &ast.TypeReference{Name: "SafeRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}},
 			}},
 			&ast.ProcedureDeclaration{
 				Name: "Read",
