@@ -23917,3 +23917,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] CI runs #26186, #26185, #26184 remain queued; Go 1.23 Test and Windows native Automation jobs have no steps/logs. No test pass is claimed.
 - Normative sources: MS-VBAL 5.6.3 Member Resolution and 5.6.2.2 Evaluation to a simple data value.
 - Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+
+
+## 2026-12-20 — Default-member metadata continuation checkpoint
+
+- Current branch baseline observed: `main` at `eeb20637068e9ba25abc42100b16f6145dbc2c28`.
+- Reconfirmed the semantic architecture: module attributes live on `ast.Module.Attributes`; declarations and class members are indexed in `ProjectScopes`. This supports a separate metadata view without mutating the parsed AST.
+- Next implementation slice is intentionally narrow: collect class-scoped `VB_UserMemId = 0` procedure candidates, resolve the attribute's member-qualified target to exactly one declaration, and reject malformed/duplicate/missing/ambiguous candidates. Candidate discovery must accept both Public default Property Get and Public default Function.
+- Keep `VB_UserMemId` (procedure) distinct from `VB_VarUserMemId` (variable/constant); zero-argument compatibility is a separate evaluation rule and must not be folded into metadata discovery.
+- Tests must extend `internal/semantic/project_test.go` and existing parser tests only; no new test file for an individual case.
+- CI run #26186 (ID `50559394241`) currently has `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` queued with no steps. This is not a pass; focused/full local test execution has not been performed in this environment.
+- Overall MS-VBAL protocol coverage remains unmeasured. Checklist completion, test count, or queued CI must not be represented as protocol coverage. The 100% target remains open.
