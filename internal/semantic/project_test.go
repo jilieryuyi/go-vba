@@ -5140,3 +5140,61 @@ func TestAnalyzeProjectSemanticsChecksReferencedQualifiedModuleGetTargets(t *tes
 		t.Fatalf("forbidden referenced-qualified module Get target diagnostics = %d, want 1 (imported Object variable only); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsDoesNotExposePrivateReferencedModuleGetTargets(t *testing.T) {
+	tests := []struct {
+		name string
+		access ast.AccessModifier
+		privateModule bool
+	}{
+		{name: "private member", access: ast.PrivateAccess},
+		{name: "option private module", access: ast.PublicAccess, privateModule: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library, err := project.New("HiddenGetLibrary")
+			if err != nil { t.Fatal(err) }
+			storage := &ast.Module{
+				Name: "Storage", Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{Access: test.access, Variables: []*ast.VariableDeclarator{
+						{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+					}},
+				},
+			}
+			if test.privateModule {
+				storage.Options = []*ast.OptionStatement{{
+					Name: "Private",
+					Value: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Module"},
+				}}
+			}
+			if _, err := library.AddModule(storage, "Storage.bas"); err != nil { t.Fatal(err) }
+			model, err := project.New("HiddenReferencedGetTargets")
+			if err != nil { t.Fatal(err) }
+			if err := model.AddProjectReference("LibraryAlias", library); err != nil { t.Fatal(err) }
+			target := &ast.MemberExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Receiver: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "LibraryAlias"},
+					Name: "Storage",
+				},
+				Name: "Payload",
+			}
+			main := &ast.Module{Name: "Main", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: target},
+				}},
+			}}
+			if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+			analysis, err := AnalyzeProjectSemantics(model)
+			if err != nil { t.Fatal(err) }
+			for _, diagnostic := range analysis.Diagnostics {
+				if diagnostic.Code == diagnosticGetTargetForbiddenType || diagnostic.Code == diagnosticGetTargetNotVariable {
+					t.Errorf("inaccessible referenced member produced Get target diagnostic: %+v", diagnostic)
+				}
+			}
+		})
+	}
+}
