@@ -24043,3 +24043,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] When runners become available, inspect both job logs, repair any failures, and update this status entry with actual conclusions.
 - Protocol scope: MS-VBAL §§5.6.2–5.6.3 explicit default-member call/index forms and argument compatibility. This is test evidence only; implementation completeness and total protocol coverage remain unmeasured.
 - Status: regression committed; executable validation pending.
+
+
+- [x] Extended explicit default Function invocation regression with a valid named required argument and rejection of an unknown named argument in the same internal/semantic/project_test.go file.
+- [x] Recorded incremental plan progress; commits: 66d6e7f7fccb29603a58bfd1911eb76844079051 (test), 900825d1b2c4b285d23a68f5b18698c88232dfb2 (plan).
+- CI recheck: push run 50567518353 for test commit 1104b57d3aa63a59fbb6f0912a4378460b96527a remains queued for both Linux Go 1.23 and Windows native Automation; later test commit 66d6e7f7fccb29603a58bfd1911eb76844079051 has no run visible yet. No test pass is claimed.
+- [ ] Recheck Actions for the latest test commit and run focused/full Go tests, vet/race, and Windows native Automation; fix actionable failures.
