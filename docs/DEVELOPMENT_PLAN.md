@@ -1,3 +1,13 @@
+## 2026-12-20 — ParamArray calls reject all named arguments
+
+- [x] Cross-checked Microsoft VBA Help: procedures declaring ParamArray require every call argument to be positional, not merely the ParamArray tail itself.
+- [x] Updated the shared source/Host argument planner to reject any named argument whenever the target signature contains ParamArray, before expression evaluation or Host reads.
+- [x] Added a source-level side-effect regression to `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
+- [ ] Add/verify Host bridge named-argument rejection and run focused/full tests.
+- Status: shared planner rule and source regression committed; Host and CI verification pending.
+- Commits: `345a3e976a67728fc1e2ff610ef848617885b0fd`, `e7390c4aaef2f0f22bfab289cc8a96c3f689e063`.
+- Reference: Microsoft VBA Help, "A procedure with a ParamArray argument cannot be called with named arguments"; MS-VBAL 5.6.13.1.
+
 ## 2026-12-20 — ParamArray omission propagation across invocation bridges
 
 - [x] Audited the Project and Host invocation bridges after introducing the skipped-element sentinel; found both had independent ParamArray packing paths.
