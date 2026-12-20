@@ -12146,3 +12146,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic/parser tests and `go test ./...`; the GitHub Actions runner has not yet supplied executable job steps.
 - [ ] Continue with the separate use-site semantics for implicit/default-member invocation, including indexed access and concrete receiver type binding. Object/Variant late binding remains unresolved unless a concrete class identity is available.
 - Status: metadata collection and validation are implemented; semantic expression rewriting/resolution is not claimed complete. Overall MS-VBAL clause coverage remains unmeasured; the 100% target remains open.
+
+
+### Follow-up correction — signed non-default member IDs
+
+- [x] Preserve negative integer `VB_UserMemId` values as ordinary dispatch IDs rather than misclassifying them as malformed metadata. In particular, `_NewEnum` commonly uses `-4`; only numeric zero selects the default member.
+- [x] Extend the existing semantic test file with a negative dispatch-ID regression.
+- [ ] Re-run focused and full tests when a CI runner becomes available.
