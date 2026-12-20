@@ -2654,10 +2654,11 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		// when declared ByRef. Host assignment has no source l-value to alias.
 		valueArgument = procedureArgument{value: value.Clone(), forcedByVal: true}
 	} else {
-		valueArgument, err = o.hostMemberArgument(valueParameter, value)
-		if err != nil {
-			return runtime.Variant{}, err
+		bound, bindErr := o.hostMemberArgument(valueParameter, value)
+		if bindErr != nil {
+			return runtime.Variant{}, bindErr
 		}
+		valueArgument = bound
 	}
 	arguments[len(procedure.Parameters)-1] = valueArgument
 	return o.invokeBound(procedure, arguments)
