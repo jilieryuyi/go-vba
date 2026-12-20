@@ -38,12 +38,6 @@ func LoadSources(name, guid string, sources []ModuleSource) (*Project, []source.
 		if moduleName == "" {
 			return nil, diagnostics, fmt.Errorf("project loader: source %d has an empty module name", index)
 		}
-		for _, previous := range parsed {
-			if strings.EqualFold(previous.Name, moduleName) {
-				return nil, diagnostics, fmt.Errorf("project loader: duplicate module %q", moduleName)
-			}
-		}
-
 		tokens, lexDiagnostics := lexer.New(input.Text).Scan()
 		diagnostics = append(diagnostics, lexDiagnostics...)
 		module, parseDiagnostics := parser.New(tokens).ParseModule(moduleName, input.Kind)
