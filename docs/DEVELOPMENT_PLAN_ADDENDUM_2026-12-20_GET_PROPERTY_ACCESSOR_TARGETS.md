@@ -7,7 +7,8 @@
 - [x] Assert an indexed Object-returning Property Get produces SEM030 only, never the forbidden-variable-type diagnostic SEM031.
 - [x] Keep all semantic regressions in the existing `internal/semantic/project_test.go`.
 - [x] Add a semantic regression for call-shaped implicit default Property Get targets (`obj(args)`): reject the property invocation as a non-variable Get target (SEM030), without misreporting the property's Object result as SEM031.
-- [ ] Extend the matrix to nested default-member chains and array-vs-call parse distinctions. Explicit member-call target regression added to `internal/semantic/project_test.go` (commit `a0df5b2d12f409a140cdbdb0dd9c07c276cc40fb`); pending CI execution.
+- [x] Preserve known non-variable classification through member access on a default Property Get result; add nested-chain regression in `internal/semantic/project_test.go` (implementation `dc6ab131480bcc0605972526af98418b0195b0df`, test `7d9f5c63165d6acd05f9d50b53ce9fdf4bd880a2`).
+- [ ] Verify nested-chain regression in CI and extend array-vs-call parse distinctions. Explicit member-call target regression added to `internal/semantic/project_test.go` (commit `a0df5b2d12f409a140cdbdb0dd9c07c276cc40fb`); pending CI execution.
 - [ ] Audit late-bound Object/Variant and ambiguous receiver cases; preserve unresolved status when static declaration binding cannot prove the target kind.
 - [ ] Validate AST fixture shape with focused tests, full `go test ./...`, and Linux/Windows CI. No pass is claimed while Actions jobs remain queued.
 
@@ -31,3 +32,10 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - Latest HEAD `d3356e6852d28a3c61ddcec2fd3d88a56030dd1f` has Actions run #26303 queued (Go 1.23 and Windows native Automation jobs have not started).
 - Local checkout/test execution was unavailable in this environment because the GitHub host could not be resolved; no local test pass is claimed.
 - Explicit Property Get call target regression is committed, but remains unverified until CI runs.
+
+
+## Nested default-member chain follow-up
+
+- The Get-target resolver now carries a known non-variable classification through member selection on a call/property result. This closes the previous "known receiver but non-variable" gap for expressions shaped like `customer(1).Name`.
+- Regression expects SEM030 exactly once and SEM031 zero times for a nested member selected from an implicit default Property Get result.
+- Validation remains pending: Actions queue has not started the recent runs; do not count the regression as verified.
