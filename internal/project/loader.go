@@ -109,18 +109,14 @@ func validateProjectModuleAttributes(kind ProjectKind, module *ast.Module) error
 	if kind != SourceProject || module == nil || module.Kind == ast.StandardModule {
 		return nil
 	}
-	for _, attribute := range moduleHeaderAttributes(module) {
-		if attribute == nil {
-			continue
-		}
-		value, ok := booleanHeaderValue(attribute.Value)
-		if !ok || !value {
-			continue
-		}
-		switch strings.ToLower(attribute.Name) {
-		case "vb_creatable", "vb_globalnamespace":
-			return fmt.Errorf("%s must be False in a VBA source project", attribute.Name)
-		}
+	// Resolve effective values first: MS-VBAL §4.2 uses the last occurrence
+	// of each class attribute, so superseded values must not trigger errors.
+	attributes := classModuleAttributes(module)
+	if attributes.Creatable {
+		return fmt.Errorf("VB_Creatable must be False in a VBA source project")
+	}
+	if attributes.GlobalNameSpace {
+		return fmt.Errorf("VB_GlobalNameSpace must be False in a VBA source project")
 	}
 	return nil
 }
