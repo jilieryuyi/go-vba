@@ -1292,3 +1292,47 @@ func TestLoadSourcesResolvesEachClassModuleBooleanAttribute(t *testing.T) {
 	}
 }
 
+
+
+func TestLoadSourcesEnforcesProjectKindModuleAttributePolicy(t *testing.T) {
+	cases := []struct {
+		name string
+		kind ProjectKind
+		attribute string
+		wantError bool
+	}{
+		{name: "source creatable true rejected", kind: SourceProject, attribute: "VB_Creatable", wantError: true},
+		{name: "source global namespace true rejected", kind: SourceProject, attribute: "VB_GlobalNameSpace", wantError: true},
+		{name: "source creatable false accepted", kind: SourceProject, attribute: "VB_Creatable = False"},
+		{name: "source global namespace false accepted", kind: SourceProject, attribute: "VB_GlobalNameSpace = False"},
+		{name: "library creatable true allowed", kind: LibraryProject, attribute: "VB_Creatable = True"},
+		{name: "library global namespace true allowed", kind: LibraryProject, attribute: "VB_GlobalNameSpace = True"},
+		{name: "host policy remains host-defined", kind: HostProject, attribute: "VB_Creatable = True"},
+		{name: "unspecified policy remains compatible", kind: ProjectKindUnspecified, attribute: "VB_GlobalNameSpace = True"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			attribute := tc.attribute
+			if !strings.Contains(attribute, "=") {
+				attribute += " = True"
+			}
+			text := "Attribute VB_Name = \"Widget\"\nAttribute " + attribute + "\nPublic Sub Run()\nEnd Sub"
+			loaded, _, err := LoadSourcesWithKind("Attributes", "", tc.kind, []ModuleSource{{
+				Name: "Widget", Kind: ast.ClassModule, Path: "Widget.cls", Text: text,
+			}})
+			if tc.wantError {
+				if err == nil || loaded != nil || !strings.Contains(err.Error(), "must be False in a VBA source project") {
+					t.Fatalf("project = %#v, err = %v; want source-project policy error", loaded, err)
+				}
+				return
+			}
+			if err != nil || loaded == nil {
+				t.Fatalf("project = %#v, err = %v; want accepted project kind %v", loaded, err, tc.kind)
+			}
+			if loaded.Kind != tc.kind {
+				t.Fatalf("project kind = %v, want %v", loaded.Kind, tc.kind)
+			}
+		})
+	}
+}
+
