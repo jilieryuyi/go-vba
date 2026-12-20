@@ -2,7 +2,8 @@
 
 - [x] Shared planner now rejects named arguments for any procedure signature containing ParamArray, including names mapped to preceding fixed parameters.
 - [x] Added source regression proving rejection happens before the named argument expression runs.
-- [ ] Host bridge regression and full validation pending.
+- [x] Added Host bridge named-argument rejection to the consolidated ParamArray regression.
+- [ ] Full validation pending.
 - Commits: `345a3e976a67728fc1e2ff610ef848617885b0fd`, `e7390c4aaef2f0f22bfab289cc8a96c3f689e063`.
 
 ---
@@ -34,7 +35,7 @@
 ## 2026-12-20 — Source-level ParamArray omitted-element preflight
 
 - [x] Audited the current planner: `planArgumentPositions` rejects an omitted placeholder once positional assignment reaches the final ParamArray slot, before argument evaluation.
-- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`. The source call has a missing middle element and side-effecting expressions on both sides; the test asserts `ErrUnsupportedArgument`, zero side effects, and restored procedure frame.
+- [x] Historical note: the initial expectation that omitted ParamArray placeholders must be rejected was incorrect; its test was replaced by the later skip-element regression.
 - [x] Commit: `e727893df38fccf705738ecd8b2a3dbb6b8a750d`.
 - [ ] Focused test and full Go suite have not been executed in this continuation. No test pass is claimed.
 - [ ] Recheck push Actions for this commit; the prior observed Run #26349 for parent HEAD `454350d2` was queued, and no new run was returned for this commit at the first lookup.
