@@ -21,10 +21,20 @@ type ModuleSource struct {
 	Text string
 }
 
-// LoadSources lexes and parses every source module, then publishes the Project
-// only when all modules are valid. Input order is preserved. No partially
-// populated Project escapes when a source or module registration fails.
+// LoadSources lexes and parses source units while allowing host-supplied module
+// names for headerless fragments. When a VB_Name header is present, it is
+// authoritative. Use LoadSourcesStrict for MS-VBAL-conforming project sources.
 func LoadSources(name, guid string, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
+	return loadSources(name, guid, sources, false)
+}
+
+// LoadSourcesStrict requires each source unit to provide a valid MS-VBAL module
+// header and derives its logical module identity from VB_Name.
+func LoadSourcesStrict(name, guid string, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
+	return loadSources(name, guid, sources, true)
+}
+
+func loadSources(name, guid string, sources []ModuleSource, requireHeader bool) (*Project, []source.Diagnostic, error) {
 	staging, err := New(name)
 	if err != nil {
 		return nil, nil, err
@@ -49,6 +59,8 @@ func LoadSources(name, guid string, sources []ModuleSource) (*Project, []source.
 			return nil, diagnostics, fmt.Errorf("project loader: module %q: %w", moduleName, headerErr)
 		} else if found {
 			module.Name = declaredName
+		} else if requireHeader {
+			return nil, diagnostics, fmt.Errorf("project loader: module %q is missing its required VB_Name header", moduleName)
 		}
 		if len([]rune(module.Name)) > 31 {
 			return nil, diagnostics, fmt.Errorf("project loader: module name %q exceeds the 31-character limit", module.Name)
