@@ -863,17 +863,36 @@ func (c *EvaluationContext) registerClassModuleWithIdentity(module *ast.Module, 
 	return nil
 }
 
-// attributeNumber reads the numeric literal forms accepted in exported
-// Attribute values, including a leading unary sign.
-func attributeNumber(expression ast.Expression) (float64, bool) {
+// attributeNumber reads the integer literal forms accepted for
+// VB_UserMemId, including hexadecimal/octal notation and a leading sign.
+// Floating-point literals are deliberately rejected to match semantic analysis.
+func attributeNumber(expression ast.Expression) (int64, bool) {
 	switch value := expression.(type) {
 	case *ast.LiteralExpression:
-		if value == nil || (value.Token.Kind != token.IntegerLiteral && value.Token.Kind != token.FloatingLiteral) {
+		if value == nil || value.Token.Kind != token.IntegerLiteral {
 			return 0, false
 		}
-		lexeme := strings.TrimRight(strings.TrimSpace(value.Token.Lexeme), "&%#!@")
-		number, err := strconv.ParseFloat(lexeme, 64)
-		return number, err == nil
+		lexeme := strings.ReplaceAll(strings.TrimSpace(value.Token.Lexeme), "_", "")
+		lexeme = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(lexeme, "&"), "%"), "^")
+		if lexeme == "" {
+			return 0, false
+		}
+		if len(lexeme) > 2 && strings.EqualFold(lexeme[:2], "&H") {
+			parsed, err := strconv.ParseUint(lexeme[2:], 16, 64)
+			if err != nil || parsed > uint64(^uint64(0)>>1) {
+				return 0, false
+			}
+			return int64(parsed), true
+		}
+		if len(lexeme) > 2 && strings.EqualFold(lexeme[:2], "&O") {
+			parsed, err := strconv.ParseUint(lexeme[2:], 8, 64)
+			if err != nil || parsed > uint64(^uint64(0)>>1) {
+				return 0, false
+			}
+			return int64(parsed), true
+		}
+		parsed, err := strconv.ParseInt(lexeme, 10, 64)
+		return parsed, err == nil
 	case *ast.UnaryExpression:
 		if value == nil || (value.Operator.Kind != token.Plus && value.Operator.Kind != token.Minus) {
 			return 0, false
@@ -883,6 +902,9 @@ func attributeNumber(expression ast.Expression) (float64, bool) {
 			return 0, false
 		}
 		if value.Operator.Kind == token.Minus {
+			if number == -1<<63 {
+				return 0, false
+			}
 			return -number, true
 		}
 		return number, true
