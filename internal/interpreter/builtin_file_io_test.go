@@ -3661,6 +3661,7 @@ func TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit(t *testing.T
 	}
 	if sourceCtx.openFiles[4] != nil {
 		t.Fatal("failed source Open with restrictive Lock registered a file number")
+	}
 }
 
 func TestOpenAccessModeRestrictionsMatchVBASpecification(t *testing.T) {
