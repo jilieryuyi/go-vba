@@ -23833,3 +23833,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Source-level Binary Get writes `record.Payload.Value`; the test checks the nested leaf value and confirms the sibling field remains unchanged.
 - Test commit: `8a5602e8daa7dbf29aa6708eaeb52ab3bcf3cb68`; plan commit: `27f5ee162ca9096ac4004defe8067b4dc3dec779`.
 - Validation remains pending. No local execution or CI pass is claimed.
+
+
+## 2026-12-20 — Late-bound Get-target classification boundary
+
+- [x] Added Object- and Variant-receiver member cases to the consolidated `internal/semantic/project_test.go`.
+- [x] Asserted that unresolved late-bound members do not receive speculative SEM030/SEM031 diagnostics.
+- [x] No production behavior change and no additional test file.
+- [ ] Focused/full Go tests and Windows native Automation CI remain pending; inspect actual job steps before claiming validation.
+- Test commit: d3de9ba2f153690fcc06df1843d0deff9a51ce2a.
+- Plan commit: f8bb87ef16242661357ca036e73a6a043e5bf5f8.
+- Protocol scope: targeted unresolved receiver boundary under MS-VBAL §5.4.5.12; full clause and overall protocol coverage remain open and unmeasured.
