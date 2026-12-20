@@ -12300,3 +12300,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Semantic implementation must therefore classify the target using resolved symbol/type information and preserve the argument queue; it must not convert every parenthesized identifier/member into a call or index based only on syntax.
 - [ ] Continue P0 use-site analysis with concrete class identity, signature compatibility (required/Optional/ParamArray), and Object/Variant late-binding exclusions. Runtime dispatch remains a separate follow-up.
 - Validation: parser regression is committed, but focused/full tests and CI remain pending actual runner execution.
+
+
+## 2026-12-20 — Concrete receiver expression type resolution for default members
+
+- [x] Resolve declared scalar receiver types for identifiers in module and procedure scope; reject arrays, untyped declarations, ambiguous names, and unsupported declaration kinds.
+- [x] Resolve concrete receiver types for parenthesized expressions and `New ClassName` expressions belonging to the current project.
+- [x] Add the expression-level default-member argument compatibility predicate without rewriting or mutating the source AST.
+- [x] Keep unresolved member chains and function-call results unresolved until their own member/signature binding exists; do not infer runtime Object/Variant contents as static class identity.
+- [x] Consolidate receiver-type and default-member argument regressions in `internal/semantic/project_test.go`; no new test file.
+- [ ] Execute focused semantic tests, full `go test ./...`, race/vet/format checks, and Windows native Automation CI.
+- [ ] Continue the use-site matrix for explicit member chains/indexed calls, omitted-parentheses/simple-value conversion, Optional/defaulted/ParamArray signatures, and bounded recursive default-member chains; preserve the original argument queue and expression context.
+- [ ] Keep runtime dispatch/error mapping separate from static receiver classification until the interpreter's object dispatch contract is verified against MS-VBAL.
+- Commits: `4cbcb52567ffebcce245b7ada670fbb21ab94fe4` (declared receiver type resolution), `3de4fcd3f203c470333d9fd80b08f5850ee36f5b` (identifier call-gate tests), `e34996f1b7ec3bf48502c29db36efc4c1973087e` (receiver expression resolution), `8de04e0491929880f0fd8aa088184c1747f676fa` (expression regression tests), `c9ce3570af880adc5c39b560b8ebfc93bd29093c` (plan tracking).
+- CI checkpoint: Go workflow run #26253 (ID `50565091324`) has both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` queued; combined commit status is pending with no completed checks. Queued is not a pass.
+- Status: static concrete-receiver classification is implemented at source/test level; executable validation is pending. Overall MS-VBAL protocol coverage remains unmeasured; the 100% target remains open.
