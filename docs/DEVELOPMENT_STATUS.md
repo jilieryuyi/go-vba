@@ -24239,3 +24239,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - [x] Added the corresponding semantic-analysis test for floating `VB_UserMemId = 0.0` and aligned runtime test assertions with the integer-specific error message.
 - Semantic regression commit: `258cc9fdff7fd1f870991f9295e8017e48c795f5`; interpreter assertion commit: `0c92f1ed9bc689ef27cea0f1a9e7bafa3a122728`.
+
+
+## 2026-12-20 — Grouped Property Get/Let/Set receiver regression
+
+- [x] Added a Public Property Let accessor alongside the existing Public Property Get and Property Set for `Customer.Child` in the consolidated `internal/semantic/project_test.go` fixture.
+- [x] Existing multi-level default-member receiver coverage now exercises a full Get/Let/Set accessor group and ensures the unique getter remains the receiver type source.
+- [x] No new test file.
+- [ ] Focused and full Go test execution remains pending; inspect Actions after runner allocation.
+- Test commit: `987b7585a80267e188abb219e270c87d5b9438c5`.
+- Plan commit: f436defe4f0d274a82edc9deac85af71ce526585.
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
