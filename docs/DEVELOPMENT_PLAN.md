@@ -1,3 +1,13 @@
+## 2026-12-20 — VB_UserMemId LongLong integer suffix
+
+- [x] Confirmed the VBA lexer accepts `^` as the LongLong numeric type-declaration character and preserves it in integer-literal tokens.
+- [x] Extended `vbaIntegerAttributeValue` to normalize the LongLong suffix alongside `%` and `&` before parsing the integer value.
+- [x] Added the `0^` regression to the existing `internal/semantic/project_test.go` default-member metadata table; no new test file.
+- [ ] Execute focused semantic tests and full Go tests; inspect the push Actions runs and both Linux/Windows job logs.
+- Status: implementation and regression committed; CI execution pending. This closes one literal-normalization case only; default-member binding semantics and overall MS-VBAL coverage remain open and unmeasured.
+
+---
+
 ## 2026-12-20 — VB_UserMemId integer type-declaration suffix
 
 - [x] Continued the default-member attribute literal audit and found that `vbaIntegerAttributeValue` accepted the Long suffix `&` but rejected the Integer suffix `%`, although both are integer type-declaration characters.
