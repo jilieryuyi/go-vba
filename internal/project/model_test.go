@@ -1183,3 +1183,25 @@ func TestLoadSourcesIgnoresMemberAttributeForModuleIdentity(t *testing.T) {
 		t.Fatal("member attribute after module body must not replace module identity")
 	}
 }
+
+
+func TestLoadSourcesStrictRequiresAndUsesModuleHeaders(t *testing.T) {
+	if loaded, _, err := LoadSourcesStrict("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.StandardModule, Text: "Option Explicit",
+	}}); err == nil || loaded != nil {
+		t.Fatalf("headerless strict load = %#v, %v; want rejection", loaded, err)
+	}
+	loaded, diagnostics, err := LoadSourcesStrict("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.StandardModule,
+		Text: "Attribute VB_Name = \"LogicalName\"\nOption Explicit",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diagnostics) != 0 || loaded == nil {
+		t.Fatalf("strict load = %#v, diagnostics = %+v", loaded, diagnostics)
+	}
+	if _, ok := loaded.FindModule("LogicalName"); !ok {
+		t.Fatal("strict loader did not use VB_Name")
+	}
+}
