@@ -5981,6 +5981,18 @@ func TestProjectAnalysisResolveIdentifierTypeForDefaultMemberReceivers(t *testin
 	if !analysis.CanInvokeDefaultMemberForIdentifier("Orders", nil, "current", argument) {
 		t.Fatal("typed module variable must accept its default member's required argument")
 	}
+	if !analysis.CanInvokeDefaultMemberForExpression("Orders", procedure, &ast.NewExpression{TypeName: "Customer"}, argument) {
+		t.Fatal("New Customer expression must resolve its concrete default-member receiver")
+	}
+	if !analysis.CanInvokeDefaultMemberForExpression("Orders", procedure, &ast.ParenthesizedExpression{Inner: &ast.IdentifierExpression{Name: "input"}}, argument) {
+		t.Fatal("parenthesized typed identifier must retain its default-member receiver type")
+	}
+	if analysis.CanInvokeDefaultMemberForExpression("Orders", procedure, &ast.NewExpression{TypeName: "Customer", ProjectIdentity: "foreign-project"}, argument) {
+		t.Fatal("foreign-project New expression must not resolve as a local default-member receiver")
+	}
+	if analysis.CanInvokeDefaultMemberForExpression("Orders", procedure, &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "CreateCustomer"}}, argument) {
+		t.Fatal("unbound function call must remain unresolved as a receiver")
+	}
 	if analysis.CanInvokeDefaultMemberForIdentifier("Orders", nil, "customers", argument) {
 		t.Fatal("class array must not be treated as a scalar default-member receiver")
 	}
