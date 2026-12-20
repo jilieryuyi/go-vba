@@ -7345,3 +7345,38 @@ func TestDiagnoseImplementsDirectiveReportsUnresolvedQualifiedReference(t *testi
 	}
 }
 
+
+
+func TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity(t *testing.T) {
+	library, err := project.New("Contracts")
+	if err != nil { t.Fatal(err) }
+	exposed := func() []*ast.Attribute {
+		return []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.LiteralExpression{Token: token.Token{Kind: token.Keyword, Lexeme: "True"}}}}
+	}
+	if _, err := library.AddModule(&ast.Module{Name: "Payload", Kind: ast.ClassModule, Attributes: exposed()}, "Payload.cls"); err != nil { t.Fatal(err) }
+	interfaceModule := &ast.Module{
+		Name: "IWorker", Kind: ast.ClassModule, Attributes: exposed(),
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Run", Kind: ast.SubProcedure, Access: ast.PublicAccess,
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Payload"}, Passing: ast.ByVal}}},
+		},
+	}
+	if _, err := library.AddModule(interfaceModule, "IWorker.cls"); err != nil { t.Fatal(err) }
+	consumer, err := project.New("Application")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("Contracts", library); err != nil { t.Fatal(err) }
+	if _, err := consumer.AddModule(&ast.Module{Name: "Payload", Kind: ast.ClassModule}, "Payload.cls"); err != nil { t.Fatal(err) }
+	implementation := &ast.Module{
+		Name: "Worker", Kind: ast.ClassModule, Implements: []string{"Contracts.IWorker"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "IWorker_Run", Kind: ast.SubProcedure, Access: ast.PrivateAccess,
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Payload"}, Passing: ast.ByVal}}},
+		},
+	}
+	if _, err := consumer.AddModule(implementation, "Worker.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(consumer)
+	if !hasDiagnosticCode(got, "SEM048") {
+		t.Fatalf("same-spelled but differently-owned class parameter types must not conform: %+v", got)
+	}
+}
+
