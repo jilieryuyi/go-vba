@@ -5815,6 +5815,44 @@ func TestAnalyzeProjectSemanticsDistinguishesArrayElementAndFunctionCallGetTarge
 }
 
 
+
+func TestAnalyzeProjectSemanticsAcceptsUDTArrayFieldGetTarget(t *testing.T) {
+	model, err := project.New("UDTArrayFieldGetTarget")
+	if err != nil { t.Fatal(err) }
+	record := &ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.UserTypeDeclaration{
+			Name: "Record",
+			Fields: []*ast.VariableDeclarator{{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "record", Type: &ast.TypeReference{Name: "Record"}}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"}, Name: "items"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{record, main} {
+		if _, err := model.AddModule(module, module.Name); err != nil { t.Fatal(err) }
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable || diagnostic.Code == diagnosticGetTargetForbiddenType {
+			t.Fatalf("UDT array field element should be a valid Get target: %+v", diagnostic)
+		}
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
