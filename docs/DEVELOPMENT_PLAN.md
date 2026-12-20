@@ -12400,3 +12400,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic tests and full CI; all recent Actions jobs are still queued.
 - Commits: `739a696b283cfe5f1733fe3b5201f16c08a8a2c6` (implementation), `8c6a6ebd40dd11c4b44489739ecc1708e22f2b94` (tests).
 - Status: explicit concrete Property Get receiver chains are now classifiable; recursive implicit conversion and runtime dispatch remain separate tasks.
+
+
+- Receiver-chain negative matrix added in the existing semantic test file: private Property Get, indexed Property Get requiring an omitted argument, and intrinsic String return types must not be accepted as concrete class receivers. Commit: `e4fadf19c4fae82b1d6f0c923b2fd7f1c784bf8f`.
