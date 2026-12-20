@@ -18,6 +18,7 @@ var (
 	ErrDuplicateModule    = errors.New("module name already exists in project")
 	ErrEmptyReferenceName = errors.New("reference name is empty")
 	ErrDuplicateReference = errors.New("reference name already exists in project")
+	ErrModuleNameConflictsProject = errors.New("module name conflicts with project or referenced project name")
 	ErrNilReferenceTarget = errors.New("project reference target is nil")
 )
 
@@ -132,6 +133,15 @@ func (p *Project) AddModule(syntax *ast.Module, sourcePath string) (*Module, err
 	if _, exists := p.FindModule(name); exists {
 		return nil, ErrDuplicateModule
 	}
+	if strings.EqualFold(name, p.Name) {
+		return nil, ErrModuleNameConflictsProject
+	}
+	for _, reference := range p.References {
+		if strings.EqualFold(name, reference.Name) ||
+			(reference.Target != nil && strings.EqualFold(name, reference.Target.Name)) {
+			return nil, ErrModuleNameConflictsProject
+		}
+	}
 
 	module := &Module{
 		Name:       name,
@@ -213,8 +223,18 @@ func (p *Project) AddReference(reference Reference) error {
 	if reference.Name == "" {
 		return ErrEmptyReferenceName
 	}
+	for _, module := range p.Modules {
+		if module != nil && (strings.EqualFold(module.Name, reference.Name) ||
+			(reference.Target != nil && strings.EqualFold(module.Name, reference.Target.Name))) {
+			return ErrModuleNameConflictsProject
+		}
+	}
 	for _, existing := range p.References {
 		if strings.EqualFold(existing.Name, reference.Name) {
+			return ErrDuplicateReference
+		}
+		if reference.Target != nil && existing.Target != nil &&
+			strings.EqualFold(existing.Target.Name, reference.Target.Name) {
 			return ErrDuplicateReference
 		}
 	}
