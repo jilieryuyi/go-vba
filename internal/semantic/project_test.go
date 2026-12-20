@@ -6033,6 +6033,35 @@ func TestAnalyzeProjectSemanticsAcceptsMultiHopReferencedClassArrayGetTarget(t *
 }
 
 
+
+func TestAnalyzeProjectSemanticsAcceptsArrayParameterGetTarget(t *testing.T) {
+	model, err := project.New("ArrayParameterGetTarget")
+	if err != nil { t.Fatal(err) }
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Name: "Read", Kind: ast.SubProcedure,
+			Parameters: []*ast.Parameter{{Name: "values", IsArray: true, Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}}},
+			Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "values"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			},
+		}},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable || diagnostic.Code == diagnosticGetTargetForbiddenType {
+			t.Fatalf("array parameter element should be a valid Get target: %+v", diagnostic)
+		}
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
