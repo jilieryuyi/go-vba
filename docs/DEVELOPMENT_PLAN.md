@@ -1,3 +1,21 @@
+## 2026-12-21 — CI 编译阻塞修复与协议覆盖率续进
+
+- [x] 检查 main HEAD `2a8bd3ec1b846aaa7d3dd10a73835c8c75f14f40` 对应 Actions run #50576113943 的 Linux / Windows 任务日志，确认失败不是 Runner 无分配，而是源代码编译错误。
+- [x] 修复 `internal/interpreter/builtin_file_io_test.go` 中 restrictive Lock 测试缺失的函数闭合大括号。
+- [x] 修复 `internal/semantic/project_test.go` 中嵌套 With / Get AST fixture 多余的闭合大括号；测试仍归并在既有 `project_test.go`。
+- [x] 修复 `internal/interpreter/class_runtime.go` 中 Property setter 参数绑定引用未声明 `err` 的问题，改用局部 `bindErr`。
+- [x] 移除 `internal/interpreter/context.go` 未使用的 `math` import。
+- [ ] 等待上述修复提交触发的 CI 完成；不得仅因步骤已启动而标记验证通过。
+- [ ] CI 通过后继续 LP-03 / LP-06：补齐 Variant 数组布局、UDT 字段/数组形状、Get/Put 游标和失败原子性边界；同模块测试只扩展既有测试文件。
+- [ ] 继续 LP-01：将新增覆盖映射到 MS-VBAL 规范条款、实现入口、回归测试及实际 CI 证据，保持协议覆盖率未量化时不宣称百分比。
+
+提交记录：
+- `36455e63112709b8136aff7be0f8eb900663acc3` — 补齐 File I/O 测试函数闭合。
+- `5723cdb0696368c2e87d79ca626baa1f68b712f8` — 修复语义测试 AST fixture。
+- `23331b29c3d64816ec1377260a13d462e9b16304` — 修复 setter 局部错误变量。
+- `1bdf0363f88587e08edf6d560f87f437c4e55c27` — 移除未使用 import。
+- CI：修复提交对应 run #50688173860、#50688187509、#50688195145；检查时 Linux 与 Windows native 任务均在运行，尚无最终结果。
+
 ## 2026-12-20 — Implements property kind selection correction
 
 - [x] Determine required Property Get/Let/Set combination from the resolved interface variable type, including qualified referenced class types (class instances require Get/Set; value types require Get/Let; Variant requires all three).
