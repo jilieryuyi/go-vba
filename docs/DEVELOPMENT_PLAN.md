@@ -12370,3 +12370,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused and full Go tests; current Actions runner queue has not started, so no green CI claim is available.
 - Commits: `9335ab0c5583e990e5165e8620f110950c5d0137` (validation), `525d7a4520c1c582c55f98bdffe63bc7be889821` (regressions).
 - Status: static default-member signature checks now reject malformed signature shapes before argument matching; runtime validation parity and overall protocol coverage remain open.
+
+
+## 2026-12-20 — Align Optional/ParamArray rules across semantic and runtime validation
+
+- [x] Verified VBA's documented restriction: Optional and ParamArray cannot appear in the same procedure parameter list (Microsoft Learn: Function/Sub statement and "Can't have paramarrays with optional arguments").
+- [x] Strengthened default-member signature validation to reject invalid passing modes, duplicate/empty parameter names, invalid Optional defaults, non-Variant/non-array ParamArray, ByRef ParamArray, non-final ParamArray, and Optional+ParamArray combinations.
+- [x] Corrected the interpreter's shared `validateProcedureParameters` rule, which previously allowed Optional parameters before ParamArray despite the VBA restriction and the semantic declaration diagnostics.
+- [x] Updated the existing interpreter argument-binding test and semantic project test; no additional test files.
+- [ ] Run focused semantic/interpreter tests, `gofmt`, full `go test ./...`, vet/race, and Windows native Automation checks.
+- [ ] Audit all other ParamArray consumers and parser normalization so declaration diagnostics, static default-member classification, and runtime invocation share one rule set.
+- Commits: `ee2d1ae371538bcff630664a8bd50c4fd063b57a` (semantic validation), `5b07a0cf3fd011f67b5402b490c678bd404d0cd2` (runtime validation), `cc6cfd456249271f51e6c2263489b767c8e2f466` (runtime regression), `0ff2eb0761e7c4fd02335220379b208b416cffaf` (semantic regression).
+- Status: one confirmed semantic/runtime conformance mismatch corrected at source level; executable validation still pending. Overall protocol coverage remains unmeasured.
