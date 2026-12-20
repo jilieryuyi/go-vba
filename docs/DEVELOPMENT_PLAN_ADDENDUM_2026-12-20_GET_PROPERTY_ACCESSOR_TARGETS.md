@@ -13,4 +13,11 @@
 
 Status: explicit indexed-property accessors and statically bound implicit default Property Get calls are covered by regressions on `main`; nested/default-member chains and remaining receiver-boundary cases remain open. Overall language-protocol coverage remains unmeasured; 100% remains the target.
 
-Test commit: `7876c67cc933134256005d03e825244d6f0833dc` (grouped Property Get/Let accessor test consolidation); latest plan commit: `cc8833a6e0ba3cf4f46576ee6822d9dbf4b677b3`.
+Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression test commit: `4a42f3c25830e5555859d4b7c03d0a6f6d523f27`; plan commit: `734e08af967881120fdadefbe5c22d82ea230983`.
+
+
+## CI follow-up (2026-12-20)
+
+- [ ] Run #26300 for HEAD `734e08af967881120fdadefbe5c22d82ea230983`: queued; Test (Go 1.23) and Windows native Automation (Go 1.23) have not started.
+- [ ] Earlier runs #26289–#26299 are also queued; inspect runner/concurrency backlog before interpreting the absence of results as a code failure.
+- Do not mark implementation or regression tests verified until focused semantic tests and the full Go suite execute successfully on CI.
