@@ -200,7 +200,7 @@ func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
 // assignments and unknown names are rejected, and omitted Optional parameters
 // remain valid. Positional arguments cannot resume after a named argument.
 func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
-	if member == nil || member.Procedure == nil {
+	if member == nil || member.Procedure == nil || !member.AcceptsArgumentCount(len(arguments)) {
 		return false
 	}
 	parameters := member.Procedure.Parameters
