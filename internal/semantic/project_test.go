@@ -4922,6 +4922,27 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 									Name: "Count",
 								},
 							},
+							&ast.WithStatement{
+								NodeBase: ast.NodeBase{Span: testSpan()},
+								Receiver: indexedLine,
+								Body: []ast.Statement{
+									&ast.GetFileStatement{
+										NodeBase: ast.NodeBase{Span: testSpan()},
+										Target: &ast.MemberExpression{
+											NodeBase: ast.NodeBase{Span: testSpan()},
+											Name: "Payload",
+										},
+									},
+									&ast.GetFileStatement{
+										NodeBase: ast.NodeBase{Span: testSpan()},
+										Target: &ast.MemberExpression{
+											NodeBase: ast.NodeBase{Span: testSpan()},
+											Name: "Count",
+										},
+									},
+								},
+							},
+							},
 						},
 					},
 				},
@@ -4944,7 +4965,7 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 			}
 		}
 	}
-	if forbidden != 2 {
-		t.Fatalf("forbidden With-relative nested UDT Get target diagnostics = %d, want 2 (Object leaves only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	if forbidden != 3 {
+		t.Fatalf("forbidden With-relative nested UDT Get target diagnostics = %d, want 3 (Object leaves only, including nested With); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
