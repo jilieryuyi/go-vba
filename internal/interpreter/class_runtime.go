@@ -925,21 +925,21 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 		if len(declarations) == 0 {
 			return "", fmt.Errorf("%w: default member %s.%s is not declared", ErrUnsupportedStatement, className, memberName)
 		}
-		publicCallable := false
+		publicCallableCount := 0
 		for _, declaration := range declarations {
 			if declaration == nil || declaration.Access == ast.PrivateAccess {
 				continue
 			}
 			switch declaration.Kind {
 			case ast.FunctionProcedure, ast.PropertyGetProcedure:
-				publicCallable = true
-			}
-			if publicCallable {
-				break
+				publicCallableCount++
 			}
 		}
-		if !publicCallable {
-			return "", fmt.Errorf("%w: default member %s.%s has no publicly callable procedure", ErrUnsupportedStatement, className, memberName)
+		if publicCallableCount == 0 {
+			return "", fmt.Errorf("%w: default member %s.%s has no publicly callable Property Get or Function", ErrUnsupportedStatement, className, memberName)
+		}
+		if publicCallableCount > 1 {
+			return "", fmt.Errorf("%w: default member %s.%s resolves to multiple public Property Get or Function procedures", ErrUnsupportedStatement, className, memberName)
 		}
 		defaultMember = memberName
 	}
