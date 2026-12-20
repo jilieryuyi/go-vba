@@ -5590,11 +5590,16 @@ func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 
 func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 	cases := []struct {
-		name  string
-		kind  ast.ProcedureKind
-		value string
+		name       string
+		kind       ast.ProcedureKind
+		value      string
+		parameters []*ast.Parameter
 	}{
 		{name: "property get decimal", kind: ast.PropertyGetProcedure, value: "0"},
+		{name: "required index property get", kind: ast.PropertyGetProcedure, value: "0", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}}},
+		{name: "optional property get", kind: ast.PropertyGetProcedure, value: "0", parameters: []*ast.Parameter{{Name: "index", Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}},
+		{name: "paramarray property get", kind: ast.PropertyGetProcedure, value: "0", parameters: []*ast.Parameter{{Name: "indexes", ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}},
+		{name: "optional function", kind: ast.FunctionProcedure, value: "0", parameters: []*ast.Parameter{{Name: "fallback", Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}},
 		{name: "function decimal", kind: ast.FunctionProcedure, value: "0"},
 		{name: "hexadecimal zero", kind: ast.PropertyGetProcedure, value: "&H0"},
 		{name: "octal zero", kind: ast.PropertyGetProcedure, value: "&O0"},
@@ -5612,7 +5617,7 @@ func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 				t.Fatal(err)
 			}
 			procedure := &ast.ProcedureDeclaration{
-				Access: ast.PublicAccess, Kind: tc.kind, Name: "Item",
+				Access: ast.PublicAccess, Kind: tc.kind, Name: "Item", Parameters: tc.parameters,
 			}
 			module := &ast.Module{
 				Name: "Customer", Kind: ast.ClassModule,
