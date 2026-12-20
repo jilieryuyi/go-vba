@@ -7,7 +7,7 @@
 - [x] Assert an indexed Object-returning Property Get produces SEM030 only, never the forbidden-variable-type diagnostic SEM031.
 - [x] Keep all semantic regressions in the existing `internal/semantic/project_test.go`.
 - [x] Add a semantic regression for call-shaped implicit default Property Get targets (`obj(args)`): reject the property invocation as a non-variable Get target (SEM030), without misreporting the property's Object result as SEM031.
-- [ ] Extend the matrix to nested default-member chains, explicit member calls, and array-vs-call parse distinctions.
+- [ ] Extend the matrix to nested default-member chains and array-vs-call parse distinctions. Explicit member-call target regression added to `internal/semantic/project_test.go` (commit `a0df5b2d12f409a140cdbdb0dd9c07c276cc40fb`); pending CI execution.
 - [ ] Audit late-bound Object/Variant and ambiguous receiver cases; preserve unresolved status when static declaration binding cannot prove the target kind.
 - [ ] Validate AST fixture shape with focused tests, full `go test ./...`, and Linux/Windows CI. No pass is claimed while Actions jobs remain queued.
 
@@ -21,3 +21,6 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - [ ] Run #26300 for HEAD `734e08af967881120fdadefbe5c22d82ea230983`: queued; Test (Go 1.23) and Windows native Automation (Go 1.23) have not started.
 - [ ] Earlier runs #26289–#26299 are also queued; inspect runner/concurrency backlog before interpreting the absence of results as a code failure.
 - Do not mark implementation or regression tests verified until focused semantic tests and the full Go suite execute successfully on CI.
+
+
+- [ ] Recheck latest Actions run after explicit member-call regression commit; runner queue remains a release gate.
