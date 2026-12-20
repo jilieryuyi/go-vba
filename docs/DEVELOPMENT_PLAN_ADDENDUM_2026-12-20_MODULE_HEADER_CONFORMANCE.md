@@ -1,3 +1,15 @@
+## 2026-12-20 — MS-VBAL §5.2.4.1 class semantics
+
+- [x] Derive Private, Public Not Creatable, and Public Creatable modes from effective `VB_Exposed` / `VB_Creatable` values.
+- [x] Preserve implementation-defined combinations for library projects instead of rejecting combinations outside the standard table.
+- [x] Derive default-instance existence from `VB_PredeclaredId OR VB_GlobalNameSpace`.
+- [x] Expose the class-name default instance only when `VB_PredeclaredId=True`; mark global class modules when `VB_GlobalNameSpace=True`.
+- [x] Model both flags together as one shared default instance.
+- [x] Add consolidated table-driven regression tests in `internal/project/model_test.go`.
+- [ ] Execute focused/full tests, vet, race checks, and CI; latest Actions runs are queued.
+- Status: implementation and regression tests committed; runtime verification pending.
+- Commits: 8cb713b2, 66ee5792.
+
 ## 2026-12-20 — §4.1 project-name identifier rule
 
 - [x] Enforce the MUST rule that project names are valid identifiers at project construction.
