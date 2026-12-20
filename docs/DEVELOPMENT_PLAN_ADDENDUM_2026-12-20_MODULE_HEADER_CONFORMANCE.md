@@ -1,3 +1,10 @@
+## 2026-12-20 — §4.1 project-name identifier rule
+
+- [x] Enforce the MUST rule that project names are valid identifiers at project construction.
+- [x] Do not turn SHOULD NOT recommendations (reserved identifiers and `VBA`) into hard failures.
+- [x] Regression coverage lives in the existing `internal/project/model_test.go`.
+- [ ] Execute focused/full tests, vet, race checks, and CI; Actions jobs remain queued.
+
 ## 2026-12-20 — §4.2 module/project name collision rules
 
 - [x] Module names are checked case-insensitively against the containing project name and all known reference names/project target names.
