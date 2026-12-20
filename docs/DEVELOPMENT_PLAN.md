@@ -1,3 +1,15 @@
+## 2026-12-20 — Nested With over indexed UDT Get-target coverage
+
+- [x] Extend the existing With-relative UDT regression with nested `With record.Lines(i)`.
+- [x] Cover leading-dot `.Payload` (Object) and `.Count` (Long) under the nested receiver; expect the Object leaf to be diagnosed and the Long leaf to remain valid.
+- [x] Keep the matrix in `internal/semantic/project_test.go`; no extra test file and no production behavior change.
+- [x] Commit as `32e84c7913e5d50bd3a09a3bfd104a78cee8c016`.
+- [ ] Validate through CI; the previous Run #26141 (`50557207502`) remained queued for Go Test and Windows Native Automation.
+- [ ] Continue mapping Default Member and late-bound cases to the exact MS-VBAL §5.4.5.12 wording before changing classification behavior.
+- Status: Nested With/indexed UDT regression committed; CI pending. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — With-relative indexed UDT Get-target coverage
 
 - [x] Extend the existing With-relative nested-UDT matrix with `.Lines(i).Payload` and the safe sibling `.Lines(i).Count`.
