@@ -25,21 +25,34 @@ type ModuleSource struct {
 // names for headerless fragments. When a VB_Name header is present, it is
 // authoritative. Use LoadSourcesStrict for MS-VBAL-conforming project sources.
 func LoadSources(name, guid string, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
-	return loadSources(name, guid, sources, false)
+	return loadSources(name, guid, sources, false, ProjectKindUnspecified)
 }
 
 // LoadSourcesStrict requires each source unit to provide a valid MS-VBAL module
 // header and derives its logical module identity from VB_Name.
 func LoadSourcesStrict(name, guid string, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
-	return loadSources(name, guid, sources, true)
+	return loadSources(name, guid, sources, true, ProjectKindUnspecified)
 }
 
-func loadSources(name, guid string, sources []ModuleSource, requireHeader bool) (*Project, []source.Diagnostic, error) {
+// LoadSourcesWithKind loads source units with explicit project semantics. Source
+// projects enforce the MS-VBAL §4.2 restrictions on VB_Creatable and
+// VB_GlobalNameSpace; host/library projects retain their own attribute policy.
+func LoadSourcesWithKind(name, guid string, kind ProjectKind, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
+	return loadSources(name, guid, sources, false, kind)
+}
+
+// LoadSourcesStrictWithKind is the strict-header counterpart of LoadSourcesWithKind.
+func LoadSourcesStrictWithKind(name, guid string, kind ProjectKind, sources []ModuleSource) (*Project, []source.Diagnostic, error) {
+	return loadSources(name, guid, sources, true, kind)
+}
+
+func loadSources(name, guid string, sources []ModuleSource, requireHeader bool, kind ProjectKind) (*Project, []source.Diagnostic, error) {
 	staging, err := New(name)
 	if err != nil {
 		return nil, nil, err
 	}
 	staging.GUID = strings.TrimSpace(guid)
+	staging.Kind = kind
 
 	var diagnostics []source.Diagnostic
 	parsed := make([]*ast.Module, 0, len(sources))
@@ -61,6 +74,9 @@ func loadSources(name, guid string, sources []ModuleSource, requireHeader bool) 
 			module.Name = declaredName
 		} else if requireHeader {
 			return nil, diagnostics, fmt.Errorf("project loader: module %q is missing its required VB_Name header", moduleName)
+		}
+		if err := validateProjectModuleAttributes(kind, module); err != nil {
+			return nil, diagnostics, fmt.Errorf("project loader: module %q: %w", module.Name, err)
 		}
 		if len([]rune(module.Name)) > 31 {
 			return nil, diagnostics, fmt.Errorf("project loader: module name %q exceeds the 31-character limit", module.Name)
@@ -84,4 +100,27 @@ func loadSources(name, guid string, sources []ModuleSource, requireHeader bool) 
 		}
 	}
 	return staging, diagnostics, nil
+}
+
+
+// validateProjectModuleAttributes enforces the project-level static semantics
+// from MS-VBAL §4.2 without applying source-project restrictions to other kinds.
+func validateProjectModuleAttributes(kind ProjectKind, module *ast.Module) error {
+	if kind != SourceProject || module == nil || module.Kind == ast.StandardModule {
+		return nil
+	}
+	for _, attribute := range moduleHeaderAttributes(module) {
+		if attribute == nil {
+			continue
+		}
+		value, ok := booleanHeaderValue(attribute.Value)
+		if !ok || !value {
+			continue
+		}
+		switch strings.ToLower(attribute.Name) {
+		case "vb_creatable", "vb_globalnamespace":
+			return fmt.Errorf("%s must be False in a VBA source project", attribute.Name)
+		}
+	}
+	return nil
 }
