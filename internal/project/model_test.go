@@ -1499,3 +1499,55 @@ func TestProjectNameShouldNotRecommendationsAreNotHardErrors(t *testing.T) {
 	}
 }
 
+
+
+func TestClassSemanticsFollowMSVBALAccessibilityAndInstancingTable(t *testing.T) {
+	cases := []struct {
+		name string
+		attributes ClassModuleAttributes
+		wantAccessibility ClassAccessibility
+		wantInstancing ClassInstancingMode
+		wantExternalCreate bool
+	}{
+		{name: "private default", attributes: ClassModuleAttributes{}, wantAccessibility: ClassAccessibilityPrivate, wantInstancing: ClassInstancingPrivate},
+		{name: "public not creatable", attributes: ClassModuleAttributes{Exposed: true}, wantAccessibility: ClassAccessibilityPublic, wantInstancing: ClassInstancingPublicNotCreatable},
+		{name: "public creatable", attributes: ClassModuleAttributes{Exposed: true, Creatable: true}, wantAccessibility: ClassAccessibilityPublic, wantInstancing: ClassInstancingPublicCreatable, wantExternalCreate: true},
+		{name: "library extension remains implementation defined", attributes: ClassModuleAttributes{Creatable: true}, wantAccessibility: ClassAccessibilityPrivate, wantInstancing: ClassInstancingImplementationDefined},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			class := &Class{Name: "Widget", Attributes: tc.attributes}
+			got := class.Semantics()
+			if got.Accessibility != tc.wantAccessibility || got.Instancing != tc.wantInstancing || got.CanCreateExternally != tc.wantExternalCreate {
+				t.Fatalf("Semantics() = %+v; want accessibility=%v instancing=%v external-create=%v", got, tc.wantAccessibility, tc.wantInstancing, tc.wantExternalCreate)
+			}
+		})
+	}
+}
+
+func TestClassSemanticsDeriveDefaultInstanceAndGlobalAccess(t *testing.T) {
+	cases := []struct {
+		name string
+		attributes ClassModuleAttributes
+		wantDefault bool
+		wantName string
+		wantGlobal bool
+	}{
+		{name: "no default instance", attributes: ClassModuleAttributes{}},
+		{name: "predeclared named default instance", attributes: ClassModuleAttributes{PredeclaredID: true}, wantDefault: true, wantName: "Widget"},
+		{name: "global namespace unnamed default instance", attributes: ClassModuleAttributes{GlobalNameSpace: true}, wantDefault: true, wantGlobal: true},
+		{name: "both attributes share one default instance", attributes: ClassModuleAttributes{PredeclaredID: true, GlobalNameSpace: true}, wantDefault: true, wantName: "Widget", wantGlobal: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := (&Class{Name: "Widget", Attributes: tc.attributes}).Semantics()
+			if got.HasDefaultInstance != tc.wantDefault || got.DefaultInstanceName != tc.wantName || got.IsGlobalClassModule != tc.wantGlobal {
+				t.Fatalf("Semantics() = %+v; want default=%v name=%q global=%v", got, tc.wantDefault, tc.wantName, tc.wantGlobal)
+			}
+		})
+	}
+	if got := (*Class)(nil).Semantics(); got != (ClassSemantics{}) {
+		t.Fatalf("nil class semantics = %+v; want zero semantics", got)
+	}
+}
+
