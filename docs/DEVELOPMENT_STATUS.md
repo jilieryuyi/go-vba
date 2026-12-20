@@ -23844,3 +23844,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: d3de9ba2f153690fcc06df1843d0deff9a51ce2a.
 - Plan commit: f8bb87ef16242661357ca036e73a6a043e5bf5f8.
 - Protocol scope: targeted unresolved receiver boundary under MS-VBAL §5.4.5.12; full clause and overall protocol coverage remain open and unmeasured.
+
+
+## 2026-12-20 — Indexed Property Get target boundary
+
+- [x] Added an indexed Property Get/Let regression to `internal/semantic/project_test.go`.
+- [x] Verified in the test expectation that indexed property access remains a non-variable Get target (SEM030).
+- [x] No production code changes and no additional test file.
+- [ ] Focused/full Go and Windows native Automation CI execution remain pending.
+- Test commit: `b4b3ff01fdb07b7bc8d8335812572467d5e37a28`.
+- Plan commit: `9030d85560fe321fb9cdadf480b103511d86a47d`.
+- Protocol scope: indexed Property Get boundary only; default-member semantics and overall protocol coverage remain open.
