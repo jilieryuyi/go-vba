@@ -1,3 +1,14 @@
+## 2026-12-20 — Default-member argument-list arity primitive
+
+- [x] Add a signature-level `DefaultMember.AcceptsArgumentCount` predicate, separate from metadata candidate discovery.
+- [x] Cover required, Optional, zero-parameter, and ParamArray signatures, including too-few/too-many arguments and malformed Optional/ParamArray combinations.
+- [x] Keep the regressions in the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Integrate this predicate into an expression/use-site binder that has a concrete statically known class receiver; the current `ResolveExpression` intentionally resolves lexical identifiers only and does not bind arbitrary object members.
+- [ ] Preserve explicit argument queues and keep Object/Variant late binding unresolved; add integration cases only at the real binding boundary.
+- [ ] Run focused/full Go tests and verify Ubuntu plus Windows native Automation CI. The latest Actions runs remain queued at the time of this update; no passing test result is claimed.
+- Status: signature arity classification primitive and table-driven regressions committed. This does not yet perform implicit member invocation or complete MS-VBAL §5.6.2–5.6.3. Overall protocol coverage remains unmeasured; 100% remains the target.
+- Commits: `e6174f8e754e0ff71b6551b907e3ada34cd8104c` (predicate), `d3d2691fdb696d71ebded20d646b55a757b09303` (invalid-signature guard), `fd0af10ba2a74013dfba799802219a99ad29dd51` and `a46a24c8edd3f4747e85d776b7c14f933ef3e58c` (tests).
+
 ## 2026-12-20 — Default-member candidate discovery versus call arity
 
 - [x] Extend the existing default-member metadata table with a required-index Property Get, Optional-parameter Property Get, ParamArray Property Get, and Optional-parameter Function.
