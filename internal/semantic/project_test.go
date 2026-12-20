@@ -4935,7 +4935,6 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 									Receiver: indexedLine,
 									Name: "Count",
 								},
-							},
 							&ast.WithStatement{
 								NodeBase: ast.NodeBase{Span: testSpan()},
 								Receiver: indexedLine,
