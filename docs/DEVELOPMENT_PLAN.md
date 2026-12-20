@@ -1,3 +1,14 @@
+## 2026-12-20 — Re-baseline protocol coverage against current MS-VBAL revision 3.0
+
+- [ ] Treat Microsoft's published MS-VBAL revision 3.0 (published 2026-08-18) as the normative baseline; do not assume older clause inventories are complete.
+- [ ] Build a clause-level traceability matrix covering lexical/physical/logical/conditional-compilation grammars, syntactic grammar, static semantics, runtime semantics, and required intrinsic behavior.
+- [ ] For every clause, record applicability (core normative vs implementation-defined/host-dependent), implementation location, consolidated test location, and evidence; distinguish implemented, tested, partially covered, missing, and not applicable.
+- [ ] Derive a reproducible denominator and report measured protocol coverage separately from task/checklist completion.
+- [ ] Prioritize missing normative core language behavior; keep tests for each module consolidated in its existing test file.
+- [ ] Recheck Linux and Windows CI after the current ParamArray regression batch; repair actionable failures before marking verification complete.
+- Status: newly added audit work; overall protocol coverage remains unmeasured and the 100% target is not yet demonstrated.
+- Reference: Microsoft Learn, [MS-VBAL VBA Language Specification](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74), published revision 3.0 dated 2026-08-18.
+
 ## 2026-12-20 — Semantic ParamArray skipped-element parity after fixed arguments
 
 - [x] Extended the existing `TestDefaultMemberAcceptsArguments` table in `internal/semantic/project_test.go` with a skipped first ParamArray element after a supplied required fixed parameter, followed by a supplied variadic value.
