@@ -1,3 +1,11 @@
+## 2026-12-20 — Semantic ParamArray skipped-element parity after fixed arguments
+
+- [x] Added two semantic cases to the existing `internal/semantic/project_test.go`: one skipped ParamArray element after a supplied required fixed parameter, and multiple skipped elements before a supplied variadic value.
+- [ ] Focused semantic test and full `go test ./...` not yet executed; no test pass is claimed.
+- [ ] CI outcomes for prior commits remain queued; check this new push's Linux and Windows jobs and inspect logs.
+- Status: regression and plan record committed; execution/CI validation pending; protocol coverage percentage remains unmeasured.
+- Commits: `6e4d8dc1e1688aecdfde909477e6ac7a56259a4f` (test), `3160923f0e20e8eec500705b418f72a10409ff5d` (plan).
+
 ## 2026-12-20 — Default-member ParamArray required-prefix boundary
 
 - [x] Added two regressions to the existing `internal/semantic/project_test.go`: required fixed prefix omitted entirely, and an omitted positional placeholder incorrectly used for that required prefix.
