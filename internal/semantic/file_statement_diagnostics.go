@@ -227,6 +227,24 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		if !calleeVariable {
 			return ResolvedType{}, false, true
 		}
+		// Parenthesized postfix syntax is shared by VBA array access and
+		// procedure/property invocation. When the callee resolves to a declared
+		// array variable or array parameter, it is an element lvalue; retain
+		// the element type and treat it as a valid Get target.
+		if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok && identifier != nil && scope != nil {
+			if symbol, found := scope.Lookup(identifier.Name); found && symbol != nil {
+				switch declaration := symbol.Node.(type) {
+				case *ast.VariableDeclarator:
+					if declaration.IsArray {
+						return calleeType, true, true
+					}
+				case *ast.Parameter:
+					if declaration.IsArray {
+						return calleeType, true, true
+					}
+				}
+			}
+		}
 		if calleeType.Kind == ClassInstanceType && scopes != nil {
 			if scopes.DefaultMembers[strings.ToLower(calleeType.Name)] != nil {
 				return ResolvedType{}, false, true
