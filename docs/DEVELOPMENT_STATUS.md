@@ -1,7 +1,7 @@
 ## 2026-12-20 — Default-member ParamArray omitted-element semantics
 
 - [x] Corrected `DefaultMember.AcceptsArguments` to treat omitted positional ParamArray placeholders as skipped elements, matching interpreter ParamArray semantics.
-- [x] Added three cases to the consolidated `internal/semantic/project_test.go`: lone placeholder, placeholder between supplied elements, and placeholder after a fixed positional argument.
+- [x] Added five cases to the consolidated `internal/semantic/project_test.go`: lone placeholder, interior placeholder, placeholder after a fixed argument, multiple placeholders with supplied values, and named-ParamArray rejection.
 - [ ] Focused/full tests and Linux/Windows CI verification pending; no pass is claimed.
 - Commits: `265cb766d989882b7336deb9d523edab87a62899`, `ca893bb8ceaaf5ab59e8561f0d738aed60ad1600`.
 
