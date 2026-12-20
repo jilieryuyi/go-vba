@@ -12468,8 +12468,8 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-20 — Default-member omitted argument validation
 
 - [x] Correct `DefaultMember.AcceptsArguments` so `ast.MissingExpression` cannot satisfy a required parameter and is accepted only in a positional Optional slot.
-- [x] Reject omitted named arguments and ParamArray placeholders; add five regressions in the existing `internal/semantic/project_test.go`.
+- [x] Accept omitted named Optional arguments; reject omitted named required arguments and ParamArray placeholders; add six regressions in the existing `internal/semantic/project_test.go`.
 - [ ] Verify parser-produced AST shape and focused/full Go tests; Linux and Windows CI are pending.
-- Plan detail: [default-member omitted arguments addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
+- Parser evidence: existing `internal/parser/parser_test.go` confirms named Optional omission placeholders are preserved. Plan detail: [default-member omitted arguments addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
 - Commits: `0f678bf4b3b7715b2baf3af2e942cd6f273d606a` (implementation), `1558a63ad1adaad750981ae5f3518f23b8b8bfe2` (tests).
 - Status: incremental §5.6 argument-compatibility correction; overall protocol coverage remains unmeasured and 100% remains open.
