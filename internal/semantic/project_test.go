@@ -6093,8 +6093,8 @@ func TestProjectAnalysisResolveImplicitDefaultMemberValue(t *testing.T) {
 	}{
 		{name: "zero parameter default", want: true},
 		{name: "required parameter default", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}}, want: false},
-		{name: "optional parameter default", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Optional: true}}, want: true},
-		{name: "ParamArray default", parameters: []*ast.Parameter{{Name: "indices", Type: &ast.TypeReference{Name: "Variant"}, ParamArray: true, IsArray: true}}, want: true},
+		{name: "optional parameter default", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Variant"}, Optional: true}}, want: true},
+		{name: "ParamArray default", parameters: []*ast.Parameter{{Name: "indices", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, want: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
