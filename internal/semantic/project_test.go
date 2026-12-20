@@ -2243,7 +2243,7 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 		Declarations: []ast.Declaration{
 			&ast.ConstantDeclaration{Name: "MaxRows", Value: integer("12")},
 			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Limits", Members: []*ast.EnumMember{{Name: "Max", Value: integer("20")}}},
-			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Child"},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Child", Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}}}},
 			&ast.UserTypeDeclaration{
 				Access: ast.PublicAccess,
 				Name:   "Record",
@@ -2337,6 +2337,20 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 	}
 	if _, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "EnumItems", []ast.Expression{validEnumIndex}); err != nil {
 		t.Fatalf("resolve imported UDT array with in-range constant Enum index: %v", err)
+	}
+
+	if _, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "EnumItems", nil); !errors.Is(err, ErrInvalidUDTArrayIndex) {
+		t.Fatalf("missing imported array index error = %v, want ErrInvalidUDTArrayIndex", err)
+	}
+	if _, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "EnumItems", []ast.Expression{validEnumIndex, integer("1")}); !errors.Is(err, ErrInvalidUDTArrayIndex) {
+		t.Fatalf("excess imported array index error = %v, want ErrInvalidUDTArrayIndex", err)
+	}
+	indexedChild, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "Children", []ast.Expression{integer("2")}, "Payload")
+	if err != nil {
+		t.Fatalf("resolve nested field on imported UDT array element: %v", err)
+	}
+	if indexedChild.Type.Kind != ObjectType || indexedChild.Type.Name != "Object" {
+		t.Fatalf("indexed imported UDT nested field = %#v, want Object", indexedChild.Type)
 	}
 	invalidEnumIndex := &ast.BinaryExpression{
 		Left: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "Limits"}, Name: "Max"},
