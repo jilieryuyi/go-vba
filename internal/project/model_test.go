@@ -1216,3 +1216,43 @@ func TestLoadSourcesStrictDoesNotTreatPostImplementsAttributeAsHeader(t *testing
 		t.Fatalf("project = %#v, err = %v; want missing header error", loaded, err)
 	}
 }
+
+
+func TestLoadSourcesResolvesClassModuleAttributeDefaultsAndOverrides(t *testing.T) {
+	loaded, diagnostics, err := LoadSources("Attributes", "", []ModuleSource{
+		{
+			Name: "Widget", Kind: ast.ClassModule, Path: "Widget.cls",
+			Text: "Attribute VB_Name = \"Widget\"\nAttribute VB_Creatable = True\nAttribute VB_Exposed = True\nAttribute VB_Creatable = False\nPublic Sub Run()\nEnd Sub",
+		},
+		{
+			Name: "Defaults", Kind: ast.ClassModule, Path: "Defaults.cls",
+			Text: "Attribute VB_Name = \"Defaults\"\nPublic Sub Run()\nEnd Sub",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v", diagnostics)
+	}
+	widget, ok := loaded.FindModule("Widget")
+	if !ok || widget.Class == nil {
+		t.Fatalf("Widget class metadata = %#v, found=%v", widget, ok)
+	}
+	if widget.Class.Attributes.Creatable {
+		t.Fatal("last VB_Creatable=False must override the earlier True value")
+	}
+	if !widget.Class.Attributes.Exposed {
+		t.Fatal("VB_Exposed=True was not retained")
+	}
+	if widget.Class.Attributes.Customizable || widget.Class.Attributes.GlobalNameSpace || widget.Class.Attributes.PredeclaredID {
+		t.Fatalf("omitted class attributes must default to False: %+v", widget.Class.Attributes)
+	}
+	defaults, ok := loaded.FindModule("Defaults")
+	if !ok || defaults.Class == nil {
+		t.Fatalf("Defaults class metadata = %#v, found=%v", defaults, ok)
+	}
+	if defaults.Class.Attributes != (ClassModuleAttributes{}) {
+		t.Fatalf("omitted class attributes = %+v, want all-False defaults", defaults.Class.Attributes)
+	}
+}
