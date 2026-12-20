@@ -171,7 +171,7 @@ func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
 		if parameter.ParamArray {
 			// ParamArray is the final, non-Optional parameter by VBA
 			// signature rules. Do not make malformed signatures callable.
-			if index != len(parameters)-1 || parameter.Optional {
+			if index != len(parameters)-1 || parameter.Optional || optionalSeen {
 				return false
 			}
 			hasParamArray = true
