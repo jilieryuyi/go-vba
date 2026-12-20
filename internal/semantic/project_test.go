@@ -7202,3 +7202,19 @@ func TestDiagnoseImplementsVariableAccessorsDistinguishClassAndValueTypes(t *tes
 	}
 }
 
+
+
+func TestDiagnoseQualifiedImplementsNamesUseUnqualifiedPrefixUniqueness(t *testing.T) {
+	model, _ := project.New("Demo")
+	worker, err := model.AddModule(&ast.Module{
+		Name: "Worker", Kind: ast.ClassModule,
+		Implements: []string{"FirstAlias.IReadable", "SecondAlias.IReadable"},
+	}, "Worker.cls")
+	if err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(model)
+	if !hasDiagnosticCode(got, "SEM042") {
+		t.Fatalf("diagnostics = %+v, want duplicate unqualified interface class name", got)
+	}
+	_ = worker
+}
+
