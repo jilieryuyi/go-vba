@@ -24189,3 +24189,17 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Check the new commit's Linux and Windows Actions status and repair actionable failures.
 - Test commit: `af7d3d35a366aa30ad98c0c48ec6632b23841ac2`.
 - Protocol scope: incremental MS-VBAL §§5.6.2–5.6.3 named/positional/omitted argument mapping. Total applicable clause coverage remains unmeasured.
+
+
+## 2026-12-20 — ParamArray fixed-argument bridge audit
+
+- [x] Re-audited shared ParamArray position planning and the source, Project, and Host invocation consumers. The `-2` omitted-element sentinel is skipped by source packing and forwarded through Host staging as a Missing marker; it is not evaluated or included as an array element.
+- [x] Added `TestParamArrayOmittedElementsAfterFixedArgumentAcrossInvocationBridges` to the existing `internal/interpreter/procedure_paramarray_evaluation_order_test.go`. It checks the fixed-parameter boundary and omission propagation for source calls, Project invocation, and Host invocation.
+- [x] Kept tests consolidated in the existing interpreter ParamArray test file; no new test file.
+- [ ] Run focused interpreter tests and `go test ./...`; inspect Linux and Windows CI logs when runners execute.
+- [ ] Continue MS-VBAL §§5.6.2–5.6.3 parity audit for default-member argument acceptance and the shared argument planner.
+- Test commit: `c943afecfbed4b5efee97b50014460b8408dac7a`.
+- Plan commit: ${updatedPlan.result.commit_sha}.
+- CI: push run #26403 (ID `50572314194`) is queued. Both Linux Go 1.23 and Windows native Automation results are not yet available; no pass is claimed.
+- Status addendum: [ParamArray fixed-argument bridge audit](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_PARAMARRAY_FIXED_ARGUMENT_BRIDGES.md).
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
