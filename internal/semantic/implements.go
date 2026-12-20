@@ -132,7 +132,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 					if variable == nil {
 						continue
 					}
-					diagnostics = append(diagnostics, requireImplementedVariable(implementation, target, variable)...)
+					diagnostics = append(diagnostics, requireImplementedVariable(model, implementation, target, variable)...)
 				}
 			}
 		}
@@ -176,7 +176,7 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 	}}
 }
 
-func requireImplementedVariable(implementation, interfaceModule *project.Module, required *ast.VariableDeclarator) []source.Diagnostic {
+func requireImplementedVariable(model *project.Project, implementation, interfaceModule *project.Module, required *ast.VariableDeclarator) []source.Diagnostic {
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
@@ -187,9 +187,14 @@ func requireImplementedVariable(implementation, interfaceModule *project.Module,
 	} else if required.Type.IsObject || normalizeName(required.Type.Name) == "object" {
 		needSet = true
 	} else if required.Type.Name != "" {
-		// Named class types require Get/Set; intrinsic value types require Get/Let.
-		if !isIntrinsicInterfaceVariableType(required.Type.Name) {
-			needSet = true
+		// Only a named class type requires Get/Set. Intrinsic, Enum, and UDT
+		// value types require Get/Let.
+		if model != nil {
+			if classModule, ok := model.FindModule(required.Type.Name); ok && classModule != nil && classModule.Kind == ast.ClassModule {
+				needSet = true
+			} else {
+				needLet = true
+			}
 		} else {
 			needLet = true
 		}
@@ -224,11 +229,3 @@ func requireImplementedVariable(implementation, interfaceModule *project.Module,
 	return diagnostics
 }
 
-func isIntrinsicInterfaceVariableType(name string) bool {
-	switch normalizeName(name) {
-	case "boolean", "byte", "currency", "date", "decimal", "double", "integer", "long", "longlong", "longptr", "single", "string":
-		return true
-	default:
-		return false
-	}
-}
