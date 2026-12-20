@@ -387,3 +387,15 @@ func (p *ProjectAnalysis) ResolveIdentifierType(moduleName string, procedure *as
 	return *symbols[0].DeclaredType, true
 }
 
+// CanInvokeDefaultMemberForIdentifier checks a declared scalar identifier's
+// concrete receiver type and the supplied default-member arguments. It is a
+// call-site predicate only: it does not rewrite the AST or decide whether a
+// source expression is an implicit default-member access.
+func (p *ProjectAnalysis) CanInvokeDefaultMemberForIdentifier(moduleName string, procedure *ast.ProcedureDeclaration, name string, arguments []*ast.Argument) bool {
+	if p == nil || p.Scopes == nil {
+		return false
+	}
+	resolved, ok := p.ResolveIdentifierType(moduleName, procedure, name)
+	return ok && p.Scopes.CanInvokeDefaultMemberArguments(resolved, arguments)
+}
+
