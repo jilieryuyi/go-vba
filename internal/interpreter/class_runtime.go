@@ -931,7 +931,7 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 				continue
 			}
 			switch declaration.Kind {
-			case ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure:
+			case ast.FunctionProcedure, ast.PropertyGetProcedure:
 				publicCallable = true
 			}
 			if publicCallable {
