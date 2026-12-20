@@ -1,3 +1,10 @@
+## 2026-12-20 — Default-member ParamArray named-call restriction
+
+- [x] Default-member semantic validation now rejects every named argument when the signature contains ParamArray, including named arguments targeting fixed parameters.
+- [x] Regression tests cover named ParamArray, named fixed parameter plus ParamArray tail, and skipped ParamArray element.
+- [ ] Focused/full test and Linux/Windows CI verification pending; no pass is claimed.
+- Commits: `4cf7a4a87155ed5e7a35005e0c9db631ec29140f`, `ba3c306368bb46b2560e8a346f700bc84af9c745`.
+
 ## 2026-12-20 — Default-member ParamArray omitted-element semantics
 
 - [x] Corrected `DefaultMember.AcceptsArguments` to treat omitted positional ParamArray placeholders as skipped elements, matching interpreter ParamArray semantics.
