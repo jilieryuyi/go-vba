@@ -200,6 +200,7 @@ func resolveQualifiedImplementsTarget(resolver *ProjectReferenceResolver, target
 	moduleName, typeName := parts[len(parts)-2], parts[len(parts)-1]
 	if len(parts) == 2 {
 		// Alias.ClassName is the class-module shorthand.
+		aliases = parts[:1]
 		moduleName = typeName
 	}
 	resolved, err := resolver.ResolveQualifiedTypePath(aliases, moduleName, typeName)
