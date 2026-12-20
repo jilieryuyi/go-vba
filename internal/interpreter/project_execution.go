@@ -168,6 +168,9 @@ func (c *EvaluationContext) invokePublicProcedureWithParent(moduleName, procedur
 	inputs := make([]ProjectProcedureArgument, len(parameters))
 	paramArrayInputs := make([]ProjectProcedureArgument, 0)
 	for i, position := range positions {
+		if position == omittedParamArrayArgumentPosition {
+			continue
+		}
 		if position < 0 {
 			paramArrayInputs = append(paramArrayInputs, supplied[i])
 			continue
