@@ -75,7 +75,7 @@ func LoadVBP(manifestPath string, provider SourceProvider) (*Project, []source.D
 			Text: strings.TrimPrefix(string(fileData), "\uFEFF"),
 		})
 	}
-	loaded, diagnostics, err := LoadSources(projectName, "", sources)
+	loaded, diagnostics, err := LoadSourcesWithKind(projectName, "", SourceProject, sources)
 	if err != nil || loaded == nil {
 		return loaded, diagnostics, err
 	}
