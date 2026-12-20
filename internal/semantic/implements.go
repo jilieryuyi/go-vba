@@ -165,7 +165,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 					if variable == nil {
 						continue
 					}
-					diagnostics = append(diagnostics, requireImplementedVariable(targetProject, implementation, target, variable, implementationContext, targetContext)...)
+					diagnostics = append(diagnostics, requireImplementedVariable(implementation, target, variable, implementationContext, targetContext)...)
 				}
 			}
 		}
@@ -391,7 +391,7 @@ func sameImplementedDefault(left, right ast.Expression, leftScope, rightScope *S
 	return sameExpressionContract(left, right)
 }
 
-func requireImplementedVariable(model *project.Project, implementation, interfaceModule *project.Module, required *ast.VariableDeclarator, implementationContext, interfaceContext *implementsProjectContext) []source.Diagnostic {
+func requireImplementedVariable(implementation, interfaceModule *project.Module, required *ast.VariableDeclarator, implementationContext, interfaceContext *implementsProjectContext) []source.Diagnostic {
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
@@ -402,14 +402,12 @@ func requireImplementedVariable(model *project.Project, implementation, interfac
 	} else if required.Type.IsObject || normalizeName(required.Type.Name) == "object" {
 		needSet = true
 	} else if required.Type.Name != "" {
-		// Only a named class type requires Get/Set. Intrinsic, Enum, and UDT
-		// value types require Get/Let.
-		if model != nil {
-			if classModule, ok := model.FindModule(required.Type.Name); ok && classModule != nil && classModule.Kind == ast.ClassModule {
-				needSet = true
-			} else {
-				needLet = true
-			}
+		// Only a resolved class-instance type requires Get/Set. Intrinsic,
+		// Enum, and UDT value types require Get/Let, including qualified types
+		// declared by a referenced project.
+		resolved, resolveErr := resolveImplementsType(interfaceContext, interfaceModule.Name, required.Type)
+		if resolveErr == nil && resolved.Kind == ClassInstanceType {
+			needSet = true
 		} else {
 			needLet = true
 		}
