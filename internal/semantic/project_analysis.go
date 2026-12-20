@@ -436,6 +436,7 @@ func (p *ProjectAnalysis) CanInvokeDefaultMemberForExpression(moduleName string,
 	}
 	resolved, ok := p.ResolveReceiverType(moduleName, procedure, receiver)
 	return ok && p.Scopes.CanInvokeDefaultMemberArguments(resolved, arguments)
+}
 
 // DefaultMemberInvocation is a statically classified call through a class
 // receiver's unnamed default member. The original AST is not rewritten; the
@@ -487,7 +488,5 @@ func (p *ProjectAnalysis) ResolveDefaultMemberInvocation(moduleName string, proc
 		return nil, false
 	}
 	return &DefaultMemberInvocation{ReceiverType: resolved, Member: member, Arguments: arguments}, true
-}
-
 }
 
