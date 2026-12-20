@@ -399,3 +399,42 @@ func (p *ProjectAnalysis) CanInvokeDefaultMemberForIdentifier(moduleName string,
 	return ok && p.Scopes.CanInvokeDefaultMemberArguments(resolved, arguments)
 }
 
+// ResolveReceiverType resolves only expression forms whose declared class
+// identity is statically explicit: scalar identifiers, parenthesized receiver
+// expressions, and New expressions. Member chains and calls remain unresolved
+// until their own member/signature binding is available.
+func (p *ProjectAnalysis) ResolveReceiverType(moduleName string, procedure *ast.ProcedureDeclaration, expression ast.Expression) (ResolvedType, bool) {
+	if p == nil || p.Scopes == nil || expression == nil {
+		return ResolvedType{}, false
+	}
+	switch node := expression.(type) {
+	case *ast.IdentifierExpression:
+		return p.ResolveIdentifierType(moduleName, procedure, node.Name)
+	case *ast.ParenthesizedExpression:
+		return p.ResolveReceiverType(moduleName, procedure, node.Inner)
+	case *ast.NewExpression:
+		if node.TypeName == "" || (node.ProjectIdentity != "" && node.ProjectIdentity != p.Scopes.ProjectIdentity) {
+			return ResolvedType{}, false
+		}
+		resolved, err := p.Scopes.ResolveTypeReference(moduleName, &ast.TypeReference{Name: node.TypeName})
+		if err != nil || resolved.Kind != ClassInstanceType ||
+			resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
+			return ResolvedType{}, false
+		}
+		return resolved, true
+	default:
+		return ResolvedType{}, false
+	}
+}
+
+// CanInvokeDefaultMemberForExpression validates a default-member call on an
+// expression with a statically resolvable concrete class receiver. It does not
+// rewrite or otherwise mutate the source expression.
+func (p *ProjectAnalysis) CanInvokeDefaultMemberForExpression(moduleName string, procedure *ast.ProcedureDeclaration, receiver ast.Expression, arguments []*ast.Argument) bool {
+	if p == nil || p.Scopes == nil {
+		return false
+	}
+	resolved, ok := p.ResolveReceiverType(moduleName, procedure, receiver)
+	return ok && p.Scopes.CanInvokeDefaultMemberArguments(resolved, arguments)
+}
+
