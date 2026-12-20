@@ -51,6 +51,19 @@ func LoadSources(name, guid string, sources []ModuleSource) (*Project, []source.
 		if module == nil {
 			return nil, diagnostics, fmt.Errorf("project loader: parser returned no AST for module %q", moduleName)
 		}
+		if declaredName, found, headerErr := moduleHeaderName(module); headerErr != nil {
+			return nil, diagnostics, fmt.Errorf("project loader: module %q: %w", moduleName, headerErr)
+		} else if found {
+			module.Name = declaredName
+		}
+		if len([]rune(module.Name)) > 31 {
+			return nil, diagnostics, fmt.Errorf("project loader: module name %q exceeds the 31-character limit", module.Name)
+		}
+		for _, previous := range parsed {
+			if strings.EqualFold(previous.Name, module.Name) {
+				return nil, diagnostics, fmt.Errorf("project loader: duplicate module %q", module.Name)
+			}
+		}
 		parsed = append(parsed, module)
 	}
 
