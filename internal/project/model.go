@@ -50,11 +50,22 @@ type Procedure struct {
 }
 
 // Class is a view of a class-like module. Standard modules do not produce one.
+// ClassModuleAttributes contains the effective MS-VBAL §4.2 class-module
+// Boolean attributes. Omitted attributes have the specified False defaults.
+type ClassModuleAttributes struct {
+	Creatable       bool
+	Customizable    bool
+	Exposed         bool
+	GlobalNameSpace bool
+	PredeclaredID   bool
+}
+
 type Class struct {
 	Name       string
 	Kind       ast.ModuleKind
 	Module     *Module
 	Procedures []*Procedure
+	Attributes ClassModuleAttributes
 }
 
 // Reference describes an external VBA project or type-library reference.
