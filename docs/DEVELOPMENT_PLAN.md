@@ -1,3 +1,15 @@
+## 2026-12-20 — Correct ParamArray omitted-element semantics
+
+- [x] Normative audit found the previous rejection rule was incorrect: VBA permits comma placeholders in ParamArray calls to skip elements; Microsoft documents `MySub Arg1, Arg2, 7,, 44` as supplying selected ParamArray values.
+- [x] Replaced the incorrect rejection with an explicit internal omitted-ParamArray sentinel; skipped placeholders are not evaluated and do not become array elements.
+- [x] Updated the existing `internal/interpreter/argument_binding_test.go` regression to assert two supplied expressions are evaluated and the resulting ParamArray contains two elements.
+- [x] Updated planning, preflight and execution paths to preserve the sentinel through validation and packing.
+- [ ] Audit every consumer of shared source/Host argument positions for sentinel compatibility.
+- [ ] Run focused and full tests; inspect Linux and Windows CI. No pass is claimed until jobs actually execute.
+- Status: implementation and regression correction committed; Host consumer audit and runtime/CI verification remain open.
+- Commits: `a29021b2cdb9cf8d20101a951c6b570ea9748c5f`, `e3b411a672a042e9eede67efc45d2331b4c84390`, `4423c22a71773f405cb4ec89c8218ad1be8e0fa1`, `5f1f9ce58541d38e0412d1371a1fe7ab80055800`.
+- Normative references: MS-VBAL 5.3.1.5 and 5.6.13.1; Microsoft VBA Help, "A procedure with a ParamArray argument cannot be called with named arguments".
+
 ## 2026-12-20 — Source-level ParamArray omitted-element preflight
 
 - [x] Confirmed the parser preserves an omitted call argument as `ast.MissingExpression`; the argument planner rejects omissions mapped to ParamArray elements.
