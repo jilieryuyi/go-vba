@@ -1,3 +1,12 @@
+## 2026-12-20 — MS-VBAL §4.2 effective class-module attributes
+
+- [x] Added typed `ClassModuleAttributes` metadata to project class models for `VB_Creatable`, `VB_Customizable`, `VB_Exposed`, `VB_GlobalNameSpace`, and `VB_PredeclaredId`.
+- [x] Resolve repeated attributes in source order (last occurrence wins); omitted attributes retain the §4.2 False defaults.
+- [x] Added regression cases to the existing `internal/project/model_test.go` for True overrides, last-value-wins, and all omitted defaults; no new test file.
+- [ ] Run focused project tests, `go test ./...`, `go vet ./...`, and race checks; inspect Linux/Windows Actions and repair failures.
+- Status: implementation and consolidated regression committed to `main`; runtime validation is pending. This closes only the typed-default metadata subtask, not all §4.2 requirements or the 100% protocol goal.
+- Commits: `a95d6f21`, `c1b69313`, `9c526c5a`, `d4e8f9e9`.
+
 ## 2026-12-20 — MS-VBAL 3.0 §4.2 module conformance audit
 
 - [ ] Verify module-header grammar separately for procedural and class modules, including required/optional class attributes and exact line boundaries.
