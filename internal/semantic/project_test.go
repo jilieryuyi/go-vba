@@ -7180,3 +7180,25 @@ func countDiagnosticCode(diagnostics []source.Diagnostic, code string) int {
 	return count
 }
 
+
+
+func TestDiagnoseImplementsVariableAccessorsDistinguishClassAndValueTypes(t *testing.T) {
+	model, _ := project.New("Demo")
+	if _, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls"); err != nil { t.Fatal(err) }
+	if _, err := model.AddModule(&ast.Module{
+		Name: "IRecords", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "RecordInfo"},
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Customer", Type: &ast.TypeReference{Name: "Customer"}},
+				{Name: "Info", Type: &ast.TypeReference{Name: "RecordInfo"}},
+			}},
+		},
+	}, "IRecords.cls"); err != nil { t.Fatal(err) }
+	if _, err := model.AddModule(&ast.Module{Name: "Repository", Kind: ast.ClassModule, Implements: []string{"IRecords"}}, "Repository.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(model)
+	if countDiagnosticCode(got, "SEM047") != 4 {
+		t.Fatalf("SEM047 count = %d, diagnostics=%+v; want class Get/Set and UDT Get/Let", countDiagnosticCode(got, "SEM047"), got)
+	}
+}
+
