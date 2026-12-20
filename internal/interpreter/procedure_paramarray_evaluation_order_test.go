@@ -86,3 +86,56 @@ func TestParamArrayOmittedPlaceholderSkipsElement(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+// Project and Host invocation bridges use the same ParamArray placeholder
+// semantics as source calls: an omitted position is skipped, not packed.
+func TestProjectAndHostProcedureBridgesSkipOmittedParamArrayElements(t *testing.T) {
+	newContext := func() *EvaluationContext {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{
+			Name: "ParamArrayBridge",
+			Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
+					{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+				}, &ast.TypeReference{Name: "Long"}, "Collect = UBound(values) + 1"),
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register module: %v", err)
+		}
+		return ctx
+	}
+
+	t.Run("project invocation", func(t *testing.T) {
+		ctx := newContext()
+		defer ctx.Close()
+		result, err := ctx.InvokePublicProcedure("ParamArrayBridge", "Collect", []ProjectProcedureArgument{
+			{Value: runtime.Long(7)},
+			{Missing: true},
+			{Value: runtime.Long(44)},
+		})
+		if err != nil {
+			t.Fatalf("invoke project procedure: %v", err)
+		}
+		if got, valueErr := result.Int64(); valueErr != nil || got != 2 {
+			t.Fatalf("ParamArray length = %v (%v), want 2", result, valueErr)
+		}
+	})
+
+	t.Run("Host invocation", func(t *testing.T) {
+		ctx := newContext()
+		defer ctx.Close()
+		result, _, err := ctx.InvokePublicProcedureWithHostArguments("ParamArrayBridge", "Collect", []HostCallArgument{
+			{Value: runtime.Long(7)},
+			{Value: runtime.Missing()},
+			{Value: runtime.Long(44)},
+		})
+		if err != nil {
+			t.Fatalf("invoke Host procedure: %v", err)
+		}
+		if got, valueErr := result.Int64(); valueErr != nil || got != 2 {
+			t.Fatalf("ParamArray length = %v (%v), want 2", result, valueErr)
+		}
+	})
+}
