@@ -6164,6 +6164,19 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			},
 			want: false,
 		},
+		{
+			name: "Optional parameter cannot be combined with ParamArray",
+			parameters: []*ast.Parameter{
+				{Name: "offset", Type: &ast.TypeReference{Name: "Long"}, Optional: true, Default: &ast.LiteralExpression{}},
+				{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+			},
+			want: false,
+		},
+		{
+			name: "ParamArray requires Variant array",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
+			want: false,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
