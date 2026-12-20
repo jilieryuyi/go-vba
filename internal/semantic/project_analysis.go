@@ -412,6 +412,30 @@ func (p *ProjectAnalysis) ResolveReceiverType(moduleName string, procedure *ast.
 		return p.ResolveIdentifierType(moduleName, procedure, node.Name)
 	case *ast.ParenthesizedExpression:
 		return p.ResolveReceiverType(moduleName, procedure, node.Inner)
+	case *ast.MemberExpression:
+		if node == nil || node.Receiver == nil || normalizeName(node.Name) == "" {
+			return ResolvedType{}, false
+		}
+		receiverType, ok := p.ResolveReceiverType(moduleName, procedure, node.Receiver)
+		if !ok || receiverType.Kind != ClassInstanceType || receiverType.ProjectIdentity != p.Scopes.ProjectIdentity {
+			return ResolvedType{}, false
+		}
+		members, found := p.Scopes.ModuleMember(receiverType.ModuleName, node.Name)
+		if !found || len(members) != 1 || members[0] == nil ||
+			members[0].Kind != ProcedureSymbol || members[0].Access != ast.PublicAccess {
+			return ResolvedType{}, false
+		}
+		getter, valid := members[0].Node.(*ast.ProcedureDeclaration)
+		if !valid || getter == nil || getter.Kind != ast.PropertyGetProcedure ||
+			members[0].ReturnType == nil ||
+			!(&DefaultMember{Procedure: getter}).AcceptsArguments(nil) {
+			return ResolvedType{}, false
+		}
+		resolved := *members[0].ReturnType
+		if resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
+			return ResolvedType{}, false
+		}
+		return resolved, true
 	case *ast.NewExpression:
 		if node.TypeName == "" || (node.ProjectIdentity != "" && node.ProjectIdentity != p.Scopes.ProjectIdentity) {
 			return ResolvedType{}, false
