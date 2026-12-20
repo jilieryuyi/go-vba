@@ -24203,3 +24203,16 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - CI: push run #26403 (ID `50572314194`) is queued. Both Linux Go 1.23 and Windows native Automation results are not yet available; no pass is claimed.
 - Status addendum: [ParamArray fixed-argument bridge audit](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_PARAMARRAY_FIXED_ARGUMENT_BRIDGES.md).
 - Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — Default-member runtime registration parity
+
+- [x] Corrected `resolveClassDefaultMember` to reject Sub procedures as default members; only public Function and Property Get procedures are eligible under MS-VBAL.
+- [x] Aligned runtime validation with semantic metadata discovery by rejecting multiple public getter/function candidates instead of silently accepting the first.
+- [x] Added regression cases for valid public Function, public Sub-only, public Sub plus private Property Get, and multiple eligible candidates in existing `internal/interpreter/class_runtime_test.go`.
+- [x] Kept tests consolidated in the existing class runtime test file.
+- [ ] Focused and full Go tests remain pending; inspect CI jobs when runners execute.
+- Implementation commits: `e02672a9f45ea4a705340646d65575c4b407e07d`, `467d725dc8662520240c349f1785b7cd323755db`.
+- Test commits: `d1039a9a2d270a2864b086806d695c88b04a9e7a`, `129be7c11f34c560a64ab61280ecfd980ec8e26c`.
+- Details: [default-member runtime parity audit](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_RUNTIME_PARITY.md).
+- Protocol scope: incremental MS-VBAL §§5.6.2–5.6.3; overall applicable clause coverage remains unmeasured and 100% remains open.
