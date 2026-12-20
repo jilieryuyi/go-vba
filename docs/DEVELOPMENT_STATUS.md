@@ -1,3 +1,16 @@
+## 2026-12-20 — Default-member attribute parser boundary
+
+- [x] Extended the existing `TestParseModuleAttributes` in `internal/parser/parser_test.go` with the exported-class attribute `Attribute Item.VB_UserMemId = 0`.
+- [x] The parser test asserts the member-qualified attribute name is preserved with the other module attributes; no extra test file.
+- [x] Audited `internal/parser/parser.go`: expression postfix parsing builds explicit member/index/call nodes and does not synthesize implicit default-member access. Attribute parsing preserves the attribute as raw name/value data.
+- [ ] Focused parser test, full Go tests, and Actions validation remain pending.
+- Test commit: e0e9e833c41d8b5247885b2b8315f61ee12f2363.
+- Boundary decision: raw `VB_UserMemId = 0` metadata alone is not sufficient to classify an expression as a variable Get target. Semantic work needs explicit metadata interpretation and accessor signature rules before changing diagnostics.
+- Next: inspect class attribute ingestion and procedure accessor indexing; design the smallest typed default-member metadata model, then add semantic cases to `internal/semantic/project_test.go`.
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target.
+
+---
+
 ## 2026-12-20 — Indexed Property Get target diagnostic precedence
 
 - [x] Strengthened `TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets` in `internal/semantic/project_test.go`: the indexed Property Get returns Object, but the target must remain a non-variable target (SEM030).
