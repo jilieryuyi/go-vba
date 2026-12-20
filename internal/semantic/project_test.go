@@ -5590,11 +5590,16 @@ func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 
 func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 	cases := []struct {
-		name string
-		kind ast.ProcedureKind
+		name  string
+		kind  ast.ProcedureKind
+		value string
 	}{
-		{name: "property get", kind: ast.PropertyGetProcedure},
-		{name: "function", kind: ast.FunctionProcedure},
+		{name: "property get decimal", kind: ast.PropertyGetProcedure, value: "0"},
+		{name: "function decimal", kind: ast.FunctionProcedure, value: "0"},
+		{name: "hexadecimal zero", kind: ast.PropertyGetProcedure, value: "&H0"},
+		{name: "octal zero", kind: ast.PropertyGetProcedure, value: "&O0"},
+		{name: "explicit positive zero", kind: ast.PropertyGetProcedure, value: "+0"},
+		{name: "negative zero", kind: ast.PropertyGetProcedure, value: "-0"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -5607,7 +5612,7 @@ func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 			}
 			module := &ast.Module{
 				Name: "Customer", Kind: ast.ClassModule,
-				Attributes:   []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+				Attributes:   []*ast.Attribute{defaultMemberTestAttribute("Item", tc.value)},
 				Declarations: []ast.Declaration{procedure},
 			}
 			if _, err := model.AddModule(module, "Customer.cls"); err != nil {
