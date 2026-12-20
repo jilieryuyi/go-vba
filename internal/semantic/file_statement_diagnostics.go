@@ -272,6 +272,28 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 			}
 			return field.Type, true, true
 		case ClassInstanceType:
+			// A Class type imported through a project reference carries the
+			// declaring project's identity. Resolve its instance members against
+			// that project's snapshot instead of the importing project's scopes.
+			if references != nil && receiverType.ProjectIdentity != "" {
+				for alias, view := range references.aliases {
+					if view == nil || view.ProjectIdentity != receiverType.ProjectIdentity {
+						continue
+					}
+					member, err := references.ResolveClassInstanceMemberForType(alias, receiverType, node.Name)
+					if err != nil || member == nil {
+						return ResolvedType{}, false, false
+					}
+					if member.Kind != VariableSymbol {
+						return ResolvedType{}, false, true
+					}
+					resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
+					if !ok {
+						return ResolvedType{}, false, false
+					}
+					return resolved, true, true
+				}
+			}
 			member, found := scopes.ResolveClassInstanceMember(moduleName, receiverType.Name, node.Name)
 			if !found || member == nil {
 				return ResolvedType{}, false, false
