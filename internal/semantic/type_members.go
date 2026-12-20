@@ -273,3 +273,10 @@ func (p *ProjectScopes) CanInvokeDefaultMember(resolved ResolvedType, argumentCo
 	return ok && member.AcceptsArgumentCount(argumentCount)
 }
 
+// CanInvokeDefaultMemberArguments validates an actual AST argument list for a
+// concrete project class. The argument nodes are inspected but never mutated.
+func (p *ProjectScopes) CanInvokeDefaultMemberArguments(resolved ResolvedType, arguments []*ast.Argument) bool {
+	member, ok := p.DefaultMemberForType(resolved)
+	return ok && member.AcceptsArguments(arguments)
+}
+
