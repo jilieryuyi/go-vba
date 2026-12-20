@@ -4835,3 +4835,95 @@ func TestAnalyzeProjectSemanticsChecksImportedIndexedUDTArrayGetTargetTypes(t *t
 		t.Fatalf("forbidden imported indexed UDT-array Get target diagnostics = %d, want 1 (imported Object leaf only); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing.T) {
+	model, err := project.New("WithRelativeNestedUDTGetTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addUDTModule(t, model, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "InnerRecord",
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "OuterRecord",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Inner",
+				Type: &ast.TypeReference{Name: "InnerRecord"},
+			}},
+		},
+	)
+	relative := func(name string) ast.Expression {
+		return &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Name: name,
+		}
+	}
+	main := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "record",
+				Type: &ast.TypeReference{Name: "OuterRecord"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Name: "Read",
+				Kind: ast.SubProcedure,
+				Body: []ast.Statement{
+					&ast.WithStatement{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Receiver: &ast.IdentifierExpression{
+							NodeBase: ast.NodeBase{Span: testSpan()},
+							Name: "record",
+						},
+						Body: []ast.Statement{
+							&ast.GetFileStatement{
+								NodeBase: ast.NodeBase{Span: testSpan()},
+								Target: &ast.MemberExpression{
+									NodeBase: ast.NodeBase{Span: testSpan()},
+									Receiver: relative("Inner"),
+									Name: "Payload",
+								},
+							},
+							&ast.GetFileStatement{
+								NodeBase: ast.NodeBase{Span: testSpan()},
+								Target: &ast.MemberExpression{
+									NodeBase: ast.NodeBase{Span: testSpan()},
+									Receiver: relative("Inner"),
+									Name: "Count",
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, testSpan())
+			}
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden With-relative nested UDT Get target diagnostics = %d, want 1 (Object leaf only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
