@@ -12424,3 +12424,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run gofmt, focused semantic tests, full Go tests, vet/race and Windows native Automation once CI runners execute.
 - Commit: `7aca172c4189e6cdfb397a3464265d7bbf8156b1`.
 - Status: multi-level static receiver classification now has a regression test; implicit default-member conversion and interpreter execution remain unimplemented.
+
+
+## 2026-12-20 — Multi-level receiver negative boundaries
+
+- [x] Add negative regression cases for a private intermediate Property Get, an indexed Property Get, and Object/Variant return types in a nested receiver chain.
+- [x] Keep all cases in the existing `internal/semantic/project_test.go` module test file.
+- [ ] Validate whether the Object/Variant return fixtures are accepted by the declaration model as intended; adjust to parser-produced AST shapes if needed.
+- [ ] Add Property Get + Property Let grouped-accessor regression and ambiguous getter defense.
+- [ ] Run focused/full Go tests and Windows native Automation after queued CI workers become available.
+- Commit: `6ca7eec467329f54f414c7a09a04d389cd7accf8`.
+- CI: latest observed runs remain queued; no passing/failing result available.
