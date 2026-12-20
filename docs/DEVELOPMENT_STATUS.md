@@ -3,7 +3,7 @@
 - [x] Corrected the prior regression premise: VBA permits comma placeholders to skip ParamArray elements; the previous test expecting rejection was wrong.
 - [x] Introduced a dedicated omitted-ParamArray position sentinel distinct from a supplied variadic element.
 - [x] Planner and required-parameter preflight retain the skipped position; executor does not evaluate it and does not append a ParamArray value.
-- [x] Updated `TestParamArrayOmittedPlaceholderSkipsElement` in the existing `internal/interpreter/argument_binding_test.go`: the source call must evaluate the two supplied expressions and produce a two-element ParamArray.
+- [x] Updated `TestParamArrayOmittedPlaceholderSkipsElement` in the existing `internal/interpreter/procedure_paramarray_evaluation_order_test.go`: the source call must evaluate the two supplied expressions and produce a two-element ParamArray.
 - [ ] Audit Host argument consumers for handling of the new sentinel.
 - [ ] Focused test, full `go test ./...`, Linux and Windows Actions are pending; no test pass is claimed.
 - [ ] Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
@@ -14,7 +14,7 @@
 ## 2026-12-20 — Source-level ParamArray omitted-element preflight
 
 - [x] Audited the current planner: `planArgumentPositions` rejects an omitted placeholder once positional assignment reaches the final ParamArray slot, before argument evaluation.
-- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` in `internal/interpreter/argument_binding_test.go`. The source call has a missing middle element and side-effecting expressions on both sides; the test asserts `ErrUnsupportedArgument`, zero side effects, and restored procedure frame.
+- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`. The source call has a missing middle element and side-effecting expressions on both sides; the test asserts `ErrUnsupportedArgument`, zero side effects, and restored procedure frame.
 - [x] Commit: `e727893df38fccf705738ecd8b2a3dbb6b8a750d`.
 - [ ] Focused test and full Go suite have not been executed in this continuation. No test pass is claimed.
 - [ ] Recheck push Actions for this commit; the prior observed Run #26349 for parent HEAD `454350d2` was queued, and no new run was returned for this commit at the first lookup.
