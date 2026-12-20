@@ -35,7 +35,7 @@ func validatePlannedRequiredParameters(parameters []*ast.Parameter, positions []
 
 	assigned := make([]bool, len(parameters))
 	for _, position := range positions {
-		if position == -1 {
+		if position == -1 || position == omittedParamArrayArgumentPosition {
 			if paramArrayIndex < 0 {
 				return fmt.Errorf("%w: variadic slot without ParamArray in call to %s", ErrUnsupportedArgument, procedureName)
 			}
