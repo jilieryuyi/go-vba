@@ -5977,6 +5977,62 @@ func TestAnalyzeProjectSemanticsAcceptsReferencedClassArrayMemberGetTarget(t *te
 }
 
 
+
+func TestAnalyzeProjectSemanticsAcceptsMultiHopReferencedClassArrayGetTarget(t *testing.T) {
+	terminal, err := project.New("TerminalArrayClassLibrary")
+	if err != nil { t.Fatal(err) }
+	terminal.GUID = "{TERMINAL-ARRAY-CLASS}"
+	if _, err := terminal.AddModule(&ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{&ast.VariableDeclaration{
+			Access: ast.PublicAccess,
+			Variables: []*ast.VariableDeclarator{{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}, "Customer.cls"); err != nil { t.Fatal(err) }
+
+	intermediate, err := project.New("IntermediateArrayClassLibrary")
+	if err != nil { t.Fatal(err) }
+	intermediate.GUID = "{INTERMEDIATE-ARRAY-CLASS}"
+	if err := intermediate.AddProjectReference("TerminalAlias", terminal); err != nil { t.Fatal(err) }
+
+	consumer, err := project.New("MultiHopArrayClassConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("IntermediateAlias", intermediate); err != nil { t.Fatal(err) }
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "customer", Type: &ast.TypeReference{Name: "Customer", ProjectAliases: []string{"IntermediateAlias", "TerminalAlias"}},
+			}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver:
+						&ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"}, Name: "items"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+		},
+	}
+	if _, err := consumer.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable || diagnostic.Code == diagnosticGetTargetForbiddenType {
+			t.Fatalf("multi-hop referenced class array element should be a valid Get target: %+v", diagnostic)
+		}
+	}
+	resolved, err := analysis.ResolveTypeReference("Main", &ast.TypeReference{
+		Name: "Customer", ProjectAliases: []string{"IntermediateAlias", "TerminalAlias"},
+	})
+	if err != nil { t.Fatal(err) }
+	if resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != terminal.Identity() {
+		t.Fatalf("multi-hop class type lost terminal project identity: %#v", resolved)
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
