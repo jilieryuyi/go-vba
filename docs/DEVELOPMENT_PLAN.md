@@ -1,3 +1,14 @@
+## 2026-12-20 — Default-member metadata model audit
+
+- [x] Inspected project scope construction and declaration indexing: class procedures are indexed as procedure symbols and Property Get/Let/Set groups share a name, but no default-member marker is derived from module attributes.
+- [x] Confirmed the parser's `VB_UserMemId = 0` attribute-preservation test is attached to push Run #26180 (ID `50558858750`).
+- [x] Checked Run #26180 jobs: Go 1.23 Test and Windows Native Automation are both queued with no steps; validation remains pending.
+- [ ] Design a typed default-member metadata view linking `VB_UserMemId = 0` to exactly one eligible Property Get accessor; define duplicate/malformed/ambiguous metadata behavior before semantic resolution.
+- [ ] Add semantic cases for a concrete class default Property Get, a non-default property, and an Object/Variant late-bound receiver; keep them in `internal/semantic/project_test.go`.
+- Status: audit identifies the missing semantic bridge (raw class attributes are preserved but not indexed as default-member metadata). No speculative behavior change made; overall protocol coverage remains unmeasured, 100% remains the target.
+
+---
+
 ## 2026-12-20 — Default-member attribute parser boundary
 
 - [x] Audited the expression parser: postfix member/index/call nodes are explicit; it does not synthesize an implicit default-member access node.
