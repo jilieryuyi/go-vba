@@ -82,3 +82,14 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - [ ] Extend to reference chains / multiple aliases and verify Windows + Linux CI.
 - Regression commit: `f9afa5eb509a18f431f9a0e946f8e8331c2a8550`.
 - Validation: GitHub Actions runs are still queued; execution results are unavailable, so this test is not yet marked CI-verified.
+
+
+## Multi-hop references and array parameters (2026-12-20)
+
+- [x] Add an integrated semantic test for a class array member reached through a two-hop project reference path (`IntermediateAlias.TerminalAlias`).
+- [x] Assert the resolved class type retains the terminal project's identity and Binary Get accepts its array element.
+- [x] Add a ByRef dynamic array parameter regression for `values(1)` as a Binary Get target.
+- [x] Keep all tests in `internal/semantic/project_test.go`.
+- [ ] Validate focused and full Go tests plus Windows Automation CI when runners become available.
+- Regression commits: `2e9c9c470d50c543ceeaefb4e9b941fac3e1730f`, `e96769d263914c1d670eb602cd1cd3ab024f93de`.
+- CI: workflow runs remain queued; test execution is not verified.
