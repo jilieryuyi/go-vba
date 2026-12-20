@@ -1,3 +1,14 @@
+## 2026-12-20 — Complete reference-aware Implements conformance pass
+
+- [x] Remove the qualified-name early exit so referenced interfaces proceed through member and property checks.
+- [x] Resolve `Alias.Class` shorthand with the alias included in the reference path; resolve explicit `Alias.Module.Type` and multi-hop forms.
+- [x] Build declaration scopes in both implementing and declaring projects and compare resolved `TypeIdentity` values for parameters, returns, and property accessor value types.
+- [x] Treat unresolved type identities as non-conforming instead of accepting same-spelled declarations.
+- [x] Reject Optional, ParamArray, and array-shaped Property Let/Set value parameters for scalar interface variables.
+- [x] Add consolidated tests for cross-project same-name/different-identity parameter types and malformed property value parameters in `internal/semantic/project_test.go`.
+- [ ] Run and fix CI; latest run is pending due Actions queue saturation.
+- [ ] Continue checking full MS-VBAL parameter-list equivalence and reference-chain ambiguity/cycle edge cases.
+
 ## 2026-12-20 — Resolve qualified Implements interface classes
 
 - [x] Resolve `ReferenceAlias.ClassModule` Implements targets through the loaded project-reference graph.
