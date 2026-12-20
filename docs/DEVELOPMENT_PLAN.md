@@ -1,3 +1,16 @@
+## 2026-12-20 — Explicit receiver-expression type resolution
+
+- [x] Add `ProjectAnalysis.ResolveReceiverType` for statically explicit receiver forms: typed scalar identifiers, parenthesized receiver expressions and `New ClassName`.
+- [x] Require `NewExpression` to resolve to a concrete class owned by the current project; reject foreign project identity, non-class, unresolved and late-bound forms.
+- [x] Add `ProjectAnalysis.CanInvokeDefaultMemberForExpression` to compose receiver-expression resolution with default-member actual-argument validation without mutating AST nodes.
+- [x] Extend the existing `internal/semantic/project_test.go` for `New`, parenthesized identifiers, foreign-project `New`, and unresolved function-call receivers.
+- [ ] Add member-chain and function/property-return receiver resolution only when member visibility, accessor selection, and call argument binding can be validated without guessing.
+- [ ] Connect expression receiver resolution to source-level implicit-default-member binding while preserving explicit `obj(index)` calls and argument queues.
+- [ ] Audit named-argument/ParamArray/Optional rules against the normative VBA language specification.
+- [ ] Verify Linux and Windows CI. Latest run remains queued; no test pass is claimed.
+- Status: explicit receiver expression resolver and API regressions committed; automatic implicit member binding and full protocol conformance remain open.
+- Commits: `e34996f1b7ec3bf48502c29db36efc4c1973087e` (expression receiver resolver), `8de04e0491929880f0fd8aa088184c1747f676fa` (tests).
+
 ## 2026-12-20 — Declared receiver type resolution for default-member calls
 
 - [x] Add `ProjectAnalysis.ResolveIdentifierType` to resolve declared scalar identifier types from module or procedure scope, preserving nearest-scope shadowing.
