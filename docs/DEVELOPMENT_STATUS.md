@@ -24049,3 +24049,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Recorded incremental plan progress; commits: 66d6e7f7fccb29603a58bfd1911eb76844079051 (test), 900825d1b2c4b285d23a68f5b18698c88232dfb2 (plan).
 - CI recheck: push run 50567518353 for test commit 1104b57d3aa63a59fbb6f0912a4378460b96527a remains queued for both Linux Go 1.23 and Windows native Automation; later test commit 66d6e7f7fccb29603a58bfd1911eb76844079051 has no run visible yet. No test pass is claimed.
 - [ ] Recheck Actions for the latest test commit and run focused/full Go tests, vet/race, and Windows native Automation; fix actionable failures.
+
+
+## 2026-12-20 — Default-member omitted argument continuation
+
+- [x] Fixed omitted positional argument validation in `DefaultMember.AcceptsArguments`: only Optional parameters may be explicitly omitted.
+- [x] Added rejection coverage for required, named, and ParamArray omissions, plus acceptance for Optional omission and required-plus-Optional argument lists.
+- [x] Tests remain consolidated in `internal/semantic/project_test.go`; no new test file.
+- [ ] Parser-produced AST confirmation and executable test validation remain pending.
+- CI at test commit: run #26334 (ID `50567728540`) is queued; Go 1.23 and Windows native Automation jobs have no steps/logs. No pass is claimed.
+- Status addendum: [default-member omitted arguments](DEVELOPMENT_STATUS_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
+- Overall MS-VBAL coverage remains unmeasured; 100% is still the target.
