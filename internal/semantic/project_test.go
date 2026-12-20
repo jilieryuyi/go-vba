@@ -5453,3 +5453,48 @@ func TestAnalyzeProjectSemanticsChecksLocalClassInstanceGetTargets(t *testing.T)
 		t.Fatalf("local Class data members produced non-variable diagnostics = %d, want 0; diagnostics=%+v", nonVariable, analysis.Diagnostics)
 	}
 }
+
+
+// Late-bound member receivers cannot be assigned a declared member type during
+// static Get-target analysis. Keep these cases unresolved rather than emitting
+// a speculative variable/type diagnostic.
+func TestAnalyzeProjectSemanticsLeavesLateBoundGetTargetsUnresolved(t *testing.T) {
+	model, err := project.New("LateBoundGetTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "lateObject", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "lateVariant", Type: &ast.TypeReference{Name: "Variant"}},
+			}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "lateObject"},
+					Name: "Payload",
+				}},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "lateVariant"},
+					Name: "Payload",
+				}},
+			}},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType || diagnostic.Code == diagnosticGetTargetNotVariable {
+			t.Errorf("late-bound receiver was speculatively classified as a Get target: %+v", diagnostic)
+		}
+	}
+}
