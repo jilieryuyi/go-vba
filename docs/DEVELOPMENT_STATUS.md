@@ -1,12 +1,12 @@
-## 2026-12-20 — Default-member metadata model audit
+## 2026-12-20 — Default-member metadata audit correction and integer-literal coverage
 
-- [x] Inspected `BuildProjectScopes` and `indexModuleDeclarations`: procedures are indexed by name; Property Get/Let/Set accessors can share a name, but module attributes are not translated into default-member metadata.
-- [x] The parser-level `VB_UserMemId = 0` preservation regression is committed as `e0e9e833c41d8b5247885b2b8315f61ee12f2363`.
-- [x] Push Run #26180 (`50558858750`) has been created. Both Go 1.23 Test and Windows Native Automation jobs are still queued with no execution steps.
-- [ ] CI validation pending; queued jobs are not counted as passing.
-- [ ] Next implementation design: typed metadata mapping `VB_UserMemId = 0` to a unique eligible Property Get accessor, with explicit handling for malformed, duplicate, and ambiguous declarations.
-- [ ] Then test concrete default-property Get targets versus non-default properties and late-bound Object/Variant receivers in the existing `internal/semantic/project_test.go`.
-- Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target.
+- [x] Reconciled the prior plan against current source: `internal/semantic/default_members.go` already defines `DefaultMember` and validates class `VB_UserMemId` metadata; `project_scopes.go` indexes it after declaration indexing and `project_analysis.go` emits the resulting `SEM050` diagnostics.
+- [x] Confirmed existing semantic tests cover valid Property Get / Function declarations, nonzero dispatch IDs, malformed values, missing/private targets, duplicate attributes, and multiple default members.
+- [x] Expanded the existing `TestBuildProjectScopesIndexesValidatedDefaultMembers` matrix with `&H0`, `&O0`, `+0`, and `-0`; all related tests remain in `internal/semantic/project_test.go`.
+- [x] Test commit: `3615581852c1a0dc7dcf77606714d22414b5076f`.
+- [ ] Inspect the push workflow and wait for actual Go 1.23 and Windows native Automation job steps/logs. No passing test result is claimed.
+- [ ] Next: continue MS-VBAL default-member binding and late-bound Object/Variant receiver audit; preserve unresolved static binding.
+- Correction: the earlier statement that typed default-member metadata was absent was inaccurate for current `main`; this entry supersedes it. Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target.
 
 ---
 
