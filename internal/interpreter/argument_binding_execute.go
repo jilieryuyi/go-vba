@@ -56,6 +56,12 @@ func bindPlannedProcedureArguments(
 			return nil, fmt.Errorf("%w: missing argument at position %d", ErrUnsupportedArgument, inputIndex+1)
 		}
 		position := positions[inputIndex]
+		if position == omittedParamArrayArgumentPosition {
+			if paramArrayIndex < 0 {
+				return nil, fmt.Errorf("%w: omitted ParamArray element without ParamArray in call to %s", ErrUnsupportedArgument, procedureName)
+			}
+			continue
+		}
 		if position < -1 {
 			return nil, fmt.Errorf("%w: invalid negative parameter position %d for %s", ErrUnsupportedArgument, position, procedureName)
 		}
