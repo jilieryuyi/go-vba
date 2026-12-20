@@ -1,3 +1,15 @@
+## 2026-12-20 — Indexed Property Get target diagnostic precedence
+
+- [x] Strengthened `TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets` in `internal/semantic/project_test.go`: the indexed Property Get returns Object, but the target must remain a non-variable target (SEM030).
+- [x] Asserted the diagnostic span remains the complete Get target and that no forbidden-type diagnostic (SEM031) is emitted for the property's return type.
+- [x] Kept all related semantic cases in the existing test file.
+- [ ] Focused/full Go tests and Actions execution remain pending; no pass is claimed.
+- Test commit: 1458a9d26791f407bfddce33baf15f4f8e725e8d.
+- Next: audit the parser/AST representation of implicit/default-member expressions before extending §5.4.5.12 classification. Late-bound member receivers must remain unresolved absent static binding.
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target.
+
+---
+
 ## 2026-12-20 — Property accessor Get target classification
 
 - [x] Added a class-instance regression covering a Property Get/Let accessor group and a separate Property Set accessor as Get destinations.
