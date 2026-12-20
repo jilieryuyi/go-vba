@@ -12003,3 +12003,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused/full Go tests and verify CI; Actions jobs remain queued in the latest observation.
 - Status: implementation and regression committed. Public imported class members now resolve against their owning reference; inaccessible members remain unresolved. CI validation pending.
 - Commits: \`0f255d3b8e2807128259973e278a5c3fd20d804f\` (implementation), \`ffbf5c583332d2b2dd9e00811505047a3f6b10d6\` (tests).
+
+
+## 2026-12-20 — Referenced Class Friend visibility boundary
+
+- [x] Extend the referenced Class Get-target table with a Friend Object member.
+- [x] Assert Friend instance variables are not exposed as cross-project Get targets (Friend visibility is limited to the owning VBA project).
+- [x] Reuse the existing \`TestAnalyzeProjectSemanticsChecksReferencedClassInstanceGetTargets\` in \`internal/semantic/project_test.go\`; no new test file.
+- [ ] Run focused/full tests and verify Windows/Ubuntu CI. The Actions backlog remains queued; no pass/fail result is available yet.
+- Status: regression added and committed; runtime validation pending.
+- Test commit: \`29d9254b7d058eebd2850d51bbe6e8095da18961\`.
