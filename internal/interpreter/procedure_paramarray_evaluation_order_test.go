@@ -139,3 +139,36 @@ func TestProjectAndHostProcedureBridgesSkipOmittedParamArrayElements(t *testing.
 		}
 	})
 }
+
+func TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ParamArrayNamedArguments",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"counter = counter + 1\nNextValue = counter"),
+			procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
+				{Name: "head", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+			}, &ast.TypeReference{Name: "Long"}, "Collect = head"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("Collect(head:=NextValue())")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("named ParamArray call error = %v, want ErrUnsupportedArgument", err)
+	}
+	counter, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := counter.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("named argument expression ran before ParamArray call rejection: %v (%v)", counter, valueErr)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
