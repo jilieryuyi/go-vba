@@ -5864,6 +5864,13 @@ func TestProjectScopesResolveDefaultMemberOnlyForConcreteProjectClass(t *testing
 		t.Fatal("required-argument default member must accept one explicit argument")
 	}
 
+	if !scopes.CanInvokeDefaultMemberArguments(customerType, []*ast.Argument{{Name: "INDEX", Value: &ast.IdentifierExpression{Name: "i"}}}) {
+		t.Fatal("default member must accept a matching named argument")
+	}
+	if scopes.CanInvokeDefaultMemberArguments(customerType, []*ast.Argument{{Name: "missing", Value: &ast.IdentifierExpression{Name: "i"}}}) {
+		t.Fatal("default member must reject an unknown named argument")
+	}
+
 	cases := []struct {
 		name string
 		typeInfo ResolvedType
