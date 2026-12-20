@@ -7186,9 +7186,12 @@ func TestDiagnoseImplementsVariableAccessorsDistinguishClassAndValueTypes(t *tes
 	model, _ := project.New("Demo")
 	if _, err := model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls"); err != nil { t.Fatal(err) }
 	if _, err := model.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.UserTypeDeclaration{Name: "RecordInfo"}},
+	}, "Types.bas"); err != nil { t.Fatal(err) }
+	if _, err := model.AddModule(&ast.Module{
 		Name: "IRecords", Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.UserTypeDeclaration{Name: "RecordInfo"},
 			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "Customer", Type: &ast.TypeReference{Name: "Customer"}},
 				{Name: "Info", Type: &ast.TypeReference{Name: "RecordInfo"}},
