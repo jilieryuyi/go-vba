@@ -191,6 +191,22 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 }
 
 
+
+func implementedVariableAccessorMatches(accessor *ast.ProcedureDeclaration, variableType *ast.TypeReference) bool {
+	if accessor == nil {
+		return false
+	}
+	switch accessor.Kind {
+	case ast.PropertyGetProcedure:
+		return len(accessor.Parameters) == 0 && sameTypeReference(accessor.ReturnType, variableType)
+	case ast.PropertyLetProcedure, ast.PropertySetProcedure:
+		return len(accessor.Parameters) == 1 && accessor.Parameters[0] != nil &&
+			sameTypeReference(accessor.Parameters[0].Type, variableType)
+	default:
+		return false
+	}
+}
+
 func sameImplementedProcedureSignature(implementation, required *ast.ProcedureDeclaration, scopes *ProjectScopes, implementationModule, interfaceModule string) bool {
 	if implementation == nil || required == nil || len(implementation.Parameters) != len(required.Parameters) {
 		return false
@@ -272,13 +288,21 @@ func requireImplementedVariable(model *project.Project, implementation, interfac
 		needLet = true
 	}
 	found := map[ast.ProcedureKind]bool{}
+	var diagnostics []source.Diagnostic
 	for _, declaration := range implementation.Syntax.Declarations {
 		candidate, ok := declaration.(*ast.ProcedureDeclaration)
-		if ok && candidate != nil && normalizeName(candidate.Name) == base {
-			found[candidate.Kind] = true
+		if !ok || candidate == nil || normalizeName(candidate.Name) != base {
+			continue
+		}
+		found[candidate.Kind] = true
+		if !implementedVariableAccessorMatches(candidate, required.Type) {
+			diagnostics = append(diagnostics, source.Diagnostic{
+				Code: diagSEM048, Severity: source.SeverityError,
+				Message: fmt.Sprintf("implemented property %q has a signature that does not match interface variable %q", candidate.Name, required.Name),
+				Span: candidate.GetSpan(),
+			})
 		}
 	}
-	var diagnostics []source.Diagnostic
 	for _, requiredKind := range []ast.ProcedureKind{ast.PropertyGetProcedure, ast.PropertyLetProcedure, ast.PropertySetProcedure} {
 		needed := requiredKind == ast.PropertyGetProcedure && needGet ||
 			requiredKind == ast.PropertyLetProcedure && needLet ||
