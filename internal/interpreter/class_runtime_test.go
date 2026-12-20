@@ -1154,6 +1154,17 @@ func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
 			wantErrorText: "no publicly callable",
 		},
 		{
+			name:       "multiple public default getters are rejected",
+			attributes: []*ast.Attribute{attribute("Item.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"item": {
+					publicGetter,
+					{Name: "Item", Kind: ast.FunctionProcedure, Access: ast.PublicAccess},
+				},
+			},
+			wantErrorText: "multiple public Property Get or Function",
+		},
+		{
 			name:       "public Sub cannot expose a private Property Get as default",
 			attributes: []*ast.Attribute{attribute("Hidden.VB_UserMemId", "0")},
 			procedures: map[string][]*ast.ProcedureDeclaration{
