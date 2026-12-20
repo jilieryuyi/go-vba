@@ -1,3 +1,12 @@
+## 2026-12-20 — LongLong radix-form member IDs
+
+- [x] Extended the existing default-member metadata table in `internal/semantic/project_test.go` with hexadecimal `&H0^` and octal `&O0^` cases, complementing decimal `0^`.
+- [x] Kept all cases in the existing semantic project test file; no test-file proliferation.
+- [ ] Execute focused semantic tests and the full Go suite; Actions runs are still queued and do not constitute execution evidence.
+- Status: regression cases committed in `7e646c6cba2407f288aa04f1b26ac667785346a9`; runtime validation pending.
+
+---
+
 ## 2026-12-20 — VB_UserMemId LongLong integer suffix
 
 - [x] Confirmed the VBA lexer accepts `^` as the LongLong numeric type-declaration character and preserves it in integer-literal tokens.
