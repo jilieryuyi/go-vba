@@ -210,7 +210,14 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 		if parameter == nil {
 			return false
 		}
-		nameToIndex[normalizeName(parameter.Name)] = index
+		key := normalizeName(parameter.Name)
+		if key == "" {
+			return false
+		}
+		if _, duplicate := nameToIndex[key]; duplicate {
+			return false
+		}
+		nameToIndex[key] = index
 	}
 	nextPositional := 0
 	namedSeen := false
