@@ -6056,6 +6056,10 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 				ReturnType: &ast.TypeReference{Name: "Child"},
 			},
 			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Child"}}},
+			},
+			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "PrivateChild",
 				ReturnType: &ast.TypeReference{Name: "Child"},
 			},
