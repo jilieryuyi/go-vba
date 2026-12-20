@@ -1,3 +1,14 @@
+## 2026-12-20 — Concrete-class default-member type gate
+
+- [x] Add `ProjectScopes.DefaultMemberForType` to expose default-member metadata only for a concrete `ClassInstanceType` whose class symbol and project identity belong to the current project.
+- [x] Add `ProjectScopes.CanInvokeDefaultMember` to combine the concrete-class gate with signature argument-count compatibility.
+- [x] Add regressions for concrete class, required-argument arity, Object, Variant, UDT, external and foreign-project types in the existing `internal/semantic/project_test.go`.
+- [ ] Integrate into a real expression/use-site binder. Current semantic analysis still does not rewrite or bind arbitrary object member expressions, so this API is intentionally metadata-only and must not be mistaken for completed implicit invocation.
+- [ ] Add parser/source-level cases for `obj`, `obj()`, `obj(index)`, and explicit named/positional calls once the expression binding boundary is implemented; preserve all explicit argument nodes.
+- [ ] Verify focused/full Go tests and Windows native Automation CI. Latest observed runs remain queued; no test pass is claimed.
+- Status: concrete project-class type gate and arity composition committed; use-site binding remains open. No protocol coverage percentage claimed.
+- Commits: `6a8713d855a4ac885fa2c44ce84d8b3582167e97` (type gate), `6d3e698f1a0a66e3dabb6e696e0172e768c31f7f` (tests).
+
 ## 2026-12-20 — Default-member argument-list arity primitive
 
 - [x] Add a signature-level `DefaultMember.AcceptsArgumentCount` predicate, separate from metadata candidate discovery.
