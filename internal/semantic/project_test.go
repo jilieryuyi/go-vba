@@ -6813,3 +6813,80 @@ func TestProjectAnalysisResolveImplicitDefaultMemberFunctionValue(t *testing.T) 
 		})
 	}
 }
+
+
+// TestProjectAnalysisResolveDefaultMemberFunctionInvocation verifies that a
+// Public Function marked with VB_UserMemId = 0 participates in explicit
+// default-member call and index syntax, including argument-count validation.
+func TestProjectAnalysisResolveDefaultMemberFunctionInvocation(t *testing.T) {
+	model, err := project.New("DefaultFunctionInvocation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	function := &ast.ProcedureDeclaration{
+		Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Lookup",
+		Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+		ReturnType: &ast.TypeReference{Name: "String"},
+	}
+	customer := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Lookup", "0")},
+		Declarations: []ast.Declaration{function},
+	}
+	if _, err := model.AddModule(customer, "Customer.cls"); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Read", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}},
+	}
+	if _, err := model.AddModule(&ast.Module{
+		Name: "Orders", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{procedure},
+	}, "Orders.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name       string
+		expression ast.Expression
+		want       bool
+	}{
+		{
+			name: "explicit call syntax",
+			expression: &ast.CallExpression{
+				Callee: &ast.IdentifierExpression{Name: "customer"},
+				Arguments: []*ast.Argument{{Value: &ast.IdentifierExpression{Name: "index"}}},
+			},
+			want: true,
+		},
+		{
+			name: "explicit index syntax",
+			expression: &ast.IndexExpression{
+				Target: &ast.IdentifierExpression{Name: "customer"},
+				Indices: []ast.Expression{&ast.IdentifierExpression{Name: "index"}},
+			},
+			want: true,
+		},
+		{
+			name: "missing required argument",
+			expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "customer"}},
+			want: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := analysis.ResolveDefaultMemberInvocation("Orders", procedure, tc.expression)
+			if ok != tc.want {
+				t.Fatalf("ResolveDefaultMemberInvocation() ok = %t, want %t (result %#v)", ok, tc.want, got)
+			}
+			if ok && (got.Member == nil || got.Member.Procedure != function || got.Member.Procedure.Kind != ast.FunctionProcedure) {
+				t.Fatalf("default Function invocation = %#v, want procedure %p", got, function)
+			}
+		})
+	}
+}
