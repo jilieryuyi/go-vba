@@ -12153,3 +12153,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve negative integer `VB_UserMemId` values as ordinary dispatch IDs rather than misclassifying them as malformed metadata. In particular, `_NewEnum` commonly uses `-4`; only numeric zero selects the default member.
 - [x] Extend the existing semantic test file with a negative dispatch-ID regression.
 - [ ] Re-run focused and full tests when a CI runner becomes available.
+
+## 2026-12-20 — Default-member use-site normative matrix (MS-VBAL 5.6.2–5.6.3)
+
+- [x] Re-read the current AST and resolver boundary: expressions preserve explicit CallExpression, MemberExpression, and IndexExpression nodes; ResolveExpression currently binds lexical identifiers and intentionally leaves object member names unresolved.
+- [x] Verify MS-VBAL 5.6.2.1: an explicit argument-list queue on a statically typed class value can select its public default Property Get/function only when the signature accepts that argument list; Object/Variant receivers remain declared Variant at static evaluation, not rebound to an arbitrary project class.
+- [x] Verify MS-VBAL 5.6.2.2: implicit simple-value conversion of a specific class requires a public default Property Get/function compatible with an empty argument list. This is distinct from explicit indexed/default invocation; a parameterized default member must not be treated as a zero-argument value.
+- [x] Verify MS-VBAL 5.6.3: runtime member resolution first evaluates the target; an unnamed member can resolve to the public default Property Get/function while preserving the same argument-list queue. Named member resolution and unnamed default-member resolution are separate paths.
+- [x] Record recursion as a separate conformance boundary: MS-VBAL 5.6.2.3 permits implementation-defined limits for recursive default-member chains; do not silently implement unbounded recursion.
+- [ ] Add a semantic use-site classification layer that consumes ProjectScopes.DefaultMembers only when receiver type is a concrete class identity. Keep Object/Variant as late-bound/unbound; do not infer their class from the variable's runtime contents.
+- [ ] Add table-driven tests in internal/semantic/project_test.go for: concrete class with zero-arg-compatible default; required-argument default (explicit index allowed, implicit simple-value conversion not allowed); Optional/defaulted and ParamArray zero-arg compatibility; named member versus unnamed default member; multi-step default-member recursion boundary; Object/Variant receivers remaining unresolved.
+- [ ] Before implementation, inspect parser-produced AST shapes for omitted parentheses, x(i), x.Item(i), x = obj, and member-chain expressions. Do not synthesize an implicit call merely because metadata exists; preserve expression context and argument-list queue semantics.
+- [ ] Keep runtime member-resolution/error behavior (Nothing -> 91, non-object target -> 424, unresolved class member -> 438, unresolved UDT member -> 461) distinct from static diagnostics; only add runtime behavior where the interpreter has the corresponding value/object dispatch contract.
+- [ ] Run focused semantic/parser tests and full Go/Windows CI when runner steps become available; queued jobs are not validation.
+- Normative references: MS-VBAL 5.6.2.1, 5.6.2.2, 5.6.2.3, and 5.6.3 (Microsoft Learn Open Specifications).
+- Status: clause rules and implementation boundaries are now explicit; no use-site behavior is claimed implemented. Overall protocol coverage remains unmeasured; 100% remains the target.
