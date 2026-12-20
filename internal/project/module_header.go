@@ -18,6 +18,9 @@ func moduleHeaderAttributes(module *ast.Module) []*ast.Attribute {
 		return nil
 	}
 	bodyLine := noModuleBodyLine
+	if module.BodyStartLine > 0 {
+		bodyLine = module.BodyStartLine
+	}
 	for _, option := range module.Options {
 		if option != nil && option.GetSpan().Start.Line > 0 && option.GetSpan().Start.Line < bodyLine {
 			bodyLine = option.GetSpan().Start.Line
