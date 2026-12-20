@@ -24,3 +24,15 @@ Regression commit: `1558a63ad1adaad750981ae5f3518f23b8b8bfe2`.
 - [ ] Execute focused semantic tests and full CI; queued GitHub Actions jobs are not treated as passing.
 - Test commit: `7afebf310f054ed323b85d8cb6cba45b8721e97f`.
 - Tests remain consolidated in `internal/semantic/project_test.go`.
+
+
+## Clarification — ParamArray positional omission semantics
+
+A prior checklist item described omission placeholders in ParamArray positions as invalid. That statement was too broad and is corrected here:
+
+- Positional `MissingExpression` placeholders inside a ParamArray argument tail are accepted as omitted ParamArray elements; the runtime argument planner skips those elements rather than materializing a Missing value in the resulting array.
+- Named arguments remain prohibited for procedures that declare ParamArray, including names for preceding fixed parameters.
+- Omission of a required fixed parameter remains invalid; an omitted fixed positional slot is accepted only for Optional parameters.
+- Existing semantic cases in `internal/semantic/project_test.go` cover an all-omitted ParamArray, an omission between supplied elements, and an omission after a required fixed argument. Interpreter bridge coverage remains in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
+
+This corrects the documentation only; it does not change the already-consistent semantic/runtime behavior. Keep all tests in their existing module test files.
