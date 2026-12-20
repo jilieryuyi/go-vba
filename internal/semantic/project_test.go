@@ -7074,3 +7074,109 @@ func TestProjectAnalysisResolveDefaultMemberFunctionInvocation(t *testing.T) {
 		})
 	}
 }
+
+
+func TestDiagnoseImplementsDirectiveRejectsInvalidContainerAndTargets(t *testing.T) {
+	cases := []struct {
+		name string
+		kind ast.ModuleKind
+		implements []string
+		wantCode string
+	}{
+		{name: "standard module", kind: ast.StandardModule, implements: []string{"IReadable"}, wantCode: "SEM041"},
+		{name: "unknown interface class", kind: ast.ClassModule, implements: []string{"MissingInterface"}, wantCode: "SEM043"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model, _ := project.New("Demo")
+			_, err := model.AddModule(&ast.Module{Name: "Worker", Kind: tc.kind, Implements: tc.implements}, "Worker.cls")
+			if err != nil { t.Fatal(err) }
+			got := DiagnoseImplementsDirectives(model)
+			if !hasDiagnosticCode(got, tc.wantCode) {
+				t.Fatalf("diagnostics = %+v, want %s", got, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestDiagnoseImplementsDirectiveRejectsSelfDuplicateAndOverlappingPrefixes(t *testing.T) {
+	model, _ := project.New("Demo")
+	for _, name := range []string{"Worker", "IReadable", "IReadable_Extra"} {
+		if _, err := model.AddModule(&ast.Module{Name: name, Kind: ast.ClassModule}, name+".cls"); err != nil { t.Fatal(err) }
+	}
+	worker, _ := model.FindModule("Worker")
+	worker.Syntax.Implements = []string{"Worker", "IReadable", "ireadable", "IReadable_Extra"}
+	got := DiagnoseImplementsDirectives(model)
+	for _, code := range []string{"SEM042", "SEM044", "SEM046"} {
+		if !hasDiagnosticCode(got, code) {
+			t.Errorf("diagnostics = %+v, want %s", got, code)
+		}
+	}
+}
+
+func TestDiagnoseImplementsDirectiveRequiresPublicInterfaceMembers(t *testing.T) {
+	model, _ := project.New("Demo")
+	interfaceModule := &ast.Module{
+		Name: "IShape", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Area", Kind: ast.FunctionProcedure, Access: ast.DefaultAccess},
+			&ast.ProcedureDeclaration{Name: "Bad_Method", Kind: ast.SubProcedure, Access: ast.PublicAccess},
+		},
+	}
+	if _, err := model.AddModule(interfaceModule, "IShape.cls"); err != nil { t.Fatal(err) }
+	implementation := &ast.Module{
+		Name: "Rectangle", Kind: ast.ClassModule, Implements: []string{"IShape"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "IShape_Area", Kind: ast.FunctionProcedure, Access: ast.PrivateAccess},
+		},
+	}
+	if _, err := model.AddModule(implementation, "Rectangle.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(model)
+	if !hasDiagnosticCode(got, "SEM045") || !hasDiagnosticCode(got, "SEM047") {
+		t.Fatalf("diagnostics = %+v, want interface underscore and missing member errors", got)
+	}
+}
+
+func TestDiagnoseImplementsDirectiveRequiresVariableAccessorSet(t *testing.T) {
+	model, _ := project.New("Demo")
+	interfaceModule := &ast.Module{
+		Name: "IValues", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "AnyValue", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+				{Name: "ObjectValue", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+				{Name: "NumberValue", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if _, err := model.AddModule(interfaceModule, "IValues.cls"); err != nil { t.Fatal(err) }
+	implementation := &ast.Module{Name: "Store", Kind: ast.ClassModule, Implements: []string{"IValues"}}
+	if _, err := model.AddModule(implementation, "Store.cls"); err != nil { t.Fatal(err) }
+	got := DiagnoseImplementsDirectives(model)
+	if countDiagnosticCode(got, "SEM047") != 7 {
+		t.Fatalf("SEM047 count = %d, diagnostics=%+v; want Variant(3)+Object(2)+Long(2)", countDiagnosticCode(got, "SEM047"), got)
+	}
+}
+
+func TestAnalyzeProjectSemanticsIncludesImplementsDiagnostics(t *testing.T) {
+	model, _ := project.New("Demo")
+	if _, err := model.AddModule(&ast.Module{Name: "Worker", Kind: ast.ClassModule, Implements: []string{"MissingInterface"}}, "Worker.cls"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	if !hasDiagnosticCode(analysis.Diagnostics, "SEM043") {
+		t.Fatalf("project diagnostics = %+v, want unresolved Implements target", analysis.Diagnostics)
+	}
+}
+
+func hasDiagnosticCode(diagnostics []source.Diagnostic, code string) bool {
+	return countDiagnosticCode(diagnostics, code) > 0
+}
+
+func countDiagnosticCode(diagnostics []source.Diagnostic, code string) int {
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == code { count++ }
+	}
+	return count
+}
+
