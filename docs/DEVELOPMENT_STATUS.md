@@ -24127,3 +24127,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `294dc0cfa4a5ef8780088e3a994131a7f3b283af`.
 - CI baseline before this increment: run `50568666062` for prior HEAD `4ebe431060fdff8ecf7e9d906a4c7a2e76d18cfb` had both Linux Go 1.23 and Windows native Automation jobs queued with no steps or runner allocation. This is neither a pass nor a failure for the new commit.
 - Protocol scope: incremental MS-VBAL §§5.6.2–5.6.3 named/positional argument ordering and duplicate assignment. Total clause coverage remains unmeasured; 100% remains open.
+
+
+## 2026-12-20 — Optional default-member argument combinations
+
+- [x] Added three table-driven cases to the existing `internal/semantic/project_test.go`: omitted positional Optional followed by a named Optional argument; named Optional arguments supplied out of declaration order with case-insensitive names; unknown named argument rejection.
+- [x] Confirmed test ownership remains consolidated in the semantic project test file.
+- [ ] Focused and full Go tests have not been executed in this environment; GitHub Actions is the validation source and currently queued runs must not be called passing.
+- [ ] Check the new commit's Linux and Windows Actions status and repair actionable failures.
+- Test commit: `af7d3d35a366aa30ad98c0c48ec6632b23841ac2`.
+- Protocol scope: incremental MS-VBAL §§5.6.2–5.6.3 named/positional/omitted argument mapping. Total applicable clause coverage remains unmeasured.
