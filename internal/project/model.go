@@ -75,6 +75,66 @@ type ClassModuleAttributes struct {
 	PredeclaredID   bool
 }
 
+// ClassAccessibility describes whether a class name is visible outside its project.
+type ClassAccessibility uint8
+
+const (
+	ClassAccessibilityPrivate ClassAccessibility = iota
+	ClassAccessibilityPublic
+)
+
+// ClassInstancingMode is the standard MS-VBAL §5.2.4.1.1 instancing mode.
+// Implementations may define additional modes for library projects.
+type ClassInstancingMode uint8
+
+const (
+	ClassInstancingPrivate ClassInstancingMode = iota
+	ClassInstancingPublicNotCreatable
+	ClassInstancingPublicCreatable
+	ClassInstancingImplementationDefined
+)
+
+// ClassSemantics is the effective, derived meaning of class-module attributes.
+type ClassSemantics struct {
+	Accessibility       ClassAccessibility
+	Instancing          ClassInstancingMode
+	CanCreateExternally bool
+	HasDefaultInstance  bool
+	DefaultInstanceName string
+	IsGlobalClassModule bool
+}
+
+// Semantics derives the standard class characteristics from the effective
+// module attributes. Unlisted Exposed/Creatable combinations are left
+// implementation-defined rather than rejected, as library implementations may
+// define additional instancing modes.
+func (c *Class) Semantics() ClassSemantics {
+	if c == nil {
+		return ClassSemantics{}
+	}
+	s := ClassSemantics{
+		Accessibility: ClassAccessibilityPrivate,
+		Instancing: ClassInstancingPrivate,
+		HasDefaultInstance: c.Attributes.PredeclaredID || c.Attributes.GlobalNameSpace,
+		IsGlobalClassModule: c.Attributes.GlobalNameSpace,
+	}
+	if c.Attributes.PredeclaredID {
+		s.DefaultInstanceName = c.Name
+	}
+	if c.Attributes.Exposed {
+		s.Accessibility = ClassAccessibilityPublic
+		if c.Attributes.Creatable {
+			s.Instancing = ClassInstancingPublicCreatable
+			s.CanCreateExternally = true
+		} else {
+			s.Instancing = ClassInstancingPublicNotCreatable
+		}
+	} else if c.Attributes.Creatable {
+		s.Instancing = ClassInstancingImplementationDefined
+	}
+	return s
+}
+
 type Class struct {
 	Name       string
 	Kind       ast.ModuleKind
