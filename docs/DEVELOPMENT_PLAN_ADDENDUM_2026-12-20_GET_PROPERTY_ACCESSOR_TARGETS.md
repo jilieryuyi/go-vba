@@ -39,3 +39,13 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - The Get-target resolver now carries a known non-variable classification through member selection on a call/property result. This closes the previous "known receiver but non-variable" gap for expressions shaped like `customer(1).Name`.
 - Regression expects SEM030 exactly once and SEM031 zero times for a nested member selected from an implicit default Property Get result.
 - Validation remains pending: Actions queue has not started the recent runs; do not count the regression as verified.
+
+
+## Parenthesized array access vs procedure invocation (2026-12-20)
+
+- [x] Preserve the parser's syntax-neutral `CallExpression` representation for VBA postfix parentheses; do not prematurely rewrite syntax into array indexing.
+- [x] In Binary Get target resolution, recognize a declared array variable/parameter callee as an element lvalue and retain its element type.
+- [x] Add a consolidated semantic regression proving `items(1)` is accepted as an array element target while `MakeValue(1)` remains a non-variable function-call target.
+- [ ] Extend the same distinction to member-qualified array fields and array parameters, and validate the focused/full test suites on Linux and Windows.
+- Implementation: `ee2c45d2390c8cb4a051226e519250b861544998`; regression: `eb572d0a796ca306796d41afa0052f2190a947b0`.
+- Validation: pending GitHub Actions; no pass claimed.
