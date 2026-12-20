@@ -490,3 +490,26 @@ func (p *ProjectAnalysis) ResolveDefaultMemberInvocation(moduleName string, proc
 	return &DefaultMemberInvocation{ReceiverType: resolved, Member: member, Arguments: arguments}, true
 }
 
+ 
+// ResolveImplicitDefaultMemberValue classifies an expression used as a simple
+// value when its concrete class type has a default member callable with no
+// explicit arguments. This is intentionally separate from explicit
+// CallExpression/IndexExpression classification: required-argument defaults
+// are not implicitly invoked, while Optional and ParamArray signatures may
+// accept the empty argument list. The caller must invoke this only at a VBA
+// use site whose context permits implicit default-member value conversion.
+func (p *ProjectAnalysis) ResolveImplicitDefaultMemberValue(moduleName string, procedure *ast.ProcedureDeclaration, receiver ast.Expression) (*DefaultMemberInvocation, bool) {
+	if p == nil || p.Scopes == nil || receiver == nil {
+		return nil, false
+	}
+	resolved, ok := p.ResolveReceiverType(moduleName, procedure, receiver)
+	if !ok || resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
+		return nil, false
+	}
+	member := p.Scopes.DefaultMembers[normalizeName(resolved.ModuleName)]
+	if member == nil || !member.AcceptsArguments(nil) {
+		return nil, false
+	}
+	return &DefaultMemberInvocation{ReceiverType: resolved, Member: member}, true
+}
+
