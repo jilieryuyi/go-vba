@@ -248,12 +248,12 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 		}
 		_, missing := argument.Value.(*ast.MissingExpression)
 		if argument.Name != "" {
-			if missing {
-				return false
-			}
 			namedSeen = true
 			index, ok := nameToIndex[normalizeName(argument.Name)]
 			if !ok || assigned[index] || parameters[index].ParamArray {
+				return false
+			}
+			if missing && !parameters[index].Optional {
 				return false
 			}
 			assigned[index] = true
