@@ -5248,3 +5248,69 @@ func TestAnalyzeProjectSemanticsDoesNotMisclassifyUnresolvedReferencedGetTargets
 		})
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksReferencedClassInstanceGetTargets(t *testing.T) {
+	tests := []struct {
+		name string
+		access ast.AccessModifier
+		typeName string
+		wantForbidden int
+	}{
+		{name: "public object member", access: ast.PublicAccess, typeName: "Object", wantForbidden: 1},
+		{name: "public scalar member", access: ast.PublicAccess, typeName: "Long"},
+		{name: "private object member", access: ast.PrivateAccess, typeName: "Object"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library, err := project.New("ReferencedClassGetLibrary")
+			if err != nil { t.Fatal(err) }
+			classModule := &ast.Module{
+				Name: "Record", Kind: ast.ClassModule,
+				Attributes: []*ast.Attribute{{
+					Name: "VB_Exposed",
+					Value: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "True"},
+				}},
+				Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{Access: test.access, Variables: []*ast.VariableDeclarator{
+						{Name: "Payload", Type: &ast.TypeReference{Name: test.typeName}},
+					}},
+				},
+			}
+			if _, err := library.AddModule(classModule, "Record.cls"); err != nil { t.Fatal(err) }
+			model, err := project.New("ReferencedClassGetTargets")
+			if err != nil { t.Fatal(err) }
+			if err := model.AddProjectReference("LibraryAlias", library); err != nil { t.Fatal(err) }
+			main := &ast.Module{
+				Name: "Main", Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+						{Name: "item", Type: &ast.TypeReference{ProjectAliases: []string{"LibraryAlias"}, Name: "Record"}},
+					}},
+					&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+						&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+							NodeBase: ast.NodeBase{Span: testSpan()},
+							Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "item"},
+							Name: "Payload",
+						}},
+					}},
+				},
+			}
+			if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+			analysis, err := AnalyzeProjectSemantics(model)
+			if err != nil { t.Fatal(err) }
+			forbidden := 0
+			for _, diagnostic := range analysis.Diagnostics {
+				if diagnostic.Code == diagnosticGetTargetForbiddenType {
+					forbidden++
+				}
+				if diagnostic.Code == diagnosticGetTargetNotVariable {
+					t.Errorf("class member variable produced not-variable diagnostic: %+v", diagnostic)
+				}
+			}
+			if forbidden != test.wantForbidden {
+				t.Fatalf("forbidden Get target diagnostics = %d, want %d; diagnostics=%+v", forbidden, test.wantForbidden, analysis.Diagnostics)
+			}
+		})
+	}
+}
