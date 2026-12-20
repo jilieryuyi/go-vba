@@ -6712,8 +6712,14 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "omitted Optional named argument is invalid",
+			name: "explicit omitted Optional named argument",
 			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant"}, Optional: true}},
+			arguments: []*ast.Argument{{Name: "value", Value: &ast.MissingExpression{}}},
+			want: true,
+		},
+		{
+			name: "explicit omitted required named argument",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
 			arguments: []*ast.Argument{{Name: "value", Value: &ast.MissingExpression{}}},
 			want: false,
 		},
