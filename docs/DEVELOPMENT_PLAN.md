@@ -1,3 +1,15 @@
+## 2026-12-20 — With-relative nested UDT Get-target coverage
+
+- [x] Add a semantic regression for a nested leading-dot target inside `With record`: `.Inner.Payload` (Object) versus `.Inner.Count` (Long).
+- [x] Assert exactly one forbidden-type diagnostic and verify it retains the Get target span.
+- [x] Keep the case in `internal/semantic/project_test.go`; no new test file and no runtime behavior change.
+- [x] Commit as `b5df3cf0225d837621978a878fdb6b0807d41dc5`.
+- [ ] Obtain CI execution evidence; Run #26137 (`50557001871`) remains queued for both Go 1.23 Test and Windows Native Automation.
+- [ ] Continue Get-target audit for default-member and late-bound receiver boundaries, then map remaining MS-VBAL §5.4.5.12 requirements to explicit tests.
+- Status: With-relative nested UDT target regression committed; validation pending. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Imported indexed UDT-array Get-target coverage
 
 - [x] Add a referenced-project UDT with a rank-2 array field of another imported UDT and exercise `order.Lines(i, j).Payload`.
