@@ -1,3 +1,16 @@
+## 2026-12-20 — Declared receiver type resolution for default-member calls
+
+- [x] Add `ProjectAnalysis.ResolveIdentifierType` to resolve declared scalar identifier types from module or procedure scope, preserving nearest-scope shadowing.
+- [x] Reject unresolved/untyped identifiers, ambiguous names, unsupported symbol kinds and array variables/parameters; do not infer Variant/Object late-bound receivers.
+- [x] Add `ProjectAnalysis.CanInvokeDefaultMemberForIdentifier` to compose identifier type resolution, concrete project-class gating and actual argument-list validation.
+- [x] Add consolidated regressions in `internal/semantic/project_test.go` for module variables, procedure parameters/locals, arrays, untyped identifiers and concrete default-member argument checks.
+- [ ] Integrate this call-site predicate into traversal/binding of real `MemberExpression` and zero-argument simple-value contexts; do not rewrite explicit `CallExpression`/index arguments.
+- [ ] Extend receiver inference to safe member chains and function/property return values only after their resolution semantics are modeled; preserve unresolved Object/Variant/external receivers for late binding.
+- [ ] Audit VBA specification rules for named arguments, ParamArray and default-property invocation contexts.
+- [ ] Verify Linux and Windows CI jobs; latest Actions remain queued and no passing test result is claimed.
+- Status: declared scalar identifier receiver path is available as a semantic API with regression coverage; automatic source-expression binding remains open.
+- Commits: `77171c3b75d8a45bbb098c09bdc64127d30d8898` (receiver type resolution), `bc1350bfea19a8c0ac58f999ec7057c8259322ad` (receiver type tests), `56b829333d3622114929939b9bd5a7251d568b95` (call-site composition), `3de4fcd3f203c470333d9fd80b08f5850ee36f5b` (integration-gate tests).
+
 ## 2026-12-20 — Default-member named-argument gate regression
 
 - [x] Extend the concrete-class default-member test to exercise `CanInvokeDefaultMemberArguments` end to end with a case-insensitive matching named argument.
