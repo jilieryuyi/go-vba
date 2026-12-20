@@ -1465,3 +1465,37 @@ func TestProjectReferenceRejectsNamesConflictingWithModulesAndTargets(t *testing
 	})
 }
 
+
+
+func TestProjectNameMustBeValidVBAIdentifier(t *testing.T) {
+	valid := []string{"Sample", "Sample_1", "Module2", "项目名称"}
+	for _, name := range valid {
+		t.Run("valid "+name, func(t *testing.T) {
+			project, err := New(name)
+			if err != nil || project == nil || project.Name != name {
+				t.Fatalf("New(%q) = %#v, %v; want valid project identifier", name, project, err)
+			}
+		})
+	}
+	invalid := []string{"_Sample", "1Sample", "Has Space", "Has-Hyphen", "A.B", "Name%"}
+	for _, name := range invalid {
+		t.Run("invalid "+name, func(t *testing.T) {
+			project, err := New(name)
+			if project != nil || !errors.Is(err, ErrInvalidProjectName) {
+				t.Fatalf("New(%q) = %#v, %v; want ErrInvalidProjectName", name, project, err)
+			}
+		})
+	}
+}
+
+func TestProjectNameShouldNotRecommendationsAreNotHardErrors(t *testing.T) {
+	for _, name := range []string{"VBA", "Date", "Close", "AddressOf"} {
+		t.Run(name, func(t *testing.T) {
+			project, err := New(name)
+			if err != nil || project == nil {
+				t.Fatalf("New(%q) = %#v, %v; SHOULD NOT guidance must not become a MUST-level rejection", name, project, err)
+			}
+		})
+	}
+}
+
