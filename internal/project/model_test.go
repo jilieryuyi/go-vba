@@ -1205,3 +1205,14 @@ func TestLoadSourcesStrictRequiresAndUsesModuleHeaders(t *testing.T) {
 		t.Fatal("strict loader did not use VB_Name")
 	}
 }
+
+
+func TestLoadSourcesStrictDoesNotTreatPostImplementsAttributeAsHeader(t *testing.T) {
+	loaded, _, err := LoadSourcesStrict("Sample", "", []ModuleSource{{
+		Name: "ContainerName", Kind: ast.ClassModule,
+		Text: "Implements IExample\nAttribute VB_Name = \"LateName\"\nPublic Sub Run()\nEnd Sub",
+	}})
+	if err == nil || loaded != nil || !strings.Contains(err.Error(), "missing its required VB_Name") {
+		t.Fatalf("project = %#v, err = %v; want missing header error", loaded, err)
+	}
+}
