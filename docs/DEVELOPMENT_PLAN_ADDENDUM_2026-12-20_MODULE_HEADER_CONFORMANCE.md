@@ -1,3 +1,9 @@
+## Implements interface-variable type classification correction
+
+- [x] Restrict the Get/Set accessor rule to a named class type; a UDT/value type requires Get/Let.
+- [x] Keep the UDT test fixture in a standard module, not inside the interface class module.
+- [ ] Signature-level equivalence and referenced-project target resolution remain open.
+
 
 ## Implements directive follow-up corrections
 
