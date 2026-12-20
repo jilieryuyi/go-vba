@@ -1,3 +1,17 @@
+## 2026-12-20 — MS-VBAL §5.2.4.2 Implements directive (project-local static semantics)
+
+- [x] Reject Implements directives in standard/document/form modules; only class modules may contain them.
+- [x] Diagnose unresolved/non-class local targets and self-implementation.
+- [x] Diagnose duplicate interface names and overlapping implemented-name prefixes.
+- [x] Reject public interface method/variable names containing underscores.
+- [x] Require corresponding implemented procedure names and matching procedure kinds for public interface methods.
+- [x] Require Get/Let/Set accessor combinations for public interface variables according to Variant/Object/named-class/value type categories.
+- [x] Integrate diagnostics into AnalyzeProjectSemantics; tests consolidated in internal/semantic/project_test.go.
+- [ ] Complete qualified referenced-project interface resolution and exact parameter/default/return/property-value signature equivalence.
+- [ ] Execute focused/full tests, vet, race checks, and CI; latest Actions jobs are queued.
+- Status: initial local static-semantics slice implemented; full §5.2.4.2 / §5.3.1.9 conformance remains in progress.
+- Commits: 2721537e, 51ed8062, 67b23aaf.
+
 ## 2026-12-20 — MS-VBAL §5.2.4.1 class semantics
 
 - [x] Derive Private, Public Not Creatable, and Public Creatable modes from effective `VB_Exposed` / `VB_Creatable` values.
