@@ -21,8 +21,20 @@ var (
 	ErrNilReferenceTarget = errors.New("project reference target is nil")
 )
 
+// ProjectKind identifies the MS-VBAL project category. Unspecified preserves
+// compatibility for callers whose host has not classified the project.
+type ProjectKind uint8
+
+const (
+	ProjectKindUnspecified ProjectKind = iota
+	SourceProject
+	HostProject
+	LibraryProject
+)
+
 // Project is the compilation unit containing VBA modules and project references.
 type Project struct {
+	Kind          ProjectKind
 	Name          string
 	GUID          string
 	Modules       []*Module
