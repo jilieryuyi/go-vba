@@ -12605,3 +12605,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue parser-to-semantic integration checks for omission placeholders and maintain strict parity with the shared procedure argument planner.
 - Test commit: `af7d3d35a366aa30ad98c0c48ec6632b23841ac2`.
 - Status: regression cases committed; execution pending. No overall language protocol coverage percentage is claimed.
+
+
+## 2026-12-20 — ParamArray fixed-argument bridge audit
+
+- [x] Audit the shared planner, source execution, required-argument preflight, and Host staging for the `-1` supplied-element / `-2` omitted-element sentinel contract.
+- [x] Add a consolidated interpreter regression for omitted ParamArray elements after a required fixed argument across source, Project, and Host invocation bridges.
+- [ ] Execute focused and full Go tests; inspect Linux and Windows Actions jobs/logs after runner allocation.
+- [ ] Continue default-member argument planner parity audit against MS-VBAL §§5.6.2–5.6.3.
+- Details: [ParamArray fixed-argument bridge audit](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_PARAMARRAY_FIXED_ARGUMENT_BRIDGES.md).
+- Test commit: `c943afecfbed4b5efee97b50014460b8408dac7a`.
+- Status: source-level audit and regression committed; CI run #26403 is queued, so executable validation remains pending. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
