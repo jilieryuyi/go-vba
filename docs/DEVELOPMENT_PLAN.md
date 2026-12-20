@@ -1,3 +1,14 @@
+## 2026-12-20 — Default-member named-argument gate regression
+
+- [x] Extend the concrete-class default-member test to exercise `CanInvokeDefaultMemberArguments` end to end with a case-insensitive matching named argument.
+- [x] Verify the same API rejects an unknown named argument while preserving the concrete class type gate.
+- [x] Keep regressions in the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Implement actual expression receiver type inference and call-site binding. `ResolveExpression` currently intentionally leaves object member names unresolved; a signature predicate alone is not the binder.
+- [ ] Audit named ParamArray and omitted-Optional argument rules against MS-VBAL/VBA language documentation.
+- [ ] Await and inspect Linux/Windows CI. Runs through #26243 remain queued at the latest check; no test pass is claimed.
+- Status: API-level end-to-end gate regression added; implicit default-member expression binding remains incomplete.
+- Commit: `4cfff82195098af709b7ef67f907e3a5cfa4383e`.
+
 ## 2026-12-20 — Default-member actual argument-list validation
 
 - [x] Add `DefaultMember.AcceptsArguments` for actual AST argument lists, not only argument counts.
