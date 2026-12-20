@@ -283,8 +283,15 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 			}
 		}
 		receiverType, receiverVariable, known := resolveGetTargetExpression(node.Receiver, moduleName, scope, scopes, references)
-		if !known || !receiverVariable {
+		if !known {
 			return ResolvedType{}, false, false
+		}
+		// A member selected from a property/function result is still an
+		// expression, not a writable/readable variable storage location.
+		// Preserve that known non-variable classification through chains
+		// such as customer(1).Name instead of losing it as "unknown".
+		if !receiverVariable {
+			return ResolvedType{}, false, true
 		}
 		switch receiverType.Kind {
 		case UserDefinedType:
