@@ -43,7 +43,9 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				p.synchronizeModule()
 			}
 		case "option":
-			if module.BodyStartLine == 0 { module.BodyStartLine = start.Span.Start.Line }
+			if module.BodyStartLine == 0 {
+				module.BodyStartLine = start.Span.Start.Line
+			}
 			option := p.parseOptionStatement()
 			if option != nil {
 				module.Options = append(module.Options, option)
@@ -51,7 +53,9 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 			}
 			moduleBodyStarted = true
 		case "implements":
-			if module.BodyStartLine == 0 { module.BodyStartLine = start.Span.Start.Line }
+			if module.BodyStartLine == 0 {
+				module.BodyStartLine = start.Span.Start.Line
+			}
 			name := p.peekN(1)
 			if name.Kind != token.Identifier && name.Kind != token.Keyword {
 				p.errorAt(name, diagPAR232, "expected interface class name after Implements")
@@ -78,7 +82,9 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 			}
 			moduleBodyStarted = true
 		case "public", "private", "friend", "global", "dim", "static", "const", "withevents", "enum", "type", "declare", "event":
-			if module.BodyStartLine == 0 { module.BodyStartLine = start.Span.Start.Line }
+			if module.BodyStartLine == 0 {
+				module.BodyStartLine = start.Span.Start.Line
+			}
 			var decl ast.Declaration
 			if p.looksLikeExternalDeclaration() {
 				decl = p.parseExternalDeclaration()
@@ -97,7 +103,9 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 			}
 			moduleBodyStarted = true
 		case "sub", "function", "property":
-			if module.BodyStartLine == 0 { module.BodyStartLine = start.Span.Start.Line }
+			if module.BodyStartLine == 0 {
+				module.BodyStartLine = start.Span.Start.Line
+			}
 			proc := p.parseProcedureDeclaration()
 			if proc != nil {
 				module.Declarations = append(module.Declarations, proc)
