@@ -5930,3 +5930,70 @@ func TestDefaultMemberAcceptsArguments(t *testing.T) {
 	}
 }
 
+func TestProjectAnalysisResolveIdentifierTypeForDefaultMemberReceivers(t *testing.T) {
+	model, err := project.New("ReceiverTypes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	if _, err := model.AddModule(customer, "Customer.cls"); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Load", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{{Name: "input", Type: &ast.TypeReference{Name: "Customer"}}},
+		Body: []ast.Statement{
+			&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "cached", Type: &ast.TypeReference{Name: "Customer"}},
+				{Name: "items", Type: &ast.TypeReference{Name: "Customer"}, IsArray: true},
+				{Name: "untyped"},
+			}}},
+		},
+	}
+	if _, err := model.AddModule(&ast.Module{
+		Name: "Orders", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "current", Type: &ast.TypeReference{Name: "Customer"}},
+				{Name: "customers", Type: &ast.TypeReference{Name: "Customer"}, IsArray: true},
+				{Name: "unknown"},
+			}},
+			procedure,
+		},
+	}, "Orders.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		procedure *ast.ProcedureDeclaration
+		want      bool
+	}{
+		{name: "module scalar", want: true},
+		{name: "module array", want: false},
+		{name: "module untyped", want: false},
+		{name: "procedure parameter", procedure: procedure, want: true},
+		{name: "procedure local scalar", procedure: procedure, want: true},
+		{name: "procedure local array", procedure: procedure, want: false},
+		{name: "procedure local untyped", procedure: procedure, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			name := map[string]string{
+				"module scalar": "current", "module array": "customers", "module untyped": "unknown",
+				"procedure parameter": "input", "procedure local scalar": "cached",
+				"procedure local array": "items", "procedure local untyped": "untyped",
+			}[tc.name]
+			resolved, ok := analysis.ResolveIdentifierType("Orders", tc.procedure, name)
+			if ok != tc.want {
+				t.Fatalf("ResolveIdentifierType(%q) = %#v, %t; want resolved=%t", name, resolved, ok, tc.want)
+			}
+			if ok && (resolved.Kind != ClassInstanceType || resolved.Name != "Customer" || resolved.ProjectIdentity != analysis.Scopes.ProjectIdentity) {
+				t.Fatalf("resolved receiver type = %#v, want this project's Customer class", resolved)
+			}
+		})
+	}
+}
+
