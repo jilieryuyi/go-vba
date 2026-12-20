@@ -12024,3 +12024,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused/full Go tests and verify Windows/Ubuntu CI. Actions remain queued; no test result is available.
 - Status: implementation and regression tests committed; CI/runtime validation pending.
 - Commits: \`d0f72ec7a169e026a72a8bfe8064ad03739ffdac\`, \`ec6898440dc47cd2cab5746540f308441281fe6c\`, \`46e6d85b6465212b741035e5e4cdc91047695833\`.
+
+## 2026-12-20 — Same-project Class instance Get targets
+
+- [x] Add a regression for a Public Object field, Public Long field, and Private Object field accessed through a same-project Class instance.
+- [x] Assert only the accessible Object field receives SEM031; the scalar field remains valid and the Private field remains unresolved.
+- [x] Keep the test in the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Run focused and full Go tests and inspect Windows/Ubuntu Actions results; queued workflows are not validation.
+- [ ] Continue the §5.4.5.12 default-member, indexed-property, and late-bound target audit without guessing dynamic types.
+- Status: regression committed; runtime/CI validation pending. Overall MS-VBAL protocol coverage remains unmeasured and 100% remains the target.
+- Test commit: `ee0ebc8cee91e335b48455eca7e4c407ebd3b480`.
+- Addendum: `b320aada744559c4788c133a41a97c24b0f9cb24`.
