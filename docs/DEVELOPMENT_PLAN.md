@@ -12315,3 +12315,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `4cbcb52567ffebcce245b7ada670fbb21ab94fe4` (declared receiver type resolution), `3de4fcd3f203c470333d9fd80b08f5850ee36f5b` (identifier call-gate tests), `e34996f1b7ec3bf48502c29db36efc4c1973087e` (receiver expression resolution), `8de04e0491929880f0fd8aa088184c1747f676fa` (expression regression tests), `c9ce3570af880adc5c39b560b8ebfc93bd29093c` (plan tracking).
 - CI checkpoint: Go workflow run #26253 (ID `50565091324`) has both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` queued; combined commit status is pending with no completed checks. Queued is not a pass.
 - Status: static concrete-receiver classification is implemented at source/test level; executable validation is pending. Overall MS-VBAL protocol coverage remains unmeasured; the 100% target remains open.
+
+
+## 2026-12-20 — Default-member call/index syntax classification
+
+- [x] Add a semantic classifier for parser-preserved `CallExpression` and `IndexExpression` forms when their target is a statically concrete class receiver.
+- [x] Preserve the original AST and argument order; index operands are represented as positional arguments only in the returned classification view.
+- [x] Validate the concrete default-member signature before classifying; reject missing required arguments.
+- [x] Keep named member calls (for example `customer.Item(i)`), unbound function calls, non-call expressions, and unresolved Object/Variant/member-chain receivers outside this unnamed-default-member path.
+- [x] Add table-driven regressions to existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Run Go semantic/parser tests and full repository tests; inspect format/vet/race and Windows native Automation checks.
+- [ ] Extend classification to omitted-parentheses/simple-value contexts only after expression-context and signature rules are explicit; this work does not rewrite assignments or expressions.
+- [ ] Connect classification to the later interpreter/runtime dispatch layer with MS-VBAL error semantics; classification alone does not execute a member.
+- Commits: `96ab31c17aedb38fd1fedf99a9dc58feaaf89ff7`, `86ccd2033ad5e286f6f539cc70dcef3bfe67de3b`, `b2e9673157911528f70a94dbbd84a68ffad64041`.
+- CI: pending inspection for the latest main commit; earlier Go 1.23 and Windows native Automation jobs were queued, not passed.
+- Status: source-level classification and regression cases committed; executable validation and overall MS-VBAL coverage measurement remain open.
