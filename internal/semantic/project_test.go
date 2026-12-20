@@ -5515,7 +5515,8 @@ func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
 				Name: "Item",
 				Kind: ast.PropertyGetProcedure,
 				Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
-				ReturnType: &ast.TypeReference{Name: "Long"},
+				// Even an Object-returning property is not a variable Get target.
+				ReturnType: &ast.TypeReference{Name: "Object"},
 			},
 			&ast.ProcedureDeclaration{
 				Name: "Item",
@@ -5556,13 +5557,22 @@ func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nonVariable := 0
+	nonVariable, forbiddenType := 0, 0
 	for _, diagnostic := range analysis.Diagnostics {
-		if diagnostic.Code == diagnosticGetTargetNotVariable {
+		switch diagnostic.Code {
+		case diagnosticGetTargetNotVariable:
 			nonVariable++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("indexed Property Get diagnostic span = %#v, want %#v", diagnostic.Span, testSpan())
+			}
+		case diagnosticGetTargetForbiddenType:
+			forbiddenType++
 		}
 	}
 	if nonVariable != 1 {
 		t.Fatalf("indexed Property Get target diagnostics = %d, want 1; diagnostics=%+v", nonVariable, analysis.Diagnostics)
+	}
+	if forbiddenType != 0 {
+		t.Fatalf("non-variable indexed Property Get target produced %d forbidden-type diagnostics, want 0; diagnostics=%+v", forbiddenType, analysis.Diagnostics)
 	}
 }
