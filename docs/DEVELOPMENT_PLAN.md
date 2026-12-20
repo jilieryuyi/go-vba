@@ -1,3 +1,17 @@
+## 2026-12-20 — Multidimensional and imported nested UDT Get-target coverage
+
+- [x] Add a two-index Get array-element regression using an array of a UDT recursively containing Object, plus a safe UDT array control.
+- [x] Add a loaded-project reference regression for `LibraryAlias.Types.OuterRecord`, with a nested imported UDT Object leaf and a safe Long leaf.
+- [x] Assert exactly one forbidden-type diagnostic in each matrix and verify the complete Get target span.
+- [x] Keep both cases in `internal/semantic/project_test.go`; no new semantic test file and no speculative implementation change.
+- [x] Commit tests as `32e9e0048081d2558c3660c278fc4b60d595e932`.
+- [ ] Obtain workflow run and execution evidence for this commit; immediate workflow lookup returned no run.
+- [ ] Recheck Run #26132 (`50556800372`): Go 1.23 Test and Windows Native Automation are still queued with no steps; queued jobs are not validation.
+- [ ] Continue protocol audit for imported UDT arrays and multidimensional array field paths, then explicitly test unresolved/default-member/late-bound target boundaries against MS-VBAL §5.4.5.12.
+- Status: multidimensional and imported nested-UDT regression tests committed; execution pending. This is targeted clause coverage, not full §5.4.5.12 closure. Overall MS-VBAL coverage remains unmeasured; 100% remains the release target.
+
+---
+
 ## 2026-12-20 — Indexed UDT-array Get-target field coverage
 
 - [x] Add a regression for an indexed UDT array field followed by a nested field access: `order.Lines(index).Payload`.
