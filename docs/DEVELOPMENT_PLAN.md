@@ -1,3 +1,11 @@
+## 2026-12-20 — §4.2 class-attribute mapping regression completion
+
+- [x] Extended the existing `internal/project/model_test.go` with table-driven strict-loader cases proving each of the five class Boolean attributes independently maps to its typed field.
+- [x] Kept all project semantic regressions consolidated in the same test file.
+- [ ] Focused/full Go tests, vet, race checks, and CI remain unverified because the previously observed Actions run was still queued; recheck the new HEAD run before closing validation.
+- Status: test coverage expanded and committed; implementation verification remains pending CI.
+- Commit: `cd3c3f88`.
+
 ## 2026-12-20 — MS-VBAL §4.2 effective class-module attributes
 
 - [x] Added typed `ClassModuleAttributes` metadata to project class models for `VB_Creatable`, `VB_Customizable`, `VB_Exposed`, `VB_GlobalNameSpace`, and `VB_PredeclaredId`.
