@@ -6741,3 +6741,75 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 		})
 	}
 }
+
+
+// TestProjectAnalysisResolveImplicitDefaultMemberFunctionValue covers the
+// MS-VBAL default-member rule for Public Function procedures as well as
+// Property Get procedures. A Function with required arguments remains a
+// valid default member, but cannot be invoked implicitly as a simple value.
+func TestProjectAnalysisResolveImplicitDefaultMemberFunctionValue(t *testing.T) {
+	cases := []struct {
+		name       string
+		parameters []*ast.Parameter
+		want       bool
+	}{
+		{name: "zero-argument Function", want: true},
+		{
+			name: "Function with Optional argument",
+			parameters: []*ast.Parameter{{
+				Name: "fallback", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true,
+			}},
+			want: true,
+		},
+		{
+			name: "Function with required argument",
+			parameters: []*ast.Parameter{{
+				Name: "index", Type: &ast.TypeReference{Name: "Long"},
+			}},
+			want: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model, err := project.New("ImplicitDefaultFunction")
+			if err != nil {
+				t.Fatal(err)
+			}
+			function := &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Value",
+				Parameters: tc.parameters, ReturnType: &ast.TypeReference{Name: "Long"},
+			}
+			customer := &ast.Module{
+				Name: "Customer", Kind: ast.ClassModule,
+				Attributes: []*ast.Attribute{defaultMemberTestAttribute("Value", "0")},
+				Declarations: []ast.Declaration{function},
+			}
+			if _, err := model.AddModule(customer, "Customer.cls"); err != nil {
+				t.Fatal(err)
+			}
+			procedure := &ast.ProcedureDeclaration{
+				Name: "Read", Kind: ast.SubProcedure,
+				Parameters: []*ast.Parameter{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}},
+			}
+			if _, err := model.AddModule(&ast.Module{
+				Name: "Orders", Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{procedure},
+			}, "Orders.bas"); err != nil {
+				t.Fatal(err)
+			}
+			analysis, err := AnalyzeProjectSemantics(model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, ok := analysis.ResolveImplicitDefaultMemberValue(
+				"Orders", procedure, &ast.IdentifierExpression{Name: "customer"},
+			)
+			if ok != tc.want {
+				t.Fatalf("ResolveImplicitDefaultMemberValue() ok = %t, want %t (result %#v)", ok, tc.want, got)
+			}
+			if ok && (got.Member == nil || got.Member.Procedure != function || got.Member.Procedure.Kind != ast.FunctionProcedure) {
+				t.Fatalf("implicit default Function classification = %#v, want %p", got, function)
+			}
+		})
+	}
+}
