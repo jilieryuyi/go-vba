@@ -18,6 +18,7 @@ func (p *Parser) ParseModule(name string, kind ast.ModuleKind) (*ast.Module, []s
 func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 	module := &ast.Module{Name: name, Kind: kind}
 	var first, last source.Position
+	moduleBodyStarted := false
 	for p.peek().Kind != token.EOF {
 		p.skipSeparators()
 		if p.peek().Kind == token.EOF {
@@ -29,10 +30,17 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 		}
 		switch strings.ToLower(start.Lexeme) {
 		case "attribute":
+			if !moduleBodyStarted && start.Span.Start.Column != 1 {
+				p.errorAt(start, diagPAR230, "module header Attribute must start at the beginning of a line")
+			}
 			attribute := p.parseAttributeDeclaration()
 			if attribute != nil {
 				module.Attributes = append(module.Attributes, attribute)
 				last = attribute.GetSpan().End
+			}
+			if !moduleBodyStarted && p.peek().Kind == token.Colon {
+				p.errorAt(p.peek(), diagPAR230, "module header Attribute must end at the end of its line")
+				p.synchronizeModule()
 			}
 		case "option":
 			option := p.parseOptionStatement()
@@ -40,6 +48,7 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				module.Options = append(module.Options, option)
 				last = option.GetSpan().End
 			}
+			moduleBodyStarted = true
 		case "implements":
 			name := p.peekN(1)
 			if name.Kind != token.Identifier && name.Kind != token.Keyword {
@@ -65,6 +74,7 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				module.Implements = append(module.Implements, strings.Join(parts, "."))
 				last = end
 			}
+			moduleBodyStarted = true
 		case "public", "private", "friend", "global", "dim", "static", "const", "withevents", "enum", "type", "declare", "event":
 			var decl ast.Declaration
 			if p.looksLikeExternalDeclaration() {
@@ -82,12 +92,14 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 				module.Declarations = append(module.Declarations, decl)
 				last = decl.GetSpan().End
 			}
+			moduleBodyStarted = true
 		case "sub", "function", "property":
 			proc := p.parseProcedureDeclaration()
 			if proc != nil {
 				module.Declarations = append(module.Declarations, proc)
 				last = proc.GetSpan().End
 			}
+			moduleBodyStarted = true
 		default:
 			p.errorAt(start, diagPAR230, "unexpected token in module declaration section")
 			p.synchronizeModule()
