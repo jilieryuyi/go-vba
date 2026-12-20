@@ -1,3 +1,15 @@
+## 2026-12-20 — MS-VBAL 3.0 §4.2 module conformance audit
+
+- [ ] Verify module-header grammar separately for procedural and class modules, including required/optional class attributes and exact line boundaries.
+- [ ] Verify static semantics: attribute-name/value extraction, last-attribute-wins behavior, defaults for omitted class attributes, and module name from VB_Name.
+- [ ] Verify the 31-character module-name maximum and project-wide case-insensitive distinct module names.
+- [ ] Verify project-module constraints on VB_GlobalNameSpace and VB_Creatable; keep library-project exceptions distinct from source-project rules.
+- [ ] Separate module-header conformance from implementation-specific designer/host metadata, which is outside the core module-body grammar.
+- [ ] Add parser tests to the existing parser test file and project/scope tests to existing project semantic test file; do not create one-file-per-rule tests.
+- [ ] Map every assertion to §4.2 production/static-semantic bullet and mark only after executable validation.
+- Status: audit checklist created from the current published specification; no §4.2 criterion is yet claimed complete.
+- Source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4599fae2-3f41-4e70-968e-2398741f446b
+
 ## 2026-12-20 — Re-baseline protocol coverage against current MS-VBAL revision 3.0
 
 - [ ] Treat Microsoft's published MS-VBAL revision 3.0 (published 2026-08-18) as the normative baseline; do not assume older clause inventories are complete.
