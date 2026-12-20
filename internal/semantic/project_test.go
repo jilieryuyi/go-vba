@@ -5198,3 +5198,76 @@ func TestAnalyzeProjectSemanticsDoesNotExposePrivateReferencedModuleGetTargets(t
 		})
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsDoesNotMisclassifyUnresolvedReferencedGetTargets(t *testing.T) {
+	tests := []struct {
+		name string
+		modules []*ast.Module
+		moduleName string
+		memberName string
+	}{
+		{
+			name: "missing member",
+			modules: []*ast.Module{{
+				Name: "Storage", Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+						{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+					}},
+				},
+			}},
+			moduleName: "Storage", memberName: "Missing",
+		},
+		{
+			name: "ambiguous member across modules",
+			modules: []*ast.Module{
+				{Name: "Storage", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+						{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+					}},
+				}},
+				{Name: "Cache", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+						{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+					}},
+				}},
+			},
+			moduleName: "Storage", memberName: "Payload",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library, err := project.New("UnresolvedGetLibrary")
+			if err != nil { t.Fatal(err) }
+			for _, module := range test.modules {
+				if _, err := library.AddModule(module, module.Name+".bas"); err != nil { t.Fatal(err) }
+			}
+			model, err := project.New("UnresolvedReferencedGetTargets")
+			if err != nil { t.Fatal(err) }
+			if err := model.AddProjectReference("LibraryAlias", library); err != nil { t.Fatal(err) }
+			target := &ast.MemberExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Receiver: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "LibraryAlias"},
+					Name: test.moduleName,
+				},
+				Name: test.memberName,
+			}
+			main := &ast.Module{Name: "Main", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: target},
+				}},
+			}}
+			if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+			analysis, err := AnalyzeProjectSemantics(model)
+			if err != nil { t.Fatal(err) }
+			for _, diagnostic := range analysis.Diagnostics {
+				if diagnostic.Code == diagnosticGetTargetForbiddenType || diagnostic.Code == diagnosticGetTargetNotVariable {
+					t.Errorf("unresolved referenced member was misclassified as a Get target: %+v", diagnostic)
+				}
+			}
+		})
+	}
+}
