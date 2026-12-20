@@ -59,3 +59,5 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - [ ] Extend coverage to class-instance array members, imported UDT/class declarations, nested UDT field chains, and array parameters; verify all CI jobs.
 - Implementation: `01a01256c70e0dd09c84dedfbc78d207aca45b4a`; regression: `fd110f80595842c6d88de3fcd77a4d700d89c893`.
 - Validation: pending GitHub Actions; queued runs are not treated as passing.
+
+- Follow-up hardening: class-instance array member lookup now distinguishes local-project and referenced-project class identities and safely handles unresolved member symbols. Commits: `82787cf03da0dc3f3cc0258a7330939cfeb763c9`, `b6020299a1c36f5cb5613fa8a9f0b999522187ec`.
