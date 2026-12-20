@@ -1,0 +1,132 @@
+package semantic
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/source"
+	"github.com/jilieryuyi/go-vba/internal/token"
+)
+
+// DefaultMember describes the unique public procedure selected by a class
+// module's VB_UserMemId = 0 member attribute. It is metadata only: expression
+// binding still decides whether a receiver has a concrete class type.
+type DefaultMember struct {
+	ModuleName string
+	MemberName string
+	Procedure  *ast.ProcedureDeclaration
+}
+
+// collectDefaultMemberMetadata validates default-member attributes without
+// changing the source AST. Nonzero VB_UserMemId values identify ordinary
+// dispatch members and are deliberately not treated as default members.
+func collectDefaultMemberMetadata(module *project.Module) (*DefaultMember, []source.Diagnostic) {
+	if module == nil || module.Syntax == nil || module.Class == nil {
+		return nil, nil
+	}
+	var diagnostics []source.Diagnostic
+	var selected *DefaultMember
+	seen := make(map[string]bool)
+	invalid := false
+	addDiagnostic := func(attribute *ast.Attribute, message string) {
+		invalid = true
+		span := source.Span{}
+		if attribute != nil {
+			span = attribute.GetSpan()
+		}
+		diagnostics = append(diagnostics, source.Diagnostic{
+			Code: "SEM050", Severity: source.SeverityError,
+			Message: message, Span: span,
+		})
+	}
+
+	for _, attribute := range module.Syntax.Attributes {
+		if attribute == nil {
+			continue
+		}
+		parts := strings.Split(attribute.Name, ".")
+		if !strings.EqualFold(parts[len(parts)-1], "VB_UserMemId") {
+			continue
+		}
+		if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" {
+			addDiagnostic(attribute, "VB_UserMemId must qualify exactly one class member")
+			continue
+		}
+		memberName := strings.TrimSpace(parts[0])
+		value, ok := vbaIntegerAttributeValue(attribute.Value)
+		if !ok {
+			addDiagnostic(attribute, "VB_UserMemId must have an integer literal value")
+			continue
+		}
+		if value != 0 {
+			continue
+		}
+		key := normalizeName(memberName)
+		if seen[key] {
+			addDiagnostic(attribute, "duplicate VB_UserMemId = 0 attribute for member "+memberName)
+			continue
+		}
+		seen[key] = true
+
+		var candidates []*ast.ProcedureDeclaration
+		for _, procedure := range module.FindProcedures(memberName) {
+			if procedure == nil || procedure.Declaration == nil {
+				continue
+			}
+			declaration := procedure.Declaration
+			if EffectiveAccess(module.Kind, declaration) != ast.PublicAccess {
+				continue
+			}
+			if declaration.Kind == ast.PropertyGetProcedure || declaration.Kind == ast.FunctionProcedure {
+				candidates = append(candidates, declaration)
+			}
+		}
+		switch len(candidates) {
+		case 0:
+			addDiagnostic(attribute, fmt.Sprintf("default member %s must identify a Public Property Get or Public Function", memberName))
+		case 1:
+			if selected != nil {
+				addDiagnostic(attribute, "class module declares more than one VB_UserMemId = 0 default member")
+			} else {
+				selected = &DefaultMember{ModuleName: module.Name, MemberName: candidates[0].Name, Procedure: candidates[0]}
+			}
+		default:
+			addDiagnostic(attribute, "default member "+memberName+" resolves to multiple eligible procedures")
+		}
+	}
+	if invalid {
+		return nil, diagnostics
+	}
+	return selected, diagnostics
+}
+
+func vbaIntegerAttributeValue(expression ast.Expression) (int64, bool) {
+	literal, ok := expression.(*ast.LiteralExpression)
+	if !ok || literal == nil || literal.Token.Kind != token.IntegerLiteral {
+		return 0, false
+	}
+	value := strings.ReplaceAll(strings.TrimSpace(literal.Token.Lexeme), "_", "")
+	if value == "" {
+		return 0, false
+	}
+	value = strings.TrimSuffix(value, "&")
+	if len(value) > 2 && strings.EqualFold(value[:2], "&H") {
+		parsed, err := strconv.ParseUint(value[2:], 16, 64)
+		if err != nil || parsed > uint64(^uint64(0)>>1) {
+			return 0, false
+		}
+		return int64(parsed), true
+	}
+	if len(value) > 2 && strings.EqualFold(value[:2], "&O") {
+		parsed, err := strconv.ParseUint(value[2:], 8, 64)
+		if err != nil || parsed > uint64(^uint64(0)>>1) {
+			return 0, false
+		}
+		return int64(parsed), true
+	}
+	parsed, err := strconv.ParseInt(value, 10, 64)
+	return parsed, err == nil
+}
