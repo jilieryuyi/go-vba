@@ -17,6 +17,7 @@ const (
 	diagSEM045 = "SEM045"
 	diagSEM046 = "SEM046"
 	diagSEM047 = "SEM047"
+	diagSEM048 = "SEM048"
 )
 
 // DiagnoseImplementsDirectives validates the project-local static constraints
@@ -28,6 +29,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 		return nil
 	}
 	var diagnostics []source.Diagnostic
+	projectScopes, _ := BuildProjectScopes(model)
 	for _, implementation := range model.Modules {
 		if implementation == nil || implementation.Syntax == nil || len(implementation.Syntax.Implements) == 0 {
 			continue
@@ -125,7 +127,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 							Span: member.GetSpan(),
 						})
 					}
-					diagnostics = append(diagnostics, requireImplementedMethod(implementation, target, member)...)
+					diagnostics = append(diagnostics, requireImplementedMethod(implementation, target, member, projectScopes)...)
 				}
 			}
 			for _, declaration := range target.Syntax.Declarations {
@@ -160,7 +162,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 	return diagnostics
 }
 
-func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration) []source.Diagnostic {
+func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration, scopes *ProjectScopes) []source.Diagnostic {
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
@@ -171,7 +173,14 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 			continue
 		}
 		if candidate.Kind == required.Kind {
-			return nil
+			if sameImplementedProcedureSignature(candidate, required, scopes, implementation.Name, interfaceModule.Name) {
+				return nil
+			}
+			return []source.Diagnostic{{
+				Code: diagSEM048, Severity: source.SeverityError,
+				Message: fmt.Sprintf("implemented member %q has a signature that does not match interface member %q", candidate.Name, required.Name),
+				Span: candidate.GetSpan(),
+			}}
 		}
 	}
 	return []source.Diagnostic{{
@@ -179,6 +188,62 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 		Message: fmt.Sprintf("class %q is missing implemented member %q for interface %q", implementation.Name, interfaceModule.Name+"_"+required.Name, interfaceModule.Name),
 		Span: required.GetSpan(),
 	}}
+}
+
+
+func sameImplementedProcedureSignature(implementation, required *ast.ProcedureDeclaration, scopes *ProjectScopes, implementationModule, interfaceModule string) bool {
+	if implementation == nil || required == nil || len(implementation.Parameters) != len(required.Parameters) {
+		return false
+	}
+	var implementationScope, interfaceScope *Scope
+	if scopes != nil {
+		implementationScope, _ = scopes.ModuleScope(implementationModule)
+		interfaceScope, _ = scopes.ModuleScope(interfaceModule)
+	}
+	for index := range required.Parameters {
+		left, right := implementation.Parameters[index], required.Parameters[index]
+		if left == nil || right == nil {
+			if left != right { return false }
+			continue
+		}
+		if !sameTypeReference(left.Type, right.Type) ||
+			left.Passing != right.Passing ||
+			left.Optional != right.Optional ||
+			left.ParamArray != right.ParamArray ||
+			left.IsArray != right.IsArray ||
+			len(left.Dimensions) != len(right.Dimensions) {
+			return false
+		}
+		for boundIndex := range left.Dimensions {
+			lb, rb := left.Dimensions[boundIndex], right.Dimensions[boundIndex]
+			if lb == nil || rb == nil {
+				if lb != rb { return false }
+				continue
+			}
+			if !sameExpressionContract(lb.Lower, rb.Lower) || !sameExpressionContract(lb.Upper, rb.Upper) {
+				return false
+			}
+		}
+		if left.Optional && !sameImplementedDefault(left.Default, right.Default, implementationScope, interfaceScope) {
+			return false
+		}
+	}
+	if required.Kind == ast.FunctionProcedure || required.Kind == ast.PropertyGetProcedure {
+		return sameTypeReference(implementation.ReturnType, required.ReturnType)
+	}
+	return true
+}
+
+func sameImplementedDefault(left, right ast.Expression, leftScope, rightScope *Scope) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	leftValue, leftErr := EvaluateConstantExpression(left, leftScope)
+	rightValue, rightErr := EvaluateConstantExpression(right, rightScope)
+	if leftErr == nil && rightErr == nil {
+		return leftValue == rightValue
+	}
+	return sameExpressionContract(left, right)
 }
 
 func requireImplementedVariable(model *project.Project, implementation, interfaceModule *project.Module, required *ast.VariableDeclarator) []source.Diagnostic {
