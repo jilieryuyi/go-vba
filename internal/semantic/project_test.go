@@ -5637,6 +5637,66 @@ func TestAnalyzeProjectSemanticsRejectsImplicitDefaultPropertyGetTargets(t *test
 }
 
 
+
+ // Explicit member invocation remains a property access, not a variable target.
+func TestAnalyzeProjectSemanticsRejectsExplicitPropertyGetCallTargets(t *testing.T) {
+	model, err := project.New("ExplicitPropertyGetCallTarget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := &ast.Module{
+		Name: "Record", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+			Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+			ReturnType: &ast.TypeReference{Name: "Object"},
+		}},
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "record", Type: &ast.TypeReference{Name: "Record"}}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.MemberExpression{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"},
+						Name: "Item",
+					},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{record, main} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonVariable, forbiddenType := 0, 0
+	for _, diagnostic := range analysis.Diagnostics {
+		switch diagnostic.Code {
+		case diagnosticGetTargetNotVariable:
+			nonVariable++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("explicit Property Get diagnostic span = %#v, want %#v", diagnostic.Span, testSpan())
+			}
+		case diagnosticGetTargetForbiddenType:
+			forbiddenType++
+		}
+	}
+	if nonVariable != 1 || forbiddenType != 0 {
+		t.Fatalf("explicit Property Get call diagnostics: SEM030=%d SEM031=%d; want 1 and 0; all=%+v",
+			nonVariable, forbiddenType, analysis.Diagnostics)
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
