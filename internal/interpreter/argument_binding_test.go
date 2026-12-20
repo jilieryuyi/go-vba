@@ -1662,3 +1662,36 @@ func TestLaterArgumentEvaluationErrorDoesNotEnterCalleeOrLeakFrame(t *testing.T)
 	assertErrMetadata(t, ctx, 716, "second argument failed", "argument.binding")
 	assertProcedureFrameRestored(t, ctx)
 }
+
+// An omitted argument cannot occupy a ParamArray element. Validate the whole
+// argument shape before evaluating any supplied expression, including the
+// expressions on either side of the invalid placeholder.
+func TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+		procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		}, &ast.TypeReference{Name: "Long"}, "Collect = 0"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	_, err := ctx.Evaluate(parseExpressionForContext("Collect(NextValue(), , NextValue())"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("call error = %v, want ErrUnsupportedArgument for omitted ParamArray element", err)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := sequence.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("argument expressions ran before ParamArray shape rejection: sequence = %v (%v), want 0", sequence, valueErr)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
