@@ -49,12 +49,13 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 		seenNames := make(map[string]bool)
 		seenTargets := make(map[string]bool)
 		for _, targetName := range implementation.Syntax.Implements {
-			// Qualified names are resolved by the project-reference graph;
-			// do not mistake their final segment for a local class name.
-			if strings.Contains(targetName, ".") {
-				continue
+			// The uniqueness and prefix rules use the unqualified class name,
+			// even when the class is reached through a project-reference path.
+			unqualifiedName := targetName
+			if separator := strings.LastIndex(targetName, "."); separator >= 0 {
+				unqualifiedName = targetName[separator+1:]
 			}
-			key := normalizeName(targetName)
+			key := normalizeName(unqualifiedName)
 			if seenNames[key] {
 				diagnostics = append(diagnostics, source.Diagnostic{
 					Code: diagSEM042, Severity: source.SeverityError,
@@ -64,6 +65,12 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				continue
 			}
 			seenNames[key] = true
+			prefixes = append(prefixes, interfacePrefix{name: unqualifiedName, prefix: unqualifiedName + "_"})
+			// Qualified names are resolved by the reference-aware pass. Their
+			// local prefix still participates in the distinctness rules here.
+			if strings.Contains(targetName, ".") {
+				continue
+			}
 
 			target, ok := model.FindModule(targetName)
 			if !ok || target == nil || target.Syntax == nil || target.Kind != ast.ClassModule {
@@ -92,8 +99,6 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				continue
 			}
 			seenTargets[identity] = true
-			prefixes = append(prefixes, interfacePrefix{name: target.Name, prefix: target.Name + "_"})
-
 			for _, declaration := range target.Syntax.Declarations {
 				switch member := declaration.(type) {
 				case *ast.VariableDeclaration:
