@@ -12090,3 +12090,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue the remaining default-member and dynamic dispatch audit under MS-VBAL §5.4.5.12.
 - Status: regression committed; runtime validation pending. This is one indexed accessor case, not completion of the clause or 100% protocol coverage.
 - Test commit: `b4b3ff01fdb07b7bc8d8335812572467d5e37a28`.
+
+
+## 2026-12-20 — Default-member metadata implementation design
+
+- [x] Reconcile the latest main HEAD (034cf18d1283f563270a6b595b37223f20a66c17) with the current protocol plan and semantic implementation layout.
+- [x] Confirm the AST stores module attributes as Module.Attributes, with member-qualified names such as Item.VB_UserMemId; class procedure declarations are indexed independently in ProjectScopes.
+- [x] Confirm the parser produces explicit member/index/call AST nodes and does not synthesize implicit default-member access. Attribute indexing alone must not silently rewrite expressions or classify arbitrary Object/Variant receivers as statically bound.
+- [x] Define the next implementation boundary: build a typed, class-module-scoped default-member metadata view from member-qualified VB_UserMemId = 0 attributes and the corresponding Property Get accessor. Keep raw attributes intact.
+- [ ] Specify and test malformed numeric values, duplicate attributes, missing/non-Property-Get targets, duplicate Property Get declarations, and multiple default-member candidates. Invalid metadata must not select an arbitrary accessor.
+- [ ] Add semantic metadata tests to the existing internal/semantic/project_test.go; keep parser preservation tests in the existing internal/parser/parser_test.go. Do not create per-case test files.
+- [ ] Only after metadata validity is established, map the metadata to exact MS-VBAL/host binding behavior for concrete class receivers. Keep late-bound Object/Variant receivers unresolved unless a binding contract supplies their class.
+- [ ] Reconcile the implementation with normative and reference-runtime evidence before enabling implicit member resolution or changing Get-target diagnostics.
+- Validation gate: latest push Run #26184 (ID 50558949551) for this HEAD is queued. Runs #26183 through #26177 are also queued; no steps/logs/pass are available from this queue snapshot.
+- Status: design boundary recorded; no semantic behavior change or protocol-coverage percentage is claimed. Overall 100% MS-VBAL coverage remains unmeasured and open.
