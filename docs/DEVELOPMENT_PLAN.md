@@ -11948,3 +11948,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Track Actions run status for the new commit and fix any compile/test failures before marking this increment complete.
 - Status: regression authored; execution pending. This closes one combined imported-reference + array-index + With-relative path in the test matrix, not the complete §5.4.5.12 grammar or overall VBA protocol coverage.
 - Test commit: `a0f683052ab80e98bbd4d64e8284fbba7c1422bd`.
+
+
+## 2026-12-20 — Qualified standard-module Get target regression
+
+- [x] Add a consolidated semantic regression for explicitly qualified standard-module variables used as Binary Get targets (\`Storage.Payload\` and \`Storage.Count\`).
+- [x] Assert the Object-typed public module variable receives SEM031 while the Long-typed sibling remains valid.
+- [x] Keep the case in \`internal/semantic/project_test.go\`; no new test file.
+- [ ] Execute focused and full tests; GitHub Actions runners have remained queued in the latest observed runs.
+- [ ] Extend the audit to project-reference-qualified module variables and imported class data fields, preserving project/module identity and access visibility.
+- Status: qualified local standard-module path has a regression test committed; runtime validation and complete Get target grammar coverage remain open. Overall VBA protocol coverage is still unmeasured.
+- Test commit: \`2076bb0b85fb3a1b5d4a8d832525099281ec897b\`.
