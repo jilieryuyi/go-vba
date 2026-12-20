@@ -89,6 +89,15 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if err := validateArgumentOrdering(supplied); err != nil {
 		return nil, err
 	}
+	// VBA requires every argument to a procedure with ParamArray to be
+	// positional, including arguments mapped to parameters before the array.
+	if paramArrayIndex >= 0 {
+		for i, input := range supplied {
+			if strings.TrimSpace(input.Name) != "" {
+				return nil, fmt.Errorf("%w: named arguments are not valid for ParamArray procedure %s (argument %d)", ErrUnsupportedArgument, procedureName, i+1)
+			}
+		}
+	}
 	positions := make([]int, len(supplied))
 	assigned := make([]bool, len(parameters))
 	nextPosition := 0
