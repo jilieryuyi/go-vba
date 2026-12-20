@@ -24063,3 +24063,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 
 - Follow-up parser audit: existing `internal/parser/parser_test.go` already covers named Optional omissions and verifies the AST uses `ast.MissingExpression`; semantic validation now follows that syntax contract. Follow-up commits: `a8eb20eea3436bf23ddee9cc885debc6312b2665` and `3430f922f81b6ae1a9caa0123c672a098c56be5e`.
+
+
+## 2026-12-20 — Default-member ParamArray boundary progress
+
+- [x] Added three semantic regression cases covering empty ParamArray after a required argument, rejection of named ParamArray, and rejection of an omitted ParamArray placeholder.
+- [x] Existing cases retain zero/multiple positional ParamArray coverage; tests are consolidated in `internal/semantic/project_test.go`.
+- [ ] CI run #26347 (ID `50567964294`) is queued; no pass/failure can yet be concluded.
+- Details: [default-member argument status addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
