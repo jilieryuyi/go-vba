@@ -1,3 +1,14 @@
+## 2026-12-20 — Implements method signature conformance increment
+
+- [x] Require equal parameter count for each implemented public interface method.
+- [x] Compare parameter declared types, ByRef/ByVal mechanism, Optional and ParamArray modifiers, array shape and bounds; parameter names may differ as permitted by MS-VBAL.
+- [x] Compare Optional default constant values using each module's semantic scope, with structural fallback for host ASTs whose defaults cannot be evaluated.
+- [x] Compare Function and Property Get declared return types.
+- [x] Emit SEM048 for a matching implemented name with an incompatible signature; retain SEM047 for a missing name/kind.
+- [x] Add consolidated regressions in internal/semantic/project_test.go for compatible names/default constants and parameter-count, passing-mode, default, and return-type mismatches.
+- [ ] Compare implemented Property Let/Set value parameter types against interface variable type and resolve type identity across project references.
+- [ ] Verify CI execution; GitHub Actions queue remains delayed.
+
 ## Implements interface-variable type classification correction
 
 - [x] Restrict the Get/Set accessor rule to a named class type; a UDT/value type requires Get/Let.
