@@ -5042,3 +5042,49 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeImportedUDTArrayGetTargets(t *
 		t.Fatalf("forbidden With-relative imported UDT-array Get target diagnostics = %d, want 1 (imported Object leaf only); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksQualifiedModuleGetTargets(t *testing.T) {
+	model, err := project.New("QualifiedModuleGetTargets")
+	if err != nil { t.Fatal(err) }
+	storage := &ast.Module{
+		Name: "Storage", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if _, err := model.AddModule(storage, "Storage.bas"); err != nil { t.Fatal(err) }
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Storage"},
+					Name: "Payload",
+				}},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Storage"},
+					Name: "Count",
+				}},
+			}},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != testSpan() { t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, testSpan()) }
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden qualified-module Get target diagnostics = %d, want 1 (Object module variable only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
