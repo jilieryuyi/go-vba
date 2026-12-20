@@ -2,7 +2,7 @@
 
 - [x] Cross-checked the semantic default-member argument validator against the already-corrected interpreter behavior and MS-VBAL ParamArray omitted-element rule: comma placeholders skip elements rather than materializing Missing values.
 - [x] Updated `DefaultMember.AcceptsArguments` so positional omissions consumed by a ParamArray are accepted and skipped; required fixed parameters remain subject to ordinary validation.
-- [x] Expanded the existing `internal/semantic/project_test.go` table with lone, interior, and post-fixed-parameter omitted ParamArray placeholder cases; no new test file.
+- [x] Expanded the existing `internal/semantic/project_test.go` table with lone, interior, and post-fixed-parameter omitted ParamArray placeholders, multiple skipped/supplied elements, and named-ParamArray rejection; no new test file.
 - [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows Actions logs and repair actionable failures.
 - Status: implementation and regression committed; execution/CI verification pending. Overall VBA protocol coverage remains unmeasured; 100% remains the target.
 - Commits: `265cb766d989882b7336deb9d523edab87a62899` (tests), `ca893bb8ceaaf5ab59e8561f0d738aed60ad1600` (fix).
