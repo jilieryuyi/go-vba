@@ -151,3 +151,46 @@ func vbaIntegerAttributeValue(expression ast.Expression) (int64, bool) {
 	parsed, err := strconv.ParseInt(value, 10, 64)
 	return parsed, err == nil
 }
+
+// AcceptsArgumentCount reports whether the procedure signature can accept a
+// positional argument list of the supplied length. It is deliberately
+// separate from metadata discovery: a parameterized default member remains a
+// valid candidate, but it is not necessarily usable as a simple value.
+func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
+	if member == nil || member.Procedure == nil || argumentCount < 0 {
+		return false
+	}
+	parameters := member.Procedure.Parameters
+	required := 0
+	optionalSeen := false
+	hasParamArray := false
+	for index, parameter := range parameters {
+		if parameter == nil {
+			return false
+		}
+		if parameter.ParamArray {
+			// ParamArray is the final, non-Optional parameter by VBA
+			// signature rules. Do not make malformed signatures callable.
+			if index != len(parameters)-1 || parameter.Optional {
+				return false
+			}
+			hasParamArray = true
+			continue
+		}
+		if parameter.Optional {
+			optionalSeen = true
+			continue
+		}
+		if optionalSeen {
+			return false
+		}
+		required++
+	}
+	if argumentCount < required {
+		return false
+	}
+	if hasParamArray {
+		return true
+	}
+	return argumentCount <= len(parameters)
+}
