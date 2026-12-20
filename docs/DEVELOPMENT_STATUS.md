@@ -24060,3 +24060,6 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - CI at test commit: run #26334 (ID `50567728540`) is queued; Go 1.23 and Windows native Automation jobs have no steps/logs. No pass is claimed.
 - Status addendum: [default-member omitted arguments](DEVELOPMENT_STATUS_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
 - Overall MS-VBAL coverage remains unmeasured; 100% is still the target.
+
+
+- Follow-up parser audit: existing `internal/parser/parser_test.go` already covers named Optional omissions and verifies the AST uses `ast.MissingExpression`; semantic validation now follows that syntax contract. Follow-up commits: `a8eb20eea3436bf23ddee9cc885debc6312b2665` and `3430f922f81b6ae1a9caa0123c672a098c56be5e`.
