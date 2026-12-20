@@ -4,7 +4,7 @@
 - [x] Confirmed existing semantic tests cover valid Property Get / Function declarations, nonzero dispatch IDs, malformed values, missing/private targets, duplicate attributes, and multiple default members.
 - [x] Expanded the existing `TestBuildProjectScopesIndexesValidatedDefaultMembers` matrix with `&H0`, `&O0`, `+0`, and `-0`; all related tests remain in `internal/semantic/project_test.go`.
 - [x] Test commit: `3615581852c1a0dc7dcf77606714d22414b5076f`.
-- [ ] Inspect the push workflow and wait for actual Go 1.23 and Windows native Automation job steps/logs. No passing test result is claimed.
+- [x] Push Actions run #26207 (ID `50563193297`) was created for the test commit; both Go 1.23 Test and Windows native Automation jobs remain `queued` with `steps=null`. No passing test result is claimed.
 - [ ] Next: continue MS-VBAL default-member binding and late-bound Object/Variant receiver audit; preserve unresolved static binding.
 - Correction: the earlier statement that typed default-member metadata was absent was inaccurate for current `main`; this entry supersedes it. Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target.
 
