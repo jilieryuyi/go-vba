@@ -6688,6 +6688,42 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "explicit omitted Optional positional argument",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant"}, Optional: true}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			want: true,
+		},
+		{
+			name: "explicit omitted required positional argument",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			want: false,
+		},
+		{
+			name: "required value followed by omitted Optional argument",
+			parameters: []*ast.Parameter{
+				{Name: "requiredValue", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "optionalValue", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
+			},
+			arguments: []*ast.Argument{
+				{Value: &ast.IdentifierExpression{Name: "value"}},
+				{Value: &ast.MissingExpression{}},
+			},
+			want: true,
+		},
+		{
+			name: "omitted Optional named argument is invalid",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant"}, Optional: true}},
+			arguments: []*ast.Argument{{Name: "value", Value: &ast.MissingExpression{}}},
+			want: false,
+		},
+		{
+			name: "omitted ParamArray element is invalid",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			want: false,
+		},
+		{
 			name: "ParamArray accepts empty argument list",
 			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
 			want: true,
