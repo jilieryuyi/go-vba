@@ -5818,3 +5818,71 @@ func TestDefaultMemberAcceptsArgumentCount(t *testing.T) {
 	}
 }
 
+func TestProjectScopesResolveDefaultMemberOnlyForConcreteProjectClass(t *testing.T) {
+	model, err := project.New("DefaultMemberTypes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+			Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}
+	if _, err := model.AddModule(customer, "Customer.cls"); err != nil {
+		t.Fatal(err)
+	}
+	record := &ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record"}},
+	}
+	if _, err := model.AddModule(record, "Records.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolve := func(reference *ast.TypeReference) ResolvedType {
+		t.Helper()
+		resolved, resolveErr := scopes.ResolveTypeReference("Records", reference)
+		if resolveErr != nil {
+			t.Fatalf("ResolveTypeReference(%q): %v", reference.Name, resolveErr)
+		}
+		return resolved
+	}
+	customerType := resolve(&ast.TypeReference{Name: "Customer"})
+	if member, ok := scopes.DefaultMemberForType(customerType); !ok || member.MemberName != "Item" {
+		t.Fatalf("concrete class default member = %#v, %t; want Item", member, ok)
+	}
+	if scopes.CanInvokeDefaultMember(customerType, 0) {
+		t.Fatal("required-argument default member must not accept implicit zero-argument use")
+	}
+	if !scopes.CanInvokeDefaultMember(customerType, 1) {
+		t.Fatal("required-argument default member must accept one explicit argument")
+	}
+
+	cases := []struct {
+		name string
+		typeInfo ResolvedType
+	}{
+		{name: "Object", typeInfo: resolve(&ast.TypeReference{Name: "Object"})},
+		{name: "Variant", typeInfo: resolve(&ast.TypeReference{Name: "Variant", IsVariant: true})},
+		{name: "UDT", typeInfo: resolve(&ast.TypeReference{Name: "Record"})},
+		{name: "external", typeInfo: ResolvedType{Name: "Customer", Kind: ExternalLibraryType, ProjectIdentity: scopes.ProjectIdentity}},
+		{name: "foreign project class", typeInfo: ResolvedType{Name: customerType.Name, Kind: ClassInstanceType, Symbol: customerType.Symbol, ProjectIdentity: "another-project", ModuleName: customerType.ModuleName}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if member, ok := scopes.DefaultMemberForType(tc.typeInfo); ok || member != nil {
+				t.Fatalf("DefaultMemberForType(%s) = %#v, %t; want unresolved", tc.name, member, ok)
+			}
+			if scopes.CanInvokeDefaultMember(tc.typeInfo, 1) {
+				t.Fatalf("CanInvokeDefaultMember(%s, 1) = true; want false", tc.name)
+			}
+		})
+	}
+}
+
