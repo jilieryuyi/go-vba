@@ -48,8 +48,11 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			if parameter.Type == nil || (!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				add(parameter, "SEM020", "ParamArray parameter must have Variant element type")
 			}
-			if !parameter.IsArray || parameter.Default != nil {
+			if !parameter.IsArray || len(parameter.Dimensions) != 0 || parameter.Default != nil {
 				add(parameter, "SEM021", "ParamArray must use an empty array suffix and cannot have a default value")
+			}
+			if parameter.Passing != ast.ByVal {
+				add(parameter, "SEM029", "ParamArray must use ByVal parameter passing")
 			}
 			if parameter.Optional {
 				add(parameter, "SEM022", "ParamArray cannot be Optional")
