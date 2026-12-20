@@ -4983,3 +4983,62 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 		t.Fatalf("forbidden With-relative nested UDT Get target diagnostics = %d, want 3 (Object leaves only, including nested With); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksWithRelativeImportedUDTArrayGetTargets(t *testing.T) {
+	library, err := project.New("WithRelativeImportedUDTArrayLibrary")
+	if err != nil { t.Fatal(err) }
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "LineRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "OrderRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Lines", Type: &ast.TypeReference{Name: "LineRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}}},
+			}},
+		},
+	}, "Types.bas"); err != nil { t.Fatal(err) }
+
+	model, err := project.New("WithRelativeImportedUDTArrayGetTargets")
+	if err != nil { t.Fatal(err) }
+	if err := model.AddProjectReference("LibraryAlias", library); err != nil { t.Fatal(err) }
+	span := testSpan()
+	missing := func() ast.Expression { return &ast.MissingExpression{NodeBase: ast.NodeBase{Span: span}} }
+	indexedLines := &ast.IndexExpression{
+		NodeBase: ast.NodeBase{Span: span},
+		Target: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}, Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "order"}, Name: "Lines"},
+		Indices: []ast.Expression{missing(), missing()},
+	}
+	relative := func(name string) ast.Expression {
+		return &ast.MemberExpression{NodeBase: ast.NodeBase{Span: span}, Name: name}
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "order", Type: &ast.TypeReference{
+				Name: "OrderRecord", ProjectAliases: []string{"LibraryAlias"}, ModuleName: "Types",
+			}}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.WithStatement{NodeBase: ast.NodeBase{Span: span}, Receiver: indexedLines, Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: span}, Target: relative("Payload")},
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: span}, Target: relative("Count")},
+				}},
+			}},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != span { t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, span) }
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden With-relative imported UDT-array Get target diagnostics = %d, want 1 (imported Object leaf only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
