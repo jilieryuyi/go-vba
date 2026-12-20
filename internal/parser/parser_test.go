@@ -3527,7 +3527,39 @@ func TestMemberCallChainAndIndex(t *testing.T) {
 	if _, ok := call.Callee.(*ast.MemberExpression); !ok {
 		t.Fatalf("callee = %#v, want Range member", call.Callee)
 	}
-	_ = parseSource(t, "items(1)")
+	// Parenthesized postfix syntax is deliberately neutral at parse time:
+	// semantic analysis must decide whether this is a procedure/default-member
+	// call or indexed access from the resolved target, never from spelling alone.
+	indexedOrCalled := parseSource(t, "items(1)")
+	postfix, ok := indexedOrCalled.(*ast.CallExpression)
+	if !ok || len(postfix.Arguments) != 1 {
+		t.Fatalf("items(1) = %#v, want one-argument neutral CallExpression", indexedOrCalled)
+	}
+	if identifier, ok := postfix.Callee.(*ast.IdentifierExpression); !ok || identifier.Name != "items" {
+		t.Fatalf("items(1) callee = %#v, want items identifier", postfix.Callee)
+	}
+
+	memberCall := parseSource(t, "customer.Item(index)")
+	memberPostfix, ok := memberCall.(*ast.CallExpression)
+	if !ok || len(memberPostfix.Arguments) != 1 {
+		t.Fatalf("customer.Item(index) = %#v, want one-argument CallExpression", memberCall)
+	}
+	memberCallee, ok := memberPostfix.Callee.(*ast.MemberExpression)
+	if !ok || memberCallee.Name != "Item" {
+		t.Fatalf("customer.Item(index) callee = %#v, want Item member", memberPostfix.Callee)
+	}
+	if receiver, ok := memberCallee.Receiver.(*ast.IdentifierExpression); !ok || receiver.Name != "customer" {
+		t.Fatalf("Item receiver = %#v, want customer identifier", memberCallee.Receiver)
+	}
+
+	chained := parseSource(t, "customer.Item(index).Name")
+	outer, ok := chained.(*ast.MemberExpression)
+	if !ok || outer.Name != "Name" {
+		t.Fatalf("chained expression = %#v, want Name member", chained)
+	}
+	if _, ok := outer.Receiver.(*ast.CallExpression); !ok {
+		t.Fatalf("Name receiver = %#v, want preserved Item call", outer.Receiver)
+	}
 }
 
 func TestNamedArgument(t *testing.T) {
