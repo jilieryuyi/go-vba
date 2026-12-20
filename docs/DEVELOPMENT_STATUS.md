@@ -1,3 +1,14 @@
+## 2026-12-20 — Protocol baseline and current CI checkpoint
+
+- [x] Confirmed the latest official MS-VBAL landing page identifies published protocol revision 3.0 dated 2026-08-18; coverage work must be reconciled to this current baseline.
+- [x] Added a clause-level revision-3.0 traceability and coverage-measurement task to `docs/DEVELOPMENT_PLAN.md`.
+- [x] Checked Actions for latest observed main commit `ce5cc24913fbdaae50ba080e2937361d7c50470a`: push run #26398 (ID `50571668561`).
+- [ ] Run #26398 jobs remain queued: `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`; no passing result or test execution is claimed.
+- [ ] Latest ParamArray semantic regression batch still requires focused semantic tests and full `go test ./...`; execution is not confirmed by the GitHub Actions status yet.
+- [ ] Establish a reproducible clause denominator and measured coverage percentage; task count is not a protocol-coverage metric.
+- Status: plan baseline updated; CI and runtime validation pending; protocol coverage remains unmeasured, with 100% still the target.
+- Reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74
+
 ## 2026-12-20 — Semantic ParamArray skipped-element parity after fixed arguments
 
 - [x] Added two semantic cases to the existing `internal/semantic/project_test.go`: one skipped ParamArray element after a supplied required fixed parameter, and multiple skipped elements before a supplied variadic value.
