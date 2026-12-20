@@ -421,17 +421,36 @@ func (p *ProjectAnalysis) ResolveReceiverType(moduleName string, procedure *ast.
 			return ResolvedType{}, false
 		}
 		members, found := p.Scopes.ModuleMember(receiverType.ModuleName, node.Name)
-		if !found || len(members) != 1 || members[0] == nil ||
-			members[0].Kind != ProcedureSymbol || members[0].Access != ast.PublicAccess {
+		if !found {
 			return ResolvedType{}, false
 		}
-		getter, valid := members[0].Node.(*ast.ProcedureDeclaration)
-		if !valid || getter == nil || getter.Kind != ast.PropertyGetProcedure ||
-			members[0].ReturnType == nil ||
+		var getter *ast.ProcedureDeclaration
+		var getterSymbol *Symbol
+		for _, candidate := range members {
+			if candidate == nil || candidate.Kind != ProcedureSymbol {
+				return ResolvedType{}, false
+			}
+			declaration, valid := candidate.Node.(*ast.ProcedureDeclaration)
+			if !valid || declaration == nil {
+				return ResolvedType{}, false
+			}
+			switch declaration.Kind {
+			case ast.PropertyGetProcedure:
+				if getter != nil || candidate.Access != ast.PublicAccess {
+					return ResolvedType{}, false
+				}
+				getter, getterSymbol = declaration, candidate
+			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
+				// Other accessors may share the Property Get's name.
+			default:
+				return ResolvedType{}, false
+			}
+		}
+		if getter == nil || getterSymbol == nil || getterSymbol.ReturnType == nil ||
 			!(&DefaultMember{Procedure: getter}).AcceptsArguments(nil) {
 			return ResolvedType{}, false
 		}
-		resolved := *members[0].ReturnType
+		resolved := *getterSymbol.ReturnType
 		if resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
 			return ResolvedType{}, false
 		}
