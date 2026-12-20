@@ -1,3 +1,16 @@
+## 2026-12-20 — Indexed UDT-array Get-target field coverage
+
+- [x] Add a regression for an indexed UDT array field followed by a nested field access: `order.Lines(index).Payload`.
+- [x] Include a safe Long sibling field at `order.Lines(index).Count` and assert exactly one forbidden-type diagnostic with the Get-target span.
+- [x] Keep the case in `internal/semantic/project_test.go`; no new test file and no runtime behavior change.
+- [x] Commit test as `169e8535b6904baefd0b6591a49124f672506ed7`.
+- [ ] Obtain workflow run and execution evidence for this commit; the immediate workflow lookup returned no run.
+- [ ] Recheck Run #26130 (`50556732312`): both Go 1.23 Test and Windows Native Automation jobs remain queued with no steps. No validation pass is claimed.
+- [ ] Continue with multidimensional array element targets and imported-project nested UDT/array field paths, then reconcile dynamic/default-member unresolved cases against the normative specification.
+- Status: indexed UDT-array leaf-field test committed; execution pending. §5.4.5.12 is not closed and overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Nested UDT Get-target field path coverage
 
 - [x] Extend the existing semantic Get-target regression file with a nested UDT path: `OuterRecord.Inner.Payload` where the leaf is Object, plus a Long control field.
