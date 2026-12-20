@@ -246,7 +246,11 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 		if argument == nil || argument.Value == nil {
 			return false
 		}
+		_, missing := argument.Value.(*ast.MissingExpression)
 		if argument.Name != "" {
+			if missing {
+				return false
+			}
 			namedSeen = true
 			index, ok := nameToIndex[normalizeName(argument.Name)]
 			if !ok || assigned[index] || parameters[index].ParamArray {
@@ -262,10 +266,21 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 			nextPositional++
 		}
 		if nextPositional == len(parameters) {
-			if len(parameters) > 0 && parameters[len(parameters)-1].ParamArray {
+			if len(parameters) > 0 && parameters[len(parameters)-1].ParamArray && !missing {
 				continue
 			}
 			return false
+		}
+		if missing {
+			// An omitted positional argument occupies its slot but is only
+			// valid for an Optional parameter; it cannot stand for a value
+			// in a required parameter or an element of a ParamArray.
+			if !parameters[nextPositional].Optional || parameters[nextPositional].ParamArray {
+				return false
+			}
+			assigned[nextPositional] = true
+			nextPositional++
+			continue
 		}
 		if parameters[nextPositional].ParamArray {
 			// A ParamArray consumes all remaining positional arguments.
