@@ -11993,3 +11993,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused/full Go tests and verify Windows/Ubuntu CI; recent Actions remain queued.
 - Status: unresolved-path regressions committed. Ambiguous same-module declarations still need a fixture grounded in the language's declaration/overload rules; do not infer ambiguity from equal member names in different modules because module qualification disambiguates them.
 - Test commit: \`3c2db28d05e0080214fd0cdaab5a061edc813d5b\`.
+
+
+## 2026-12-20 — Referenced Class instance Get targets
+
+- [x] Resolve Get-target member access on a Class instance using the referenced project's declaration identity and export snapshot.
+- [x] Add table-driven coverage for Public Object, Public scalar, and Private Object class members.
+- [x] Keep the regression cases in \`internal/semantic/project_test.go\`.
+- [ ] Run focused/full Go tests and verify CI; Actions jobs remain queued in the latest observation.
+- Status: implementation and regression committed. Public imported class members now resolve against their owning reference; inaccessible members remain unresolved. CI validation pending.
+- Commits: \`0f255d3b8e2807128259973e278a5c3fd20d804f\` (implementation), \`ffbf5c583332d2b2dd9e00811505047a3f6b10d6\` (tests).
