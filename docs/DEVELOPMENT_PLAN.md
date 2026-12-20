@@ -2,7 +2,7 @@
 
 - [x] Normative audit found the previous rejection rule was incorrect: VBA permits comma placeholders in ParamArray calls to skip elements; Microsoft documents `MySub Arg1, Arg2, 7,, 44` as supplying selected ParamArray values.
 - [x] Replaced the incorrect rejection with an explicit internal omitted-ParamArray sentinel; skipped placeholders are not evaluated and do not become array elements.
-- [x] Updated the existing `internal/interpreter/argument_binding_test.go` regression to assert two supplied expressions are evaluated and the resulting ParamArray contains two elements.
+- [x] Updated the existing `internal/interpreter/procedure_paramarray_evaluation_order_test.go` regression to assert two supplied expressions are evaluated and the resulting ParamArray contains two elements.
 - [x] Updated planning, preflight and execution paths to preserve the sentinel through validation and packing.
 - [ ] Audit every consumer of shared source/Host argument positions for sentinel compatibility.
 - [ ] Run focused and full tests; inspect Linux and Windows CI. No pass is claimed until jobs actually execute.
@@ -13,7 +13,7 @@
 ## 2026-12-20 — Source-level ParamArray omitted-element preflight
 
 - [x] Confirmed the parser preserves an omitted call argument as `ast.MissingExpression`; the argument planner rejects omissions mapped to ParamArray elements.
-- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` to the existing `internal/interpreter/argument_binding_test.go`.
+- [x] Added `TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments` to the existing `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
 - [x] The source-level regression calls a ParamArray procedure with an omitted middle element and side-effecting expressions on both sides; it requires rejection before either expression executes.
 - [x] Kept the test in the existing interpreter argument-binding test file; no new test file.
 - [ ] Execute the focused test and `go test ./...`; inspect Linux and Windows Actions jobs and repair actionable failures.
