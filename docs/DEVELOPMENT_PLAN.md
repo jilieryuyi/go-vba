@@ -1,3 +1,15 @@
+## 2026-12-20 — Imported indexed UDT-array Get-target coverage
+
+- [x] Add a referenced-project UDT with a rank-2 array field of another imported UDT and exercise `order.Lines(i, j).Payload`.
+- [x] Include the safe Long sibling leaf `order.Lines(i, j).Count`; assert exactly one forbidden Object-leaf diagnostic and the Get-target span.
+- [x] Keep the regression in `internal/semantic/project_test.go`, alongside the existing Get-target matrix.
+- [x] Commit as `099d4200229f99b7d0bc2c3785d215f23646c811`.
+- [ ] Obtain CI execution evidence for the new test commit; the prior Run #26134 (`50556911478`) still has Go 1.23 Test and Windows Native Automation queued without steps.
+- [ ] Validate the imported-array case, then continue reviewing unresolved/default-member/late-bound target cases against MS-VBAL §5.4.5.12.
+- Status: imported rank-2 UDT-array nested-field regression committed; CI validation pending. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Multidimensional and imported nested UDT Get-target coverage
 
 - [x] Add a two-index Get array-element regression using an array of a UDT recursively containing Object, plus a safe UDT array control.
