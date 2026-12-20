@@ -1,3 +1,14 @@
+## 2026-12-20 — VB_UserMemId integer type-declaration suffix
+
+- [x] Found a parser-boundary gap in semantic metadata conversion: the integer suffix `%` was not stripped, while `&` was already accepted.
+- [x] Updated `vbaIntegerAttributeValue` to accept both integer type-declaration suffixes before parsing decimal, hexadecimal, and octal values.
+- [x] Added `0%` as a regression case in the existing `internal/semantic/project_test.go`.
+- [x] Commits: `07a7ad8d66a720af1d4f22a2ddf488bc0254ea1a`, `44bf149e84bd3dae845da78f1bc89e3cffd66013`.
+- [ ] Push Run #26213 (`50563365353`) is queued; confirm real job execution and logs before marking validation complete.
+- Status: code and test committed; CI pending. Broader MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+---
+
 ## 2026-12-20 — Default-member metadata audit correction and integer-literal coverage
 
 - [x] Reconciled the prior plan against current source: `internal/semantic/default_members.go` already defines `DefaultMember` and validates class `VB_UserMemId` metadata; `project_scopes.go` indexes it after declaration indexing and `project_analysis.go` emits the resulting `SEM050` diagnostics.
