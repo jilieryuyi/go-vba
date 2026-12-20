@@ -23983,3 +23983,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Keep runtime errors and static classification separate; runtime 91/424/438/461 behavior requires matching interpreter dispatch support.
 - CI Run #26204 (ID 50562687247) for HEAD ef6e7c6: Go 1.23 Test job 156016592766 and Windows native Automation job 156016593136 both remain queued, with steps=null; no runner execution or pass is available.
 - Protocol accounting: this audit makes the use-site acceptance criteria explicit but does not close MS-VBAL 5.6.2–5.6.3. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+## 2026-12-20 — Default-member use-site continuation checkpoint
+
+- [x] Re-synchronized with live `main`: baseline `3e7ca63eb812bcf0f7dfd79551e3c0403575d9df`; latest implementation increment accepts Integer type-character suffixes in `VB_UserMemId` integer literals and has a consolidated regression in `internal/semantic/project_test.go`.
+- [x] Confirmed the current default-member metadata collector remains separate from use-site evaluation; it accepts only a unique, qualified `VB_UserMemId = 0` Public Property Get/Public Function candidate. Signed nonzero dispatch IDs remain ordinary dispatch metadata.
+- [x] Rechecked push run #26208 (ID `50563406909`) for the current HEAD: Go 1.23 Test and Windows native Automation jobs are both `queued`, runner names are empty, and steps are empty. No test execution or pass is claimed.
+- [ ] Next P0 implementation: inspect parser-produced AST shapes for omitted-parentheses/default-member expressions, then implement conservative static use-site classification only when the receiver resolves to a concrete class identity.
+- [ ] Add a table-driven semantic matrix in the existing `internal/semantic/project_test.go`: zero-argument simple-value access, required/Optional/ParamArray compatibility, explicit indexed invocation, named-member access, chained access, and recursion boundaries. Preserve Object/Variant late-bound expressions as unresolved/Variant.
+- [ ] Keep runtime dispatch/error behavior (including 91/424/438/461) separate from static classification; implement runtime behavior only with matching interpreter dispatch and protocol evidence.
+- [ ] Validate focused semantic/parser tests and `go test ./...`; inspect Linux and Windows Actions jobs/logs when runners are allocated and repair actionable failures.
+- Protocol accounting: this increment does not close MS-VBAL 5.6.2–5.6.3. Overall clause coverage is still unmeasured; task completion and queued CI are not coverage evidence. The 100% target remains open.
