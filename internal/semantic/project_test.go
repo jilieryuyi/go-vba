@@ -6092,6 +6092,10 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Text",
 				ReturnType: &ast.TypeReference{Name: "String"},
 			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Text",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "String"}}},
+			},
 		},
 	}
 	if _, err := model.AddModule(customer, "Customer.cls"); err != nil { t.Fatal(err) }
@@ -6124,6 +6128,7 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 		{name: "private Property Get receiver is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "PrivateChild"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "indexed Property Get receiver is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "IndexedChild"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "non-class Property Get return is rejected", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Text"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "Property Get and Let group with scalar return is not a class receiver", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Text"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "missing required argument", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "customer"}}, want: false},
 		{name: "named member call", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Item"}, Arguments: []*ast.Argument{arg}}, want: false},
 		{name: "unbound function call", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "CreateCustomer"}, Arguments: []*ast.Argument{arg}}, want: false},
