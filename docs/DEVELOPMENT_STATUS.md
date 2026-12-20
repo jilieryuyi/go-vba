@@ -23929,3 +23929,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Tests must extend `internal/semantic/project_test.go` and existing parser tests only; no new test file for an individual case.
 - CI run #26186 (ID `50559394241`) currently has `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` queued with no steps. This is not a pass; focused/full local test execution has not been performed in this environment.
 - Overall MS-VBAL protocol coverage remains unmeasured. Checklist completion, test count, or queued CI must not be represented as protocol coverage. The 100% target remains open.
+
+
+## 2026-12-20 — Continuation checkpoint: default-member metadata gate
+
+- [x] Re-synchronized with the live `main` branch; current baseline is `e03939d60cf36011225ba0f79384f6266bb2e379` (`docs(status): record default member metadata continuation`). The previous session baseline is stale and must not be used for new writes.
+- [x] Re-read the active plan and confirmed the next P0 semantic gap remains the bridge from preserved member-qualified module attributes to a validated default-member metadata view.
+- [x] Reconfirmed AST facts from source: `ast.Module.Attributes` retains raw attributes; values are expressions; class procedures are separately indexed; the procedure candidates required by MS-VBAL are Public default Property Get OR Public default Function. `VB_VarUserMemId` remains a distinct variable/constant attribute family.
+- [x] Rechecked push run #26190 (ID `50559707554`) for HEAD `e03939d60cf36011225ba0f79384f6266bb2e379`: Go 1.23 Test and Windows native Automation jobs remain `queued`, with no steps or runner execution. This is neither a pass nor an observed source failure.
+- [ ] Next implementation slice: add a class-module-scoped metadata collector that accepts only a unique, correctly qualified `VB_UserMemId = 0` procedure attribute targeting exactly one Public Property Get or Public Function; preserve raw AST attributes and reject malformed values, duplicate attributes, missing targets, non-public/non-candidate targets, and multiple default candidates without declaration-order selection.
+- [ ] Keep the semantic regression matrix in the existing `internal/semantic/project_test.go`; parser preservation cases stay in `internal/parser/parser_test.go`. Cover Property Get and Function candidates plus malformed/duplicate/missing/non-public/ambiguous cases. Keep zero-argument invocation compatibility as a separate use-site rule; do not bind Object/Variant late-bound receivers without concrete class identity.
+- [ ] After implementation, execute focused semantic/parser tests and `go test ./...` where a runner is available; inspect the newest Linux and Windows jobs/logs and repair actionable failures. Queued jobs are not validation evidence.
+- Protocol accounting: this is a named MS-VBAL §5.6.3 / §5.6.2.2 gap. Overall MS-VBAL clause coverage remains unmeasured; do not report task-checkbox completion as protocol coverage. The 100% target remains open.
