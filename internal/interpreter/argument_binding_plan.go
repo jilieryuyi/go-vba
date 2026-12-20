@@ -17,9 +17,14 @@ type argumentPositionInput struct {
 	HasValue     bool
 }
 
+// omittedParamArrayArgumentPosition marks a positional omission that skips a
+// ParamArray element. It is distinct from -1, which denotes a supplied element.
+const omittedParamArrayArgumentPosition = -2
+
 // planProcedureArgumentPositions resolves the structural mapping before any
-// argument expression is evaluated. A position of -1 denotes a variadic
-// ParamArray element; all other positions index the declared parameter list.
+// argument expression is evaluated. A position of -1 denotes a supplied
+// ParamArray element; -2 denotes an omitted ParamArray element; all other
+// positions index the declared parameter list.
 func planProcedureArgumentPositions(parameters []*ast.Parameter, supplied []*ast.Argument, paramArrayIndex int, procedureName string) ([]int, error) {
 	inputs := make([]argumentPositionInput, len(supplied))
 	for i, argument := range supplied {
@@ -101,7 +106,8 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, len(parameters))
 			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
 				if input.Missing {
-					return nil, fmt.Errorf("%w: omitted placeholders are not valid ParamArray elements", ErrUnsupportedArgument)
+					positions[i] = omittedParamArrayArgumentPosition
+					continue
 				}
 				positions[i] = -1
 				continue
