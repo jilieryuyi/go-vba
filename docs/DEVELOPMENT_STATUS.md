@@ -24017,3 +24017,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Protocol scope: MS-VBAL §5.6.3 default-member candidate kinds and §5.6.2.2 simple-value invocation with zero-argument compatibility. This adds conformance regression coverage; it does not by itself establish full §5.6 coverage or a percentage.
 - CI audit: the earlier failed run `50517146014` exposed Go test-source syntax errors in `builtin_file_io_test.go`, undefined `err` references in `class_runtime.go`, an unused `math` import in `context.go`, and Windows vet unsafe.Pointer diagnostics. These logs belong to that earlier run and must not be represented as the current HEAD result. Latest observed run for the preceding HEAD `eeb20637068e9ba25abc42100b16f6145dbc2c28` was queued (`50559394241`); re-check the new test commit's run.
 - Status: semantic regression committed; executable validation pending. Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — Explicit default Function invocation regression
+
+- [x] Added TestProjectAnalysisResolveDefaultMemberFunctionInvocation to the existing internal/semantic/project_test.go.
+- [x] Cover explicit CallExpression and IndexExpression against a Public Function marked VB_UserMemId = 0.
+- [x] Verify required-argument arity is enforced and successful results point to the exact Function declaration.
+- [x] Updated docs/DEVELOPMENT_PLAN.md with acceptance criteria and remaining audit work.
+- [ ] Run focused semantic tests, go test ./..., go vet/race, and Windows native Automation; no local execution facility was used for this GitHub-only edit.
+- [ ] Recheck Actions after commit 1104b57d3aa63a59fbb6f0912a4378460b96527a and repair actionable failures.
+- CI observation before this increment: run 50567408480 had both Go 1.23 and Windows native Automation jobs queued, with no steps/logs. It is not evidence of a pass or failure.
+- Status: regression and plan committed; executable validation pending. MS-VBAL §5.6.2–§5.6.3 coverage remains incomplete and total protocol coverage remains unmeasured; 100% is still the acceptance target.
