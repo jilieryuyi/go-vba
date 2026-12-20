@@ -4483,3 +4483,83 @@ func TestAnalyzeProjectSemanticsChecksNestedUDTGetTargetFieldTypes(t *testing.T)
 		t.Fatalf("forbidden nested UDT Get target diagnostics = %d, want 1 (Object field only); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksIndexedUDTArrayGetTargetFieldTypes(t *testing.T) {
+	model, err := project.New("IndexedUDTArrayGetTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addUDTModule(t, model, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "LineRecord",
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			},
+		},
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "OrderRecord",
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Lines", Type: &ast.TypeReference{Name: "LineRecord"}, IsArray: true},
+			},
+		},
+	)
+	member := func(receiver ast.Expression, name string) ast.Expression {
+		return &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: receiver,
+			Name: name,
+		}
+	}
+	record := &ast.IdentifierExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Name: "order",
+	}
+	indexedLines := &ast.IndexExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Target: member(record, "Lines"),
+		Indices: []ast.Expression{&ast.MissingExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+		}},
+	}
+	main := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "order",
+				Type: &ast.TypeReference{Name: "OrderRecord"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Name: "Read",
+				Kind: ast.SubProcedure,
+				Body: []ast.Statement{
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: member(indexedLines, "Payload")},
+					&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: member(indexedLines, "Count")},
+				},
+			},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, testSpan())
+			}
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden indexed UDT-array Get target diagnostics = %d, want 1 (Object element field only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
