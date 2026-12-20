@@ -1368,3 +1368,38 @@ func TestLoadSourcesProjectAttributePolicyUsesLastOccurrence(t *testing.T) {
 	}
 }
 
+
+
+func TestLoadVBPUsesSourceProjectAttributePolicy(t *testing.T) {
+	cases := []struct {
+		name string
+		classAttributes string
+		wantError bool
+	}{
+		{name: "False attributes accepted", classAttributes: "Attribute VB_Creatable = False\nAttribute VB_GlobalNameSpace = False"},
+		{name: "Creatable True rejected", classAttributes: "Attribute VB_Creatable = True", wantError: true},
+		{name: "GlobalNameSpace True rejected", classAttributes: "Attribute VB_GlobalNameSpace = True", wantError: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			filesystem := fstest.MapFS{
+				"project/Attributes.vbp": &fstest.MapFile{Data: []byte("Type=OleDll\nName=Attributes\nClass=Widget;Widget.cls\n")},
+				"project/Widget.cls": &fstest.MapFile{Data: []byte("Attribute VB_Name = \"Widget\"\n" + tc.classAttributes + "\nPublic Sub Run()\nEnd Sub")},
+			}
+			loaded, _, err := LoadVBP("project/Attributes.vbp", FSProvider{FS: filesystem})
+			if tc.wantError {
+				if err == nil || loaded != nil {
+					t.Fatalf("project = %#v, err = %v; want source-project policy rejection", loaded, err)
+				}
+				return
+			}
+			if err != nil || loaded == nil {
+				t.Fatalf("project = %#v, err = %v; want successful source-project load", loaded, err)
+			}
+			if loaded.Kind != SourceProject {
+				t.Fatalf("project kind = %v, want SourceProject", loaded.Kind)
+			}
+		})
+	}
+}
+
