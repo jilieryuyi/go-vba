@@ -1,3 +1,12 @@
+## 2026-12-20 — Default-member ParamArray required-prefix boundary
+
+- [x] Extended the existing `TestDefaultMemberAcceptsArguments` table in `internal/semantic/project_test.go` with two negative cases: a required fixed parameter omitted before a ParamArray, and a comma placeholder incorrectly occupying that required parameter.
+- [x] Preserved the existing positive case proving a supplied required fixed parameter may be followed by an empty ParamArray.
+- [x] Kept all regressions in the existing semantic module test file; no new test file.
+- [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows Actions logs and repair actionable failures.
+- Status: regression committed; execution and CI validation pending. Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+- Test commit: `1377a3e64766070e0d22ca586bfca51083c11a41`.
+
 ## 2026-12-20 — Default-member ParamArray named-call restriction
 
 - [x] Audited the semantic default-member validator against the shared invocation planner and VBA ParamArray rule: when a signature declares ParamArray, every argument must be positional, including arguments mapped to preceding fixed parameters.
