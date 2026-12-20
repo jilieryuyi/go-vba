@@ -245,6 +245,26 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 				}
 			}
 		}
+		if member, ok := node.Callee.(*ast.MemberExpression); ok && member != nil && scopes != nil {
+			receiverType, receiverVariable, receiverKnown := resolveGetTargetExpression(member.Receiver, moduleName, scope, scopes, references)
+			if receiverKnown && receiverVariable {
+				switch receiverType.Kind {
+				case UserDefinedType:
+					field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, member.Name)
+					if err == nil && field.Array != nil {
+						return calleeType, true, true
+					}
+				case ClassInstanceType:
+					if references == nil || receiverType.ProjectIdentity == "" {
+						if field, found := scopes.ResolveClassInstanceMember(moduleName, receiverType.Name, member.Name); found && field != nil {
+							if declaration, ok := field.Node.(*ast.VariableDeclarator); ok && declaration.IsArray {
+								return calleeType, true, true
+							}
+						}
+					}
+				}
+			}
+		}
 		if calleeType.Kind == ClassInstanceType && scopes != nil {
 			if scopes.DefaultMembers[strings.ToLower(calleeType.Name)] != nil {
 				return ResolvedType{}, false, true
