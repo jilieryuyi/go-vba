@@ -11982,3 +11982,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused/full Go tests and verify both Windows and Ubuntu CI jobs; Actions are still queued in the latest observations.
 - Status: visibility-boundary regressions committed. The export-view builder already excludes Private members and Option Private Module contents; these tests lock that behavior at the Get-target consumer boundary.
 - Test commit: \`1c06eead01e2df2ab052cd342db0cf5a191d0aa3\`.
+
+
+## 2026-12-20 — Unresolved referenced module Get target behavior
+
+- [x] Add regression coverage for a missing member under an existing referenced standard module.
+- [x] Add regression coverage for a missing module under a valid project-reference alias.
+- [x] Assert unresolved qualified paths are not incorrectly diagnosed as forbidden Object targets or non-variable targets.
+- [x] Keep the cases consolidated in \`internal/semantic/project_test.go\`.
+- [ ] Execute focused/full Go tests and verify Windows/Ubuntu CI; recent Actions remain queued.
+- Status: unresolved-path regressions committed. Ambiguous same-module declarations still need a fixture grounded in the language's declaration/overload rules; do not infer ambiguity from equal member names in different modules because module qualification disambiguates them.
+- Test commit: \`3c2db28d05e0080214fd0cdaab5a061edc813d5b\`.
