@@ -24,3 +24,10 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 
 
 - [ ] Recheck latest Actions run after explicit member-call regression commit; runner queue remains a release gate.
+
+
+## Validation note
+
+- Latest HEAD `d3356e6852d28a3c61ddcec2fd3d88a56030dd1f` has Actions run #26303 queued (Go 1.23 and Windows native Automation jobs have not started).
+- Local checkout/test execution was unavailable in this environment because the GitHub host could not be resolved; no local test pass is claimed.
+- Explicit Property Get call target regression is committed, but remains unverified until CI runs.
