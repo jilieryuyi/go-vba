@@ -24224,3 +24224,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Latest push workflow run for this HEAD: #26413 (ID `50572554482`), still `queued`.
 - Confirmed job states on recent runs #26407, #26410, and #26412: `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` are both queued with zero steps; no test result is available and no pass/failure is claimed.
 - Continue to monitor Actions; do not treat queued runs as successful validation.
+
+
+## 2026-12-20 — VB_UserMemId integer-value parity
+
+- [x] Fixed runtime class registration to reject floating-point `VB_UserMemId` values, matching semantic analysis integer-literal validation.
+- [x] Added decimal/hex/octal integer parsing parity and overflow rejection.
+- [x] Added regressions for `0.0` and `0.5` rejection and `&H0` / `&O0` acceptance in existing `internal/interpreter/class_runtime_test.go`.
+- [ ] Focused and full Go tests not yet executed; CI jobs must be checked after runner allocation.
+- Implementation commit: `fe3aa3f35c177b95cdf841158e45312f355c1006`; test commit: `6d60f1462252b5470a5af78aad451b4ac91f8939`.
+- Details: [VB_UserMemId integer-value parity](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_VB_USERMEMID_INTEGER_PARITY.md).
+- Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
