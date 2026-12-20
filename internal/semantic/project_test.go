@@ -6721,6 +6721,42 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "named argument matching is case insensitive",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{{Name: "VALUE", Value: &ast.IdentifierExpression{Name: "input"}}},
+			want: true,
+		},
+		{
+			name: "positional argument cannot follow named argument",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}},
+			},
+			arguments: []*ast.Argument{
+				{Name: "second", Value: &ast.IdentifierExpression{Name: "two"}},
+				{Value: &ast.IdentifierExpression{Name: "one"}},
+			},
+			want: false,
+		},
+		{
+			name: "positional and named arguments cannot assign the same parameter",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{
+				{Value: &ast.IdentifierExpression{Name: "first"}},
+				{Name: "value", Value: &ast.IdentifierExpression{Name: "second"}},
+			},
+			want: false,
+		},
+		{
+			name: "duplicate named argument is rejected",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{
+				{Name: "value", Value: &ast.IdentifierExpression{Name: "first"}},
+				{Name: "VALUE", Value: &ast.IdentifierExpression{Name: "second"}},
+			},
+			want: false,
+		},
+		{
 			name: "explicit omitted required named argument",
 			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
 			arguments: []*ast.Argument{{Name: "value", Value: &ast.MissingExpression{}}},
