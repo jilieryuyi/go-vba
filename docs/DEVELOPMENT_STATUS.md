@@ -1,3 +1,10 @@
+## 2026-12-20 — Default-member ParamArray omitted-element semantics
+
+- [x] Corrected `DefaultMember.AcceptsArguments` to treat omitted positional ParamArray placeholders as skipped elements, matching interpreter ParamArray semantics.
+- [x] Added three cases to the consolidated `internal/semantic/project_test.go`: lone placeholder, placeholder between supplied elements, and placeholder after a fixed positional argument.
+- [ ] Focused/full tests and Linux/Windows CI verification pending; no pass is claimed.
+- Commits: `265cb766d989882b7336deb9d523edab87a62899`, `ca893bb8ceaaf5ab59e8561f0d738aed60ad1600`.
+
 ## 2026-12-20 — ParamArray calls reject all named arguments
 
 - [x] Shared planner now rejects named arguments for any procedure signature containing ParamArray, including names mapped to preceding fixed parameters.
