@@ -12045,3 +12045,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain focused and full Go/Windows CI execution evidence; queued jobs are not validation.
 - [ ] Continue the MS-VBAL §5.4.5.12 audit for default-member/indexed-property and other unresolved receiver forms, using normative semantics before classifying them.
 - Status: regression committed; execution pending. This closes only the Object/Variant late-bound receiver boundary, not the full clause or overall protocol coverage.
+
+
+## 2026-12-20 — Indexed Property Get target boundary
+
+- [x] Add a regression for an indexed Property Get/Let accessor used as a Binary Get target.
+- [x] Assert that wrapping a Property Get member in an IndexExpression does not reclassify the accessor as variable storage (SEM030).
+- [x] Keep the regression in the consolidated `internal/semantic/project_test.go`; no new test file and no production change.
+- [ ] Verify focused and full Go tests plus Windows native Automation CI; queued workflow jobs are not execution evidence.
+- [ ] Continue the remaining default-member and dynamic dispatch audit under MS-VBAL §5.4.5.12.
+- Status: regression committed; runtime validation pending. This is one indexed accessor case, not completion of the clause or 100% protocol coverage.
+- Test commit: `b4b3ff01fdb07b7bc8d8335812572467d5e37a28`.
