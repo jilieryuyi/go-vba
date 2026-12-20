@@ -71,3 +71,14 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - [ ] Add an end-to-end referenced-project class-array fixture (including public visibility and receiver identity), then verify CI and full test matrix.
 - Regression commit: `a16a83e3d4fc94dc295035c7b519e450a14697e0`.
 - Validation: GitHub Actions remains queued; no test pass claimed.
+
+
+## Referenced-project class array member regression (2026-12-20)
+
+- [x] Add an end-to-end semantic regression with an explicitly exposed referenced Class module.
+- [x] Declare the array member Public and access it through a qualified project type: `customer.items(1)`.
+- [x] Assert Get-target diagnostics are absent and the resolved Class type retains the referenced project's identity.
+- [x] Keep coverage in the consolidated `internal/semantic/project_test.go`.
+- [ ] Extend to reference chains / multiple aliases and verify Windows + Linux CI.
+- Regression commit: `f9afa5eb509a18f431f9a0e946f8e8331c2a8550`.
+- Validation: GitHub Actions runs are still queued; execution results are unavailable, so this test is not yet marked CI-verified.
