@@ -7221,3 +7221,63 @@ func TestDiagnoseQualifiedImplementsNamesUseUnqualifiedPrefixUniqueness(t *testi
 	_ = worker
 }
 
+
+
+func TestDiagnoseImplementsDirectiveComparesProcedureSignatures(t *testing.T) {
+	makeLiteral := func(value string) ast.Expression {
+		return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
+	}
+	makeModel := func(implementationParameters []*ast.Parameter, implementationReturn *ast.TypeReference) *project.Project {
+		model, err := project.New("Demo")
+		if err != nil { t.Fatal(err) }
+		iface := &ast.Module{Name: "ICalculator", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Calculate", Kind: ast.FunctionProcedure,
+				Parameters: []*ast.Parameter{
+					{Name: "input", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "mode", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: makeLiteral("1")},
+				},
+				ReturnType: &ast.TypeReference{Name: "Long"}},
+		}}
+		if _, err := model.AddModule(iface, "ICalculator.cls"); err != nil { t.Fatal(err) }
+		implementation := &ast.Module{Name: "FastCalculator", Kind: ast.ClassModule, Implements: []string{"ICalculator"}, Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "ICalculator_Calculate", Kind: ast.FunctionProcedure,
+				Parameters: implementationParameters, ReturnType: implementationReturn},
+		}}
+		if _, err := model.AddModule(implementation, "FastCalculator.cls"); err != nil { t.Fatal(err) }
+		return model
+	}
+	matching := []*ast.Parameter{
+		{Name: "differentName1", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		{Name: "differentName2", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: makeLiteral("01")},
+	}
+	valid := makeModel(matching, &ast.TypeReference{Name: "Long"})
+	if got := DiagnoseImplementsDirectives(valid); hasDiagnosticCode(got, "SEM048") {
+		t.Fatalf("parameter names and numerically equivalent defaults should match: %+v", got)
+	}
+
+	cases := []struct {
+		name string
+		parameters []*ast.Parameter
+		returnType *ast.TypeReference
+	}{
+		{name: "parameter count", parameters: matching[:1], returnType: &ast.TypeReference{Name: "Long"}},
+		{name: "passing mode", parameters: []*ast.Parameter{
+			{Name: "x", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			matching[1],
+		}, returnType: &ast.TypeReference{Name: "Long"}},
+		{name: "optional default", parameters: []*ast.Parameter{
+			matching[0],
+			{Name: "mode", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Optional: true, Default: makeLiteral("2")},
+		}, returnType: &ast.TypeReference{Name: "Long"}},
+		{name: "return type", parameters: matching, returnType: &ast.TypeReference{Name: "String"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := DiagnoseImplementsDirectives(makeModel(tc.parameters, tc.returnType))
+			if !hasDiagnosticCode(got, "SEM048") {
+				t.Fatalf("diagnostics = %+v, want SEM048 signature mismatch", got)
+			}
+		})
+	}
+}
+
