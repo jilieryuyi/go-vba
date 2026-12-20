@@ -26,8 +26,8 @@ These findings are an implementation audit, not a claim that every import/export
 
 ## Work plan
 
-- [x] Added a project-loader header boundary that separates attributes before the module body from member attributes after declarations; preserves generic member attributes in the AST.
-- [x] Added header validation for procedural-module VB_Name shape and class-module attribute allowlist/Boolean values; added an opt-in strict loader that requires VB_Name. The compatibility loader continues to accept headerless host-provided source units.
+- [x] Added an AST body-start boundary and project-loader header boundary that separates attributes before the first body item (including Implements) from member attributes after body start; preserves generic member attributes in the AST.
+- [x] Added parser checks for module-header Attribute line-start and line-end boundaries, plus project validation for procedural VB_Name shape and class-module attribute allowlist/Boolean values. Added an opt-in strict loader that requires VB_Name; the compatibility loader continues to accept headerless host-provided source units.
 - [x] When a header is present, derive the logical module name from VB_Name; class-module duplicate VB_Name uses last-attribute-wins. Host/file name remains a fallback only in the compatibility loader.
 - [x] Enforced the 31-character module-name maximum in project registration and source loading; duplicate checks now run against resolved logical names case-insensitively.
 - [~] Last-attribute-wins is implemented for VB_Name and Boolean class attributes are validated. Materializing the five default values as typed class metadata remains open.
@@ -37,4 +37,4 @@ These findings are an implementation audit, not a claim that every import/export
 
 ## Acceptance and status
 
-Partial implementation committed to `main`: see `internal/project/module_header.go`, `internal/project/loader.go`, `internal/project/model.go`, and `internal/project/model_test.go`. The compatibility loader remains permissive for headerless host-provided units; `LoadSourcesStrict` is the explicit conformance path. Class defaults, source/library policy, exact header ordering/line-start grammar enforcement, and executable validation remain open. Overall MS-VBAL coverage remains unmeasured; the 100% target remains open.
+Partial implementation committed to `main`: see `internal/project/module_header.go`, `internal/project/loader.go`, `internal/project/model.go`, and `internal/project/model_test.go`. The compatibility loader remains permissive for headerless host-provided units; `LoadSourcesStrict` is the explicit conformance path. Class defaults, source/library policy, full module header ordering/grammar enforcement, typed class defaults, source/library policy, and executable validation remain open. Overall MS-VBAL coverage remains unmeasured; the 100% target remains open.
