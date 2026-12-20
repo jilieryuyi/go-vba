@@ -12652,3 +12652,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows Actions logs and repair actionable failures.
 - Commit: `987b7585a80267e188abb219e270c87d5b9438c5`.
 - Status: source behavior was already designed to select the unique Public Property Get from a grouped accessor set; this increment locks the Get/Let/Set shape with a regression. MS-VBAL §§5.6.2–5.6.3 coverage remains incremental and total coverage is unmeasured; 100% remains open.
+
+
+## 2026-12-20 — ParamArray omission contract clarification
+
+- [x] Cross-checked `DefaultMember.AcceptsArguments`, the semantic argument table, and the interpreter argument-planning bridge.
+- [x] Corrected an earlier plan statement: positional MissingExpression placeholders in the ParamArray tail are valid skipped elements; named ParamArray arguments and omitted required fixed parameters remain invalid.
+- [x] No implementation change was needed; semantic and runtime behavior already agree. Existing semantic and interpreter test files contain the relevant regressions.
+- [ ] Validate focused semantic/interpreter tests and full CI when runners execute.
+- Details: [omitted argument clarification](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
+- Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
