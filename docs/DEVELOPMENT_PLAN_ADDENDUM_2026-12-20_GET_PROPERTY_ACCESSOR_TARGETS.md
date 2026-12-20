@@ -61,3 +61,13 @@ Implementation commit: `820af93a4ddc3d8fe439e1dc395dfb9cb41f5ea8`; regression te
 - Validation: pending GitHub Actions; queued runs are not treated as passing.
 
 - Follow-up hardening: class-instance array member lookup now distinguishes local-project and referenced-project class identities and safely handles unresolved member symbols. Commits: `82787cf03da0dc3f3cc0258a7330939cfeb763c9`, `b6020299a1c36f5cb5613fa8a9f0b999522187ec`.
+
+
+## Class and nested UDT array target regressions (2026-12-20)
+
+- [x] Add a consolidated semantic regression for a public class array member used as `customer.items(1)` in Binary Get.
+- [x] Add a nested UDT field regression for `order.customer.items(1)`.
+- [x] Keep both cases in the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Add an end-to-end referenced-project class-array fixture (including public visibility and receiver identity), then verify CI and full test matrix.
+- Regression commit: `a16a83e3d4fc94dc295035c7b519e450a14697e0`.
+- Validation: GitHub Actions remains queued; no test pass claimed.
