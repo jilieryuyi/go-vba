@@ -5760,6 +5760,61 @@ func TestAnalyzeProjectSemanticsRejectsNestedImplicitDefaultPropertyGetTargets(t
 }
 
 
+
+ // The parser intentionally keeps x(i) syntax neutral. Semantic analysis
+ // distinguishes declared array element lvalues from function invocations.
+func TestAnalyzeProjectSemanticsDistinguishesArrayElementAndFunctionCallGetTargets(t *testing.T) {
+	model, err := project.New("ArrayElementVsFunctionGetTarget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "items"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "MakeValue"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+			&ast.ProcedureDeclaration{Name: "MakeValue", Kind: ast.FunctionProcedure, ReturnType: &ast.TypeReference{Name: "Long"}},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonVariable, forbiddenType := 0, 0
+	for _, diagnostic := range analysis.Diagnostics {
+		switch diagnostic.Code {
+		case diagnosticGetTargetNotVariable:
+			nonVariable++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("call-shaped Get diagnostic span = %#v, want %#v", diagnostic.Span, testSpan())
+			}
+		case diagnosticGetTargetForbiddenType:
+			forbiddenType++
+		}
+	}
+	if nonVariable != 1 || forbiddenType != 0 {
+		t.Fatalf("array/function Get diagnostics: SEM030=%d SEM031=%d; want 1 and 0; all=%+v",
+			nonVariable, forbiddenType, analysis.Diagnostics)
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
