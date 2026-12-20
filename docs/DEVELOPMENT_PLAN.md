@@ -12523,3 +12523,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused/full tests and CI remain pending.
 - Details: [default-member argument addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
 - Test commit: `7afebf310f054ed323b85d8cb6cba45b8721e97f`.
+
+
+## 2026-12-20 — Default-member named/positional argument ordering
+
+- [x] Extend the existing table-driven `DefaultMember.AcceptsArguments` semantic matrix with case-insensitive named-parameter matching.
+- [x] Add regressions rejecting positional arguments after the first named argument, duplicate assignment through positional-plus-named forms, and duplicate named assignments (including case-only name differences).
+- [x] Keep all cases in the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows Actions and repair any actionable failures.
+- [ ] Continue parity audit against `planArgumentPositions` for omitted placeholders, ParamArray, and named argument rules; do not count test additions as complete MS-VBAL §5.6 coverage.
+- Test commit: `294dc0cfa4a5ef8780088e3a994131a7f3b283af`.
+- Status: ordering/duplicate regression coverage committed; executable validation pending. Overall protocol coverage remains unmeasured; 100% remains the target.
