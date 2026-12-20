@@ -12638,3 +12638,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Details: [VB_UserMemId integer-value parity](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_VB_USERMEMID_INTEGER_PARITY.md).
 - Implementation commit: `fe3aa3f35c177b95cdf841158e45312f355c1006`; test commit: `6d60f1462252b5470a5af78aad451b4ac91f8939`.
 - Status: source and regression changes committed; test execution pending.
+
+
+- [x] Added a matching semantic-analysis regression for floating `0.0` in `internal/semantic/project_test.go`; updated interpreter assertions to match the integer-specific diagnostic.
+- Semantic regression commit: `258cc9fdff7fd1f870991f9295e8017e48c795f5`; interpreter assertion commit: `0c92f1ed9bc689ef27cea0f1a9e7bafa3a122728`.
