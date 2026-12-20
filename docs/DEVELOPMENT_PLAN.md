@@ -12104,3 +12104,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Reconcile the implementation with normative and reference-runtime evidence before enabling implicit member resolution or changing Get-target diagnostics.
 - Validation gate: latest push Run #26184 (ID 50558949551) for this HEAD is queued. Runs #26183 through #26177 are also queued; no steps/logs/pass are available from this queue snapshot.
 - Status: design boundary recorded; no semantic behavior change or protocol-coverage percentage is claimed. Overall 100% MS-VBAL coverage remains unmeasured and open.
+
+
+## 2026-12-20 — Normative correction: default-member resolution contract
+
+- [x] Cross-check the default-member plan against MS-VBAL 5.6.3 Member Resolution and 5.6.2.2 Evaluation to a simple data value.
+- [x] Correct the earlier Property-Get-only implementation assumption: the normative member-resolution rule recognizes a public default Property Get OR a public default function. The metadata model must not reject a FunctionProcedure solely because it is not a Property Get.
+- [x] Record the use-site constraint: simple-value evaluation invokes the default Property Get/function only when its parameter list is compatible with a zero-argument list; preserve the original argument queue for member resolution where the clause specifies it.
+- [x] Keep procedure attributes (`Member.VB_UserMemId`) distinct from variable/constant attributes (`Member.VB_VarUserMemId`); do not conflate their AST target resolution or infer variable default-member behavior from procedure rules.
+- [ ] Implement class-scoped candidate collection for `VB_UserMemId = 0`, accepting only a unique accessible public Property Get or Function as a runtime implicit-value candidate. Preserve non-candidate attributes unchanged.
+- [ ] Diagnose duplicate/invalid attributes, missing or ambiguous target names, non-public candidates, and multiple default candidates without selecting the first declaration.
+- [ ] Add focused cases to existing `internal/semantic/project_test.go`; keep parser preservation cases in `internal/parser/parser_test.go`.
+- [ ] Add binding tests for zero-argument compatibility and parameterized default members; do not change late-bound Object/Variant behavior without a concrete class type.
+- [ ] Run focused/full tests and inspect queued Windows native Automation and Go 1.23 CI jobs. No pass is claimed while runners remain queued.
+- Evidence: Microsoft [MS-VBAL 5.6.3 Member Resolution](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/5ef0cb6d-7cb3-4806-8edf-926a530b4b89) and MS-VBAL 5.6.2.2 (Microsoft specification PDF, page 129).
+- Status: normative contract corrected; implementation and overall 100% protocol coverage remain open/unmeasured.
