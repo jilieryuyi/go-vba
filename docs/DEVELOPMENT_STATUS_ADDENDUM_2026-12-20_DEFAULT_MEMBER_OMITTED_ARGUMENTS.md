@@ -23,3 +23,11 @@
 - Existing `internal/parser/parser_test.go` explicitly confirms named Optional omission syntax such as `CallTarget(first:=, second:=7)` is represented by `ast.MissingExpression` and preserves following named arguments.
 - The semantic validator now accepts that placeholder only when its named parameter is Optional; a required named parameter omission remains invalid.
 - Follow-up implementation commit: `a8eb20eea3436bf23ddee9cc885debc6312b2665`; regression update: `3430f922f81b6ae1a9caa0123c672a098c56be5e`.
+
+
+## Follow-up — ParamArray argument boundaries
+
+- [x] Added three ParamArray regressions in the existing `internal/semantic/project_test.go`: required plus empty ParamArray, named ParamArray rejection, and omitted ParamArray placeholder rejection.
+- [x] Existing tests also cover zero ParamArray arguments, multiple positional elements, and required-plus-multiple-elements.
+- [ ] CI/test execution remains pending; no test pass is claimed.
+- Test commit: `7afebf310f054ed323b85d8cb6cba45b8721e97f`.
