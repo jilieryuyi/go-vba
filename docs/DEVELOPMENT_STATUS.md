@@ -23892,3 +23892,16 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `b4b3ff01fdb07b7bc8d8335812572467d5e37a28`.
 - Plan commit: `9030d85560fe321fb9cdadf480b103511d86a47d`.
 - Protocol scope: indexed Property Get boundary only; default-member semantics and overall protocol coverage remain open.
+
+
+## 2026-12-20 — Default-member metadata implementation boundary
+
+- [x] Rechecked main HEAD before this documentation increment: 034cf18d1283f563270a6b595b37223f20a66c17.
+- [x] Confirmed the parser retains Item.VB_UserMemId = 0 as a member-qualified module attribute; the semantic scope index currently has no typed default-member metadata view.
+- [x] Confirmed expression parsing does not synthesize implicit default-member access. Do not infer static binding for arbitrary Object/Variant receivers.
+- [x] Recorded the staged implementation design in docs/DEVELOPMENT_PLAN.md: valid class-module metadata -> unique Property Get -> concrete receiver binding; malformed, duplicate, missing, or ambiguous metadata must not select a candidate.
+- [ ] Implement the typed metadata index and diagnostics, then add cases to the existing internal/semantic/project_test.go.
+- [ ] Keep parser attribute preservation coverage in internal/parser/parser_test.go; no additional same-module test files.
+- [ ] Map implicit/default-member behavior to normative/reference-runtime evidence before changing expression or Get-target classification.
+- [ ] CI: Run #26184 (ID 50558949551) for the pre-documentation HEAD was queued; #26183–#26177 were also queued in the latest snapshot. No job steps or logs were available; validation remains pending and no pass is claimed.
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% is the target, not a reported result.
