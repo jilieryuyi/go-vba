@@ -1037,9 +1037,16 @@ func TestValidateProcedureParametersSharedRules(t *testing.T) {
 			name: "final ParamArray Variant",
 			parameters: []*ast.Parameter{
 				{Name: "first", Type: longType},
-				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal},
+				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal, IsArray: true},
 			},
 			allowParamArray: true, wantRequired: 1, wantParamArray: 1,
+		},
+		{
+			name: "ParamArray requires empty array suffix",
+			parameters: []*ast.Parameter{
+				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal},
+			},
+			allowParamArray: true, wantParamArray: -1, wantErr: true,
 		},
 		{
 			name: "ParamArray rejected for property indices",
