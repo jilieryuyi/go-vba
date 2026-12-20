@@ -5928,6 +5928,55 @@ func TestAnalyzeProjectSemanticsAcceptsNestedUDTArrayFieldGetTarget(t *testing.T
 }
 
 
+
+func TestAnalyzeProjectSemanticsAcceptsReferencedClassArrayMemberGetTarget(t *testing.T) {
+	library, err := project.New("ReferencedClassArrayLibrary")
+	if err != nil { t.Fatal(err) }
+	library.GUID = "{REFERENCED-CLASS-ARRAY}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{&ast.VariableDeclaration{
+			Access: ast.PublicAccess,
+			Variables: []*ast.VariableDeclarator{{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}, "Customer.cls"); err != nil { t.Fatal(err) }
+
+	consumer, err := project.New("ReferencedClassArrayConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("CustomerLib", library); err != nil { t.Fatal(err) }
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "customer", Type: &ast.TypeReference{Name: "Customer", ProjectAliases: []string{"CustomerLib"}},
+			}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver:
+						&ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"}, Name: "items"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+		},
+	}
+	if _, err := consumer.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable || diagnostic.Code == diagnosticGetTargetForbiddenType {
+			t.Fatalf("referenced class array element should be a valid Get target: %+v", diagnostic)
+		}
+	}
+	resolved, err := analysis.ResolveTypeReference("Main", &ast.TypeReference{Name: "Customer", ProjectAliases: []string{"CustomerLib"}})
+	if err != nil { t.Fatal(err) }
+	if resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("referenced class type lost project identity: %#v", resolved)
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
