@@ -1,3 +1,10 @@
+
+## Implements directive follow-up corrections
+
+- [x] Qualified interface references contribute their unqualified names to the distinct-name and prefix-overlap checks without being mis-resolved as local classes.
+- [x] Interface variable accessor selection distinguishes a named local class type (Get/Set) from UDT/value types (Get/Let).
+- [x] Added regressions for qualified-name uniqueness and class-versus-value accessor requirements.
+- [ ] Qualified interface target resolution and exact parameter/default/return/property-value signature equivalence remain incomplete.
 ## 2026-12-20 — MS-VBAL §5.2.4.2 Implements directive (project-local static semantics)
 
 - [x] Reject Implements directives in standard/document/form modules; only class modules may contain them.
