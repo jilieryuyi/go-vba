@@ -145,6 +145,7 @@ func (p *Project) AddModule(syntax *ast.Module, sourcePath string) (*Module, err
 			Kind:       syntax.Kind,
 			Module:     module,
 			Procedures: module.Procedures,
+			Attributes: classModuleAttributes(syntax),
 		}
 	}
 	p.Modules = append(p.Modules, module)
