@@ -1663,10 +1663,10 @@ func TestLaterArgumentEvaluationErrorDoesNotEnterCalleeOrLeakFrame(t *testing.T)
 	assertProcedureFrameRestored(t, ctx)
 }
 
-// An omitted argument cannot occupy a ParamArray element. Validate the whole
-// argument shape before evaluating any supplied expression, including the
-// expressions on either side of the invalid placeholder.
-func TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments(t *testing.T) {
+// VBA permits comma placeholders in a ParamArray call to skip individual
+// elements. The omitted position contributes no array element, while supplied
+// expressions on either side still evaluate in source order.
+func TestParamArrayOmittedPlaceholderSkipsElement(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
 		t.Fatal(err)
@@ -1676,22 +1676,25 @@ func TestParamArrayOmittedPlaceholderDoesNotEvaluateArguments(t *testing.T) {
 			"sequence = sequence + 1\nNextValue = sequence"),
 		procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
 			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-		}, &ast.TypeReference{Name: "Long"}, "Collect = 0"),
+		}, &ast.TypeReference{Name: "Long"}, "Collect = UBound(values) + 1"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
 
-	_, err := ctx.Evaluate(parseExpressionForContext("Collect(NextValue(), , NextValue())"))
-	if !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("call error = %v, want ErrUnsupportedArgument for omitted ParamArray element", err)
+	value, err := ctx.Evaluate(parseExpressionForContext("Collect(NextValue(), , NextValue())"))
+	if err != nil {
+		t.Fatalf("ParamArray call with omitted element: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("ParamArray element count = %v (%v), want 2", value, valueErr)
 	}
 	sequence, err := ctx.Resolve("sequence")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := sequence.Int64(); valueErr != nil || got != 0 {
-		t.Fatalf("argument expressions ran before ParamArray shape rejection: sequence = %v (%v), want 0", sequence, valueErr)
+	if got, valueErr := sequence.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("supplied argument expressions ran %v (%v), want exactly twice", sequence, valueErr)
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
