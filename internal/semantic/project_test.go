@@ -5380,3 +5380,76 @@ func TestAnalyzeProjectSemanticsChecksReferencedClassMemberUDTGetTargets(t *test
 		})
 	}
 }
+
+func TestAnalyzeProjectSemanticsChecksLocalClassInstanceGetTargets(t *testing.T) {
+	model, err := project.New("LocalClassGetTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	classModule := &ast.Module{
+		Name: "Record",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Hidden", Type: &ast.TypeReference{Name: "Object"}},
+			}},
+		},
+	}
+	mainModule := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "item", Type: &ast.TypeReference{Name: "Record"}},
+			}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "item"},
+					Name: "Payload",
+				}},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "item"},
+					Name: "Count",
+				}},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "item"},
+					Name: "Hidden",
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{classModule, mainModule} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden, nonVariable := 0, 0
+	for _, diagnostic := range analysis.Diagnostics {
+		switch diagnostic.Code {
+		case diagnosticGetTargetForbiddenType:
+			forbidden++
+			if diagnostic.Span != testSpan() {
+				t.Errorf("forbidden target diagnostic span = %#v, want %#v", diagnostic.Span, testSpan())
+			}
+		case diagnosticGetTargetNotVariable:
+			nonVariable++
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden local Class Get target diagnostics = %d, want 1 for Public Object member; diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+	if nonVariable != 0 {
+		t.Fatalf("local Class data members produced non-variable diagnostics = %d, want 0; diagnostics=%+v", nonVariable, analysis.Diagnostics)
+	}
+}
