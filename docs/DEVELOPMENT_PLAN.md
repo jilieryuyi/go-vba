@@ -1,3 +1,14 @@
+## 2026-12-20 — Default-member attribute parser boundary
+
+- [x] Audited the expression parser: postfix member/index/call nodes are explicit; it does not synthesize an implicit default-member access node.
+- [x] Confirmed exported module attributes are retained as raw named attributes, including member-qualified names.
+- [x] Extended the existing `TestParseModuleAttributes` case with `Attribute Item.VB_UserMemId = 0`; no new test file.
+- [ ] Validate parser test and CI execution.
+- [ ] Before semantic Get-target changes, define a typed interpretation for `VB_UserMemId = 0` and accessor signatures; do not mistake a raw attribute for proof that the expression is a variable lvalue.
+- Status: parser preservation boundary now has explicit regression coverage. Default-member semantic classification remains open; overall MS-VBAL coverage remains unmeasured and 100% remains the target.
+
+---
+
 ## 2026-12-20 — Indexed Property Get target diagnostic precedence
 
 - [x] Strengthen the existing indexed Property Get/Let regression by making the Get return type Object.
