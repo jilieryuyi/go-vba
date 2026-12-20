@@ -5602,6 +5602,8 @@ func TestBuildProjectScopesIndexesValidatedDefaultMembers(t *testing.T) {
 		{name: "negative zero", kind: ast.PropertyGetProcedure, value: "-0"},
 		{name: "integer type character", kind: ast.PropertyGetProcedure, value: "0%"},
 		{name: "LongLong type character", kind: ast.PropertyGetProcedure, value: "0^"},
+		{name: "LongLong hexadecimal zero", kind: ast.PropertyGetProcedure, value: "&H0^"},
+		{name: "LongLong octal zero", kind: ast.PropertyGetProcedure, value: "&O0^"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
