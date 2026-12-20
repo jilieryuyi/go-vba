@@ -5498,3 +5498,71 @@ func TestAnalyzeProjectSemanticsLeavesLateBoundGetTargetsUnresolved(t *testing.T
 		}
 	}
 }
+
+
+// Indexed Property Get/Let accessors are callable properties, not variable
+// storage locations. Indexing must not make them valid Binary Get targets.
+func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
+	model, err := project.New("IndexedGetPropertyAccessorTargets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	classModule := &ast.Module{
+		Name: "Record",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Name: "Item",
+				Kind: ast.PropertyGetProcedure,
+				Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+				ReturnType: &ast.TypeReference{Name: "Long"},
+			},
+			&ast.ProcedureDeclaration{
+				Name: "Item",
+				Kind: ast.PropertyLetProcedure,
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: &ast.TypeReference{Name: "Long"}},
+					{Name: "rhs", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+		},
+	}
+	mainModule := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "record", Type: &ast.TypeReference{Name: "Record"},
+			}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IndexExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Target: &ast.MemberExpression{
+						NodeBase: ast.NodeBase{Span: testSpan()},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"},
+						Name: "Item",
+					},
+					Indices: []ast.Expression{&ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "index"}},
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{classModule, mainModule} {
+		if _, err := model.AddModule(module, module.Name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonVariable := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable {
+			nonVariable++
+		}
+	}
+	if nonVariable != 1 {
+		t.Fatalf("indexed Property Get target diagnostics = %d, want 1; diagnostics=%+v", nonVariable, analysis.Diagnostics)
+	}
+}
