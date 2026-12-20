@@ -12035,3 +12035,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression committed; runtime/CI validation pending. Overall MS-VBAL protocol coverage remains unmeasured and 100% remains the target.
 - Test commit: `ee0ebc8cee91e335b48455eca7e4c407ebd3b480`.
 - Addendum: `b320aada744559c4788c133a41a97c24b0f9cb24`.
+
+
+## 2026-12-20 — Late-bound Get-target classification boundary
+
+- [x] Add Object- and Variant-receiver member targets to the existing semantic Get-target matrix.
+- [x] Assert that late-bound member types remain unresolved and do not receive speculative SEM030/SEM031 diagnostics.
+- [x] Keep coverage in `internal/semantic/project_test.go`; no new test file and no production behavior change.
+- [ ] Obtain focused and full Go/Windows CI execution evidence; queued jobs are not validation.
+- [ ] Continue the MS-VBAL §5.4.5.12 audit for default-member/indexed-property and other unresolved receiver forms, using normative semantics before classifying them.
+- Status: regression committed; execution pending. This closes only the Object/Variant late-bound receiver boundary, not the full clause or overall protocol coverage.
