@@ -134,7 +134,7 @@ func TestModuleAndDeclarationDiagnosticsFollowCommonContract(t *testing.T) {
 
 // Source: internal/parser/attribute_declarations_test.go
 func TestParseModuleAttributes(t *testing.T) {
-	src := "Attribute VB_Name = \"Module1\"\nAttribute VB_Description = \"Utilities\"\nAttribute Worker.VB_Description = \"Background worker\"\n"
+	src := "Attribute VB_Name = \"Module1\"\nAttribute VB_Description = \"Utilities\"\nAttribute Worker.VB_Description = \"Background worker\"\nAttribute Item.VB_UserMemId = 0\n"
 	tokens, lexDiags := lexer.New(src).Scan()
 	if len(lexDiags) != 0 {
 		t.Fatalf("lexer diagnostics: %+v", lexDiags)
@@ -143,10 +143,10 @@ func TestParseModuleAttributes(t *testing.T) {
 	if len(diagnostics) != 0 {
 		t.Fatalf("parser diagnostics: %+v", diagnostics)
 	}
-	if len(module.Attributes) != 3 {
+	if len(module.Attributes) != 4 {
 		t.Fatalf("got %d attributes", len(module.Attributes))
 	}
-	want := []string{"VB_Name", "VB_Description", "Worker.VB_Description"}
+	want := []string{"VB_Name", "VB_Description", "Worker.VB_Description", "Item.VB_UserMemId"}
 	for i, attribute := range module.Attributes {
 		if attribute.Name != want[i] {
 			t.Errorf("attribute[%d].Name = %q, want %q", i, attribute.Name, want[i])
