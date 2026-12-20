@@ -12473,3 +12473,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Parser evidence: existing `internal/parser/parser_test.go` confirms named Optional omission placeholders are preserved. Plan detail: [default-member omitted arguments addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
 - Commits: `0f678bf4b3b7715b2baf3af2e942cd6f273d606a` (implementation), `1558a63ad1adaad750981ae5f3518f23b8b8bfe2` (tests).
 - Status: incremental §5.6 argument-compatibility correction; overall protocol coverage remains unmeasured and 100% remains open.
+
+
+## 2026-12-20 — Default-member ParamArray boundary audit
+
+- [x] Extend existing semantic table tests for required argument plus empty ParamArray, named ParamArray rejection, and omitted ParamArray placeholder rejection.
+- [x] Keep all cases in `internal/semantic/project_test.go`; no new test file.
+- [ ] Focused/full tests and CI remain pending.
+- Details: [default-member argument addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
+- Test commit: `7afebf310f054ed323b85d8cb6cba45b8721e97f`.
