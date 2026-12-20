@@ -23953,3 +23953,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Focused tests, full Go suite, race/vet, and Windows native Automation remain unverified until Actions provides actual runner steps. Do not treat queued jobs as passing.
 - [ ] Next: implement use-site default-member access semantics only after mapping MS-VBAL expression rules; preserve unresolved Object/Variant late-bound behavior.
 - Protocol accounting: this increment closes only the metadata collection slice, not implicit member invocation or the complete default-member clause. Overall protocol coverage remains unmeasured; 100% remains the target.
+
+
+### Follow-up — signed dispatch member ID boundary
+
+- [x] Code review caught an important boundary: `VB_UserMemId` also carries negative non-default dispatch IDs (for example `_NewEnum = -4`). The collector now parses unary +/- integer expressions and ignores every nonzero ID rather than flagging negative IDs as malformed.
+- [x] Added the `_NewEnum = -4` regression to `internal/semantic/project_test.go`; no additional test file.
+- [ ] CI execution remains pending; the latest push runs must provide actual steps/logs before validation is claimed.
