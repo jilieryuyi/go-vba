@@ -5853,6 +5853,81 @@ func TestAnalyzeProjectSemanticsAcceptsUDTArrayFieldGetTarget(t *testing.T) {
 }
 
 
+
+func TestAnalyzeProjectSemanticsAcceptsClassArrayMemberGetTarget(t *testing.T) {
+	model, err := project.New("ClassArrayMemberGetTarget")
+	if err != nil { t.Fatal(err) }
+	customer := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.VariableDeclaration{
+			Access: ast.PublicAccess,
+			Variables: []*ast.VariableDeclarator{{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"}, Name: "items"},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{customer, main} {
+		if _, err := model.AddModule(module, module.Name); err != nil { t.Fatal(err) }
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable || diagnostic.Code == diagnosticGetTargetForbiddenType {
+			t.Fatalf("class array member element should be a valid Get target: %+v", diagnostic)
+		}
+	}
+}
+
+func TestAnalyzeProjectSemanticsAcceptsNestedUDTArrayFieldGetTarget(t *testing.T) {
+	model, err := project.New("NestedUDTArrayFieldGetTarget")
+	if err != nil { t.Fatal(err) }
+	records := &ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Customer", Fields: []*ast.VariableDeclarator{{Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.UserTypeDeclaration{Name: "Order", Fields: []*ast.VariableDeclarator{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}},
+		},
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "order", Type: &ast.TypeReference{Name: "Order"}}}},
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "items",
+						Receiver: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer",
+							Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "order"}}},
+					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
+				}},
+			}},
+		},
+	}
+	for _, module := range []*ast.Module{records, main} {
+		if _, err := model.AddModule(module, module.Name); err != nil { t.Fatal(err) }
+	}
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetNotVariable || diagnostic.Code == diagnosticGetTargetForbiddenType {
+			t.Fatalf("nested UDT array field element should be a valid Get target: %+v", diagnostic)
+		}
+	}
+}
+
+
 func defaultMemberTestAttribute(member, value string) *ast.Attribute {
 	return &ast.Attribute{
 		NodeBase: ast.NodeBase{Span: testSpan()},
