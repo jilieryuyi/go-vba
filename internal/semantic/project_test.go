@@ -6124,3 +6124,53 @@ func TestProjectAnalysisResolveImplicitDefaultMemberValue(t *testing.T) {
 		})
 	}
 }
+
+
+func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
+	cases := []struct {
+		name       string
+		parameters []*ast.Parameter
+		arguments  []*ast.Argument
+		want       bool
+	}{
+		{
+			name: "optional parameter accepts omission",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant"}, Optional: true}},
+			want: true,
+		},
+		{
+			name: "ParamArray accepts empty argument list",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
+			want: true,
+		},
+		{
+			name: "required parameter after Optional is invalid",
+			parameters: []*ast.Parameter{
+				{Name: "optionalValue", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
+				{Name: "requiredValue", Type: &ast.TypeReference{Name: "Long"}},
+			},
+			want: false,
+		},
+		{
+			name: "Optional ParamArray is invalid",
+			parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, Optional: true, ParamArray: true, IsArray: true}},
+			want: false,
+		},
+		{
+			name: "ParamArray must be final",
+			parameters: []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+				{Name: "tail", Type: &ast.TypeReference{Name: "Long"}},
+			},
+			want: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			member := &DefaultMember{Procedure: &ast.ProcedureDeclaration{Parameters: tc.parameters}}
+			if got := member.AcceptsArguments(tc.arguments); got != tc.want {
+				t.Fatalf("AcceptsArguments() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
