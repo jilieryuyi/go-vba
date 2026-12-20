@@ -6083,3 +6083,44 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 		})
 	}
 }
+
+
+func TestProjectAnalysisResolveImplicitDefaultMemberValue(t *testing.T) {
+	cases := []struct {
+		name       string
+		parameters []*ast.Parameter
+		want       bool
+	}{
+		{name: "zero parameter default", want: true},
+		{name: "required parameter default", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}}, want: false},
+		{name: "optional parameter default", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}, Optional: true}}, want: true},
+		{name: "ParamArray default", parameters: []*ast.Parameter{{Name: "indices", Type: &ast.TypeReference{Name: "Variant"}, ParamArray: true, IsArray: true}}, want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model, err := project.New("ImplicitDefaultMember")
+			if err != nil { t.Fatal(err) }
+			customer := &ast.Module{
+				Name: "Customer", Kind: ast.ClassModule,
+				Attributes: []*ast.Attribute{defaultMemberTestAttribute("Value", "0")},
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+					Parameters: tc.parameters,
+				}},
+			}
+			if _, err := model.AddModule(customer, "Customer.cls"); err != nil { t.Fatal(err) }
+			procedure := &ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure,
+				Parameters: []*ast.Parameter{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}}
+			if _, err := model.AddModule(&ast.Module{Name: "Orders", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "Orders.bas"); err != nil { t.Fatal(err) }
+			analysis, err := AnalyzeProjectSemantics(model)
+			if err != nil { t.Fatal(err) }
+			got, ok := analysis.ResolveImplicitDefaultMemberValue("Orders", procedure, &ast.IdentifierExpression{Name: "customer"})
+			if ok != tc.want {
+				t.Fatalf("ResolveImplicitDefaultMemberValue() ok = %t, want %t (result %#v)", ok, tc.want, got)
+			}
+			if ok && (got.Member == nil || got.Member.MemberName != "Value" || len(got.Arguments) != 0) {
+				t.Fatalf("unexpected implicit invocation classification: %#v", got)
+			}
+		})
+	}
+}
