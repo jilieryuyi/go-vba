@@ -12628,3 +12628,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Implementation commits: `e02672a9f45ea4a705340646d65575c4b407e07d`, `467d725dc8662520240c349f1785b7cd323755db`.
 - Test commits: `d1039a9a2d270a2864b086806d695c88b04a9e7a`, `129be7c11f34c560a64ab61280ecfd980ec8e26c`.
 - Status: code and regression changes committed; CI/test execution pending. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — VB_UserMemId integer-value parity
+
+- [x] Align runtime `VB_UserMemId` validation with semantic analysis: reject floating/fractional literals; accept integer decimal, hexadecimal, and octal forms.
+- [x] Add four focused regression cases to existing `internal/interpreter/class_runtime_test.go`; no new test file.
+- [ ] Execute focused and full Go tests; verify Windows native Automation and Linux CI results.
+- Details: [VB_UserMemId integer-value parity](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_VB_USERMEMID_INTEGER_PARITY.md).
+- Implementation commit: `fe3aa3f35c177b95cdf841158e45312f355c1006`; test commit: `6d60f1462252b5470a5af78aad451b4ac91f8939`.
+- Status: source and regression changes committed; test execution pending.
