@@ -6757,6 +6757,36 @@ func TestDefaultMemberAcceptsArgumentsValidatesSignatureShape(t *testing.T) {
 			want: false,
 		},
 		{
+			name: "omitted positional Optional followed by named Optional",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
+				{Name: "second", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
+			},
+			arguments: []*ast.Argument{
+				{Value: &ast.MissingExpression{}},
+				{Name: "second", Value: &ast.IdentifierExpression{Name: "value"}},
+			},
+			want: true,
+		},
+		{
+			name: "named Optional arguments may be supplied out of declaration order",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
+				{Name: "second", Type: &ast.TypeReference{Name: "Variant"}, Optional: true},
+			},
+			arguments: []*ast.Argument{
+				{Name: "SECOND", Value: &ast.IdentifierExpression{Name: "two"}},
+				{Name: "FIRST", Value: &ast.IdentifierExpression{Name: "one"}},
+			},
+			want: true,
+		},
+		{
+			name: "unknown named argument is rejected",
+			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant"}, Optional: true}},
+			arguments: []*ast.Argument{{Name: "missing", Value: &ast.IdentifierExpression{Name: "input"}}},
+			want: false,
+		},
+		{
 			name: "explicit omitted required named argument",
 			parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}}},
 			arguments: []*ast.Argument{{Name: "value", Value: &ast.MissingExpression{}}},
