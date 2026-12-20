@@ -343,3 +343,47 @@ func (p *ProjectAnalysis) ResolveTypeReference(moduleName string, reference *ast
 	}
 	return p.Scopes.ResolveTypeReference(moduleName, reference)
 }
+
+// ResolveIdentifierType returns the declared scalar type of an identifier in
+// a module or one of its procedures. A nearer untyped, array, ambiguous, or
+// otherwise unsupported declaration shadows outer names and remains
+// unresolved; this method does not infer expression results or late-bound types.
+func (p *ProjectAnalysis) ResolveIdentifierType(moduleName string, procedure *ast.ProcedureDeclaration, name string) (ResolvedType, bool) {
+	if p == nil || p.Scopes == nil || normalizeName(name) == "" {
+		return ResolvedType{}, false
+	}
+	var scope *Scope
+	if procedure != nil {
+		var ok bool
+		scope, ok = p.Scopes.ProcedureScope(procedure)
+		if !ok || scope == nil {
+			return ResolvedType{}, false
+		}
+	} else {
+		var ok bool
+		scope, ok = p.Scopes.ModuleScope(moduleName)
+		if !ok || scope == nil {
+			return ResolvedType{}, false
+		}
+	}
+	symbols := scope.LookupAll(name)
+	if len(symbols) != 1 || symbols[0] == nil || symbols[0].DeclaredType == nil {
+		return ResolvedType{}, false
+	}
+	switch declaration := symbols[0].Node.(type) {
+	case *ast.VariableDeclarator:
+		if declaration == nil || declaration.IsArray {
+			return ResolvedType{}, false
+		}
+	case *ast.Parameter:
+		if declaration == nil || declaration.IsArray {
+			return ResolvedType{}, false
+		}
+	case *ast.ConstantDeclaration:
+		// A typed constant has a stable declared type.
+	default:
+		return ResolvedType{}, false
+	}
+	return *symbols[0].DeclaredType, true
+}
+
