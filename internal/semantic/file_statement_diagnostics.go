@@ -266,8 +266,10 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 							}
 						}
 					}
-					if declaration, ok := field.Node.(*ast.VariableDeclarator); field != nil && ok && declaration.IsArray {
-						return calleeType, true, true
+					if field != nil {
+						if declaration, ok := field.Node.(*ast.VariableDeclarator); ok && declaration.IsArray {
+							return calleeType, true, true
+						}
 					}
 				}
 			}
