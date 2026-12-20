@@ -56,6 +56,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		UDTDependencies: udtDependencies,
 		ModuleOptions:   make(map[string]ModuleOptions, len(model.Modules)),
 	}
+	result.Diagnostics = append(result.Diagnostics, scopes.DefaultMemberDiagnostics...)
 	// Attach the reference import layer before binding declaration types or
 	// building the final registry. UDT fields and declared variables may refer
 	// to public types owned by another loaded VBA project.
