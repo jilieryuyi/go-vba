@@ -1,3 +1,12 @@
+## 2026-12-20 — ParamArray calls reject all named arguments
+
+- [x] Shared planner now rejects named arguments for any procedure signature containing ParamArray, including names mapped to preceding fixed parameters.
+- [x] Added source regression proving rejection happens before the named argument expression runs.
+- [ ] Host bridge regression and full validation pending.
+- Commits: `345a3e976a67728fc1e2ff610ef848617885b0fd`, `e7390c4aaef2f0f22bfab289cc8a96c3f689e063`.
+
+---
+
 ## 2026-12-20 — ParamArray omission propagation across invocation bridges
 
 - [x] Project invocation bridge skips omitted ParamArray sentinel positions rather than appending Missing as an array element.
