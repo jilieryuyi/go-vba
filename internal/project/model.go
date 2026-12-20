@@ -14,6 +14,7 @@ var (
 	ErrEmptyProjectName   = errors.New("project name is empty")
 	ErrNilModule          = errors.New("module syntax is nil")
 	ErrEmptyModuleName    = errors.New("module name is empty")
+	ErrModuleNameTooLong  = errors.New("module name exceeds the 31-character limit")
 	ErrDuplicateModule    = errors.New("module name already exists in project")
 	ErrEmptyReferenceName = errors.New("reference name is empty")
 	ErrDuplicateReference = errors.New("reference name already exists in project")
@@ -101,6 +102,9 @@ func (p *Project) AddModule(syntax *ast.Module, sourcePath string) (*Module, err
 	name := strings.TrimSpace(syntax.Name)
 	if name == "" {
 		return nil, ErrEmptyModuleName
+	}
+	if len([]rune(name)) > 31 {
+		return nil, ErrModuleNameTooLong
 	}
 	if _, exists := p.FindModule(name); exists {
 		return nil, ErrDuplicateModule
