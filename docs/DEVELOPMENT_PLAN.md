@@ -12330,3 +12330,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `96ab31c17aedb38fd1fedf99a9dc58feaaf89ff7`, `86ccd2033ad5e286f6f539cc70dcef3bfe67de3b`, `b2e9673157911528f70a94dbbd84a68ffad64041`.
 - CI: pending inspection for the latest main commit; earlier Go 1.23 and Windows native Automation jobs were queued, not passed.
 - Status: source-level classification and regression cases committed; executable validation and overall MS-VBAL coverage measurement remain open.
+
+
+## 2026-12-20 — Default-member invocation late-binding boundary tests
+
+- [x] Extend the existing `internal/semantic/project_test.go` invocation matrix with declared Object and Variant receivers.
+- [x] Verify a foreign-project `New` expression is not classified as a local project's default-member invocation.
+- [x] Keep all semantic default-member tests consolidated in the existing project test file.
+- [ ] Run focused and full Go tests plus vet/race/format checks; Windows native Automation remains required.
+- [ ] Continue with implicit-value contexts only after the language's expression-context and object-value rules are mapped; do not treat this classifier as execution or as a general-purpose implicit conversion.
+- Commits: `cb41dc1defb1554b51ffe0f7715c2d59a16bd5e0`.
+- CI: workflow runs for commits `900e2abf` and earlier remained queued when last checked; inspect the newest run before treating this increment as validated.
+- Status: additional negative cases committed; overall protocol coverage and executable validation remain open.
