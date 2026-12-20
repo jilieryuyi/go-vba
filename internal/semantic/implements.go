@@ -255,6 +255,8 @@ func implementedVariableAccessorMatches(accessor *ast.ProcedureDeclaration, vari
 		return len(accessor.Parameters) == 0 && sameImplementedTypeReference(accessor.ReturnType, variableType, implementationScopes, implementationModule, interfaceScopes, interfaceModule)
 	case ast.PropertyLetProcedure, ast.PropertySetProcedure:
 		return len(accessor.Parameters) == 1 && accessor.Parameters[0] != nil &&
+			!accessor.Parameters[0].Optional && !accessor.Parameters[0].ParamArray &&
+			!accessor.Parameters[0].IsArray && len(accessor.Parameters[0].Dimensions) == 0 &&
 			sameImplementedTypeReference(accessor.Parameters[0].Type, variableType, implementationScopes, implementationModule, interfaceScopes, interfaceModule)
 	default:
 		return false
@@ -325,12 +327,9 @@ func sameImplementedTypeReference(left, right *ast.TypeReference, leftScopes *Pr
 	if leftErr == nil && rightErr == nil {
 		return leftResolved.IdentityKey() == rightResolved.IdentityKey()
 	}
-	// Keep syntactic comparison for unresolved forward declarations, but do
-	// not equate a resolved declaration with an unresolved spelling.
-	if leftErr == nil || rightErr == nil {
-		return false
-	}
-	return sameTypeReference(left, right)
+	// If either side cannot be resolved, its declaration identity is
+	// unknown. Matching spellings alone are insufficient for conformance.
+	return false
 }
 
 func sameImplementedDefault(left, right ast.Expression, leftScope, rightScope *Scope) bool {
