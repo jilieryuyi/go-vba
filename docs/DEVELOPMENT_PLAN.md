@@ -1,3 +1,15 @@
+## 2026-12-20 — MS-VBAL §4.2 project-kind attribute policy
+
+- [x] Added ProjectKind with explicit Unspecified, Source, Host, and Library categories; legacy loaders retain Unspecified behavior.
+- [x] Added LoadSourcesWithKind and LoadSourcesStrictWithKind APIs so project policy is opt-in and does not silently change compatibility callers.
+- [x] Enforced VB_Creatable=False and VB_GlobalNameSpace=False for SourceProject class modules; LibraryProject and HostProject are not incorrectly subjected to the source-project-only rule.
+- [x] Validation uses effective last-occurrence attribute values, not any superseded True value.
+- [x] LoadVBP now classifies imported .vbp source as SourceProject and applies the §4.2 rule.
+- [x] Added consolidated tests in internal/project/model_test.go for Source/Host/Library/Unspecified policies, last-value-wins, and VBP loading; no new test file.
+- [ ] Execute focused/full tests, vet, race checks, and CI. GitHub Actions push runs are still queued, so validation is not complete.
+- Status: implementation and regression coverage committed; CI/runtime verification pending.
+- Commits: 3fadf3ee, 1acff8ac, cd1bdefb, acf84249, b3651d36, 690ebd23, 72f1f2e1.
+
 ## 2026-12-20 — §4.2 class-attribute mapping regression completion
 
 - [x] Extended the existing `internal/project/model_test.go` with table-driven strict-loader cases proving each of the five class Boolean attributes independently maps to its typed field.
