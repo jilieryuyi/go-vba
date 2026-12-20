@@ -1336,3 +1336,35 @@ func TestLoadSourcesEnforcesProjectKindModuleAttributePolicy(t *testing.T) {
 	}
 }
 
+
+
+func TestLoadSourcesProjectAttributePolicyUsesLastOccurrence(t *testing.T) {
+	cases := []struct {
+		name string
+		attributes string
+		wantError bool
+	}{
+		{name: "creatable true then false", attributes: "Attribute VB_Creatable = True\nAttribute VB_Creatable = False"},
+		{name: "creatable false then true", attributes: "Attribute VB_Creatable = False\nAttribute VB_Creatable = True", wantError: true},
+		{name: "global namespace true then false", attributes: "Attribute VB_GlobalNameSpace = True\nAttribute VB_GlobalNameSpace = False"},
+		{name: "global namespace false then true", attributes: "Attribute VB_GlobalNameSpace = False\nAttribute VB_GlobalNameSpace = True", wantError: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			text := "Attribute VB_Name = \"Widget\"\n" + tc.attributes + "\nPublic Sub Run()\nEnd Sub"
+			loaded, _, err := LoadSourcesWithKind("Attributes", "", SourceProject, []ModuleSource{{
+				Name: "Widget", Kind: ast.ClassModule, Path: "Widget.cls", Text: text,
+			}})
+			if tc.wantError {
+				if err == nil || loaded != nil {
+					t.Fatalf("project = %#v, err = %v; want rejection of effective True value", loaded, err)
+				}
+				return
+			}
+			if err != nil || loaded == nil {
+				t.Fatalf("project = %#v, err = %v; superseded True value must not be enforced", loaded, err)
+			}
+		})
+	}
+}
+
