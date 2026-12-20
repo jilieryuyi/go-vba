@@ -5200,49 +5200,26 @@ func TestAnalyzeProjectSemanticsDoesNotExposePrivateReferencedModuleGetTargets(t
 }
 
 
+
 func TestAnalyzeProjectSemanticsDoesNotMisclassifyUnresolvedReferencedGetTargets(t *testing.T) {
 	tests := []struct {
 		name string
-		modules []*ast.Module
 		moduleName string
 		memberName string
 	}{
-		{
-			name: "missing member",
-			modules: []*ast.Module{{
-				Name: "Storage", Kind: ast.StandardModule,
-				Declarations: []ast.Declaration{
-					&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
-						{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
-					}},
-				},
-			}},
-			moduleName: "Storage", memberName: "Missing",
-		},
-		{
-			name: "ambiguous member across modules",
-			modules: []*ast.Module{
-				{Name: "Storage", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-					&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
-						{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
-					}},
-				}},
-				{Name: "Cache", Kind: ast.StandardModule, Declarations: []ast.Declaration{
-					&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
-						{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
-					}},
-				}},
-			},
-			moduleName: "Storage", memberName: "Payload",
-		},
+		{name: "missing member", moduleName: "Storage", memberName: "Missing"},
+		{name: "missing module", moduleName: "UnknownStorage", memberName: "Payload"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			library, err := project.New("UnresolvedGetLibrary")
 			if err != nil { t.Fatal(err) }
-			for _, module := range test.modules {
-				if _, err := library.AddModule(module, module.Name+".bas"); err != nil { t.Fatal(err) }
-			}
+			storage := &ast.Module{Name: "Storage", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+					{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				}},
+			}}
+			if _, err := library.AddModule(storage, "Storage.bas"); err != nil { t.Fatal(err) }
 			model, err := project.New("UnresolvedReferencedGetTargets")
 			if err != nil { t.Fatal(err) }
 			if err := model.AddProjectReference("LibraryAlias", library); err != nil { t.Fatal(err) }
