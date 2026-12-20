@@ -24290,3 +24290,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Continue monitoring Linux and Windows jobs and inspect failure logs when runners start.
 - Plan detail: [module-header conformance addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_MODULE_HEADER_CONFORMANCE.md).
 - Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+
+### Follow-up — module header parser boundaries
+
+- [x] Parser now rejects indented module-header Attribute statements and colon-separated header attributes; member attributes after the module body remain accepted.
+- [x] Added `ast.Module.BodyStartLine` so project loading correctly distinguishes the header from the body even when `Implements` is the first body construct.
+- [x] Added parser and project regressions to existing `internal/parser/parser_test.go` and `internal/project/model_test.go`.
+- [ ] Focused/full tests and CI remain pending; the newest main push must be checked before marking the work validated.
