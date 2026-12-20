@@ -18,6 +18,8 @@ const (
 	diagSEM046 = "SEM046"
 	diagSEM047 = "SEM047"
 	diagSEM048 = "SEM048"
+	diagSEM049 = "SEM049"
+	diagSEM050 = "SEM050"
 )
 
 // DiagnoseImplementsDirectives validates the project-local static constraints
@@ -30,6 +32,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 	}
 	var diagnostics []source.Diagnostic
 	projectScopes, _ := BuildProjectScopes(model)
+	projectResolver, resolverErr := BuildProjectReferenceResolver(model)
 	for _, implementation := range model.Modules {
 		if implementation == nil || implementation.Syntax == nil || len(implementation.Syntax.Implements) == 0 {
 			continue
@@ -74,16 +77,41 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				continue
 			}
 
-			target, ok := model.FindModule(targetName)
+			var target *project.Module
+			targetProject := model
+			var ok bool
+			if strings.Contains(targetName, ".") {
+				if resolverErr == nil {
+					target, targetProject, ok = resolveQualifiedImplementsTarget(projectResolver, targetName)
+				}
+				if !ok {
+					message := fmt.Sprintf("qualified Implements target %q cannot be resolved to a loaded class module", targetName)
+					if resolverErr != nil {
+						message = fmt.Sprintf("qualified Implements target %q cannot be resolved: %v", targetName, resolverErr)
+					}
+					diagnostics = append(diagnostics, source.Diagnostic{
+						Code: diagSEM049, Severity: source.SeverityError,
+						Message: message, Span: implementation.Syntax.GetSpan(),
+					})
+					continue
+				}
+			} else {
+				target, ok = model.FindModule(targetName)
+			}
 			if !ok || target == nil || target.Syntax == nil || target.Kind != ast.ClassModule {
+				code := diagSEM043
+				message := fmt.Sprintf("Implements target %q is not a class module in this project", targetName)
+				if strings.Contains(targetName, ".") {
+					code = diagSEM050
+					message = fmt.Sprintf("qualified Implements target %q does not identify a class module", targetName)
+				}
 				diagnostics = append(diagnostics, source.Diagnostic{
-					Code: diagSEM043, Severity: source.SeverityError,
-					Message: fmt.Sprintf("Implements target %q is not a class module in this project", targetName),
-					Span: implementation.Syntax.GetSpan(),
+					Code: code, Severity: source.SeverityError,
+					Message: message, Span: implementation.Syntax.GetSpan(),
 				})
 				continue
 			}
-			if strings.EqualFold(target.Name, implementation.Name) {
+			if targetProject == model && strings.EqualFold(target.Name, implementation.Name) {
 				diagnostics = append(diagnostics, source.Diagnostic{
 					Code: diagSEM044, Severity: source.SeverityError,
 					Message: fmt.Sprintf("class %q cannot implement itself", target.Name),
@@ -91,7 +119,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				})
 				continue
 			}
-			identity := normalizeName(target.Name)
+			identity := strings.ToLower(targetProject.Identity()) + "|" + normalizeName(target.Name)
 			if seenTargets[identity] {
 				diagnostics = append(diagnostics, source.Diagnostic{
 					Code: diagSEM042, Severity: source.SeverityError,
@@ -160,6 +188,36 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 		}
 	}
 	return diagnostics
+}
+
+
+func resolveQualifiedImplementsTarget(resolver *ProjectReferenceResolver, targetName string) (*project.Module, *project.Project, bool) {
+	if resolver == nil {
+		return nil, nil, false
+	}
+	parts := strings.Split(targetName, ".")
+	if len(parts) < 2 {
+		return nil, nil, false
+	}
+	aliases := parts[:len(parts)-2]
+	moduleName, typeName := parts[len(parts)-2], parts[len(parts)-1]
+	if len(parts) == 2 {
+		// Alias.ClassName is the class-module shorthand.
+		moduleName = typeName
+	}
+	resolved, err := resolver.ResolveQualifiedTypePath(aliases, moduleName, typeName)
+	if err != nil || resolved.Kind != ClassInstanceType || resolved.Symbol == nil {
+		return nil, nil, false
+	}
+	targetProject, err := resolver.ReferencedProjectPath(aliases)
+	if err != nil || targetProject == nil {
+		return nil, nil, false
+	}
+	target, ok := targetProject.FindModule(resolved.Symbol.ModuleName)
+	if !ok || target == nil || target.Kind != ast.ClassModule {
+		return nil, targetProject, false
+	}
+	return target, targetProject, true
 }
 
 func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration, scopes *ProjectScopes) []source.Diagnostic {
