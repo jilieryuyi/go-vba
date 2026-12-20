@@ -5,7 +5,7 @@
 - [x] Audit `DefaultMember.AcceptsArguments` against the AST representation of omitted positional arguments (`ast.MissingExpression`).
 - [x] Reject an omitted required positional argument instead of treating the placeholder as a supplied value.
 - [x] Accept an explicit omitted positional slot only when it maps to an Optional parameter.
-- [x] Reject named arguments whose value is an omission placeholder and reject omission placeholders in ParamArray positions.
+- [x] Accept explicitly omitted named Optional arguments; reject omitted named required arguments and omission placeholders in ParamArray positions.
 - [x] Add table-driven semantic regressions to the existing `internal/semantic/project_test.go`; no new test file.
 - [ ] Verify parser-produced AST behavior for omitted arguments and run focused semantic tests.
 - [ ] Run `go test ./...`, `go vet ./...`, race tests, and Windows native Automation CI.
