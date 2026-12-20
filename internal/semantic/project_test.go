@@ -5935,7 +5935,14 @@ func TestProjectAnalysisResolveIdentifierTypeForDefaultMemberReceivers(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	customer := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
+	customer := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+			Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}
 	if _, err := model.AddModule(customer, "Customer.cls"); err != nil {
 		t.Fatal(err)
 	}
@@ -5966,6 +5973,19 @@ func TestProjectAnalysisResolveIdentifierTypeForDefaultMemberReceivers(t *testin
 	analysis, err := AnalyzeProjectSemantics(model)
 	if err != nil {
 		t.Fatal(err)
+	}
+	argument := []*ast.Argument{{Value: &ast.IdentifierExpression{Name: "i"}}}
+	if !analysis.CanInvokeDefaultMemberForIdentifier("Orders", procedure, "input", argument) {
+		t.Fatal("typed class parameter must accept its default member's required argument")
+	}
+	if !analysis.CanInvokeDefaultMemberForIdentifier("Orders", nil, "current", argument) {
+		t.Fatal("typed module variable must accept its default member's required argument")
+	}
+	if analysis.CanInvokeDefaultMemberForIdentifier("Orders", nil, "customers", argument) {
+		t.Fatal("class array must not be treated as a scalar default-member receiver")
+	}
+	if analysis.CanInvokeDefaultMemberForIdentifier("Orders", nil, "unknown", argument) {
+		t.Fatal("untyped identifier must not be treated as a concrete default-member receiver")
 	}
 	for _, tc := range []struct {
 		name      string
