@@ -5738,6 +5738,8 @@ func TestBuildProjectScopesIgnoresNonzeroMemberDispatchIDs(t *testing.T) {
 	}{
 		{name: "negative decimal", lexeme: "4", negative: true},
 		{name: "negative LongLong decimal", lexeme: "4^", negative: true},
+		{name: "negative LongLong hexadecimal", lexeme: "&H4^", negative: true},
+		{name: "negative LongLong octal", lexeme: "&O4^", negative: true},
 		{name: "positive hexadecimal", lexeme: "&H4"},
 		{name: "positive LongLong hexadecimal", lexeme: "&H4^"},
 		{name: "positive octal", lexeme: "&O4"},
