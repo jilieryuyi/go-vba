@@ -225,6 +225,7 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 		return false
 	}
 	parameters := member.Procedure.Parameters
+	hasParamArray := len(parameters) > 0 && parameters[len(parameters)-1] != nil && parameters[len(parameters)-1].ParamArray
 	assigned := make([]bool, len(parameters))
 	nameToIndex := make(map[string]int, len(parameters))
 	for index, parameter := range parameters {
@@ -248,6 +249,11 @@ func (member *DefaultMember) AcceptsArguments(arguments []*ast.Argument) bool {
 		}
 		_, missing := argument.Value.(*ast.MissingExpression)
 		if argument.Name != "" {
+			// VBA prohibits named arguments altogether for procedures that
+			// declare ParamArray, including names for preceding fixed params.
+			if hasParamArray {
+				return false
+			}
 			namedSeen = true
 			index, ok := nameToIndex[normalizeName(argument.Name)]
 			if !ok || assigned[index] || parameters[index].ParamArray {
