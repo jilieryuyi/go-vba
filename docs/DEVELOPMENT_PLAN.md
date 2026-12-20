@@ -1,3 +1,8 @@
+## 2026-12-20 — Implements property kind selection correction
+
+- [x] Determine required Property Get/Let/Set combination from the resolved interface variable type, including qualified referenced class types (class instances require Get/Set; value types require Get/Let; Variant requires all three).
+- [ ] CI run #26524 remains queued; compile/test execution is not yet confirmed.
+
 ## 2026-12-20 — Reference-aware Implements type resolution hardening
 
 - [x] Construct per-project Implements semantic contexts with the project's imported exports and reference aliases, rather than bare declaration scopes.
