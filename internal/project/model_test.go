@@ -1256,3 +1256,39 @@ func TestLoadSourcesResolvesClassModuleAttributeDefaultsAndOverrides(t *testing.
 		t.Fatalf("omitted class attributes = %+v, want all-False defaults", defaults.Class.Attributes)
 	}
 }
+
+
+func TestLoadSourcesResolvesEachClassModuleBooleanAttribute(t *testing.T) {
+	cases := []struct {
+		name string
+		want ClassModuleAttributes
+	}{
+		{name: "VB_Creatable", want: ClassModuleAttributes{Creatable: true}},
+		{name: "VB_Customizable", want: ClassModuleAttributes{Customizable: true}},
+		{name: "VB_Exposed", want: ClassModuleAttributes{Exposed: true}},
+		{name: "VB_GlobalNameSpace", want: ClassModuleAttributes{GlobalNameSpace: true}},
+		{name: "VB_PredeclaredId", want: ClassModuleAttributes{PredeclaredID: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sourceText := "Attribute VB_Name = \"Widget\"\nAttribute " + tc.name + " = True\nPublic Sub Run()\nEnd Sub"
+			loaded, diagnostics, err := LoadSourcesStrict("Attributes", "", []ModuleSource{{
+				Name: "Widget", Kind: ast.ClassModule, Path: "Widget.cls", Text: sourceText,
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(diagnostics) != 0 {
+				t.Fatalf("diagnostics = %+v", diagnostics)
+			}
+			widget, ok := loaded.FindModule("Widget")
+			if !ok || widget.Class == nil {
+				t.Fatalf("Widget class = %#v, found=%v", widget, ok)
+			}
+			if widget.Class.Attributes != tc.want {
+				t.Fatalf("attributes = %+v, want %+v", widget.Class.Attributes, tc.want)
+			}
+		})
+	}
+}
+
