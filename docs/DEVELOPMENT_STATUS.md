@@ -23994,3 +23994,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Keep runtime dispatch/error behavior (including 91/424/438/461) separate from static classification; implement runtime behavior only with matching interpreter dispatch and protocol evidence.
 - [ ] Validate focused semantic/parser tests and `go test ./...`; inspect Linux and Windows Actions jobs/logs when runners are allocated and repair actionable failures.
 - Protocol accounting: this increment does not close MS-VBAL 5.6.2–5.6.3. Overall clause coverage is still unmeasured; task completion and queued CI are not coverage evidence. The 100% target remains open.
+
+## 2026-12-20 — Default-member parser AST evidence
+
+- [x] Rechecked live `main` at `1bfbbc9037729fdbde205bbf31f55f0b2e6cf7d5` before editing.
+- [x] Extended the existing parser test `TestMemberCallChainAndIndex` (no new test file) to assert that `items(1)` is a neutral `CallExpression` with identifier callee, `customer.Item(index)` retains a member callee and receiver, and `customer.Item(index).Name` retains the nested call as the outer member receiver.
+- [x] Source inspection confirms `parseCallOrIndex` deliberately uses `CallExpression` for both procedure calls and array access; semantic resolution, not parser spelling, must distinguish them.
+- [ ] Implement conservative default-member use-site classification only after concrete target type resolution; preserve explicit argument order/placeholders and keep Object/Variant late-bound.
+- [ ] Add signature-compatibility tests for required, Optional, and ParamArray arguments in existing `internal/semantic/project_test.go`; inspect property accessor parameter shape before including Property Get index parameters.
+- [ ] Run focused parser/semantic tests and full suite when CI runners execute. Latest workflow jobs remain queued; no validation pass is claimed.
+- Protocol accounting: parser AST boundary is now directly regression-tested. This does not close MS-VBAL 5.6.2–5.6.3; overall protocol coverage remains unmeasured and 100% remains open.
