@@ -1,3 +1,10 @@
+## 2026-12-20 — §4.2 module/project name collision rules
+
+- [x] Module names are checked case-insensitively against the containing project name and all known reference names/project target names.
+- [x] Reference registration checks already registered module names and prevents the same loaded target project being added through multiple aliases.
+- [x] Regression tests are consolidated in `internal/project/model_test.go`.
+- [ ] Run focused/full tests, vet, race checks, and CI; Actions are still queued.
+
 # MS-VBAL 3.0 §4.2 module-header conformance audit — 2026-12-20
 
 ## Normative baseline
