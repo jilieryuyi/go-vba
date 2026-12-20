@@ -24274,3 +24274,19 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - CI at audit time: push run #26430 (ID `50573178978`) has both Linux Go 1.23 and Windows native Automation jobs queued with zero steps; no pass/failure is claimed.
 - Normative reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4599fae2-3f41-4e70-968e-2398741f446b
 - Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
+
+
+## 2026-12-20 — MS-VBAL §4.2 module header implementation increment
+
+- [x] Added `internal/project/module_header.go` to separate header attributes (before the first module-body declaration/Option) from member attributes that appear after declarations.
+- [x] Implemented procedural-module header validation when a header is present: only `VB_Name`, exactly one, with a quoted identifier value.
+- [x] Implemented class-module header attribute allowlist and Boolean-literal validation; duplicate class `VB_Name` resolves using the §4.2 last-attribute-wins rule.
+- [x] Project loading now uses declared `VB_Name` as the logical module identity when present; host/container name is only the compatibility fallback for headerless inputs.
+- [x] Enforced the 31-character module-name limit in project registration and loading; duplicate checks now use resolved names case-insensitively.
+- [x] Added `LoadSourcesStrict` for callers requiring a VB_Name header; kept `LoadSources` permissive for existing host-provided/headerless source fragments to avoid a breaking behavior change.
+- [x] Added related regressions to existing `internal/project/model_test.go`; no new test file was created for each rule.
+- [ ] Still open: require exact header syntax/line-start behavior in the parser itself, expose the five class-attribute defaults as typed metadata, and apply VB_GlobalNameSpace/VB_Creatable source-project versus library-project policy once project kind is available.
+- [ ] Execution pending: this environment could not reach GitHub for a local clone, so Go tests were not run locally. Push Actions run #26440 (ID `50573692920`) for HEAD `43914f9ac5389734a582c1bb3c4de15ab11d3fa2` is queued; earlier commits in this increment also have queued runs. No pass is claimed.
+- [ ] Continue monitoring Linux and Windows jobs and inspect failure logs when runners start.
+- Plan detail: [module-header conformance addendum](DEVELOPMENT_PLAN_ADDENDUM_2026-12-20_MODULE_HEADER_CONFORMANCE.md).
+- Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
