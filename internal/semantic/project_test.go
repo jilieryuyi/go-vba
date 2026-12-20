@@ -6029,3 +6029,48 @@ func TestProjectAnalysisResolveIdentifierTypeForDefaultMemberReceivers(t *testin
 	}
 }
 
+
+
+func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
+	model, err := project.New("DefaultMemberInvocation")
+	if err != nil { t.Fatal(err) }
+	customer := &ast.Module{
+		Name: "Customer", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{defaultMemberTestAttribute("Item", "0")},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+			Parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Long"}}},
+		}},
+	}
+	if _, err := model.AddModule(customer, "Customer.cls"); err != nil { t.Fatal(err) }
+	procedure := &ast.ProcedureDeclaration{Name: "Load", Kind: ast.SubProcedure,
+		Parameters: []*ast.Parameter{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}}
+	if _, err := model.AddModule(&ast.Module{Name: "Orders", Kind: ast.StandardModule, Declarations: []ast.Declaration{procedure}}, "Orders.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	arg := &ast.Argument{Value: &ast.IdentifierExpression{Name: "index"}}
+	cases := []struct {
+		name string
+		expression ast.Expression
+		want bool
+	}{
+		{name: "call syntax on concrete class", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "customer"}, Arguments: []*ast.Argument{arg}}, want: true},
+		{name: "index syntax on concrete class", expression: &ast.IndexExpression{Target: &ast.IdentifierExpression{Name: "customer"}, Indices: []ast.Expression{&ast.IdentifierExpression{Name: "index"}}}, want: true},
+		{name: "parenthesized receiver", expression: &ast.CallExpression{Callee: &ast.ParenthesizedExpression{Inner: &ast.IdentifierExpression{Name: "customer"}}, Arguments: []*ast.Argument{arg}}, want: true},
+		{name: "missing required argument", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "customer"}}, want: false},
+		{name: "named member call", expression: &ast.CallExpression{Callee: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Item"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "unbound function call", expression: &ast.CallExpression{Callee: &ast.IdentifierExpression{Name: "CreateCustomer"}, Arguments: []*ast.Argument{arg}}, want: false},
+		{name: "non-call expression", expression: &ast.IdentifierExpression{Name: "customer"}, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := analysis.ResolveDefaultMemberInvocation("Orders", procedure, tc.expression)
+			if ok != tc.want { t.Fatalf("ResolveDefaultMemberInvocation() ok = %t, want %t (result %#v)", ok, tc.want, got) }
+			if ok {
+				if got.Member == nil || got.Member.MemberName != "Item" || len(got.Arguments) != 1 || got.ReceiverType.Kind != ClassInstanceType {
+					t.Fatalf("unexpected invocation classification: %#v", got)
+				}
+			}
+		})
+	}
+}
