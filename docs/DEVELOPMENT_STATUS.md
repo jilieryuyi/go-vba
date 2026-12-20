@@ -24116,3 +24116,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Existing cases retain zero/multiple positional ParamArray coverage; tests are consolidated in `internal/semantic/project_test.go`.
 - [ ] CI run #26347 (ID `50567964294`) is queued; no pass/failure can yet be concluded.
 - Details: [default-member argument status addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-20_DEFAULT_MEMBER_OMITTED_ARGUMENTS.md).
+
+
+## 2026-12-20 — Default-member argument ordering regression checkpoint
+
+- [x] Added four table-driven cases to the existing `internal/semantic/project_test.go`: case-insensitive named binding, rejection of positional-after-named arguments, rejection of positional-plus-named duplicate assignment, and rejection of duplicate named assignment with case variation.
+- [x] Confirmed the semantic predicate already implements these constraints; this increment locks the behavior with explicit regression tests rather than changing runtime semantics.
+- [x] Tests remain consolidated in the existing semantic module test file.
+- [ ] Focused semantic tests and full `go test ./...` remain unverified; inspect current Actions jobs for the new test and documentation commits and fix any actionable failures.
+- Test commit: `294dc0cfa4a5ef8780088e3a994131a7f3b283af`.
+- CI baseline before this increment: run `50568666062` for prior HEAD `4ebe431060fdff8ecf7e9d906a4c7a2e76d18cfb` had both Linux Go 1.23 and Windows native Automation jobs queued with no steps or runner allocation. This is neither a pass nor a failure for the new commit.
+- Protocol scope: incremental MS-VBAL §§5.6.2–5.6.3 named/positional argument ordering and duplicate assignment. Total clause coverage remains unmeasured; 100% remains open.
