@@ -5,7 +5,7 @@
 - [x] Confirmed existing consolidated `internal/semantic/project_test.go` already covers valid Property Get / Function metadata, nonzero IDs, malformed values, missing/private targets, duplicate attributes, and multiple defaults.
 - [x] Extended `TestBuildProjectScopesIndexesValidatedDefaultMembers` with hexadecimal zero, octal zero, explicit positive zero, and negative zero attribute literal forms; no new test file.
 - [x] Committed test increment as `3615581852c1a0dc7dcf77606714d22414b5076f`.
-- [ ] Inspect push Actions run for this commit and obtain actual Linux Go 1.23 and Windows native Automation execution evidence; queued jobs are not validation.
+- [x] Traced test commit to push Actions run #26207 (ID `50563193297`); checked both jobs. Go 1.23 Test and Windows native Automation remain `queued` with `steps=null`; queued jobs are not validation.
 - [ ] Continue the clause-to-implementation audit for MS-VBAL default-member binding and late-bound Object/Variant receivers; do not infer a static receiver type where binding is unresolved.
 - Status: prior claim that the typed default-member metadata model was missing was stale and is superseded by this audit. The new literal-form regression is committed but execution is pending. Overall MS-VBAL protocol coverage remains unmeasured; 100% remains the target.
 
