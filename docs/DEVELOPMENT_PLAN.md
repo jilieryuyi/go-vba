@@ -1,3 +1,12 @@
+## 2026-12-20 — Default-member ParamArray named-call restriction
+
+- [x] Audited the semantic default-member validator against the shared invocation planner and VBA ParamArray rule: when a signature declares ParamArray, every argument must be positional, including arguments mapped to preceding fixed parameters.
+- [x] Updated `DefaultMember.AcceptsArguments` to reject named arguments for any ParamArray-bearing signature, before argument mapping.
+- [x] Consolidated regression coverage in `internal/semantic/project_test.go`: named ParamArray rejection, named fixed-parameter rejection with a ParamArray tail, and acceptance of an omitted ParamArray placeholder.
+- [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows CI logs and repair failures.
+- Status: implementation and regression committed; test/CI execution pending. Protocol coverage percentage is not yet measured; 100% remains the target.
+- Commits: `4cf7a4a87155ed5e7a35005e0c9db631ec29140f`, `ba3c306368bb46b2560e8a346f700bc84af9c745`.
+
 ## 2026-12-20 — Default-member ParamArray omitted-element semantics
 
 - [x] Cross-checked the semantic default-member argument validator against the already-corrected interpreter behavior and MS-VBAL ParamArray omitted-element rule: comma placeholders skip elements rather than materializing Missing values.
