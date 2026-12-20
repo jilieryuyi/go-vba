@@ -12342,3 +12342,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `cb41dc1defb1554b51ffe0f7715c2d59a16bd5e0`.
 - CI: workflow runs for commits `900e2abf` and earlier remained queued when last checked; inspect the newest run before treating this increment as validated.
 - Status: additional negative cases committed; overall protocol coverage and executable validation remain open.
+
+
+## 2026-12-20 — Implicit default-member simple-value classification
+
+- [x] Add a distinct semantic API, `ResolveImplicitDefaultMemberValue`, for caller-designated simple-value use sites; it does not conflate implicit conversion with explicit Call/Index syntax.
+- [x] Require a concrete class receiver from the current project and a default member accepting an empty argument list.
+- [x] Reject a default member with required parameters; accept zero-parameter, Optional-parameter, and ParamArray signatures when the existing signature predicate accepts zero arguments.
+- [x] Add table-driven cases to the existing `internal/semantic/project_test.go`; no new test file.
+- [ ] Wire this classifier only into AST expression contexts proven by parser/interpreter semantics to require a simple value; audit assignment, argument, comparison, and return contexts separately before use.
+- [ ] Validate optional/default expressions and ParamArray signature legality against the full VBA parameter rules; this classifier is not a replacement for declaration diagnostics.
+- [ ] Run `gofmt`, focused semantic tests, `go test ./...`, vet/race checks, and Windows native Automation CI when runners execute.
+- Commits: `5fc4f82f1a30f2fb7d4949e627a0d31bb8f0adde` (classifier), `a75d0a1c18ab00437443b057bab385aa28e78696` (signature matrix tests).
+- CI: inspect the latest workflow after plan commit; recent Go 1.23 and Windows jobs remained queued, not passed.
+- Status: a use-site classification primitive is implemented, but no interpreter execution or universal implicit conversion is claimed. Overall MS-VBAL coverage remains unmeasured; 100% remains the target.
