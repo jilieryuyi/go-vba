@@ -133,7 +133,7 @@ func vbaIntegerAttributeValue(expression ast.Expression) (int64, bool) {
 	if value == "" {
 		return 0, false
 	}
-	value = strings.TrimSuffix(strings.TrimSuffix(value, "&"), "%")
+	value = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(value, "&"), "%"), "^")
 	if len(value) > 2 && strings.EqualFold(value[:2], "&H") {
 		parsed, err := strconv.ParseUint(value[2:], 16, 64)
 		if err != nil || parsed > uint64(^uint64(0)>>1) {
