@@ -1,3 +1,12 @@
+## 2026-12-20 — Semantic ParamArray skipped-element parity after fixed arguments
+
+- [x] Extended the existing `TestDefaultMemberAcceptsArguments` table in `internal/semantic/project_test.go` with a skipped first ParamArray element after a supplied required fixed parameter, followed by a supplied variadic value.
+- [x] Added a second case with multiple skipped ParamArray elements after the fixed prefix; verifies that skipped positions do not satisfy or erase the required fixed parameter.
+- [x] Kept related semantic regressions in the existing module test file.
+- [ ] Run focused semantic tests and `go test ./...`; inspect Linux and Windows Actions execution/logs and repair failures.
+- Status: regression committed; runtime and CI verification pending. MS-VBAL coverage remains unmeasured; 100% remains the target.
+- Test commit: `6e4d8dc1e1688aecdfde909477e6ac7a56259a4f`.
+
 ## 2026-12-20 — Default-member ParamArray required-prefix boundary
 
 - [x] Extended the existing `TestDefaultMemberAcceptsArguments` table in `internal/semantic/project_test.go` with two negative cases: a required fixed parameter omitted before a ParamArray, and a comma placeholder incorrectly occupying that required parameter.
