@@ -5088,3 +5088,55 @@ func TestAnalyzeProjectSemanticsChecksQualifiedModuleGetTargets(t *testing.T) {
 		t.Fatalf("forbidden qualified-module Get target diagnostics = %d, want 1 (Object module variable only); diagnostics=%+v", forbidden, analysis.Diagnostics)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsChecksReferencedQualifiedModuleGetTargets(t *testing.T) {
+	library, err := project.New("ReferencedQualifiedGetLibrary")
+	if err != nil { t.Fatal(err) }
+	storage := &ast.Module{
+		Name: "Storage", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if _, err := library.AddModule(storage, "Storage.bas"); err != nil { t.Fatal(err) }
+	model, err := project.New("ReferencedQualifiedGetTargets")
+	if err != nil { t.Fatal(err) }
+	if err := model.AddProjectReference("LibraryAlias", library); err != nil { t.Fatal(err) }
+	qualified := func(member string) ast.Expression {
+		return &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: &ast.MemberExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "LibraryAlias"},
+				Name: "Storage",
+			},
+			Name: member,
+		}
+	}
+	main := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: qualified("Payload")},
+				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: qualified("Count")},
+			}},
+		},
+	}
+	if _, err := model.AddModule(main, "Main.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	forbidden := 0
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == diagnosticGetTargetForbiddenType {
+			forbidden++
+			if diagnostic.Span != testSpan() { t.Errorf("diagnostic span = %#v, want Get target span %#v", diagnostic.Span, testSpan()) }
+		}
+	}
+	if forbidden != 1 {
+		t.Fatalf("forbidden referenced-qualified module Get target diagnostics = %d, want 1 (imported Object variable only); diagnostics=%+v", forbidden, analysis.Diagnostics)
+	}
+}
