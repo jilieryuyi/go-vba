@@ -146,3 +146,36 @@ func booleanHeaderValue(expression ast.Expression) (bool, bool) {
 		return false, false
 	}
 }
+
+
+// classModuleAttributes resolves the effective Boolean class-header values.
+// MS-VBAL §4.2 defines False for each attribute when it is omitted and uses
+// the last occurrence when an attribute is repeated.
+func classModuleAttributes(module *ast.Module) ClassModuleAttributes {
+	var result ClassModuleAttributes
+	if module == nil || module.Kind == ast.StandardModule {
+		return result
+	}
+	for _, attribute := range moduleHeaderAttributes(module) {
+		if attribute == nil {
+			continue
+		}
+		value, ok := booleanHeaderValue(attribute.Value)
+		if !ok {
+			continue // moduleHeaderName reports malformed values before registration
+		}
+		switch strings.ToLower(attribute.Name) {
+		case "vb_creatable":
+			result.Creatable = value
+		case "vb_customizable":
+			result.Customizable = value
+		case "vb_exposed":
+			result.Exposed = value
+		case "vb_globalnamespace":
+			result.GlobalNameSpace = value
+		case "vb_predeclaredid":
+			result.PredeclaredID = value
+		}
+	}
+	return result
+}
