@@ -178,3 +178,105 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		t.Fatalf("idempotent Close repeated VariantClear: %d calls", clearCalls)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFails(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	var vtable [3]uintptr
+	interfacePointer := newNativeSafeArrayTestCOMObject(t, &vtable)
+	vtable[1], vtable[2] = 1, 2
+	refCount := 1 // source SAFEARRAY element reference
+	addRefCalls, releaseCalls := 0, 0
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 || pointer != interfacePointer {
+			t.Fatalf("unexpected AddRef function=%#x pointer=%#x", function, pointer)
+		}
+		addRefCalls++
+		refCount++
+		return uintptr(refCount)
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 || pointer != interfacePointer {
+			t.Fatalf("unexpected Release function=%#x pointer=%#x", function, pointer)
+		}
+		releaseCalls++
+		refCount--
+		if refCount < 0 {
+			t.Fatalf("COM reference count underflow: %d", refCount)
+		}
+	}
+
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		refCount++ // SafeArrayGetElement's independent temporary VARIANT reference
+		layout := (*nativeVARIANTARGLayout)(output)
+		layout.vt = uint16(AutomationVTDispatch)
+		binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(interfacePointer))
+		return 0
+	}
+	clearCalls := 0
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		if AutomationVARTYPE(layout.vt) != AutomationVTDispatch {
+			t.Fatalf("temporary VARTYPE=%#x, want VT_DISPATCH", layout.vt)
+		}
+		if clearCalls == 1 {
+			// Leave the temporary copy intact so the caller scope can retry.
+			return uintptr(uint32(0x80004005))
+		}
+		refCount--
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	scope := &AutomationResourceScope{}
+	_, decodeErr := automationValueFromNativeSafeArray(0xCAFE, scope)
+	if decodeErr == nil {
+		t.Fatal("expected temporary element VariantClear failure")
+	}
+	if addRefCalls != 1 {
+		t.Fatalf("decoded wrapper AddRef calls=%d, want 1", addRefCalls)
+	}
+	if releaseCalls != 1 {
+		t.Fatalf("current decoded element Release calls=%d, want 1 during rollback", releaseCalls)
+	}
+	if refCount != 2 {
+		t.Fatalf("reference count before scope retry=%d, want source plus temporary VARIANT copy", refCount)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("temporary VariantClear calls before scope retry=%d, want 1", clearCalls)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("caller scope Close retry: %v", err)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("temporary VariantClear calls after scope retry=%d, want 2", clearCalls)
+	}
+	if releaseCalls != 1 || refCount != 1 {
+		t.Fatalf("ownership after scope retry: Releases=%d refs=%d, want one wrapper Release and only source reference", releaseCalls, refCount)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent caller scope Close: %v", err)
+	}
+	if releaseCalls != 1 || refCount != 1 {
+		t.Fatalf("idempotent Close changed ownership: Releases=%d refs=%d", releaseCalls, refCount)
+	}
+}
