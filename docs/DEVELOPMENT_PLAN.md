@@ -1,3 +1,12 @@
+## 2026-12-22 — Main-branch continuation and CI allocation checkpoint
+
+- [x] Confirm the current work is on `main`; latest inspected commit: `8fb1a50e4fd93e67fe03b8e9f3e9ee4910a14776` (`docs: record Linux no-replace regression checkpoint`).
+- [x] Inspect the latest push workflow for that commit: Go run #27965 (ID `50852339413`) exists and is `queued`; no runner-backed result or failure log is available. The commit combined-status endpoint currently reports no statuses.
+- [x] Reconcile the current WAL quarantine status with the existing plan: original marker-name replacement is protected by atomic no-replace quarantine and restoration; the quarantine-name-to-unlink interval remains a documented same-directory adversary boundary.
+- [ ] Continue a focused threat-model and implementation audit of the final quarantine-name removal; only change the implementation if a platform primitive or directory ownership invariant can actually close the gap without introducing unsafe fallback behavior.
+- [ ] Obtain Linux focused/full/race/Vet and macOS/Windows runner results; investigate and repair any executed failures while continuing independent work.
+- Progress: current source and grouped Linux regression coverage are committed. Latest CI is queued, not passed; no runtime validation is claimed. Keep tests in the existing Linux platform test module and avoid creating redundant files.
+
 ## 2026-12-22 — Linux WAL lease marker quarantine before removal
 
 - [x] Replace direct `unlinkat(markerName)` after a separate identity check with directory-relative `renameat2(RENAME_NOREPLACE)` into a cryptographically random quarantine name.
