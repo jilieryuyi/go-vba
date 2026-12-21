@@ -17242,3 +17242,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve idempotent Close behavior and pending zero-reference lease cleanup on a later open.
 - [ ] Runtime validation pending; GitHub Actions remains queued.
 - Progress: cleanup error visibility fixed; platform runtime validation remains outstanding.
+
+ 
+## 2026-12-22 — WAL Close failure lifecycle regression
+
+- [x] Extend the existing pending-lease-cleanup regression to assert that a marker identity failure still leaves the WAL handle closed after all close steps are attempted.
+- [x] Assert a second Close succeeds idempotently after the first Close returned the lease cleanup error.
+- [x] Keep the regression in `host_argument_test.go`; no new test file.
+- [x] Audit platform marker deletion: Linux uses pinned-directory quarantine and inode verification; Windows deletes through a verified handle; portable fallback explicitly documents its remaining pathname race boundary. No unsupported claim of equivalent race resistance across platforms.
+- [ ] Runtime validation pending; current Linux, Windows, and macOS Actions jobs remain queued.
+- Progress: Close lifecycle regression added; platform trust boundaries documented by existing implementation comments; execution validation pending.
