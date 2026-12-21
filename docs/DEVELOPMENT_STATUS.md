@@ -25122,3 +25122,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestHostArgumentTransactionWALVerifyPathIdentityRejectsParentDirectoryReplacement` in the existing `host_argument_test.go`; it moves the open journal directory, creates a replacement at the original pathname, checks rejection, then restores the original directory so the writer lease can be released cleanly. No new test file.
 - Commits: Linux guard `f791753f`, other-platform guard `99715234`, regression `a1a67a2f`, Linux guard cleanup `43e124d0`.
 - [ ] Focused/full Linux and Windows runner-backed validation remains pending; queued Actions jobs are not passes.
+
+### CI checkpoint — 2026-12-22 00:10 +08:00
+
+- Latest `main` HEAD: `baddd47e435d5bccbcc6d00d9e91a47c1a7a2de8`.
+- Latest push run #27880 (ID `50842516647`) contains Linux Go 1.23 and Windows native Automation jobs; both remain `queued` with no executed steps. Recent runs #27875–#27880 are also queued.
+- No runner-backed pass/failure has been reported. Parent-directory replacement regression and full Linux/Windows validation remain pending actual runner execution.
