@@ -1520,13 +1520,18 @@ func TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails(
 		id: "first-dispatch-result",
 	}
 	secondReference := &byRefTestIdentity{
-		byRefTestReference: &byRefTestReference{value: Long(2)},
-		id: "second-scalar-result",
+		byRefTestReference: &byRefTestReference{value: Nothing()},
+		id: "second-dispatch-result",
+	}
+	thirdReference := &byRefTestIdentity{
+		byRefTestReference: &byRefTestReference{value: Long(3)},
+		id: "third-scalar-result",
 	}
 	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
 		Arguments: []DispatchArgument{
-			{Name: "object", Value: Nothing(), ByReference: true, Reference: firstReference, AutomationType: AutomationVTDispatch},
-			{Name: "number", Value: Long(2), ByReference: true, Reference: secondReference, AutomationType: AutomationVTI4},
+			{Name: "firstObject", Value: Nothing(), ByReference: true, Reference: firstReference, AutomationType: AutomationVTDispatch},
+			{Name: "secondObject", Value: Nothing(), ByReference: true, Reference: secondReference, AutomationType: AutomationVTDispatch},
+			{Name: "number", Value: Long(3), ByReference: true, Reference: thirdReference, AutomationType: AutomationVTI4},
 		},
 	}}
 	var scope AutomationResourceScope
@@ -1535,56 +1540,70 @@ func TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails(
 		t.Fatal(err)
 	}
 
-	var vtable [3]uintptr
-	vtable[2] = 1 // The Release slot is validated before the injected call.
-	object, pointer := newByRefTestNativeCOMObject(&vtable)
-	dispatchStorage := unsafe.Slice((*byte)(parameters.byReferences[0].storage), 8)
-	binary.LittleEndian.PutUint64(dispatchStorage, uint64(pointer))
+	var firstVTable, secondVTable [3]uintptr
+	firstVTable[2], secondVTable[2] = 1, 1 // Validate Release slots before injected calls.
+	firstObject, firstPointer := newByRefTestNativeCOMObject(&firstVTable)
+	secondObject, secondPointer := newByRefTestNativeCOMObject(&secondVTable)
+	firstStorage := unsafe.Slice((*byte)(parameters.byReferences[0].storage), 8)
+	secondStorage := unsafe.Slice((*byte)(parameters.byReferences[1].storage), 8)
+	binary.LittleEndian.PutUint64(firstStorage, uint64(firstPointer))
+	binary.LittleEndian.PutUint64(secondStorage, uint64(secondPointer))
 
-	// Force the second argument to fail after the first IDispatch result has
-	// been adopted. This models a later malformed native result without
-	// invalidating the earlier COM ownership obligation.
-	parameters.byReferences[1].base = AutomationVARTYPE(0x7fff)
+	// Force the third argument to fail after both earlier IDispatch results
+	// have been adopted. Neither earlier ownership obligation may be lost.
+	parameters.byReferences[2].base = AutomationVARTYPE(0x7fff)
 	if err := parameters.SyncByReferences(); err == nil {
-		t.Fatal("SyncByReferences succeeded despite unsupported second ByRef VARTYPE")
+		t.Fatal("SyncByReferences succeeded despite unsupported third ByRef VARTYPE")
 	}
-	if parameters.byReferences[0].pendingDispatchValue == nil {
-		t.Fatal("first decoded IDispatch result was not retained after later decode failure")
+	for index := 0; index < 2; index++ {
+		if parameters.byReferences[index].pendingDispatchValue == nil {
+			t.Fatalf("decoded IDispatch result %d was not retained after later decode failure", index)
+		}
 	}
 	status := parameters.ByRefStatus()
-	if status.PendingArguments == 0 || status.Complete {
-		t.Fatalf("ByRef status after later decode failure = %#v; want pending first argument", status)
+	if status.PendingArguments < 2 || status.Complete {
+		t.Fatalf("ByRef status after later decode failure = %#v; want both earlier arguments pending", status)
 	}
 
 	originalRelease := nativeCOMReleaseCall
 	defer func() {
 		nativeCOMReleaseCall = originalRelease
-		runtime.KeepAlive(object)
+		runtime.KeepAlive(firstObject)
+		runtime.KeepAlive(secondObject)
 	}()
-	releases := 0
-	nativeCOMReleaseCall = func(function, got uintptr) {
-		if got != pointer {
-			panic(fmt.Sprintf("IUnknown::Release pointer = %#x, want %#x", got, pointer))
+	releaseAttempts := 0
+	successfulReleases := make(map[uintptr]int)
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != firstPointer && pointer != secondPointer {
+			panic(fmt.Sprintf("IUnknown::Release unexpected pointer %#x", pointer))
 		}
-		releases++
-		if releases == 1 {
+		releaseAttempts++
+		if releaseAttempts == 1 {
 			panic("injected first IUnknown::Release failure")
 		}
+		successfulReleases[pointer]++
 	}
 
 	if err := scope.Close(); err == nil {
 		t.Fatal("scope Close succeeded despite injected first Release failure")
 	}
-	if parameters.byReferences[0].pendingDispatchValue == nil {
-		t.Fatal("failed Release discarded the retained decoded dispatch value")
+	for index := 0; index < 2; index++ {
+		if parameters.byReferences[index].pendingDispatchValue == nil {
+			t.Fatalf("failed Release discarded decoded dispatch value %d", index)
+		}
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope Close retry: %v", err)
 	}
-	if releases != 2 {
-		t.Fatalf("IUnknown::Release calls = %d, want 2", releases)
+	if releaseAttempts != 3 {
+		t.Fatalf("IUnknown::Release attempts = %d, want 3 (one failed and two successful)", releaseAttempts)
 	}
-	if parameters.byReferences[0].pendingDispatchValue != nil {
-		t.Fatal("decoded dispatch value remains after successful cleanup retry")
+	if successfulReleases[firstPointer] != 1 || successfulReleases[secondPointer] != 1 {
+		t.Fatalf("successful Release counts = %#v, want one release for each decoded dispatch", successfulReleases)
+	}
+	for index := 0; index < 2; index++ {
+		if parameters.byReferences[index].pendingDispatchValue != nil {
+			t.Fatalf("decoded dispatch value %d remains after successful cleanup retry", index)
+		}
 	}
 }
