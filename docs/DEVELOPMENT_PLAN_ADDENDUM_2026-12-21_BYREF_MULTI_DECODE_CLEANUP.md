@@ -4,7 +4,7 @@
 
 - [x] Extend the existing Windows/amd64 `automation_dispatch_windows_test.go` regression from one earlier decoded `IDispatch` result to two earlier decoded results followed by a deliberately unsupported third ByRef VARTYPE.
 - [x] Verify both earlier decoded ownership obligations remain pending after the third argument fails to decode.
-- [x] Inject a transient failure in the first `IUnknown::Release`; verify the failed cleanup retains both decoded dispatch values for retry.
+- [x] Inject a transient failure in the second `IUnknown::Release`, after one successful release; verify only the still-owned dispatch remains pending for retry.
 - [x] Retry the same resource scope and verify each native dispatch pointer is successfully released exactly once.
 - [x] Strengthen the retry case: allow one Release to succeed, fail the next Release, then prove retry does not release the completed pointer twice.
 - [ ] Obtain runner-backed Windows/amd64 execution and inspect the test result.
@@ -18,7 +18,7 @@ The regression is consolidated in the existing `internal/runtime/automation_disp
 
 ## CI
 
-- Regression commits: `b28ec48e2bc1bcc5ac34dc8a845b254fe480c041` (multi-result decode failure) and `a2049875940713d2eac37651196947d27853de7e` (partial cleanup retry).
-- Push workflow Run #27695 (ID `50819255006`) is **pending** with no runner-backed result yet.
+- Regression commits: `b28ec48e2bc1bcc5ac34dc8a845b254fe480c041` (multi-result decode failure) , `a2049875940713d2eac37651196947d27853de7e` (partial cleanup retry), and `af0851eb5731909e10970830ab6472fb4cf80fbe` (assertion wording cleanup).
+- Push workflow Run #27697 (ID `50819313067`) is **pending** with zero jobs; Run #27696 (ID `50819302655`) and #27695 (ID `50819255006`) were cancelled before runner execution.
 - Runs #27693 and #27694 were cancelled before useful validation; earlier runs #27689–#27692 were also cancelled or left without runner-backed results.
 - Queue/cancellation state is infrastructure status, not a source failure and not a test pass. Continue development while waiting for runner-backed evidence; do not weaken CI gates or mark validation complete.
