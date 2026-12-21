@@ -752,3 +752,73 @@ func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 		t.Fatalf("extra nested Release attempts = %d, want exactly 2 failed attempts", state.releaseAttempts-state.releases)
 	}
 }
+
+
+// A UDT property can own an array-valued field even when the property itself
+// is not an array. Exercise that inverse nesting shape separately from the
+// array-of-UDT regression above so both graph traversal directions are covered.
+func TestHostUDTReplacementRetriesNestedArrayObjectLeaves(t *testing.T) {
+	state := &hostArrayObjectReferenceState{
+		failReleaseIDs:   map[string]bool{"udt-direct": true, "udt-child-1": true},
+		failedReleaseIDs: make(map[string]bool),
+	}
+	children, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: -1, Upper: 1}},
+		runtime.ObjectValue(&hostArrayObjectReference{state: state, id: "udt-child-default"}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := int64(-1); index <= 1; index++ {
+		if err := children.SetArrayAt([]int64{index}, runtime.ObjectValue(&hostArrayObjectReference{
+			state: state,
+			id:    fmt.Sprintf("udt-child-%d", index),
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initial := runtime.UserDefinedValueWithIdentity("Node", "project-a:module-a:Node", map[string]runtime.Variant{
+		"Direct":   runtime.ObjectValue(&hostArrayObjectReference{state: state, id: "udt-direct"}),
+		"Children": children,
+	})
+	owned, err := runtime.CloneOwnedObjectReferences(initial)
+	if err != nil {
+		t.Fatalf("clone UDT Host property ownership: %v", err)
+	}
+	host := &objectBearingOutcomeHostArrays{
+		values: map[string]runtime.Variant{"a": owned},
+		writes: make(map[string]int),
+		state:  state,
+	}
+	replacement := runtime.Long(42)
+
+	committed, writeErr := host.LetMemberWithOutcome("A", replacement)
+	if committed || !errors.Is(writeErr, errHostArrayObjectReleaseOnce) {
+		t.Fatalf("UDT replacement outcome = (%v, %v), want retained old UDT and Release error", committed, writeErr)
+	}
+	if len(state.failedReleaseIDs) != 2 ||
+		!state.failedReleaseIDs["udt-direct"] ||
+		!state.failedReleaseIDs["udt-child-1"] {
+		t.Fatalf("failed UDT object leaves = %v, want independent direct-field and nested-array failures", state.failedReleaseIDs)
+	}
+	if state.active == 0 {
+		t.Fatal("failed UDT object leaves were lost instead of remaining owned for retry")
+	}
+
+	committed, writeErr = host.LetMemberWithOutcome("A", replacement)
+	if !committed || writeErr != nil {
+		t.Fatalf("UDT replacement retry outcome = (%v, %v), want committed", committed, writeErr)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.values["a"]); err != nil {
+		t.Fatalf("close replacement Host property: %v", err)
+	}
+	if state.active != 0 {
+		t.Fatalf("active UDT object references after retry and teardown = %d, want 0", state.active)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("UDT clone/release mismatch = %d/%d", state.clones, state.releases)
+	}
+	if state.releaseAttempts-state.releases != 2 {
+		t.Fatalf("extra UDT Release attempts = %d, want exactly 2 failed attempts", state.releaseAttempts-state.releases)
+	}
+}
