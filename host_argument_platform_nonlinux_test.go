@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -273,4 +274,39 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 	if _, err := os.Stat(displaced); err != nil {
 		t.Fatalf("original directory was not preserved at its displaced path: %v", err)
 	}
+}
+
+
+func TestPortableWALWriterLeaseRemovalDoesNotFollowReplacedParent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses handle-relative marker deletion")
+	}
+	parent := t.TempDir()
+	root := filepath.Join(parent, "wal")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(root, nil)
+	if err != nil { t.Fatal(err) }
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil { t.Fatal(err) }
+	markerPath := filepath.Join(root, "registry.wal.writer-lock")
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
+	if err != nil { t.Fatal(err) }
+	if _, err := marker.Write([]byte("portable retained lease")); err != nil { _ = marker.Close(); t.Fatal(err) }
+	if err := marker.Close(); err != nil { t.Fatal(err) }
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil { t.Fatal(err) }
+
+	displaced := root + ".original"
+	if err := os.Rename(root, displaced); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("portable fallback unexpectedly claimed safe removal after parent replacement")
+	}
+	if _, err := os.Lstat(filepath.Join(displaced, filepath.Base(markerPath))); err != nil {
+		t.Fatalf("pinned marker was modified despite rejected path replacement: %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 0 { t.Fatalf("replacement directory was modified: %v", entries) }
 }
