@@ -25352,3 +25352,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The test replaces a stale-temp pathname after directory enumeration but before cleanup mutation. Cleanup now quarantines the replacement, detects that its inode differs from the enumerated entry, restores it without overwriting, and reports the rejection. The displaced original entry and replacement bytes are both verified intact.
 - No additional test file or package-global hook was introduced.
 - Validation: local Go execution is unavailable in this session; inspect the push Actions run for the final documentation commit and obtain Linux focused/full/Race/Vet plus Windows/macOS results. Queued jobs are not passes. Repair any actionable runner failures without stopping independent work.
+
+
+### CI checkpoint — WAL snapshot-temp replacement regression
+
+- Test commit `4b982a16e6c6cf88fd3d95d7f948c017222f5d4d` push run #28135 (ID `50871110134`).
+- Latest plan/status documentation commit `0f5709d7ea7fb1f40f658fe0061e83a6df57b691` push run #28137 (ID `50871191977`).
+- Both runs currently report Linux Test, Windows native Automation, and macOS Unix validation as `queued`; Jobs API reports `steps: null`. No tests, Race, Vet, or native Automation pass/failure has been produced yet.
+- Continue source-level work while runners are queued; inspect actual logs when assigned and fix actionable failures. Do not treat queue state as a pass or as a source failure.
