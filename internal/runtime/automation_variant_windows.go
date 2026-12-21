@@ -278,7 +278,11 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 				if err == nil {
 					err = nestedScope.Close()
 				} else {
-					err = errors.Join(err, nestedScope.Close())
+					err = retainFailedNestedSafeArrayScope(
+						scope,
+						nestedScope,
+						fmt.Errorf("transfer nested SAFEARRAY to VARIANTARG %d: %w", i, err),
+					)
 				}
 				if err == nil {
 					buffer.layouts[i].vt = uint16(values[i].VARTYPE)
