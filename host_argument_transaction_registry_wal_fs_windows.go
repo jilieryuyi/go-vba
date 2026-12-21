@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"syscall"
 	"strings"
+	"syscall"
 )
 
 // cleanupStaleWALSnapshotTempsAtDirectory enumerates through the pinned
@@ -48,8 +48,8 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 		}
 		var native syscall.ByHandleFileInformation
 		infoErr := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native)
-		if infoErr == nil && native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
-			infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not a regular non-reparse file", name)
+		if infoErr == nil && (native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 || native.NumberOfLinks != 1) {
+			infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not a single-link regular non-reparse file", name)
 		}
 		if infoErr == nil {
 			var info os.FileInfo
@@ -57,9 +57,6 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 			if infoErr == nil && !info.Mode().IsRegular() {
 				infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not regular", name)
 			}
-		}
-		if infoErr == nil {
-			infoErr = verifyHostArgumentTransactionWALSingleLink(file)
 		}
 		if infoErr != nil {
 			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject stale WAL snapshot temp", fmt.Errorf("govba: inspect stale WAL snapshot temp %q: %w", name, infoErr)))
