@@ -17,7 +17,13 @@ import (
 // relative to RootDirectory; FILE_OPEN_REPARSE_POINT prevents following a
 // swapped final-component reparse point. The final disposition is applied to
 // the opened object, not a pathname that may now name a replacement.
-func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) (retErr error) {
+func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, nil)
+}
+
+// The callback is scoped to one cleanup invocation. It allows deterministic
+// replacement testing between directory enumeration and child-handle opens.
+func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.File, walPath string, walFile *os.File, afterEnumeration func() error) (retErr error) {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
@@ -27,6 +33,11 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 	entries, err := directory.ReadDir(-1)
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps through pinned Windows directory: %w", err)
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after Windows WAL snapshot-temp enumeration: %w", err)
+		}
 	}
 	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
 	for _, entry := range entries {
@@ -38,6 +49,11 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 			retErr = errors.Join(retErr, fmt.Errorf("govba: reject unsafe stale WAL snapshot temp name %q: %w", name, err))
 			continue
 		}
+		enumeratedInfo, infoErr := entry.Info()
+		if infoErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: inspect enumerated stale WAL snapshot temp %q: %w", name, infoErr))
+			continue
+		}
 		file, openErr := openHostArgumentTransactionStoreEntryForCleanupAt(directory, name)
 		if errors.Is(openErr, os.ErrNotExist) {
 			continue
@@ -47,16 +63,16 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 			continue
 		}
 		var native syscall.ByHandleFileInformation
-		infoErr := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native)
+		infoErr = syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native)
 		if infoErr == nil && (native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 || native.NumberOfLinks != 1) {
 			infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not a single-link regular non-reparse file", name)
 		}
+		var openedInfo os.FileInfo
 		if infoErr == nil {
-			var info os.FileInfo
-			info, infoErr = file.Stat()
-			if infoErr == nil && !info.Mode().IsRegular() {
-				infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not regular", name)
-			}
+			openedInfo, infoErr = file.Stat()
+		}
+		if infoErr == nil && (!openedInfo.Mode().IsRegular() || !enumeratedInfo.Mode().IsRegular() || !os.SameFile(enumeratedInfo, openedInfo)) {
+			infoErr = fmt.Errorf("%w: stale WAL snapshot temp %q changed after directory enumeration", ErrHostArgumentTransactionWALPathReplaced, name)
 		}
 		if infoErr != nil {
 			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject stale WAL snapshot temp", fmt.Errorf("govba: inspect stale WAL snapshot temp %q: %w", name, infoErr)))
