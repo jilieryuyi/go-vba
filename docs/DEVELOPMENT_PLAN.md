@@ -17538,3 +17538,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Correct the file-scope placement of the new validator in a follow-up commit before treating the source change as ready for validation.
 - [ ] Run gofmt, focused strict-marker tests, full Go tests, race, vet, and native Linux/Windows/macOS CI. The prior queued workflow was created before the final file-scope correction; obtain a run for the corrected main HEAD and inspect actual jobs/logs.
 - Progress: source guard and six grouped regression cases are committed on main; runtime and formatting verification are not yet established. This is a narrow validation-hardening increment, not a claim that the entire WAL lease lifecycle is complete.
+
+
+## 2026-12-22 — WAL lease alias-duplicate regression audit and validation checkpoint
+
+- [x] Re-audit all six case-insensitive alias fixtures against the actual Go source bytes and confirm the raw-string JSON literals contain ordinary quote characters (not literal backslash-quote sequences).
+- [x] Confirm the regression table exercises the production stale-marker cleanup path and checks rejected marker bytes remain unchanged; a fixture replacement that did not occur would leave a valid marker, which the cleanup path accepts, causing the test to fail.
+- [x] Reconfirm the positive control TestVerifiedStaleWALWriterLeaseAcceptsStrictlyValidMarker remains alongside the negative table, so strict parsing is checked for both rejection and acceptance.
+- [ ] Obtain executed focused/full Go tests, race, vet, and Linux/Windows/macOS native CI for the final main source. The previously observed jobs remain queued with steps=null; queued status is not validation.
+- Progress: source and grouped tests remain unchanged after this audit; test-fixture concern was investigated and found to be a display-escaping artifact, not a source defect. Validation remains open.
