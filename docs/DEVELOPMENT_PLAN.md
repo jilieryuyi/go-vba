@@ -15033,4 +15033,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_safearray_windows_test.go`; no new test file.
 - [ ] Run Windows amd64 SAFEARRAY focused tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual Actions logs and repair confirmed failures.
 - Progress: endpoint regression committed; runner-backed validation remains pending.
+- CI: Run #27415 (ID `50774914173`) was created for the test commit; latest status is Queued. Earlier runs #27410–#27414 also remain queued, so no execution evidence is available yet.
 - Test commit: `9bd89b068547a57f5581e9688ebb0c19d0b18520`.
