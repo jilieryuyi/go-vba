@@ -13766,3 +13766,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression committed; CI validation pending.
 - Commits: `7ac110b7` (bounded retry implementation), `502e16fc` (regression), `8727a43b` (test cleanup).
 - Next: inspect Event Sink and Connection Point cleanup retry interactions, then continue other WithEvents bind/rollback ownership paths.
+
+
+## 2026-12-21 — Audit native COM Connection Point lifecycle
+
+- [x] Review FindConnectionPoint ownership transfer, Advise reservation accounting, failed-Advise cookie retention, and Unadvise retry state.
+- [x] Review Connection Point Close serialization against in-flight Advise/Unadvise, active subscription accounting, and native Release retry behavior.
+- [x] Review STA event-source rollback and cleanup retry ordering across subscription, ByRef cleanup, connection point, and event sink; existing focused regression coverage was found for these paths.
+- [ ] Run Windows amd64 native Automation/Connection Point tests and full Linux/race/Vet plus amd64/arm64 cross-compilation through Actions; execution pending.
+- Progress: audit completed; no additional code change was justified by this pass. CI validation pending.
+- Next: inspect remaining COM event metadata/routing edge cases and verify actual Windows CI results when a runner is allocated.
