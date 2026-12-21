@@ -235,3 +235,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] CI validation pending; latest Actions run must be checked before reporting validation.
 - Progress: multi-leaf independent Release retry regression committed; runtime validation outstanding.
 - Next: review CI feedback and inspect whether nested UDT/array cleanup uses the same per-leaf retry guarantees under Host replacement.
+
+
+## Follow-up — nested UDT/array Host replacement cleanup audit
+
+- [x] Trace the shared Host replacement cleanup path for object-bearing values through `CloneOwnedObjectReferences` and `CloseOwnedObjectReferences`; cleanup traverses the complete owned value graph rather than treating a UDT or array container as a single opaque leaf.
+- [x] Verify existing grouped regressions cover both nesting directions: arrays containing UDTs with direct and nested-array object fields, and UDT properties containing nested arrays.
+- [x] Verify the regressions inject independent transient Release failures in distinct leaves, retain the previous Host value after rejected replacement, retry on the next replacement, avoid releasing successful siblings twice, and balance all leases at teardown.
+- [x] Keep the coverage in the existing `internal/interpreter/host_array_transaction_outcome_test.go`; no new test file.
+- [ ] Execute focused interpreter tests, Linux full/race/Vet, and Windows native Automation CI; source-level audit is not a test pass.
+- Progress: both graph nesting directions and multi-leaf retry behavior are already covered; no additional code change was justified by this audit. Runtime/CI validation remains pending.
