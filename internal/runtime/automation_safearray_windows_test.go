@@ -500,6 +500,15 @@ func TestBuildNativeAutomationSafeArrayKeepsUnallocatedArrayAsNullPointer(t *tes
 	}
 }
 
+func TestNativeSafeArrayBoundsRejectsReversedExtremeLongEndpoints(t *testing.T) {
+	// Unsigned subtraction wraps this reversed pair to a small positive count
+	// unless endpoint ordering is validated before computing cElements.
+	bound := ArrayBound{Lower: 1<<31 - 1, Upper: -(1 << 31)}
+	if _, err := nativeSafeArrayBounds([]ArrayBound{bound}); err == nil {
+		t.Fatalf("native SAFEARRAY bounds accepted reversed LONG endpoints %+v", bound)
+	}
+}
+
 func TestNativeSafeArrayBoundsRejectsZeroElementDimension(t *testing.T) {
 	// An inclusive portable bound with upper < lower would encode cElements=0.
 	// SAFEARRAYBOUND.cElements is required to be nonzero by [MS-OAUT].
