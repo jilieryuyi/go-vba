@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL lease acquire verification failure cleanup
+
+- [x] If the final parent-directory verification fails after marker write and directory sync, attempt identity-guarded cleanup of the exact marker created by that acquire.
+- [x] Preserve the original verification error and surface any cleanup error with `errors.Join`; cleanup refuses to follow a replaced parent or remove a replacement marker.
+- [ ] Add deterministic failure-injection coverage for the post-create verification failure path without introducing a separate test file.
+- [ ] Resolve or explicitly bound the marker-entry replacement race on Linux; directory-relative `unlinkat` pins the parent but cannot condition unlink on the previously checked inode.
+- [ ] Implement or document platform-specific Windows/macOS deletion guarantees and validate them in CI.
+- Progress: orphan-marker cleanup path closed for the ordinary verification-failure case; deterministic regression and cross-platform/atomicity work remain open.
+
 ## 2026-12-22 — WAL lease marker removal anchored to parent directory
 
 - [x] Add a Linux implementation that opens the parent directory with `O_DIRECTORY|O_NOFOLLOW`, verifies its identity, opens the marker relative to that pinned descriptor with `O_NOFOLLOW`, and removes it with `unlinkat`.
