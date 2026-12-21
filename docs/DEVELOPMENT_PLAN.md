@@ -17511,3 +17511,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] State that applications requiring an audit trail must retain the operator verification record separately.
 - [ ] Execute focused WAL lease tests and the full platform validation matrix when Actions runners are available.
 - Progress: API contract clarified in code documentation; no runtime behavior changed.
+
+
+## 2026-12-22 — Distinguish interrupted and malformed stale lease markers
+
+- [x] Tighten stale-marker parsing so only an empty marker or a JSON syntax error ending at the input boundary is treated as an interrupted write eligible for operator-verified cleanup.
+- [x] Reject malformed JSON syntax occurring before the end of the marker, rather than treating arbitrary garbage as a partially written record.
+- [x] Extend the existing consolidated strict-marker regression table with malformed object syntax, invalid delimiters, and non-JSON text; assert rejected marker bytes remain unchanged.
+- [ ] Execute focused WAL lease tests and cross-platform validation; Actions runner allocation remains pending.
+- Progress: parser guard and grouped regressions committed; runtime test execution is not yet verified.
