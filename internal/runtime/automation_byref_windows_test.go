@@ -378,7 +378,9 @@ func TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds(t 
 	// adapter before any COM method call. The release seam models the
 	// compensating Release failing once and succeeding on retry.
 	var invalidObject [2]uintptr
-	pointer := uintptr(unsafe.Pointer(&invalidObject[0]))
+	invalidObjectPointer := unsafe.Pointer(&invalidObject[0])
+	pointer := uintptr(invalidObjectPointer)
+	defer func() { runtime.KeepAlive(invalidObjectPointer) }()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
@@ -460,8 +462,8 @@ func TestNativeAutomationByRefDispatchSyncRetriesWritebackWithoutLosingReference
 	// The adapter only validates a non-NULL vtable during adoption. Override
 	// COM calls so this synthetic interface is never invoked as machine code.
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	pointer := uintptr(unsafe.Pointer(&object[0]))
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
@@ -510,8 +512,8 @@ func TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure(
 	if err != nil { t.Fatal(err) }
 
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	pointer := uintptr(unsafe.Pointer(&object[0]))
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
@@ -629,8 +631,8 @@ func TestNativeAutomationVariantByRefSyncRetainsNestedDispatchAcrossWritebackRet
 	if err != nil { t.Fatal(err) }
 
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	pointer := uintptr(unsafe.Pointer(&object[0]))
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	layout.vt = uint16(AutomationVTDispatch)
 	binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
@@ -682,8 +684,8 @@ func TestNativeAutomationVariantByRefCloseReleasesPendingNestedDispatch(t *testi
 	if err != nil { t.Fatal(err) }
 
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	pointer := uintptr(unsafe.Pointer(&object[0]))
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	layout.vt = uint16(AutomationVTDispatch)
 	binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
@@ -721,8 +723,8 @@ func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackR
 	binary.LittleEndian.PutUint64(storage, uint64(arrayPointer))
 
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	objectPointer := uintptr(unsafe.Pointer(&object[0]))
+	object, objectPointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	originalDim, originalLower, originalUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	originalGet, originalClear, originalDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
 	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
@@ -873,10 +875,9 @@ func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
 
 	dispatchVTable := [3]uintptr{1, 2, 3}
 	unknownVTable := [3]uintptr{4, 5, 6}
-	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
-	unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
-	dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
-	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+	dispatchObject, dispatchPointer := newByRefTestNativeCOMObject(&dispatchVTable)
+	unknownObject, unknownPointer := newByRefTestNativeCOMObject(&unknownVTable)
+	defer func() { runtime.KeepAlive(dispatchObject); runtime.KeepAlive(unknownObject) }()
 	dispatch, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
 	if err != nil { t.Fatal(err) }
 	unknown, err := AdoptNativeAutomationUnknownReference(unknownPointer)
@@ -1194,7 +1195,9 @@ func TestNativeAutomationByRefCloseRetriesDispatchRelease(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 
 	var invalidObject [2]uintptr
-	pointer := uintptr(unsafe.Pointer(&invalidObject[0]))
+	invalidObjectPointer := unsafe.Pointer(&invalidObject[0])
+	pointer := uintptr(invalidObjectPointer)
+	defer func() { runtime.KeepAlive(invalidObjectPointer) }()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
@@ -1347,8 +1350,8 @@ func TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure(t
 	if err != nil { t.Fatal(err) }
 
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	pointer := uintptr(unsafe.Pointer(&object[0]))
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
@@ -1407,8 +1410,8 @@ func TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure(t *testin
 	if err != nil { t.Fatal(err) }
 
 	vtable := [3]uintptr{1, 2, 3}
-	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	pointer := uintptr(unsafe.Pointer(&object[0]))
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	defer func() { runtime.KeepAlive(object) }()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
