@@ -243,7 +243,9 @@ func TestNativeAutomationFindConnectionPointFailedHRESULTRetainsUnexpectedOutput
 	if containerReleases != 1 || pointReleases != 1 {
 		t.Fatalf("initial Release attempts: container=%d point=%d want=1/1", containerReleases, pointReleases)
 	}
-	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("retry unexpected IConnectionPoint Release: %v", err) }
+	if err := sta.Do(func() error { return cleanupErr.RetryCleanup() }); err != nil {
+		t.Fatalf("retry unexpected IConnectionPoint Release on source STA: %v", err)
+	}
 	if containerReleases != 1 || pointReleases != 2 {
 		t.Fatalf("Release attempts after retry: container=%d point=%d want=1/2", containerReleases, pointReleases)
 	}
