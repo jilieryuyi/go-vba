@@ -233,7 +233,7 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	return directory, file, nil
 }
 
-func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath string, walFile *os.File, knownInfo os.FileInfo) error {
+func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath string, walFile *os.File, knownInfo os.FileInfo) (retErr error) {
 	if directory == nil {
 		return fmt.Errorf("%w: WAL directory handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
 	}
@@ -261,7 +261,7 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	if err != nil {
 		return fmt.Errorf("%w: reopen WAL relative to pinned directory: %v", ErrHostArgumentTransactionWALPathReplaced, err)
 	}
-	defer entry.Close()
+	defer func() { retErr = errors.Join(retErr, entry.Close()) }()
 	entryInfo, err := entry.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: inspect WAL directory entry: %w", err)
@@ -279,25 +279,21 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 }
 
 
-func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) ([]byte, error) {
+func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (data []byte, retErr error) {
 	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+ 	defer func() { retErr = errors.Join(retErr, file.Close()) }()
 	return io.ReadAll(file)
 }
 
-// verifyHostArgumentTransactionWALSnapshotDirectoryPath ensures the
-// replaceable parent pathname still identifies the directory pinned by the
-// WAL handle. Portable platforms cannot open the snapshot relative to that
-// handle, so callers check both before and after pathname-based operations.
-func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (os.FileInfo, error) {
+func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (info os.FileInfo, retErr error) {
 	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { retErr = errors.Join(retErr, file.Close()) }()
 	return file.Stat()
 }
 
