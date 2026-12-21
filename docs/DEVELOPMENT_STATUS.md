@@ -24742,3 +24742,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Run #27266 (ID `50760326677`, HEAD `445c21dd`), #27267 (ID `50760835946`, source `8c309075`), and #27268 (ID `50760862351`, tests `03b5fcbc`) all completed as `cancelled` before jobs were exposed (zero jobs).
 - These cancellations are not test failures and provide no validation evidence. The local alias-depth implementation and consolidated boundary regression remain committed; focused TypeLib, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain unverified.
+
+
+## 2026-12-21 — Iterative interface-inheritance traversal
+
+- [x] Audit `ResolveInterfaceInheritanceWithProvider`: the alias chain was bounded, but the interface ancestry itself still used recursive DFS and could grow the Go call stack on a deep acyclic graph.
+- [x] Replace recursive DFS with an explicit frame stack while preserving root-first depth-first order, active-path cycle detection, shared-ancestor deduplication, alias resolution, referenced-library loading, and context cancellation checks.
+- [x] Add an 8,192-interface linear ancestry regression in the existing `internal/typelib/provider_resolution_test.go`; no new test file.
+- [ ] Run focused TypeLib tests and Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair any failures.
+- Progress: implementation and consolidated deep-graph regression committed; executable validation pending.
+- Commits: `8f773edb` (iterative traversal), `65e903c8` (provider argument correction), `017ddce5` (deep graph regression).
