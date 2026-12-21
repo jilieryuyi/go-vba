@@ -695,3 +695,54 @@ func TestNativeAutomationReferenceCloseWaitsForActiveQueryInterface(t *testing.T
 		})
 	}
 }
+
+func TestNativeAutomationQueryInterfaceHRESULTAndNullOutputCleanup(t *testing.T) {
+	originalQuery := nativeCOMQueryInterfaceCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMQueryInterfaceCall = originalQuery; nativeCOMReleaseCall = originalRelease }()
+	tests := []struct {
+		name string
+		hresult uintptr
+		writeOutput bool
+		panicFirstRelease bool
+		wantReleaseAttempts int32
+		wantRetryableCleanup bool
+	}{
+		{name: "failed HRESULT without output", hresult: uintptr(uint32(0x80004005))},
+		{name: "failed HRESULT releases unexpected output", hresult: uintptr(uint32(0x80004005)), writeOutput: true, wantReleaseAttempts: 1},
+		{name: "failed HRESULT retains output after Release panic", hresult: uintptr(uint32(0x80004005)), writeOutput: true, panicFirstRelease: true, wantReleaseAttempts: 2, wantRetryableCleanup: true},
+		{name: "successful HRESULT with NULL output", hresult: 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer(); defer keepAlive()
+			output, keepOutputAlive := newFakeNativeAutomationReferencePointer(); defer keepOutputAlive()
+			var releases atomic.Int32
+			nativeCOMQueryInterfaceCall = func(function, got, iid, result uintptr) uintptr {
+				if got != pointer { t.Errorf("QueryInterface pointer = %#x, want %#x", got, pointer) }
+				if test.writeOutput { *(*uintptr)(unsafe.Pointer(result)) = output }
+				return test.hresult
+			}
+			nativeCOMReleaseCall = func(function, got uintptr) {
+				if got != output { t.Errorf("Release pointer = %#x, want output %#x", got, output) }
+				if releases.Add(1) == 1 && test.panicFirstRelease { panic(errors.New("injected compensating Release panic")) }
+			}
+			result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDUnknown)
+			if test.hresult == 0 && !test.writeOutput {
+				if err == nil || !strings.Contains(err.Error(), "succeeded with NULL interface") { t.Fatalf("QueryInterface error = %v, want successful-NULL diagnostic", err) }
+				if result != 0 { t.Fatalf("result = %#x, want zero", result) }
+				return
+			}
+			if err == nil { t.Fatal("QueryInterface succeeded for failing HRESULT") }
+			if result != 0 { t.Fatalf("failed QueryInterface result = %#x, want zero", result) }
+			if !strings.Contains(err.Error(), "HRESULT") { t.Fatalf("error = %v, want HRESULT diagnostic", err) }
+			if test.wantRetryableCleanup {
+				var cleanupErr *NativeAutomationQueryInterfaceError
+				if !errors.As(err, &cleanupErr) { t.Fatalf("error type %T, want retryable query cleanup error", err) }
+				if cleanupErr.Cleanup == nil { t.Fatal("retryable cleanup scope is nil") }
+				if retryErr := cleanupErr.RetryCleanup(); retryErr != nil { t.Fatalf("RetryCleanup: %v", retryErr) }
+			}
+			if got := releases.Load(); got != test.wantReleaseAttempts { t.Fatalf("Release attempts = %d, want %d", got, test.wantReleaseAttempts) }
+		})
+	}
+}
