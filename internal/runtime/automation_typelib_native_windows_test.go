@@ -577,3 +577,29 @@ func TestNativeAutomationAppendTypePromotesModuleVariables(t *testing.T) {
 		t.Fatalf("record fields were not retained: %#v", library.Types[1])
 	}
 }
+
+
+func TestNativeAutomationTypeLibMethodValidatesVTableEntry(t *testing.T) {
+	if _, err := nativeAutomationTypeLibMethod(0, 3, "GetTypeInfoCount"); err == nil {
+		t.Fatal("nil ITypeLib pointer unexpectedly accepted")
+	}
+
+	var nilVTable uintptr
+	object := uintptr(unsafe.Pointer(&nilVTable))
+	if _, err := nativeAutomationTypeLibMethod(object, 3, "GetTypeInfoCount"); err == nil {
+		t.Fatal("nil ITypeLib vtable unexpectedly accepted")
+	}
+
+	method := uintptr(1)
+	vtable := []uintptr{0, 0, 0, method, method}
+	objectPointer := uintptr(unsafe.Pointer(&vtable[0]))
+	if got, err := nativeAutomationTypeLibMethod(objectPointer, 3, "GetTypeInfoCount"); err != nil || got != method {
+		t.Fatalf("valid ITypeLib method = 0x%X, %v; want 0x%X", got, err, method)
+	}
+	if _, err := nativeAutomationTypeLibMethod(objectPointer, 2, "Release"); err == nil {
+		t.Fatal("nil ITypeLib vtable method unexpectedly accepted")
+	}
+	if _, err := nativeAutomationTypeLibMethod(objectPointer, ^uintptr(0), "overflow"); err == nil {
+		t.Fatal("overflowing ITypeLib vtable slot unexpectedly accepted")
+	}
+}
