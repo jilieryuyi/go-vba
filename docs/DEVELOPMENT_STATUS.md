@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL lease-marker restore-collision preservation regression
+
+- Test commit: `ef264f57ba0d0e31afacdd237cdb8e67324451ed`.
+- Added `TestWALLeaseMarkerRemovalPreservesQuarantineAfterRestoreCollision` to existing `host_argument_platform_linux_test.go`. The after-quarantine hook creates a replacement at the original marker name and returns an injected failure, forcing the original marker restoration to collide.
+- The test asserts both the injected cause and `syscall.EEXIST` remain discoverable, the replacement marker remains unchanged, and the original owned marker remains byte-for-byte under its quarantine name.
+- This closes an uncovered preservation guarantee; production implementation already preserves the quarantined object and reports the restore error, so no production change was warranted.
+- No local Go test execution is claimed. Latest observed workflow run #28104 (ID `50867004955`) still had Linux, Windows, and macOS jobs queued with no steps/logs. New test commit runner validation pending.
+- Registered-plan checkbox count after this update: 0 / 0 = NaN% (task-delivery ratio only).
+
 ## 2026-12-22 — Repeated Linux WAL quarantine restore-collision aggregation
 
 - Test commit: `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`.
