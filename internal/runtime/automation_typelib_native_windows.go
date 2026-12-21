@@ -1021,8 +1021,13 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		var childPointer uintptr
 		hr, _, _ = syscall.SyscallN(getRefTypeInfo, pointer, reference, uintptr(unsafe.Pointer(&childPointer)))
 		if int32(hr) < 0 {
-			if childPointer != 0 { nativeAutomationReleaseCOMPointer(childPointer) }
-			return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+			failure := fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+			if childPointer != 0 {
+				if releaseErr := nativeAutomationReleaseCOMPointer(childPointer); releaseErr != nil {
+					return nil, errors.Join(failure, fmt.Errorf("implemented type %d release unexpected ITypeInfo output: %w", index, releaseErr))
+				}
+			}
+			return nil, failure
 		}
 		if childPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) returned nil", index) }
 		child := &NativeAutomationTypeInfo{pointer: childPointer}
@@ -1033,7 +1038,11 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		var identity *typelib.Identity
 		if metadataErr == nil { identity, metadataErr = nativeAutomationContainingLibrary(child) }
 		closeErr := child.Close()
-		if metadataErr != nil { return nil, fmt.Errorf("implemented type %d metadata: %w", index, metadataErr) }
+		if metadataErr != nil {
+			failure := fmt.Errorf("implemented type %d metadata: %w", index, metadataErr)
+			if closeErr != nil { return nil, errors.Join(failure, fmt.Errorf("implemented type %d release: %w", index, closeErr)) }
+			return nil, failure
+		}
 		if closeErr != nil { return nil, fmt.Errorf("implemented type %d release: %w", index, closeErr) }
 		result = append(result, NativeAutomationImplementedTypeMetadata{Flags: flags, Type: metadata, Library: identity})
 	}
