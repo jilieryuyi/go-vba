@@ -5,6 +5,8 @@
 - [x] Keep both regressions beside existing Automation value conversion tests in `internal/runtime/automation_value_test.go`; no new test file.
 - [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
 - Progress: nested-depth regressions committed; execution validation pending.
+- Commit: `be271e8af999ede591d07a0e8ff10339f98df244`.
+- CI: Actions run #27447 (ID `50782551570`) is queued; no jobs have started and no test result is available. Earlier runs #27440–#27446 also remain queued.
 ## 2026-12-21 — Retry failed leaves in mixed nested Array/UDT cleanup
 
 - [x] Extend the existing mixed nested cleanup fixture to inject a transient returned error as well as a panic.
