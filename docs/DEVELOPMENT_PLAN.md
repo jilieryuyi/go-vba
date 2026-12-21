@@ -1,3 +1,10 @@
+## 2026-12-22 — WAL lease escaped JSON field-name alias regression
+
+- [x] Extend the grouped WAL writer lease field-name tests to cover JSON-escaped spelling of a case-insensitive alias; validation must compare decoded JSON tokens, not raw source bytes.
+- [x] Keep the new case in the existing `host_argument_test.go`; no additional test module.
+- [ ] Run focused WAL writer lease tests, full Go suite, race, vet, and native platform CI; current Actions jobs remain queued.
+- Progress: regression test committed. Runtime validation is pending; no pass is claimed.
+
 ## 2026-12-22 — WAL writer lease case-insensitive JSON field alias regression
 
 - [x] Add grouped table-driven coverage for case-insensitive duplicate aliases of all six recognized WAL lease marker fields (`version`, `pid`, `hostname`, `token`, `wal_path`, `created_at`).
