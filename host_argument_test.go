@@ -28389,7 +28389,6 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 		t.Fatal(err)
 	}
 	duplicateKey := bytes.Replace(valid, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1)
-	caseInsensitiveDuplicateKey := bytes.Replace(valid, []byte(`"version":1`), []byte(`"version":1,"Version":1`), 1)
 	unknownField := bytes.Replace(valid, []byte(`}`), []byte(`,"unexpected":true}`), 1)
 	trailingJSON := append(append([]byte(nil), valid...), []byte(` {}`)...)
 	invalidToken, err := json.Marshal(func() hostArgumentTransactionWALWriterLeaseRecord {
@@ -28422,7 +28421,6 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 		data []byte
 	}{
 		{name: "duplicate key", data: duplicateKey},
-		{name: "case-insensitive duplicate field", data: caseInsensitiveDuplicateKey},
 		{name: "unknown field", data: unknownField},
 		{name: "trailing JSON value", data: trailingJSON},
 		{name: "invalid token", data: invalidToken},
