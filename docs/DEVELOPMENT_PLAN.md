@@ -13972,3 +13972,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `b10432f8` (initial cleanup hardening), `3ac735a5` (remaining TYPEATTR sites), `049d0ce9` (nested type reference and TLIBATTR).
 - CI: prior run #27012 (`50725501374` after the docs commit) is pending with no jobs exposed at last check; rapid same-ref pushes have cancelled preceding queued runs. No run is marked as passed.
 - Next: batch the next code increment before updating this plan again; inspect ABI layout assertions and bounds for descriptor-derived arrays, then decide whether an injectable COM-call seam is maintainable without unsafe Go callbacks.
+
+## 2026-12-21 — Add native descriptor ABI field-offset regressions
+
+- [x] Extend the existing Windows native TypeLib test file with field-offset assertions for TYPEATTR, TYPEDESC, PARAMDESC, ELEMDESC, FUNCDESC, VARDESC, and PARAMDESCEX.
+- [x] Keep the checks beside the existing descriptor-size assertions; no new test file.
+- [x] Cover fields whose alignment/padding affects pointer interpretation, including TYPEATTR alias descriptor, FUNCDESC parameter array/flags, VARDESC value/element, and PARAMDESCEX embedded VARIANT.
+- [ ] Execute Windows amd64/arm64 and Linux CI stages to validate the assertions and compile targets; source-level expected offsets have not yet been executed in this environment.
+- Progress: descriptor size checks pre-existed; field-offset coverage added for critical ABI boundaries. Runtime validation remains pending.
+- Commits: `cb2e3f09` (offset assertions), `023644c0` (corrected expected offsets after layout arithmetic review).
+- Next: continue descriptor-derived count/bounds review and investigate whether a small call-table abstraction can support deterministic COM cleanup tests without Go callbacks.
