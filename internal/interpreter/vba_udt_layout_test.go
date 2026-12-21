@@ -6094,4 +6094,51 @@ func TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata(t *testing.T) {
 	if err := validateVBAUDTDestinationShapeSnapshot(arrayLayout, arrayValue); err == nil {
 		t.Fatal("expected Enum-tagged actual array element to be rejected for plain Long elements")
 	}
+
+	// The same declaration-shape rule must recurse through nested UDT fields
+	// and arrays of nested UDT values, not only inspect the outer UDT's fields.
+	nestedLayout, err := NewVBAUDTLayout("NestedPlainLong", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nestedEnum := runtime.UserDefinedValue("NestedPlainLong", map[string]runtime.Variant{
+		"Value": enumValue,
+	})
+	nestedFieldLayout, err := NewVBAUDTLayout("NestedFieldContainer", []VBAUDTFieldLayout{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &nestedLayout},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nestedFieldDestination := runtime.UserDefinedValue("NestedFieldContainer", map[string]runtime.Variant{
+		"Child": nestedEnum,
+	})
+	if err := validateVBAUDTDestinationShapeSnapshot(nestedFieldLayout, nestedFieldDestination); err == nil {
+		t.Fatal("expected Enum-tagged nested Long field to be rejected")
+	}
+
+	nestedArrayLayout, err := NewVBAUDTLayout("NestedArrayContainer", []VBAUDTFieldLayout{
+		{Name: "Children", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &nestedLayout, ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nestedPlain := runtime.UserDefinedValue("NestedPlainLong", map[string]runtime.Variant{"Value": runtime.Long(0)})
+	nestedArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, nestedPlain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := nestedArray.SetArrayAt([]int64{2}, nestedEnum); err != nil {
+		t.Fatal(err)
+	}
+	nestedArrayDestination := runtime.UserDefinedValue("NestedArrayContainer", map[string]runtime.Variant{
+		"Children": nestedArray,
+	})
+	if err := validateVBAUDTDestinationShapeSnapshot(nestedArrayLayout, nestedArrayDestination); err == nil {
+		t.Fatal("expected Enum-tagged nested array element to be rejected")
+	}
+}
 }
