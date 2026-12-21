@@ -108,11 +108,23 @@ func (cell *AutomationOwnedReferenceCell) retainPendingOwner(owner *AutomationOw
 
 // closeAutomationReferenceSnapshot preserves failed cleanup for ownership-aware
 // ByRef cells while retaining the ordinary borrowed-reference behavior.
-func closeAutomationReferenceSnapshot(reference AutomationReference, snapshot AutomationValue) error {
+func closeAutomationReferenceSnapshot(reference AutomationReference, snapshot AutomationValue) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &AutomationReferenceCallbackPanicError{
+				Operation: "AutomationReference.closeSnapshot",
+				Value:     recover(),
+			}
+		}
+	}()
 	if owner, ok := reference.(interface{ closeSnapshot(AutomationValue) error }); ok {
-		return owner.closeSnapshot(snapshot)
+		err = owner.closeSnapshot(snapshot)
+	} else {
+		err = CloseOwnedAutomationValue(snapshot)
 	}
-	return CloseOwnedAutomationValue(snapshot)
+	completed = true
+	return err
 }
 
 
