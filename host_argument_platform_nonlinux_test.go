@@ -60,6 +60,23 @@ func TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues(t *testing.T) 
 	if err := os.WriteFile(regularPath, []byte("orphan"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	// These targets expose a hard-link alias that must not be treated as an
+	// exclusive orphan temp. The verifier is implemented on the supported
+	// non-Linux platforms covered by this grouped test.
+	switch runtime.GOOS {
+	case "windows", "darwin", "freebsd", "openbsd", "netbsd", "dragonfly", "aix", "solaris":
+	default:
+		t.Skipf("hard-link count validation is not implemented on %s", runtime.GOOS)
+	}
+	hardlinkTarget := filepath.Join(t.TempDir(), "outside-hardlink.tmp")
+	const hardlinkSentinel = "external hard-link target must remain unchanged"
+	if err := os.WriteFile(hardlinkTarget, []byte(hardlinkSentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	hardlinkPath := filepath.Join(root, prefix+"hardlink.tmp")
+	if err := os.Link(hardlinkTarget, hardlinkPath); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
 	directoryPath := filepath.Join(root, prefix+"directory.tmp")
 	if err := os.Mkdir(directoryPath, 0700); err != nil {
 		t.Fatal(err)
@@ -70,6 +87,13 @@ func TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues(t *testing.T) 
 	}
 	if _, err := os.Lstat(regularPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("cleanup did not continue to remove regular orphan: %v", err)
+	}
+	if info, err := os.Lstat(hardlinkPath); err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("cleanup removed or changed hard-linked temp: info=%v err=%v", info, err)
+	}
+	hardlinkData, err := os.ReadFile(hardlinkTarget)
+	if err != nil || string(hardlinkData) != hardlinkSentinel {
+		t.Fatalf("hard-link target changed: data=%q err=%v", hardlinkData, err)
 	}
 	if info, err := os.Lstat(directoryPath); err != nil || !info.IsDir() {
 		t.Fatalf("rejected directory temp changed: info=%v err=%v", info, err)
