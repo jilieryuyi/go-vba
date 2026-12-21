@@ -592,15 +592,21 @@ func TestCloneOwnedAutomationValueRetainsPartialCloneReturnedWithError(t *testin
 func TestCloneOwnedAutomationValueDoesNotReleaseSourceWhenProviderReturnsItWithError(t *testing.T) {
 	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
 	providerErr := errors.New("provider failed after returning source wrapper")
-	source := &partialAutomationCloneRetryObject{
-		name: "Source", state: state,
+	earlierClone := &partialAutomationCloneRetryObject{name: "EarlierClone", state: state}
+	earlierSource := &partialAutomationCloneRetryObject{
+		name: "EarlierSource", state: state, returnClone: earlierClone,
 	}
+	source := &partialAutomationCloneRetryObject{name: "Source", state: state}
 	source.returnClone = source
 	source.returnErr = providerErr
 
 	_, err := CloneOwnedAutomationValue(AutomationValue{
-		VARTYPE: AutomationVTUnknown,
-		Value:   source,
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: earlierSource},
+			{VARTYPE: AutomationVTDispatch, Value: source},
+		},
 	})
 	if err == nil {
 		t.Fatal("expected clone contract error")
@@ -613,6 +619,12 @@ func TestCloneOwnedAutomationValueDoesNotReleaseSourceWhenProviderReturnsItWithE
 	}
 	if state.calls["Source"] != 0 {
 		t.Fatalf("source wrapper Close calls = %d, want 0; caller ownership must remain intact", state.calls["Source"])
+	}
+	if state.calls["EarlierClone"] != 1 {
+		t.Fatalf("earlier acquired clone Close calls = %d, want 1 rollback", state.calls["EarlierClone"])
+	}
+	if got, want := state.order, []string{"EarlierClone"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("rollback order = %v, want %v", got, want)
 	}
 }
 
