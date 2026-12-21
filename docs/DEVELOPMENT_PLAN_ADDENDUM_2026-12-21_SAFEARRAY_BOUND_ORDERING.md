@@ -214,3 +214,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] CI validation pending; this regression has not yet been confirmed by Actions.
 - Progress: object-bearing snapshot/compensation cleanup regression committed; runtime validation outstanding.
 - Next: inspect any test failures and continue with release-failure injection during replacement of object-bearing Host values, ensuring the adapter's failed-release ownership contract is explicit.
+
+## Follow-up — Host replacement with transient object Release failure
+
+- [x] Extended the existing object-bearing Host array fixture with a one-shot object Release failure and explicit attempt/success accounting.
+- [x] Added `TestHostArrayReplacementRetainsOldObjectGraphWhenReleaseFails`: a rejected replacement leaves the old Host property and its failed object-reference leaf owned by the Host; the replacement's temporary cloned graph is released.
+- [x] Retried the replacement and verified the retained old lease is released exactly once, the new Host value remains owned until teardown, and all object-reference clones are eventually balanced by successful releases.
+- [x] Kept the regression in `host_array_transaction_outcome_test.go`; no new test file.
+- [ ] CI validation pending; check Actions after the latest commit and do not infer success from pending/cancelled runs.
+- Progress: transient Host Release retry ownership regression committed; runtime validation outstanding.
+- Next: inspect Windows/Unix CI and any failures; then cover Host replacement where multiple object leaves fail independently during one old-value cleanup, reusing the same test module.
