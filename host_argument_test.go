@@ -28389,6 +28389,12 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 		t.Fatal(err)
 	}
 	duplicateKey := bytes.Replace(valid, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1)
+	duplicateVersionAlias := bytes.Replace(valid, []byte(`"version":1`), []byte(`"version":1,"Version":1`), 1)
+	duplicatePIDAlias := bytes.Replace(valid, []byte(`"pid":`), []byte(`"pid":`+strconv.Itoa(validRecord.PID)+`, "PID":`+strconv.Itoa(validRecord.PID)), 1)
+	duplicateHostnameAlias := bytes.Replace(valid, []byte(`"hostname":"test-host"`), []byte(`"hostname":"test-host","HOSTNAME":"test-host"`), 1)
+	duplicateTokenAlias := bytes.Replace(valid, []byte(`"token":"`+validRecord.Token+`"`), []byte(`"token":"`+validRecord.Token+`","TOKEN":"`+validRecord.Token+`"`), 1)
+	duplicateWALPathAlias := bytes.Replace(valid, []byte(`"wal_path":"`+path+`"`), []byte(`"wal_path":"`+path+`","WAL_PATH":"`+path+`"`), 1)
+	duplicateCreatedAtAlias := bytes.Replace(valid, []byte(`"created_at":"`+validRecord.CreatedAt+`"`), []byte(`"created_at":"`+validRecord.CreatedAt+`","CREATED_AT":"`+validRecord.CreatedAt+`"`), 1)
 	unknownField := bytes.Replace(valid, []byte(`}`), []byte(`,"unexpected":true}`), 1)
 	trailingJSON := append(append([]byte(nil), valid...), []byte(` {}`)...)
 	invalidToken, err := json.Marshal(func() hostArgumentTransactionWALWriterLeaseRecord {
@@ -28421,6 +28427,12 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 		data []byte
 	}{
 		{name: "duplicate key", data: duplicateKey},
+		{name: "case-insensitive version alias", data: duplicateVersionAlias},
+		{name: "case-insensitive PID alias", data: duplicatePIDAlias},
+		{name: "case-insensitive hostname alias", data: duplicateHostnameAlias},
+		{name: "case-insensitive token alias", data: duplicateTokenAlias},
+		{name: "case-insensitive WAL path alias", data: duplicateWALPathAlias},
+		{name: "case-insensitive creation time alias", data: duplicateCreatedAtAlias},
 		{name: "unknown field", data: unknownField},
 		{name: "trailing JSON value", data: trailingJSON},
 		{name: "invalid token", data: invalidToken},
