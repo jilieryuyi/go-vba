@@ -25555,3 +25555,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added delegating compile-time counterparts for the hook helper to `host_argument_transaction_registry_wal_fs_windows.go` and `host_argument_transaction_registry_wal_fs_other.go`. The Darwin implementation retains the active deterministic hook; non-Darwin paths skip before invoking it.
 - Commits: Windows counterpart `c11fb642`, generic fallback counterpart `77425278`, plan update `71c84ec2`.
 - Validation remains pending. The latest available Actions run #28403 (ID `50899640385`) targets HEAD `fe700905` before these two platform-stub commits and is queued. A fresh run for the current docs-updated HEAD must be inspected; no CI result is yet available.
+
+
+### Darwin quarantine filename-length hardening
+
+- Found an edge case in the quarantine name: prefixing the original marker basename with a random suffix can exceed the filesystem's per-component name limit even when the original marker name itself is valid. That would make safe release fail and leave the lease stuck.
+- Changed Darwin quarantine naming to a fixed short `.govba-wal-lease-remove-` prefix plus 128 bits of randomness; the move remains descriptor-relative and uses exclusive rename to avoid collisions.
+- Added `TestDarwinWALWriterLeaseMarkerRemovalSupportsLongMarkerNames` in the existing shared non-Linux platform test file. It exercises a 226-byte marker basename and asserts successful removal leaves no quarantine residue. Added only a standard-library `strings` import; no new test file.
+- Commits: bounded quarantine name `2ce7a552`; regression `c6f6798d`; plan update `16efffbc`.
+- Validation: source and test reviewed from GitHub contents; gofmt and runtime tests have not been executed. Latest workflow #28408 (ID `50900078857`) targets the implementation commit and is queued with no runner execution evidence. Follow-up run for the test/docs commits must also be checked.
