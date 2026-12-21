@@ -183,3 +183,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - Progress: post-insertion cleanup retry regression committed; validation pending.
 - Audit note: the implementation's temporary resource is registered in the parent scope before SafeArrayPutElement. A failed temporary.Close therefore remains owned by that scope and is retried in reverse registration order before the outer descriptor cleanup.
 - Next: verify the fake native insertion semantics and run Windows CI without allowing repeated push cancellations to be mistaken for validation; then return to Host compensation recovery semantics.
+
+## Follow-up — audit Host compensation retry boundary and nested cleanup order
+
+- [x] Audited multi-target ReDim/Erase commit and reverse compensation paths in `internal/interpreter/arrays.go`.
+- [x] Confirmed current code attempts every compensation and joins all errors, but a failed external Host setter compensation is not durably queued for a later retry. The previous-value snapshots are transaction-scoped and released on return.
+- [x] Deferred automatic Host compensation retry: the current Host setter outcome contract only reports whether a write committed and an error; it does not provide an idempotency token, compare-and-swap guard, or safe retry contract. Blindly replaying a setter later could overwrite a subsequent user/Host change. A durable retry design needs an explicit Host transaction/reconciliation contract, not just a closure queue.
+- [x] Corrected the post-insertion VariantClear regression's native pointer nil check and strengthened it to assert nested descriptor destruction precedes outer descriptor destruction after retry.
+- [ ] Windows CI validation pending; no local Windows execution available in this workflow.
+- Progress: Host retry safety boundary documented; nested cleanup ordering regression committed.
+- Next: inspect Host setter outcome interfaces and document a backward-compatible opt-in compensation capability, then continue SAFEARRAY multi-level failure ordering coverage.
