@@ -13059,3 +13059,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite.
 - Progress: A2/A3 native SAFEARRAY construction now shares the same scope-lifetime boundary already applied to BYREF and DISPPARAMS; runtime validation pending.
 - Commits: 6cc80f632abb3d3fcdea3baede182d426b713862, 555997f56a6ed9880ab6731111da5c140a326b21.
+
+
+## 2026-12-21 — SAFEARRAY COM reference rollback on failed insertion
+
+- [x] Add a focused regression proving VT_DISPATCH temporary VARIANT AddRef is balanced by VariantClear when SafeArrayPutElement returns a failure HRESULT.
+- [x] Verify the failed insertion does not destroy the descriptor early; the resource scope destroys it exactly once during Close.
+- [x] Verify the original adopted IDispatch reference remains independently owned and is released only when its wrapper closes.
+- [ ] Execute Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite.
+- Progress: A2/A3 now has explicit failed-PutElement reference-count rollback coverage in addition to successful VT_DISPATCH/VT_UNKNOWN copy coverage; runtime validation pending.
+- Commit: 585fb6be61a612fab3d5ea8ae175f58106e1983d.
