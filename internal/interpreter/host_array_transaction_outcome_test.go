@@ -668,3 +668,87 @@ func TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently(t *testin
 		t.Fatalf("extra Release attempts = %d, want exactly 2 failed attempts", host.state.releaseAttempts-host.state.releases)
 	}
 }
+
+
+func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
+	state := &hostArrayObjectReferenceState{
+		failReleaseIDs:   map[string]bool{"default-direct": true, "element-child-1": true},
+		failedReleaseIDs: make(map[string]bool),
+	}
+	makeNode := func(directID, childPrefix string) runtime.Variant {
+		children, err := runtime.ArrayWithBounds(
+			[]runtime.ArrayBound{{Lower: -1, Upper: 1}},
+			runtime.ObjectValue(&hostArrayObjectReference{state: state, id: childPrefix + "-default"}),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for index := int64(-1); index <= 1; index++ {
+			if err := children.SetArrayAt([]int64{index}, runtime.ObjectValue(&hostArrayObjectReference{
+				state: state,
+				id:    fmt.Sprintf("%s-%d", childPrefix, index),
+			})); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return runtime.UserDefinedValueWithIdentity("Node", "project-a:module-a:Node", map[string]runtime.Variant{
+			"Direct":   runtime.ObjectValue(&hostArrayObjectReference{state: state, id: directID}),
+			"Children": children,
+		})
+	}
+
+	initial, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 2, Upper: 2}},
+		makeNode("default-direct", "default-child"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := initial.SetArrayAt([]int64{2}, makeNode("element-direct", "element-child")); err != nil {
+		t.Fatal(err)
+	}
+	owned, err := runtime.CloneOwnedObjectReferences(initial)
+	if err != nil {
+		t.Fatalf("clone nested Host array ownership: %v", err)
+	}
+	host := &objectBearingOutcomeHostArrays{
+		values: map[string]runtime.Variant{"a": owned},
+		writes: make(map[string]int),
+		state:  state,
+	}
+	replacement, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.Long(99),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	committed, writeErr := host.LetMemberWithOutcome("A", replacement)
+	if committed || !errors.Is(writeErr, errHostArrayObjectReleaseOnce) {
+		t.Fatalf("nested replacement outcome = (%v, %v), want retained old value and Release error", committed, writeErr)
+	}
+	if len(state.failedReleaseIDs) != 2 {
+		t.Fatalf("independently failed nested object leaves = %d (%v), want 2", len(state.failedReleaseIDs), state.failedReleaseIDs)
+	}
+	if !state.failedReleaseIDs["default-direct"] || !state.failedReleaseIDs["element-child-1"] {
+		t.Fatalf("failed nested leaves = %v, want default-direct and element-child-1", state.failedReleaseIDs)
+	}
+
+	committed, writeErr = host.LetMemberWithOutcome("A", replacement)
+	if !committed || writeErr != nil {
+		t.Fatalf("nested replacement retry outcome = (%v, %v), want committed", committed, writeErr)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.values["a"]); err != nil {
+		t.Fatalf("close replacement Host value: %v", err)
+	}
+	if state.active != 0 {
+		t.Fatalf("active nested object references after retry and teardown = %d, want 0", state.active)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("nested clone/release mismatch = %d/%d", state.clones, state.releases)
+	}
+	if state.releaseAttempts-state.releases != 2 {
+		t.Fatalf("extra nested Release attempts = %d, want exactly 2 failed attempts", state.releaseAttempts-state.releases)
+	}
+}
