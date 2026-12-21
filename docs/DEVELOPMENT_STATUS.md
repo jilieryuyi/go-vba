@@ -25481,3 +25481,6 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added a handle-scoped sync fault-injection field for deterministic lifecycle tests. Updated the existing release/reacquire regression to exercise the retained directory handle (the old path callback was bypassed by the non-nil directory handle); skip only where directory sync is not supported.
 - Limitation: Windows and generic fallback platforms do not gain Unix-equivalent directory-entry crash durability from this change; they avoid an unsupported operation and report that capability accurately.
 - Validation: pending gofmt, focused/full tests, race, vet, and native platform CI. No pass is claimed before runner logs.
+
+
+- Follow-up test hygiene: moved the unsupported-directory-sync skip before lease acquisition, preventing a skipped Windows/generic test from leaving a live in-process lease and open directory handle.
