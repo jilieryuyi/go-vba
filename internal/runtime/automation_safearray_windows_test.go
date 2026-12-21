@@ -104,14 +104,14 @@ func TestReadNativeSafeArrayBoundsRestoresPortableDimensionOrder(t *testing.T) {
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 2, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
 		bounds := map[uintptr]int32{1: -2, 2: 10}
-		*(*int32)(unsafe.Pointer(output)) = bounds[dimension]
+		*(*int32)(output) = bounds[dimension]
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, dimension uintptr, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
 		bounds := map[uintptr]int32{1: 0, 2: 12}
-		*(*int32)(unsafe.Pointer(output)) = bounds[dimension]
+		*(*int32)(output) = bounds[dimension]
 		return 0
 	}
 	got, err := readNativeSafeArrayBounds(0x44)
@@ -134,15 +134,15 @@ func TestReadNativeSafeArrayBoundsReportsDimensionHRESULT(t *testing.T) {
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 2, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
 		if dimension == 2 {
 			return uintptr(uint32(0x80004005))
 		}
-		*(*int32)(unsafe.Pointer(output)) = 0
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 1
 		return 0
 	}
 	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "dimension 2") {
@@ -156,12 +156,12 @@ func TestReadNativeSafeArrayBoundsRejectsInvertedBounds(t *testing.T) {
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 5
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 5
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 4
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 4
 		return 0
 	}
 	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "invalid bounds") {
@@ -175,16 +175,16 @@ func TestNativeAutomationSafeArrayElementReportsGetElementHRESULT(t *testing.T) 
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayGetElementCall = oldDim, oldLower, oldUpper, oldGet
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	calls := 0
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, _ uintptr) uintptr {
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 		calls++
 		return uintptr(uint32(0x80004005))
 	}
@@ -225,11 +225,11 @@ func TestReadNativeSafeArrayBoundsReportsUBoundHRESULT(t *testing.T) {
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, _ uintptr) uintptr {
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, _ unsafe.Pointer) uintptr {
 		return uintptr(uint32(0x80004005))
 	}
 	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "SafeArrayGetUBound") {
@@ -255,16 +255,16 @@ func TestNativeAutomationSafeArrayElementRetriesFailedTemporaryVariantClear(t *t
 		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 42
 		return 0
@@ -364,16 +364,16 @@ func TestNativeAutomationSafeArrayElementWithClosedScopeDoesNotDoubleClear(t *te
 		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 7
 		return 0
@@ -404,7 +404,7 @@ func TestNativeAutomationSafeArrayPutFailureDefersDestroyUntilTemporaryVariantRe
 	}()
 	putCalls, clearCalls, destroyCalls := 0, 0, 0
 	var events []string
-	safeArrayPutElementCall = func(array, indices, value uintptr) uintptr {
+safeArrayPutElementCall = func(array, indices, value unsafe.Pointer) uintptr {
 		putCalls++
 		if putCalls == 2 {
 			events = append(events, "put-failed")
@@ -535,16 +535,16 @@ func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *tes
 	nativeCOMReleaseCall = func(_ uintptr, pointer uintptr) { releases[pointer]++ }
 
 	const arrayPointer = uintptr(0x778800)
-	safeArrayCreateCall = func(vartype, dimensions, bounds uintptr) (uintptr, error) {
+	safeArrayCreateCall = func(vartype, dimensions, bounds unsafe.Pointer) (uintptr, error) {
 		if vartype != uintptr(AutomationVTVariant) { t.Fatalf("SAFEARRAY element VARTYPE=%#x", vartype) }
 		if dimensions != 1 { t.Fatalf("SAFEARRAY dimensions=%d want 1", dimensions) }
 		if bounds == 0 { t.Fatal("SAFEARRAY bounds pointer is NULL") }
 		return arrayPointer, nil
 	}
 	var copied []uintptr
-	safeArrayPutElementCall = func(gotArray, _ uintptr, value uintptr) uintptr {
+safeArrayPutElementCall = func(gotArray, _ unsafe.Pointer, value unsafe.Pointer) uintptr {
 		if gotArray != arrayPointer { t.Fatalf("SafeArrayPutElement array=%#x", gotArray) }
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(value))
+		layout := (*nativeVARIANTARGLayout)(value)
 		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 		switch AutomationVARTYPE(layout.vt) {
 		case AutomationVTDispatch, AutomationVTUnknown:
@@ -560,7 +560,7 @@ func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *tes
 		}
 	}
 	variantClearCall = func(value uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(value))
+		layout := (*nativeVARIANTARGLayout)(value)
 		if layout.vt == uint16(AutomationVTDispatch) || layout.vt == uint16(AutomationVTUnknown) {
 			pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 			nativeCOMReleaseCall(3, pointer)
@@ -678,20 +678,20 @@ func TestNativeAutomationSafeArrayElementSerializesAgainstClose(t *testing.T) {
 
 	const pointer = uintptr(0x992200)
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	getStarted, releaseGet := make(chan struct{}), make(chan struct{})
-	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+safeArrayGetElementCall = func(got, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != pointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer) }
 		close(getStarted)
 		<-releaseGet
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 19
 		return 0
@@ -746,23 +746,23 @@ func TestNativeAutomationSafeArrayElementSerializesAgainstTransfer(t *testing.T)
 
 	const pointer = uintptr(0x993300)
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	getStarted := make(chan struct{})
 	releaseGet := make(chan struct{})
-	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+safeArrayGetElementCall = func(got, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != pointer {
 			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer)
 		}
 		close(getStarted)
 		<-releaseGet
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 23
 		return 0
@@ -847,7 +847,7 @@ func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T)
 	}()
 
 	createCalls := 0
-	safeArrayCreateCall = func(_, _, _ uintptr) (uintptr, error) {
+	safeArrayCreateCall = func(_, _, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
 		switch createCalls {
 		case 1:
@@ -861,7 +861,7 @@ func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T)
 	}
 
 	var inserted []struct { array uintptr; vartype uint16; nested uintptr }
-	safeArrayPutElementCall = func(array, _, element uintptr) uintptr {
+safeArrayPutElementCall = func(array, _, element unsafe.Pointer) uintptr {
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(element))
 		entry := struct { array uintptr; vartype uint16; nested uintptr }{array: array, vartype: layout.vt}
 		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
@@ -925,14 +925,14 @@ func TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuter
 	}()
 
 	createCalls, putCalls, clearCalls := 0, 0, 0
-	safeArrayCreateCall = func(_, _, _ uintptr) (uintptr, error) {
+	safeArrayCreateCall = func(_, _, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
 		if createCalls == 1 { return 0x3000, nil }
 		if createCalls == 2 { return 0x4000, nil }
 		t.Fatalf("unexpected SafeArrayCreate call %d", createCalls)
 		return 0, nil
 	}
-	safeArrayPutElementCall = func(array, _, _ uintptr) uintptr {
+safeArrayPutElementCall = func(array, _, _ unsafe.Pointer) uintptr {
 		putCalls++
 		if array == 0x3000 { return uintptr(uint32(0x80004005)) }
 		return 0
@@ -1040,17 +1040,17 @@ func TestNativeAutomationSafeArrayElementPanicReleasesReadPin(t *testing.T) {
 
 	const pointer = uintptr(0x8899)
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	cause := fmt.Errorf("injected SafeArrayGetElement panic")
-	safeArrayGetElementCall = func(_, _, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_, _, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		panic(cause)
 	}
@@ -1126,7 +1126,7 @@ func TestBuildNativeAutomationSafeArrayPutPanicCleansTemporaryAndRetainsArrayFor
 		safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall = originalPut, originalClear, originalDestroy
 	}()
 	putCalls, clearCalls, destroyCalls := 0, 0, 0
-	safeArrayPutElementCall = func(uintptr, uintptr, uintptr) uintptr {
+safeArrayPutElementCall = func(uintptr, unsafe.Pointer, unsafe.Pointer) uintptr {
 		putCalls++
 		panic(errors.New("injected SafeArrayPutElement panic"))
 	}
@@ -1251,12 +1251,12 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 		}
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = -1
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = -1
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	if got := array.Len(); got != 2 {
@@ -1297,18 +1297,18 @@ func TestReadNativeSafeArrayBoundsRecoversDimensionCallbackPanics(t *testing.T) 
 			name: "get lower bound",
 			setup: func() {
 				safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-				safeArrayGetLBoundCall = func(uintptr, uintptr, uintptr) uintptr { panic("get lower panic") }
+				safeArrayGetLBoundCall = func(uintptr, uintptr, unsafe.Pointer) uintptr { panic("get lower panic") }
 			},
 		},
 		{
 			name: "get upper bound",
 			setup: func() {
 				safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-				safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-					*(*int32)(unsafe.Pointer(output)) = 0
+				safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+					*(*int32)(output) = 0
 					return 0
 				}
-				safeArrayGetUBoundCall = func(uintptr, uintptr, uintptr) uintptr { panic("get upper panic") }
+				safeArrayGetUBoundCall = func(uintptr, uintptr, unsafe.Pointer) uintptr { panic("get upper panic") }
 			},
 		},
 	}
@@ -1334,18 +1334,18 @@ func TestNativeAutomationSafeArrayPanickedElementClearsBeforeDeferredDestroy(t *
 		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	array := &NativeAutomationSafeArray{pointer: 0x6677}
 	var clearCalls, destroyCalls int
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
 			t.Fatalf("reentrant Close error=%v, want cleanup-in-progress", err)
@@ -1395,18 +1395,18 @@ func TestNativeAutomationSafeArrayElementClearsTemporaryBeforeDeferredDestroyFai
 		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	array := &NativeAutomationSafeArray{pointer: 0x778899}
 	var clearCalls, destroyCalls int
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 7)
 		if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
