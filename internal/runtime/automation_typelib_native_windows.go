@@ -1414,6 +1414,24 @@ func nativeAutomationAppendType(library *typelib.Library, value typelib.Type) {
 	library.Types = append(library.Types, value)
 }
 
+// nativeAutomationSnapshotTypeInfo guarantees a child ITypeInfo release attempt
+// if copying its metadata panics, while preserving normal-path Close errors.
+func nativeAutomationSnapshotTypeInfo(
+	snapshot func() (typelib.Type, error),
+	closeInfo func() error,
+) (value typelib.Type, snapshotErr, closeErr error) {
+	completed := false
+	defer func() {
+		if !completed {
+			_ = closeInfo()
+		}
+	}()
+	value, snapshotErr = snapshot()
+	closeErr = closeInfo()
+	completed = true
+	return value, snapshotErr, closeErr
+}
+
 // Snapshot loads every exported ITypeInfo into a host-neutral typelib.Library.
 // Each child ITypeInfo is independently acquired and released during the pass.
 func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error) {
@@ -1433,13 +1451,9 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 		info, acquireErr := library.TypeInfo(index)
 		if acquireErr != nil { return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d): %w", index, acquireErr) }
 		// Keep an immediate fallback for an unexpected panic while copying the
-		// type. The explicit Close below still reports ordinary release errors.
-		typeValue, snapshotErr, closeErr := func() (typelib.Type, error, error) {
-			defer info.Close()
-			value, snapshotErr := info.SnapshotType()
-			closeErr := info.Close()
-			return value, snapshotErr, closeErr
-		}()
+		// type. The helper reports ordinary release errors without issuing a
+		// redundant second Close after a successful normal-path release.
+		typeValue, snapshotErr, closeErr := nativeAutomationSnapshotTypeInfo(info.SnapshotType, info.Close)
 		var typeErrors []error
 		if snapshotErr != nil { typeErrors = append(typeErrors, fmt.Errorf("type info %d snapshot: %w", index, snapshotErr)) }
 		if closeErr != nil { typeErrors = append(typeErrors, fmt.Errorf("type info %d release: %w", index, closeErr)) }
