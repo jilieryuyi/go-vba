@@ -4,6 +4,7 @@ package govba
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
