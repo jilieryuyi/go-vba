@@ -433,3 +433,131 @@ func TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndCont
 	}
 }
 
+type hostArrayObjectReferenceState struct {
+	active int
+	clones int
+	releases int
+}
+
+type hostArrayObjectReference struct {
+	state  *hostArrayObjectReferenceState
+	closed bool
+}
+
+func (o *hostArrayObjectReference) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.active++
+	o.state.clones++
+	return &hostArrayObjectReference{state: o.state}, nil
+}
+
+func (o *hostArrayObjectReference) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.closed = true
+	o.state.active--
+	o.state.releases++
+	return nil
+}
+
+type objectBearingOutcomeHostArrays struct {
+	values map[string]runtime.Variant
+	writes map[string]int
+	state  *hostArrayObjectReferenceState
+}
+
+func (h *objectBearingOutcomeHostArrays) ReadMember(name string) (runtime.Variant, error) {
+	value, ok := h.values[strings.ToLower(name)]
+	if !ok {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	return runtime.CloneOwnedObjectReferences(value)
+}
+
+func (h *objectBearingOutcomeHostArrays) LetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
+	key := strings.ToLower(name)
+	h.writes[key]++
+	next, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil {
+		return false, err
+	}
+	if err := runtime.CloseOwnedObjectReferences(h.values[key]); err != nil {
+		_ = runtime.CloseOwnedObjectReferences(next)
+		return false, err
+	}
+	h.values[key] = next
+	if key == "b" && h.writes[key] == 1 {
+		return true, errors.New("object-bearing Host setter failed after publishing B")
+	}
+	if key == "b" && h.writes[key] == 2 {
+		return true, errors.New("object-bearing Host compensation failed after publishing B")
+	}
+	return true, nil
+}
+
+func newObjectBearingOutcomeHostArrays(t *testing.T) *objectBearingOutcomeHostArrays {
+	t.Helper()
+	state := &hostArrayObjectReferenceState{}
+	values := make(map[string]runtime.Variant, 2)
+	for _, name := range []string{"a", "b"} {
+		initial, err := runtime.ArrayWithBounds(
+			[]runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			runtime.ObjectValue(&hostArrayObjectReference{state: state}),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owned, err := runtime.CloneOwnedObjectReferences(initial)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values[name] = owned
+	}
+	return &objectBearingOutcomeHostArrays{
+		values: values,
+		writes: make(map[string]int),
+		state:  state,
+	}
+}
+
+func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCompensationErrors(t *testing.T) {
+	for _, statement := range []string{
+		"ReDim obj.A(0 To 2), obj.B(0 To 2)",
+		"Erase obj.A, obj.B",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			host := newObjectBearingOutcomeHostArrays(t)
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.Execute(parseStatementsForContext(statement))
+			if err == nil ||
+				!strings.Contains(err.Error(), "failed after publishing B") ||
+				!strings.Contains(err.Error(), "compensation failed after publishing B") {
+				t.Fatalf("transaction error = %v, want commit and compensation errors", err)
+			}
+			if got, want := host.writes["a"], 2; got != want {
+				t.Fatalf("A writes = %d, want commit plus compensation (%d)", got, want)
+			}
+			if got, want := host.writes["b"], 2; got != want {
+				t.Fatalf("B writes = %d, want commit plus compensation (%d)", got, want)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("context Close: %v", err)
+			}
+			for name, value := range host.values {
+				if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+					t.Fatalf("close Host property %s: %v", name, err)
+				}
+			}
+			if host.state.active != 0 {
+				t.Fatalf("object reference leases still active=%d (clones=%d releases=%d)", host.state.active, host.state.clones, host.state.releases)
+			}
+			if host.state.clones != host.state.releases {
+				t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d", host.state.clones, host.state.releases)
+			}
+		})
+	}
+}
+
