@@ -15855,3 +15855,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add targeted regression coverage only if a concrete uncovered transaction-level ordering or lifecycle defect is identified; then run focused runtime tests and the full Linux/Windows matrix on real runners.
 - [ ] Obtain actual runner-backed Linux full/race/Vet and Windows native Automation/Vet/checkptr plus amd64/arm64 cross-compilation results.
 - Progress: source audit completed without a confirmed defect; no speculative code change made. Current Actions push run #27685 (ID `50816865288`) is pending with zero jobs, so execution validation remains outstanding.
+
+
+## 2026-12-21 — Native ByRef multi-argument decode and STA cleanup retry audit
+
+- [x] Trace `BuildNativeAutomationDispatchParameters` input snapshot reads, alias grouping, native ByRef cell construction, and transaction snapshot registration.
+- [x] Trace `SyncByReferences` sequential native decode: each successfully decoded argument is retained in its `pendingValue`/`pendingDispatchValue` before the next argument is decoded, so a later decode error does not discard earlier acquired interface ownership.
+- [x] Trace `NativeAutomationByRefArgument.Close`: pending decoded interface graphs are closed before native storage is freed; failed releases leave pending values and storage intact for resource-scope retry.
+- [x] Trace STA shutdown: the shutdown task retries apartment-owned event ByRef cleanup on the owning STA; failed cleanup reopens admission and keeps the pump alive. Existing tests cover retryable Close, apartment-scoped queues, and cleanup created by an accepted task.
+- [ ] Add one focused multi-argument regression to the existing `automation_dispatch_windows_test.go` proving an earlier decoded COM reference remains reachable and is released/retried after a later ByRef decode failure; avoid a new test file.
+- [ ] Recheck interaction between Invoke-scope cleanup retry and STA event cleanup accounting; add coverage to the existing `automation_apartment_sta_windows_test.go` only if a concrete gap is found.
+- [ ] Obtain actual runner-backed Linux full/race/Vet and Windows native Automation/Vet/checkptr plus amd64/arm64 cross-compilation results.
+- Progress: source/lifecycle audit completed; no confirmed production defect in this path yet. Focused regression design is the next implementation task. Latest known Actions run #27687 (ID `50817604065`) is pending with zero jobs; no executable validation is claimed.
