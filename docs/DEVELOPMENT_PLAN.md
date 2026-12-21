@@ -14117,3 +14117,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add nil pointer, nil vtable and nil Release-slot regression coverage to the existing native TypeLib test file.
 - [ ] Review HRESULT handling and descriptor release error paths; run native Windows and cross-platform CI validation.
 - Progress: shared COM release entry point is guarded; execution validation pending.
+
+- Follow-up: preserve nil COM pointer release as an idempotent no-op while rejecting malformed non-nil objects; regression test covers both behaviors.
