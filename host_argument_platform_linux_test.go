@@ -991,3 +991,24 @@ func TestRecoveryLeaseGateRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 		t.Fatalf("gate entry was replaced: mode=%v", info.Mode())
 	}
 }
+
+
+func TestHostArgumentTransactionWALVerifyPathIdentityRejectsHardLinkAlias(t *testing.T) {
+	walPath := filepath.Join(t.TempDir(), "journal.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(walPath)
+	if err != nil { t.Fatal(err) }
+	defer func() { if err := wal.Close(); err != nil { t.Errorf("close WAL: %v", err) } }()
+
+	aliasPath := walPath + ".hardlink"
+	if err := os.Link(walPath, aliasPath); err != nil { t.Skipf("hard links unavailable: %v", err) }
+	if err := wal.VerifyPathIdentity(); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("VerifyPathIdentity error=%v, want hard-link alias rejection", err)
+	}
+	if _, err := OpenHostArgumentTransactionRegistryWAL(aliasPath); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("open through hard-link alias error=%v, want identity rejection", err)
+	}
+	if err := os.Remove(aliasPath); err != nil { t.Fatal(err) }
+	if err := wal.VerifyPathIdentity(); err != nil {
+		t.Fatalf("VerifyPathIdentity after alias removal: %v", err)
+	}
+}
