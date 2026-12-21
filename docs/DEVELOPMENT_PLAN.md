@@ -16853,3 +16853,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL temp-cleanup tests, full Go tests, race, Vet, and cross-platform CI; inspect executed logs before recording validation complete.
 - [ ] Review all remaining quarantine failure paths for actionable recovery diagnostics and ensure caller-level directory sync persists both collision entries.
 - Progress: scoped test seam committed as e568dc39d55984547862482cbb6b755149a92082; restore-collision regression committed as f9cc24c744ee5bb78f824cd1f87b72046cc029f8.
+
+## 2026-12-22 — Verify restore-collision durability through pinned cleanup
+
+- [x] Thread the invocation-scoped quarantine hook through the pinned-directory cleanup test seam while retaining the production entry point and default sync behavior.
+- [x] Add an end-to-end Linux cleanup regression where a competing replacement occupies the original temp name after quarantine; verify no-replace restore preserves the replacement and leaves the unsafe quarantine entry recoverable.
+- [x] Verify the full cleanup path reports the surviving quarantine filename, syncs the pinned directory exactly once after the collision, preserves the external symlink target, and returns an error.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full tests, race, Vet, and cross-platform CI; inspect job logs before marking validation complete.
+- [ ] Audit other recovery transitions (hard-link rejection, non-regular entries, rename failures) for equivalent durability and useful diagnostics.
+- Progress: cleanup hook committed as fca350096e45bff4cd610bed0a63855d45b6d975; end-to-end regression committed as 8e0b0484f1c1136aabd060020b117bf58f685221.
