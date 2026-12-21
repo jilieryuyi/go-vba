@@ -13596,3 +13596,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 native execution, focused Automation/Vet, and Linux full/race/Vet remain pending Actions execution.
 - Status: integration regression authored and committed; executable validation pending. No test pass is claimed.
 - Test commit: `00a0831a95e0d09f3c2ab15aecb247665a9ecc3b`.
+
+
+## 2026-12-21 — Host UDT property nested-array object Release retries
+
+- [x] Extend the existing Host array/property transaction outcome test module with the inverse nesting shape: a top-level UDT property containing a direct object field and an object-reference array field.
+- [x] Inject independent one-shot Release failures in the UDT scalar field and nested array element; verify both failed leaves remain owned after replacement is rejected.
+- [x] Retry the Host property replacement and verify previously released siblings are not released twice and all object-reference leases balance.
+- [x] Reuse `internal/interpreter/host_array_transaction_outcome_test.go`; no new test file.
+- [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and Windows amd64/arm64 cross-compilation remain pending Actions execution.
+- Status: regression authored and committed; executable validation pending. No test pass is claimed.
+- Test commit: `9df1a211f3cefb03547ac2a323c1fd67be53b306`.
+- Next: inspect this commit's Actions diagnostics; continue only with distinct Host transaction rollback/ownership paths, avoiding another test for the already-covered array-of-UDT shape.
