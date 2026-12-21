@@ -14415,3 +14415,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: parameter name lookup now uses precomputed per-member indexes; runner-backed CI validation remains pending.
 - Commit: `59dfbb620faa`.
+
+
+## 2026-12-21 — Canonicalize member-scoped event parameter names
+
+- [x] Trim surrounding whitespace from copied event parameter metadata and persist the canonical name in the member metadata.
+- [x] Ensure precomputed case-insensitive parameter-name indexes and exposed member metadata use the same canonical parameter name.
+- [x] Extend the existing member-scoped GetIDsOfNames test with padded metadata and verify both canonical stored metadata and successful lookup.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: metadata-name normalization and regression coverage committed; runner-backed CI validation remains pending.
+- Commits: `e6efe7a26de4`, `d5c8bd8e4d8e`.
