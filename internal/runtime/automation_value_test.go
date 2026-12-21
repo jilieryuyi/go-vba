@@ -536,8 +536,8 @@ func (object *partialAutomationCloneRetryObject) Close() error {
 }
 
 type partialOwnedAutomationSnapshotReference struct {
-	value AutomationValue
-	readErr error
+	value      AutomationValue
+	readErr    error
 	closeCalls int
 }
 
