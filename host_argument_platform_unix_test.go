@@ -171,12 +171,18 @@ func TestRecoveryTempFallbackRejectsFIFOWithoutBlocking(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, ".recovery-lease-key-fifo.tmp")
-	if err := unix.Mkfifo(path, 0600); err != nil {
-		t.Skipf("create FIFO for fallback regression: %v", err)
+	if err := os.WriteFile(path, []byte("enumerated regular temp"), 0600); err != nil {
+		t.Fatal(err)
 	}
 	entryInfo, err := os.Lstat(path)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkfifo(path, 0600); err != nil {
+		t.Skipf("create FIFO for fallback regression: %v", err)
 	}
 
 	done := make(chan error, 1)
