@@ -1033,6 +1033,66 @@ func TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees(t *testing.T)
 		t.Fatal("cyclic CARRAY TYPEDESC was accepted")
 	}
 	runtime.KeepAlive(&cyclicArray)
+
+	// Exercise the exact depth boundary independently for SAFEARRAY and
+	// CARRAY, whose recursive edges use different descriptor layouts.
+	var safeArrays [33]nativeAutomationTypeDescLayout
+	safeArrays[32] = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 31; i >= 0; i-- {
+		safeArrays[i] = nativeAutomationTypeDescLayout{
+			VARTYPE: 27, Union: uintptr(unsafe.Pointer(&safeArrays[i+1])),
+		}
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, safeArrays[0], 0); err != nil {
+		t.Fatalf("32 nested SAFEARRAY descriptors rejected: %v", err)
+	}
+	runtime.KeepAlive(safeArrays)
+
+	var excessiveSafeArrays [34]nativeAutomationTypeDescLayout
+	excessiveSafeArrays[33] = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 32; i >= 0; i-- {
+		excessiveSafeArrays[i] = nativeAutomationTypeDescLayout{
+			VARTYPE: 27, Union: uintptr(unsafe.Pointer(&excessiveSafeArrays[i+1])),
+		}
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, excessiveSafeArrays[0], 0); err == nil {
+		t.Fatal("33 nested SAFEARRAY descriptors were accepted")
+	}
+	runtime.KeepAlive(excessiveSafeArrays)
+
+	var cArrays [33]nativeAutomationArrayDescLayout
+	cArrays[32].Dimensions = 1
+	cArrays[32].Element = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 31; i >= 0; i-- {
+		cArrays[i].Dimensions = 1
+		cArrays[i].Element = nativeAutomationTypeDescLayout{
+			VARTYPE: 28, Union: uintptr(unsafe.Pointer(&cArrays[i+1])),
+		}
+	}
+	cArrayRoot := nativeAutomationTypeDescLayout{
+		VARTYPE: 28, Union: uintptr(unsafe.Pointer(&cArrays[0])),
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, cArrayRoot, 0); err != nil {
+		t.Fatalf("32 nested CARRAY descriptors rejected: %v", err)
+	}
+	runtime.KeepAlive(cArrays)
+
+	var excessiveCArrays [34]nativeAutomationArrayDescLayout
+	excessiveCArrays[33].Dimensions = 1
+	excessiveCArrays[33].Element = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 32; i >= 0; i-- {
+		excessiveCArrays[i].Dimensions = 1
+		excessiveCArrays[i].Element = nativeAutomationTypeDescLayout{
+			VARTYPE: 28, Union: uintptr(unsafe.Pointer(&excessiveCArrays[i+1])),
+		}
+	}
+	excessiveCArrayRoot := nativeAutomationTypeDescLayout{
+		VARTYPE: 28, Union: uintptr(unsafe.Pointer(&excessiveCArrays[0])),
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, excessiveCArrayRoot, 0); err == nil {
+		t.Fatal("33 nested CARRAY descriptors were accepted")
+	}
+	runtime.KeepAlive(excessiveCArrays)
 }
 
 func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.T) {
