@@ -3532,18 +3532,18 @@ func TestNativeAutomationEventSinkConcurrentCleanupRetriesSerializeFinalFree(t *
 	}
 }
 
-// TestNativeAutomationEventSinkConstructionRetainsPanickingSecondAllocationOutput
-// verifies that a callback panic after producing a native allocation does not
-// lose the output or skip retryable reverse-order cleanup.
-func TestNativeAutomationEventSinkConstructionRetainsPanickingSecondAllocationOutput(t *testing.T) {
+// TestNativeAutomationEventSinkConstructionRollsBackAfterSecondAllocationPanic
+// verifies that a panic before the second allocator returns still rolls back
+// the first allocation and retains any failed cleanup for retry.
+func TestNativeAutomationEventSinkConstructionRollsBackAfterSecondAllocationPanic(t *testing.T) {
 	originalAlloc, originalFree := nativeEventAllocCall, nativeEventFreeCall
 	defer func() {
 		nativeEventAllocCall, nativeEventFreeCall = originalAlloc, originalFree
 	}()
 
 	var allocations, frees atomic.Int32
-	var allocatedObject, allocatedVTable unsafe.Pointer
-	cleanupErr := errors.New("injected vtable VirtualFree failure after allocator panic")
+	var allocatedObject unsafe.Pointer
+	cleanupErr := errors.New("injected object VirtualFree failure after allocator panic")
 	var freed []unsafe.Pointer
 
 	nativeEventAllocCall = func(size uintptr) (unsafe.Pointer, error) {
@@ -3553,30 +3553,20 @@ func TestNativeAutomationEventSinkConstructionRetainsPanickingSecondAllocationOu
 			allocatedObject = pointer
 			return pointer, err
 		case 2:
-			pointer, err := originalAlloc(size)
-			allocatedVTable = pointer
-			if err != nil {
-				return pointer, err
-			}
-			panic("injected second allocation callback panic")
+			panic("injected second allocation callback panic before returning output")
 		default:
 			return nil, errors.New("unexpected extra native event sink allocation")
 		}
 	}
 	nativeEventFreeCall = func(pointer unsafe.Pointer) error {
 		freed = append(freed, pointer)
-		switch frees.Add(1) {
-		case 1:
-			if pointer != allocatedVTable {
-				t.Errorf("first cleanup pointer=%p; want vtable %p", pointer, allocatedVTable)
-			}
-			return cleanupErr
-		default:
-			if pointer != allocatedVTable && pointer != allocatedObject {
-				t.Errorf("cleanup pointer=%p is not an allocated output", pointer)
-			}
-			return originalFree(pointer)
+		if pointer != allocatedObject {
+			t.Errorf("cleanup pointer=%p; want first allocation %p", pointer, allocatedObject)
 		}
+		if frees.Add(1) == 1 {
+			return cleanupErr
+		}
+		return originalFree(pointer)
 	}
 
 	_, err := newNativeAutomationEventSink(
@@ -3585,7 +3575,7 @@ func TestNativeAutomationEventSinkConstructionRetainsPanickingSecondAllocationOu
 		nil,
 		nil,
 	)
-	if err == nil || !strings.Contains(err.Error(), "injected second allocation callback panic") {
+	if err == nil || !strings.Contains(err.Error(), "injected second allocation callback panic before returning output") {
 		t.Fatalf("construction error=%v; want second-allocation callback panic", err)
 	}
 	if !errors.Is(err, cleanupErr) {
@@ -3595,20 +3585,19 @@ func TestNativeAutomationEventSinkConstructionRetainsPanickingSecondAllocationOu
 	if !errors.As(err, &retained) || retained.Cleanup == nil {
 		t.Fatalf("construction error type=%T; want retryable allocation cleanup", err)
 	}
-	if allocations.Load() != 2 || frees.Load() != 1 || len(freed) != 1 || freed[0] != allocatedVTable {
-		t.Fatalf("initial allocations/frees=%d/%d order=%v; want 2/1 with vtable first", allocations.Load(), frees.Load(), freed)
+	if allocations.Load() != 2 || frees.Load() != 1 || len(freed) != 1 || freed[0] != allocatedObject {
+		t.Fatalf("initial allocations/frees=%d/%d order=%v; want 2/1 with first allocation cleanup", allocations.Load(), frees.Load(), freed)
 	}
 	if err := retained.RetryCleanup(); err != nil {
 		t.Fatalf("retry partial allocation cleanup: %v", err)
 	}
-	if allocations.Load() != 2 || frees.Load() != 3 || len(freed) != 3 ||
-		freed[1] != allocatedVTable || freed[2] != allocatedObject {
-		t.Fatalf("after retry allocations/frees=%d/%d order=%v; want 2/3 with vtable retry then object", allocations.Load(), frees.Load(), freed)
+	if allocations.Load() != 2 || frees.Load() != 2 || len(freed) != 2 || freed[1] != allocatedObject {
+		t.Fatalf("after retry allocations/frees=%d/%d order=%v; want 2/2 without reallocating", allocations.Load(), frees.Load(), freed)
 	}
 	if err := retained.RetryCleanup(); err != nil {
 		t.Fatalf("idempotent cleanup retry: %v", err)
 	}
-	if frees.Load() != 3 {
+	if frees.Load() != 2 {
 		t.Fatalf("cleanup repeated completed VirtualFree: %d attempts", frees.Load())
 	}
 }
