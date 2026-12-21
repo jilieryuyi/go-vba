@@ -1067,3 +1067,43 @@ func TestWALWriterLeaseMarkerRemovalRestoresEntryReplacedAtQuarantineBoundary(t 
 		t.Fatalf("directory entries after safe restoration = %v, want only marker and displaced original", entries)
 	}
 }
+
+
+func TestLinuxRenameAt2NoReplacePreservesExistingDestination(t *testing.T) {
+	directory := t.TempDir()
+	source := filepath.Join(directory, "source")
+	destination := filepath.Join(directory, "destination")
+	if err := os.WriteFile(source, []byte("source payload"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(destination, []byte("destination payload"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := renameat2NoReplace(int(openTestDirectory(t, directory)), filepath.Base(source), filepath.Base(destination))
+	if !errors.Is(err, syscall.EEXIST) {
+		t.Fatalf("renameat2NoReplace error = %v, want EEXIST", err)
+	}
+	gotSource, err := os.ReadFile(source)
+	if err != nil || string(gotSource) != "source payload" {
+		t.Fatalf("source after rejected rename = %q, %v", gotSource, err)
+	}
+	gotDestination, err := os.ReadFile(destination)
+	if err != nil || string(gotDestination) != "destination payload" {
+		t.Fatalf("destination after rejected rename = %q, %v", gotDestination, err)
+	}
+}
+
+func openTestDirectory(t *testing.T, path string) *os.File {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := file.Close(); err != nil {
+			t.Errorf("close test directory: %v", err)
+		}
+	})
+	return file
+}
