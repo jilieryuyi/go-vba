@@ -1735,10 +1735,11 @@ func TestAutomationValueToVariantRetainsNestedByRefRollbackFailure(t *testing.T)
 
 
 type panicOnReadAutomationReference struct {
-	identity string
-	value    AutomationValue
-	reads    int
-	panicAt  int
+	identity  string
+	value     AutomationValue
+	reads     int
+	panicAt   int
+	panicNil  bool
 }
 
 func (reference *panicOnReadAutomationReference) Identity() string { return reference.identity }
@@ -1746,6 +1747,9 @@ func (reference *panicOnReadAutomationReference) Identity() string { return refe
 func (reference *panicOnReadAutomationReference) Read() (AutomationValue, uint64, error) {
 	reference.reads++
 	if reference.reads == reference.panicAt {
+		if reference.panicNil {
+			panic(nil)
+		}
 		panic(errors.New("injected Automation reference Read panic"))
 	}
 	return cloneAutomationValue(reference.value), uint64(reference.reads), nil
@@ -1754,6 +1758,70 @@ func (reference *panicOnReadAutomationReference) Read() (AutomationValue, uint64
 func (reference *panicOnReadAutomationReference) Write(value AutomationValue) error {
 	reference.value = cloneAutomationValue(value)
 	return nil
+}
+
+func TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots(t *testing.T) {
+	const helperEnv = "GOVBA_CONVERSION_PANICNIL_HELPER"
+	if os.Getenv(helperEnv) == "1" {
+		object := &automationOwnedObjectFixture{}
+		cell, err := NewAutomationOwnedReferenceCell(
+			"convert/provider-panic-nil-snapshot",
+			AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		secondReference := &panicOnReadAutomationReference{
+			identity: "convert/provider-panic-nil",
+			value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},
+			panicAt: 3,
+			panicNil: true,
+		}
+		value := AutomationValue{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+			Value: []AutomationValue{
+				{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+				{VARTYPE: AutomationVTI4 | AutomationVTByRef, Reference: secondReference},
+			},
+		}
+		_, err = AutomationValueToVariant(value)
+		var panicErr *AutomationValueConversionPanicError
+		if !errors.As(err, &panicErr) {
+			t.Fatalf("conversion error = %v, want AutomationValueConversionPanicError for panic(nil)", err)
+		}
+		if panicErr.Value != nil {
+			t.Fatalf("GODEBUG=panicnil=1 should preserve nil panic payload, got %#v", panicErr.Value)
+		}
+		if object.lastClone == nil || object.lastClone.closed != 1 {
+			t.Fatalf("acquired snapshot = %v, want one Release during panic(nil) rollback", object.lastClone)
+		}
+		if err := cell.Close(); err != nil {
+			t.Fatalf("close source reference cell: %v", err)
+		}
+		if object.closed != 1 {
+			t.Fatalf("source object Release calls = %d, want 1", object.closed)
+		}
+		return
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots$")
+	env := os.Environ()
+	found := false
+	for i, entry := range env {
+		if strings.HasPrefix(entry, "GODEBUG=") {
+			env[i] = "GODEBUG=panicnil=1"
+			found = true
+			break
+		}
+	}
+	if !found {
+		env = append(env, "GODEBUG=panicnil=1")
+	}
+	cmd.Env = append(env, helperEnv+"=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("panicnil conversion compatibility subprocess failed: %v\\n%s", err, output)
+	}
 }
 
 func TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots(t *testing.T) {
