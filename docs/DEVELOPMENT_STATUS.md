@@ -24579,3 +24579,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 
 - CI checkpoint: Run #27078 (ID 50732107800) for source commit adb570dc and Run #27079 (ID 50732125797) for test commit afd056bf both completed as cancelled; neither exposed jobs. This is not a test failure or a pass. Windows native execution, Vet/checkptr, Linux suite, and cross-compilation remain pending.
+
+
+## 2026-12-21 — TypeInfo descriptor and BSTR panic-safe cleanup
+
+- FUNCDESC and VARDESC processing now uses per-entry deferred release, covering normal returns, error returns, and panics after successful descriptor acquisition.
+- BSTRs returned by GetNames/GetDocumentation are released by deferred cleanup, including partial outputs and panic during string conversion.
+- Existing consolidated test module retained; no test file added.
+- CI: no push workflow run was returned for the final source commit at this checkpoint. Windows native/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified; no pass is claimed.
+- Source commits: `a28337bf`, `7d277627`, `aefb5679`, `a96745fb`, `6e1eb2d1`.
