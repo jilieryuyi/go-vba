@@ -90,8 +90,6 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	return file.Stat()
 }
 
-// verifyHostArgumentTransactionWALSingleLink prevents hard-link aliases from
-// selecting independent path locks and writer leases for the same inode.
 // removeHostArgumentTransactionWALLeaseMarker removes a verified marker
 // relative to a pinned parent directory. This prevents a parent-path swap
 // from redirecting the unlink to a different directory.
@@ -126,6 +124,8 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	return nil
 }
 
+// verifyHostArgumentTransactionWALSingleLink prevents hard-link aliases from
+// selecting independent path locks and writer leases for the same inode.
 func verifyHostArgumentTransactionWALSingleLink(file *os.File) error {
 	info, err := file.Stat()
 	if err != nil { return fmt.Errorf("govba: inspect WAL link count: %w", err) }
