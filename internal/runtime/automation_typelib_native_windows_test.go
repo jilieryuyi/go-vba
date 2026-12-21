@@ -633,8 +633,8 @@ func TestNativeAutomationTypeInfoMethodValidatesVTableEntry(t *testing.T) {
 }
 
 func TestNativeAutomationReleaseCOMPointerValidatesIUnknownRelease(t *testing.T) {
-	if err := nativeAutomationReleaseCOMPointer(0); err == nil {
-		t.Fatal("nil COM pointer unexpectedly accepted")
+	if err := nativeAutomationReleaseCOMPointer(0); err != nil {
+		t.Fatalf("nil COM pointer release should be a no-op: %v", err)
 	}
 	var nilVTable uintptr
 	object := uintptr(unsafe.Pointer(&nilVTable))
