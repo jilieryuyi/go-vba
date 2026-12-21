@@ -18714,3 +18714,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue ACL/trust-boundary review; owner/mode checks do not inspect extended ACL grants or defend against a same-UID actor with write access to the trusted directory.
 - [ ] Keep OpenBSD/NetBSD/DragonFly/AIX/Solaris on the documented portable fallback until each target has a verified exclusive quarantine primitive or a deliberate safe-refusal policy.
 - Progress: Darwin and FreeBSD have dedicated atomic-quarantine implementations and grouped deterministic tests committed. Native execution remains pending; the portable fallback race remains explicitly open for the other targets.
+
+
+## 2026-12-22 — Remaining BSD recovery-temp primitive audit
+
+- [x] Audit OpenBSD rename/renameat manual: the documented rename operation removes an existing destination before moving the source; no exclusive no-replace flag is documented.
+- [x] Audit NetBSD rename/renameat manual: the documented operation likewise replaces an existing destination; no no-replace flag is documented.
+- [x] Audit DragonFly BSD rename/renameat manual: the documented operation likewise removes an existing destination; do not use it for quarantine.
+- [x] Reject ordinary renameat as a substitute for Darwin RENAME_EXCL or FreeBSD AT_RENAME_NOREPLACE; it can overwrite a colliding quarantine entry.
+- [ ] Decide whether the remaining portable targets should fail closed for stale recovery-temp cleanup or retain the documented pathname fallback with its final-component TOCTOU limitation. This is a compatibility/security policy decision; do not silently change cleanup availability.
+- [ ] Audit AIX and Solaris native rename extensions before making any platform-specific implementation claim.
+- [ ] If fail-closed behavior is selected, add platform-tagged tests proving unsupported cleanup is explicit and preserves candidate entries; keep tests grouped by platform.
+- Evidence: OpenBSD https://man.openbsd.org/rename.2 ; NetBSD https://man.netbsd.org/renameat.2 ; DragonFly https://man.dragonflybsd.org/?command=rename&section=2 .
+- Progress: no safe exclusive rename primitive established for OpenBSD, NetBSD, or DragonFly from their documented renameat interfaces; existing fallback limitation remains intentionally visible.
