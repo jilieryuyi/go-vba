@@ -18525,3 +18525,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm the remaining trust boundary is explicit: same-effective-UID processes (and ACL grants) able to mutate the owner-controlled directory are not treated as hostile; the final quarantine-name unlink is not an inode-conditional kernel operation.
 - [ ] Obtain Windows and Linux runtime CI evidence for the reviewed paths; current relevant workflow jobs remain queued.
 - Progress: source-level audit completed without an evidence-backed implementation defect; runtime validation remains open.
+
+
+## 2026-12-22 — Recovery lease marker FIFO replacement race
+
+- [x] Close the remaining test gap in the portable lease-marker fallback: the prior FIFO regression created a FIFO before the initial Lstat, so it proved non-regular rejection but did not exercise the Lstat-to-open replacement window.
+- [x] Add an invocation-scoped, package-private post-Lstat hook to the fallback marker-removal helper. Production calls use the unchanged nil-hook path; tests can deterministically replace the inspected regular marker with a FIFO immediately before open.
+- [x] Strengthen the existing grouped Unix platform regression to capture a regular marker identity, replace its pathname with a FIFO after Lstat, and verify cleanup rejects the FIFO while preserving both the FIFO pathname and displaced original marker identity.
+- [x] Reuse `host_argument_platform_unix_test.go`; no additional test file.
+- [ ] Run gofmt, focused fallback tests, full tests/race/vet/Checkptr, and native macOS/BSD validation. Actions currently show jobs queued without runner assignment; no runtime pass is claimed.
+- Progress: the marker fallback's exact Lstat-to-open FIFO race is now deterministically covered at source level; the portable final pathname check-to-remove race remains an explicit platform limitation.
