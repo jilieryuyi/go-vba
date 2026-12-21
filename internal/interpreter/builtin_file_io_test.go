@@ -6251,6 +6251,47 @@ type noOpVBAStreamResizer struct{ *memoryVBAStream }
 
 func (s *noOpVBAStreamResizer) Truncate(int64) error { return nil }
 
+// A Random Put may have written its payload before record-extent growth fails.
+// The payload and Loc remain committed; the failed extension must not be
+// mistaken for a fully consumed record or silently rolled back.
+func TestRandomPutRetainsWrittenPayloadWhenRecordExtensionFails(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "random-put-record-extension-failure.dat"
+	stream := &memoryVBAStream{data: []byte("ABCD")}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(180, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(180, 4); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[180]
+	file.lastLoc = 1
+	file.lastGetIncomplete = true
+	resizeErr := errors.New("record extent resize failed")
+	file.stream = &failingVBAStreamResizer{memoryVBAStream: stream, err: resizeErr}
+
+	err := ctx.PutFileRecord(180, 2, []byte{7, 8})
+	if !errors.Is(err, resizeErr) {
+		t.Fatalf("PutFileRecord error = %v, want resize error", err)
+	}
+	if got, want := stream.data, []byte("ABCD\x07\x08"); !bytes.Equal(got, want) {
+		t.Fatalf("file bytes = %v, want %v", got, want)
+	}
+	if got, locErr := ctx.Loc(180); locErr != nil || got != 2 {
+		t.Fatalf("Random Loc after accepted payload = %d, %v; want 2", got, locErr)
+	}
+	if !file.lastGetIncomplete {
+		t.Fatal("failed Put changed EOF state from the preceding incomplete Get")
+	}
+	if cursor, seekErr := stream.Seek(0, io.SeekCurrent); seekErr != nil || cursor != 6 {
+		t.Fatalf("cursor after failed record extension = %d, %v; want payload end 6", cursor, seekErr)
+	}
+	if got, sizeErr := ctx.LOF(180); sizeErr != nil || got != 6 {
+		t.Fatalf("LOF after failed record extension = %d, %v; want actual payload size 6", got, sizeErr)
+	}
+}
+
 func TestSeekPastEOFRespectsModeAccessMatrix(t *testing.T) {
 	tests := []struct {
 		name       string
