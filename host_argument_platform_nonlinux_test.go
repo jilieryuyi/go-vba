@@ -884,3 +884,38 @@ func TestBSDWALWriterLeaseMarkerOperationsStayOnPinnedDirectory(t *testing.T) {
 		t.Fatalf("replacement directory was affected or unreadable: entries=%v err=%v", entries, err)
 	}
 }
+
+
+func TestBSDWALWriterLeaseMarkerCreationRejectsWritableDirectory(t *testing.T) {
+	switch runtime.GOOS {
+	case "freebsd", "openbsd", "netbsd", "dragonfly":
+	default:
+		t.Skip("BSD descriptor-relative WAL lease implementation only")
+	}
+	directoryPath := filepath.Join(t.TempDir(), "journal")
+	if err := os.Mkdir(directoryPath, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(directoryPath, 0777); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	if marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(
+		directory, markerPath, directoryInfo, 0600,
+	); err == nil {
+		_ = marker.Close()
+		t.Fatal("marker creation accepted a group/world-writable WAL directory")
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unsafe directory unexpectedly received a marker: %v", err)
+	}
+}
