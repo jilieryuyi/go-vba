@@ -4,7 +4,7 @@
 - Extended the existing Linux Snapshot-temp cleanup batch regression in `host_argument_platform_linux_test.go`: two unsafe symlink candidates each encounter an injected validation error plus a restore-name collision; both error causes remain discoverable, both replacements and quarantine entries are preserved, and a third regular candidate is still removed.
 - Asserted exactly one pinned-directory sync for the whole multi-failure batch. No new test file and no production behavior change were needed.
 - Plan/status were updated; registered plan count is 5405/8138 (66.42%).
-- No local Go test execution is claimed. Push workflow lookup for this test commit returned no run at inspection time. Previous main HEAD `768300a0b017cd2eea0680deef32227dd0b208ab` had run `50866426461` with Linux, Windows, and macOS jobs all queued and no executed steps; do not count them as passes.
+- No local Go test execution is claimed. Latest code/test push run #28100 (ID `50866684952`) has Linux Test, Windows native Automation, and macOS Unix validation all queued with `steps: null` and no logs; no runner-backed validation is available. Do not count queued jobs as passes.
 - Next: inspect latest push run/checks for the test and docs commits; execute focused Linux cleanup/checkpoint tests, full Linux tests, race/Vet, and Windows/macOS CI when runners allocate. Continue platform cleanup audit only where a concrete untested guarantee or code defect is identified.
 
 ---
