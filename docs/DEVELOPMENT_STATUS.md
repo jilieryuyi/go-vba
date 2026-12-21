@@ -24835,3 +24835,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Source-level validation confirms all nine invalid comparisons were corrected. No local Go runner is available in this workflow, so executable tests are not claimed.
 - Pending: focused Windows SAFEARRAY tests, full Linux tests/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation.
 - Test commit: `d83c45946b10d9023f9b4c3501deae38c7fe1ef0`.
+
+
+## 2026-12-21 — Finish SAFEARRAY uintptr null-check correction
+
+- A follow-up scan found one additional `uintptr` interface pointer comparison against `nil` in the existing SAFEARRAY Windows test file; changed it to compare against zero.
+- Combined with commit `d83c459`, ten invalid `uintptr`/nil comparisons have now been corrected in `internal/runtime/automation_safearray_windows_test.go`.
+- No new test file was added. CI execution is still pending; source correction is not recorded as a test pass.
+- Commit: `2793b0fbec439c7a7a6639a48067774a944e6485`.
