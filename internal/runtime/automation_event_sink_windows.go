@@ -692,7 +692,7 @@ func pendingNativeAutomationEventByRefCleanupCountForApartment(apartment *Native
 
 type nativeAutomationEventByRefReference struct {
 	mu sync.RWMutex
-	pointer uintptr
+	pointer unsafe.Pointer
 	base AutomationVARTYPE
 	active bool
 	scopesMu sync.Mutex
@@ -703,12 +703,12 @@ type nativeAutomationEventByRefReference struct {
 // nativeEventVARIANTUnion returns the 16-byte union area of the VARIANT cell at
 // pointer. The union starts at offset 8 because the leading 8 bytes hold vt,
 // wReserved1-3 and a 4-byte padding slot in the Windows/amd64 VARIANT layout.
-func nativeEventVARIANTUnion(pointer uintptr) []byte {
-	return unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 24)[8:]
+func nativeEventVARIANTUnion(pointer unsafe.Pointer) []byte {
+	return unsafe.Slice((*byte)(pointer), 24)[8:]
 }
 
-func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
-	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
+func newNativeAutomationEventByRefReference(pointer unsafe.Pointer, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
+	if pointer == nil { return nil, errors.New("NULL VT_BYREF target") }
 	switch base {
 	case AutomationVTBool, AutomationVTI1, AutomationVTUI1, AutomationVTI2, AutomationVTUI2,
 		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
@@ -730,7 +730,7 @@ func (reference *nativeAutomationEventByRefReference) retainScope(scope *Automat
 }
 
 func (reference *nativeAutomationEventByRefReference) validateLocked() error {
-	if reference == nil || !reference.active || reference.pointer == 0 { return errors.New("COM event ByRef reference is outside its Invoke callback lifetime") }
+	if reference == nil || !reference.active || reference.pointer == nil { return errors.New("COM event ByRef reference is outside its Invoke callback lifetime") }
 	return nil
 }
 
@@ -744,7 +744,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	var value AutomationValue
 	switch reference.base {
 	case AutomationVTDispatch, AutomationVTUnknown:
-		interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		if interfacePointer == 0 { return Nothing(), nil }
 		scope := &AutomationResourceScope{}
 		reference.retainScope(scope)
@@ -759,29 +759,29 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
 		return ObjectValue(owned), nil
 	case AutomationVTBool:
-		value = AutomationValue{VARTYPE: AutomationVTBool, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)) != 0}
+		value = AutomationValue{VARTYPE: AutomationVTBool, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(reference.pointer), 2)) != 0}
 	case AutomationVTI1:
-		value = AutomationValue{VARTYPE: AutomationVTI1, Value: int8(*(*uint8)(unsafe.Pointer(reference.pointer)))}
+		value = AutomationValue{VARTYPE: AutomationVTI1, Value: int8(*(*uint8)(reference.pointer))}
 	case AutomationVTUI1:
-		value = AutomationValue{VARTYPE: AutomationVTUI1, Value: *(*uint8)(unsafe.Pointer(reference.pointer))}
+		value = AutomationValue{VARTYPE: AutomationVTUI1, Value: *(*uint8)(reference.pointer)}
 	case AutomationVTI2:
-		value = AutomationValue{VARTYPE: AutomationVTI2, Value: int16(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)))}
+		value = AutomationValue{VARTYPE: AutomationVTI2, Value: int16(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(reference.pointer), 2)))}
 	case AutomationVTUI2:
-		value = AutomationValue{VARTYPE: AutomationVTUI2, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2))}
+		value = AutomationValue{VARTYPE: AutomationVTUI2, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(reference.pointer), 2))}
 	case AutomationVTI4, AutomationVTError:
-		value = AutomationValue{VARTYPE: reference.base, Value: int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)))}
+		value = AutomationValue{VARTYPE: reference.base, Value: int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(reference.pointer), 4)))}
 	case AutomationVTUI4:
-		value = AutomationValue{VARTYPE: AutomationVTUI4, Value: binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4))}
+		value = AutomationValue{VARTYPE: AutomationVTUI4, Value: binary.LittleEndian.Uint32(unsafe.Slice((*byte)(reference.pointer), 4))}
 	case AutomationVTI8, AutomationVTCurrency:
-		value = AutomationValue{VARTYPE: reference.base, Value: int64(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))}
+		value = AutomationValue{VARTYPE: reference.base, Value: int64(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))}
 	case AutomationVTUI8:
-		value = AutomationValue{VARTYPE: AutomationVTUI8, Value: binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8))}
+		value = AutomationValue{VARTYPE: AutomationVTUI8, Value: binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8))}
 	case AutomationVTR4:
-		value = AutomationValue{VARTYPE: AutomationVTR4, Value: math.Float32frombits(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)))}
+		value = AutomationValue{VARTYPE: AutomationVTR4, Value: math.Float32frombits(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(reference.pointer), 4)))}
 	case AutomationVTR8:
-		value = AutomationValue{VARTYPE: AutomationVTR8, Value: math.Float64frombits(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))}
+		value = AutomationValue{VARTYPE: AutomationVTR8, Value: math.Float64frombits(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))}
 	case AutomationVTDate:
-		date := math.Float64frombits(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		date := math.Float64frombits(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		converted, err := automationOLEDateToTime(date)
 		if err != nil { return Variant{}, err }
 		value = AutomationValue{VARTYPE: AutomationVTDate, Value: converted}
@@ -790,7 +790,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if err != nil { return Variant{}, err }
 		value = AutomationValue{VARTYPE: AutomationVTDecimal, Value: decimal}
 	case AutomationVTArray | AutomationVTVariant:
-		arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		scope := &AutomationResourceScope{}
 		// Retain the scope before decoding so partially acquired interface
 		// references remain reachable if an element fails to decode.
@@ -801,7 +801,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	case AutomationVTVariant:
 		// reference.pointer names a complete VARIANT, so the union starts at
 		// offset 8 (after vt/reserved) rather than at the pointer itself.
-		payloadType := AutomationVARTYPE(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)))
+		payloadType := AutomationVARTYPE(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(reference.pointer), 2)))
 		union := nativeEventVARIANTUnion(reference.pointer)
 		if payloadType == (AutomationVTArray | AutomationVTVariant) {
 			arrayPointer := uintptr(binary.LittleEndian.Uint64(union[:8]))
@@ -833,7 +833,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if !ok { return Variant{}, fmt.Errorf("unsupported event ByRef VARIANT payload VARTYPE %#x", argument.VARTYPE) }
 		value = AutomationValue{VARTYPE: argument.VARTYPE, Value: payload}
 	case AutomationVTBSTR:
-		bstr := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		bstr := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		length, _, _ := nativeEventSysStringLen.Call(bstr)
 		if length > uintptr(^uint(0)>>1) { return Variant{}, errors.New("event ByRef BSTR exceeds Go int limit") }
 		units := make([]uint16, int(length))
@@ -913,7 +913,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		} else if encoded.VARTYPE != reference.base && !(reference.base == AutomationVTUnknown && encoded.VARTYPE == AutomationVTDispatch) {
 			return fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", reference.base, encoded.VARTYPE)
 		}
-		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		if current != 0 {
 			var releaseErr error
 			releaseErr = runNativeAutomationCallback("release previous event ByRef interface", func() error {
@@ -925,7 +925,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 				return fmt.Errorf("release previous event ByRef interface: %w", releaseErr)
 			}
 		}
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(replacement))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), uint64(replacement))
 	case AutomationVTArray | AutomationVTVariant:
 		if encoded.VARTYPE != (AutomationVTArray | AutomationVTVariant) {
 			return fmt.Errorf("event ByRef target requires SAFEARRAY(VARIANT), got VARTYPE %#x", encoded.VARTYPE)
@@ -933,7 +933,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		scope := &AutomationResourceScope{}
 		array, err := BuildNativeAutomationSafeArray(encoded, scope)
 		if err != nil { return errors.Join(err, scope.Close()) }
-		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		if current != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil {
 				return errors.Join(err, scope.Close())
@@ -952,36 +952,36 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		}
 		transferred, err := array.TransferToVariant()
 		if err != nil { return errors.Join(err, scope.Close()) }
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(transferred))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), uint64(transferred))
 		if err := scope.Close(); err != nil { return err }
 	case AutomationVTBool:
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)
+		bytes := unsafe.Slice((*byte)(reference.pointer), 2)
 		clear(bytes)
 		if encoded.Value.(bool) { binary.LittleEndian.PutUint16(bytes, 0xffff) }
 	case AutomationVTI1:
-		*(*uint8)(unsafe.Pointer(reference.pointer)) = uint8(encoded.Value.(int8))
+		*(*uint8)(reference.pointer) = uint8(encoded.Value.(int8))
 	case AutomationVTUI1:
-		*(*uint8)(unsafe.Pointer(reference.pointer)) = encoded.Value.(uint8)
+		*(*uint8)(reference.pointer) = encoded.Value.(uint8)
 	case AutomationVTI2:
-		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2), uint16(encoded.Value.(int16)))
+		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(reference.pointer), 2), uint16(encoded.Value.(int16)))
 	case AutomationVTUI2:
-		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2), encoded.Value.(uint16))
+		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(reference.pointer), 2), encoded.Value.(uint16))
 	case AutomationVTI4, AutomationVTError:
-		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4), uint32(encoded.Value.(int32)))
+		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(reference.pointer), 4), uint32(encoded.Value.(int32)))
 	case AutomationVTUI4:
-		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4), encoded.Value.(uint32))
+		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(reference.pointer), 4), encoded.Value.(uint32))
 	case AutomationVTI8, AutomationVTCurrency:
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(encoded.Value.(int64)))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), uint64(encoded.Value.(int64)))
 	case AutomationVTUI8:
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), encoded.Value.(uint64))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), encoded.Value.(uint64))
 	case AutomationVTR4:
-		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4), math.Float32bits(encoded.Value.(float32)))
+		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(reference.pointer), 4), math.Float32bits(encoded.Value.(float32)))
 	case AutomationVTR8:
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), math.Float64bits(encoded.Value.(float64)))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), math.Float64bits(encoded.Value.(float64)))
 	case AutomationVTDate:
 		date, err := automationTimeToOLEDate(encoded.Value.(time.Time))
 		if err != nil { return err }
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), math.Float64bits(date))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), math.Float64bits(date))
 	case AutomationVTDecimal:
 		if err := writeNativeAutomationDecimal(reference.pointer, encoded.Value.(string)); err != nil { return err }
 	case AutomationVTVariant:
@@ -1011,7 +1011,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		}
 		var clearErr error
 		callbackErr := runNativeAutomationCallback("VariantClear event ByRef target", func() error {
-			hr := variantClearCall(reference.pointer)
+			hr := variantClearCall(uintptr(reference.pointer))
 			if int32(uint32(hr)) < 0 {
 				clearErr = fmt.Errorf("VariantClear event ByRef target failed with HRESULT %#x", uint32(hr))
 			}
@@ -1021,14 +1021,14 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
 			return errors.Join(err, temporary.Clear())
 		}
-		copy(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 24), unsafe.Slice((*byte)(unsafe.Pointer(&replacement)), 24))
+		copy(unsafe.Slice((*byte)(reference.pointer), 24), unsafe.Slice((*byte)(unsafe.Pointer(&replacement)), 24))
 	case AutomationVTBSTR:
 		bstr, err := VariantToAutomationBSTR(value)
 		if err != nil { return err }
 		if err := nativeEventSysReAllocStringLen.Find(); err != nil { return err }
 		var source uintptr
 		if len(bstr.Units) != 0 { source = uintptr(unsafe.Pointer(&bstr.Units[0])) }
-		result, _, callErr := nativeEventSysReAllocStringLen.Call(reference.pointer, source, uintptr(uint32(len(bstr.Units))))
+		result, _, callErr := nativeEventSysReAllocStringLen.Call(uintptr(reference.pointer), source, uintptr(uint32(len(bstr.Units))))
 		runtime.KeepAlive(bstr.Units)
 		if result == 0 {
 			if callErr != syscall.Errno(0) { return fmt.Errorf("SysReAllocStringLen: %w", callErr) }
@@ -1045,7 +1045,7 @@ func (reference *nativeAutomationEventByRefReference) DispatchReferenceIdentity(
 	reference.mu.RLock()
 	defer reference.mu.RUnlock()
 	if !reference.active { return nil }
-	return reference.pointer
+	return uintptr(reference.pointer)
 }
 
 func (reference *nativeAutomationEventByRefReference) AutomationEventReferenceIdentity() any {
@@ -1056,7 +1056,7 @@ func (reference *nativeAutomationEventByRefReference) close() error {
 	if reference == nil { return nil }
 	reference.mu.Lock()
 	reference.active = false
-	reference.pointer = 0
+	reference.pointer = nil
 	reference.mu.Unlock()
 	reference.scopesMu.Lock()
 	scopes := reference.scopes
@@ -1082,11 +1082,11 @@ func (reference *nativeAutomationEventByRefReference) close() error {
 func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
 	var result NativeAutomationEventArgument
 	if pointer == 0 { return result, nil, errors.New("NULL event VARIANTARG") }
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)),24)
+	bytes := unsafe.Slice((*byte)(pointer),24)
 	vt := AutomationVARTYPE(binary.LittleEndian.Uint16(bytes[:2]))
 	base := vt &^ AutomationVTByRef
 	if vt&AutomationVTByRef == 0 { return result, nil, errors.New("event argument is not VT_BYREF") }
-	target := uintptr(binary.LittleEndian.Uint64(bytes[8:16]))
+	target := *(*unsafe.Pointer)(unsafe.Pointer(&bytes[8]))
 	reference, err := newNativeAutomationEventByRefReference(target,base)
 	if err != nil { return result,nil,err }
 	value, err := reference.Read()
@@ -1160,9 +1160,9 @@ func automationEventArgumentPayload(argument NativeAutomationEventArgument) (any
 	}
 }
 
-func copyNativeAutomationEventArgument(pointer uintptr) (NativeAutomationEventArgument, error) {
+func copyNativeAutomationEventArgument(pointer unsafe.Pointer) (NativeAutomationEventArgument, error) {
 	var result NativeAutomationEventArgument
-	if pointer == 0 { return result, errors.New("NULL event VARIANTARG") }
+	if pointer == nil { return result, errors.New("NULL event VARIANTARG") }
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 24)
 	result.VARTYPE = AutomationVARTYPE(binary.LittleEndian.Uint16(bytes[:2]))
 	switch result.VARTYPE {
@@ -1377,7 +1377,7 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 				argument, reference, err = copyNativeAutomationEventByRefArgument(raw)
 				if reference != nil { reference.apartment = state.apartment; references = append(references,reference) }
 			} else {
-				argument, err = copyNativeAutomationEventArgument(raw)
+				argument, err = copyNativeAutomationEventArgument(unsafe.Pointer(raw))
 				if err == nil {
 					if payload, supported := automationEventArgumentPayload(argument); supported {
 						argument.Value, err = AutomationValueToVariant(AutomationValue{VARTYPE:argument.VARTYPE,Value:payload})
