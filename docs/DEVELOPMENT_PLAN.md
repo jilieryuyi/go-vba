@@ -1,3 +1,11 @@
+## 2026-12-21 — CI queue follow-up and TypeLib ownership audit
+
+- [x] Check Actions for the corrected PARAMFLAGS fixture: run #27192 (commit `a208dac1`) was cancelled.
+- [x] Check latest main HEAD: run #27194 (commit `6b651fb4`) is pending with no jobs exposed; treat as runner/queue state, not pass/fail test evidence.
+- [x] Review TypeLib temporary-reference cleanup paths and grouped Windows regression coverage for normal exactly-once release, independent error preservation, panic fallback, and release-panic no-retry.
+- [ ] Continue execution validation once Actions creates jobs; inspect actual logs for Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation.
+- Progress: inspected source ownership paths; CI execution evidence still pending.
+
 ## 2026-12-21 — TypeLib PARAMFLAGS output-direction fixture correction
 
 - [x] Inspect the exact #27177 Linux test failure: reused `sampleLibrary()` parameter state carried Optional/default flags that conflicted with PARAMFLAGS 0x2 and 0x3 before the ByRef assertions ran.
