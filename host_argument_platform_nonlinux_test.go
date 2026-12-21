@@ -1483,3 +1483,34 @@ func TestFreeBSD16WALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuaranti
 		t.Fatalf("unexpected quarantine residue or lost marker: entries=%v err=%v", entries, readErr)
 	}
 }
+
+func TestWALSnapshotPublishSyncFailurePreservesPreviousSnapshotAndCleansTemp(t *testing.T) {
+	root := t.TempDir()
+	snapshotPath := filepath.Join(root, "journal.wal.snapshot")
+	const previous = "previous durable snapshot"
+	if err := os.WriteFile(snapshotPath, []byte(previous), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	ops := defaultHostArgumentTransactionWALSnapshotFileOps()
+	var tempPath string
+	ops.write = func(file *os.File, data []byte) error {
+		tempPath = file.Name()
+		return writeAll(file, data)
+	}
+	ops.syncFile = func(*os.File) error {
+		return errors.New("injected snapshot temp sync failure")
+	}
+	if err := writeAtomicWALSnapshotWithOps(snapshotPath, []byte("new snapshot"), ops); err == nil {
+		t.Fatal("snapshot publication succeeded despite temp-file sync failure")
+	}
+	if got, err := os.ReadFile(snapshotPath); err != nil || string(got) != previous {
+		t.Fatalf("previous snapshot changed after failed publication: data=%q err=%v", got, err)
+	}
+	if tempPath == "" {
+		t.Fatal("snapshot temp path was not captured")
+	}
+	if _, err := os.Lstat(tempPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unpublished snapshot temp remains after cleanup: %v", err)
+	}
+}
