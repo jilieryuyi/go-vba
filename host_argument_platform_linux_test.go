@@ -434,6 +434,38 @@ func TestWALSnapshotOpenRejectsSymlinkEntry(t *testing.T) {
 	}
 }
 
+func TestWALSnapshotOpenRejectsHardLinkAlias(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	if err := os.WriteFile(walPath, nil, 0600); err != nil { t.Fatal(err) }
+	snapshotPath := walPath + ".snapshot"
+	if err := os.WriteFile(snapshotPath, []byte("snapshot"), 0600); err != nil { t.Fatal(err) }
+	alias := filepath.Join(root, "snapshot-alias")
+	if err := os.Link(snapshotPath, alias); err != nil { t.Skipf("hard links unavailable: %v", err) }
+	directory, err := os.Open(root)
+	if err != nil { t.Fatal(err) }
+	defer directory.Close()
+
+	if _, err := openHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
+		t.Fatal("snapshot hard-link alias was accepted")
+	}
+	got, err := os.ReadFile(alias)
+	if err != nil || string(got) != "snapshot" {
+		t.Fatalf("hard-link target changed: data=%q err=%v", got, err)
+	}
+}
+
+func TestWALSnapshotTempCleanupRemovesOwnedPattern(t *testing.T) {
+	root := t.TempDir()
+	snapshotPath := filepath.Join(root, "registry.wal.snapshot")
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(snapshotPath)+"orphan.tmp")
+	if err := os.WriteFile(tempPath, []byte("orphan"), 0600); err != nil { t.Fatal(err) }
+	if err := cleanupStaleWALSnapshotTemps(snapshotPath); err != nil { t.Fatal(err) }
+	if _, err := os.Lstat(tempPath); !os.IsNotExist(err) {
+		t.Fatalf("owned stale temp remains: %v", err)
+	}
+}
+
 // Source: host_argument_transaction_staging_fifo_linux_test.go
 
 // A FIFO at a payload path must be rejected without blocking the recovery
