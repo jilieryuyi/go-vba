@@ -18658,7 +18658,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Verify upstream FreeBSD syscall table assigns `renameat2` syscall number 602 and takes `(oldfd, old, newfd, new, flags)`; `AT_RENAME_NOREPLACE` is flag value 1.
 - [x] Superseded: require `kern.osreldate >= 1501000`; stable/15 MFC and 15.1 release evidence confirms NOREPLACE support despite the generic HISTORY wording.
-- [x] Correct the runtime gate to `osrel >= 1501000`; do not invoke syscall 602 on FreeBSD 15.x.
+- [x] Correct the runtime gate to `osrel >= 1501000`; do not invoke syscall 602 before FreeBSD 15.1.
 - [x] Add a pure version-boundary regression test and a FreeBSD-native deterministic replacement test: replace the marker after identity capture, ensure the quarantined replacement is restored and the displaced original remains untouched.
 - [x] Keep BSD tests grouped in one FreeBSD-specific test file rather than scattering test files by individual behavior.
 - [ ] Run the new tests on native FreeBSD 15.1 and 16.x; cross-compilation alone cannot validate syscall behavior or filesystem support.
