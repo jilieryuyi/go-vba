@@ -226,6 +226,15 @@ func TestNativeAutomationSTACloseKeepsApartmentAliveUntilByRefCleanupSucceeds(t 
 	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
 		t.Fatalf("Do after successful Close=%v; want apartment closed", err)
 	}
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("repeated Close after successful shutdown: %v", err)
+	}
+	if attempts != 3 {
+		t.Fatalf("repeated Close retried completed ByRef cleanup: attempts=%d, want 3", attempts)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 0 {
+		t.Fatalf("repeated Close changed pending cleanup count=%d; want 0", got)
+	}
 }
 
 
