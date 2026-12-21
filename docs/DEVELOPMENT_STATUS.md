@@ -1,3 +1,11 @@
+## 2026-12-21 — TypeInfo Snapshot cleanup regression coverage
+
+- Extracted the per-child snapshot/close lifecycle into `nativeAutomationSnapshotTypeInfo`. The deferred fallback now runs only when normal completion has not been reached, so a successful normal Close is not redundantly invoked.
+- Added regression cases to the existing `automation_typelib_native_windows_test.go`: panic during snapshot still attempts Close; normal release is called exactly once and its error is returned; snapshot and release errors remain separately observable for the caller's errors.Join aggregation.
+- No new test file created.
+- CI remains to be checked for the latest commits. Prior runs #27128–#27131 were cancelled/pending without jobs; none is counted as a pass.
+- Commits: ed70886395e3d999da1af13bcd68be95bd96f236, 5bf51df187fa22ee999e1f2e59d74bb1671372f3, 1fa9b71b5a2fb1f68f7504a42a7b4817763b6803.
+
 ## 2026-12-21 — TypeLib Snapshot child-reference panic safety
 
 - Added a per-child deferred ITypeInfo.Close fallback inside ITypeLib.Snapshot's per-entry scope. Unexpected panics while copying a type no longer bypass the child-reference cleanup attempt.
