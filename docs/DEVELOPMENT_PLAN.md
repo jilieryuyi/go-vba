@@ -14121,3 +14121,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Follow-up: preserve nil COM pointer release as an idempotent no-op while rejecting malformed non-nil objects; regression test covers both behaviors.
 
 - [x] Preserve owned COM pointers when IUnknown.Release slot validation fails during Close, allowing the caller to correct/retry rather than silently losing the reference.
+
+- CI checkpoint: latest observed source push run #27063 (ID `50731230309`) was cancelled before jobs were available; Windows/Linux/cross-architecture validation remains open and must not be marked passed.
