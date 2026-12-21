@@ -16965,7 +16965,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Apply deletion disposition to the verified opened file handle, so a pathname replacement after enumeration cannot redirect deletion to a different object.
 - [x] Add a regression in the existing Windows platform test file proving a reparse-point Snapshot temp is rejected without changing its external target or removing the link.
 - [ ] Run Windows native tests and cross-platform CI; confirm Windows SDK/NT API behavior and repair any compile/runtime failures from actual logs.
-- [ ] Add deterministic Windows replacement-race coverage if a narrow invocation-scoped seam can be introduced without global hooks; retain existing parent-directory replacement coverage.
+- [x] Add deterministic Windows replacement-race coverage with an invocation-scoped post-enumeration seam; retain existing parent-directory replacement coverage (regression: `TestWindowsWALSnapshotTempCleanupRejectsReplacementAfterEnumeration`).
 - Progress: implementation commit ba67a0fda361245bafb09527eb776acefce3de18; regression commit 5942fda46a13eec7190cb74bbbb78836a263c751. Runtime validation pending; no CI job is counted as passed while queued.
 
 
@@ -16987,3 +16987,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows native race/reparse tests and cross-platform CI; confirm `FileInfo` identity semantics and NT disposition behavior in a real Windows runner.
 - [ ] Continue reviewing partial-cleanup error aggregation and the documented lack of guaranteed Windows directory fsync.
 - Progress: implementation commit 862e00052815c69439e24265c83d38ed02da9986. Runtime validation pending; no queued job counted as passing.
+
+
+## 2026-12-22 — Reconcile Windows cleanup audit status
+
+- [x] Reconcile the earlier Windows cleanup checklist with the completed enumeration/open replacement-race regression and the follow-up identity-snapshot ordering fix.
+- [x] Confirm existing Windows tests already cover native NTSTATUS sentinel mapping, synchronous completion-status handling, pending-status rejection, cleanup unlink/close failure aggregation, and close-on-error aggregation; avoid duplicating those tests.
+- [ ] Obtain actual Windows and Unix CI execution results. Latest observed workflow run `50865427827` remains queued with all three jobs queued; this is infrastructure backlog, not a pass or a failure.
+- [ ] Continue with any actionable failures from native runners; do not claim unexecuted tests passed.
+- Progress: plan reconciliation commit pending.
