@@ -1188,6 +1188,34 @@ func TestLinuxRenameAt2NoReplacePreservesExistingDestination(t *testing.T) {
 	}
 }
 
+func TestWALLeaseMarkerRemovalRejectsGroupOrWorldWritableDirectory(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "writer.lease")
+	payload := []byte("verified writer lease marker")
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0777); err != nil {
+		t.Skipf("cannot change directory permissions: %v", err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo); err == nil ||
+		!strings.Contains(err.Error(), "must be owned by the effective user") {
+		t.Fatalf("removal error = %v, want writable-directory rejection", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != string(payload) {
+		t.Fatalf("marker changed after writable-directory rejection: got=%q err=%v", got, err)
+	}
+}
+
 func openTestDirectory(t *testing.T, path string) *os.File {
 	t.Helper()
 	file, err := os.Open(path)
