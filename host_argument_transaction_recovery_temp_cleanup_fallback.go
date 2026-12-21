@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) (retErr error) {
@@ -47,9 +48,46 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 			retErr = errors.Join(retErr, fmt.Errorf("govba: refusing to remove non-regular recovery temp %s", name))
 			continue
 		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := removeRecoveryTempPathWithIdentity(root, expected, path, info); err != nil && !errors.Is(err, os.ErrNotExist) {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: remove recovery temp %s: %w", name, err))
 		}
 	}
 	return retErr
+}
+
+
+// removeRecoveryTempPathWithIdentity narrows pathname replacement races on
+// platforms without a descriptor-relative unlink primitive. The opened file
+// must match the entry inspected by the caller; the root and final pathname
+// are revalidated before os.Remove. The final check-to-remove race remains.
+func removeRecoveryTempPathWithIdentity(root string, expectedRoot os.FileInfo, path string, expectedEntry os.FileInfo) error {
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expectedRoot); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	openedInfo, statErr := file.Stat()
+	closeErr := file.Close()
+	if statErr != nil || closeErr != nil {
+		return errors.Join(
+			fmt.Errorf("govba: inspect opened recovery temp before removal: %w", statErr),
+			closeErr,
+		)
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(expectedEntry, openedInfo) {
+		return fmt.Errorf("govba: recovery temp identity changed before removal")
+	}
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expectedRoot); err != nil {
+		return err
+	}
+	currentInfo, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !currentInfo.Mode().IsRegular() || !os.SameFile(expectedEntry, currentInfo) {
+		return fmt.Errorf("govba: recovery temp pathname changed before removal")
+	}
+	return os.Remove(path)
 }
