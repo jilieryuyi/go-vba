@@ -1541,8 +1541,25 @@ func TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget(t *testing.T)
 		if err != nil {
 			t.Fatalf("32 mixed recursive descriptors rejected: %v", err)
 		}
-		if got.Type == "" {
-			t.Fatal("mixed descriptor chain resolved to an empty type")
+		wantType := "Long"
+		wantDimensions := 0
+		wantByPointer := false
+		for i := 31; i >= 0; i-- {
+			switch i % 3 {
+			case 0:
+				wantType += "*"
+				wantByPointer = true
+			case 1:
+				wantType += "[]"
+				wantDimensions++
+			case 2:
+				wantType += "[]"
+				wantDimensions++
+			}
+		}
+		if got.Type != wantType || got.ArrayDimensions != wantDimensions || got.ByPointer != wantByPointer {
+			t.Fatalf("mixed descriptor metadata = %#v, want Type %q, ArrayDimensions %d, ByPointer %v",
+				got, wantType, wantDimensions, wantByPointer)
 		}
 		runtime.KeepAlive(descriptors)
 		runtime.KeepAlive(arrays)
