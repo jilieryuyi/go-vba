@@ -24979,3 +24979,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push Actions run #27714 (ID `50820669890`) is pending with an empty Jobs list. No test pass is claimed.
 - Next: continue concurrent Stage/StageBatch and Commit/Rollback race audit; add only missing coverage to the existing transaction test module. Linux full/race/Vet and Windows native/Vet/checkptr/amd64/arm64 validation remain open.
 - Details: [owned-reference transaction cleanup audit](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_OWNED_REFERENCE_TRANSACTION_CLEANUP_AUDIT.md).
+
+
+## 2026-12-21 — Owned reference StageBatch terminal-race regression
+
+- Added a 64-iteration concurrent `StageBatch`/`Commit`/`Rollback` regression to the existing `internal/runtime/automation_owned_reference_test.go`.
+- The test checks exclusive terminal-operation success, all-or-nothing visible values, bounded cell version, and final cleanup retry.
+- No new test file was added. Test commit: `a3f621634d0f2ce8a16fc06c67cd31d64dcf9f92`.
+- Actions run #27718 (ID `50821000176`, previous documentation HEAD) is pending; no runner-backed result is available. The new test and platform matrix remain unverified until actual jobs execute.
