@@ -13608,3 +13608,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression authored and committed; executable validation pending. No test pass is claimed.
 - Test commit: `9df1a211f3cefb03547ac2a323c1fd67be53b306`.
 - Next: inspect this commit's Actions diagnostics; continue only with distinct Host transaction rollback/ownership paths, avoiding another test for the already-covered array-of-UDT shape.
+
+
+## 2026-12-21 — Host ByRef cancellation cleanup uses detached rollback context
+
+- [x] Extend `internal/interpreter/host_argument_transaction_concurrency_test.go` with a canceled-invocation regression for `hostArgumentTransactionScope.finish`.
+- [x] Verify cancellation prevents Commit but does not cancel cleanup Rollback (`context.WithoutCancel`), and Close still runs exactly once afterward.
+- [x] Assert the primary invocation error remains discoverable and the scope records RolledBack/CloseSucceeded.
+- [x] Reuse the existing transaction concurrency test module; no new test file.
+- [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and cross-compilation remain pending Actions execution.
+- Status: regression authored and committed; executable validation pending. No test pass is claimed.
+- Test commit: `55e809abf0fcd299c43f93cfc1301ca5d51830e4`.
