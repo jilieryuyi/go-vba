@@ -24499,3 +24499,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - ReleaseTLibAttr is validated before GetLibAttr can allocate TLIBATTR.
 - CI: run #27049 (ID `50730830428`) for the preceding ITypeInfo call-site migration was cancelled before jobs were created; no code result is available. The new push must be checked independently.
 - Remaining audit: shared IUnknown Release pointer validation and actual Windows/Linux/cross-architecture test execution.
+
+## 2026-12-21 — Shared IUnknown Release hardening
+
+- Replaced unchecked IUnknown vtable dereference with checked slot-2 lookup and an error-returning release helper.
+- TypeLib.Close and TypeInfo.Close now propagate release dispatch errors; failure cleanup callers retain safe best-effort semantics.
+- Added tests for nil COM pointer, nil vtable and nil IUnknown.Release method using the existing consolidated test file.
+- Windows execution and full Linux/cross-architecture validation remain pending; prior Actions runs were cancelled before jobs were allocated.
