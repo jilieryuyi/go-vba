@@ -1673,3 +1673,56 @@ func TestWALSnapshotPinnedCleanupPersistsRestoreCollisionQuarantine(t *testing.T
 		t.Fatalf("external target changed: data=%q err=%v", external, readErr)
 	}
 }
+
+func TestWALSnapshotPinnedTempCleanupPreservesInterruptedQuarantineDirectory(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	quarantineName := prefix + "0123456789abcdef0123456789abcdef.tmp"
+	quarantinePath := filepath.Join(root, quarantineName)
+	if err := os.Mkdir(quarantinePath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const payload = "preserve interrupted non-regular quarantine"
+	child := filepath.Join(quarantinePath, "sentinel")
+	if err := os.WriteFile(child, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return got.Sync()
+	})
+	if err == nil || !strings.Contains(err.Error(), "refusing to remove non-regular entry") {
+		t.Fatalf("cleanup error = %v, want non-regular quarantine rejection", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want 1 for preserved non-regular quarantine", syncCalls)
+	}
+	info, statErr := os.Lstat(quarantinePath)
+	if statErr != nil || !info.IsDir() {
+		t.Fatalf("interrupted quarantine directory was not restored: info=%v err=%v", info, statErr)
+	}
+	got, readErr := os.ReadFile(child)
+	if readErr != nil || string(got) != payload {
+		t.Fatalf("quarantine directory contents changed: data=%q err=%v", got, readErr)
+	}
+	entries, readDirErr := os.ReadDir(root)
+	if readDirErr != nil {
+		t.Fatal(readDirErr)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after preserving non-regular quarantine = %v, want WAL plus quarantine directory", entries)
+	}
+}
