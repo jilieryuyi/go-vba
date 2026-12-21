@@ -32501,4 +32501,11 @@ func TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWith
 	if wal.loadedSnapshotInfo == nil || !os.SameFile(wal.loadedSnapshotInfo, replacementInfo) {
 		t.Fatal("public Entries did not refresh the cached Snapshot file identity")
 	}
+	current, err := wal.CurrentRecords()
+	if err != nil {
+		t.Fatalf("CurrentRecords after snapshot replacement: %v", err)
+	}
+	if len(current) != 1 || !reflect.DeepEqual(current[0], record) {
+		t.Fatalf("current records after snapshot generation refresh = %+v, want original record", current)
+	}
 }
