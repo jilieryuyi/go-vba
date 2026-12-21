@@ -1,3 +1,13 @@
+## 2026-12-22 — Non-Linux WAL open rejects symlink/reparse entries
+
+- [x] Audit the shared `!linux` WAL open path and identify that `os.OpenFile` followed a pre-existing symlink before the caller's permission normalization.
+- [x] Add a pre-open `Lstat` regular-file gate and post-open handle/path identity verification before returning the WAL handle; reject non-regular entries and replacement mismatches.
+- [x] Apply the platform single-hard-link check before exposing the opened handle.
+- [x] Add `TestWALOpenPortableRejectsSymlinkWithoutTouchingTarget` to the existing `host_argument_platform_nonlinux_test.go`; verify target contents and symlink entry remain unchanged.
+- [ ] Validate on macOS and Windows runners, including Windows reparse-point behavior; these checks are not equivalent to a native handle-relative open and the residual pathname race remains documented.
+- [ ] Run focused and full test/race/vet suites when CI runners become available; latest observed runs remain queued.
+- Progress: static symlink/reparse entries and detected path swaps are rejected before callers can chmod/write the WAL handle; deterministic runtime validation is pending.
+
 ## 2026-12-22 — Linux post-quarantine replacement regression
 
 - [x] Add a narrowly scoped post-rename/pre-verification injection seam in `host_argument_transaction_registry_wal_fs_linux.go`; production behavior remains a no-op.
