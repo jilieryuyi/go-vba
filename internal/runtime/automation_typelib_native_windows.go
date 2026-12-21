@@ -56,6 +56,7 @@ func LoadNativeAutomationTypeLibrary(guid NativeAutomationTypeLibGUID, major, mi
 		uintptr(lcid), uintptr(unsafe.Pointer(&library)))
 	runtime.KeepAlive(&guid)
 	if int32(hr) < 0 {
+		if library != 0 { nativeAutomationReleaseCOMPointer(library) }
 		return nil, fmt.Errorf("LoadRegTypeLib(%s, %d.%d, LCID %d) failed: HRESULT 0x%08X (%v)",
 			guid.String(), major, minor, lcid, uint32(hr), callErr)
 	}
@@ -101,7 +102,10 @@ func (library *NativeAutomationTypeLibrary) TypeInfo(index uint32) (*NativeAutom
 	var typeInfo uintptr
 	hr, _, _ := syscall.SyscallN(method, pointer, uintptr(index), uintptr(unsafe.Pointer(&typeInfo)))
 	runtime.KeepAlive(library)
-	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+	if int32(hr) < 0 {
+		if typeInfo != 0 { nativeAutomationReleaseCOMPointer(typeInfo) }
+		return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+	}
 	if typeInfo == 0 { return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d) returned nil", index) }
 	return &NativeAutomationTypeInfo{pointer: typeInfo}, nil
 }
@@ -192,7 +196,10 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	runtime.KeepAlive(info)
-	if int32(hr) < 0 { return result, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if int32(hr) < 0 {
+		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
+		return result, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+	}
 	if attrPointer == 0 { return result, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
 	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
@@ -565,7 +572,10 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
-	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if int32(hr) < 0 {
+		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
+		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	functionCount := attr.FunctionCount
@@ -579,7 +589,10 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 	for index := uint16(0); index < functionCount; index++ {
 		var descPointer uintptr
 		hr, _, _ = syscall.SyscallN(getFuncDesc, pointer, uintptr(index), uintptr(unsafe.Pointer(&descPointer)))
-		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		if int32(hr) < 0 {
+			if descPointer != 0 { syscall.SyscallN(releaseFuncDesc, pointer, descPointer) }
+			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+		}
 		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) returned nil FUNCDESC", index) }
 		desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
 		if desc.ParameterCount < 0 || desc.ParameterCount > 4096 {
@@ -931,7 +944,10 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 	for index := uint16(0); index < count; index++ {
 		var descPointer uintptr
 		hr, _, _ = syscall.SyscallN(getVarDesc, pointer, uintptr(index), uintptr(unsafe.Pointer(&descPointer)))
-		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		if int32(hr) < 0 {
+			if descPointer != 0 { syscall.SyscallN(releaseVarDesc, pointer, descPointer) }
+			return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+		}
 		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) returned nil VARDESC", index) }
 		desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
 		entry := NativeAutomationVariableMetadata{
