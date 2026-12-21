@@ -126,6 +126,49 @@ func TestMultidimensionalArrayExtremeBoundsAndDimensionLimits(t *testing.T) {
 	}
 }
 
+func TestArrayMaximumRankAndFailedWritesPreserveStorage(t *testing.T) {
+	bounds := make([]ArrayBound, maxArrayDimensions)
+	indices := make([]int64, maxArrayDimensions)
+	for i := range bounds {
+		bounds[i] = ArrayBound{Lower: int64(i) - 30, Upper: int64(i) - 30}
+		indices[i] = bounds[i].Lower
+	}
+	value, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil {
+		t.Fatalf("allocate maximum-rank array: %v", err)
+	}
+	if err := value.SetArrayAt(indices, Long(73)); err != nil {
+		t.Fatalf("write maximum-rank array: %v", err)
+	}
+	if err := value.SetArrayAt(indices[:len(indices)-1], Long(99)); !errors.Is(err, ErrArrayDimensionMismatch) {
+		t.Fatalf("short index write error = %v, want ErrArrayDimensionMismatch", err)
+	}
+	outside := append([]int64(nil), indices...)
+	outside[len(outside)-1]++
+	if err := value.SetArrayAt(outside, Long(99)); !errors.Is(err, ErrArraySubscriptOutOfRange) {
+		t.Fatalf("out-of-range write error = %v, want ErrArraySubscriptOutOfRange", err)
+	}
+	got, err := value.ArrayAt(indices)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, _ := got.Int64(); number != 73 {
+		t.Fatalf("failed writes changed array element = %v, want 73", got)
+	}
+	copiedBounds, err := value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	copiedBounds[0].Lower = 500
+	actualBounds, err := value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actualBounds[0].Lower != bounds[0].Lower {
+		t.Fatalf("ArrayBounds exposed mutable internal bounds: got %d, want %d", actualBounds[0].Lower, bounds[0].Lower)
+	}
+}
+
 func TestDynamicArrayEraseDeallocatesAndFixedArrayClears(t *testing.T) {
 	dynamic, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, Long(0))
 	if err != nil {
