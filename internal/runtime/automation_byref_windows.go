@@ -424,6 +424,9 @@ func writeNativeAutomationByRefCallback(writeback func(Variant) error, value Var
 func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
 	if argument.syncComplete { return nil }
+	releaseUse, err := argument.scope.BeginUse()
+	if err != nil { return fmt.Errorf("begin ByRef sync scope use: %w", err) }
+	defer releaseUse()
 
 	// A successful readNative for VT_DISPATCH transfers the callee's owned
 	// interface pointer out of the native cell. Keep that reference in Go
@@ -607,6 +610,9 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 	if argument == nil || argument.pointer == 0 {
 		return fmt.Errorf("native ByRef storage is closed")
 	}
+	releaseUse, err := argument.scope.BeginUse()
+	if err != nil { return fmt.Errorf("begin ByRef output initialization scope use: %w", err) }
+	defer releaseUse()
 	switch argument.base {
 	case AutomationVTVariant:
 		return argument.clearVariantCell()
