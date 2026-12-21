@@ -187,6 +187,9 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 				}
 				continue
 			}
+			if metadata.ByReference && !argument.ByReference {
+				return nil, fmt.Errorf("event DISPID %d parameter %q requires a ByRef VARIANTARG", call.DISPID, metadata.Name)
+			}
 			if metadata.Direction == "" && argument.ByReference { direction = "inout" }
 			argumentValue := argument.Value
 			if !argument.ByReference {
