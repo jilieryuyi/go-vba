@@ -1448,10 +1448,10 @@ func (info *NativeAutomationTypeInfo) Close() error {
 }
 
 func nativeAutomationReleaseCOMPointer(pointer uintptr) error {
+	if pointer == 0 { return nil }
 	release, err := nativeAutomationTypeInfoMethod(pointer, 2, "IUnknown.Release")
 	if err != nil { return err }
 	_, _, callErr := syscall.SyscallN(release, pointer)
-	runtime.KeepAlive(pointer)
 	if callErr != syscall.Errno(0) { return fmt.Errorf("IUnknown.Release failed: %w", callErr) }
 	return nil
 }
