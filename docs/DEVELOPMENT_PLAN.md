@@ -16666,3 +16666,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain Windows native, macOS, Linux, and BSD runner results. This source-level audit does not validate filesystem-specific behavior.
 - [ ] Continue the non-Linux marker-removal race review: the generic `os.Remove(path)` path has identity checks but is not handle-conditional; document and assess platform-specific delete-by-handle options before changing behavior.
 - Progress: shared regression committed as `8f91768e6cdfd17ea1b72e1341ab35b343077429`. No local test execution is claimed; latest Actions runs remain queued without executed steps.
+
+## 2026-12-22 — Retry checkpoint after ambiguous snapshot directory-sync failure
+
+- [x] Add a grouped regression for both full-history Checkpoint and CompactCheckpoint: publish the snapshot successfully, inject a one-shot directory-sync error, then retry using the normal publisher.
+- [x] Verify the first ambiguous publication error does not poison the WAL or truncate the original journal; the successful retry completes the intended checkpoint and preserves the expected history/current-record contract.
+- [x] Keep both subtests in the existing `host_argument_test.go` WAL checkpoint group; no new test file.
+- [ ] Run focused tests plus Linux race/Vet/full, Windows native/full/Vet/checkptr, macOS full/race/Vet, and BSD compile checks on actual runners.
+- [ ] Continue Windows/macOS/BSD stale-marker removal audit; do not substitute path-based `os.Remove` for a handle-conditional delete without verifying native API semantics and required access/share flags.
+- Progress: regression committed as `afe98a309cefb730b4c6dbc9a20feef274022d85`. Runtime test execution is pending; latest known Actions jobs remain queued without runner execution.
