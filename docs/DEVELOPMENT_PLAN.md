@@ -1,3 +1,12 @@
+## 2026-12-21 — CoClass default-source identity deduplication
+
+- [x] Audit the resolved CoClass interface-set aggregation for consistency between implemented, source, and default-source identity handling.
+- [x] Deduplicate `DefaultSources` by resolved `TypeIdentity.Key()` so duplicate alias/reference declarations do not produce repeated default-source identities.
+- [x] Extend the existing `internal/typelib/coclass_resolution_test.go` fixture with a duplicate cross-library source alias; retain the existing single-entry assertion.
+- [ ] Validate focused TypeLib tests and the Linux/Windows CI matrix; inspect real job logs and repair any failures.
+- Progress: implementation and consolidated regression committed (1/2 implementation/validation stages); runtime validation pending.
+- Commits: `aeca62f0` (implementation), `8fc723d7` (regression).
+
 ## 2026-12-21 — CoClass alias-depth hardening
 
 - [x] Audit remaining iterative TypeLib alias-resolution paths; identify the CoClass interface resolver as a second independently implemented unbounded loop.
