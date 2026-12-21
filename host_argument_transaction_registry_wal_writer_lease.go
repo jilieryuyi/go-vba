@@ -35,7 +35,8 @@ type hostArgumentTransactionWALWriterLease struct {
 	directoryInfo os.FileInfo
 	directory      *os.File
 	closeDirectory func() error
-	syncDirectory  func(string) error
+	syncDirectory       func(string) error
+	syncDirectoryHandle func(*os.File) error
 }
 
 var hostArgumentTransactionWALWriterLeases = struct {
@@ -207,10 +208,10 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	if err := file.Close(); err != nil {
 		return nil, cleanupFailedCreate(fmt.Errorf("govba: close WAL writer lease marker: %w", err))
 	}
-	if err := directoryHandle.Sync(); err != nil {
+	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, closeDirectory: directoryHandle.Close, syncDirectory: syncWALSnapshotDirectory}
+	if err := syncHostArgumentTransactionWALWriterLeaseDirectory(lease); err != nil {
 		return nil, cleanupFailedCreate(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err))
 	}
-	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, closeDirectory: directoryHandle.Close, syncDirectory: syncWALSnapshotDirectory}
 	if err := verifyAfterCreate(lease); err != nil {
 		return nil, cleanupFailedCreate(err)
 	}
@@ -245,6 +246,9 @@ func removeCreatedHostArgumentTransactionWALWriterLeaseMarkerWithSync(
 	syncPinnedDirectory := func() error {
 		if syncDirectory != nil {
 			return syncDirectory(directory)
+		}
+		if !walSnapshotDirectorySyncSupported() {
+			return nil
 		}
 		return directory.Sync()
 	}
@@ -303,14 +307,23 @@ func closeHostArgumentTransactionWALWriterLeaseDirectory(lease *hostArgumentTran
 }
 
 func syncHostArgumentTransactionWALWriterLeaseDirectory(lease *hostArgumentTransactionWALWriterLease) error {
-	if lease != nil && lease.directory != nil {
-		return lease.directory.Sync()
-	}
-	if lease != nil && lease.syncDirectory != nil {
-		return lease.syncDirectory(filepath.Dir(lease.path))
-	}
 	if lease == nil {
 		return fmt.Errorf("govba: WAL writer lease is unavailable")
+	}
+	// Some supported platforms (notably Windows) cannot durably flush a
+	// directory handle. Keep that capability boundary explicit rather than
+	// turning every lease acquire/release into an OS-specific failure.
+	if !walSnapshotDirectorySyncSupported() {
+		return nil
+	}
+	if lease.syncDirectoryHandle != nil {
+		return lease.syncDirectoryHandle(lease.directory)
+	}
+	if lease.directory != nil {
+		return lease.directory.Sync()
+	}
+	if lease.syncDirectory != nil {
+		return lease.syncDirectory(filepath.Dir(lease.path))
 	}
 	return syncWALSnapshotDirectory(filepath.Dir(lease.path))
 }
@@ -534,7 +547,9 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, lockPath, parentInfo, markerInfo); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease through pinned directory: %w", err)
 	}
-	if err := directory.Sync(); err != nil {
+	if err := syncHostArgumentTransactionWALWriterLeaseDirectory(&hostArgumentTransactionWALWriterLease{
+		path: lockPath, directoryInfo: parentInfo, directory: directory,
+	}); err != nil {
 		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
 	closeErr := directory.Close()
