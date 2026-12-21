@@ -197,6 +197,14 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	if err != nil {
 		return nil, err
 	}
+	// Keep the complete recursive construction transaction alive. Nested
+	// descriptors and temporary VARIANTs are registered into this same scope;
+	// Close must not begin cleanup between their allocation and registration.
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		return nil, fmt.Errorf("begin SAFEARRAY construction scope use: %w", err)
+	}
+	defer releaseUse()
 	if err := procSafeArrayCreate.Find(); err != nil {
 		return nil, err
 	}
