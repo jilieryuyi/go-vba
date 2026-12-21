@@ -164,3 +164,13 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Added `TestNativeAutomationVariantArgBufferBuildLeaseBlocksConcurrentScopeClose` to the existing Windows VARIANT test file. It blocks AddRef mid-build, races scope Close, then verifies Close waits for the lease and performs exactly one VariantClear/Release after registration.
 - [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
 - Commit: `5f9f4d0e82d9f4a0d04d360ad04aa395f1727a87`.
+
+
+## 2026-12-21 — Native BYREF operation serialization
+
+- [x] Serialized `Sync`, direct `Close`, and `InitializeOutput` per `NativeAutomationByRefArgument` instance with a short-held operation gate.
+- [x] Kept COM and caller writeback callbacks outside the mutex. Reentrant cleanup now receives `ErrAutomationResourceCleanupInProgress` rather than racing pending-value/storage state.
+- [x] Added `TestNativeAutomationByRefSyncRejectsReentrantClose` to the existing BYREF test file; it verifies reentrant Close cannot free storage during Sync and normal scope cleanup still succeeds.
+- [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
+- Implementation: `21dd028b5dc852dbca2cdd3d83774e2766e89db2`.
+- Regression test: `92a147216c006e2f62a9167b36068067bab59054`.
