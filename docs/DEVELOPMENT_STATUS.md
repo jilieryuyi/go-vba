@@ -1,3 +1,10 @@
+## 2026-12-22 — WAL writer lease pinned-directory lifecycle audit
+
+- Main-branch plan update: `8e1f5d9a70b2778578d7973029c9031fc938077a` decomposes the outstanding lifecycle refactor into directory-handle ownership, capability-based marker create/sync/remove, close-error handling, transition-boundary regressions, and runner-backed validation.
+- Source audit: `host_argument_transaction_registry_wal_writer_lease.go` stores `directoryInfo os.FileInfo` but no live directory handle. Acquisition captures parent identity with `os.Stat`; the marker helper returns after its temporary parent handle is closed; marker write/sync, failed-create cleanup, final release, and directory sync later operate through path-based helpers. The existing pre-create replacement regression therefore covers only the initial identity boundary, not the full lifecycle.
+- Latest push CI for source/test HEAD `035a8c5734d7438eb228c96c3e9897301806087f`: run #28218 (ID `50880058267`) is Queued. Windows native Automation job `157049035501`, macOS Unix validation job `157049035821`, and Linux Test job `157049036220` are all Queued with `steps: null`; no runner-backed result exists and no test/race/vet pass is claimed.
+- No source implementation change is claimed in this checkpoint. Next implementation must preserve one parent-directory capability from marker creation through write, file sync, directory sync, failed-create cleanup, normal release, and retry; tests remain grouped in existing WAL test files.
+
 ## 2026-12-22 — WAL writer lease parent replacement regression
 
 - Test commit: `2b295c8693e1b2c087afb7747c06117004affa1f`.
