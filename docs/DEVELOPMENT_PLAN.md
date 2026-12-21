@@ -13533,3 +13533,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression committed; runtime validation pending. No test pass is claimed.
 - Test commit: `f37a6fff82adce38ea34b6b38d46433fb64beb85`.
 - Next: inspect the Actions run for this commit, then extend the same ownership matrix to nested UDT-in-array and array-in-UDT replacement/rollback combinations only where source review identifies a distinct cleanup path.
+
+
+## 2026-12-21 — Connection Point invalid Release vtable recovery
+
+- [x] Add a Windows Connection Point regression for a malformed IUnknown vtable with a NULL Release entry.
+- [x] Verify Close reports the validation error without invoking native Release, clearing the pointer, or marking the wrapper closed.
+- [x] Repair the test vtable and verify Close retries successfully exactly once; subsequent Close remains idempotent.
+- [x] Reuse `internal/runtime/automation_connection_point_windows_test.go`; no new test file.
+- [ ] Windows amd64 native test/Vet and Linux full test/race/Vet remain pending Actions execution.
+- Status: regression committed; runtime validation pending. No CI pass is claimed.
+- Test commit: `595cb4a4de6369ae1175c816eb755b0d99a857c5`.
