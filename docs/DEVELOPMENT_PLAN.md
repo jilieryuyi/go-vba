@@ -1,3 +1,13 @@
+## 2026-12-21 — Verify deferred detach records settle before Close returns
+
+- [x] Extend the existing 256-iteration direct-resource-Close versus scope-Close regression.
+- [x] Assert WaitForClose observes the exact completed close-pass result.
+- [x] Assert no deferred detach records remain after Close returns and the scope reports zero owned/pending resources.
+- [x] Keep the regression in the existing `internal/runtime/automation_resources_test.go` file.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: added regression assertions for close-result publication and deferred-detach drain; executable validation pending.
+- Test commit: `48acb97582efa5c9bc9c318e1d4cfe2683e5aa0b`.
+
 ## 2026-12-21 — Make deferred resource detaches atomic with scope close completion
 
 - [x] Record resource detach attempts that arrive while a scope close snapshot is active instead of dropping them.
