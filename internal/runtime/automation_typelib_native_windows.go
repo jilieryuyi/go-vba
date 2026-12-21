@@ -352,6 +352,23 @@ type nativeAutomationArrayDescLayout struct {
 
 // nativeAutomationContainingLibrary copies the containing TypeLib identity
 // from an independently owned ITypeInfo reference.
+// nativeAutomationReadOwnedResource scopes a temporary native reference. A
+// failed/panicking read gets one best-effort fallback release; after the read
+// returns, the normal release is attempted exactly once, even if it panics.
+func nativeAutomationReadOwnedResource[T any](
+	read func() (T, error),
+	closeResource func() error,
+) (value T, readErr, closeErr error) {
+	completedRead := false
+	defer func() {
+		if !completedRead { _ = closeResource() }
+	}()
+	value, readErr = read()
+	completedRead = true
+	closeErr = closeResource()
+	return value, readErr, closeErr
+}
+
 func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib.Identity, error) {
 	if info == nil { return nil, errors.New("referenced ITypeInfo is nil") }
 	info.mu.Lock()
@@ -376,9 +393,7 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 	}
 	if libraryPointer == 0 { return nil, errors.New("GetContainingTypeLib returned nil ITypeLib") }
 	library := &NativeAutomationTypeLibrary{pointer: libraryPointer}
-	defer library.Close()
-	metadata, err := library.Metadata()
-	closeErr := library.Close()
+	metadata, err, closeErr := nativeAutomationReadOwnedResource(library.Metadata, library.Close)
 	if err != nil {
 		if closeErr != nil { return nil, errors.Join(err, fmt.Errorf("release containing ITypeLib: %w", closeErr)) }
 		return nil, err
@@ -473,23 +488,22 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		}
 		if referenced == 0 { return result, errors.New("GetRefTypeInfo returned nil ITypeInfo") }
 		child := &NativeAutomationTypeInfo{pointer: referenced}
-		defer child.Close()
-		metadata, metaErr := child.Metadata()
-		var identity *typelib.Identity
-		var identityErr error
-		if metaErr == nil { identity, identityErr = nativeAutomationContainingLibrary(child) }
-		closeErr := child.Close()
+		resolved, metaErr, closeErr := nativeAutomationReadOwnedResource(
+			func() (struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }, error) {
+				metadata, readErr := child.Metadata()
+				if readErr != nil { return struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }{}, readErr }
+				identity, identityErr := nativeAutomationContainingLibrary(child)
+				return struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }{metadata: metadata, identity: identity}, identityErr
+			},
+			child.Close,
+		)
 		if metaErr != nil {
 			if closeErr != nil { return result, errors.Join(metaErr, fmt.Errorf("release referenced ITypeInfo: %w", closeErr)) }
 			return result, metaErr
 		}
-		if identityErr != nil {
-			if closeErr != nil { return result, errors.Join(identityErr, fmt.Errorf("release referenced ITypeInfo: %w", closeErr)) }
-			return result, identityErr
-		}
 		if closeErr != nil { return result, fmt.Errorf("release referenced ITypeInfo: %w", closeErr) }
-		result.Type = metadata.Name
-		result.TypeLibrary = identity
+		result.Type = resolved.metadata.Name
+		result.TypeLibrary = resolved.identity
 		return result, nil
 	default:
 		result.Type = nativeAutomationVARTYPEName(descriptor.VARTYPE)
@@ -987,21 +1001,18 @@ type NativeAutomationImplementedTypeMetadata struct {
 
 // ImplementedTypes resolves ITypeInfo implemented-type references, including
 // their IMPLTYPEFLAGS and copied type-level metadata.
-// nativeAutomationReadImplementedType releases the child reference immediately
-// after metadata copying. Its deferred fallback exists only for panic unwinding,
-// avoiding a loop-scoped defer and a redundant Close after normal completion.
+// nativeAutomationReadImplementedType adapts child metadata to the shared
+// temporary-reference cleanup scope used by other TypeInfo descriptor readers.
 func nativeAutomationReadImplementedType(
 	read func() (NativeAutomationTypeInfoMetadata, *typelib.Identity, error),
 	closeInfo func() error,
 ) (metadata NativeAutomationTypeInfoMetadata, identity *typelib.Identity, readErr, closeErr error) {
-	completed := false
-	defer func() {
-		if !completed { _ = closeInfo() }
-	}()
-	metadata, identity, readErr = read()
-	closeErr = closeInfo()
-	completed = true
-	return metadata, identity, readErr, closeErr
+	type copied struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }
+	value, readErr, closeErr := nativeAutomationReadOwnedResource(func() (copied, error) {
+		metadata, identity, err := read()
+		return copied{metadata: metadata, identity: identity}, err
+	}, closeInfo)
+	return value.metadata, value.identity, readErr, closeErr
 }
 
 func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImplementedTypeMetadata, error) {
