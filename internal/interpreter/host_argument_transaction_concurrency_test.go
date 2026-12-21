@@ -715,3 +715,62 @@ func TestHostTransactionRejectsOperationsAfterTerminalStateAndClose(t *testing.T
 	if err := conflicted.Close(); err != nil { t.Fatalf("Close conflicted: %v", err) }
 	assertInactive("conflicted and closed", conflicted)
 }
+
+
+type canceledScopeCleanupTransaction struct {
+	rollbackCalls int
+	commitCalls   int
+	closeCalls    int
+	rollbackErr   error
+	rollbackCtxErr error
+}
+
+func (*canceledScopeCleanupTransaction) Read(context.Context, runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	return runtime.Long(1), nil
+}
+func (*canceledScopeCleanupTransaction) Stage(context.Context, runtime.HostArgumentTransactionLocation, runtime.Variant) error {
+	return nil
+}
+func (tx *canceledScopeCleanupTransaction) Commit(context.Context) error {
+	tx.commitCalls++
+	return nil
+}
+func (tx *canceledScopeCleanupTransaction) Rollback(ctx context.Context) error {
+	tx.rollbackCalls++
+	tx.rollbackCtxErr = ctx.Err()
+	return tx.rollbackErr
+}
+func (tx *canceledScopeCleanupTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestHostArgumentTransactionScopeRollsBackWithCancellationDetachedContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	transaction := &canceledScopeCleanupTransaction{}
+	scope := &hostArgumentTransactionScope{
+		ctx:         ctx,
+		transaction: transaction,
+		state:       hostArgumentTransactionActive,
+	}
+	primary := errors.New("ByRef invocation canceled")
+	err := scope.finish(primary)
+	if !errors.Is(err, primary) {
+		t.Fatalf("finish error = %v, want primary cancellation cause", err)
+	}
+	if transaction.rollbackCalls != 1 || transaction.rollbackCtxErr != nil {
+		t.Fatalf("Rollback calls/context error = %d/%v, want 1/nil despite canceled invocation context",
+			transaction.rollbackCalls, transaction.rollbackCtxErr)
+	}
+	if transaction.commitCalls != 0 {
+		t.Fatalf("Commit calls = %d, want 0 after canceled invocation", transaction.commitCalls)
+	}
+	if transaction.closeCalls != 1 {
+		t.Fatalf("Close calls = %d, want 1 after rollback", transaction.closeCalls)
+	}
+	if !scope.rollbackSucceeded || !scope.closeSucceeded || scope.state != hostArgumentTransactionRolledBack {
+		t.Fatalf("scope cleanup outcome = state:%d rollback:%v close:%v, want RolledBack/true/true",
+			scope.state, scope.rollbackSucceeded, scope.closeSucceeded)
+	}
+}
