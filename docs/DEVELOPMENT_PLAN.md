@@ -18592,5 +18592,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Sync on a clean empty pass so a later retry can persist a prior successful unlink when the earlier directory sync failed.
 - [x] Add invocation-scoped sync injection and a regression covering first-sync failure, successful unlink, and successful empty-pass retry.
 - [x] Keep the regression in the existing `host_argument_platform_linux_test.go` recovery-temp group.
+- [x] Verify the shared quarantine hook contract (`originalPath`, then `quarantinePath`) and correct the earlier recovery-temp rollback regression to assert the actual argument order.
 - [ ] Execute focused Linux test, full suite/race/vet and native platform CI. Actions jobs remain queued; runtime pass is not claimed.
 - Progress: Linux recovery-temp cleanup now attempts to persist directory mutations and can retry durability on an empty pass; portable fallback and Windows durability semantics remain separate platform work.
