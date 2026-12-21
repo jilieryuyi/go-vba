@@ -8215,3 +8215,12 @@ Date: 2026-12-11
 - Plan/status commits: `af1611c6cddffd5309d0cdb0ef89b783709045f5`, `4fc8b4e854add06b3d49c52c6fa357a9705b1c45`, `748091e0f1e11e9f993e75c0589bcdc8de322f7e`.
 - Validation: not executed; do not claim compile/test success. Continue despite unavailable CI execution.
 - Next: inspect nested Variant array decoder implementation, test failure atomicity at nested boundaries, and verify Get assignment/cursor semantics. Keep tests grouped in existing Variant and Get/Put module files.
+
+
+## Continuation — 2026-12-22 WAL lease-marker entry-race audit
+
+- Current source/test checkpoint: `ef264f57ba0d0e31afacdd237cdb8e67324451ed`; restore-collision regression remains grouped in `host_argument_platform_linux_test.go`.
+- The regression proves a replacement at the public marker path is untouched and the original owned marker remains under its quarantine name after restore collision.
+- Latest push run #28108 (ID `50867339962`) has Linux Test, Windows native Automation, and macOS Unix validation all queued with no steps/logs. Do not treat queued jobs as passes.
+- Next: inspect the Linux lease-marker implementation from identity capture through quarantine/final unlink; close or explicitly bound the marker-entry TOCTOU. Add deterministic coverage in the existing Linux test file only if the real unlink boundary can be injected invocation-locally without global hooks.
+- Keep working on main, track validation separately from source completion, and continue independent development while Actions runners are queued.
