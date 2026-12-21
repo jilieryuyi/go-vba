@@ -1,3 +1,13 @@
+## 2026-12-21 — TypeInfo descriptor cleanup on early returns
+
+- [x] In `Functions`, defer `ReleaseTypeAttr` immediately after validating the acquired TYPEATTR pointer; validation failures and later vtable/method lookup errors can no longer bypass release.
+- [x] Apply the same deferred TYPEATTR release to `ImplementedTypes` and `Variables`.
+- [x] Keep descriptor count validation and all existing assertions intact; no new test files created.
+- [ ] Validate with a non-cancelled Windows amd64 native test/Vet/checkptr run and Linux full/race/Vet. Run #27095 was pending with no jobs visible at the time of inspection; no pass is claimed.
+- [ ] Continue auditing per-entry FUNCDESC/VARDESC releases and GetNames/GetDocumentation BSTR cleanup for panic-safe ownership.
+- Progress: three TYPEATTR acquisition paths now have deferred release; per-entry descriptor/BSTR cleanup and CI validation remain open.
+- Commits: `3f7525e8f176ce7867a1676a4175f951441566c2`, `a2e99a7653ce996f836bb34e5ae27b4d2aa13cce`.
+
 ## 2026-12-21 — Native type-library metadata cleanup hardening
 
 - [x] Make TLIBATTR release a deferred cleanup after descriptor pointer validation, so subsequent metadata lookup failures and unexpected Go panics cannot bypass ReleaseTLibAttr.
