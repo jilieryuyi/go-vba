@@ -523,7 +523,11 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	for i := range items {
 		items[i], err = array.elementWithScope(i, scope, false)
 		if err != nil {
-			var cleanupErr error
+			// Element decoding can acquire an independent COM wrapper before
+			// temporary VARIANT cleanup or the parent read-pin release fails.
+			// The decoder therefore may return both a value and an error; roll
+			// that current element back as well as all earlier elements.
+			cleanupErr := cleanupDecodedAutomationValue(items[i], scope)
 			for j := i-1; j >= 0; j-- {
 				cleanupErr = errors.Join(cleanupErr, cleanupDecodedAutomationValue(items[j], scope))
 			}
