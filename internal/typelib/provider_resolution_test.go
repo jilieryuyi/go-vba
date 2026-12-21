@@ -883,3 +883,27 @@ func TestResolveCoClassInterfacesWithProviderRejectsConflictingDefaultReference(
 		t.Fatalf("resolution error = %v, want conflicting default-interface error", err)
 	}
 }
+
+func TestResolveCoClassInterfacesWithProviderRejectsDistinctDefaultIdentities(t *testing.T) {
+	root := &Library{
+		Identity: Identity{GUID: "{DISTINCT-DEFAULT-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "DistinctDefaultRoot",
+		Types: []Type{
+			{Name: "IFirst", Kind: KindInterface},
+			{Name: "ISecond", Kind: KindDispatch},
+			{
+				Name: "AmbiguousDefaultObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{
+					{Reference: TypeReference{Name: "IFirst"}, Default: true},
+					{Reference: TypeReference{Name: "ISecond"}, Default: true},
+				},
+			},
+		},
+	}
+
+	_, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "AmbiguousDefaultObject")
+	if err == nil || !strings.Contains(err.Error(), "multiple default interfaces") {
+		t.Fatalf("resolution error = %v, want multiple-default-interface error", err)
+	}
+}
