@@ -800,7 +800,7 @@ func TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors(t *testing.T
 			edit: func(library *Library) {
 				library.Types[0].Members = []Member{{
 					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef,
-					Parameters: []Parameter{{Name: "rhs", Type: "Object", Direction: DirectionIn, HasDefault: true, Default: "Nothing"}},
+					Parameters: []Parameter{{Name: "rhs", Type: "Object", Direction: DirectionIn, Optional: true, HasDefault: true, Default: "Nothing"}},
 				}}
 			},
 			want: "final value parameter must be input-only and required",
