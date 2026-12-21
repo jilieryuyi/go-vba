@@ -20,6 +20,7 @@ type nativeDISPPARAMSLayout struct {
 }
 
 type NativeAutomationDispatchParameters struct {
+	scope *AutomationResourceScope
 	layout       nativeDISPPARAMSLayout
 	arguments    *NativeAutomationVariantArgBuffer
 	namedDISPIDs []int32
@@ -233,6 +234,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		return nil, err
 	}
 	result := &NativeAutomationDispatchParameters{
+		scope:        scope,
 		arguments:    buffer,
 		namedDISPIDs: append([]int32(nil), call.Parameters.NamedDISPIDs...),
 		byReferences: byReferences,
@@ -436,6 +438,10 @@ func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPP
 // callbacks run only after cell publication and remain individually retryable.
 func (value *NativeAutomationDispatchParameters) SyncByReferences() (result error) {
 	if value == nil { return nil }
+	if value.scope == nil { return fmt.Errorf("native DISPPARAMS has no resource scope") }
+	releaseUse, err := value.scope.BeginUse()
+	if err != nil { return fmt.Errorf("begin DISPPARAMS ByRef sync scope use: %w", err) }
+	defer releaseUse()
 	value.byRefSyncAttempted = true
 	defer func() { value.lastByRefSyncError = result }()
 	if value.pendingByRefTransaction != nil {
