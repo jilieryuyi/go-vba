@@ -25032,3 +25032,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Re-inventoried existing resource-scope and owned-reference concurrency regressions. Coverage remains grouped in automation_resources_test.go and automation_owned_reference_test.go; no extra test file added.
 - Added current evidence and acceptance distinction to issue #10, comment ID 7917588398.
 - No additional confirmed production defect was found in this pass. Do not classify queued jobs as pass or failure; Linux and Windows runner execution and logs remain outstanding.
+
+## CI checkpoint — 2026-12-21 23:43 +08:00
+
+- Verified current `main` HEAD: `93f3e7531075d1baa355d55c56e254302574a818` (`docs: record latest CI runner checkpoint`). The previous status entry naming `a4a77502` / run #27683 was stale and is superseded by this checkpoint.
+- Latest push Actions runs #27845 (HEAD `93f3e753`), #27844, #27843, #27842, #27841, and #27840 are queued. Run #27845 Jobs API currently reports Linux Go 1.23 and Windows native Automation jobs with `runner_id=0`, zero executed steps. This is runner-allocation blockage, not a source failure and not a pass.
+- Re-inspected the resource-scope dependency scheduler and the consolidated resource/owned-reference test modules. The scheduler enforces prerequisite completion at both scope scheduling and direct resource Close; the tests remain grouped in existing module files. No additional production defect was confirmed in this pass, so no speculative runtime change was made.
+- CI acceptance remains unchanged: Linux full/race/Vet; Windows native Automation/full/Vet/checkptr; Windows amd64/arm64 cross-compilation must execute on real runners. Queued runs and empty job logs do not satisfy validation.
+- Next: continue transaction-scope terminal/rollback and retry-state audit while monitoring the queued Actions runs; fix concrete source failures when runner logs become available. Keep regression tests in existing module files.
