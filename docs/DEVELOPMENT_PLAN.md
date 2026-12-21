@@ -18052,3 +18052,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commit: `3e316503046fa4a9f53f63de3c443cc214d9cf8a`.
 - CI run #28455 (ID `50905832628`): Linux, Windows, and macOS jobs are queued with no steps or logs. This is the existing runner-allocation blocker tracked by Issue #10, not a test result.
 - Progress: FreeBSD arm64 CI coverage is configured; runner-backed validation remains pending.
+
+
+## 2026-12-22 — Darwin WAL removal audit and CI runner checkpoint
+
+- [x] Re-read the Darwin descriptor-relative lease-marker create/remove implementation and grouped platform regressions on current `main`.
+- [x] Confirm the Darwin removal path quarantines the stable name with exclusive `RenameatxNp(RENAME_EXCL)`, verifies the moved inode/type/single-link property, and restores without replacement on verification or unlink failure.
+- [x] Confirm the documented residual boundary remains accurate: final `Unlinkat` is not inode-conditional, and the owner/mode check does not inspect macOS ACL entries. No broader security guarantee is claimed.
+- [x] Inspect push run #28457 (ID `50906053756`) for HEAD `12fe46d617423d6bc4671304947408fdfa8ca9f4`: Linux Go 1.23, Windows native Automation, and macOS Unix validation are all queued with `steps=null` and no logs; no runner execution or test pass is established.
+- [x] Reconfirm Issue #10 remains open; runner allocation is still the validation blocker, not an observed Go test failure.
+- [ ] Continue investigating actual macOS ACL retrieval/semantics and the final quarantine-name threat boundary without introducing unverified syscall or cgo code.
+- [ ] Run focused WAL tests, full suite, race, vet, and native platform validation when Actions assigns runners; fix any real failures without weakening gates.
+- Progress: source audit found no justified implementation change in this pass. Darwin descriptor-relative operations and deterministic replacement coverage remain committed; native validation and ACL completeness remain open.
