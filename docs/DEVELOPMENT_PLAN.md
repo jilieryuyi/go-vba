@@ -15023,3 +15023,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: mixed-depth boundary and metadata-composition regressions committed; executable validation remains pending.
 - CI: Runs #27410–#27412 (IDs `50774485846`, `50774513045`, `50774550318`) still have both Linux Go 1.23 and Windows native Automation Go 1.23 jobs queued with zero steps; no pass/failure evidence exists yet.
 - Test commits: `b47934a95c862843e8940a0d13987bb6adc4eb17`, `2c8d90bd473b1afe22f8498e55627ce4fa0f733b`.
+
+
+## 2026-12-21 — SAFEARRAY signed LONG endpoint preservation
+
+- [x] Extend the existing SAFEARRAY native bounds tests with the minimum and maximum signed Windows LONG values as valid one-element bounds.
+- [x] Assert portable bounds are reversed into native SAFEARRAYBOUND order without changing signed lower bounds.
+- [x] Assert row-major COM index conversion preserves both signed LONG endpoints exactly.
+- [x] Reuse `internal/runtime/automation_safearray_windows_test.go`; no new test file.
+- [ ] Run Windows amd64 SAFEARRAY focused tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual Actions logs and repair confirmed failures.
+- Progress: endpoint regression committed; runner-backed validation remains pending.
+- Test commit: `9bd89b068547a57f5581e9688ebb0c19d0b18520`.
