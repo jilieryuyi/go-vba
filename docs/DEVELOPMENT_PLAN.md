@@ -16030,3 +16030,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing UDT layout test module; no additional test file.
 - [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on assigned runners.
 - Progress: regression committed as `a25a01f79119bcd50d7c6378cfcba61db1245d61`; CI execution remains pending runner assignment.
+
+## 2026-12-21 — Nested UDT array-element record-size mutation revalidation
+
+- [x] Extend the existing `internal/interpreter/vba_udt_layout_test.go` with a nested array-element layout whose declared record size is mutated below its final occupied field extent after parent construction.
+- [x] Assert both public Encode and Decode boundaries reject the malformed nested element size.
+- [x] Reuse the existing UDT layout test module; no additional test file and no production change (the snapshot validator already rejects undersized nested records).
+- [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed as `a64c84e3c56eab5ed5efbcaa99d14c6a2e6ba4cc`; runtime execution remains pending CI runner results.
