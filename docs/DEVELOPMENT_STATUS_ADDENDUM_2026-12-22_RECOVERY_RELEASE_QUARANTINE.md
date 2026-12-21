@@ -169,3 +169,15 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [ ] Re-run full Linux tests, race, vet, Windows native Automation/Checkptr, macOS Unix validation, and supported cross-builds on assigned runners.
 - CI blocker: Issue #10 remains open. Before this workflow update, HEAD `a8fb3ea547a3f06d6f1af0b1f3f94f67007e37b5` had push run #28680 (ID `50928718398`) queued; Linux, Windows, and macOS jobs had `steps=null` and no logs. This is runner-allocation blockage, not a source/test failure. Inspect the workflow run created by this change; no validation pass is claimed.
 - File organization: no new test files or workflow files; reuse the existing CI job and the recovery-temp grouped tests.
+
+
+## 2026-12-22 continuation — Recovery marker JSON key-alias ambiguity
+
+- [x] Audit strict recovery lease marker decoding against Go `encoding/json` field matching semantics.
+- [x] Found a validation gap: duplicate detection used exact decoded key strings, while the subsequent struct decoder accepts case-insensitive field-name matches. A marker containing both `"epoch"` and `"EPOCH"` (or a mixed-case / escaped alias) could therefore bypass the duplicate check and let the later value override the earlier ownership field.
+- [x] Change duplicate-key tracking to use `strings.EqualFold`, matching the Unicode-aware case-folding behavior used by `encoding/json` struct field matching. Escaped JSON field names are decoded by `Decoder.Token` before comparison.
+- [x] Expand the existing grouped `TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields` cases to cover exact duplicates, uppercase aliases, mixed-case aliases, and an escaped uppercase alias. No new test file was added.
+- [ ] Verify formatting, focused recovery lease tests, full Linux tests/race/vet, Windows Checkptr/native tests, macOS validation, and cross-builds on actual CI runners.
+- Source commits: `153de0d8` (initial guard), `82088733` (case-fold import), `78f29134` (Unicode-aware comparison), `06697c90` and `0ade8b69` (test fixture corrections), `fc7e7697` (valid operation identifiers), `b189cd75` (import ordering).
+- Validation: no local Go test execution is claimed in this GitHub-only editing pass. Run #28681 / #28682 were queued at last observation; inspect the workflow associated with the latest source/test commits and distinguish runner-allocation failures from actual Go failures.
+- File organization: source change remains in the existing lease implementation file; regressions remain grouped in `host_argument_test.go`.
