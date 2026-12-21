@@ -15623,3 +15623,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: conversion fix and exact-boundary regression committed; runner-backed execution remains pending.
 - Commits: `0b9bad3e2467da5e055bf050c0d7c5bc267bb134`, `32db64d539f525f6b17d42d3f412551cf4097dbc`.
 
+## 2026-12-21 — Carry the depth budget through the conversion walk itself
+
+- [x] Thread an explicit depth counter through recursive `automationValueToVariant` calls for both ByRef snapshots and SAFEARRAY elements.
+- [x] Enforce the same `maxAutomationVariantDepth` limit during conversion, even if a custom reference returns a different snapshot on successive reads.
+- [x] Add a regression in the existing `automation_value_test.go` using a changing reference whose first read is shallow and subsequent reads extend the ByRef chain; conversion must stop at the configured depth.
+- [ ] Obtain runner-backed Go tests, race/vet, and Windows build/test results; repair any confirmed failures.
+- Progress: explicit conversion-depth propagation and changing-snapshot regression committed; runner-backed execution remains pending.
+- Commits: `cd8f74b127341a424889977344f9a59f59e14d1d`, `d04acd1406a6d42e0438e4e0751b7181c581fd91`.
+
