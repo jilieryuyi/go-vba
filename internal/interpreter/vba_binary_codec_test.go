@@ -2971,7 +2971,7 @@ func TestRandomVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 	}
 	bounds, err := decoded.ArrayBounds()
 	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -6, Upper: 7}) {
-		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
+		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 7]", bounds, err)
 	}
 }
 
@@ -2982,6 +2982,7 @@ func TestBinaryVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 	values := []runtime.Variant{
 		runtime.Empty(),
 		runtime.Null(),
+		runtime.Byte(0xfe),
 		runtime.Integer(-123),
 		runtime.Long(456789),
 		runtime.Single(1.25),
@@ -2994,7 +2995,7 @@ func TestBinaryVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 		mustVBAFileTestDecimal(t, "123.45"),
 		runtime.LongLong(1<<40 + 7),
 	}
-	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -6, Upper: 6}}, runtime.Empty())
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -6, Upper: 7}}, runtime.Empty())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3046,8 +3047,8 @@ func TestBinaryVariantArrayAllScalarSubtypesRoundTrip(t *testing.T) {
 		}
 	}
 	bounds, err := decoded.ArrayBounds()
-	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -6, Upper: 6}) {
-		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 6]", bounds, err)
+	if err != nil || len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -6, Upper: 7}) {
+		t.Fatalf("decoded bounds = %+v, err = %v; want [-6, 7]", bounds, err)
 	}
 }
 
