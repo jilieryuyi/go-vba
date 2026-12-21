@@ -18584,3 +18584,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing `host_argument_platform_linux_test.go` WAL cleanup group.
 - [ ] Execute focused Linux test, full suite/race/vet and cross-platform CI. Actions jobs remain queued; no runtime pass is claimed.
 - Progress: WAL snapshot-temp cleanup now retries directory durability after a previous sync failure; recovery-temp directory-sync injection and broader platform validation remain open.
+
+
+## 2026-12-22 — Linux recovery-temp directory-sync retry
+
+- [x] Add directory fsync after Linux recovery-temp cleanup attempts, including quarantine/restore failures whose directory entries may have changed.
+- [x] Sync on a clean empty pass so a later retry can persist a prior successful unlink when the earlier directory sync failed.
+- [x] Add invocation-scoped sync injection and a regression covering first-sync failure, successful unlink, and successful empty-pass retry.
+- [x] Keep the regression in the existing `host_argument_platform_linux_test.go` recovery-temp group.
+- [ ] Execute focused Linux test, full suite/race/vet and native platform CI. Actions jobs remain queued; runtime pass is not claimed.
+- Progress: Linux recovery-temp cleanup now attempts to persist directory mutations and can retry durability on an empty pass; portable fallback and Windows durability semantics remain separate platform work.
