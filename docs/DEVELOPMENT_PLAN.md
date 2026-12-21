@@ -1,3 +1,13 @@
+## 2026-12-21 — Preserve panic(nil) during Automation conversion rollback
+
+- [x] Exercise `AutomationValueToVariant` with an Automation reference provider that executes `panic(nil)` under `GODEBUG=panicnil=1`.
+- [x] Verify the conversion returns the typed `AutomationValueConversionPanicError` while preserving the nil panic payload.
+- [x] Verify snapshots acquired earlier in the same SAFEARRAY transaction are released during panic rollback and the source reference-cell owner remains independently closable.
+- [x] Keep the regression in the existing `internal/runtime/automation_value_test.go`; no new test file.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: panic(nil) regression committed; executable validation pending because Actions runners have not yet started.
+- Test commit: `11b1a7b53930a331d001e1ba73b048e207a8ee7b`.
+
 ## 2026-12-21 — Retry failed cleanup for nested repeated ByRef aliases
 
 - [x] Force rollback after two repeated owned ByRef snapshots in separate nested SAFEARRAY branches.
