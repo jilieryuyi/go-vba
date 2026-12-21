@@ -2498,23 +2498,25 @@ func TestWALWriterLeaseRemovalUsesRetainedDirectoryAfterPathReplacement(t *testi
 
 func TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries(t *testing.T) {
 	dir := t.TempDir()
-	snapshot := filepath.Join(dir, "registry.wal.snapshot")
-	tempName := walSnapshotTempPatternPrefix(snapshot) + "orphan.tmp"
+	walPath := filepath.Join(dir, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	tempName := walSnapshotTempPatternPrefix(walPath+".snapshot") + "orphan.tmp"
 	tempPath := filepath.Join(dir, tempName)
 	const originalPayload = "original quarantined stale temp"
 	const replacementPayload = "new owner replacement at original path"
 	if err := os.WriteFile(tempPath, []byte(originalPayload), 0600); err != nil {
 		t.Fatal(err)
 	}
-	directory, err := os.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer directory.Close()
 
 	injected := errors.New("injected post-quarantine validation failure")
 	quarantinePath := ""
-	removed, cleanupErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), tempName, walSnapshotTempPatternPrefix(snapshot), func(quarantineName string) error {
+	removed, cleanupErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), tempName, walSnapshotTempPatternPrefix(walPath+".snapshot"), func(quarantineName string) error {
 		quarantinePath = filepath.Join(dir, quarantineName)
 		if err := os.WriteFile(tempPath, []byte(replacementPayload), 0600); err != nil {
 			return err
@@ -2534,6 +2536,26 @@ func TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries(t *testing.
 	quarantined, err := os.ReadFile(quarantinePath)
 	if err != nil || string(quarantined) != originalPayload {
 		t.Fatalf("original quarantined entry is not recoverable at %q: data=%q err=%v", quarantinePath, quarantined, err)
+	}
+
+	// Simulate a later recovery pass after the original-path owner has moved
+	// its entry out of the stale-temp namespace. The stranded quarantine name
+	// is intentionally within that namespace, so normal pinned cleanup can
+	// reclaim it after fresh enumeration and identity/link-count validation.
+	if err := os.Rename(tempPath, tempPath+".preserved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(dir *os.File) error {
+		return dir.Sync()
+	}); err != nil {
+		t.Fatalf("later stale-temp recovery pass: %v", err)
+	}
+	if _, err := os.Lstat(quarantinePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stranded quarantine entry remains after recovery pass: %v", err)
+	}
+	preservedReplacement, err := os.ReadFile(tempPath + ".preserved")
+	if err != nil || string(preservedReplacement) != replacementPayload {
+		t.Fatalf("replacement moved outside stale-temp namespace was not preserved: data=%q err=%v", preservedReplacement, err)
 	}
 }
 
