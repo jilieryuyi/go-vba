@@ -53,3 +53,8 @@
 - [x] Fixed ownership race: `AutomationResource.Disown` now rejects while the owning scope is closed/closing or has active uses, matching transfer safety rules.
 - [x] Added `TestNativeAutomationSafeArrayTransferRejectedAfterScopeCloseStarts`; it verifies a transfer cannot steal the SAFEARRAY after scope teardown begins and that the scope destroys the descriptor exactly once.
 - [ ] CI pending for latest commits; no local or CI pass is claimed.
+
+- [x] Added `TestAutomationResourceDisownRejectsActiveScopeUse` in the existing `automation_resources_test.go`.
+- [x] Confirmed active lease rejection preserves one registered owner; after release, Disown detaches it and subsequent scope Close does not invoke cleanup.
+- [x] Reviewed nested SAFEARRAY recursive ownership and VariantClear retry ordering; existing regression `TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuterDestroy` covers the dependency-safe retry sequence.
+- [ ] CI pending; no test pass is claimed.
