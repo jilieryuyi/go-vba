@@ -1957,12 +1957,11 @@ func TestNativeAutomationEventByRefVariantReplacementCleanupRetriesOnReferenceCl
 		t.Fatalf("caller BSTR=%q, want original value", got)
 	}
 
-	variantClearCall = original
 	if err := reference.close(); err != nil {
 		t.Fatalf("reference close did not retry retained replacement cleanup: %v", err)
 	}
-	if calls != 3 {
-		t.Fatalf("mocked VariantClear unexpectedly used after restore: calls=%d", calls)
+	if calls != 4 {
+		t.Fatalf("VariantClear calls after reference close=%d, want fourth attempt to succeed", calls)
 	}
 }
 
