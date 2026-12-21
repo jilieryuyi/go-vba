@@ -1342,6 +1342,46 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsHardLinkAlias(t *tes
 }
 
 
+func TestWindowsWALSnapshotTempCleanupRejectsReplacementAfterEnumeration(t *testing.T) {
+	directoryPath := t.TempDir()
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"race.tmp")
+	if err := os.WriteFile(temp, []byte("enumerated original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	displaced := temp + ".displaced"
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func() error {
+		if err := os.Rename(temp, displaced); err != nil {
+			return err
+		}
+		return os.WriteFile(temp, []byte("replacement"), 0600)
+	})
+	if err == nil {
+		t.Fatal("Windows cleanup accepted a replacement installed after enumeration")
+	}
+	got, readErr := os.ReadFile(temp)
+	if readErr != nil {
+		t.Fatalf("replacement temp was removed: %v", readErr)
+	}
+	if string(got) != "replacement" {
+		t.Fatalf("replacement temp changed: got %q", got)
+	}
+	got, readErr = os.ReadFile(displaced)
+	if readErr != nil {
+		t.Fatalf("enumerated original temp was lost: %v", readErr)
+	}
+	if string(got) != "enumerated original" {
+		t.Fatalf("enumerated original temp changed: got %q", got)
+	}
+}
+
 func TestWindowsWALSnapshotTempCleanupRejectsReparseTempWithoutTouchingTarget(t *testing.T) {
 	directoryPath := t.TempDir()
 	walPath := filepath.Join(directoryPath, "registry.wal")
