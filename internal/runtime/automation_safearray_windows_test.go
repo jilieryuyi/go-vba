@@ -1672,6 +1672,9 @@ func TestBuildNativeAutomationSafeArrayCreateErrorRetainsReturnedDescriptor(t *t
 		if pointer != 0xabc123 {
 			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, uintptr(0xabc123))
 		}
+		if destroyCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
 		return 0
 	}
 	value := AutomationValue{
@@ -1686,14 +1689,19 @@ func TestBuildNativeAutomationSafeArrayCreateErrorRetainsReturnedDescriptor(t *t
 	if createCalls != 1 || destroyCalls != 0 {
 		t.Fatalf("calls before scope cleanup: create=%d destroy=%d, want 1 and 0", createCalls, destroyCalls)
 	}
-	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close should destroy descriptor returned with error: %v", err)
+	if err := scope.Close(); err == nil {
+		t.Fatal("first scope Close should report injected SafeArrayDestroy failure")
 	}
 	if destroyCalls != 1 {
-		t.Fatalf("SafeArrayDestroy calls=%d, want exactly 1", destroyCalls)
+		t.Fatalf("SafeArrayDestroy calls after first Close=%d, want 1", destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("second scope Close should retry descriptor destruction: %v", err)
+	}
+	if destroyCalls != 2 {
+		t.Fatalf("SafeArrayDestroy calls after retry=%d, want exactly 2", destroyCalls)
 	}
 }
-
 func TestBuildNativeAutomationSafeArrayCreatePanicIsRecovered(t *testing.T) {
 	originalCreate, originalDestroy := safeArrayCreateCall, safeArrayDestroyCall
 	defer func() {
