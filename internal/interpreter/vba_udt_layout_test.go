@@ -6080,4 +6080,21 @@ func TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata(t *testing.T) {
 	if err := validateVBAUDTDestinationShapeSnapshot(arrayLayout, arrayValue); err == nil {
 		t.Fatal("expected Enum-tagged array default to be rejected for plain Long elements")
 	}
+
+	plainArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plainArray.SetElement(1, enumValue); err != nil {
+		t.Fatalf("SetElement(Enum) into unconstrained Long array: %v", err)
+	}
+	arrayValue, err = runtime.UserDefinedValueWithFields("PlainArray", map[string]runtime.Variant{
+		"Values": plainArray,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateVBAUDTDestinationShapeSnapshot(arrayLayout, arrayValue); err == nil {
+		t.Fatal("expected Enum-tagged actual array element to be rejected for plain Long elements")
+	}
 }
