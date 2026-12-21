@@ -203,7 +203,7 @@ func TestRecoveryTempFallbackRejectsFIFOWithoutBlocking(t *testing.T) {
 }
 
 
-func TestRecoveryTempFallbackRemovalDoesNotBlockOnFIFO(t *testing.T) {
+func TestRecoveryLeaseFallbackRemovalDoesNotBlockOnFIFOReplacement(t *testing.T) {
 	if runtime.GOOS == "linux" {
 		t.Skip("portable pathname fallback is not used on Linux")
 	}
@@ -213,20 +213,29 @@ func TestRecoveryTempFallbackRemovalDoesNotBlockOnFIFO(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, ".recovery-lease-key-fifo.tmp")
-	if err := unix.Mkfifo(path, 0600); err != nil {
-		t.Skipf("create FIFO: %v", err)
+	displaced := path + ".displaced"
+	const payload = "original recovery marker"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
 	}
-	fifoInfo, err := os.Lstat(path)
+	originalInfo, err := os.Lstat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fifoInfo.Mode()&os.ModeNamedPipe == 0 {
-		t.Fatalf("created entry mode = %v, want FIFO", fifoInfo.Mode())
-	}
-	if err := removeRecoveryEntryAtRoot(root, rootInfo, filepath.Base(path), nil); err == nil {
-		t.Fatal("portable cleanup accepted a FIFO")
+	err = removeRecoveryEntryAtRootWithOpenHook(root, rootInfo, filepath.Base(path), []byte(payload), func() error {
+		if err := os.Rename(path, displaced); err != nil {
+			return err
+		}
+		return unix.Mkfifo(path, 0600)
+	})
+	if err == nil {
+		t.Fatal("portable cleanup accepted a FIFO replacement")
 	}
 	if _, err := os.Lstat(path); err != nil {
-		t.Fatalf("FIFO entry should remain untouched: %v", err)
+		t.Fatalf("FIFO replacement should remain untouched: %v", err)
+	}
+	movedInfo, err := os.Lstat(displaced)
+	if err != nil || !os.SameFile(originalInfo, movedInfo) {
+		t.Fatalf("original marker identity was not preserved: info=%v err=%v", movedInfo, err)
 	}
 }
