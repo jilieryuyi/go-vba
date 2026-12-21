@@ -1,3 +1,15 @@
+## 2026-12-22 — Snapshot read identity and adapter refresh audit
+
+- [x] Audit Linux snapshot reads: open relative to the pinned directory descriptor with no-follow semantics; require a regular, single-link file; read and stat through the opened handle rather than trusting a replaceable pathname.
+- [x] Audit Windows snapshot reads: open the child relative to the pinned directory handle without following reparse points; require regular/single-link identity; retain the opened handle while reading/statting.
+- [x] Audit portable fallback snapshot reads: capture pre-open identity, open, compare the opened handle and post-open path identity, verify single-link status, and recheck the pinned parent directory. The residual same-directory check-to-open race remains explicitly documented for platforms without descriptor-relative child opens.
+- [x] Confirm snapshot replacement with same size/modification time is detected by file identity on the supported handle-based comparison; existing grouped regression checks the replacement and refreshed cache.
+- [x] Review WAL registry adapter refresh: refreshLocked builds a replacement operation map only after CurrentRecords succeeds; failed/poisoned WAL refresh returns before replacing the adapter's previously published map. All public adapter operations refresh before reads or mutations.
+- [x] No further source change justified by this pass: platform-specific snapshot identity checks and adapter refresh publication are already fail-closed within their documented platform guarantees.
+- [x] Recheck workflow [#28520](https://github.com/jilieryuyi/go-vba/actions/runs/50915805931): Linux, Windows native Automation, and macOS validation jobs remain queued with no runner IDs or executed steps. CI infrastructure issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) remains open.
+- [ ] Obtain an authorized runner and execute focused WAL tests, full test/race/vet/Checkptr, and native Windows/macOS validation. Do not mark runtime verification complete until actual steps and logs are present.
+- Progress: snapshot read identity and adapter-level refresh publication audited; no new files or speculative source changes. Runtime verification remains blocked by queued CI.
+
 ## 2026-12-22 — WAL incomplete-tail repair failure and disk-generation audit
 
 - [x] Review `replayAndRepairTail`: only a physically incomplete final header/payload/checksum is repairable; invalid lengths, complete-frame checksum/version/sequence/record errors and illegal transitions fail before truncation. Full staged history validation precedes repair.
