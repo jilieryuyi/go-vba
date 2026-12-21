@@ -234,7 +234,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		result.layout.rgvarg = buffer.Pointer()
 		for i, reference := range byReferences {
 			if reference == nil { continue }
-			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result.layout.rgvarg + uintptr(i)*unsafe.Sizeof(nativeVARIANTARGLayout{})))
+			layout := &buffer.layouts[i]
 			layout.vt = uint16(reference.VARTYPE())
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(reference.Pointer()))
 		}
