@@ -15889,3 +15889,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue concurrent Stage/StageBatch admission and Commit/Rollback race audit; add a grouped regression only if a missing invariant is found.
 - [ ] Obtain Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation on actual runners.
 - Progress: source-level transaction cleanup ordering audit found no confirmed defect; no speculative source/test change. Details: [status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_OWNED_REFERENCE_TRANSACTION_CLEANUP_AUDIT.md). Latest main push run #27714 is pending with zero jobs, so executable validation remains open.
+
+
+## 2026-12-21 — Owned reference StageBatch terminal-race regression
+
+- [x] Extend the existing `internal/runtime/automation_owned_reference_test.go` with a 64-iteration race between multi-cell `StageBatch`, `Commit`, and `Rollback`.
+- [x] Assert exactly one terminal operation wins, the visible cell value is either the original or the complete staged replacement, and the version never reflects a partial publication.
+- [x] Keep the regression grouped with owned-reference transaction tests; no new test file.
+- [ ] Run focused owned-reference tests and Linux full/race/Vet plus Windows native/Vet/checkptr and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed; executable validation pending.
