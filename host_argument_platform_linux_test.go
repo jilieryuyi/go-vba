@@ -1085,9 +1085,7 @@ func TestWALWriterLeaseMarkerRemovalRestoresEntryReplacedAtQuarantineBoundary(t 
 	}
 	displaced := path + ".original-race"
 
-	originalHook := beforeWALLeaseMarkerQuarantine
-	t.Cleanup(func() { beforeWALLeaseMarkerQuarantine = originalHook })
-	beforeWALLeaseMarkerQuarantine = func(gotPath string) error {
+	beforeHook := func(gotPath string) error {
 		if gotPath != path {
 			t.Fatalf("quarantine hook path = %q, want %q", gotPath, path)
 		}
@@ -1097,7 +1095,7 @@ func TestWALWriterLeaseMarkerRemovalRestoresEntryReplacedAtQuarantineBoundary(t 
 		return os.WriteFile(path, replacement, 0600)
 	}
 
-	err = removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo)
+	err = removeHostArgumentTransactionWALLeaseMarkerWithHooks(path, directoryInfo, markerInfo, beforeHook, nil)
 	if err == nil || !strings.Contains(err.Error(), "marker changed during removal") {
 		t.Fatalf("removal error = %v, want replacement-race rejection", err)
 	}
@@ -1140,9 +1138,7 @@ func TestWALWriterLeaseMarkerRemovalRestoresQuarantineEntryReplacedBeforeVerific
 	}
 	displaced := path + ".original-race"
 
-	originalHook := afterWALLeaseMarkerQuarantine
-	t.Cleanup(func() { afterWALLeaseMarkerQuarantine = originalHook })
-	afterWALLeaseMarkerQuarantine = func(gotPath, quarantineName string) error {
+	afterHook := func(gotPath, quarantineName string) error {
 		if gotPath != path {
 			t.Fatalf("quarantine hook path = %q, want %q", gotPath, path)
 		}
@@ -1152,7 +1148,7 @@ func TestWALWriterLeaseMarkerRemovalRestoresQuarantineEntryReplacedBeforeVerific
 		return os.WriteFile(filepath.Join(directory, quarantineName), replacement, 0600)
 	}
 
-	err = removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo)
+	err = removeHostArgumentTransactionWALLeaseMarkerWithHooks(path, directoryInfo, markerInfo, nil, afterHook)
 	if err == nil || !strings.Contains(err.Error(), "marker changed during removal") {
 		t.Fatalf("removal error = %v, want quarantine replacement rejection", err)
 	}
