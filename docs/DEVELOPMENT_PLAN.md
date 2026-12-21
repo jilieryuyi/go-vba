@@ -1,3 +1,15 @@
+## 2026-12-21 — Verify WaitForClose spans active leases and cleanup
+
+- [x] Hold an AutomationResourceScope lease while a concurrent Close requests shutdown.
+- [x] Verify WaitForClose remains blocked while the lease is active and cleanup has not yet started.
+- [x] Verify new leases are rejected after Close is requested.
+- [x] Release the lease, hold the native cleanup callback, and verify WaitForClose remains blocked through the cleanup phase.
+- [x] Assert Close and WaitForClose complete successfully and the final scope status reports no active uses or owned resources.
+- [x] Keep coverage with the existing `internal/runtime/automation_resources_test.go` resource-scope tests.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: lease-to-cleanup wait regression committed; execution validation pending.
+- Test commit: `546533f85638f0da4a56818724f4425f0e23df98`.
+
 ## 2026-12-21 — Guard Automation resource cleanup against re-entrant Close
 
 - [x] Add a regression where an owned cleanup callback calls `AutomationResourceScope.Close` on the same scope.
