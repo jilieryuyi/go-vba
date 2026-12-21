@@ -365,6 +365,21 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 	return nil
 }
 
+func openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(path string, expected os.FileInfo) (*os.File, os.FileInfo, error) {
+	directory, err := os.Open(path)
+	if err != nil {
+		return nil, nil, fmt.Errorf("govba: open pinned WAL writer lease directory: %w", err)
+	}
+	info, err := directory.Stat()
+	if err != nil {
+		return nil, nil, errors.Join(fmt.Errorf("govba: inspect pinned WAL writer lease directory: %w", err), directory.Close())
+	}
+	if !info.IsDir() || (expected != nil && !os.SameFile(expected, info)) {
+		return nil, nil, errors.Join(fmt.Errorf("govba: WAL writer lease directory changed while opening; refusing cleanup"), directory.Close())
+	}
+	return directory, info, nil
+}
+
 // RemoveVerifiedStaleHostArgumentTransactionWALWriterLease removes a leftover
 // marker only after the caller has independently verified that the former
 // writer process is stopped and no other writer can access this WAL. This
@@ -395,10 +410,9 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if !parentInfo.IsDir() {
 		return fmt.Errorf("govba: stale WAL writer lease parent is not a directory")
 	}
-	expectedParentInfo := parentInfo
-	directory, err := os.Open(parentPath)
+	directory, pinnedParentInfo, err := openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(parentPath, parentInfo)
 	if err != nil {
-		return fmt.Errorf("govba: open pinned stale WAL writer lease directory: %w", err)
+		return err
 	}
 	directoryClosed := false
 	defer func() {
@@ -409,13 +423,6 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 			}
 		}
 	}()
-	pinnedParentInfo, err := directory.Stat()
-	if err != nil || !pinnedParentInfo.IsDir() || !os.SameFile(expectedParentInfo, pinnedParentInfo) {
-		if err != nil {
-			return fmt.Errorf("govba: inspect pinned stale WAL writer lease directory: %w", err)
-		}
-		return fmt.Errorf("govba: stale WAL writer lease directory changed while opening; refusing cleanup")
-	}
 	parentInfo = pinnedParentInfo
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, lockPath)
 	if err != nil {
