@@ -48,6 +48,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 ## Recent development notes
 
+- [2026-12-21 owned Automation reference transaction cleanup-order audit](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_OWNED_REFERENCE_TRANSACTION_CLEANUP_AUDIT.md) | Begin/Stage/Commit/Rollback cleanup ownership and CI evidence boundary.
+
 - [Foreign COM event sink lease release regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_FOREIGN_LEASE.md)
 
 
