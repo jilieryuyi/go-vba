@@ -139,9 +139,7 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		owned.mu.Unlock()
 		cleanupErr := scope.Close()
 		if cleanupErr != nil {
-			owned.mu.Lock()
-			owned.pendingCleanup = append(owned.pendingCleanup, scope)
-			owned.mu.Unlock()
+			cleanupErr = errors.Join(cleanupErr, owned.retainPendingCleanup(scope))
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value has active snapshots"), cleanupErr)
 	}
@@ -151,9 +149,7 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		// its Release callback may re-enter this owner.
 		cleanupErr := scope.Close()
 		if cleanupErr != nil {
-			owned.mu.Lock()
-			owned.pendingCleanup = append(owned.pendingCleanup, scope)
-			owned.mu.Unlock()
+			cleanupErr = errors.Join(cleanupErr, owned.retainPendingCleanup(scope))
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value is closed"), cleanupErr)
 	}
@@ -162,9 +158,7 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		owned.mu.Unlock()
 		cleanupErr := scope.Close()
 		if cleanupErr != nil {
-			owned.mu.Lock()
-			owned.pendingCleanup = append(owned.pendingCleanup, scope)
-			owned.mu.Unlock()
+			cleanupErr = errors.Join(cleanupErr, owned.retainPendingCleanup(scope))
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("transfer previous Automation value ownership: %w", err), cleanupErr)
 	}
