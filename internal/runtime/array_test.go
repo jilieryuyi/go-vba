@@ -1612,8 +1612,8 @@ func TestReDimPreserveRetainsFailedRollbackCleanupForSourceRetry(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "release incomplete ReDim result") {
 		t.Fatalf("ReDim Preserve error = %v, want primary failure plus rollback cleanup failure", err)
 	}
-	if state.active != 3 {
-		t.Fatalf("active leases after failed ReDim = %d, want one failed rollback lease plus two source-owned leases", state.active)
+	if state.active != 1 {
+		t.Fatalf("active leases after failed ReDim = %d, want exactly one failed rollback lease retained for retry", state.active)
 	}
 
 	if err := CloseOwnedObjectReferences(source); err != nil {
