@@ -5,7 +5,7 @@
 - [x] Apply the helper to referenced ITypeInfo resolution, containing ITypeLib identity reads, and implemented-type metadata reads; remove loop/local deferred Close plus explicit Close duplication.
 - [x] Add grouped regression tests for exactly-once normal release, read/release error preservation, read-panic fallback, and no retry after release panic.
 - [ ] Validate Windows amd64 TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
-- Progress: source and grouped tests committed; CI validation pending.
+- Progress: source and grouped tests committed; CI validation pending. Actions run #27144 was cancelled before job creation (empty job list); this is not test evidence.
 
 
 ## 2026-12-21 — Implemented-type child ITypeInfo cleanup scope
