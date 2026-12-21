@@ -22,9 +22,9 @@ var nativeAutomationInvokeSyscallN = syscall.SyscallN
 type nativeEXCEPINFOLayout struct {
 	wCode             uint16
 	wReserved         uint16
-	bstrSource        uintptr
-	bstrDescription   uintptr
-	bstrHelpFile      uintptr
+	bstrSource        unsafe.Pointer
+	bstrDescription   unsafe.Pointer
+	bstrHelpFile      unsafe.Pointer
 	dwHelpContext     uint32
 	pvReserved        uintptr
 	pfnDeferredFillIn uintptr
@@ -272,7 +272,7 @@ func automationValueFromNativeVariantWithScopeLease(layout *nativeVARIANTARGLayo
 		}
 		value.Value = converted
 	case AutomationVTBSTR:
-		text, err := copyNativeBSTR(uintptr(binary.LittleEndian.Uint64(union)))
+		text, err := copyNativeBSTR(*(*unsafe.Pointer)(unsafe.Pointer(&union[0])))
 		if err != nil {
 			return AutomationValue{}, err
 		}
@@ -366,18 +366,18 @@ var nativeBSTRLenCall = func(pointer uintptr) uintptr {
 	return length
 }
 
-func copyNativeBSTR(pointer uintptr) (string, error) {
-	if pointer == 0 {
+func copyNativeBSTR(pointer unsafe.Pointer) (string, error) {
+	if pointer == nil {
 		return "", nil
 	}
-	length := nativeBSTRLenCall(pointer)
+	length := nativeBSTRLenCall(uintptr(pointer))
 	if uint64(length) > uint64(^uint(0)>>1) {
 		return "", fmt.Errorf("native BSTR length %d exceeds platform int limit", length)
 	}
 	if length == 0 {
 		return "", nil
 	}
-	units := unsafe.Slice((*uint16)(unsafe.Pointer(pointer)), int(length))
+	units := unsafe.Slice((*uint16)(pointer), int(length))
 	return string(utf16.Decode(units)), nil
 }
 
@@ -418,17 +418,17 @@ func clearNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 		return nil
 	}
 	var result error
-	for _, field := range []*uintptr{&value.bstrHelpFile, &value.bstrDescription, &value.bstrSource} {
-		if *field == 0 {
+	for _, field := range []*unsafe.Pointer{&value.bstrHelpFile, &value.bstrDescription, &value.bstrSource} {
+		if *field == nil {
 			continue
 		}
-		if err := nativeSysFreeStringCall(*field); err != nil {
+		if err := nativeSysFreeStringCall(uintptr(*field)); err != nil {
 			result = errors.Join(result, fmt.Errorf("SysFreeString for EXCEPINFO BSTR: %w", err))
 			continue
 		}
 		// Keep failed pointers in EXCEPINFO so the scope-owned cleanup can
 		// retry them. Only a successful release discharges this obligation.
-		*field = 0
+		*field = nil
 	}
 	return result
 }
