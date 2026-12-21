@@ -157,7 +157,7 @@ func removeCreatedHostArgumentTransactionWALWriterLeaseMarker(path string, direc
 	if !currentMarker.Mode().IsRegular() || !os.SameFile(createdInfo, currentMarker) {
 		return fmt.Errorf("govba: WAL writer lease marker changed; refusing failed-create cleanup")
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, createdInfo); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove failed WAL writer lease marker: %w", err)
 	}
 	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil {
@@ -233,7 +233,7 @@ func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgument
 	if !currentInfo.Mode().IsRegular() || !os.SameFile(markerInfo, currentInfo) {
 		return fmt.Errorf("govba: WAL writer lease marker changed before release; refusing to remove %s", lease.path)
 	}
-	if err := os.Remove(lease.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := removeHostArgumentTransactionWALLeaseMarker(lease.path, lease.directoryInfo, markerInfo); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove WAL writer lease marker: %w", err)
 	}
 	if err := syncWALSnapshotDirectory(filepath.Dir(lease.path)); err != nil {
@@ -376,7 +376,7 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if !currentMarker.Mode().IsRegular() || !os.SameFile(markerInfo, currentMarker) {
 		return fmt.Errorf("govba: stale WAL writer lease marker changed before removal; refusing cleanup")
 	}
-	if err := os.Remove(lockPath); err != nil {
+	if err := removeHostArgumentTransactionWALLeaseMarker(lockPath, parentInfo, markerInfo); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease: %w", err)
 	}
 	if err := syncWALSnapshotDirectory(parentPath); err != nil {
