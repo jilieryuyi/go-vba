@@ -1342,6 +1342,43 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsHardLinkAlias(t *tes
 }
 
 
+func TestWindowsWALSnapshotTempCleanupRejectsReparseTempWithoutTouchingTarget(t *testing.T) {
+	directoryPath := t.TempDir()
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	target := filepath.Join(t.TempDir(), "outside-target")
+	if err := os.WriteFile(target, []byte("outside target"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	temp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"reparse.tmp")
+	if err := os.Symlink(target, temp); err != nil {
+		t.Skipf("creating a Windows symlink requires unavailable privileges or support: %v", err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("Windows cleanup accepted a reparse-point Snapshot temp")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "outside target" {
+		t.Fatalf("reparse target changed: got %q", got)
+	}
+	info, err := os.Lstat(temp)
+	if err != nil {
+		t.Fatalf("rejected reparse temp was removed: %v", err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("rejected temp is no longer a symlink: mode %v", info.Mode())
+	}
+}
+
 func TestWindowsWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing.T) {
 	parent := t.TempDir()
 	directoryPath := filepath.Join(parent, "journal")
