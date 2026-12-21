@@ -214,12 +214,12 @@ func TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned(t *testing
 		return pointer
 	}
 	calls := 0
-	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+	deferredEXCEPInfoFillCall = func(callback uintptr, pointer unsafe.Pointer) uintptr {
 		calls++
 		if callback != 0x1234 {
 			t.Fatalf("deferred callback=%#x, want 0x1234", callback)
 		}
-		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
+		info := (*nativeEXCEPINFOLayout)(pointer)
 		info.bstrSource = allocate("fixture.source")
 		info.bstrDescription = allocate("deferred failure")
 		info.bstrHelpFile = allocate("fixture.chm")
@@ -268,7 +268,7 @@ func TestCompleteNativeEXCEPINFOOnlyRunsDeferredFillForDISPException(t *testing.
 	originalFill := deferredEXCEPInfoFillCall
 	defer func() { deferredEXCEPInfoFillCall = originalFill }()
 	calls := 0
-	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+	deferredEXCEPInfoFillCall = func(callback uintptr, pointer unsafe.Pointer) uintptr {
 		calls++
 		return 0
 	}
@@ -1306,10 +1306,10 @@ func TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException
 		return pointer
 	}
 	fillCalls := 0
-	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+	deferredEXCEPInfoFillCall = func(callback uintptr, pointer unsafe.Pointer) uintptr {
 		fillCalls++
 		if callback != 0x4567 { t.Fatalf("deferred callback=%#x want=0x4567", callback) }
-		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
+		info := (*nativeEXCEPINFOLayout)(pointer)
 		info.wCode = 23
 		info.scode = int32(-2147352567)
 		info.bstrSource = allocate("Deferred.Server")
@@ -1364,10 +1364,10 @@ func TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFai
 		return pointer
 	}
 	fillCalls := 0
-	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+	deferredEXCEPInfoFillCall = func(callback uintptr, pointer unsafe.Pointer) uintptr {
 		fillCalls++
 		if callback != 0x5678 { t.Fatalf("deferred callback=%#x want=0x5678", callback) }
-		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
+		info := (*nativeEXCEPINFOLayout)(pointer)
 		info.wCode = 37
 		info.scode = int32(-2147352567)
 		info.bstrSource = allocate("Partial.Deferred.Server")
