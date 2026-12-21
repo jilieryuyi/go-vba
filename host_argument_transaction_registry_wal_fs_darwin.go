@@ -62,3 +62,47 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 	}
 	return os.NewFile(uintptr(fd), path), nil
 }
+
+
+// removeHostArgumentTransactionWALLeaseMarkerAtDirectory removes a verified
+// marker relative to the retained directory descriptor. This prevents parent
+// pathname replacement from redirecting the unlink. The final entry name can
+// still be replaced between identity verification and Unlinkat; Darwin has no
+// general inode-conditional unlink primitive, so callers must retain the
+// documented trusted-directory boundary.
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) (result error) {
+	if directory == nil || directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
+		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
+	}
+	pinnedInfo, err := directory.Stat()
+	if err != nil || !pinnedInfo.IsDir() || !os.SameFile(pinnedInfo, directoryInfo) {
+		return fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
+	directoryStat, ok := pinnedInfo.Sys().(*unix.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || pinnedInfo.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
+	}
+	name := filepath.Base(path)
+	fd, err := unix.Openat(int(directory.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
+	}
+	marker := os.NewFile(uintptr(fd), name)
+	defer func() {
+		if closeErr := marker.Close(); closeErr != nil {
+			result = errors.Join(result, fmt.Errorf("govba: close opened WAL writer lease marker: %w", closeErr))
+		}
+	}()
+	openedInfo, err := marker.Stat()
+	if err != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
+		return errors.Join(fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal"), err)
+	}
+	markerStat, ok := openedInfo.Sys().(*unix.Stat_t)
+	if !ok || markerStat.Nlink != 1 {
+		return fmt.Errorf("govba: WAL writer lease marker must have exactly one hard link; refusing removal")
+	}
+	if err := unix.Unlinkat(int(directory.Fd()), name, 0); err != nil {
+		return fmt.Errorf("govba: unlink WAL writer lease marker relative to pinned directory: %w", err)
+	}
+	return nil
+}
