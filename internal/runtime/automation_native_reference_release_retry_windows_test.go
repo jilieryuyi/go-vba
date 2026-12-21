@@ -443,3 +443,63 @@ func TestNativeAutomationReferenceReleaseReentrantCloseIsRejectedWithoutDoubleRe
 		})
 	}
 }
+
+func TestNativeAutomationReferenceConcurrentCloseReleasesExactlyOnce(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+
+	reference := &NativeAutomationUnknownReference{pointer: pointer}
+	releaseStarted := make(chan struct{})
+	allowRelease := make(chan struct{})
+	var attempts atomic.Int32
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if function != 3 || got != pointer {
+			t.Errorf("Release(function=%#x, pointer=%#x), want function 3 and pointer %#x", function, got, pointer)
+		}
+		if attempts.Add(1) == 1 {
+			close(releaseStarted)
+		}
+		<-allowRelease
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- reference.Close() }()
+	<-releaseStarted
+
+	const concurrentClosers = 24
+	results := make(chan error, concurrentClosers)
+	var callers sync.WaitGroup
+	callers.Add(concurrentClosers)
+	for i := 0; i < concurrentClosers; i++ {
+		go func() {
+			defer callers.Done()
+			results <- reference.Close()
+		}()
+	}
+	callers.Wait()
+	close(allowRelease)
+
+	if err := <-firstDone; err != nil {
+		t.Fatalf("primary Close: %v", err)
+	}
+	for i := 0; i < concurrentClosers; i++ {
+		err := <-results
+		if err != nil && !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
+			t.Fatalf("concurrent Close error = %v, want nil or close-in-progress", err)
+		}
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Fatalf("native Release attempts = %d, want exactly 1", got)
+	}
+	if got := reference.Pointer(); got != 0 {
+		t.Fatalf("pointer after concurrent Close = %#x, want zero", got)
+	}
+	if err := reference.Close(); err != nil {
+		t.Fatalf("Close after concurrent completion: %v", err)
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Fatalf("native Release attempts after idempotent Close = %d, want 1", got)
+	}
+}
