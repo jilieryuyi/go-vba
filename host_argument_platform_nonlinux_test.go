@@ -1121,6 +1121,31 @@ func TestFreeBSD16WALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuaranti
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A no-op hook proves the kernel actually executes renameat2 rather than
+	// silently taking the legacy unlink path on an older release.
+	successPath := filepath.Join(directoryPath, "successful-marker")
+	if err := os.WriteFile(successPath, []byte("verified marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	successInfo, err := os.Lstat(successPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	successHookCalled := false
+	successErr := removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+		directory, successPath, directoryInfo, successInfo,
+		func() error { successHookCalled = true; return nil },
+	)
+	if !successHookCalled && successErr != nil && strings.Contains(successErr.Error(), "hook is unavailable on this BSD release") {
+		t.Skip("FreeBSD kernel predates renameat2 (FreeBSD 16.0)")
+	}
+	if !successHookCalled || successErr != nil {
+		t.Fatalf("FreeBSD 16 exclusive quarantine did not complete: hook=%v err=%v", successHookCalled, successErr)
+	}
+	if _, err := os.Lstat(successPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("successfully quarantined marker remains: %v", err)
+	}
+
 	displacedPath := filepath.Join(directoryPath, "displaced-original")
 	hookCalled := false
 	err = removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
