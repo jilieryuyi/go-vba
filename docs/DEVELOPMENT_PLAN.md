@@ -13652,3 +13652,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and cross-compilation remain pending Actions execution.
 - Status: regression tests authored and committed; executable validation pending. No test pass is claimed.
 - Test commit: `05205d38d9db26ea7e26d95d65b6f3e1b63aab8a`.
+
+
+## 2026-12-21 — Host ByRef transaction cleanup audit checkpoint
+
+- [x] Reconciled the latest main history: terminal-outcome regressions, detached Rollback after cancellation, failed-Close retry, concurrent Close retry serialization, and preservation of unknown-Commit / Rollback-panic / Close errors are already grouped in the existing `internal/interpreter/host_argument_transaction_concurrency_test.go`.
+- [x] Reviewed the public transaction contract and runtime contract: Commit is terminal, unknown Commit must not trigger Rollback, failed Close must retain its handle/resources for retry, and transaction adapters must preserve ownership after cleanup errors.
+- [x] Checked latest push Actions run #26935 (ID `50720192428`) for HEAD `a81a2225c0131f44d3ea417a57b5dcc64f014c08`; run is pending and currently exposes no jobs/steps. This is queue state, not a test result.
+- [ ] Next: inspect the concrete Host adapter cleanup ledger around failed Stage snapshot release, dependent cleanup, and transaction Close handoff; add only a distinct missing ownership regression to the existing interpreter Host transaction/array test modules.
+- [ ] Recheck Actions after runner allocation; execute focused interpreter tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation. Fix concrete CI failures without stopping unrelated plan work.
+- Progress: review/checkpoint 3/5 (60%); code change intentionally deferred until a distinct untested ownership transition is identified. No validation pass is claimed.
