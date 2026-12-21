@@ -14469,3 +14469,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: 6 source/test repair commits applied; latest CI rerun #27184 (ID 50754557450) is pending. Validation remains open.
 - Repair commits: ce4aa2d3, b969eed4, 955f495d, 0c2ae744, bb1bf5eb, 40f1c1dc, bb9c1cda.
 - Failure evidence: #27177 Windows reported malformed Go test syntax, ByRef pointer type mismatch, missing Event Sink state fields, and a duplicate test name; Linux reported the same syntax/build blockers plus project-attribute and PARAMFLAGS assertions.
+
+
+## 2026-12-21 — Follow-up: close remaining test syntax regression
+
+- [x] Re-read the original #27177 job logs rather than relying on the prior summary: the logs show build/setup failures in Interpreter, Semantic, Runtime, and Windows-only code. They do not establish separate failing Project-attribute or TypeLib runtime assertions; those checks remain unverified until the build is clean.
+- [x] Remove the extra closing callback token still present at the end of the malformed UDT Get regression test in `internal/interpreter/get_put_file_test.go`.
+- [x] Recheck the nested `With` AST literal in `internal/semantic/project_test.go`; its current braces now match the nested statement/declaration structure.
+- [x] Recheck current main contents: Host cleanup counter uses assignment, Windows ByRef BSTR conversion passes an unsafe.Pointer, Event Sink state includes the free synchronization fields, Runtime array tests import strings, and the duplicate Connection Point test name is disambiguated.
+- [ ] Await Actions #27187 (run ID 50754901888) and inspect both jobs/logs. Earlier runs #27183–#27186 were cancelled while newer commits superseded them; do not treat cancellation or pending-without-jobs as validation.
+- [ ] Once CI reaches tests, investigate any actual remaining Project attribute / TypeLib metadata failures based on fresh logs, then run the full matrix to completion.
+- Progress: one additional syntax-fix commit `e989626a`; current validation is pending, not passed.
