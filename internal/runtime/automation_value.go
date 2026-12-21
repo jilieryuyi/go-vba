@@ -698,7 +698,7 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			return Variant{}, fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 		}
-		if err := current.Validate(); err != nil {
+		if err := current.validateDepth(1); err != nil {
 			return Variant{}, err
 		}
 		return automationValueToVariant(current, cleanup, resources)
