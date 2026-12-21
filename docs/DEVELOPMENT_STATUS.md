@@ -25180,3 +25180,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added six regression cases to the existing `host_argument_test.go`; each verifies cleanup rejects the invalid marker and preserves its exact bytes. No new test file was created.
 - Commits: implementation `1ad90698f3cee29c47a4339f420328902cc37b7d`; tests `04358c0b1ed4ca20831f520f1002c7be0bd42d0b`.
 - Validation: no local Go test execution is claimed. Run #27900 (ID `50845067429`) still has Linux, Windows, and macOS jobs queued with no steps/logs. A push-run lookup for the regression commit returned no run at the time of this update. CI remains unverified, not passed.
+
+
+### CI follow-up — run #27902
+
+- Push run for the stale-marker regression commit `04358c0b1ed4ca20831f520f1002c7be0bd42d0b`: run #27902 (ID `50845591483`). Linux Go 1.23, Windows native Automation, and macOS Unix validation are all queued; all three report no executed steps or logs.
+- This remains the documented runner-assignment blocker tracked by [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10), not a source-level CI failure. No test pass is claimed.
