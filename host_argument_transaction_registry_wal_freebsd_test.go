@@ -47,6 +47,10 @@ func TestFreeBSDWALLeaseRemovalRestoresReplacementAfterQuarantine(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	path := filepath.Join(directoryPath, "writer.lease")
 	displacedPath := path + ".displaced"
@@ -94,10 +98,6 @@ func TestFreeBSDWALLeaseRemovalRefusesUnsupportedFilesystem(t *testing.T) {
 	path := filepath.Join(directoryPath, "writer.lease")
 	const marker = "original lease marker"
 	if err := os.WriteFile(path, []byte(marker), 0600); err != nil {
-		t.Fatal(err)
-	}
-	directoryInfo, err := directory.Stat()
-	if err != nil {
 		t.Fatal(err)
 	}
 	markerInfo, err := os.Lstat(path)
