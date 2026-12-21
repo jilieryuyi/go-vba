@@ -16775,3 +16775,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep Linux coverage in the existing Linux platform test file, where cleanup is directory-relative; no new test files were introduced.
 - [ ] Execute the Linux, macOS, and Windows CI jobs, then run focused WAL cleanup/checkpoint tests plus race and Vet validation; queued jobs are not test results.
 - Progress: portable fallback regression committed as 867fc5814a269fe6cc0f60bb2c1b32d57b343256. The prior run #28031 is still queued; this test commit's workflow status is being checked.
+
+
+## 2026-12-22 — Windows stale-temp cleanup parent-replacement regression
+
+- [x] Add a regression to the existing Windows platform test file: retain the WAL directory/file handles, replace the parent pathname, and verify the pathname-based cleanup rejects the replacement while preserving its temp file.
+- [x] Keep platform coverage in the existing Unix and Windows test files; no new test files were introduced.
+- [ ] Run Linux/macOS/Windows CI, focused WAL cleanup/checkpoint tests, race tests, and Vet; do not treat queued jobs as validation.
+- [ ] Resolve or explicitly bound the Linux leaf-name TOCTOU between candidate inode validation and unlinkat. The pinned parent prevents directory redirection, but unlinkat still removes by name; do not describe this path as race-free against a concurrent writer to the WAL directory.
+- Progress: Windows regression committed as 6d4d4d40ed5e4f398a889d816caa48c4aab6103a; portable Unix regression is 867fc5814a269fe6cc0f60bb2c1b32d57b343256.
