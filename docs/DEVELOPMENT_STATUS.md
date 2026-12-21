@@ -25004,3 +25004,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No runtime defect is asserted by this test; it closes the nested exported-metadata revalidation coverage gap. No new test file was added.
 - Test commit: `a66ecd9824dfdea319a8c2b9b37f71780d1590b4`; plan commit: `0fb39eb287e9df087835ec2aa2ea0da9c846269c`.
 - The latest observed Actions run before these commits was #27784 (ID `50829187603`) queued at the prior HEAD; the Jobs API showed both Linux and Windows jobs queued with no steps. New commit runs have not yet appeared in the run listing at inspection time. Do not claim focused or platform validation until runner steps and logs are available.
+
+
+## 2026-12-21 — Nested UDT array-element metadata mutation regression
+
+- Added `TestVBAUDTLayoutCodecRevalidatesMutatedNestedArrayElementBounds` to the existing `internal/interpreter/vba_udt_layout_test.go`.
+- The test creates a fixed array of nested UDT values; each nested UDT contains a fixed Long array. After valid encoding, it mutates the exported nested element layout's upper bound beyond VBA Long range and asserts both public Encode and Decode reject the mutated metadata.
+- This specifically covers the `ArrayElementNested` recursive validation path, alongside the prior nested-field regression. No new test file or runtime-source change.
+- Test commit: `a25a01f79119bcd50d7c6378cfcba61db1245d61`.
+- Actions validation remains outstanding because recent runs are queued before runner steps; do not count this test as passing until an actual job executes.
