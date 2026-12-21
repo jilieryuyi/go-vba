@@ -14630,3 +14630,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add exact-limit and over-limit regression cases to the existing `internal/typelib/model_test.go`; no new test file.
 - [ ] Validate focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation through Actions; inspect job logs once runners are allocated.
 - Progress: source and consolidated regression test committed; executable validation pending. Source: `8c309075`; test: `03b5fcbc`.
+
+
+## 2026-12-21 — Iterative interface-inheritance traversal
+
+- [x] Audit `ResolveInterfaceInheritanceWithProvider`: the alias chain was bounded, but the interface ancestry itself still used recursive DFS and could grow the Go call stack on a deep acyclic graph.
+- [x] Replace recursive DFS with an explicit frame stack while preserving root-first depth-first order, active-path cycle detection, shared-ancestor deduplication, alias resolution, referenced-library loading, and context cancellation checks.
+- [x] Add an 8,192-interface linear ancestry regression in the existing `internal/typelib/provider_resolution_test.go`; no new test file.
+- [ ] Run focused TypeLib tests and Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair any failures.
+- Progress: implementation and consolidated deep-graph regression committed; executable validation pending.
+- Commits: `8f773edb` (iterative traversal), `65e903c8` (provider argument correction), `017ddce5` (deep graph regression).
