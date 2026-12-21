@@ -1,3 +1,12 @@
+## 2026-12-21 — Owned ByRef cleanup contract documentation
+
+- [x] Re-audit `AutomationOwnedReferenceCell.RetryCleanup` and its non-blocking `TryLock` behavior.
+- [x] Remove a duplicated Go doc-comment sentence and make the distinction explicit: `RetryCleanup` returns immediately if another pass is active; `RetryCleanupStatus` exposes whether cleanup is complete.
+- [x] Keep the change in the existing runtime implementation file; no new source or test files.
+- [ ] Run focused owned-reference tests, full Linux/race/Vet, and Windows native Automation/Vet/checkptr once Actions runners execute.
+- Progress: documentation contract clarified; runtime validation remains pending.
+- Commit: `3993e127071ccc2145166a2302ab5a3596fd5ecb`.
+
 ## 2026-12-21 — UDT Get regression CI queue checkpoint
 
 - [x] Re-open the consolidated Binary/Random UDT late-malformed Variant-array regression and verify the nested mode subtest, malformed-element subtest, loops, and enclosing test function now have balanced closures.
