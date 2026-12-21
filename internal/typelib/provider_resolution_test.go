@@ -165,6 +165,58 @@ func TestResolveTypeReferenceWithProviderBoundsAliasDepth(t *testing.T) {
 	})
 }
 
+func TestResolveInterfaceInheritanceWithProviderBoundsAliasDepth(t *testing.T) {
+	buildExternalChain := func(aliasCount int) (*Library, *Registry) {
+		libraries := make([]*Library, aliasCount+1)
+		for index := range libraries {
+			identity := Identity{
+				GUID: fmt.Sprintf("{INHERIT-ALIAS-%03d}", index),
+				Version: "1.0", LCID: "0",
+			}
+			library := &Library{
+				Identity: identity, Name: fmt.Sprintf("InheritanceAlias%03d", index),
+				Types: []Type{{Name: "Alias000", Kind: KindInterface}},
+			}
+			if index < aliasCount {
+				next := Identity{
+					GUID: fmt.Sprintf("{INHERIT-ALIAS-%03d}", index+1),
+					Version: "1.0", LCID: "0",
+				}
+				library.References = []Identity{next}
+				library.Types[0] = Type{
+					Name: "Alias000", Kind: KindAlias,
+					BaseType: "Alias000", BaseTypeLibrary: &next,
+				}
+			}
+			libraries[index] = library
+		}
+		registry := NewRegistry()
+		for _, library := range libraries {
+			if err := registry.Register(library); err != nil {
+				t.Fatalf("register %s: %v", library.Name, err)
+			}
+		}
+		return libraries[0], registry
+	}
+	t.Run("maximum depth accepted", func(t *testing.T) {
+		root, registry := buildExternalChain(maxTypeAliasResolutionDepth)
+		got, err := root.ResolveInterfaceInheritanceWithProvider(context.Background(), registry, TypeReference{Name: "Alias000"})
+		if err != nil {
+			t.Fatalf("resolve interface alias chain at limit: %v", err)
+		}
+		if len(got) != 1 || got[0].Library.GUID != fmt.Sprintf("{INHERIT-ALIAS-%03d}", maxTypeAliasResolutionDepth) {
+			t.Fatalf("resolved inheritance = %#v", got)
+		}
+	})
+	t.Run("depth over limit rejected", func(t *testing.T) {
+		root, registry := buildExternalChain(maxTypeAliasResolutionDepth + 1)
+		_, err := root.ResolveInterfaceInheritanceWithProvider(context.Background(), registry, TypeReference{Name: "Alias000"})
+		if err == nil || !strings.Contains(err.Error(), "exceeds maximum depth") {
+			t.Fatalf("interface alias depth error = %v, want bounded-depth error", err)
+		}
+	})
+}
+
 func TestResolveTypeReferenceWithProviderRejectsWrongLibraryIdentity(t *testing.T) {
 	requested := Identity{GUID: "{REQUESTED}", Version: "1.0", LCID: "0"}
 	root := &Library{
