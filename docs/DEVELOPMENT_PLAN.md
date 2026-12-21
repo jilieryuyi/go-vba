@@ -15898,3 +15898,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression grouped with owned-reference transaction tests; no new test file.
 - [ ] Run focused owned-reference tests and Linux full/race/Vet plus Windows native/Vet/checkptr and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed; executable validation pending.
+
+
+### CI checkpoint — StageBatch terminal-operation race regression
+
+- Test commit `a3f621634d0f2ce8a16fc06c67cd31d64dcf9f92` triggered Actions Run #27719 (ID `50821211282`), which completed as `cancelled`; Jobs API returned zero jobs.
+- Previous Run #27718 (ID `50821000176`) also exposed zero jobs. Open issue #10 documents the recurring pre-runner CI blocker; the latest cancellation is consistent with that infrastructure issue and provides no Go test diagnostics.
+- Do not mark the new 64-iteration StageBatch/Commit/Rollback regression or any platform matrix validation as passed. Keep Linux full/race/Vet, Windows native/Vet/checkptr, and amd64/arm64 cross-compilation open.
