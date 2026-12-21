@@ -184,3 +184,13 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
 - Implementation: `2bf112b6ae697ead12652359272af444241659bb`, `e50d60f927093c51cfdd4e2473b663837eb0b006`.
 - Regression test: `c2b21b10cfa1abfacd96f5870257cd7eeb131903`.
+
+
+## 2026-12-21 — BYREF Sync/scope.Close operation ordering
+
+- [x] Moved the BYREF scope-use lease to the public Sync wrapper and arranged deferred releases so the per-instance operation gate is released before the scope lease.
+- [x] This prevents a waiting scope.Close from waking after the lease is dropped but before the operation gate is cleared, which previously could make its cleanup callback return cleanup-in-progress and require another Close attempt.
+- [x] Added `TestNativeAutomationByRefSyncReleasesOperationBeforeScopeLease` to the existing BYREF Windows test file. It blocks in caller writeback, starts scope.Close concurrently, then verifies both Sync and scope cleanup complete.
+- [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
+- Implementation: `80d9875b0efefc5926fd9780d6132beb6208ced1`.
+- Regression test: `f0dbae5f87fd441576ed58aa765e9c2069db301d`.
