@@ -15001,3 +15001,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped native Windows regression cases in the existing TypeLib test file.
 - [ ] Run Windows native Automation and Linux Go/race/Vet CI; inspect runner logs and repair confirmed failures.
 - Progress: VARDESC constant type compatibility guard and tests committed; CI execution pending.
+
+
+## 2026-12-21 — Bound cross-ITypeInfo alias recursion
+
+- [x] Carry a shared depth budget when VT_USERDEFINED resolves another ITypeInfo and reads its metadata.
+- [x] Apply the same 32-level bound to nested TYPEDESCs and cross-reference metadata traversal, preventing cyclic alias graphs from recursing without limit.
+- [x] Add focused boundary tests for negative, valid, maximum, and excessive reference depths in the existing native TypeLib test file.
+- [ ] Run Windows native Automation and Linux Go/race/Vet CI; inspect logs and repair confirmed failures.
+- Progress: cross-ITypeInfo recursion guard and regression tests committed; CI pending.
