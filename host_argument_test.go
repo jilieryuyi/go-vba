@@ -27400,6 +27400,34 @@ func TestCleanupStaleWALSnapshotTempsAtDirectoryRejectsSymlink(t *testing.T) {
 	}
 }
 
+func TestCleanupStaleWALSnapshotTempsWithEnumerationHookPreservesReplacement(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := filepath.Join(dir, "registry.wal.snapshot")
+	tempPath := filepath.Join(dir, walSnapshotTempPatternPrefix(snapshot)+"orphan.tmp")
+	displacedPath := tempPath + ".displaced"
+	if err := os.WriteFile(tempPath, []byte("enumerated stale temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const replacementPayload = "replacement installed after enumeration"
+	err := cleanupStaleWALSnapshotTempsWithEnumerationHook(snapshot, func() error {
+		if err := os.Rename(tempPath, displacedPath); err != nil {
+			return err
+		}
+		return os.WriteFile(tempPath, []byte(replacementPayload), 0600)
+	})
+	if err == nil {
+		t.Fatal("cleanup unexpectedly removed a replacement installed after enumeration")
+	}
+	got, readErr := os.ReadFile(tempPath)
+	if readErr != nil || string(got) != replacementPayload {
+		t.Fatalf("replacement was not preserved: data=%q err=%v", got, readErr)
+	}
+	displaced, displacedErr := os.ReadFile(displacedPath)
+	if displacedErr != nil || string(displaced) != "enumerated stale temp" {
+		t.Fatalf("enumerated original temp was not preserved: data=%q err=%v", displaced, displacedErr)
+	}
+}
+
 func TestCleanupStaleWALSnapshotTempsFailsClosedOnNonRegularArtifact(t *testing.T) {
 	dir := t.TempDir()
 	snapshot := filepath.Join(dir, "registry.wal.snapshot")
