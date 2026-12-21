@@ -269,10 +269,26 @@ func newNativeAutomationEventUnsubscribe(cleanup func() error) func() {
 	}
 }
 
-func dispatchNativeAutomationEvent(member NativeAutomationEventMember, call NativeAutomationEventCall, handler func([]AutomationEventArgument) error) error {
+func dispatchNativeAutomationEvent(member NativeAutomationEventMember, call NativeAutomationEventCall, handler func([]AutomationEventArgument) error) (returnErr error) {
 	if call.DISPID != member.DISPID { return nil }
 	arguments, err := member.Arguments(call)
 	if err != nil { return err }
+
+	// AutomationArguments creates owned clones for by-value object arguments
+	// because the native VARIANTARG storage expires when Invoke returns. Those
+	// clones only need to live through this synchronous callback; the receiving
+	// interpreter may acquire its own environment-owned references. ByRef
+	// values remain borrowed from the caller and must never be released here.
+	defer func() {
+		var cleanupErr error
+		for i := len(arguments)-1; i >= 0; i-- {
+			if arguments[i].ByReference {
+				continue
+			}
+			cleanupErr = errors.Join(cleanupErr, CloseAutomationVariantObjects(arguments[i].Value))
+		}
+		returnErr = errors.Join(returnErr, cleanupErr)
+	}()
 	return handler(arguments)
 }
 
