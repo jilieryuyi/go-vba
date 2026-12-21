@@ -430,6 +430,7 @@ func (l *Library) Validate() error {
 		}
 		seenImplemented := make(map[string]bool, len(typ.ImplementedInterfaces))
 		defaultImplemented := ""
+		var defaultImplementedRef *TypeReference
 		for _, implemented := range typ.ImplementedInterfaces {
 			reference := implemented.Reference
 			if strings.TrimSpace(reference.Name) == "" {
@@ -461,11 +462,24 @@ func (l *Library) Validate() error {
 					return fmt.Errorf("CoClass %q declares multiple default implemented interfaces %q and %q", name, defaultImplemented, reference.Name)
 				}
 				defaultImplemented = reference.Name
+				copy := reference
+				if reference.Library != nil {
+					identity := *reference.Library
+					copy.Library = &identity
+				}
+				defaultImplementedRef = &copy
 			}
 		}
-		if defaultImplemented != "" && typ.DefaultInterfaceRef != nil &&
-			(!strings.EqualFold(defaultImplemented, typ.DefaultInterfaceRef.Name)) {
-			return fmt.Errorf("CoClass %q implemented default interface %q conflicts with default interface reference %q", name, defaultImplemented, typ.DefaultInterfaceRef.Name)
+		if defaultImplementedRef != nil && typ.DefaultInterfaceRef != nil {
+			implementedLibrary := defaultImplementedRef.Library
+			explicitLibrary := typ.DefaultInterfaceRef.Library
+			libraryMismatch := (implementedLibrary == nil) != (explicitLibrary == nil)
+			if implementedLibrary != nil && explicitLibrary != nil {
+				libraryMismatch = implementedLibrary.Key() != explicitLibrary.Key()
+			}
+			if !strings.EqualFold(strings.TrimSpace(defaultImplementedRef.Name), strings.TrimSpace(typ.DefaultInterfaceRef.Name)) || libraryMismatch {
+				return fmt.Errorf("CoClass %q implemented default interface %q conflicts with default interface reference %q", name, defaultImplementedRef.Name, typ.DefaultInterfaceRef.Name)
+			}
 		}
 		if typ.SourceInterface && typ.Kind != KindInterface && typ.Kind != KindDispatch {
 			return fmt.Errorf("type library %q type %q marks a non-interface type as a source interface", l.Name, name)
