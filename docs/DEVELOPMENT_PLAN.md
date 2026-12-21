@@ -1,3 +1,12 @@
+## 2026-12-21 — Roll back partially decoded SAFEARRAY elements
+
+- [x] Trace native SAFEARRAY element decode through interface AddRef, temporary VARIANT cleanup, and parent read-pin release.
+- [x] Clean the current element when element decoding returns both an owned value and a later cleanup/read error; retain earlier-element rollback behavior.
+- [x] Add a regression to the existing `automation_safearray_partial_decode_cleanup_windows_test.go` proving the decoded wrapper is released immediately while failed temporary VARIANT cleanup remains retryable through the caller scope.
+- [ ] Run focused Windows SAFEARRAY tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any failures.
+
+Validation note: source-level ownership review and regression test added; executable validation remains pending CI.
+
 ## 2026-12-21 — Release partial owned ByRef snapshots returned with read errors
 
 - [x] Audit Automation ByRef snapshot reads in validation, Variant conversion, and native ByRef argument construction.
