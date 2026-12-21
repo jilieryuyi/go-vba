@@ -17033,3 +17033,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in `host_argument_platform_linux_test.go`; no new test file or package-global hook.
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Linux tests, race, Vet, and native macOS/Windows CI; inspect actual job steps/logs and repair any actionable failures.
 - Progress: grouped regression committed as `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`; push run #28100 (`50866684952`) has Linux, Windows, and macOS jobs queued with `steps: null` and no logs; runtime validation remains pending.
+
+
+## 2026-12-22 — WAL lease-marker quarantine restore collision
+
+- [x] Add a Linux regression to the existing platform test file for a failure after the owned marker has been atomically quarantined, while a replacement occupies the original marker name.
+- [x] Assert the injected validation error and restore-name collision are both discoverable with `errors.Is`.
+- [x] Assert the replacement at the original path and the original owned marker under its quarantine name both survive byte-for-byte.
+- [x] Keep coverage grouped in `host_argument_platform_linux_test.go`; no new file or production hook added.
+- [ ] Run focused WAL lease tests, full Linux suite, race/Vet, and inspect Linux/Windows/macOS CI logs when runners execute.
+- Progress: regression committed as `ef264f57ba0d0e31afacdd237cdb8e67324451ed`; runtime validation pending.
