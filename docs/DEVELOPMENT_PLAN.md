@@ -13569,3 +13569,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 native execution/Vet and Linux full test/race/Vet remain pending GitHub Actions.
 - Status: concurrency regression authored and committed; runtime validation pending. No test pass is claimed.
 - Test commit: `6786fbd9585ffb7810f1b2232a68d24d931425d3`.
+
+
+- Follow-up hardening: ensure the blocked Unadvise test callback is always resumed during test cleanup, including assertion-failure paths. Commit: `ff2df35330307ccfa5a03a7e2b962c342cf1668f`.
