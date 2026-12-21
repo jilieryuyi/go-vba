@@ -71,3 +71,11 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Windows amd64 native compilation/tests and the Linux/Vet/race plus Windows cross-compilation matrix remain outstanding; this change has not yet been validated by CI.
 - Commit: `88690b1017b59c41a9d60f8b1a8add0c35569012`.
 - Progress: compile-hygiene issue corrected; execution validation pending.
+
+## Follow-up — validate decoded native VARIANT defaults
+
+- [x] Added a validation boundary around native scalar VARIANT decoding. Every decoded value now passes `AutomationValue.Validate()` before it is returned to FUNCDESC/VARDESC metadata readers.
+- [x] Added regression coverage for R8 NaN, positive/negative infinity, and OLE DATE values immediately outside the supported calendar range. These values were previously decoded without an error even though the portable Automation value model rejects them.
+- [ ] Windows amd64 execution, Linux/Vet/race, and Windows cross-compilation remain outstanding. No CI pass is claimed.
+- Commits: `3dd9157da50d2527efcca81e2e35e0c838ff00e7` (implementation), `117ac19278dbcd27fb8ecaee7fc2fdab51032d6a` (tests).
+- Progress: validation is now enforced at the native decoder boundary; execution validation pending.
