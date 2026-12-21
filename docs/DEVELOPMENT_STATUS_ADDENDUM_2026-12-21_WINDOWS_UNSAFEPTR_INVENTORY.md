@@ -160,3 +160,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Audited changed Event Sink helper call sites across production and tests: `copyNativeAutomationEventArgument`, `copyNativeAutomationEventByRefArgument`, `readNativeAutomationDecimal`, and `writeNativeAutomationDecimal` now receive typed pointers consistently; stale uintptr call sites were corrected.
 - Commits: `83880410b38c2c7a6b3a16a7760b834ccc9b226b`, `6bd31bed295a1456e3d22d5ad4d9fbf9ef954a96`.
 - Latest observed Windows native Automation and Go Test jobs are still queued; source compilation and execution remain unverified.
+
+## BYREF test fake COM object lifetime cleanup (2026-12-21)
+
+- In the existing `automation_byref_windows_test.go`, replaced synthetic COM objects represented as uintptr arrays with a typed test object whose vtable field is `unsafe.Pointer`. The fixture constructor returns the native ABI address separately while the typed owner remains live through deferred `runtime.KeepAlive`.
+- Updated both mixed IDispatch/IUnknown fixture groups and the individual nested dispatch/unknown retry fixtures. The intentionally invalid null-vtable object cases now also retain a typed pointer owner through the test.
+- No new test file was created. Remaining uintptr arguments in the SAFEARRAY/COM seams are native ABI inputs/outputs and still require per-seam classification; this is not a claim that all ByRef test diagnostics are resolved.
+- Commits: `789db9aadd8a027acd66f0a6b49e39fa590227c0`, `6118a339b529e527846caa18b74341a9fa2a061e`.
+- Actions runs #26604 and #26605 are queued; Windows execution and Vet validation remain pending.
