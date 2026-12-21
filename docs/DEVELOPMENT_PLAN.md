@@ -17586,3 +17586,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add deterministic fault-injection coverage in the existing host_argument_test.go: first cleanup removes the marker but its directory sync fails; the next cleanup sees no marker and must still execute the sync barrier.
 - [ ] Run focused WAL writer-lease tests, full go test ./..., race, vet, and native Linux/Windows/macOS CI. Do not claim validation until runner steps and logs exist.
 - Progress: 3/4 items complete (75%); implementation and grouped regression are committed, with runner-backed runtime validation pending.
+
+
+## 2026-12-22 — Respect platform directory-sync capability in WAL writer leases
+
+- [x] Reconcile WAL lease directory flush calls with the existing platform capability contract: Unix builds support directory fsync; Windows/other fallback builds explicitly do not.
+- [x] Route lease acquisition, failed-create cleanup, normal release/retry, and operator-verified stale-marker cleanup through a capability-aware retained-directory sync helper.
+- [x] Preserve descriptor/handle-based directory Sync on supported platforms; avoid unsupported directory flushes on Windows rather than failing lease acquisition/release.
+- [x] Repair the existing release-sync fault-injection regression to override the retained-handle sync seam (the prior path-based callback was bypassed while a directory handle existed); skip that durability-failure test on platforms where directory sync is unsupported.
+- [ ] Run gofmt, focused WAL lease tests, full go test ./..., race, vet, and native Linux/Windows/macOS CI; do not mark validation complete without runner logs.
+- Progress: implementation and grouped test updates committed; runtime validation pending. Windows directory-entry crash durability remains limited by the platform capability and is not claimed equivalent to Unix fsync.
