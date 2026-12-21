@@ -310,23 +310,35 @@ func (s *AutomationResourceScope) Close() error {
 		late = append(late, s.resources[len(resources):]...)
 	}
 	s.resources = append(pending, late...)
+	s.mu.Unlock()
+
+	// A resource may finish an independent Close after the scope snapshot
+	// classified it as pending but before this pass committed its registry.
+	// Keep the scope in closing state while reconciling: this prevents a new
+	// close pass from overtaking the current one and makes WaitForClose's
+	// completion signal include the final ownership snapshot.
+	for _, resource := range pending {
+		if !resource.isDone() {
+			continue
+		}
+		s.mu.Lock()
+		for i, candidate := range s.resources {
+			if candidate == resource {
+				copy(s.resources[i:], s.resources[i+1:])
+				s.resources[len(s.resources)-1] = nil
+				s.resources = s.resources[:len(s.resources)-1]
+				break
+			}
+		}
+		s.mu.Unlock()
+	}
+
+	s.mu.Lock()
 	s.closeErr = result
 	attempt.err = result
 	s.closing = false
 	close(attempt.done)
 	s.mu.Unlock()
-
-	// A resource may finish an independent Close after the scope snapshot
-	// classified it as pending but before this pass committed its registry.
-	// Its detach is intentionally deferred while s.closing is true, so
-	// reconcile completed snapshot entries after publishing the close pass.
-	// If completion races this scan, detach observes closing=false and
-	// removes the entry itself.
-	for _, resource := range pending {
-		if resource.isDone() {
-			detachAutomationResource(s, resource)
-		}
-	}
 	return result
 }
 
