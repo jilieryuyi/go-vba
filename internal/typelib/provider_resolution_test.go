@@ -795,3 +795,33 @@ func TestResolveCoClassInterfacesWithProviderHonorsCanceledContextWithoutReferen
 		t.Fatalf("partial result = %#v, want empty result on canceled context", resolved)
 	}
 }
+
+func TestResolveCoClassInterfacesWithProviderDeduplicatesRepeatedDefaultIdentity(t *testing.T) {
+	root := &Library{
+		Identity: Identity{GUID: "{DUPLICATE-DEFAULT-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "DuplicateDefaultRoot",
+		Types: []Type{
+			{Name: "IDefault", Kind: KindInterface},
+			{
+				Name: "DuplicateDefaultObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{
+					{Reference: TypeReference{Name: "IDefault"}, Default: true},
+					{Reference: TypeReference{Name: "IDefault"}, Default: true},
+				},
+			},
+		},
+	}
+
+	resolved, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "DuplicateDefaultObject")
+	if err != nil {
+		t.Fatalf("resolve repeated default interface: %v", err)
+	}
+	want := (TypeIdentity{Library: root.Identity, Name: "IDefault"}).Key()
+	if resolved.Default == nil || resolved.Default.Key() != want {
+		t.Fatalf("default interface = %#v, want %q", resolved.Default, want)
+	}
+	if len(resolved.Implemented) != 1 {
+		t.Fatalf("implemented interfaces = %#v, want one deduplicated identity", resolved.Implemented)
+	}
+}
