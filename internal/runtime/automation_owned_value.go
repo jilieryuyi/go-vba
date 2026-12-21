@@ -226,16 +226,16 @@ func disownAutomationResources(resources []*AutomationResource) error {
 		}
 	}
 	for _, resource := range locked {
-		owner := resource.owner
-		if owner == nil { continue }
-		found := false
-		for _, candidate := range owner.resources { if candidate == resource { found = true; break } }
-		if !found { return fmt.Errorf("%w: resource is missing from owning scope registry", ErrAutomationResourceOwnershipUnavailable) }
 		for _, dependency := range resource.after {
 			if _, included := selected[dependency]; !included {
 				return fmt.Errorf("%w: prerequisite is outside ownership transfer", ErrAutomationResourceOwnershipUnavailable)
 			}
 		}
+		owner := resource.owner
+		if owner == nil { continue }
+		found := false
+		for _, candidate := range owner.resources { if candidate == resource { found = true; break } }
+		if !found { return fmt.Errorf("%w: resource is missing from owning scope registry", ErrAutomationResourceOwnershipUnavailable) }
 		for _, candidate := range owner.resources {
 			if _, candidateSelected := selected[candidate]; candidateSelected { continue }
 			for _, dependency := range candidate.after {
