@@ -40,93 +40,107 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 			return nil, fmt.Errorf("interface %q: %w", reference.Name, err)
 		}
 	}
-	chain := make([]TypeIdentity, 0)
-	visited := make(map[string]bool)
-	active := make(map[string]bool)
-	var visit func(*Library, string) error
-	visit = func(owner *Library, name string) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
+
+	// Resolve aliases iteratively so a long interface inheritance graph never
+	// consumes one Go stack frame per ancestor.
+	resolveInterface := func(owner *Library, name string) (*Library, *Type, error) {
 		currentLibrary := owner
 		currentName := strings.TrimSpace(name)
 		aliasPath := make(map[string]bool)
 		aliasDepth := 0
-		var typ *Type
 		for {
 			if err := ctx.Err(); err != nil {
-				return err
+				return nil, nil, err
 			}
-			var ok bool
-			typ, ok = currentLibrary.FindType(currentName)
+			typ, ok := currentLibrary.FindType(currentName)
 			if !ok {
-				return fmt.Errorf("interface %q does not exist in type library %q", currentName, currentLibrary.Identity.Key())
+				return nil, nil, fmt.Errorf("interface %q does not exist in type library %q", currentName, currentLibrary.Identity.Key())
 			}
-			aliasIdentity := typ.Identity(currentLibrary.Identity)
-			if aliasPath[aliasIdentity.Key()] {
-				return fmt.Errorf("type alias cycle at %s.%s", currentLibrary.Identity.Key(), typ.Name)
+			identity := typ.Identity(currentLibrary.Identity)
+			if aliasPath[identity.Key()] {
+				return nil, nil, fmt.Errorf("type alias cycle at %s.%s", currentLibrary.Identity.Key(), typ.Name)
 			}
-			aliasPath[aliasIdentity.Key()] = true
+			aliasPath[identity.Key()] = true
 			if typ.Kind != KindAlias {
-				break
+				if typ.Kind != KindInterface && typ.Kind != KindDispatch {
+					return nil, nil, fmt.Errorf("type %q in library %q is %s, not an interface or dispatch type", typ.Name, currentLibrary.Identity.Key(), typ.Kind)
+				}
+				return currentLibrary, typ, nil
 			}
 			aliasDepth++
 			if aliasDepth > maxTypeAliasResolutionDepth {
-				return fmt.Errorf("type alias resolution exceeds maximum depth %d", maxTypeAliasResolutionDepth)
+				return nil, nil, fmt.Errorf("type alias resolution exceeds maximum depth %d", maxTypeAliasResolutionDepth)
 			}
 			target := strings.TrimSpace(typ.BaseType)
 			if target == "" {
-				return fmt.Errorf("type alias %q has no base type", typ.Name)
+				return nil, nil, fmt.Errorf("type alias %q has no base type", typ.Name)
 			}
 			if typ.BaseTypeLibrary == nil {
 				currentName = target
 				continue
 			}
-			loaded, err := loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
+			loaded, err := loadReferencedLibrary(ctx, currentLibrary, currentLibrary, *typ.BaseTypeLibrary)
 			if err != nil {
-				return fmt.Errorf("resolve interface alias %q: %w", typ.Name, err)
+				return nil, nil, fmt.Errorf("resolve interface alias %q: %w", typ.Name, err)
 			}
 			currentLibrary = loaded
 			currentName = target
 		}
-		owner = currentLibrary
-		if typ.Kind != KindInterface && typ.Kind != KindDispatch {
-			return fmt.Errorf("type %q in library %q is %s, not an interface or dispatch type", typ.Name, owner.Identity.Key(), typ.Kind)
+	}
+	type frame struct {
+		library *Library
+		typ *Type
+		identity TypeIdentity
+		nextBase int
+	}
+	rootOwner, rootType, err := resolveInterface(rootLibrary, reference.Name)
+	if err != nil {
+		return nil, err
+	}
+	rootIdentity := rootType.Identity(rootOwner.Identity)
+	chain := []TypeIdentity{rootIdentity}
+	visited := map[string]bool{rootIdentity.Key(): true}
+	active := map[string]bool{rootIdentity.Key(): true}
+	stack := []frame{{library: rootOwner, typ: rootType, identity: rootIdentity}}
+	for len(stack) > 0 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		top := &stack[len(stack)-1]
+		if top.nextBase >= len(top.typ.ImplementedInterfaces) {
+			delete(active, top.identity.Key())
+			stack = stack[:len(stack)-1]
+			continue
+		}
+		implemented := top.typ.ImplementedInterfaces[top.nextBase]
+		top.nextBase++
+		base := implemented.Reference
+		baseLibrary := top.library
+		if base.Library != nil {
+			baseLibrary, err = loadReferencedLibrary(ctx, provider, top.library, *base.Library)
+			if err != nil {
+				return nil, fmt.Errorf("interface %q base %q: %w", top.typ.Name, base.Name, err)
+			}
+		}
+		owner, typ, resolveErr := resolveInterface(baseLibrary, base.Name)
+		if resolveErr != nil {
+			return nil, resolveErr
 		}
 		identity := typ.Identity(owner.Identity)
 		key := identity.Key()
 		if active[key] {
-			return fmt.Errorf("interface inheritance cycle at %s.%s", owner.Identity.Key(), typ.Name)
+			return nil, fmt.Errorf("interface inheritance cycle at %s.%s", owner.Identity.Key(), typ.Name)
 		}
 		if visited[key] {
-			return nil
+			continue
 		}
-		active[key] = true
 		visited[key] = true
+		active[key] = true
 		chain = append(chain, identity)
-		for _, implemented := range typ.ImplementedInterfaces {
-			base := implemented.Reference
-			baseLibrary := owner
-			if base.Library != nil {
-				var err error
-				baseLibrary, err = loadReferencedLibrary(ctx, provider, owner, *base.Library)
-				if err != nil {
-					return fmt.Errorf("interface %q base %q: %w", typ.Name, base.Name, err)
-				}
-			}
-			if err := visit(baseLibrary, base.Name); err != nil {
-				return err
-			}
-		}
-		delete(active, key)
-		return nil
-	}
-	if err := visit(rootLibrary, reference.Name); err != nil {
-		return nil, err
+		stack = append(stack, frame{library: owner, typ: typ, identity: identity})
 	}
 	return chain, nil
 }
-
 
 // InterfaceMember is a member declaration together with the interface that
 // owns it. Inherited declarations are not collapsed by name or DISPID.
