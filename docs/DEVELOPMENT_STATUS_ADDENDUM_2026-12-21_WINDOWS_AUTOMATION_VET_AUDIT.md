@@ -83,3 +83,11 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Added TestBuildNativeAutomationSafeArrayRejectsClosingScopeBeforeAllocation to the existing SAFEARRAY test file; verifies no SafeArrayCreate call occurs after Close starts.
 - [ ] Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite remain unverified.
 - Commits: 6cc80f632abb3d3fcdea3baede182d426b713862, 555997f56a6ed9880ab6731111da5c140a326b21.
+
+
+## 2026-12-21 — SAFEARRAY COM reference rollback
+
+- [x] Added TestBuildNativeAutomationSafeArrayPutFailureReleasesTemporaryCOMReference to the existing SAFEARRAY Windows test file.
+- [x] The test verifies failed SafeArrayPutElement balances the temporary VT_DISPATCH AddRef through VariantClear, defers descriptor destruction to scope cleanup, and leaves the original COM reference independently owned.
+- [ ] Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite remain unverified.
+- Commit: 585fb6be61a612fab3d5ea8ae175f58106e1983d.
