@@ -193,3 +193,14 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] Windows CI validation pending; no local Windows execution available in this workflow.
 - Progress: Host retry safety boundary documented; nested cleanup ordering regression committed.
 - Next: inspect Host setter outcome interfaces and document a backward-compatible opt-in compensation capability, then continue SAFEARRAY multi-level failure ordering coverage.
+
+## Follow-up — Host compensation outcome-aware regression
+
+- [x] Audited the optional Host write outcome interfaces in `internal/runtime/members.go` and the corresponding lvalue adapters. They distinguish whether a Host write was published, including the important committed-with-error case.
+- [x] Added ReDim and Erase regressions where the failing target publishes before reporting an error, then its compensation also publishes the previous value while reporting an error.
+- [x] Asserted the transaction reports both the original commit failure and compensation error, still attempts the earlier target's compensation, and both Host properties end in their original array state.
+- [x] Kept the coverage in the existing `host_array_transaction_outcome_test.go`; no new test file.
+- [x] Sorted imports in the existing Windows SAFEARRAY test file.
+- [ ] CI validation pending; check current Actions run and do not infer success from pending/cancelled runs.
+- Progress: outcome-aware compensation regression committed; runtime validation outstanding.
+- Next: continue auditing cleanup ownership when compensation reports committed-with-error for nested object-bearing arrays, then add a focused regression only if the current Host adapter ownership contract leaves a gap.
