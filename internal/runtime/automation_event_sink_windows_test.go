@@ -475,11 +475,15 @@ func TestNativeAutomationEventMemberBuildsVBAArgumentFrame(t *testing.T) {
 func TestNativeAutomationEventSinkUsesMemberScopedParameterNames(t *testing.T) {
 	iid := NativeAutomationInterfaceID{Data1: 0x10203040, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
 	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
-		{Name: "BeforeSave", DISPID: 11, Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 0}}},
+		{Name: "BeforeSave", DISPID: 11, Parameters: []NativeAutomationEventParameter{{Name: "  Cancel  ", DISPID: 0}}},
 		{Name: "BeforeClose", DISPID: 12, Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 0}}},
 	})
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
+	state := nativeEventState(sink.Pointer())
+	if state == nil || state.members[11].Parameters[0].Name != "Cancel" {
+		t.Fatalf("stored parameter name was not normalized: state=%+v", state)
+	}
 	member := append(utf16.Encode([]rune("beforesave")), 0)
 	parameter := append(utf16.Encode([]rune("CANCEL")), 0)
 	names := []unsafe.Pointer{unsafe.Pointer(&member[0]), unsafe.Pointer(&parameter[0])}
