@@ -27,22 +27,22 @@ func TestNativeAutomationSafeArrayNestedVariantIsCopiedBeforeSourceClear(t *test
 		}
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(pointer uintptr, _ uintptr, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(pointer uintptr, _ uintptr, output unsafe.Pointer) uintptr {
 		if pointer != outerPointer && pointer != nestedPointer {
 			t.Fatalf("SafeArrayGetLBound pointer=%#x is unknown", pointer)
 		}
-		*(*int32)(unsafe.Pointer(output)) = 0
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(pointer uintptr, _ uintptr, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(pointer uintptr, _ uintptr, output unsafe.Pointer) uintptr {
 		if pointer != outerPointer && pointer != nestedPointer {
 			t.Fatalf("SafeArrayGetUBound pointer=%#x is unknown", pointer)
 		}
-		*(*int32)(unsafe.Pointer(output)) = 0
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetElementCall = func(pointer uintptr, _ uintptr, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(pointer uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		switch pointer {
 		case outerPointer:
 			// The outer array contains a nested SAFEARRAY(VARIANT).
