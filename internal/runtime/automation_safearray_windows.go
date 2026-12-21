@@ -28,24 +28,24 @@ var (
 		dimensions, _, _ := procSafeArrayGetDim.Call(pointer)
 		return dimensions, 0
 	}
-	safeArrayGetLBoundCall = func(pointer uintptr, dimension uintptr, lower uintptr) uintptr {
-		hr, _, _ := procSafeArrayGetLBound.Call(pointer, dimension, lower)
+	safeArrayGetLBoundCall = func(pointer uintptr, dimension uintptr, lower unsafe.Pointer) uintptr {
+		hr, _, _ := procSafeArrayGetLBound.Call(pointer, dimension, uintptr(lower))
 		return hr
 	}
-	safeArrayGetUBoundCall = func(pointer uintptr, dimension uintptr, upper uintptr) uintptr {
-		hr, _, _ := procSafeArrayGetUBound.Call(pointer, dimension, upper)
+	safeArrayGetUBoundCall = func(pointer uintptr, dimension uintptr, upper unsafe.Pointer) uintptr {
+		hr, _, _ := procSafeArrayGetUBound.Call(pointer, dimension, uintptr(upper))
 		return hr
 	}
-	safeArrayGetElementCall = func(pointer uintptr, indices uintptr, value uintptr) uintptr {
-		hr, _, _ := procSafeArrayGetElement.Call(pointer, indices, value)
+	safeArrayGetElementCall = func(pointer uintptr, indices unsafe.Pointer, value unsafe.Pointer) uintptr {
+		hr, _, _ := procSafeArrayGetElement.Call(pointer, uintptr(indices), uintptr(value))
 		return hr
 	}
-	safeArrayPutElementCall = func(pointer uintptr, indices uintptr, value uintptr) uintptr {
-		hr, _, _ := procSafeArrayPutElement.Call(pointer, indices, value)
+	safeArrayPutElementCall = func(pointer uintptr, indices unsafe.Pointer, value unsafe.Pointer) uintptr {
+		hr, _, _ := procSafeArrayPutElement.Call(pointer, uintptr(indices), uintptr(value))
 		return hr
 	}
-	safeArrayCreateCall = func(vartype, dimensions, bounds uintptr) (uintptr, error) {
-		pointer, _, callErr := procSafeArrayCreate.Call(vartype, dimensions, bounds)
+	safeArrayCreateCall = func(vartype, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
+		pointer, _, callErr := procSafeArrayCreate.Call(vartype, dimensions, uintptr(bounds))
 		if pointer == 0 && callErr != syscall.Errno(0) {
 			return 0, fmt.Errorf("SafeArrayCreate: %w", callErr)
 		}
@@ -245,7 +245,7 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 		}
 		var hr uintptr
 		putErr := runNativeAutomationCallback("SafeArrayPutElement", func() error {
-			hr = safeArrayPutElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+			hr = safeArrayPutElementCall(pointer, unsafe.Pointer(&indices[0]), unsafe.Pointer(&native))
 			if int32(uint32(hr)) < 0 {
 				return fmt.Errorf("SafeArrayPutElement element %d failed with HRESULT %#x", flatIndex, uint32(hr))
 			}
@@ -332,7 +332,7 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 		var lower, upper int32
 		var hr1 uintptr
 		if err := runNativeAutomationCallback("SafeArrayGetLBound", func() error {
-			hr1 = safeArrayGetLBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
+			hr1 = safeArrayGetLBoundCall(pointer, uintptr(dimension), unsafe.Pointer(&lower))
 			return nil
 		}); err != nil {
 			return nil, fmt.Errorf("SafeArrayGetLBound dimension %d: %w", dimension, err)
@@ -342,7 +342,7 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 		}
 		var hr2 uintptr
 		if err := runNativeAutomationCallback("SafeArrayGetUBound", func() error {
-			hr2 = safeArrayGetUBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
+			hr2 = safeArrayGetUBoundCall(pointer, uintptr(dimension), unsafe.Pointer(&upper))
 			return nil
 		}); err != nil {
 			return nil, fmt.Errorf("SafeArrayGetUBound dimension %d: %w", dimension, err)
@@ -449,7 +449,7 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 	var native nativeVARIANTARGLayout
 	var hr uintptr
 	callErr := runNativeAutomationCallback("SafeArrayGetElement", func() error {
-		hr = safeArrayGetElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+		hr = safeArrayGetElementCall(pointer, unsafe.Pointer(&indices[0]), unsafe.Pointer(&native))
 		if int32(uint32(hr)) < 0 {
 			return fmt.Errorf("SafeArrayGetElement failed with HRESULT %#x", uint32(hr))
 		}
