@@ -1,3 +1,13 @@
+
+
+## 2026-12-21 — Shared VariantClear typed-pointer migration
+
+- [x] Change the shared Windows/amd64 `variantClearCall` seam from `func(uintptr) uintptr` to `func(unsafe.Pointer) uintptr`; convert to uintptr only at the immediate OleAut32 `LazyProc.Call` ABI boundary.
+- [x] Migrate production callers in VARIANT cleanup, SAFEARRAY temporary element cleanup, Event Sink ByRef VARIANT replacement, and ByRef VARIANT cell cleanup to pass typed storage pointers directly.
+- [x] Migrate existing VARIANT, SAFEARRAY, Invoke, Event Sink, ByRef lease, and SAFEARRAY-bounds tests to typed callback parameters; preserve numeric address-offset assertions only as non-dereferencing test bookkeeping.
+- [x] Keep test coverage in existing module files; no new test files created.
+- [ ] Validate Windows/amd64 compile, focused runtime tests, Windows Vet/checkptr, and Linux full test suite. New Actions runs are queued; no execution result is available yet.
+- Progress: shared callback contract and all audited consumers migrated; validation pending. A2 implementation increment advanced, but audit package acceptance is not complete until Windows diagnostics are reconciled.
 ## 2026-12-21 — SAFEARRAY test callback pointer classification follow-up
 
 - [x] Re-inspect all six existing SAFEARRAY Windows test modules after the typed bounds/index/value callback migration.
