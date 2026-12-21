@@ -92,6 +92,10 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
 	}
 	directoryStat, ok := pinnedInfo.Sys().(*unix.Stat_t)
 	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || pinnedInfo.Mode().Perm()&0022 != 0 {
+		// This checks ownership and traditional mode bits only. macOS ACL
+		// entries are not inspected here and may grant additional principals
+		// access; callers must keep the WAL directory within their trusted
+		// filesystem boundary rather than treating this as an ACL audit.
 		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
 	}
 	name := filepath.Base(path)
