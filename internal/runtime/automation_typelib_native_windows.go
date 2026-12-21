@@ -610,6 +610,24 @@ func nativeAutomationValidateVariableValue(kind int32, hasValue bool) error {
 	return nil
 }
 
+func nativeAutomationValidateVariableMetadataValue(kind int32, hasValue bool, value *typelib.AutomationValue) error {
+	if err := nativeAutomationValidateVariableValue(kind, hasValue); err != nil {
+		return err
+	}
+	if hasValue && value == nil {
+		return errors.New("constant VARDESC has no decoded VARIANT payload")
+	}
+	if !hasValue && value != nil {
+		return errors.New("non-constant VARDESC exposes a VARIANT payload")
+	}
+	if value != nil {
+		if err := value.Validate(); err != nil {
+			return fmt.Errorf("invalid VARDESC VARIANT payload: %w", err)
+		}
+	}
+	return nil
+}
+
 func nativeAutomationValidateVariableKind(kind int32) error {
 	switch kind {
 	case 0, 1, 2, 3: // VAR_PERINSTANCE, VAR_STATIC, VAR_CONST, VAR_DISPATCH
@@ -1312,7 +1330,7 @@ func nativeAutomationVariable(value NativeAutomationVariableMetadata) typelib.Va
 	}
 	if result.Type == "" { result.Type = nativeAutomationVARTYPEName(value.VARTYPE) }
 	if value.TypeLibrary != nil { identity := *value.TypeLibrary; result.TypeLibrary = &identity }
-	if value.Value != nil { result.Value = *value.Value }
+	if value.HasValue && value.Value != nil { result.Value = *value.Value }
 	return result
 }
 
@@ -1403,7 +1421,7 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 				entry.HasValue = true
 				entry.Value = &decoded
 			}
-			if valueErr := nativeAutomationValidateVariableValue(desc.VariableKind, entry.HasValue); valueErr != nil {
+			if valueErr := nativeAutomationValidateVariableMetadataValue(desc.VariableKind, entry.HasValue, entry.Value); valueErr != nil {
 				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d: %w", index, valueErr)
 			}
 			var names [1]uintptr
