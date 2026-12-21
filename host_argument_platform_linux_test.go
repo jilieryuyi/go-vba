@@ -1504,3 +1504,47 @@ func TestWALSnapshotPinnedTempCleanupPreservesInterruptedQuarantineSymlink(t *te
 		t.Fatalf("cleanup leaked or removed quarantine entries: %v", entries)
 	}
 }
+
+func TestWALSnapshotPinnedTempCleanupSyncsRejectedQuarantineAndReportsSyncFailure(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	quarantine := filepath.Join(root, prefix+"0123456789abcdef0123456789abcdef.tmp")
+	target := filepath.Join(t.TempDir(), "outside-target")
+	if err := os.WriteFile(target, []byte("must remain untouched"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, quarantine); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	syncFailure := errors.New("injected directory sync failure")
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return syncFailure
+	})
+	if !errors.Is(err, syncFailure) {
+		t.Fatalf("cleanup error = %v, want injected sync failure", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want 1 for rejected/restored quarantine", syncCalls)
+	}
+	if info, statErr := os.Lstat(quarantine); statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("rejected symlink was not restored: info=%v err=%v", info, statErr)
+	}
+	got, readErr := os.ReadFile(target)
+	if readErr != nil || string(got) != "must remain untouched" {
+		t.Fatalf("external target changed: data=%q err=%v", got, readErr)
+	}
+}
