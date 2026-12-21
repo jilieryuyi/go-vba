@@ -1079,9 +1079,9 @@ func (reference *nativeAutomationEventByRefReference) close() error {
 	return result
 }
 
-func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
+func copyNativeAutomationEventByRefArgument(pointer unsafe.Pointer) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
 	var result NativeAutomationEventArgument
-	if pointer == 0 { return result, nil, errors.New("NULL event VARIANTARG") }
+	if pointer == nil { return result, nil, errors.New("NULL event VARIANTARG") }
 	bytes := unsafe.Slice((*byte)(pointer),24)
 	vt := AutomationVARTYPE(binary.LittleEndian.Uint16(bytes[:2]))
 	base := vt &^ AutomationVTByRef
@@ -1163,7 +1163,7 @@ func automationEventArgumentPayload(argument NativeAutomationEventArgument) (any
 func copyNativeAutomationEventArgument(pointer unsafe.Pointer) (NativeAutomationEventArgument, error) {
 	var result NativeAutomationEventArgument
 	if pointer == nil { return result, errors.New("NULL event VARIANTARG") }
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 24)
+	bytes := unsafe.Slice((*byte)(pointer), 24)
 	result.VARTYPE = AutomationVARTYPE(binary.LittleEndian.Uint16(bytes[:2]))
 	switch result.VARTYPE {
 	case AutomationVTEmpty, AutomationVTNull, AutomationVTI1, AutomationVTUI1,
@@ -1374,7 +1374,7 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 			vt := AutomationVARTYPE(*(*uint16)(unsafe.Pointer(raw)))
 			if vt&AutomationVTByRef != 0 {
 				var reference *nativeAutomationEventByRefReference
-				argument, reference, err = copyNativeAutomationEventByRefArgument(raw)
+				argument, reference, err = copyNativeAutomationEventByRefArgument(unsafe.Pointer(raw))
 				if reference != nil { reference.apartment = state.apartment; references = append(references,reference) }
 			} else {
 				argument, err = copyNativeAutomationEventArgument(unsafe.Pointer(raw))
