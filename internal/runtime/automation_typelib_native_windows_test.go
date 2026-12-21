@@ -681,6 +681,13 @@ func TestNativeAutomationTypeLibMethodValidatesVTableAddress(t *testing.T) {
 	}
 
 	var object uintptr
+	var nilMethodVTable [4]uintptr
+	object = uintptr(unsafe.Pointer(&nilMethodVTable[0]))
+	if _, err := nativeAutomationTypeLibMethod(uintptr(unsafe.Pointer(&object)), 3, "GetTypeInfoCount"); err == nil {
+		t.Fatal("nil ITypeLib vtable method accepted")
+	}
+	runtime.KeepAlive(nilMethodVTable)
+
 	object = 1
 	if _, err := nativeAutomationTypeLibMethod(uintptr(unsafe.Pointer(&object)), ^uintptr(0)/unsafe.Sizeof(uintptr(0))+1, "overflow"); err == nil {
 		t.Fatal("vtable slot multiplication overflow accepted")
