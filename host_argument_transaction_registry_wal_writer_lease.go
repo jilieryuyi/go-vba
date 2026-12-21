@@ -32,8 +32,9 @@ type hostArgumentTransactionWALWriterLease struct {
 	path          string
 	data          []byte
 	directoryInfo os.FileInfo
-	directory   *os.File
-	syncDirectory func(string) error
+	directory      *os.File
+	closeDirectory func() error
+	syncDirectory  func(string) error
 }
 
 var hostArgumentTransactionWALWriterLeases = struct {
@@ -91,13 +92,17 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		if err := removeHostArgumentTransactionWALWriterLeaseMarkerLocked(entry.lease); err != nil {
 			return nil, err
 		}
-		if entry.lease.directory != nil {
-			if err := entry.lease.directory.Close(); err != nil {
-				return nil, fmt.Errorf("govba: close pinned WAL writer lease directory before reacquire: %w", err)
-			}
-			entry.lease.directory = nil
-		}
+		// Marker removal and directory sync have completed. Retire the map
+		// entry before closing: os.File.Close makes the handle unusable even
+		// when it reports an error, so retaining it would poison every retry.
 		delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
+		if entry.lease.directory != nil {
+			closeErr := closeHostArgumentTransactionWALWriterLeaseDirectory(entry.lease)
+			entry.lease.directory = nil
+			if closeErr != nil {
+				return nil, fmt.Errorf("govba: close pinned WAL writer lease directory before reacquire: %w", closeErr)
+			}
+		}
 	}
 
 	tokenBytes := make([]byte, 16)
@@ -161,7 +166,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	}
 
 	cleanupFailedCreate := func(cause error) error {
-		pending := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, syncDirectory: syncWALSnapshotDirectory}
+		pending := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, closeDirectory: directoryHandle.Close, syncDirectory: syncWALSnapshotDirectory}
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
 		if cleanupErr != nil {
 			// Keep the directory capability reachable so a later acquire can
@@ -249,6 +254,16 @@ func verifyHostArgumentTransactionWALWriterDirectory(lease *hostArgumentTransact
 	return nil
 }
 
+func closeHostArgumentTransactionWALWriterLeaseDirectory(lease *hostArgumentTransactionWALWriterLease) error {
+	if lease == nil || lease.directory == nil {
+		return nil
+	}
+	if lease.closeDirectory != nil {
+		return lease.closeDirectory()
+	}
+	return lease.directory.Close()
+}
+
 func syncHostArgumentTransactionWALWriterLeaseDirectory(lease *hostArgumentTransactionWALWriterLease) error {
 	if lease != nil && lease.directory != nil {
 		return lease.directory.Sync()
@@ -324,13 +339,16 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 	if err := removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease); err != nil {
 		return err
 	}
-	if lease.directory != nil {
-		if err := lease.directory.Close(); err != nil {
-			return fmt.Errorf("govba: close pinned WAL writer lease directory after release: %w", err)
-		}
-		lease.directory = nil
-	}
+	// Once marker removal is durable, retire bookkeeping before Close. A
+	// Close error must not leave an unusable zero-reference handle registered.
 	delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
+	if lease.directory != nil {
+		closeErr := closeHostArgumentTransactionWALWriterLeaseDirectory(lease)
+		lease.directory = nil
+		if closeErr != nil {
+			return fmt.Errorf("govba: close pinned WAL writer lease directory after release: %w", closeErr)
+		}
+	}
 	return nil
 }
 
