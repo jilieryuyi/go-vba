@@ -174,3 +174,13 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
 - Implementation: `21dd028b5dc852dbca2cdd3d83774e2766e89db2`.
 - Regression test: `92a147216c006e2f62a9167b36068067bab59054`.
+
+
+## 2026-12-21 — Failed recursive SAFEARRAY scope cleanup
+
+- [x] Closed the local child resource scope when recursive SAFEARRAY construction fails, preventing its partially built descriptor and temporary resources from becoming unreachable.
+- [x] If child-scope Close itself fails, registered the child Close retry with the still-leased parent scope so nested destruction remains retryable and ordered before parent destruction.
+- [x] Added `TestBuildNativeAutomationSafeArrayRetainsFailedNestedScopeCleanup` to the existing SAFEARRAY Windows test file. It injects nested PutElement and first Destroy failures, then checks nested retry precedes outer destruction and repeated Close is idempotent.
+- [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
+- Implementation: `2bf112b6ae697ead12652359272af444241659bb`, `e50d60f927093c51cfdd4e2473b663837eb0b006`.
+- Regression test: `c2b21b10cfa1abfacd96f5870257cd7eeb131903`.
