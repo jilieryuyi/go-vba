@@ -2092,3 +2092,51 @@ func TestBuildNativeAutomationSafeArrayRetriesFailedUnknownVariantClear(t *testi
 	if err := reference.Close(); err != nil { t.Fatalf("reference.Close: %v", err) }
 	if releases != 3 { t.Fatalf("final Release calls=%d, want 3", releases) }
 }
+
+
+func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *testing.T) {
+	oldCreate, oldDestroy, oldClear := safeArrayCreateCall, safeArrayDestroyCall, variantClearCall
+	defer func() {
+		safeArrayCreateCall, safeArrayDestroyCall, variantClearCall = oldCreate, oldDestroy, oldClear
+	}()
+
+	const pointer = uintptr(0xabc400)
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) { return pointer, nil }
+	destroyCalls, clearCalls := 0, 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer { t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer) }
+		destroyCalls++
+		return 0
+	}
+	variantClearCall = func(raw unsafe.Pointer) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(raw)
+		if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+			t.Fatalf("transferred VARIANT VARTYPE=%#x", layout.vt)
+		}
+		got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		if got != pointer { t.Fatalf("transferred VARIANT SAFEARRAY=%#x, want %#x", got, pointer) }
+		if hr := safeArrayDestroyCall(got); int32(uint32(hr)) < 0 { return hr }
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	value := AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}}, Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(7)}}}
+	var scope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil { t.Fatalf("BuildNativeAutomationSafeArray: %v", err) }
+	transferred, err := array.TransferToVariant()
+	if err != nil { t.Fatalf("TransferToVariant: %v", err) }
+	if transferred != pointer || array.Pointer() != 0 { t.Fatalf("transfer pointer=%#x wrapper pointer=%#x", transferred, array.Pointer()) }
+
+	var variant nativeVARIANTARGLayout
+	variant.vt = uint16(AutomationVTArray|AutomationVTVariant)
+	binary.LittleEndian.PutUint64(variant.unionBytes(), uint64(transferred))
+	if hr := variantClearCall(unsafe.Pointer(&variant)); int32(uint32(hr)) < 0 { t.Fatalf("VariantClear HRESULT=%#x", uint32(hr)) }
+	if destroyCalls != 1 || clearCalls != 1 { t.Fatalf("after VariantClear: destroy=%d clear=%d", destroyCalls, clearCalls) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close after ownership transfer: %v", err) }
+	if err := array.Close(); err != nil { t.Fatalf("wrapper Close after ownership transfer: %v", err) }
+	if destroyCalls != 1 { t.Fatalf("SAFEARRAY destroyed %d times, want exactly once", destroyCalls) }
+}
