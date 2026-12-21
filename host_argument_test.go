@@ -28512,6 +28512,55 @@ func TestWALWriterLeaseMarkerRemovalRejectsReplacedDirectory(t *testing.T) {
 	}
 }
 
+func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsReplacedMarker(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	original := []byte("owned marker")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directoryHandle, err := os.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := path + ".original"
+	if err := os.Rename(path, displaced); err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("replacement marker must survive")
+	if err := os.WriteFile(path, replacement, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directoryHandle, path, directoryInfo, markerInfo); err == nil {
+		t.Fatal("pinned-directory marker removal unexpectedly accepted a replacement marker")
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got %q, want %q", got, replacement)
+	}
+	got, err = os.ReadFile(displaced)
+	if err != nil {
+		t.Fatalf("original marker was lost after rejected removal: %v", err)
+	}
+	if !bytes.Equal(got, original) {
+		t.Fatalf("original marker changed: got %q, want %q", got, original)
+	}
+}
+
 func TestWALWriterLeaseFailedAcquireCleanupPreservesReplacedMarker(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "operations.wal.writer-lock")
