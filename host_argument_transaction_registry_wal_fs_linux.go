@@ -220,7 +220,10 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 			continue
 		}
 	}
-	if directoryMutated {
+	// Sync even when this pass found no remaining temp entries: a previous
+	// cleanup may have unlinked them successfully but failed its directory
+	// sync. An empty retry must be able to make that prior mutation durable.
+	if directoryMutated || cleanupErr == nil {
 		if syncDirectory == nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: directory sync callback is unavailable"))
 		} else if err := syncDirectory(directory); err != nil {
