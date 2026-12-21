@@ -129,25 +129,34 @@ var _ HostArgumentTransactionOperationRegistry = (*MemoryHostArgumentTransaction
 
 // callHostArgumentTransactionStage converts adapter panics into ordinary
 // errors so Execute can persist Unknown rather than leaving a stranded Prepared
-// reservation.
+// reservation. The completion flag also detects panic(nil) when the legacy
+// panicnil runtime setting makes recover return nil.
 func callHostArgumentTransactionStage(stage HostArgumentTransactionStageFunc, ctx context.Context) (publish HostArgumentTransactionPublishFunc, err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			publish = nil
 			err = fmt.Errorf("govba: Host argument transaction staging panicked: %v", recovered)
 		}
 	}()
-	return stage(ctx)
+	publish, err = stage(ctx)
+	completed = true
+	return publish, err
 }
 
 // callHostArgumentTransactionPublish converts publication panics into errors;
 // the caller then records Unknown while preserving CommitDecisionRecorded.
 func callHostArgumentTransactionPublish(publish HostArgumentTransactionPublishFunc, ctx context.Context) (resultToken string, err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			resultToken = ""
 			err = fmt.Errorf("govba: Host argument transaction publication panicked: %v", recovered)
 		}
 	}()
-	return publish(ctx)
+	resultToken, err = publish(ctx)
+	completed = true
+	return resultToken, err
 }
