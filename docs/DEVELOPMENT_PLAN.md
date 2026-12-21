@@ -14945,3 +14945,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add negative cases for values below -1 and values greater than the parameter count to the existing internal/typelib/model_test.go validation table.
 - [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual runner logs and fix confirmed failures.
 - Progress: boundary regression cases committed; runner-backed validation remains pending.
+
+
+## 2026-12-21 — Validate native FUNCDESC and PARAMDESC flag masks
+
+- [x] Reject reserved FUNCFLAGS bits in the Windows ITypeInfo FUNCDESC reader before copying function metadata.
+- [x] Reject reserved PARAMFLAGS bits before interpreting parameter direction/default metadata or dereferencing PARAMDESCEX.
+- [x] Add grouped mask/boundary tests to the existing automation_typelib_native_windows_test.go; no new test file.
+- [ ] Run Windows amd64 focused native TypeLib tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows cross-compilation; inspect actual Actions logs and repair confirmed failures.
+- Progress: native-boundary validators and consolidated regression cases committed; runner-backed validation pending.
