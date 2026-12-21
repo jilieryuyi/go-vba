@@ -2173,3 +2173,55 @@ func TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedPaths(t *testi
 		t.Fatal("file symlink alias selected a different registry lock")
 	}
 }
+
+// TestHostArgumentTransactionWALCanonicalizesSymlinkedPaths keeps WAL writer
+// leases and process-local serialization keyed by the underlying journal path.
+func TestHostArgumentTransactionWALCanonicalizesSymlinkedPaths(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("symlink creation may require platform privileges on Windows")
+	}
+	root := t.TempDir()
+	realDir := filepath.Join(root, "real")
+	aliasDir := filepath.Join(root, "alias")
+	if err := os.Mkdir(realDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realDir, aliasDir); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(realDir, "operations.wal")
+	first, err := OpenHostArgumentTransactionRegistryWAL(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	second, err := OpenHostArgumentTransactionRegistryWAL(filepath.Join(aliasDir, "operations.wal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	if first.lock != second.lock {
+		t.Fatal("directory symlink alias selected a different WAL lock")
+	}
+	if first.writerLease != second.writerLease {
+		t.Fatal("directory symlink alias acquired a different WAL writer lease")
+	}
+
+	// Once the journal exists, an alias to the file itself must resolve to the
+	// same canonical path and share the already-held writer lease.
+	fileAlias := filepath.Join(root, "operations-alias.wal")
+	if err := os.Symlink(walPath, fileAlias); err != nil {
+		t.Fatal(err)
+	}
+	third, err := OpenHostArgumentTransactionRegistryWAL(fileAlias)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer third.Close()
+	if first.lock != third.lock {
+		t.Fatal("file symlink alias selected a different WAL lock")
+	}
+	if first.writerLease != third.writerLease {
+		t.Fatal("file symlink alias acquired a different WAL writer lease")
+	}
+}
