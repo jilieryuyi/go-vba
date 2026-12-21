@@ -376,6 +376,7 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 		currentLibrary := owner
 		currentName := strings.TrimSpace(reference.Name)
 		seen := make(map[string]bool)
+		aliasDepth := 0
 		for {
 			if err := ctx.Err(); err != nil { return TypeIdentity{}, err }
 			typ, found := currentLibrary.FindType(currentName)
@@ -388,6 +389,10 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 					return TypeIdentity{}, fmt.Errorf("CoClass interface %q resolves to %s, not an interface or dispatch type", reference.Name, typ.Kind)
 				}
 				return identity, nil
+			}
+			aliasDepth++
+			if aliasDepth > maxTypeAliasResolutionDepth {
+				return TypeIdentity{}, fmt.Errorf("type alias resolution exceeds maximum depth %d", maxTypeAliasResolutionDepth)
 			}
 			target := strings.TrimSpace(typ.BaseType)
 			if target == "" { return TypeIdentity{}, fmt.Errorf("type alias %q has no base type", typ.Name) }
