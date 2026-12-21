@@ -95,3 +95,10 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Added `TestRecoveryTempFallbackCleanupRejectsReplacementAfterEnumeration` to the existing `!linux && !windows` test file. It replaces a same-content entry after enumeration and verifies the replacement and original inode remain intact.
 - Commits: `7d71e0b6` (fallback enumeration identity), `4a8b2f66` (caller-level fallback regression), `ad59f5ab` (plan update).
 - This narrows the fallback's replacement window but does not eliminate the final pathname check-to-remove race; the portable fallback is still not race-free.
+
+
+## CI follow-up — Generic Unix enumeration identity
+
+- Runs #28560 (`50919541467`) for the fallback source change, #28561 (`50919561054`) for its regression test, and #28562 (`50919607782`) for the plan update are queued.
+- Run #28562's Linux Go test, Windows native Automation, and macOS Unix validation jobs are all queued with no steps/logs. The earlier #28560 and #28561 runs were likewise reported queued when created.
+- No validation result is claimed until runners execute and publish logs.
