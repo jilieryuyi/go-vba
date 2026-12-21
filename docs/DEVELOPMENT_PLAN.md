@@ -15069,3 +15069,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect and repair any confirmed failures.
 - Progress: creation error ownership edge and its test committed; impossible panic scenario removed; CI still pending.
 - Commits: `44821e0470f29962569c8c825cb6084bfe27ac13`, `f023a199c3df92f2197752a1b005e828cc4e717f`.
+
+
+## 2026-12-21 — Verify retryable cleanup for descriptors returned with create errors
+
+- [x] Extend the SAFEARRAY create-error regression so the first SafeArrayDestroy attempt returns a failing HRESULT.
+- [x] Assert the resource scope retains ownership after the failed cleanup and a later Close retries destruction successfully.
+- [x] Keep the scenario in the existing SAFEARRAY Windows test file; no new test file.
+- [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
+- Progress: create-error descriptor cleanup now has explicit failed-destroy/retry coverage; CI validation pending.
+- Test commit: `3f1d958e497cdc52ee823e2dfd40526df3f1bc03`.
