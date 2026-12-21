@@ -10,7 +10,7 @@
 - [x] Continue LP-03 / LP-06 despite the outstanding Windows Vet debt: add the missing Byte scalar subtype to the existing Random and Binary Variant-array round-trip tests, including full value equality and non-zero lower bounds.
 - [ ] Continue the next LP-03 / LP-06 gaps (UDT member/array shapes, Get/Put cursor accounting, and failure atomicity); keep each module's tests consolidated.
 - [ ] Execute the Byte Variant-array regression on CI and record focused/full test outcomes.
-- Progress: 6/9 tasks complete (67%); seven-site VARIANT test cleanup and Byte Variant-array regression authoring are complete; Windows Vet audit, test execution, and remaining protocol gaps stay open.
+- Progress: 6/10 tasks complete (60%); seven-site VARIANT test cleanup and Byte Variant-array regression authoring are complete; Windows Vet audit, test execution, and remaining protocol gaps stay open.
 - Detailed evidence: [CI compile repair status addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_CI_COMPILE_REPAIR.md).
 
 ## 2026-12-21 — CI 编译阻塞修复与协议覆盖率续进
