@@ -51,3 +51,11 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] Extend the existing `TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType` in `internal/interpreter/vba_udt_layout_test.go` to assert a record-length mismatch leaves file bytes, stream cursor, and Random `Loc` unchanged. No new test file.
 - [ ] Validate the change on Linux and Windows Actions runners; inspect formatting, tests, race, Vet, Checkptr, and Windows amd64/arm64 cross-compilation outcomes and repair any confirmed failures.
 - Progress: implementation commit `0b4784997c6ba13a64c3c382a0686352878e9374`; grouped regression commit `63c03d1b8489c7cbb1ef750a6c08f4335a6cc5fc`. Main HEAD is the regression commit. Actions Run #27753 is queued with Linux and Windows jobs created but no runner steps yet; no executable validation is claimed.
+
+
+## 2026-12-21 — UDT Random Get record-range preflight
+
+- [x] Extend the typed UDT Random Get preflight to validate the 1-based record number and VBA Long range before destination traversal or stream access.
+- [x] Add a regression to the existing `TestGetFileUDTRecordPreflightsRecordLengthAndDestination` in `internal/interpreter/vba_udt_layout_test.go`: an out-of-range record is rejected even with an invalid destination, and the stream cursor plus prior Random `Loc` remain unchanged.
+- [ ] Validate on actual Linux and Windows runners; retain CI acceptance as pending until jobs have nonzero runner IDs and real test steps.
+- Progress: source commit `9d141ee014b00c646d7af46c817f15f3f89e3b6d`; grouped regression commit `4057ae58a448c8ed574dfd721b4104aaa68bb41a`. No new test file.
