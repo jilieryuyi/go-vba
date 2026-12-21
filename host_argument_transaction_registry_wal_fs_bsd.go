@@ -3,11 +3,15 @@
 package govba
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -81,6 +85,10 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 }
 
 func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) error {
+	return removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory, path, directoryInfo, markerInfo, nil)
+}
+
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHookBSD(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo, beforeQuarantine func() error) error {
 	if directory == nil || directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
 	}
@@ -91,7 +99,8 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	if err := verifyBSDWALWriterLeaseDirectory(pinned); err != nil {
 		return err
 	}
-	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	name := filepath.Base(path)
+	fd, err := unix.Openat(int(directory.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
 	}
@@ -102,20 +111,107 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 		singleLinkErr = verifyHostArgumentTransactionWALSingleLink(marker)
 	}
 	closeErr := marker.Close()
-	if statErr != nil || closeErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) || singleLinkErr != nil {
+	if statErr != nil || closeErr != nil || openedInfo == nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) || singleLinkErr != nil {
 		return errors.Join(fmt.Errorf("govba: WAL writer lease marker changed or is unsafe; refusing removal"), statErr, singleLinkErr, closeErr)
 	}
-	if err := unix.Unlinkat(int(directory.Fd()), filepath.Base(path), 0); err != nil {
+
+	if runtime.GOOS == "freebsd" {
+		osrel, versionErr := unix.SysctlUint32("kern.osreldate")
+		if versionErr != nil {
+			return fmt.Errorf("govba: determine FreeBSD release for atomic WAL marker removal: %w", versionErr)
+		}
+		if osrel >= 1600000 {
+			return removeFreeBSDWALWriterLeaseMarkerAtDirectory(directory, name, path, markerInfo, beforeQuarantine)
+		}
+	}
+	if beforeQuarantine != nil {
+		return fmt.Errorf("govba: exclusive WAL marker quarantine hook is unavailable on this BSD release")
+	}
+	// FreeBSD before 16.0 and the other BSDs do not provide the verified
+	// no-replace rename primitive used below. Keep their descriptor-relative
+	// unlink behavior, with its documented final-component race limitation.
+	if err := unix.Unlinkat(int(directory.Fd()), name, 0); err != nil {
 		return fmt.Errorf("govba: unlink WAL writer lease marker relative to pinned directory: %w", err)
 	}
 	return nil
 }
 
-// Keep the shared non-Linux test source linkable. BSD uses descriptor-relative
-// unlink; the Darwin-specific replacement hook has no equivalent BSD seam.
-func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo, beforeQuarantine func() error) error {
-	if beforeQuarantine != nil {
-		return fmt.Errorf("govba: pre-quarantine test hook is unsupported by the BSD unlink implementation")
+// FreeBSD 16.0 added renameat2(AT_RENAME_NOREPLACE) as syscall 602.
+// The version gate prevents accidentally invoking a different/unimplemented
+// syscall on FreeBSD 15.x. Never substitute ordinary Renameat: it may replace
+// a concurrently-created quarantine entry.
+func renameFreeBSDWALLeaseEntryNoReplace(dirFD int, oldName, newName string) error {
+	oldPath, err := syscall.BytePtrFromString(oldName)
+	if err != nil {
+		return err
 	}
-	return removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, markerInfo)
+	newPath, err := syscall.BytePtrFromString(newName)
+	if err != nil {
+		return err
+	}
+	_, _, errno := syscall.Syscall6(602,
+		uintptr(dirFD), uintptr(unsafe.Pointer(oldPath)),
+		uintptr(dirFD), uintptr(unsafe.Pointer(newPath)),
+		uintptr(1), 0,
+	)
+	runtime.KeepAlive(oldPath)
+	runtime.KeepAlive(newPath)
+	if errno != 0 {
+		return errno
+	}
+	return nil
+}
+
+func removeFreeBSDWALWriterLeaseMarkerAtDirectory(directory *os.File, name, path string, markerInfo os.FileInfo, beforeQuarantine func() error) error {
+	if beforeQuarantine != nil {
+		if err := beforeQuarantine(); err != nil {
+			return fmt.Errorf("govba: prepare FreeBSD WAL writer lease marker quarantine: %w", err)
+		}
+	}
+	dirFD := int(directory.Fd())
+	for attempt := 0; attempt < 8; attempt++ {
+		token := make([]byte, 16)
+		if _, err := rand.Read(token); err != nil {
+			return fmt.Errorf("govba: generate FreeBSD WAL writer lease quarantine name: %w", err)
+		}
+		quarantine := ".govba-wal-lease-remove-" + hex.EncodeToString(token)
+		if err := renameFreeBSDWALLeaseEntryNoReplace(dirFD, name, quarantine); err != nil {
+			if errors.Is(err, syscall.EEXIST) {
+				continue
+			}
+			return fmt.Errorf("govba: atomically quarantine FreeBSD WAL writer lease marker: %w", err)
+		}
+		restore := func(cause error) error {
+			restoreErr := renameFreeBSDWALLeaseEntryNoReplace(dirFD, quarantine, name)
+			if restoreErr != nil {
+				return errors.Join(cause, fmt.Errorf("govba: restore quarantined FreeBSD WAL writer lease marker without replacement: %w", restoreErr))
+			}
+			return cause
+		}
+		fd, err := unix.Openat(dirFD, quarantine, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+		if err != nil {
+			return restore(fmt.Errorf("govba: inspect quarantined FreeBSD WAL writer lease marker: %w", err))
+		}
+		quarantined := os.NewFile(uintptr(fd), quarantine)
+		quarantineInfo, statErr := quarantined.Stat()
+		linkErr := error(nil)
+		if statErr == nil && quarantineInfo != nil && quarantineInfo.Mode().IsRegular() && os.SameFile(markerInfo, quarantineInfo) {
+			linkErr = verifyHostArgumentTransactionWALSingleLink(quarantined)
+		}
+		closeErr := quarantined.Close()
+		if statErr != nil || closeErr != nil || quarantineInfo == nil || !quarantineInfo.Mode().IsRegular() || !os.SameFile(markerInfo, quarantineInfo) || linkErr != nil {
+			return restore(errors.Join(fmt.Errorf("govba: FreeBSD WAL writer lease marker changed during atomic quarantine; refusing removal"), statErr, linkErr, closeErr))
+		}
+		if err := unix.Unlinkat(dirFD, quarantine, 0); err != nil {
+			return restore(fmt.Errorf("govba: unlink quarantined FreeBSD WAL writer lease marker: %w", err))
+		}
+		return nil
+	}
+	return fmt.Errorf("govba: could not allocate an exclusive FreeBSD WAL writer lease quarantine name")
+}
+
+// Keep one grouped platform-test seam: FreeBSD 16 exercises its exclusive
+// quarantine path; other BSD releases reject the Darwin/FreeBSD-only hook.
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo, beforeQuarantine func() error) error {
+	return removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHookBSD(directory, path, directoryInfo, markerInfo, beforeQuarantine)
 }
