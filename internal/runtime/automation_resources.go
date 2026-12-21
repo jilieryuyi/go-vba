@@ -590,8 +590,8 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		}
 		source.mu.Lock()
 		defer source.mu.Unlock()
-		if source.closing {
-			return errors.New("Automation resource scope is currently closing")
+		if source.closed || source.closing {
+			return errors.New("Automation resource scope is closing or already closed")
 		}
 		return nil
 	}
@@ -605,8 +605,8 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		return errors.New("target Automation resource scope is closing or already closed")
 	}
 	if source != nil {
-		if source.closing {
-			return errors.New("source Automation resource scope is currently closing")
+		if source.closed || source.closing {
+			return errors.New("source Automation resource scope is closing or already closed")
 		}
 		// A source-scope lease protects resources from teardown while callers
 		// use them. Moving one resource out from under that lease would let the
@@ -684,8 +684,8 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 	target.mu.Lock()
 	defer target.mu.Unlock()
 
-	if s.closing {
-		return errors.New("source Automation resource scope is currently closing")
+	if s.closed || s.closing {
+		return errors.New("source Automation resource scope is closing or already closed")
 	}
 	if target.closed || target.closing {
 		return errors.New("target Automation resource scope is closing or already closed")
