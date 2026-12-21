@@ -14860,3 +14860,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression committed; runner-backed execution remains pending.
 - Commits: `96283bdc` (regression), `1dd7dd86` (fix).
 - CI queue follow-up: Runs #27342 and #27343 were still queued at the latest inspection; no passing/failing conclusion or logs were available.
+
+
+## 2026-12-21 — Idempotent duplicate CoClass default declarations
+
+- [x] Identify that repeated declarations resolving to the same interface identity were incorrectly treated as multiple conflicting defaults.
+- [x] Keep rejecting genuinely distinct default interface identities while allowing duplicate metadata for the same resolved identity.
+- [x] Add the regression to the existing `internal/typelib/provider_resolution_test.go`; assert one deduplicated implemented identity and the expected default.
+- [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect logs and repair confirmed failures.
+- Progress: regression and fix committed; runner-backed validation pending.
+- Commits: `14c64132` (regression), `c0f576f3` (fix).
