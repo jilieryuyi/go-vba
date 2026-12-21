@@ -2,10 +2,9 @@ name: Go
 
 # Keep active validation running, but replace stale queued runs for the same ref.
 concurrency:
-  # GitHub retains only one pending run per concurrency group. Include the
-  # commit SHA so rapid main pushes do not cancel earlier queued validations.
-  # Active runs are never cancelled; each pushed commit gets its own queue slot.
-  group: go-vba-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  # GitHub keeps one pending run per concurrency group. Reuse the ref-level
+  # group so newer pushes replace stale queued runs while active runs continue.
+  group: go-vba-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 on:

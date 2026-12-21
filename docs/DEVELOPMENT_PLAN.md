@@ -1,3 +1,12 @@
+## 2026-12-21 — Prevent stale per-commit CI queue buildup
+
+- [x] Inspect the active Actions workflow and confirm the concurrency group included `github.sha`, creating a distinct queue for every commit instead of coalescing pending runs for the same branch.
+- [x] Change the concurrency group to workflow + ref, retaining `cancel-in-progress: false`: active validations are not canceled, while newer pushes replace stale pending validations for the same ref.
+- [x] Keep Linux and Windows validation stages independent and preserve all diagnostic artifact uploads.
+- [ ] Verify the updated workflow receives runnable Linux and Windows jobs; inspect runner logs and repair any confirmed code/CI failures.
+- Progress: CI queue-coalescing configuration corrected; executable validation remains pending because the latest runs were queued without runner steps.
+- Commit: this update.
+
 ## 2026-12-21 — Verify dependency retry after direct prerequisite cleanup failure
 
 - [x] Add coverage where a prerequisite is closed directly and its first cleanup attempt fails.
