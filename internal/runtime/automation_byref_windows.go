@@ -211,6 +211,14 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
 				return fmt.Errorf("native ByRef VARIANT does not support array VARTYPE %#x", value.VARTYPE)
 			}
+			// Keep the call scope alive from array construction through ownership
+			// transfer. Without a lease, a concurrent scope Close could destroy
+			// the staged SAFEARRAY between Build and TransferToVariant.
+			releaseUse, err := argument.scope.BeginUse()
+			if err != nil {
+				return fmt.Errorf("begin ByRef SAFEARRAY replacement scope use: %w", err)
+			}
+			defer releaseUse()
 			// Construct the replacement before clearing the current cell. If
 			// construction fails, the caller's original VARIANT remains intact.
 			array, err := BuildNativeAutomationSafeArray(value, argument.scope)
