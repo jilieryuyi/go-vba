@@ -14092,3 +14092,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Extend checked lookup to Functions, Variables, ImplementedTypes, and audit descriptor release paths before every acquisition.
 - [ ] Run Windows amd64 native tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; CI runner execution remains pending.
 - Progress: common guard and first call paths committed; remaining ITypeInfo call sites and runtime validation are open.
+
+## 2026-12-21 — Native ITypeInfo descriptor and relationship call-site migration
+
+- [x] Extend checked vtable lookup to Functions: GetTypeAttr/ReleaseTypeAttr, GetFuncDesc/ReleaseFuncDesc, GetNames and GetDocumentation.
+- [x] Extend checked lookup to Variables: GetTypeAttr/ReleaseTypeAttr, GetVarDesc/ReleaseVarDesc, GetNames and GetDocumentation.
+- [x] Extend checked lookup to ImplementedTypes: GetTypeAttr/ReleaseTypeAttr, GetRefTypeOfImplType, GetImplTypeFlags and GetRefTypeInfo.
+- [x] Resolve every required slot, including each descriptor release slot, before acquiring TYPEATTR/FUNCDESC/VARDESC allocations.
+- [ ] Inspect all descriptor error exits and run native Windows tests/Vet plus Linux and cross-architecture CI; no validation pass is claimed until Actions executes.
+- Progress: all audited ITypeInfo public call paths now use checked method lookup; actual runtime/CI validation remains pending.
