@@ -650,3 +650,93 @@ func TestResolveCoClassInterfacesWithProviderReusesReferencedSnapshots(t *testin
 		t.Fatalf("resolved interfaces = implemented:%d sources:%d, want 1 each", len(resolved.Implemented), len(resolved.Sources))
 	}
 }
+
+
+func TestResolveCoClassInterfacesWithProviderChecksTransitiveDeclarationsBeforeCacheReuse(t *testing.T) {
+	build := func(cDeclaresB bool) (*Library, map[string]*Library) {
+		identityA := Identity{GUID: "{COCLASS-TRANSITIVE-A}", Version: "1.0", LCID: "0"}
+		identityB := Identity{GUID: "{COCLASS-TRANSITIVE-B}", Version: "1.0", LCID: "0"}
+		identityC := Identity{GUID: "{COCLASS-TRANSITIVE-C}", Version: "1.0", LCID: "0"}
+		libB := &Library{
+			Identity: identityB,
+			Name: "TransitiveB",
+			Types: []Type{{Name: "IShared", Kind: KindInterface}},
+		}
+		libA := &Library{
+			Identity: identityA,
+			Name: "TransitiveA",
+			References: []Identity{identityB},
+			Types: []Type{{Name: "AliasA", Kind: KindAlias, BaseType: "IShared", BaseTypeLibrary: &identityB}},
+		}
+		libC := &Library{
+			Identity: identityC,
+			Name: "TransitiveC",
+			Types: []Type{{Name: "AliasC", Kind: KindAlias, BaseType: "IShared", BaseTypeLibrary: &identityB}},
+		}
+		if cDeclaresB {
+			libC.References = []Identity{identityB}
+		}
+		root := &Library{
+			Identity: Identity{GUID: "{COCLASS-TRANSITIVE-ROOT}", Version: "1.0", LCID: "0"},
+			Name: "TransitiveRoot",
+			References: []Identity{identityA, identityC},
+			Types: []Type{{
+				Name: "TransitiveObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{
+					{Reference: TypeReference{Name: "AliasA", Library: &identityA}},
+					{Reference: TypeReference{Name: "AliasC", Library: &identityC}},
+				},
+			}},
+		}
+		return root, map[string]*Library{
+			identityA.Key(): libA,
+			identityB.Key(): libB,
+			identityC.Key(): libC,
+		}
+	}
+
+	t.Run("shared transitive dependency is loaded once", func(t *testing.T) {
+		root, libraries := build(true)
+		loads := make(map[string]int)
+		provider := resolverProviderFunc(func(_ context.Context, identity Identity) (*Library, error) {
+			loads[identity.Key()]++
+			library := libraries[identity.Key()]
+			if library == nil {
+				return nil, fmt.Errorf("unexpected library %q", identity.Key())
+			}
+			return library.Clone(), nil
+		})
+		resolved, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), provider, "TransitiveObject")
+		if err != nil {
+			t.Fatalf("resolve CoClass with shared transitive dependency: %v", err)
+		}
+		if len(resolved.Implemented) != 2 {
+			t.Fatalf("implemented interfaces = %d, want 2", len(resolved.Implemented))
+		}
+		if loads[libraries[Identity{GUID: "{COCLASS-TRANSITIVE-B}", Version: "1.0", LCID: "0"}.Key()].Identity.Key()] != 1 {
+			t.Fatalf("shared transitive library loads = %#v, want B loaded once", loads)
+		}
+	})
+
+	t.Run("cached dependency cannot bypass declaring library reference", func(t *testing.T) {
+		root, libraries := build(false)
+		loads := make(map[string]int)
+		provider := resolverProviderFunc(func(_ context.Context, identity Identity) (*Library, error) {
+			loads[identity.Key()]++
+			library := libraries[identity.Key()]
+			if library == nil {
+				return nil, fmt.Errorf("unexpected library %q", identity.Key())
+			}
+			return library.Clone(), nil
+		})
+		_, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), provider, "TransitiveObject")
+		if err == nil || !strings.Contains(err.Error(), "not declared by") {
+			t.Fatalf("undeclared transitive dependency error = %v, want declaration error", err)
+		}
+		identityB := Identity{GUID: "{COCLASS-TRANSITIVE-B}", Version: "1.0", LCID: "0"}
+		if loads[identityB.Key()] != 1 {
+			t.Fatalf("shared transitive library loads = %#v, want B loaded once before declaration rejection", loads)
+		}
+	})
+}
