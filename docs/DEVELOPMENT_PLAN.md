@@ -1,3 +1,13 @@
+## 2026-12-21 — Windows unsafe.Pointer diagnostic inventory
+
+- [x] Extract all 417 Windows Vet diagnostics from run #26538 and group by file/subsystem (155 production, 262 test reports).
+- [ ] Classify each production conversion by Go-owned, COM-owned, borrowed ABI pointer, or opaque integer handle; classify test sentinels separately.
+- [ ] Remediate SAFEARRAY/BYREF/VARIANT ownership and pointer lifetime issues without suppressing Vet.
+- [ ] Remediate connection-point/event-sink/dispatch/invoke/marshaling/type-library sites.
+- [ ] Re-run full Windows and Linux validation and update per-stage status.
+- Progress: diagnostic inventory 1/5 complete (20%); detailed classification and code fixes remain open.
+- Evidence: [417-site diagnostic inventory](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_WINDOWS_UNSAFEPTR_INVENTORY.md).
+
 ## 2026-12-21 — Windows Automation vet audit continuation
 
 - [ ] A1 — Inventory the remaining Windows COM/Automation unsafe.Pointer findings by ownership and ABI category.
