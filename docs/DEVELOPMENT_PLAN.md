@@ -13431,3 +13431,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] GitHub Actions run #26849 was still pending with no jobs created at last inspection; the follow-up commits will cause a newer run. Focused and full Linux/Windows validation remain unverified.
 - Status: test-source structural correction committed; runtime validation pending.
 - Correction commit: `07f374a60ce13218b8722c4c17055de40777b120`.
+
+
+## 2026-12-21 — LP-03 partial Random UDT Put error propagation
+
+- [x] Add a regression in the existing `internal/interpreter/vba_udt_layout_test.go` for a provider that writes a seven-byte prefix of an eight-byte UDT record and then returns an error.
+- [x] Assert the provider error and record/byte-count context are preserved, VBA error mapping remains 61 (Disk full), and the incomplete record does not advance Random `Loc`.
+- [x] Assert the stream cursor and consumed prefix reflect the provider's actual partial write; no false claim of rollback/atomicity is made.
+- [x] Reuse the existing UDT/file-I/O test modules; no new test file.
+- [ ] Focused interpreter test and full Linux/Windows CI remain pending; Actions runs have not yet started jobs at last inspection.
+- Status: regression coverage committed; runtime validation pending. Existing implementation intentionally exposes bytes accepted by a failing provider rather than claiming a transactional write.
+- Test commit: `3e422555ee51c679400cc1e6e933fe0a3f518325`.
