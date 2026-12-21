@@ -2562,3 +2562,32 @@ func TestAutomationValueToVariantRetriesFailedNestedRepeatedAliasRollbackIndepen
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+type recursiveAutomationValueReference struct{}
+
+func (*recursiveAutomationValueReference) Identity() string { return "recursive" }
+
+func (reference *recursiveAutomationValueReference) Read() (AutomationValue, uint64, error) {
+	return AutomationValue{
+		VARTYPE: AutomationVTVariant | AutomationVTByRef,
+		Reference: reference,
+	}, 1, nil
+}
+
+func (*recursiveAutomationValueReference) Write(AutomationValue) error { return nil }
+
+func TestAutomationValueByRefValidationEnforcesDepthLimitAcrossReferenceChain(t *testing.T) {
+	reference := &recursiveAutomationValueReference{}
+	value := AutomationValue{
+		VARTYPE: AutomationVTVariant | AutomationVTByRef,
+		Reference: reference,
+	}
+
+	if err := value.Validate(); err == nil || !strings.Contains(err.Error(), "nesting exceeds") {
+		t.Fatalf("Validate error = %v, want ByRef nesting depth limit", err)
+	}
+	if _, err := AutomationValueToVariant(value); err == nil || !strings.Contains(err.Error(), "nesting exceeds") {
+		t.Fatalf("AutomationValueToVariant error = %v, want ByRef nesting depth limit", err)
+	}
+}
+
