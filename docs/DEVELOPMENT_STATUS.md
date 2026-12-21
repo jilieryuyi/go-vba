@@ -1,3 +1,14 @@
+## 2026-12-21 — Shared VariantClear typed-pointer migration
+
+- [x] Shared `variantClearCall` now accepts `unsafe.Pointer`; conversion to uintptr occurs only at the immediate OleAut32 syscall boundary.
+- [x] Updated production call sites in VARIANT, SAFEARRAY, Event Sink ByRef replacement, and ByRef cell cleanup.
+- [x] Updated existing VARIANT/SAFEARRAY/Invoke/Event Sink tests and lease/bounds tests to typed callback parameters. No test files added.
+- [ ] Windows/amd64 compile and native tests, Vet/checkptr, and Linux full suite remain pending because Actions runners are queued.
+- Commits include: `6b0daf32`, `a7bdb556`, `6702d0e0`, `fca9a416`, `c396eed5`, `54545276`, `b859fa07`, `ea40baa2`, `79246cc9`, `361fb6e5`, `f7bd4b0f`, `1a99b76a`, `15c2af6b`, `271c3397`, `6e6d051f`, `27061cbe`.
+- Status: implementation and test callback migration committed; validation pending. A2 remains in progress; no pass is claimed.
+
+---
+
 ## 2026-12-21 — SAFEARRAY typed callback follow-up
 
 - [x] Re-inspected the six existing SAFEARRAY Windows test modules after the typed callback migration.
