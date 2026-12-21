@@ -13152,3 +13152,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 执行。
 - 状态：测试已提交，待 CI 验证。
 - 提交：`5f9f4d0e82d9f4a0d04d360ad04aa395f1727a87`。
+
+
+## 2026-12-21 增量计划：BYREF 实例操作串行化
+
+- [x] 为 `NativeAutomationByRefArgument` 增加实例级操作门闩，串行化 `Sync`、`Close`、`InitializeOutput`。
+- [x] 操作期间不持有互斥锁执行 COM 或调用方写回回调；重入的清理请求返回 `ErrAutomationResourceCleanupInProgress`，不与正在进行的状态变更并发。
+- [x] 在现有 `automation_byref_windows_test.go` 增加写回回调重入 Close 测试，验证存储不提前释放且后续 scope Close 正常清理。
+- [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 执行。
+- 状态：实现与回归测试已提交，待 CI 验证。
+- 实现提交：`21dd028b5dc852dbca2cdd3d83774e2766e89db2`。
+- 测试提交：`92a147216c006e2f62a9167b36068067bab59054`。
