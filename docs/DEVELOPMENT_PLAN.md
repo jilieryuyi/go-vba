@@ -18064,3 +18064,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue investigating actual macOS ACL retrieval/semantics and the final quarantine-name threat boundary without introducing unverified syscall or cgo code.
 - [ ] Run focused WAL tests, full suite, race, vet, and native platform validation when Actions assigns runners; fix any real failures without weakening gates.
 - Progress: source audit found no justified implementation change in this pass. Darwin descriptor-relative operations and deterministic replacement coverage remain committed; native validation and ACL completeness remain open.
+
+
+## 2026-12-22 — Cross-platform WAL lease deletion parity review
+
+- [x] Compare Darwin, Linux, Windows, and BSD lease-marker deletion implementations and their platform-specific guarantees.
+- [x] Confirm Windows applies delete disposition to the verified open file handle and rejects reparse points/multiple links; Linux uses no-replace quarantine plus post-rename inode verification; Darwin uses `RenameatxNp(RENAME_EXCL)` plus post-rename verification; FreeBSD 16 uses its version-gated no-replace rename path.
+- [x] Isolate the weaker BSD cases accurately: pre-FreeBSD-16 and OpenBSD/NetBSD/DragonFly use directory-relative `Unlinkat` after validation without a no-replace quarantine, retaining a final-component replacement window. Do not describe descriptor-relative unlink as identity-conditional deletion.
+- [x] Reconfirm Darwin's current owner/mode validation does not inspect ACL entries; document this as an explicit trust-boundary limitation rather than implying POSIX mode bits are a complete authorization audit.
+- [x] Inspect push run #28458 (ID `50906557608`) for HEAD `dd86e580be1df29e40654eefc77b58f0a6c95934`: Linux Go 1.23, Windows native Automation, and macOS Unix validation remain queued with `steps=null`, no logs, and no runner execution evidence. Issue #10 remains open.
+- [ ] Investigate whether supported ACL inspection APIs can be used without cgo or unsafe platform-specific ABI assumptions; do not add a partial ACL check that overstates coverage.
+- [ ] Evaluate atomic quarantine availability and correct build/version gating for each remaining BSD target before changing the fallback behavior.
+- [ ] Continue runner-backed focused/full/race/vet and native platform validation when Actions assigns runners; fix real failures without bypassing CI gates.
+- Progress: platform guarantee differences are now explicitly separated. No production change was justified without verified ACL and BSD syscall contracts; tests remain grouped in existing platform files.
