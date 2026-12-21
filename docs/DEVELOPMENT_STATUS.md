@@ -1,3 +1,10 @@
+## 2026-12-21 — TypeInfo descriptor cleanup on early returns
+
+- [x] `Functions`, `ImplementedTypes`, and `Variables` defer ReleaseTypeAttr after validating the acquired TYPEATTR pointer.
+- [ ] Per-entry FUNCDESC/VARDESC and BSTR panic-safe cleanup audit remains open.
+- [ ] CI validation remains pending: run #27095 had no jobs visible; no pass is claimed.
+- Commits: `3f7525e8f176ce7867a1676a4175f951441566c2`, `a2e99a7653ce996f836bb34e5ae27b4d2aa13cce`.
+
 ## 2026-12-21 — Native type-library metadata cleanup hardening
 
 - [x] ITypeLib Metadata now defers ReleaseTLibAttr immediately after validating the returned TLIBATTR pointer.
