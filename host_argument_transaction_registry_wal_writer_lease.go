@@ -368,9 +368,7 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if err != nil {
 		return fmt.Errorf("govba: open pinned stale WAL writer lease directory: %w", err)
 	}
-	defer func() {
-		// A close error is returned explicitly below after all operations finish.
-	}()
+	defer directory.Close()
 	parentInfo, err = directory.Stat()
 	if err != nil || !parentInfo.IsDir() {
 		closeErr := directory.Close()
