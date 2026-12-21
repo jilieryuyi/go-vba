@@ -214,7 +214,8 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	fileInfo, statErr := file.Stat()
 	pathInfo, pathErr := os.Lstat(path)
 	if statErr != nil || pathErr != nil || !fileInfo.Mode().IsRegular() ||
-		!pathInfo.Mode().IsRegular() || !os.SameFile(fileInfo, pathInfo) {
+		!pathInfo.Mode().IsRegular() || !os.SameFile(before, fileInfo) ||
+		!os.SameFile(fileInfo, pathInfo) {
 		closeErr := file.Close()
 		if statErr != nil {
 			return nil, errors.Join(statErr, closeErr)
