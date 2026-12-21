@@ -1045,9 +1045,9 @@ func TestBSDWALWriterLeaseMarkerRemovalRejectsWritableDirectory(t *testing.T) {
 
 func TestBSDWALWriterLeaseRemovalRejectsDarwinOnlyHook(t *testing.T) {
 	switch runtime.GOOS {
-	case "freebsd", "openbsd", "netbsd", "dragonfly":
+	case "openbsd", "netbsd", "dragonfly":
 	default:
-		t.Skip("BSD descriptor-relative WAL lease implementation only")
+		t.Skip("non-FreeBSD BSD descriptor-relative WAL lease implementation only")
 	}
 	directoryPath := filepath.Join(t.TempDir(), "journal")
 	if err := os.Mkdir(directoryPath, 0700); err != nil {
@@ -1086,5 +1086,70 @@ func TestBSDWALWriterLeaseRemovalRejectsDarwinOnlyHook(t *testing.T) {
 	}
 	if _, err := os.Lstat(markerPath); err != nil {
 		t.Fatalf("unsupported hook changed marker entry: %v", err)
+	}
+}
+
+
+// TestFreeBSD16WALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine
+// verifies that exclusive renameat2 quarantine never consumes an unverified
+// replacement at the stable marker name.
+func TestFreeBSD16WALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine(t *testing.T) {
+	if runtime.GOOS != "freebsd" {
+		t.Skip("FreeBSD renameat2 WAL quarantine implementation only")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	const original = "original verified FreeBSD marker"
+	const replacement = "replacement must survive"
+	if err := os.WriteFile(markerPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displacedPath := filepath.Join(directoryPath, "displaced-original")
+	hookCalled := false
+	err = removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+		directory, markerPath, directoryInfo, markerInfo,
+		func() error {
+			hookCalled = true
+			if err := os.Rename(markerPath, displacedPath); err != nil {
+				return err
+			}
+			return os.WriteFile(markerPath, []byte(replacement), 0600)
+		},
+	)
+	if !hookCalled && err != nil && strings.Contains(err.Error(), "hook is unavailable on this BSD release") {
+		t.Skip("FreeBSD kernel predates renameat2 (FreeBSD 16.0)")
+	}
+	if !hookCalled {
+		t.Fatalf("FreeBSD 16 quarantine hook was not invoked: %v", err)
+	}
+	if err == nil {
+		t.Fatal("removal accepted a replacement installed after marker identity validation")
+	}
+	if got, readErr := os.ReadFile(displacedPath); readErr != nil || string(got) != original {
+		t.Fatalf("displaced original marker = %q, %v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(markerPath); readErr != nil || string(got) != replacement {
+		t.Fatalf("replacement marker = %q, %v", got, readErr)
+	}
+	entries, readErr := os.ReadDir(directoryPath)
+	if readErr != nil || len(entries) != 2 {
+		t.Fatalf("unexpected quarantine residue or lost marker: entries=%v err=%v", entries, readErr)
 	}
 }
