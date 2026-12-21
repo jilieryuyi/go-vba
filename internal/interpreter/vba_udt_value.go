@@ -125,6 +125,14 @@ func validateVBAUDTDestinationShape(layout VBAUDTLayout, destination runtime.Var
 	return validateVBAUDTDestinationShapeSnapshot(validated, destination)
 }
 
+func validateVBAUDTDestinationEnum(value runtime.Variant, expectedName, expectedIdentity string) error {
+	name, identity, ok := value.EnumType()
+	if !ok || identity != expectedIdentity || !strings.EqualFold(name, expectedName) {
+		return fmt.Errorf("%w: destination requires Enum %s (%s)", ErrUDTTypeMismatch, expectedName, expectedIdentity)
+	}
+	return nil
+}
+
 func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination runtime.Variant) error {
 	if destination.Kind() != runtime.UserDefinedKind {
 		return fmt.Errorf("destination has kind %s, want UserDefined", destination.Kind())
@@ -157,6 +165,14 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 			continue
 		}
 		if field.Kind != runtime.ArrayKind {
+			if current.Kind() != field.Kind {
+				return fmt.Errorf("%s: destination has kind %s, want %s", field.Name, current.Kind(), field.Kind)
+			}
+			if field.EnumTypeIdentity != "" {
+				if err := validateVBAUDTDestinationEnum(current, field.EnumTypeName, field.EnumTypeIdentity); err != nil {
+					return fmt.Errorf("%s: %w", field.Name, err)
+				}
+			}
 			continue
 		}
 		if current.Kind() != runtime.ArrayKind {
@@ -174,16 +190,24 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 				return fmt.Errorf("%s: destination dimension %d bounds %d To %d do not match layout bounds %d To %d", field.Name, dimension+1, bounds[dimension].Lower, bounds[dimension].Upper, expected.Lower, expected.Upper)
 			}
 		}
-		if field.ArrayElementNested == nil {
-			continue
-		}
 		elements, elementsErr := current.Elements()
 		if elementsErr != nil {
 			return fmt.Errorf("%s: %w", field.Name, elementsErr)
 		}
 		for index, element := range elements {
-			if elementErr := validateVBAUDTDestinationShapeSnapshot(*field.ArrayElementNested, element); elementErr != nil {
-				return fmt.Errorf("%s element %d: %w", field.Name, index, elementErr)
+			if field.ArrayElementNested != nil {
+				if elementErr := validateVBAUDTDestinationShapeSnapshot(*field.ArrayElementNested, element); elementErr != nil {
+					return fmt.Errorf("%s element %d: %w", field.Name, index, elementErr)
+				}
+				continue
+			}
+			if element.Kind() != field.ElementKind {
+				return fmt.Errorf("%s element %d: destination has kind %s, want %s", field.Name, index, element.Kind(), field.ElementKind)
+			}
+			if field.ElementEnumTypeIdentity != "" {
+				if err := validateVBAUDTDestinationEnum(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil {
+					return fmt.Errorf("%s element %d: %w", field.Name, index, err)
+				}
 			}
 		}
 	}
