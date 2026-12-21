@@ -13267,3 +13267,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirmed no uintptr-to-pointer reconstruction or pointer arithmetic was found in the production SAFEARRAY file; no ABI or ownership representation change is needed from this source review.
 - [ ] Fresh Windows amd64 Vet/native test execution remains required to close A2; queued Actions do not provide execution evidence.
 - Status: A2 production and test-only source classification complete; fresh Vet reconciliation and runtime validation pending.
+
+
+
+## 2026-12-21 — A3 VARIANT/ByRef/Invoke lifetime source audit
+
+- [x] Audited `NativeAutomationVariantArg.Pointer/Clear` and `NativeAutomationVariantArgBuffer.Pointer/Clear`: the native ABI address is exposed only for synchronous use; cleanup passes typed addresses directly to `VariantClear` and retains the owning Go object with `runtime.KeepAlive`.
+- [x] Audited `NativeAutomationByRefArgument` construction and cleanup: `CoTaskMemAlloc` storage is retained as a typed `unsafe.Pointer` alongside its native handle; `VariantClear` runs before `CoTaskMemFree`, and ownership fields are cleared only after the native cleanup step succeeds.
+- [x] Audited the Invoke call boundary: the scope use lease spans the syscall; `parameters`, argument buffer, result VARIANT, EXCEPINFO, argument-error slot, IID, dispatch pointer, and scope are kept alive after the call. Existing regression `TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns` and panic/failure release tests cover this boundary.
+- [x] Audited dispatch parameter assembly: `DISPPARAMS.rgvarg` points into the owned contiguous VARIANTARG buffer, BYREF pointers are written into VARIANTARG union storage, and the parameter owner retains the backing buffer and named-DISPID slice.
+- [x] Reused existing `automation_variant_windows_test.go`, `automation_byref_windows_test.go`, and `automation_invoke_windows_test.go` coverage; no new test files or production changes were justified by this source-only pass.
+- [ ] Fresh Windows amd64 Vet/native Automation execution is still required to reconcile historical diagnostics and close A3; queued Actions are not validation.
+- Status: A3 ownership/lifetime source audit complete; executable Vet/native validation remains pending.
+- Review base: `main` HEAD `7e6e608e6054c03d4e4c8a57a9e336730a4d4543`.
