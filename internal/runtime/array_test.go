@@ -58,6 +58,74 @@ func TestArrayRejectsInvalidBoundsAndSubscripts(t *testing.T) {
 	}
 }
 
+func TestMultidimensionalArrayExtremeBoundsAndDimensionLimits(t *testing.T) {
+	bounds := []ArrayBound{
+		{Lower: -2, Upper: 0},
+		{Lower: 4, Upper: 5},
+		{Lower: 10, Upper: 11},
+	}
+	value, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		indices []int64
+		want    int64
+	}{
+		{indices: []int64{-2, 4, 10}, want: 1},
+		{indices: []int64{-2, 5, 11}, want: 2},
+		{indices: []int64{0, 4, 10}, want: 3},
+		{indices: []int64{0, 5, 11}, want: 4},
+	} {
+		if err := value.SetArrayAt(item.indices, Long(int32(item.want))); err != nil {
+			t.Fatalf("SetArrayAt(%v): %v", item.indices, err)
+		}
+	}
+	for _, item := range []struct {
+		indices []int64
+		want    int64
+	}{
+		{indices: []int64{-2, 4, 10}, want: 1},
+		{indices: []int64{-2, 5, 11}, want: 2},
+		{indices: []int64{0, 4, 10}, want: 3},
+		{indices: []int64{0, 5, 11}, want: 4},
+	} {
+		got, err := value.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatalf("ArrayAt(%v): %v", item.indices, err)
+		}
+		if number, _ := got.Int64(); number != item.want {
+			t.Fatalf("ArrayAt(%v) = %v, want %d", item.indices, got, item.want)
+		}
+	}
+	if _, err := value.ArrayAt([]int64{-3, 4, 10}); !errors.Is(err, ErrArraySubscriptOutOfRange) {
+		t.Fatalf("lower-bound violation error = %v, want ErrArraySubscriptOutOfRange", err)
+	}
+	if _, err := value.ArrayAt([]int64{0, 5, 12}); !errors.Is(err, ErrArraySubscriptOutOfRange) {
+		t.Fatalf("upper-bound violation error = %v, want ErrArraySubscriptOutOfRange", err)
+	}
+	if _, err := value.ArrayAt([]int64{0, 5}); !errors.Is(err, ErrArrayDimensionMismatch) {
+		t.Fatalf("dimension mismatch error = %v, want ErrArrayDimensionMismatch", err)
+	}
+
+	tooManyDimensions := make([]ArrayBound, maxArrayDimensions+1)
+	for i := range tooManyDimensions {
+		tooManyDimensions[i] = ArrayBound{Lower: -1, Upper: -1}
+	}
+	if _, err := ArrayWithBounds(tooManyDimensions, Empty()); err == nil {
+		t.Fatal("expected array exceeding maximum dimension count to be rejected")
+	}
+	if _, err := ArrayWithBounds([]ArrayBound{{Lower: -1 << 63, Upper: 1<<63 - 1}}, Empty()); err == nil {
+		t.Fatal("expected full int64 subscript span to be rejected as exceeding storage limit")
+	}
+	if _, err := ArrayWithBounds([]ArrayBound{
+		{Lower: 0, Upper: maxArrayElements - 1},
+		{Lower: 0, Upper: 1},
+	}, Empty()); err == nil {
+		t.Fatal("expected multidimensional element-count overflow to be rejected")
+	}
+}
+
 func TestDynamicArrayEraseDeallocatesAndFixedArrayClears(t *testing.T) {
 	dynamic, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, Long(0))
 	if err != nil {
