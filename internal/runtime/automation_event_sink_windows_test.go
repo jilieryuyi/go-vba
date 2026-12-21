@@ -135,6 +135,40 @@ func TestNativeAutomationEventSinkMapsNativeNamedAndPositionalSlots(t *testing.T
 	}
 }
 
+func TestNativeAutomationEventCallValidatesAndNormalizesParameterDirections(t *testing.T) {
+	cases := []struct {
+		name, direction string
+		want string
+		invalid bool
+	}{
+		{name: "empty", direction: "", want: "in"},
+		{name: "trimmed mixed case", direction: " OUT ", want: "out"},
+		{name: "inout", direction: "InOuT", want: "inout"},
+		{name: "invalid output alias", direction: "output", invalid: true},
+		{name: "invalid hyphenated alias", direction: "in-out", invalid: true},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			call := NativeAutomationEventCall{DISPID: 930, Arguments: []NativeAutomationEventArgument{{Value: Long(7), ByReference: true}}}
+			parameters := []NativeAutomationEventParameter{{Name: "Value", DISPID: 0, Direction: test.direction}}
+			arguments, err := call.AutomationArguments(parameters)
+			if test.invalid {
+				if err == nil || !strings.Contains(err.Error(), "unsupported direction") {
+					t.Fatalf("AutomationArguments error=%v; want unsupported direction", err)
+				}
+				return
+			}
+			if err != nil { t.Fatal(err) }
+			if len(arguments) != 1 || arguments[0].Direction != test.want {
+				t.Fatalf("arguments=%+v; want one argument with direction %q", arguments, test.want)
+			}
+			if parameters[0].Direction != test.direction {
+				t.Fatalf("caller metadata mutated: direction=%q want original %q", parameters[0].Direction, test.direction)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationEventCallRejectsMissingDeclaredByRefArgument(t *testing.T) {
 	call := NativeAutomationEventCall{
 		DISPID: 93,
