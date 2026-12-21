@@ -143,8 +143,16 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
+		expectedInfo, infoErr := entry.Info()
+		if infoErr != nil {
+			if errors.Is(infoErr, os.ErrNotExist) {
+				continue
+			}
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect enumerated stale WAL snapshot temp %s: %w", name, infoErr))
+			continue
+		}
 		directoryMutated = true
-		_, removeErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), name, prefix, verifyAfterQuarantine)
+		_, removeErr := quarantineAndRemoveWALSnapshotTempWithExpectedInfo(int(directory.Fd()), name, prefix, expectedInfo, verifyAfterQuarantine)
 		if removeErr != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
@@ -358,6 +366,13 @@ func quarantineAndRemoveWALSnapshotTemp(dirFD int, name, prefix string) (bool, e
 // The hook is invocation-scoped and exists only to exercise rename/restore
 // races deterministically in tests; production callers pass nil.
 func quarantineAndRemoveWALSnapshotTempWithHook(dirFD int, name, prefix string, afterQuarantine func(string) error) (bool, error) {
+	return quarantineAndRemoveWALSnapshotTempWithExpectedInfo(dirFD, name, prefix, nil, afterQuarantine)
+}
+
+// expectedInfo is captured during directory enumeration. Comparing it with
+// the quarantined inode prevents cleanup from deleting a regular file that
+// replaced the enumerated entry before the atomic rename.
+func quarantineAndRemoveWALSnapshotTempWithExpectedInfo(dirFD int, name, prefix string, expectedInfo os.FileInfo, afterQuarantine func(string) error) (bool, error) {
 	token := make([]byte, 16)
 	if _, err := rand.Read(token); err != nil {
 		return false, fmt.Errorf("generate quarantine name: %w", err)
@@ -392,6 +407,9 @@ func quarantineAndRemoveWALSnapshotTempWithHook(dirFD int, name, prefix string, 
 	}
 	if !info.Mode().IsRegular() {
 		return restore(fmt.Errorf("refusing to remove non-regular entry"))
+	}
+	if expectedInfo != nil && !os.SameFile(expectedInfo, info) {
+		return restore(fmt.Errorf("refusing to remove entry replaced after directory enumeration"))
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || stat.Nlink != 1 {
