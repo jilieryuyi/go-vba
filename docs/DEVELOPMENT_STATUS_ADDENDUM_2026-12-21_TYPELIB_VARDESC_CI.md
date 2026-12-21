@@ -87,3 +87,10 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Windows amd64 native tests, Linux/Vet/race, and Windows cross-compilation remain outstanding. No CI pass is claimed.
 - Commits: 91ed077cfbc42a6460b9d3b25b9d994575d3608f (enum validation), afaaae0b7b8a15846d1f45ac31d5be938539343d (tests).
 - Progress: enum value representation is validated at the native snapshot boundary; Alias target metadata continues to preserve base type and external library identity. Runtime validation pending.
+## Follow-up — enum signed-width boundary coverage
+
+- [x] Extended the existing enum validation table with signed VT_I4 minimum/maximum values and one-beyond-range negative/positive values. This confirms the enum rule includes the 32-bit signed width, not merely the VARTYPE tag.
+- [x] Kept the additions in the existing Windows TypeLib test file; no new test file created.
+- [ ] Windows amd64 native execution and Linux/Vet/race plus Windows cross-compilation remain outstanding. No CI pass is claimed.
+- Commit: 9a07a54370bde77d2e0c9f1499d3a093993ab851.
+- Progress: enum kind, presence, payload type, and signed-width cases are now covered in source; runtime validation pending.
