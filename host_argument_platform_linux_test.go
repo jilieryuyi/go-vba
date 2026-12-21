@@ -2181,3 +2181,55 @@ func TestWALLeaseMarkerRemovalPreservesQuarantineAfterRestoreCollision(t *testin
 		t.Fatalf("directory entries after restore collision = %v, want replacement and preserved quarantine", entries)
 	}
 }
+
+
+func TestWALWriterLeaseMarkerRemovalRestoresOwnedMarkerAfterQuarantineFailure(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	original := []byte("original owned marker")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	injected := errors.New("injected post-quarantine failure")
+	var quarantineName string
+	err = removeHostArgumentTransactionWALLeaseMarkerWithHooks(path, directoryInfo, markerInfo, nil, func(gotPath, quarantine string) error {
+		if gotPath != path {
+			t.Fatalf("quarantine hook path = %q, want %q", gotPath, path)
+		}
+		quarantineName = quarantine
+		return injected
+	})
+	if !errors.Is(err, injected) {
+		t.Fatalf("removal error = %v, want injected post-quarantine failure", err)
+	}
+	if quarantineName == "" {
+		t.Fatal("quarantine name was not recorded")
+	}
+	got, readErr := os.ReadFile(path)
+	if readErr != nil || !bytes.Equal(got, original) {
+		t.Fatalf("owned marker was not restored: got=%q err=%v", got, readErr)
+	}
+	restoredInfo, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(markerInfo, restoredInfo) {
+		t.Fatalf("restored marker identity changed: info=%v err=%v", restoredInfo, statErr)
+	}
+	if _, statErr := os.Lstat(filepath.Join(directory, quarantineName)); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("quarantine entry remains after successful restoration: %v", statErr)
+	}
+	entries, readErr := os.ReadDir(directory)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 1 || entries[0].Name() != filepath.Base(path) {
+		t.Fatalf("directory entries after successful restoration = %v, want only original marker", entries)
+	}
+}
