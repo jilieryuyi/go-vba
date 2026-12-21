@@ -277,14 +277,19 @@ func TestNativeAutomationVariantArgClearCanRetryFailure(t *testing.T) {
 	defer func() { variantClearCall = original }()
 	calls := 0
 	variant := &NativeAutomationVariantArg{initialized: true}
+	variant.layout.vt = uint16(AutomationVTI4)
 	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		if pointer != unsafe.Pointer(&variant.layout) {
 			t.Fatalf("VariantClear pointer=%#x, want %#x", pointer, unsafe.Pointer(&variant.layout))
 		}
 		calls++
+		if got := variant.VARTYPE(); got != 0 {
+			t.Fatalf("VARTYPE during VariantClear=%#x, want unavailable (0)", got)
+		}
 		if calls == 1 {
 			return uintptr(uint32(0x80004005))
 		}
+		variant.layout.vt = uint16(AutomationVTEmpty)
 		return 0
 	}
 	if err := variant.Clear(); err == nil {
@@ -293,11 +298,17 @@ func TestNativeAutomationVariantArgClearCanRetryFailure(t *testing.T) {
 	if !variant.initialized {
 		t.Fatal("variant lost cleanup obligation after failed VariantClear")
 	}
+	if got := variant.VARTYPE(); got != uint16(AutomationVTI4) {
+		t.Fatalf("VARTYPE after failed Clear=%#x, want original VT_I4", got)
+	}
 	if err := variant.Clear(); err != nil {
 		t.Fatalf("retry Clear: %v", err)
 	}
 	if variant.initialized || calls != 2 {
 		t.Fatalf("initialized=%v calls=%d, want false and 2", variant.initialized, calls)
+	}
+	if got := variant.VARTYPE(); got != uint16(AutomationVTEmpty) {
+		t.Fatalf("VARTYPE after successful Clear=%#x, want VT_EMPTY", got)
 	}
 	if err := variant.Clear(); err != nil || calls != 2 {
 		t.Fatalf("Clear after success: err=%v calls=%d", err, calls)
