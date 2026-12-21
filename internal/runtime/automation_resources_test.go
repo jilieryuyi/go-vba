@@ -4839,8 +4839,18 @@ func TestAutomationResourceScopeCloseReconcilesConcurrentDirectClose(t *testing.
 		if err := <-directDone; err != nil {
 			t.Fatalf("iteration %d direct Close: %v", iteration, err)
 		}
-		if err := <-scopeDone; err != nil && !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
-			t.Fatalf("iteration %d scope Close: %v", iteration, err)
+		scopeErr := <-scopeDone
+		if scopeErr != nil && !errors.Is(scopeErr, ErrAutomationResourceCleanupInProgress) {
+			t.Fatalf("iteration %d scope Close: %v", iteration, scopeErr)
+		}
+		if waitErr := scope.WaitForClose(); !errors.Is(waitErr, scopeErr) {
+			t.Fatalf("iteration %d WaitForClose = %v, want close result %v", iteration, waitErr, scopeErr)
+		}
+		scope.mu.Lock()
+		deferred := len(scope.deferredDetach)
+		scope.mu.Unlock()
+		if deferred != 0 {
+			t.Fatalf("iteration %d deferred detach records remain after Close: %d", iteration, deferred)
 		}
 		status := scope.Status()
 		if !status.CleanupComplete || status.OwnedResources != 0 || status.PendingResources != 0 {
