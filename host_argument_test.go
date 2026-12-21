@@ -32191,3 +32191,51 @@ func TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker(t *testing.T
 		t.Fatalf("release lease after rollback regression: %v", err)
 	}
 }
+
+
+// Source: host_argument_transaction_registry_wal_checkpoint_test.go
+func TestHostArgumentTransactionRegistryWALCheckpointRecoversAfterPartialTruncateFailure(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-partial-truncate.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-partial-truncate-recovery")
+	if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+		t.Fatalf("append sequence=%d err=%v; want sequence 1", sequence, err)
+	}
+
+	injectedFailure := errors.New("injected checkpoint partial truncate failure")
+	wal.truncateFile = func(size int64) error {
+		if err := wal.file.Truncate(1); err != nil {
+			return err
+		}
+		return injectedFailure
+	}
+	if _, err := wal.Checkpoint(); !errors.Is(err, injectedFailure) {
+		t.Fatalf("Checkpoint error=%v; want injected truncate failure", err)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatalf("close after failed checkpoint: %v", err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after partial checkpoint truncate: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+		t.Fatalf("recovered checkpoint history=%+v; want original sequence-1 entry", entries)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != 0 {
+		t.Fatalf("WAL size after recovery=%d; want 0 after incomplete old tail repair", info.Size())
+	}
+}

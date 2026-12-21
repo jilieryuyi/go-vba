@@ -1,3 +1,9 @@
+## 2026-12-22 — Standard WAL checkpoint partial-truncate recovery
+- [x] Add a regression for a crash-like partial WAL truncate after the standard (history-preserving) snapshot has been published.
+- [x] Verify reopening trusts the complete snapshot, repairs the incomplete old WAL tail, and retains the original sequence/record.
+- [ ] Run focused, full, race, vet, and native platform CI validation; Actions runners are still queued.
+- Progress: standard Checkpoint now has explicit partial-truncate recovery coverage in the existing consolidated `host_argument_test.go`; runtime validation pending.
+
 ## 2026-12-22 — Portable WAL snapshot-temp cleanup non-regular entry coverage
 - [x] Extend the existing portable symlink-cleanup regression to include a matching directory entry.
 - [x] Verify cleanup rejects the non-regular directory without removing it while continuing to remove an independent regular orphan.
