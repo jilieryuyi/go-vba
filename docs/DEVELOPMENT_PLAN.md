@@ -17595,4 +17595,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve descriptor/handle-based directory Sync on supported platforms; avoid unsupported directory flushes on Windows rather than failing lease acquisition/release.
 - [x] Repair the existing release-sync fault-injection regression to override the retained-handle sync seam (the prior path-based callback was bypassed while a directory handle existed); skip that durability-failure test on platforms where directory sync is unsupported.
 - [ ] Run gofmt, focused WAL lease tests, full go test ./..., race, vet, and native Linux/Windows/macOS CI; do not mark validation complete without runner logs.
-- Progress: implementation and grouped test updates committed; runtime validation pending. Windows directory-entry crash durability remains limited by the platform capability and is not claimed equivalent to Unix fsync.
+- Progress: 4/5 items complete (80%); implementation and grouped test updates committed. Runner-backed validation remains open. Windows directory-entry crash durability remains limited by the platform capability and is not claimed equivalent to Unix fsync.
