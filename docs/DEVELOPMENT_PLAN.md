@@ -14133,3 +14133,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows/amd64 native tests and Vet/checkptr, plus Linux full suite and Windows cross-compilation; do not claim success until Actions jobs execute.
 - Progress: guard and regression committed; execution validation pending.
 - Commits: 5137bc4c (overflow guard), 8a65eb53 (regression).
+
+
+- CI checkpoint (2026-12-21): overflow-guard commit 5137bc4c triggered Run #27069 (50731771708), cancelled before jobs were exposed; regression commit 8a65eb53 triggered Run #27070 (50731786309), also cancelled before jobs were exposed. Neither run is a pass. Continue implementation and retry validation when Actions allocates runners.
