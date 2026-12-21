@@ -6,7 +6,7 @@
 - [x] Keep the regression in the existing `internal/runtime/automation_value_test.go`; no new test file.
 - [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
 - Progress: panic(nil) regression committed; executable validation pending because Actions runners have not yet started.
-- Test commit: `11b1a7b53930a331d001e1ba73b048e207a8ee7b`.
+- Test commits: `11b1a7b53930a331d001e1ba73b048e207a8ee7b` (regression), `a391c96e7a4bce6c87e6f6e23a2475955c3855cf` (formatting follow-up).
 
 ## 2026-12-21 — Retry failed cleanup for nested repeated ByRef aliases
 
