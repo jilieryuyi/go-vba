@@ -14445,4 +14445,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Cover direct object defaults and object references nested inside arrays and UDT fields with table-driven subtests in the same test file.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: unsafe object-reference defaults are rejected explicitly; runner-backed CI validation remains pending.
-- Commits: `dc8821cb006c`, `7845b6872d22`, `b0a71b998ddc`.
+- Commits: `dc8821cb006c`, `7845b6872d22`, `b0a71b998ddc`, `dec3c044b481`, `81c461229d40`.
