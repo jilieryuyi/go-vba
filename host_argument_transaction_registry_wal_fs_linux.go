@@ -99,6 +99,10 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 // last-moment replacement race. Production leaves it as a no-op.
 var beforeWALLeaseMarkerQuarantine = func(string) error { return nil }
 
+// afterWALLeaseMarkerQuarantine injects a deterministic replacement after the
+// atomic rename and before the quarantined entry is opened and verified.
+var afterWALLeaseMarkerQuarantine = func(string, string) error { return nil }
+
 const (
 	linuxRenameAt2NoReplace = 1
 	linuxRenameAt2AMD64     = 316
@@ -189,6 +193,10 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	quarantineName := "." + markerName + ".remove-" + hex.EncodeToString(token)
 	if err := renameat2NoReplace(dirFD, markerName, quarantineName); err != nil {
 		return fmt.Errorf("govba: quarantine WAL writer lease marker atomically: %w", err)
+	}
+	if err := afterWALLeaseMarkerQuarantine(path, quarantineName); err != nil {
+		restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
+		return errors.Join(fmt.Errorf("govba: after WAL writer lease marker quarantine: %w", err), restoreErr)
 	}
 
 	quarantineFD, err := syscall.Openat(dirFD, quarantineName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
