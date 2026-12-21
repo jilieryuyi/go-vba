@@ -17947,3 +17947,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] ACL entries are not inspected by the portable BSD implementation. Continue to treat ACL-based grants as part of the trusted filesystem boundary and document this limitation.
 - Implementation commits: creation/removal policy `ef13df6b`; grouped unsafe-directory regression `8b0deef3`.
 - Progress: owner and traditional mode-bit validation now occurs before both BSD marker creation and removal; runtime verification remains pending.
+
+
+## 2026-12-22 — BSD WAL lease marker unsafe-entry regression coverage
+
+- [x] Add grouped BSD-only regression coverage for symlink and multiply-linked marker entries in `host_argument_platform_nonlinux_test.go`.
+- [x] Verify the removal path rejects symlinks via descriptor-relative `O_NOFOLLOW`, and rejects hard links through the shared Unix single-link verifier before unlink.
+- [x] Assert rejected removal preserves the marker entry and the external symlink/hard-link target contents.
+- [ ] Execute the new cases on native FreeBSD, OpenBSD, NetBSD, and DragonFly runners; CI remains queued before runner assignment.
+- [ ] Keep the final BSD `Unlinkat` check-to-unlink race documented; these tests cover unsafe static entries, not atomic inode-conditional deletion.
+- Regression commit: `b3079aa8`.
+- Progress: static symlink and hard-link rejection now have explicit grouped regressions; runtime validation is pending.
