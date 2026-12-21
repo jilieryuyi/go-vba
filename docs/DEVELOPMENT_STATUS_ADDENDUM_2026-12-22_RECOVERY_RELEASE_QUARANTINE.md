@@ -124,3 +124,13 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 
 - Final Windows review also validates each matching name before the enumeration pass opens it relative to the pinned directory handle; malformed names are retained as explicit inspection errors rather than passed to the native open routine. Commit: `51507404`.
 - The new source commit's workflow association was not yet visible at inspection time. Existing runs #28565–#28567 remain queued; #28566's three jobs have no runner steps or logs.
+
+
+## 2026-12-22 continuation — Recovery-temp syscall portability
+
+- Source-level GOOS review found that `host_argument_transaction_recovery_temp_cleanup_fallback.go` is selected for `js` and `wasip1` by its `!linux && !windows` build tag, but Go 1.23's syscall packages for those targets do not define `syscall.O_NONBLOCK`. A focused local compile probe reproduced the undefined symbol on both targets.
+- Replaced the direct constant reference with `recoveryTempOpenNonblockFlag`. Native target builds select `syscall.O_NONBLOCK`; js/wasip1 select zero because their syscall packages do not expose the POSIX flag. This preserves nonblocking protection on native Unix while avoiding a compile-time failure on wasm targets.
+- Added two small build-tagged constant files; no test file was added. An isolated Go 1.23 package using the exact build-selected constant definitions and `os.O_RDONLY` compiled for linux/amd64, windows/amd64, darwin/arm64, freebsd/amd64, aix/ppc64, solaris/amd64, js/wasm, wasip1/wasm, and plan9/amd64. This is a targeted constant/build-tag probe, not a full repository cross-build.
+- Commits: `364d4861` (fallback uses build-selected flag), `1bd8afc7` (native flag), `6b1867f9` (wasm flag), `fc28498c` (clarified wasm scope), `9edb1e53` (plan).
+- CI runs #28571 (`50920492659`), #28572 (`50920500490`), #28573 (`50920507055`), and #28574 (`50920525017`) were queued at inspection time. Full repository CI is still required.
+- Remaining question: verify whether WASI/JS filesystem adapters can represent FIFO entries. The zero flag fixes compilation but does not claim Unix-style nonblocking FIFO protection on those runtimes.
