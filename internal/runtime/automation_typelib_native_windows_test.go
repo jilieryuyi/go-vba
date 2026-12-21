@@ -486,6 +486,34 @@ func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	}
 }
 
+
+func TestNativeAutomationValidateFunctionAndParameterFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		validate func(uint16) error
+		flags uint16
+		wantError string
+	}{
+		{name: "no function flags", validate: nativeAutomationValidateFunctionFlags},
+		{name: "all documented function flags", validate: nativeAutomationValidateFunctionFlags, flags: typelib.FuncFlagKnownMask},
+		{name: "reserved function flag", validate: nativeAutomationValidateFunctionFlags, flags: 0x2000, wantError: "unknown FUNCFLAGS"},
+		{name: "documented and reserved function flags", validate: nativeAutomationValidateFunctionFlags, flags: typelib.FuncFlagHidden | 0x8000, wantError: "unknown FUNCFLAGS"},
+		{name: "no parameter flags", validate: nativeAutomationValidateParameterFlags},
+		{name: "all documented parameter flags", validate: nativeAutomationValidateParameterFlags, flags: typelib.ParamFlagKnownMask},
+		{name: "reserved parameter flag", validate: nativeAutomationValidateParameterFlags, flags: 0x0080, wantError: "unknown PARAMFLAGS"},
+		{name: "documented and reserved parameter flags", validate: nativeAutomationValidateParameterFlags, flags: typelib.ParamFlagIn | 0x8000, wantError: "unknown PARAMFLAGS"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.validate(tc.flags)
+			if tc.wantError == "" {
+				if err != nil { t.Fatalf("documented flags rejected: %v", err) }
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("validation error = %v, want %q", err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateVariableFlags(t *testing.T) {
 	for _, tc := range []struct {
 		name string
