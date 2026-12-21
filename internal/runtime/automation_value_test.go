@@ -534,6 +534,62 @@ func (object *partialAutomationCloneRetryObject) Close() error {
 	return nil
 }
 
+type partialOwnedAutomationSnapshotReference struct {
+	value AutomationValue
+	readErr error
+	closeCalls int
+}
+
+func (*partialOwnedAutomationSnapshotReference) Identity() string { return "partial-owned-snapshot" }
+func (reference *partialOwnedAutomationSnapshotReference) Read() (AutomationValue, uint64, error) {
+	return reference.value, 1, reference.readErr
+}
+func (*partialOwnedAutomationSnapshotReference) Write(AutomationValue) error { return nil }
+func (*partialOwnedAutomationSnapshotReference) ownsAutomationReferenceSnapshots() {}
+func (reference *partialOwnedAutomationSnapshotReference) closeSnapshot(value AutomationValue) error {
+	reference.closeCalls++
+	return CloseOwnedAutomationValue(value)
+}
+
+func TestOwnedByRefReadErrorReleasesPartialSnapshot(t *testing.T) {
+	for _, operation := range []struct {
+		name string
+		run func(AutomationValue) error
+	}{
+		{
+			name: "validate",
+			run: func(value AutomationValue) error { return value.Validate() },
+		},
+		{
+			name: "convert",
+			run: func(value AutomationValue) error {
+				_, err := AutomationValueToVariant(value)
+				return err
+			},
+			},
+	} {
+		t.Run(operation.name, func(t *testing.T) {
+			state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+			partial := &partialAutomationCloneRetryObject{name: "PartialSnapshot", state: state}
+			readErr := errors.New("snapshot provider failed after acquiring resources")
+			reference := &partialOwnedAutomationSnapshotReference{
+				value: AutomationValue{VARTYPE: AutomationVTUnknown, Value: partial},
+				readErr: readErr,
+			}
+			descriptor := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: reference}
+			if err := operation.run(descriptor); !errors.Is(err, readErr) {
+				t.Fatalf("operation error = %v, want wrapped read error", err)
+			}
+			if reference.closeCalls != 1 {
+				t.Fatalf("partial snapshot cleanup calls = %d, want 1", reference.closeCalls)
+			}
+			if state.calls["PartialSnapshot"] != 1 {
+				t.Fatalf("partial snapshot object Close calls = %d, want 1", state.calls["PartialSnapshot"])
+			}
+		})
+	}
+}
+
 func TestCloneOwnedAutomationValueRetainsPartialCloneReturnedWithError(t *testing.T) {
 	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
 	earlierClone := &partialAutomationCloneRetryObject{name: "EarlierClone", state: state}
