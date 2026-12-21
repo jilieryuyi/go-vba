@@ -545,3 +545,24 @@ func TestResolveCoClassInterfacesWithProviderAllowsProviderFreeLocalReferences(t
 		t.Fatalf("external CoClass resolution error = %v, want missing-provider error", err)
 	}
 }
+
+
+func TestResolveInterfaceInheritanceWithProviderHonorsCanceledContextBeforeExternalLoad(t *testing.T) {
+	externalIdentity := Identity{GUID: "{CANCELED-EXTERNAL}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: Identity{GUID: "{CANCELED-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "CanceledRoot",
+		References: []Identity{externalIdentity},
+		Types: []Type{{
+			Name: "IExternal", Kind: KindInterface,
+		}},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := root.ResolveInterfaceInheritanceWithProvider(ctx, NewRegistry(), TypeReference{
+		Name: "IExternal", Library: &externalIdentity,
+	})
+	if err != context.Canceled {
+		t.Fatalf("resolution error = %v, want context.Canceled", err)
+	}
+}
