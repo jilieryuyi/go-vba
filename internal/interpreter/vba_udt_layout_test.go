@@ -656,8 +656,22 @@ func TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrong := runtime.UserDefinedValue("Other", map[string]runtime.Variant{"Left": runtime.Long(1), "Right": runtime.Long(2)})
+	file := ctx.openFiles[32]
+	file.lastGetIncomplete = true
 	if err := ctx.PutFileUDTRecord(32, 1, layout, wrong); err == nil {
 		t.Fatal("expected UDT type mismatch")
+	}
+	if len(fs.files["udt-mismatch.dat"].data) != 0 {
+		t.Fatalf("UDT type mismatch wrote bytes: %v", fs.files["udt-mismatch.dat"].data)
+	}
+	if position, seekErr := fs.files["udt-mismatch.dat"].Seek(0, io.SeekCurrent); seekErr != nil || position != 0 {
+		t.Fatalf("UDT type mismatch moved stream to %d, %v; want 0", position, seekErr)
+	}
+	if got, locErr := ctx.Loc(32); locErr != nil || got != 0 {
+		t.Fatalf("UDT type mismatch changed Random Loc to %d, %v; want 0", got, locErr)
+	}
+	if !file.lastGetIncomplete {
+		t.Fatal("UDT type mismatch cleared the previous incomplete-Get state")
 	}
 }
 
