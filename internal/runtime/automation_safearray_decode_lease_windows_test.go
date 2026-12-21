@@ -44,8 +44,8 @@ safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintpt
 		return 0
 	}
 	var temporaryClears atomic.Int32
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if layout.vt != uint16(AutomationVTI4) {
 			t.Errorf("temporary VARTYPE=%#x, want VT_I4", layout.vt)
 		}
