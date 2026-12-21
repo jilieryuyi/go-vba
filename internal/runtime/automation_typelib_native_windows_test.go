@@ -2207,6 +2207,13 @@ func TestNativeAutomationReleaseBSTRsRetriesEveryFailedOutputIndependently(t *te
 	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
 		t.Fatalf("completed BSTR cleanup status = %#v; want no retained outputs", status)
 	}
+	// Retrying the same retained cleanup after completion must remain a no-op.
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after success: %v", err)
+	}
+	if attempts[first] != 2 || attempts[second] != 1 || attempts[third] != 2 {
+		t.Fatalf("free attempts after completed cleanup retry = %#v; want no additional frees", attempts)
+	}
 }
 
 
