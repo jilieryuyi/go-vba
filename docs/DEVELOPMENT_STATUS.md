@@ -25114,3 +25114,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Applied gofmt-compatible formatting/import ordering in the touched implementation and test files (`599e7717`, `f1eb2be7`).
 - Latest observed push run #27872 (ID `50841899216`, HEAD `599e7717`) has Linux Go 1.23 and Windows native Automation jobs queued; neither has a runner assignment or executed steps. Runs #27868–#27872 are queued. No runner-backed pass or source failure is claimed.
 - The new directory-replacement regression and full Linux/Windows validation remain pending actual runner execution. Continue with the next WAL recovery/path-identity audit independently of the queue.
+
+## 2026-12-22 — WAL parent-directory path identity
+
+- Found a path-identity gap: Linux WAL verification reopened the journal relative to the pinned directory handle, but did not verify that the configured parent-directory pathname still referred to that pinned directory. Replacing the directory itself could therefore leave the old WAL entry verifiable through the handle even though the configured path named a different directory.
+- Updated both Linux and non-Linux platform helpers to compare `directory.Stat()` with `os.Stat(filepath.Dir(walPath))` using `os.SameFile` before validating the journal entry. A missing, non-directory, or replaced parent now returns `ErrHostArgumentTransactionWALPathReplaced`. `refreshFromDiskIfChanged` uses this helper, so read/append/checkpoint paths also fail closed.
+- Added `TestHostArgumentTransactionWALVerifyPathIdentityRejectsParentDirectoryReplacement` in the existing `host_argument_test.go`; it moves the open journal directory, creates a replacement at the original pathname, checks rejection, then restores the original directory so the writer lease can be released cleanly. No new test file.
+- Commits: Linux guard `f791753f`, other-platform guard `99715234`, regression `a1a67a2f`, Linux guard cleanup `43e124d0`.
+- [ ] Focused/full Linux and Windows runner-backed validation remains pending; queued Actions jobs are not passes.
