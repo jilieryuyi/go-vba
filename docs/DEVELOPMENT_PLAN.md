@@ -14515,3 +14515,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused `internal/typelib` tests, Linux full/race/Vet, Windows amd64 native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect Actions logs and repair any failures.
 - Progress: validation and grouped regression committed; CI remains pending and must not be reported as passed.
 - Commits: `2361ba87`, `a6d7d457`, `f99076a1`.
+
+
+## 2026-12-21 — Validate native FUNCDESC enum contracts
+
+- [x] Audit native `ITypeInfo.GetFuncDesc` ingestion: previously unknown `FUNCKIND` / `INVOKEKIND` values could be silently normalized as ordinary methods by the portable mapping.
+- [x] Validate documented FUNCKIND values (virtual, pure-virtual, non-virtual, static, dispatch) and INVOKEKIND values (FUNC, PROPERTYGET, PROPERTYPUT, PROPERTYPUTREF) before adapting descriptor data.
+- [x] Add grouped Windows native TypeLib tests for each valid invocation shape and unknown enum values; retain tests in `automation_typelib_native_windows_test.go`.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect the CI job logs and repair failures.
+- Progress: descriptor validation and regression tests committed; runner-backed verification pending.
+- Commits: `af66613a`, `cb082cfc`.
