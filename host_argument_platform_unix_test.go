@@ -344,3 +344,17 @@ func TestRecoveryLeaseMarkerFallbackReadDoesNotBlockOnFIFOReplacement(t *testing
 		t.Fatalf("original marker identity not preserved: info=%v err=%v", moved, err)
 	}
 }
+
+
+func TestRecoveryLeaseMarkerFallbackReadRejectsOversizedMarker(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux uses descriptor-relative marker reads")
+	}
+	path := filepath.Join(t.TempDir(), ".recovery-lease-marker-oversized")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), 64*1024+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(path); err == nil {
+		t.Fatal("portable marker reader accepted a marker larger than 64 KiB")
+	}
+}
