@@ -1,3 +1,14 @@
+## 2026-12-21 — Verify retry after an independent resource cleanup failure
+
+- [x] Extend the existing independent-cleanup-in-progress regression so the in-flight direct cleanup fails once.
+- [x] Assert the failed direct cleanup remains owned and pending in the scope registry.
+- [x] Retry through the owning scope and assert cleanup succeeds exactly once more.
+- [x] Assert the final scope status has no owned or pending resources and reports cleanup complete.
+- [x] Keep the regression in the existing `internal/runtime/automation_resources_test.go` resource-scope test group.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: added failure-retention and retry-convergence assertions; executable validation pending.
+- Test commit: `6b7f4fd98b2f33489c08bb69060ef7f81bb9f020`.
+
 ## 2026-12-21 — Verify deferred detach records settle before Close returns
 
 - [x] Extend the existing 256-iteration direct-resource-Close versus scope-Close regression.
