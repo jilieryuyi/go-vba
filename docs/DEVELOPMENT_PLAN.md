@@ -13089,3 +13089,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows amd64 native Automation tests/Vet and Linux suite; CI remains queued.
 - Progress: A2 ownership transfer now has explicit positive handoff coverage complementing rejection during scope shutdown and active reads.
 - Commit: 2fae5850660450381618da0e83023094afc7686e.
+
+
+## 2026-12-21 增量计划：SAFEARRAY 所有权转移依赖约束
+
+- [x] 在 SAFEARRAY 转交给 VARIANT/VariantClear 前，验证资源没有被同一作用域内其他清理资源依赖。
+- [x] 对拒绝转移的路径验证原生指针及清理责任保持不变。
+- [x] 在现有 `internal/runtime/automation_safearray_windows_test.go` 中集中增加回归测试，不新增测试文件。
+- [ ] 等待 Windows amd64 Automation 与 Linux 测试 CI 实际执行并核对结果。
+- 状态：回归测试与进度归档已提交；运行验证待 CI Runner。
+- 相关提交：`1e38488d443a37ef5abcc9fb360c99689a7902af`、`fb0677646cb03b1f1837384311b24a230d45f3e1`。
