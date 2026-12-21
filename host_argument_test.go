@@ -32105,9 +32105,10 @@ func TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker(t *testin
 	replacement := []byte("replacement marker must survive")
 	injected := errors.New("injected final directory verification failure")
 
-	originalVerify := verifyHostArgumentTransactionWALWriterDirectoryAfterCreate
-	t.Cleanup(func() { verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = originalVerify })
-	verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = func(lease *hostArgumentTransactionWALWriterLease) error {
+	verifyAfterCreate := func(lease *hostArgumentTransactionWALWriterLease) error {
+		if lease == nil || lease.path != markerPath {
+			t.Fatalf("verification lease = %#v, want marker path %q", lease, markerPath)
+		}
 		if err := os.Rename(directory, displaced); err != nil {
 			return err
 		}
@@ -32120,7 +32121,7 @@ func TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker(t *testin
 		return injected
 	}
 
-	lease, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	lease, err := acquireHostArgumentTransactionWALWriterLeaseWithVerifier(walPath, verifyAfterCreate)
 	if lease != nil {
 		t.Fatal("acquire returned a lease after injected final verification failure")
 	}
@@ -32161,13 +32162,14 @@ func TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker(t *testing.T
 	markerPath := walPath + ".writer-lock"
 	injected := errors.New("injected final directory verification failure")
 
-	originalVerify := verifyHostArgumentTransactionWALWriterDirectoryAfterCreate
-	t.Cleanup(func() { verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = originalVerify })
-	verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = func(*hostArgumentTransactionWALWriterLease) error {
+	verifyAfterCreate := func(lease *hostArgumentTransactionWALWriterLease) error {
+		if lease == nil || lease.path != markerPath {
+			t.Fatalf("verification lease = %#v, want marker path %q", lease, markerPath)
+		}
 		return injected
 	}
 
-	lease, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	lease, err := acquireHostArgumentTransactionWALWriterLeaseWithVerifier(walPath, verifyAfterCreate)
 	if lease != nil {
 		t.Fatal("acquire returned a lease after injected final verification failure")
 	}
@@ -32181,7 +32183,6 @@ func TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker(t *testing.T
 		t.Fatalf("owned marker after successful rollback: stat error = %v, want not-exist", err)
 	}
 
-	verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = originalVerify
 	lease, err = acquireHostArgumentTransactionWALWriterLease(walPath)
 	if err != nil {
 		t.Fatalf("acquire after successful rollback: %v", err)
