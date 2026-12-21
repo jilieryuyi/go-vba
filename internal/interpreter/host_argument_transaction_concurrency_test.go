@@ -774,3 +774,66 @@ func TestHostArgumentTransactionScopeRollsBackWithCancellationDetachedContext(t 
 			scope.state, scope.rollbackSucceeded, scope.closeSucceeded)
 	}
 }
+
+
+type retryableScopeCloseTransaction struct {
+	closeCalls int
+	closeErrors []error
+}
+
+func (*retryableScopeCloseTransaction) Read(context.Context, runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	return runtime.Long(1), nil
+}
+func (*retryableScopeCloseTransaction) Stage(context.Context, runtime.HostArgumentTransactionLocation, runtime.Variant) error {
+	return nil
+}
+func (*retryableScopeCloseTransaction) Commit(context.Context) error { return nil }
+func (*retryableScopeCloseTransaction) Rollback(context.Context) error { return nil }
+func (tx *retryableScopeCloseTransaction) Close() error {
+	index := tx.closeCalls
+	tx.closeCalls++
+	if index < len(tx.closeErrors) {
+		return tx.closeErrors[index]
+	}
+	return nil
+}
+
+func TestHostArgumentTransactionScopeRetriesFailedCloseObligationUntilSuccess(t *testing.T) {
+	firstCloseFailure := errors.New("initial Host transaction Close failed")
+	retryCloseFailure := errors.New("Host transaction Close retry failed")
+	transaction := &retryableScopeCloseTransaction{
+		closeErrors: []error{firstCloseFailure, retryCloseFailure},
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx:         context.Background(),
+		transaction: transaction,
+		state:       hostArgumentTransactionActive,
+	}
+	primary := errors.New("ByRef staging failed")
+	finishErr := scope.finish(primary)
+	if !errors.Is(finishErr, primary) || !errors.Is(finishErr, firstCloseFailure) {
+		t.Fatalf("finish error = %v, want primary and initial Close failures", finishErr)
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("failed Close did not transfer a retryable cleanup obligation")
+	}
+	if err := retry(); !errors.Is(err, retryCloseFailure) {
+		t.Fatalf("first retry error = %v, want retry Close failure", err)
+	}
+	if scope.closeSucceeded {
+		t.Fatal("scope marked Close successful after failed retry")
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("second retry after transient failure: %v", err)
+	}
+	if !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("successful retry outcome: closeSucceeded=%v closeErr=%v", scope.closeSucceeded, scope.closeErr)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("idempotent retry after success: %v", err)
+	}
+	if transaction.closeCalls != 3 {
+		t.Fatalf("Close calls = %d, want initial attempt plus two retries", transaction.closeCalls)
+	}
+}
