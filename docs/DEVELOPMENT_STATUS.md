@@ -24386,3 +24386,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Focused interpreter execution and complete Linux/Windows CI validation pending; latest Actions results must be inspected before claiming a pass.
 - Test commit: `f37a6fff82adce38ea34b6b38d46433fb64beb85`.
 - Status: regression authored and committed; runtime validation pending.
+
+
+## 2026-12-21 — Connection Point invalid Release vtable recovery
+
+- [x] Added a regression to the existing Windows Connection Point test file for a NULL IUnknown::Release vtable entry.
+- [x] Asserted that failed validation retains the connection point pointer and retryable state without invoking the native Release callback.
+- [x] Verified restoring the Release entry allows one successful retry and repeated Close does not release twice.
+- [x] No new test file created.
+- [ ] Windows native execution/Vet and Linux full suite/race/Vet remain pending CI.
+- Test commit: `595cb4a4de6369ae1175c816eb755b0d99a857c5`.
+- Status: regression authored and committed; runtime validation pending.
