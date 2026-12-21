@@ -14232,5 +14232,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Apply the count check to both FUNCDESC and VARDESC name extraction; keep the existing deferred BSTR cleanup active on rejection.
 - [x] Add boundary and over-reporting cases to the existing native TypeLib test module; no new test file.
 - [ ] Execute Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
-- Progress: source validation and consolidated regression coverage authored; executable validation remains pending.
+- Progress: source validation and consolidated regression coverage committed; executable validation remains pending.
+- Commit: `4868b66dd3187bf3541eb96ed8dd7c50f3842f55`.
 - Next: continue auditing descriptor-derived COM output counts and HRESULT cleanup; preserve CI status honestly and proceed while runners queue.
