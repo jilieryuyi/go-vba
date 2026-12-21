@@ -28785,6 +28785,9 @@ func TestWALWriterLeaseReferenceCountExhaustionFailsClosed(t *testing.T) {
 }
 
 func TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire(t *testing.T) {
+	if !walSnapshotDirectorySyncSupported() {
+		t.Skip("directory durability sync is not supported on this platform")
+	}
 	path := filepath.Join(t.TempDir(), "release-sync-retry.wal")
 	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
 	if err != nil {
@@ -28792,9 +28795,6 @@ func TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire(t *test
 	}
 	injected := errors.New("injected lease directory sync failure")
 	syncCalls := 0
-	if !walSnapshotDirectorySyncSupported() {
-		t.Skip("directory durability sync is not supported on this platform")
-	}
 	lease.syncDirectoryHandle = func(directory *os.File) error {
 		syncCalls++
 		if directory != lease.directory {
