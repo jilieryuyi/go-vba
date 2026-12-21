@@ -1503,3 +1503,57 @@ func TestNativeAutomationReadOwnedResourceCleanup(t *testing.T) {
 		if closes != 1 { t.Fatalf("release calls=%d, want 1", closes) }
 	})
 }
+
+
+func TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget(t *testing.T) {
+	// Alternate all three recursive descriptor edges. Testing each descriptor
+	// kind in isolation is insufficient: a mixed chain must consume the same
+	// shared depth budget rather than resetting it at a representation change.
+	build := func(levels int) (nativeAutomationTypeDescLayout, []nativeAutomationTypeDescLayout, []nativeAutomationArrayDescLayout) {
+		descriptors := make([]nativeAutomationTypeDescLayout, levels+1)
+		arrays := make([]nativeAutomationArrayDescLayout, levels)
+		descriptors[levels] = nativeAutomationTypeDescLayout{VARTYPE: 3}
+		for i := levels - 1; i >= 0; i-- {
+			switch i % 3 {
+			case 0:
+				descriptors[i] = nativeAutomationTypeDescLayout{
+					VARTYPE: 26, Union: uintptr(unsafe.Pointer(&descriptors[i+1])),
+				}
+			case 1:
+				descriptors[i] = nativeAutomationTypeDescLayout{
+					VARTYPE: 27, Union: uintptr(unsafe.Pointer(&descriptors[i+1])),
+				}
+			case 2:
+				arrays[i] = nativeAutomationArrayDescLayout{
+					Dimensions: 1, Element: descriptors[i+1],
+				}
+				descriptors[i] = nativeAutomationTypeDescLayout{
+					VARTYPE: 28, Union: uintptr(unsafe.Pointer(&arrays[i])),
+				}
+			}
+		}
+		return descriptors[0], descriptors, arrays
+	}
+
+	t.Run("exact shared limit", func(t *testing.T) {
+		root, descriptors, arrays := build(32)
+		got, err := nativeAutomationResolveTypeDesc(0, root, 0)
+		if err != nil {
+			t.Fatalf("32 mixed recursive descriptors rejected: %v", err)
+		}
+		if got.Type == "" {
+			t.Fatal("mixed descriptor chain resolved to an empty type")
+		}
+		runtime.KeepAlive(descriptors)
+		runtime.KeepAlive(arrays)
+	})
+
+	t.Run("one beyond shared limit", func(t *testing.T) {
+		root, descriptors, arrays := build(33)
+		if _, err := nativeAutomationResolveTypeDesc(0, root, 0); err == nil {
+			t.Fatal("33 mixed recursive descriptors were accepted")
+		}
+		runtime.KeepAlive(descriptors)
+		runtime.KeepAlive(arrays)
+	})
+}
