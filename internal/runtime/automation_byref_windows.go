@@ -124,17 +124,19 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	}
 	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, storage:unsafe.Pointer(pointer), variantCell:base == AutomationVTVariant, scope:scope}
 	clear(unsafe.Slice((*byte)(result.storage), int(size)))
-	if initial != nil {
-		if err := result.writeNative(*initial); err != nil {
-			if result.variantCell { _ = result.clearVariantCell() }
-			procCoTaskMemFree.Call(pointer)
-			return nil, err
-		}
-	}
+	// Register the allocation before marshaling the initial value. Some
+	// VARIANT payloads own BSTR/interface references; if initialization or
+	// its compensating VariantClear fails, the scope must retain the owner
+	// rather than losing the only retry path with CoTaskMemFree.
 	if _, err := scope.Own(result.Close); err != nil {
 		// Own already attempted cleanup for a closed scope. A failed late
 		// registration remains retained for a later scope.Close retry.
 		return nil, err
+	}
+	if initial != nil {
+		if err := result.writeNative(*initial); err != nil {
+			return nil, errors.Join(err, result.Close())
+		}
 	}
 	return result, nil
 }
