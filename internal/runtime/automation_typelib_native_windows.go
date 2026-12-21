@@ -572,6 +572,15 @@ type nativeAutomationFuncDescLayout struct {
 }
 
 // nativeAutomationValidateFunctionDescriptorCodes rejects unknown FUNCKIND and INVOKEKIND values.
+func nativeAutomationValidateVariableKind(kind int32) error {
+	switch kind {
+	case 0, 1, 2, 3: // VAR_PERINSTANCE, VAR_STATIC, VAR_CONST, VAR_DISPATCH
+		return nil
+	default:
+		return fmt.Errorf("invalid VARKIND %d", kind)
+	}
+}
+
 func nativeAutomationValidateFunctionDescriptorCodes(functionKind, invokeKind int32) error {
 	switch functionKind {
 	case 0, 1, 2, 3, 4: // virtual, pure-virtual, non-virtual, static, dispatch
@@ -1267,6 +1276,9 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 		entry, entryErr := func() (NativeAutomationVariableMetadata, error) {
 			defer syscall.SyscallN(releaseVarDesc, pointer, descPointer)
 			desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
+			if kindErr := nativeAutomationValidateVariableKind(desc.VariableKind); kindErr != nil {
+				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d: %w", index, kindErr)
+			}
 			entry := NativeAutomationVariableMetadata{
 				VARTYPE: desc.Element.Type.VARTYPE,
 				Kind: desc.VariableKind,
