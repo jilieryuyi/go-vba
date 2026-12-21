@@ -102,12 +102,11 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 			continue
 		}
 		directoryMutated = true
-		deleted, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name, prefix)
+		_, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name, prefix)
 		if removeErr != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
 		}
-		_ = deleted // directory metadata still needs syncing after rejected/restored entries.
 	}
 	if directoryMutated {
 		if err := directory.Sync(); err != nil {
