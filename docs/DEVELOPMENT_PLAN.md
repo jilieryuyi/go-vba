@@ -1,3 +1,12 @@
+## 2026-12-21 — Allow provider-free local interface inheritance
+
+- [x] Found an API-contract inconsistency: `ResolveInterfaceInheritanceWithProvider` rejected a nil provider unconditionally, while its local-only traversal path and existing 8,192-node regression require no external loading.
+- [x] Move the nil-provider check to `loadReferencedLibrary`: local interfaces now resolve without a provider; attempting an external library load returns a descriptive error rather than panicking.
+- [x] Add one grouped regression to the existing `internal/typelib/provider_resolution_test.go` covering both local success and external missing-provider failure.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows amd64/arm64 CI; inspect runner logs and fix failures.
+- Progress: implementation and regression committed; execution validation pending.
+- Commits: `cfab1c76` (implementation), `95610d71` (regression).
+
 ## 2026-12-21 — Owned ByRef cleanup contract documentation
 
 - [x] Re-audit `AutomationOwnedReferenceCell.RetryCleanup` and its non-blocking `TryLock` behavior.
