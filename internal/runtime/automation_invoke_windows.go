@@ -305,7 +305,7 @@ func automationValueFromNativeVariantWithScopeLease(layout *nativeVARIANTARGLayo
 		}
 		value.Value = reference
 	case AutomationVTArray | AutomationVTVariant:
-		array, err := automationValueFromNativeSafeArray(uintptr(binary.LittleEndian.Uint64(union)), scope)
+		array, err := automationValueFromNativeSafeArrayWithScopeLease(uintptr(binary.LittleEndian.Uint64(union)), scope, false)
 		if err != nil {
 			return AutomationValue{}, err
 		}
@@ -497,6 +497,13 @@ func cleanupFailedNativeSafeArrayDecode(current AutomationValue, previous []Auto
 }
 
 func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResourceScope) (AutomationValue, error) {
+	return automationValueFromNativeSafeArrayWithScopeLease(pointer, scope, true)
+}
+
+// automationValueFromNativeSafeArrayWithScopeLease decodes a borrowed SAFEARRAY.
+// acquireScopeLease is false only when the caller already holds a lease covering
+// this traversal, such as a containing VARIANT decoder or an outer array walk.
+func automationValueFromNativeSafeArrayWithScopeLease(pointer uintptr, scope *AutomationResourceScope, acquireScopeLease bool) (AutomationValue, error) {
 	if pointer == 0 {
 		return AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}}, nil
 	}
@@ -510,11 +517,13 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	// Acquire before even reading bounds: the source SAFEARRAY is commonly
 	// borrowed from a scope-owned VARIANT, which must remain alive throughout
 	// descriptor inspection and every element copy.
-	releaseScopeUse, err := scope.BeginUse()
-	if err != nil {
-		return AutomationValue{}, fmt.Errorf("begin native SAFEARRAY decode scope use: %w", err)
+	if acquireScopeLease {
+		releaseScopeUse, err := scope.BeginUse()
+		if err != nil {
+			return AutomationValue{}, fmt.Errorf("begin native SAFEARRAY decode scope use: %w", err)
+		}
+		defer releaseScopeUse()
 	}
-	defer releaseScopeUse()
 
 	// Use the same descriptor validation and injectable API seams as direct
 	// SAFEARRAY access. This keeps Invoke-result decoding from silently
