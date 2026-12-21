@@ -16657,3 +16657,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate behavior with Linux focused/full/race/Vet runners and check supported Linux architectures; inspect Windows/macOS implementations separately because this hardening is Linux-specific.
 - [ ] Document operational assumptions: same-UID processes and ACL grants remain trusted; mode-bit checks do not prove absence of extended ACL write grants.
 - Progress: implementation `e149da38dcf212392a93cbab9c5a58e2073f890c` and regression `869e3775c919475d2682ee4e5d395703a13150cc` committed. Runtime tests not executed; latest observed Actions jobs are queued with no runner assignment.
+
+## 2026-12-22 — Cross-platform WAL hard-link alias regression
+
+- [x] Audit the Windows and non-Linux WAL filesystem paths: Windows obtains hard-link count from the opened handle; Darwin/BSD use `Stat_t.Nlink`; the generic fallback retains path-identity checks where no portable link-count API is available.
+- [x] Add one shared WAL regression in the existing `host_argument_test.go`: create a hard-link alias, assert WAL open fails with `ErrHostArgumentTransactionWALPathReplaced`, and verify both directory entries remain intact.
+- [x] Keep the test in the existing WAL lease/path test group; no new test file.
+- [ ] Obtain Windows native, macOS, Linux, and BSD runner results. This source-level audit does not validate filesystem-specific behavior.
+- [ ] Continue the non-Linux marker-removal race review: the generic `os.Remove(path)` path has identity checks but is not handle-conditional; document and assess platform-specific delete-by-handle options before changing behavior.
+- Progress: shared regression committed as `8f91768e6cdfd17ea1b72e1341ab35b343077429`. No local test execution is claimed; latest Actions runs remain queued without executed steps.
