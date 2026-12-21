@@ -24767,3 +24767,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file was added.
 - Commits: `aeca62f0`, `8fc723d7`, plan record `034e23d9`.
 - Validation: not yet executed. Actions run #27277 (ID `50761288550`) for the prior HEAD was pending with zero jobs exposed; this is not test evidence. The new commits require their own executable CI jobs before any pass is recorded.
+
+
+## 2026-12-21 — CoClass resolved-alias deduplication follow-up
+
+- Strengthened the existing regression: `EventsAlias` and `EventsAliasAlternate` are distinct alias names resolving to the same external dispatch identity, and the result must contain one `DefaultSources` entry.
+- Test remains grouped in `internal/typelib/coclass_resolution_test.go`; no new test file.
+- Commit: `91df7c7c`. Actions run #27281 remains pending with zero jobs exposed at last inspection; validation is still unverified, not passed.
