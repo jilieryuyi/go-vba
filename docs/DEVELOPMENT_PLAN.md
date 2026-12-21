@@ -16199,3 +16199,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Correct the existing scope-close regression expectation: once `Scope.Close` has started, single-resource `Disown` must be rejected and the scope must perform exactly one cleanup.
 - Progress update: batch implementation `681fa98fbc855d66fdebb9141b4d05bc208aceb0`; batch tests `f5198b7c4e4006134918db62941aea41cf5f2c03`; scope-close expectation correction `7d2768d7e8bd5d093e4cec924ffab03438a112c0`.
+- [x] Validate prerequisite membership for every batch resource, including detached resources without a current owner scope.
+- Progress update: detached-resource dependency validation committed as `45a6c24a0dbeb68f5406debd52279ff1a4cb33fc`.
