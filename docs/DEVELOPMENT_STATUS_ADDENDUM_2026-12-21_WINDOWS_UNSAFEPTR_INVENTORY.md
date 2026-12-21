@@ -257,3 +257,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Extended the existing `TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree` regression to assert pointer hiding and interface rejection during partial cleanup. No new test file.
 - Commits: `9e4ee2b8ca0921793f2e0f566174fc244cb71e0d`, `ffd775f7b736f6ae755c4a521b37041531a53e8f`.
 - Validation remains pending; Actions runners are queued, not passed.
+
+
+## Event Sink Close-transition pointer visibility (2026-12-21)
+
+- Re-inspection of wrapper state transitions found `Pointer()` and `SupportsOutgoingInterface()` rejected `closed` and zero-ref states but did not reject `closing`. `Close()` sets `closing=true` before draining pending releases and dropping the initial COM reference, so another goroutine could still obtain the borrowed raw address during teardown.
+- Both accessors now reject the `closing` state. `AddRefPointer()` already rejected it, so all public routes for obtaining or advertising the COM pointer now agree.
+- Added `TestNativeAutomationEventSinkHidesPointerWhileCloseIsInProgress` to the existing Event Sink test file. It verifies visibility before Close, hidden access during a reserved Close transition, and restoration after the reservation is rolled back. No new test file.
+- Commits: `a70b2c609ff0dcba8a734c868f85d4f00993c727`, `20abd370f5188ae085e6de2285d821cbd03e9e69`.
+- Validation: latest Actions jobs are queued; no test/Vet result is claimed.
