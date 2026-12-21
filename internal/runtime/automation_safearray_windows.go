@@ -150,8 +150,11 @@ func nativeSafeArrayBounds(portable []ArrayBound) ([]nativeSAFEARRAYBOUND, error
 	if len(portable) == 0 {
 		return nil, fmt.Errorf("SAFEARRAY requires at least one dimension")
 	}
-	if len(portable) > int(^uint16(0)) {
-		return nil, fmt.Errorf("SAFEARRAY rank %d exceeds USHORT limit", len(portable))
+	if len(portable) > maxArrayDimensions {
+		return nil, fmt.Errorf("SAFEARRAY rank %d exceeds runtime limit of %d dimensions", len(portable), maxArrayDimensions)
+	}
+	if _, err := arrayElementCount(portable); err != nil {
+		return nil, fmt.Errorf("invalid SAFEARRAY bounds: %w", err)
 	}
 	bounds := make([]nativeSAFEARRAYBOUND, len(portable))
 	for i := range portable {
