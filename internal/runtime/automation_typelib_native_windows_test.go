@@ -1898,7 +1898,13 @@ func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t
 
 func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *testing.T) {
 	originalRelease := nativeTypeLibAttrReleaseCall
-	defer func() { nativeTypeLibAttrReleaseCall = originalRelease }()
+	originalAddRef := nativeCOMAddRefCall
+	originalCOMRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeTypeLibAttrReleaseCall = originalRelease
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalCOMRelease
+	}()
 
 	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
 	defer keepAlive()
@@ -1906,6 +1912,8 @@ func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *t
 	const releaseFunction = uintptr(0x67890)
 	var attempts int
 	panicCause := errors.New("injected ReleaseTLibAttr panic")
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr { return 2 }
+	nativeCOMReleaseCall = func(function, pointer uintptr) {}
 	nativeTypeLibAttrReleaseCall = func(function, gotLibrary, gotDescriptor uintptr) {
 		if function != releaseFunction || gotLibrary != libraryPointer || gotDescriptor != descriptorPointer {
 			t.Errorf("ReleaseTLibAttr args = (%#x, %#x, %#x), want (%#x, %#x, %#x)",
