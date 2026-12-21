@@ -6191,6 +6191,117 @@ func TestGetFileUDTRecordNestedDecodeFailurePreservesDestinationAndGetState(t *t
 	}
 }
 
+func TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination(t *testing.T) {
+	child, err := NewVBAUDTLayout("ArrayLabel", []VBAUDTFieldLayout{
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+		{Name: "Code", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	parent, err := NewVBAUDTLayout("ArrayRecord", []VBAUDTFieldLayout{
+		{Name: "Items", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &child, ArrayBounds: bounds},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := runtime.ArrayWithBounds(bounds, runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
+		"Label": runtime.String("ONE"), "Code": runtime.Long(1),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := items.SetArrayAt([]int64{0}, runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
+		"Label": runtime.String("TWO"), "Code": runtime.Long(2),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	record, err := parent.Encode(map[string]runtime.Variant{"Items": items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first array element decodes successfully; the second fails. This
+	// catches accidental publication of a partially updated destination.
+	record[child.Size] = 0x80
+
+	ctx, fs := newFileIOContext()
+	path := "udt-nested-array-decode-failure.dat"
+	stream := &memoryVBAStream{data: record}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(37, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(37, parent.Size); err != nil {
+		t.Fatal(err)
+	}
+
+	destinationItems, err := runtime.ArrayWithBounds(bounds, runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
+		"Label": runtime.String("KEEP"), "Code": runtime.Long(10),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := destinationItems.SetArrayAt([]int64{0}, runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
+		"Label": runtime.String("SAFE"), "Code": runtime.Long(20),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	destination := runtime.UserDefinedValue("ArrayRecord", map[string]runtime.Variant{"Items": destinationItems})
+	file := ctx.openFiles[37]
+	file.lastLoc = 9
+	file.lastGetIncomplete = true
+
+	if _, err := ctx.GetFileUDTRecord(37, 1, parent, destination); err == nil || !strings.Contains(err.Error(), "non-ASCII") {
+		t.Fatalf("GetFileUDTRecord nested array decode error = %v, want non-ASCII failure", err)
+	}
+	if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 0 {
+		t.Fatalf("stream position after nested array decode failure = %d, %v; want 0", position, err)
+	}
+	if got, err := ctx.Loc(37); err != nil || got != 9 {
+		t.Fatalf("Random Loc after nested array decode failure = %d, %v; want 9", got, err)
+	}
+	if !file.lastGetIncomplete {
+		t.Fatal("nested array decode failure cleared prior incomplete-Get state")
+	}
+
+	gotItems, err := destination.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		index int64
+		label string
+		code  int64
+	}{{-1, "KEEP", 10}, {0, "SAFE", 20}} {
+		got, err := gotItems.ArrayAt([]int64{item.index})
+		if err != nil {
+			t.Fatal(err)
+		}
+		label, err := got.Field("Label")
+		if err != nil {
+			t.Fatal(err)
+		}
+		labelText, err := label.Text()
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, err := got.Field("Code")
+		if err != nil {
+			t.Fatal(err)
+		}
+		codeValue, err := code.Int64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if labelText != item.label || codeValue != item.code {
+			t.Errorf("Items(%d) = (%q, %d), want (%q, %d)", item.index, labelText, codeValue, item.label, item.code)
+		}
+	}
+}
+
 func TestGetFileUDTRecordAllowsUnencodableDestinationStringValue(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Task", []VBAUDTFieldLayout{
 		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
