@@ -286,7 +286,13 @@ func TestNativeAutomationVariantDefaultScalars(t *testing.T) {
 }
 
 func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
-	for _, vt := range []uint16{0x4003, 0x2003} {
+	for _, vt := range []uint16{
+		0x4003, // VT_BYREF | VT_I4
+		0x2003, // VT_ARRAY | VT_I4
+		0x1003, // VT_VECTOR | VT_I4
+		0x8003, // VT_RESERVED | VT_I4
+		0x6003, // combined unsupported modifiers
+	} {
 		value := nativeAutomationVariantLayout{VARTYPE: vt}
 		if _, err := nativeAutomationVariantDefault(value); err == nil {
 			t.Errorf("VARTYPE 0x%04X unexpectedly accepted", vt)
