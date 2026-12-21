@@ -576,19 +576,41 @@ func TestPutRejectsInvalidProviderWriteCounts(t *testing.T) {
 		}
 	})
 
-	t.Run("Random", func(t *testing.T) {
-		ctx, _ := newFileIOContext()
-		if err := ctx.OpenFileNumber(67, "invalid-random-put-count.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
-			t.Fatal(err)
-		}
-		if err := ctx.SetRandomRecordLength(67, 4); err != nil {
-			t.Fatal(err)
-		}
-		file := ctx.openFiles[67]
-		file.stream = invalidCountWriteVBAStream{VBAFileStream: file.stream, count: -1}
-		err := ctx.PutFileRecord(67, 1, []byte{1, 2, 3})
-		if err == nil || !strings.Contains(err.Error(), "invalid byte count -1") {
-			t.Fatalf("PutFileRecord error = %v; want invalid provider count", err)
+	t.Run("Random preserves prior state for invalid counts", func(t *testing.T) {
+		for _, count := range []int{-1, 4} {
+			t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
+				ctx, fs := newFileIOContext()
+				path := fmt.Sprintf("invalid-random-put-count-%d.dat", count)
+				original := []byte("ABCDEFGH")
+				fs.files[path] = &memoryVBAStream{data: append([]byte(nil), original...)}
+				if err := ctx.OpenFileNumber(67, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+					t.Fatal(err)
+				}
+				if err := ctx.SetRandomRecordLength(67, 4); err != nil {
+					t.Fatal(err)
+				}
+				file := ctx.openFiles[67]
+				file.lastLoc = 3
+				file.lastGetIncomplete = true
+				file.stream = invalidCountWriteVBAStream{VBAFileStream: file.stream, count: count}
+
+				err := ctx.PutFileRecord(67, 1, []byte{1, 2, 3})
+				if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("invalid byte count %d", count)) {
+					t.Fatalf("PutFileRecord error = %v; want invalid provider count %d", err, count)
+				}
+				if got, locErr := ctx.Loc(67); locErr != nil || got != 3 {
+					t.Fatalf("Loc after invalid provider count = %d, %v; want prior 3", got, locErr)
+				}
+				if !file.lastGetIncomplete {
+					t.Fatal("invalid provider count cleared prior incomplete-Get state")
+				}
+				if got := fs.files[path].data; !bytes.Equal(got, original) {
+					t.Fatalf("invalid provider count changed file data: %v, want %v", got, original)
+				}
+				if cursor, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || cursor != 0 {
+					t.Fatalf("cursor after invalid provider count = %d, %v; want record start 0", cursor, seekErr)
+				}
+			})
 		}
 	})
 }
