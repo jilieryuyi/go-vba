@@ -10,3 +10,7 @@
 - [ ] Continue SAFEARRAY A2 lifecycle/count/index/cleanup audit, then reconcile remaining BYREF/VARIANT/Dispatch/Event Sink unsafe.Pointer findings.
 - Audit progress remains A1 complete (1/5 work packages, 20%); this isolated SAFEARRAY correction does not justify increasing the package percentage.
 - No local test execution is claimed.
+
+- [x] Corrected 11 stale `safeArrayDestroyCall` fake callback signatures to the production opaque-`uintptr` handle ABI in the existing SAFEARRAY test file.
+- [ ] Windows native test compilation/execution remains unverified; Actions has not returned a run for the callback-alignment commit yet.
+- Callback fix commit: `1328610621fe4b73c654cd3f3ba34ad634f9401a`.
