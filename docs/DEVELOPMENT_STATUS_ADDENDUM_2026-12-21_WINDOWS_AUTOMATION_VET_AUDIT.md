@@ -57,3 +57,12 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Added TestBuildNativeDISPPARAMSRejectsClosingScope to the existing Windows Dispatch test file.
 - [ ] Windows amd64 focused tests/native Automation/Vet and Linux full suite are not yet validated; Actions status is checked against the latest main HEAD.
 - Commits: d148d8c8dc05ac2986bfc996a3f183eabce6dffc, 7280dc1e0b0a08062bb273b8a551e43b6ccb2ada, fe2970d22e36a054a72122d25c0b4aa54daa8818.
+
+
+## 2026-12-21 — Batched DISPPARAMS ByRef synchronization lease
+
+- [x] NativeAutomationDispatchParameters now retains its owning resource scope.
+- [x] SyncByReferences holds a scope-use lease across native reads, transactional cell publication, external cell writes, and caller writeback callbacks.
+- [x] Added TestNativeDISPPARAMSByRefSyncRejectsClosingScope in the existing automation_dispatch_windows_test.go.
+- [ ] Windows amd64 focused tests/native Automation/Vet and Linux full suite remain unverified; check Actions against the latest main HEAD.
+- Commits: ee3ac47a518ec16f9cb6c11f0e23cc0c61cbde2d, 2f7e6fc6153b159e0fd12a90716185433f28575f.
