@@ -111,7 +111,20 @@ func normalizeNativeAutomationEventParameterDirection(direction string) (string,
 // AutomationArguments adapts the native Invoke snapshot to the runtime's
 // metadata-aware event contract. References remain borrowed and usable only
 // until the native Invoke handler returns.
-func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAutomationEventParameter) ([]AutomationEventArgument, error) {
+func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAutomationEventParameter) (mapped []AutomationEventArgument, returnErr error) {
+	// By-value arguments acquire independent COM references. If a later
+	// parameter fails validation, release every clone already acquired before
+	// returning so a malformed event cannot leak earlier arguments.
+	var ownedClones []Variant
+	completed := false
+	defer func() {
+		if completed { return }
+		var cleanupErr error
+		for i := len(ownedClones)-1; i >= 0; i-- {
+			cleanupErr = errors.Join(cleanupErr, CloseAutomationVariantObjects(ownedClones[i]))
+		}
+		returnErr = errors.Join(returnErr, cleanupErr)
+	}()
 	// This adapter is also public and may be called without constructing a
 	// NativeAutomationEventSink first. Validate and canonicalize its own
 	// metadata snapshot instead of relying on constructor-only validation.
@@ -224,6 +237,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 				// which becomes invalid as soon as Invoke returns.
 				owned, err := CloneOwnedObjectReferences(argument.Value)
 				if err != nil { return nil, fmt.Errorf("event DISPID %d by-value argument %q: %w", call.DISPID, metadata.Name, err) }
+				ownedClones = append(ownedClones, owned)
 				argumentValue = owned
 			}
 			result[i] = AutomationEventArgument{
@@ -259,6 +273,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 			Default: defaults[i].Clone(),
 		}
 	}
+	completed = true // ownership of by-value clones transfers to the returned arguments
 	return result, nil
 }
 
