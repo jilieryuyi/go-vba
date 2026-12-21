@@ -219,3 +219,12 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [ ] Execute the new regression and the full platform matrix on actual CI runners.
 - CI observation: run #28699 (ID `50930155737`) is still queued; its macOS, Windows, and Linux jobs have `steps=null` and no logs. Issue #10 remains open; this is a runner-allocation blocker, not a test result.
 - Test commit: `68b0d545`. No new test file was created.
+
+
+## 2026-12-22 continuation — hard-link regression must not silently skip
+
+- [x] Tightened `TestCleanupStaleWALSnapshotTempsRejectsHardLinkAlias`: after the filesystem successfully creates the second hard link, the test now requires `verifyHostArgumentTransactionWALSingleLink` to reject it. Removed the previous broad skip on any link-count error, which could hide a regression or an unexpected platform metadata failure.
+- [x] The test still verifies cleanup returns an error and both hard-link names retain the original payload.
+- [ ] Continue the platform cleanup audit. The current Darwin/BSD/AIX/Solaris stale-temp cleanup uses pathname `os.Remove` after handle validation; this residual check-to-unlink race is documented and not yet fixed. Do not silently upgrade the platform security claim.
+- CI: no workflow run was returned for commit `409735f5` at the time of the check. The prior #28699 run remains queued without runner logs; Issue #10 remains open.
+- Test commit: `409735f5`. Existing grouped test file only.
