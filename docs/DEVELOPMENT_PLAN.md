@@ -16789,6 +16789,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-22 — Exercise the pinned Linux stale-temp cleanup path
 
 - [x] Add a regression in the existing Linux platform test file that places a symlink and a later-sorting safe orphan in the pinned WAL directory; require cleanup to reject/preserve the symlink, continue removing the safe orphan, and leave the symlink target unchanged.
-- [ ] Close or formally constrain the leaf-name race between inode inspection and unlinkat. Current implementation pins the parent directory but still unlinks by name; safe against parent-path replacement, not proven safe against a concurrent writer able to mutate entries in the WAL directory. Do not claim race-free behavior until this is addressed.
+- [x] Formally constrain the Linux stale-temp leaf-name race: cleanup now requires the pinned WAL directory to be owned by the effective user and not group/world-writable, atomically quarantines each candidate with `renameat2(RENAME_NOREPLACE)`, then validates the quarantined entry before unlinking; invalid entries are restored without overwriting a new original name. Same-effective-UID processes and ACL grants that permit directory mutation remain inside the trust boundary; this is not a defense against a hostile process with that access.
 - [ ] Execute focused tests, Linux race/Vet, and macOS/Windows CI; current workflow jobs remain queued.
 - Progress: Linux production-path regression committed as e09678f471ca4616a3140f93a8905a58907c0ac8.
+
+
+## 2026-12-22 — Bound Linux stale-temp leaf-name replacement
+
+- [x] Replace check-then-unlink of the original temp name with atomic dirfd-relative `renameat2(RENAME_NOREPLACE)` quarantine, then open and validate the quarantined entry before unlinking it. Restore symlinks, non-regular entries, hard-link aliases, and entries that cannot safely be inspected; never overwrite a newly created original name during restoration.
+- [x] Require the pinned WAL directory to be owned by the effective user and not group/world-writable before cleanup. This limits mutation by other UIDs; same-UID processes and ACLs granting write access remain trusted and are explicitly outside the protection boundary.
+- [x] Add Linux regression coverage for group-writable directory rejection in the existing Linux test file; retain the symlink/continuation coverage.
+- [ ] Run focused Linux cleanup/checkpoint tests, race tests, Vet, and cross-platform CI. CI queued status is not validation.
+- Progress: implementation committed as cbd6d6e0db2f2502171a6416535c9bcabca835fe; permission regression committed as 5b47bc9890a3c221b89223d6c80ccbc42b19cbfa.
