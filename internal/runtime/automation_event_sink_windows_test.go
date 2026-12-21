@@ -1913,6 +1913,59 @@ func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansRepl
 }
 
 
+func TestNativeAutomationEventByRefVariantReplacementCleanupRetriesOnReferenceClose(t *testing.T) {
+	caller := newNativeEventVARIANT()
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "preserve-on-clear-failure"}, caller); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if hr := variantClearCall(unsafe.Pointer(caller)); int32(uint32(hr)) < 0 {
+			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
+		}
+	}()
+
+	reference, err := newNativeAutomationEventByRefReference(unsafe.Pointer(caller), AutomationVTVariant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	calls := 0
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		calls++
+		if calls <= 3 {
+			return uintptr(uint32(0x80004005)) // E_FAIL: old value, immediate cleanup, scope retry.
+		}
+		return original(pointer)
+	}
+
+	if err := reference.Write(Long(5678)); err == nil {
+		t.Fatal("Write succeeded despite old-value and replacement cleanup failures")
+	}
+	if calls != 3 {
+		t.Fatalf("VariantClear calls after failed Write=%d, want 3", calls)
+	}
+	if AutomationVARTYPE(caller.vt) != AutomationVTBSTR {
+		t.Fatalf("caller VARIANT changed after failed replacement: VARTYPE=%#x", caller.vt)
+	}
+	length, _, _ := nativeEventSysStringLen.Call(uintptr(binary.LittleEndian.Uint64(caller.unionBytes())))
+	units := make([]uint16, int(length))
+	if length != 0 {
+		copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(binary.LittleEndian.Uint64(caller.unionBytes()))), int(length)))
+	}
+	if got := (AutomationBSTR{Units: units}).String(); got != "preserve-on-clear-failure" {
+		t.Fatalf("caller BSTR=%q, want original value", got)
+	}
+
+	variantClearCall = original
+	if err := reference.close(); err != nil {
+		t.Fatalf("reference close did not retry retained replacement cleanup: %v", err)
+	}
+	if calls != 3 {
+		t.Fatalf("mocked VariantClear unexpectedly used after restore: calls=%d", calls)
+	}
+}
+
 func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClose(t *testing.T) {
 	started := make(chan struct{})
 	releaseHandler := make(chan struct{})
