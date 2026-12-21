@@ -486,6 +486,16 @@ func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 
 // automationValueFromNativeSafeArray copies a SAFEARRAY(VARIANT) without
 // taking ownership; the containing VARIANT remains responsible for destruction.
+// cleanupFailedNativeSafeArrayDecode rolls back a possibly partially decoded
+// current element, then all earlier elements in reverse decode order.
+func cleanupFailedNativeSafeArrayDecode(current AutomationValue, previous []AutomationValue, scope *AutomationResourceScope) error {
+	cleanupErr := cleanupDecodedAutomationValue(current, scope)
+	for i := len(previous)-1; i >= 0; i-- {
+		cleanupErr = errors.Join(cleanupErr, cleanupDecodedAutomationValue(previous[i], scope))
+	}
+	return cleanupErr
+}
+
 func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResourceScope) (AutomationValue, error) {
 	if pointer == 0 {
 		return AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}}, nil
@@ -527,10 +537,7 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 			// temporary VARIANT cleanup or the parent read-pin release fails.
 			// The decoder therefore may return both a value and an error; roll
 			// that current element back as well as all earlier elements.
-			cleanupErr := cleanupDecodedAutomationValue(items[i], scope)
-			for j := i-1; j >= 0; j-- {
-				cleanupErr = errors.Join(cleanupErr, cleanupDecodedAutomationValue(items[j], scope))
-			}
+			cleanupErr := cleanupFailedNativeSafeArrayDecode(items[i], items[:i], scope)
 			return AutomationValue{}, errors.Join(fmt.Errorf("copy native SAFEARRAY element %d: %w", i, err), cleanupErr)
 		}
 	}
