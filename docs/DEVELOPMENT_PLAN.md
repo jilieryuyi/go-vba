@@ -1,5 +1,8 @@
 ## 2026-12-22 — WAL lease acquire verification failure cleanup
 
+- [x] Add a grouped regression for the identity-guarded cleanup helper: replacing the parent directory after marker creation is rejected and the replacement marker remains byte-for-byte unchanged (`TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory` in `host_argument_test.go`). This validates the cleanup guard, but does not yet inject failure through the complete acquire call.
+
+
 - [x] If the final parent-directory verification fails after marker write and directory sync, attempt identity-guarded cleanup of the exact marker created by that acquire.
 - [x] Preserve the original verification error and surface any cleanup error with `errors.Join`; cleanup refuses to follow a replaced parent or remove a replacement marker.
 - [ ] Add deterministic failure-injection coverage for the post-create verification failure path without introducing a separate test file.
