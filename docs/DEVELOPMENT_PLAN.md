@@ -1,3 +1,12 @@
+## 2026-12-21 — OwnedReference re-entrant retry regression correction
+
+- [x] Trace the 10-minute Linux timeout stack to the re-entrant transaction cleanup regression test and the transaction-wide cleanup lease.
+- [x] Confirm the intended contract: a second RetryCleanup during an active Release callback is non-blocking and reports an incomplete pass; it must not run Release concurrently.
+- [x] Correct the consolidated regression in `internal/runtime/automation_owned_reference_test.go`: retain the re-entrant rejected owner while Commit's outer callback is blocked, then verify Commit merges both failed obligations and a subsequent retry drains both.
+- [ ] Validate this targeted test and the full Linux/Windows CI matrix on current HEAD; continue auditing other lifecycle tests for assertions that contradict TryLock-based non-blocking retry semantics.
+- Progress: test synchronization/expectations corrected; execution validation pending.
+- Commit: `02a7c93615efeb1fb1fd6510baa65250eac003a8`.
+
 ## 2026-12-21 — Preserve per-commit CI validation queue
 
 - [x] Inspect the Actions history: multiple rapid main pushes produced pending runs that were cancelled before any jobs were allocated.
