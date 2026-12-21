@@ -32,3 +32,6 @@
 - [ ] Latest CI validation pending; latest observed earlier run #26693 jobs were queued, and new commits have triggered additional runs. No test pass is claimed.
 - Latest code/test commits: `1b6a4593ffbdfebfc3eaa1c33f70eedee98c40d5`, `4e4e9423a3b7144790069602f1838abc5c6b3add`.
 - [ ] Next: native Get/Put integration round-trip coverage and nested ownership cleanup audit.
+
+- [x] Added an Element-level native callback regression that verifies the actual index vector passed to SafeArrayGetElement for an asymmetric 3-D descriptor and confirms the decoded value.
+- Additional test commit: `94ff12adc2d762f037222c8081d964f322f41bf5`.
