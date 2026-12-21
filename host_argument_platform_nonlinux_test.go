@@ -10,6 +10,37 @@ import (
 	"testing"
 )
 
+func TestWALSnapshotPortableRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "outside.snapshot")
+	const sentinel = "external snapshot must remain unchanged"
+	if err := os.WriteFile(target, []byte(sentinel), 0400); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(t.TempDir(), "journal.wal")
+	snapshotPath := walPath + ".snapshot"
+	if err := os.Symlink(target, snapshotPath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	if _, err := statHostArgumentTransactionWALSnapshot(nil, walPath); err == nil {
+		t.Fatal("snapshot stat accepted a symlink entry")
+	}
+	if _, err := openHostArgumentTransactionWALSnapshot(nil, walPath); err == nil {
+		t.Fatal("snapshot open accepted a symlink entry")
+	}
+	if _, err := readHostArgumentTransactionWALSnapshot(nil, walPath); err == nil {
+		t.Fatal("snapshot read accepted a symlink entry")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, err)
+	}
+	info, err := os.Lstat(snapshotPath)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("snapshot symlink entry was modified: info=%v err=%v", info, err)
+	}
+}
+
 func TestWALOpenPortableRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 	target := filepath.Join(t.TempDir(), "outside.wal")
 	const sentinel = "external WAL target must remain unchanged"
