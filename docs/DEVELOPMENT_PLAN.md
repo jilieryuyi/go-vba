@@ -17936,3 +17936,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Inspect latest push runs #28423–#28425 and their job records.
 - [ ] Linux, Windows, and macOS jobs remain queued with no runner ID/steps; no test result is inferred from queue state.
 - [ ] Recheck after subsequent commits and repair actual runner-reported failures.
+
+
+## 2026-12-22 — BSD WAL lease creation enforces trusted-directory policy
+
+- [x] Apply the same owner-only directory policy to BSD marker creation and removal: directory must be owned by the effective user and must not be group/world-writable.
+- [x] Centralize the BSD directory owner/mode-bit check so both descriptor-relative operations enforce the same rule.
+- [x] Add `TestBSDWALWriterLeaseMarkerCreationRejectsWritableDirectory` to the existing grouped non-Linux platform test file; it verifies rejected creation leaves no marker behind.
+- [ ] Native BSD execution and cross-compilation remain pending; Actions has not assigned runners, so these tests have not executed.
+- [ ] ACL entries are not inspected by the portable BSD implementation. Continue to treat ACL-based grants as part of the trusted filesystem boundary and document this limitation.
+- Implementation commits: creation/removal policy `ef13df6b`; grouped unsafe-directory regression `8b0deef3`.
+- Progress: owner and traditional mode-bit validation now occurs before both BSD marker creation and removal; runtime verification remains pending.
