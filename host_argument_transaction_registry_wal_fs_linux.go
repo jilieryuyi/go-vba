@@ -164,7 +164,7 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 	directoryInfo, markerInfo os.FileInfo,
 	beforeQuarantine func(string) error,
 	afterQuarantine func(string, string) error,
-) error {
+) (result error) {
 	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
 	}
@@ -174,7 +174,11 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 		return fmt.Errorf("govba: open pinned WAL writer lease directory: %w", err)
 	}
 	directory := os.NewFile(uintptr(dirFD), dirPath)
-	defer directory.Close()
+	defer func() {
+		if err := directory.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("govba: close pinned WAL writer lease directory: %w", err))
+		}
+	}()
 	openedDirectoryInfo, err := directory.Stat()
 	if err != nil || !openedDirectoryInfo.IsDir() || !os.SameFile(directoryInfo, openedDirectoryInfo) {
 		return fmt.Errorf("govba: WAL writer lease directory changed; refusing anchored removal")
@@ -194,7 +198,11 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
 	}
 	marker := os.NewFile(uintptr(markerFD), path)
-	defer marker.Close()
+	defer func() {
+		if err := marker.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("govba: close opened WAL writer lease marker: %w", err))
+		}
+	}()
 	openedMarkerInfo, err := marker.Stat()
 	if err != nil || !openedMarkerInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedMarkerInfo) {
 		return fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal")
