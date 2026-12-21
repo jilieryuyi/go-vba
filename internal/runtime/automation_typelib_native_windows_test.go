@@ -428,6 +428,29 @@ func TestNativeAutomationVariantDefaultRejectsInvalidDecimalMetadata(t *testing.
 	}
 }
 
+func TestNativeAutomationVariantDefaultRejectsInvalidFloatingPointAndDate(t *testing.T) {
+	tests := []struct {
+		name string
+		vt uint16
+		value float64
+	}{
+		{name: "R8 NaN", vt: 5, value: math.NaN()},
+		{name: "R8 positive infinity", vt: 5, value: math.Inf(1)},
+		{name: "R8 negative infinity", vt: 5, value: math.Inf(-1)},
+		{name: "DATE below supported range", vt: 7, value: -657435},
+		{name: "DATE above supported range", vt: 7, value: 2958467},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			value := nativeAutomationVariantLayout{VARTYPE: test.vt}
+			binary.LittleEndian.PutUint64(value.Data[:8], math.Float64bits(test.value))
+			if _, err := nativeAutomationVariantDefault(value); err == nil {
+				t.Fatal("invalid floating-point/date default was accepted")
+			}
+		})
+	}
+}
+
 func TestNativeAutomationVariantDefaultRejectsNoncanonicalBool(t *testing.T) {
 	for _, raw := range []uint16{1, 2, 0x7fff, 0x8000, 0xfffe} {
 		value := nativeAutomationVariantLayout{VARTYPE: 11}
