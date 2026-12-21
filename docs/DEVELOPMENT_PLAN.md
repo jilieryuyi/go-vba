@@ -15047,3 +15047,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: creation callback recovery and panic regression committed; runner-backed validation remains pending.
 - CI: Run #27419 (ID `50775253295`) was created for the regression test; both Linux Go 1.23 and Windows native Automation Go 1.23 jobs remain Queued with no steps. Earlier runs #27410–#27418 likewise have not provided execution evidence.
 - Commits: `d11f8cb8144bebbf132a2341108ac1a9cdc808e3`, `7616d192a2bce86514dd4bb21399406d1b9574a4`.
+
+
+## 2026-12-21 — Retain SAFEARRAY descriptors returned alongside creation errors
+
+- [x] Handle providers that return a non-NULL SAFEARRAY descriptor together with a creation error; record ownership in the caller's resource scope instead of leaking the descriptor.
+- [x] Preserve the original creation error and join any ownership-registration/cleanup error.
+- [x] Add a regression proving the returned descriptor is not lost and is destroyed exactly once when the resource scope closes.
+- [x] Reuse the existing `internal/runtime/automation_safearray_windows_test.go`; no new test file.
+- [ ] Run Windows amd64 SAFEARRAY focused tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect Actions logs and fix confirmed failures.
+- Progress: non-NULL descriptor/error combination is now retained and covered; runner-backed validation remains pending.
+- Commits: `500a29ea8684efb405a5a695067a10a5995c3bea`, `58f031ac455b8218e4fbe77a3dfae332aa4201c3`.
