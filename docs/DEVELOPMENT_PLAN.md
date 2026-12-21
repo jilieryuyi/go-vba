@@ -17837,3 +17837,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Darwin tests and the Linux/Windows full, race, and vet suites once Actions runners are assigned.
 - [ ] Continue tracking Issue #10: all three latest workflow jobs remain queued with null runner IDs and no steps.
 - Progress: symlink rejection now has direct regression coverage alongside the directory-permission and hard-link checks. Test commit: `b83fed6a`. Runtime validation remains pending.
+
+
+## 2026-12-22 — Darwin WAL lease marker-removal security audit and CI follow-up
+
+- [x] Reconcile the latest main HEAD and confirm the Darwin symlink-removal regression is present in the shared `host_argument_platform_nonlinux_test.go` module.
+- [x] Audit the Darwin removal helper: it opens the marker with `openat(O_NOFOLLOW)`, requires a regular file, checks the opened inode against the previously observed marker, requires exactly one hard link, verifies the pinned directory is owned by the effective user and not group/world-writable, then unlinks relative to the retained directory descriptor.
+- [x] Confirm the regression covers symlink rejection and preservation of both the symlink entry and external target; existing grouped cases also cover unsafe directory permissions, hard links, and parent-path replacement.
+- [x] Preserve the explicit security boundary: Darwin does not provide a general inode-conditional unlink primitive, so a same-directory final-name replacement between identity validation and `Unlinkat` remains a documented race under the trusted-directory assumption. Do not claim it is closed.
+- [ ] Obtain runner-backed Darwin focused/full tests, Linux and Windows full suites, race, vet, and Windows checkptr results; no queued job is a pass.
+- [ ] Continue Issue #10 runner-allocation investigation and repair any actionable source/test failure once jobs execute; do not let the infrastructure blocker stop independent WAL work.
+- Progress: source and grouped security regressions are committed; security-boundary audit is complete, but runtime validation remains pending.
+- CI checkpoint: main HEAD `9117301beb79921cf70cf0a559e22185b67338f2`, push run #28396 (ID `50898710611`) is queued. The immediately preceding runs #28393–#28395 are also queued; inspect their job records for runner assignment and logs before interpreting outcomes.
