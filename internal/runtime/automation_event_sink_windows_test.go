@@ -2928,6 +2928,8 @@ func TestNativeAutomationEventSinkCloseReservesSinkWhileRetryingPendingRelease(t
 	original := nativeEventSinkTemporaryReleaseCall
 	injected := errors.New("injected first temporary Release failure")
 	var calls atomic.Int32
+	entered, resume := make(chan struct{}), make(chan struct{})
+	var resumeOnce sync.Once
 	nativeEventSinkTemporaryReleaseCall = func(got uintptr) (uintptr, error) {
 		if got != pointer { return 0, errors.New("unexpected pending Release pointer") }
 		switch calls.Add(1) {
