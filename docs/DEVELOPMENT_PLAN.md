@@ -13028,3 +13028,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 Dispatch/BYREF tests, Windows native Automation/Vet, and Linux full suite.
 - Progress: A3 BYREF scope protection now extends to its Dispatch parameter construction caller; runtime validation pending.
 - Commits: d148d8c8dc05ac2986bfc996a3f183eabce6dffc, 7280dc1e0b0a08062bb273b8a551e43b6ccb2ada, fe2970d22e36a054a72122d25c0b4aa54daa8818.
+
+
+## 2026-12-21 — Lease scope during batched DISPPARAMS ByRef synchronization
+
+- [x] Retain the owning AutomationResourceScope on NativeAutomationDispatchParameters.
+- [x] Hold a scope-use lease for the complete SyncByReferences operation, including native cell reads, transaction staging/publication, external reference publication, and caller writeback callbacks.
+- [x] Reject batch synchronization once scope Close has been requested.
+- [x] Add TestNativeDISPPARAMSByRefSyncRejectsClosingScope to the existing Dispatch test file; no new test file.
+- [ ] Run Windows amd64 Dispatch/BYREF tests, Windows native Automation/Vet, and Linux full suite.
+- Progress: A3/A4 boundary audit now covers DISPPARAMS construction and batch ByRef synchronization; runtime validation pending.
+- Commits: ee3ac47a518ec16f9cb6c11f0e23cc0c61cbde2d, 2f7e6fc6153b159e0fd12a90716185433f28575f.
