@@ -9643,17 +9643,27 @@ func TestAutomationOwnedReferenceWriteFailureAfterConcurrentCloseIsRetried(t *te
 func TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace(t *testing.T) {
 	const iterations = 64
 	for iteration := 0; iteration < iterations; iteration++ {
-		cell, err := NewAutomationOwnedReferenceCell(
-			fmt.Sprintf("com/transaction/stage-batch-race/%d", iteration),
+		firstCell, err := NewAutomationOwnedReferenceCell(
+			fmt.Sprintf("com/transaction/stage-batch-race/%d/A", iteration),
 			AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)},
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := AutomationOwnedByRefValue(cell, AutomationVTVariant); err != nil {
+		secondCell, err := NewAutomationOwnedReferenceCell(
+			fmt.Sprintf("com/transaction/stage-batch-race/%d/B", iteration),
+			AutomationValue{VARTYPE: AutomationVTI4, Value: int32(10)},
+		)
+		if err != nil {
 			t.Fatal(err)
 		}
-		tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+		if _, err := AutomationOwnedByRefValue(firstCell, AutomationVTVariant); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := AutomationOwnedByRefValue(secondCell, AutomationVTVariant); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := BeginAutomationOwnedReferenceTransaction(firstCell, secondCell)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -9668,7 +9678,8 @@ func TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace(t *test
 			defer wg.Done()
 			<-start
 			stageResult <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
-				cell: {VARTYPE: AutomationVTI4, Value: int32(2)},
+				firstCell:  {VARTYPE: AutomationVTI4, Value: int32(2)},
+				secondCell: {VARTYPE: AutomationVTI4, Value: int32(20)},
 			})
 		}()
 		go func() {
@@ -9693,28 +9704,42 @@ func TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace(t *test
 		// transaction after it has closed and clean up its private candidates.
 		_ = <-stageResult
 
-		value, version, err := cell.Read()
+		firstValue, firstVersion, err := firstCell.Read()
 		if err != nil {
-			t.Fatalf("iteration %d Read: %v", iteration, err)
+			t.Fatalf("iteration %d first Read: %v", iteration, err)
 		}
-		integer, ok := value.Value.(int32)
+		firstInteger, ok := firstValue.Value.(int32)
 		if !ok {
-			t.Fatalf("iteration %d payload type = %T, want int32", iteration, value.Value)
+			t.Fatalf("iteration %d first payload type = %T, want int32", iteration, firstValue.Value)
 		}
-		if integer != 1 && integer != 2 {
-			t.Fatalf("iteration %d value = %d, want initial 1 or complete batch value 2", iteration, integer)
+		secondValue, secondVersion, err := secondCell.Read()
+		if err != nil {
+			t.Fatalf("iteration %d second Read: %v", iteration, err)
 		}
-		if version > 1 {
-			t.Fatalf("iteration %d version = %d, want at most 1", iteration, version)
+		secondInteger, ok := secondValue.Value.(int32)
+		if !ok {
+			t.Fatalf("iteration %d second payload type = %T, want int32", iteration, secondValue.Value)
 		}
-		if err := CloseOwnedAutomationValue(value); err != nil {
-			t.Fatalf("iteration %d close read snapshot: %v", iteration, err)
+		if !((firstInteger == 1 && secondInteger == 10) || (firstInteger == 2 && secondInteger == 20)) {
+			t.Fatalf("iteration %d observed partial batch publication: values=(%d,%d), want initial (1,10) or complete batch (2,20)", iteration, firstInteger, secondInteger)
+		}
+		if firstVersion > 1 || secondVersion > 1 || firstVersion != secondVersion {
+			t.Fatalf("iteration %d versions=(%d,%d), want equal versions no greater than 1", iteration, firstVersion, secondVersion)
+		}
+		if err := CloseOwnedAutomationValue(firstValue); err != nil {
+			t.Fatalf("iteration %d close first read snapshot: %v", iteration, err)
+		}
+		if err := CloseOwnedAutomationValue(secondValue); err != nil {
+			t.Fatalf("iteration %d close second read snapshot: %v", iteration, err)
 		}
 		if err := tx.RetryCleanup(); err != nil {
 			t.Fatalf("iteration %d retry cleanup: %v", iteration, err)
 		}
-		if err := cell.Close(); err != nil {
-			t.Fatalf("iteration %d close cell: %v", iteration, err)
+		if err := firstCell.Close(); err != nil {
+			t.Fatalf("iteration %d close first cell: %v", iteration, err)
+		}
+		if err := secondCell.Close(); err != nil {
+			t.Fatalf("iteration %d close second cell: %v", iteration, err)
 		}
 	}
 }
