@@ -292,21 +292,6 @@ func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 // replaceable parent pathname still identifies the directory pinned by the
 // WAL handle. Portable platforms cannot open the snapshot relative to that
 // handle, so callers check both before and after pathname-based operations.
-func verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory *os.File, walPath string) error {
-	if directory == nil {
-		return fmt.Errorf("govba: WAL snapshot directory handle is unavailable")
-	}
-	pinnedInfo, err := directory.Stat()
-	if err != nil {
-		return fmt.Errorf("govba: inspect pinned WAL snapshot directory: %w", err)
-	}
-	currentInfo, err := os.Stat(filepath.Dir(walPath))
-	if err != nil || !currentInfo.IsDir() || !os.SameFile(pinnedInfo, currentInfo) {
-		return fmt.Errorf("govba: WAL snapshot parent directory changed; refusing pathname access")
-	}
-	return nil
-}
-
 func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (os.FileInfo, error) {
 	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
 	if err != nil {
@@ -317,39 +302,24 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 }
 
 func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (*os.File, error) {
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
-		return nil, err
+	if directory == nil {
+		return nil, fmt.Errorf("govba: WAL snapshot directory handle is unavailable")
 	}
-	path := walPath + ".snapshot"
-	before, err := os.Lstat(path)
+	name := filepath.Base(walPath) + ".snapshot"
+	file, err := openHostArgumentTransactionStoreEntryAt(directory, name)
 	if err != nil {
 		return nil, err
 	}
-	if !before.Mode().IsRegular() {
-		return nil, fmt.Errorf("govba: WAL snapshot is not a regular file")
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("govba: WAL snapshot is not a regular file")
 	}
-	file, err := os.Open(path)
+	if err == nil {
+		err = verifyHostArgumentTransactionWALSingleLink(file)
+	}
 	if err != nil {
-		return nil, err
-	}
-	fileInfo, statErr := file.Stat()
-	pathInfo, pathErr := os.Lstat(path)
-	if statErr != nil || pathErr != nil || !fileInfo.Mode().IsRegular() ||
-		!pathInfo.Mode().IsRegular() || !os.SameFile(fileInfo, pathInfo) {
-		closeErr := file.Close()
-		if statErr != nil {
-			return nil, errors.Join(statErr, closeErr)
-		}
-		if pathErr != nil {
-			return nil, errors.Join(pathErr, closeErr)
-		}
-		return nil, errors.Join(fmt.Errorf("govba: WAL snapshot entry changed or is not a regular file"), closeErr)
-	}
-	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
-		return nil, errors.Join(err, file.Close())
-	}
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
-		return nil, errors.Join(err, file.Close())
+		return nil, closeWindowsTransactionStoreFileOnError(file, "reject WAL snapshot", err)
 	}
 	return file, nil
 }
+
