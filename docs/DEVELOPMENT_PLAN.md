@@ -17270,3 +17270,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression grouped with existing Windows platform tests; no new test file or package-global hook.
 - [ ] Run the focused Windows lease-marker test and full native Windows suite, plus Linux/macOS regression suites and race/Vet; queued Actions jobs are not passes.
 - Progress: Windows production guard and grouped regression committed as `5911d411` and `936f83e5`; native runtime validation remains pending.
+## 2026-12-22 — Windows WAL snapshot-temp hard-link cleanup regression
+
+- [x] Audit Windows stale Snapshot-temp cleanup: it already checks `ByHandleFileInformation.NumberOfLinks` before deleting the opened child handle, alongside reparse/type and enumerated-inode checks.
+- [x] Add `TestWindowsWALSnapshotTempCleanupRejectsHardLinkAlias` to the existing `host_argument_platform_windows_test.go` to lock in the single-link invariant.
+- [x] Assert cleanup reports rejection and preserves both the candidate temp and external hard-link alias byte-for-byte.
+- [x] Keep the regression in the existing Windows platform test file; no new file or production hook.
+- [ ] Run the focused Windows test and native suite, plus Linux/macOS regression, race and Vet; CI runner execution remains pending.
+- Progress: regression committed as `e55779a6`; source audit found the production guard already present, so no unnecessary production change was made.
