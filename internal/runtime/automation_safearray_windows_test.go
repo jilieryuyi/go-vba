@@ -1292,7 +1292,7 @@ func TestReadNativeSafeArrayBoundsRejectsDimensionCountBeyondPortableLimit(t *te
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
 	}()
 	boundCalls := 0
-	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return maxArrayDimensions + 1, 0 }
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return uintptr(maxArrayDimensions + 1), 0 }
 	safeArrayGetLBoundCall = func(uintptr, uintptr, unsafe.Pointer) uintptr {
 		boundCalls++
 		return 0
