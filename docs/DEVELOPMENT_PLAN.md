@@ -17928,7 +17928,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm the pinned x/sys v0.28.0 generated APIs expose `Openat`, `Unlinkat`, `O_CLOEXEC`, and `O_NOFOLLOW` on FreeBSD, OpenBSD, NetBSD, and DragonFly.
 - [ ] Run gofmt, BSD cross-compilation, and native platform tests in an assigned runner; current Actions jobs are queued without steps.
 - [ ] The BSD final `Unlinkat` is descriptor-relative but not inode-conditional after the preceding identity check. Keep the residual same-directory replacement race explicit under the trusted-directory assumption; do not claim Linux-style exclusive quarantine semantics.
-- Implementation commits: fallback build-tag split `c262a047`; BSD implementation `b3afce82`; grouped regression `d9c06905`.
+- Implementation commits: fallback build-tag split `c262a047`; BSD implementation `b3afce82`; grouped regression `d9c06905`; trusted owner/mode-bit gate `7282bf31`.
 - Progress: BSD marker creation and removal no longer re-resolve the parent pathname at the operation point; runtime and CI verification remain pending.
 
 ## CI checkpoint — 2026-12-22
