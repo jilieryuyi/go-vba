@@ -581,3 +581,51 @@ func TestDarwinWALWriterLeaseMarkerCreationStaysOnPinnedDirectory(t *testing.T) 
 		t.Fatalf("replacement directory unexpectedly received marker: %v", err)
 	}
 }
+
+
+func TestDarwinWALWriterLeaseMarkerRemovalStaysOnPinnedDirectory(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Darwin descriptor-relative lease removal implementation only")
+	}
+	parent := t.TempDir()
+	directoryPath := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	if err := os.WriteFile(markerPath, []byte("original marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directoryPath, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(
+		directory, markerPath, directoryInfo, markerInfo,
+	); err != nil {
+		t.Fatalf("remove marker relative to pinned directory after parent-path replacement: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(displaced, filepath.Base(markerPath))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker remains in pinned original directory: %v", err)
+	}
+	if entries, err := os.ReadDir(directoryPath); err != nil || len(entries) != 0 {
+		t.Fatalf("replacement directory was affected or unreadable: entries=%v err=%v", entries, err)
+	}
+}
