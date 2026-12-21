@@ -25536,3 +25536,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Current main HEAD before this status update: `e966f35dff625639e4e6432a24a6ce7c4ca78799`.
 - CI run #28396 (ID `50898710611`) targets the prior source/docs HEAD `9117301beb79921cf70cf0a559e22185b67338f2`; it is queued. Runs #28393–#28395 also remain queued with runner ID 0 and empty step lists. This is still the Issue #10 runner-allocation blocker, not a Go test failure or a passing validation.
 - Runtime status: **pending**. No local Go execution is available through this connector; focused Darwin tests, Linux/Windows suites, race, vet, and Windows checkptr remain unverified. Continue source work while queued and inspect/fix actual failures when runner logs become available.
+
+
+## 2026-12-22 — Darwin WAL lease marker quarantine hardening
+
+- Replaced Darwin's direct stable-name `Unlinkat` with an exclusive descriptor-relative quarantine rename using `unix.RenameatxNp(..., unix.RENAME_EXCL)`, followed by verification of the moved inode, regular-file type, and single-link property before unlink.
+- On a mismatch or removal failure, the helper attempts an exclusive restore to the stable marker name and never overwrites a concurrent entry.
+- Added `TestDarwinWALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine` to the existing `host_argument_platform_nonlinux_test.go`. Its scoped callback swaps the marker after initial identity validation; the test requires an error, preserves the displaced original and replacement bytes, and checks no quarantine residue remains.
+- Commits: implementation `4bbfc385`, grouped regression `abf2f9f5`, trust-boundary clarification `1816b2be`, plan update `cb602057`.
+- Security boundary: the stable marker-name replacement window is now handled by atomic exclusive quarantine. The random quarantine entry still relies on the trusted owner-only directory because Darwin's final unlink is not inode-conditional; this is not described as full same-UID adversarial race elimination.
+- Validation: not yet run. Go 1.23.2 is installed in the tool container, but network DNS prevents cloning the repository for local execution. Latest source/test Actions runs #28399 (ID `50899494236`) and #28400 (ID `50899514122`) are queued; earlier runs #28397–#28398 are also queued. No runner IDs, steps, logs, formatting result, or test result are available.
+- Follow-up: inspect run #28400 and the run triggered by this status commit; when jobs execute, fix actual compiler/test/race/vet/checkptr failures and update the validation state from logs. Continue independent work while Issue #10's runner-allocation blocker persists.
