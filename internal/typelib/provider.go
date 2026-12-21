@@ -404,6 +404,9 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 	coclass, ok := l.FindType(name)
 	if !ok { return result, fmt.Errorf("CoClass %q does not exist in type library %q", name, l.Identity.Key()) }
 	if coclass.Kind != KindCoClass { return result, fmt.Errorf("type %q is %s, not a CoClass", coclass.Name, coclass.Kind) }
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 
 	libraries := map[string]*Library{l.Identity.Key(): l}
 	load := func(owner *Library, identity Identity) (*Library, error) {
