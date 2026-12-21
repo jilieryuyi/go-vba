@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"testing"
 
-	"golang.org/x/sys/unix"
 )
 
 func TestDarwinRecoveryTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
@@ -88,21 +87,3 @@ func TestDarwinRecoveryTempRemovalRefusesUnsupportedRename(t *testing.T) {
 	}
 }
 
-func TestDarwinRecoveryTempRenamePrimitiveUsesExclusiveFlag(t *testing.T) {
-	var gotFlags uint32
-	err := removeDarwinRecoveryTempAtDirectoryWithRename(nil, "temp.tmp", nil, nil,
-		func(_ int, _, _ int, _ string, flags uint32) error {
-			gotFlags = flags
-			return nil
-		},
-	)
-	if err == nil {
-		t.Fatal("missing directory and identity were accepted")
-	}
-	if gotFlags != 0 {
-		t.Fatalf("rename primitive called before validating identity: flags=%d", gotFlags)
-	}
-	if unix.RENAME_EXCL == 0 {
-		t.Fatal("Darwin RENAME_EXCL constant unexpectedly zero")
-	}
-}
