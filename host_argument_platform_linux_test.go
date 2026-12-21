@@ -1416,9 +1416,7 @@ func TestWALSnapshotPinnedTempCleanupPreservesHardLinkAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range entries {
-		if strings.Contains(entry.Name(), ".cleanup-") {
-			t.Fatalf("quarantine entry leaked after rejected hard-link cleanup: %q", entry.Name())
-		}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after rejected hard-link cleanup = %v, want only WAL and restored temp", entries)
 	}
 }
