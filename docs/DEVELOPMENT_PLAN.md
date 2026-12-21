@@ -1,3 +1,13 @@
+
+## 2026-12-21 — CoClass default-source alias identity regression strengthening
+
+- [x] Strengthen the existing CoClass fixture so two differently named aliases in the external library both resolve to the same dispatch IID.
+- [x] Assert the aggregate still contains exactly one `DefaultSources` identity; this verifies deduplication is based on resolved identity rather than alias spelling.
+- [x] Keep coverage in `internal/typelib/coclass_resolution_test.go`; no additional test file.
+- [ ] Wait for Actions jobs and run the focused/full platform validation; repair any actual failures without blocking further implementation.
+- Progress: regression fixture strengthened and committed; CI validation pending.
+- Commit: `91df7c7c`.
+
 ## 2026-12-21 — CoClass default-source identity deduplication
 
 - [x] Audit the resolved CoClass interface-set aggregation for consistency between implemented, source, and default-source identity handling.
