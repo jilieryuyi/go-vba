@@ -600,8 +600,8 @@ func TestResolveInterfaceMembersWithProviderReusesDeclaringLibrarySnapshot(t *te
 	if err != nil {
 		t.Fatalf("resolve inherited members: %v", err)
 	}
-	if loads != 2 {
-		t.Fatalf("external snapshot loads = %d, want 2 (one inheritance traversal and one member snapshot)", loads)
+	if loads != 1 {
+		t.Fatalf("external snapshot loads = %d, want 1 shared snapshot across inheritance and member materialization", loads)
 	}
 	if len(members) != 3 {
 		t.Fatalf("resolved members = %d, want root plus two external declarations", len(members))
