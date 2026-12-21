@@ -80,7 +80,7 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if err := validateNativeAutomationByRefDescriptor(value, scope); err != nil {
 		return nil, err
 	}
-	initial, _, err := readAutomationReference(value.Reference)
+	initial, _, err := readAutomationReferenceSnapshot(value.Reference)
 	if err != nil { return nil, err }
 	result, buildErr := buildNativeAutomationByRefArgument(value, scope, &initial)
 	if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
