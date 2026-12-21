@@ -16996,3 +16996,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain actual Windows and Unix CI execution results. Latest observed workflow run `50865427827` remains queued with all three jobs queued; this is infrastructure backlog, not a pass or a failure.
 - [ ] Continue with any actionable failures from native runners; do not claim unexecuted tests passed.
 - Progress: plan reconciliation commit pending.
+
+
+## 2026-12-22 — Abort Linux stale-temp cleanup when WAL path identity changes
+
+- [x] Revalidate the WAL path immediately after directory enumeration and before any quarantine mutation; a replacement now aborts cleanup without touching stale snapshot temps.
+- [x] Revalidate after each quarantine transition and before unlink. If the WAL path changed during that transition, the quarantine helper restores the temp entry rather than deleting it.
+- [x] Update the existing Linux regression tests to assert stale temp preservation and the expected directory-sync behavior for both replacement windows; tests remain grouped in `host_argument_platform_linux_test.go`.
+- [ ] Run Linux/macOS/Windows CI and verify the new behavior on native runners; all observed runs remain queued, so runtime validation is pending.
+- Progress: implementation commit `537956c42d625b285001643af98c54b5ac0e7720`; regression commit `a6a8dcd0753de6a23b0d596ed46680dabd2dd9b6`.
