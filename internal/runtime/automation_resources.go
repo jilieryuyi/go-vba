@@ -16,6 +16,7 @@ import (
 type AutomationResourceScope struct {
 	mu           sync.Mutex
 	resources    []*AutomationResource
+	deferredDetach map[*AutomationResource]struct{}
 	closed       bool
 	closing      bool
 	closeAttempt *automationResourceScopeCloseAttempt
@@ -334,21 +335,26 @@ func (s *AutomationResourceScope) Close() error {
 	}
 
 	s.mu.Lock()
-	s.closeErr = result
-	s.closing = false
-	s.mu.Unlock()
-
-	// Recheck after opening the scope: a direct resource Close may have
-	// completed just after the first reconciliation observed it as pending.
-	// Its detach may have been deferred by the closing state, so retry it now.
-	for _, resource := range pending {
-		if resource.isDone() {
-			detachAutomationResource(s, resource)
+	// Detaches attempted during this close pass are recorded by
+	// detachAutomationResource. Apply them atomically with reopening the scope,
+	// so no new Close pass can overtake this one and no completed resource is
+	// lost in the transition.
+	for resource := range s.deferredDetach {
+		for i, candidate := range s.resources {
+			if candidate == resource {
+				copy(s.resources[i:], s.resources[i+1:])
+				s.resources[len(s.resources)-1] = nil
+				s.resources = s.resources[:len(s.resources)-1]
+				break
+			}
 		}
 	}
-
+	s.deferredDetach = nil
+	s.closeErr = result
+	s.closing = false
 	attempt.err = result
 	close(attempt.done)
+	s.mu.Unlock()
 	return result
 }
 
@@ -811,6 +817,10 @@ func detachAutomationResource(owner *AutomationResourceScope, resource *Automati
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
 	if owner.closing {
+		if owner.deferredDetach == nil {
+			owner.deferredDetach = make(map[*AutomationResource]struct{})
+		}
+		owner.deferredDetach[resource] = struct{}{}
 		return
 	}
 	for i, candidate := range owner.resources {
