@@ -18682,9 +18682,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a deterministic FreeBSD test seam proving `EOPNOTSUPP` leaves the original marker identity and contents untouched.
 - [ ] Execute the FreeBSD version-boundary, replacement, and unsupported-filesystem tests on native 15.1/16.x with UFS and ZFS; macOS cross-compilation cannot validate these semantics.
 - [x] Re-audit generic non-Linux/non-Windows recovery-temp cleanup: it captures identities and rejects replacements detected before the final path check, but `os.Remove(path)` still has a final check-to-remove race. Existing tests cover replacement after enumeration, not the final race.
-- [ ] Design per-platform recovery-temp quarantine/unlink implementations (Darwin `RENAME_EXCL`, FreeBSD 15.1+ `renameat2`, and verified primitives or explicit safe refusal elsewhere) without using overwrite-capable `os.Rename` as a substitute.
-- [ ] Add deterministic recovery-temp tests for each implemented platform path in existing grouped test files; keep the portable fallback limitation explicit until it can be closed.
-- Progress: FreeBSD unsupported-filesystem behavior now has regression coverage; generic recovery-temp final-component race remains open and is the next implementation target.
+- [x] Implement Darwin `RENAME_EXCL` and FreeBSD 15.1+ `renameat2` recovery-temp quarantine without using overwrite-capable `os.Rename`; other BSD/Unix targets remain on the documented portable fallback pending primitive review.
+- [x] Add deterministic Darwin and FreeBSD recovery-temp regressions in existing platform-grouped test files; keep the portable fallback limitation explicit until it can be closed.
+- Progress: Darwin and FreeBSD now have dedicated identity-checked exclusive-quarantine paths; generic recovery-temp final-component race remains open only on the other portable fallback targets.
 
 
 ## 2026-12-22 — Darwin recovery-temp atomic quarantine
