@@ -1993,7 +1993,7 @@ func TestAutomationResourceEarlyCloseDetachesFromOpenScope(t *testing.T) {
 	}
 }
 
-func TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable(t *testing.T) {
+func TestAutomationResourceDisownDuringScopeCloseIsRejected(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var scope AutomationResourceScope
@@ -2002,33 +2002,21 @@ func TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable(t *testing.
 		transferredCalls.Add(1)
 		return nil
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = scope.Own(func() error {
-		close(started)
-		<-release
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
+	_, err = scope.Own(func() error { close(started); <-release; return nil })
+	if err != nil { t.Fatal(err) }
 	closeDone := make(chan error, 1)
 	go func() { closeDone <- scope.Close() }()
 	<-started
-	if err := transferred.Disown(); err != nil {
-		t.Fatalf("Disown of a not-yet-closing resource: %v", err)
+	if err := transferred.Disown(); err == nil {
+		t.Fatal("Disown succeeded after Scope.Close had started")
 	}
 	close(release)
-	if err := <-closeDone; err != nil {
-		t.Fatal(err)
+	if err := <-closeDone; err != nil { t.Fatal(err) }
+	if got := transferredCalls.Load(); got != 1 {
+		t.Fatalf("scope-owned cleanup calls = %d, want 1", got)
 	}
-	if got := transferredCalls.Load(); got != 0 {
-		t.Fatalf("transferred cleanup calls = %d, want 0", got)
-	}
-	if len(scope.resources) != 0 {
-		t.Fatalf("pending resources after close = %d, want 0", len(scope.resources))
-	}
+	if len(scope.resources) != 0 { t.Fatalf("pending resources after close = %d, want 0", len(scope.resources)) }
 }
 
 func TestAutomationResourceScopeDisownRacingCloseHasSingleOwner(t *testing.T) {
