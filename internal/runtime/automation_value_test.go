@@ -790,13 +790,14 @@ type automationOwnedObjectFixture struct {
 	clones int
 	closed int
 	failClone bool
+	failCloneAt int
 	failClose bool
 	lastClone *automationOwnedObjectFixture
 	cloneValues []*automationOwnedObjectFixture
 }
 
 func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (Object, error) {
-	if fixture.failClone {
+	if fixture.failClone || (fixture.failCloneAt > 0 && fixture.clones+1 == fixture.failCloneAt) {
 		return nil, fmt.Errorf("fixture clone failure")
 	}
 	fixture.clones++
@@ -2163,6 +2164,44 @@ func TestAutomationValueToVariantRollsBackRepeatedOwnedByRefAliasesIndependently
 	}
 
 	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
+
+
+func TestAutomationValueToVariantRollsBackEarlierAliasWhenLaterSnapshotCloneFails(t *testing.T) {
+	object := &automationOwnedObjectFixture{failCloneAt: 2}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/repeated-byref-alias-clone-failure",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byRef := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value:   []AutomationValue{byRef, byRef},
+	}
+
+	if _, err := AutomationValueToVariant(value); err == nil {
+		t.Fatal("expected second alias snapshot clone to fail")
+	}
+	if object.clones != 1 || len(object.cloneValues) != 1 {
+		t.Fatalf("successful snapshot clones = %d (%d recorded), want one", object.clones, len(object.cloneValues))
+	}
+	if object.cloneValues[0].closed != 1 {
+		t.Fatalf("first alias rollback Release calls = %d, want exactly one", object.cloneValues[0].closed)
+	}
+	if object.closed != 0 {
+		t.Fatal("failed second snapshot clone released the source object")
+	}
+
 	if err := cell.Close(); err != nil {
 		t.Fatalf("close source reference cell: %v", err)
 	}
