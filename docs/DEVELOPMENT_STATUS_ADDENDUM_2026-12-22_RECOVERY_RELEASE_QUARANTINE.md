@@ -45,3 +45,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Commits: `f5ff51b2` (per-lease test seam), `f4ee4944` (Release-level Linux regression), `22cdd1bc` (plan status).
 - CI: no push run was returned for the test commit at the time of inspection. Previous run #28539 (ID `50918212574`) remains the latest observed workflow for the preceding documentation commit; inspect its jobs and the new test commit's checks again. No runtime pass is claimed because this GitHub-only workflow has no local Go execution.
 - Progress: Release-level restore-collision/error-aggregation test implemented and recorded; cross-platform runner validation and temp-cleanup identity remediation remain open.
+
+
+## CI follow-up — 2026-12-22
+
+- Push run #28541 (ID `50918418508`) is associated with the Release-level regression commit `f4ee4944`; its Linux Go test, Windows native Automation, and macOS Unix jobs are all still queued with no steps/logs.
+- Push run #28542 (ID `50918462595`) is associated with the development-plan update `22cdd1bc`; all three jobs are likewise queued with no steps/logs.
+- Follow-up test cleanup commit `873251b8` removes a brittle exact directory-entry-count assertion; the test instead directly verifies both required marker contents. No workflow run was returned for that follow-up commit at inspection time.
+- Therefore no compile/test/race/vet/native-platform result is claimed. Continue development and revisit the queued runs; fix any concrete CI failure once logs exist.
