@@ -404,7 +404,7 @@ func TestNativeAutomationSafeArrayPutFailureDefersDestroyUntilTemporaryVariantRe
 	}()
 	putCalls, clearCalls, destroyCalls := 0, 0, 0
 	var events []string
-safeArrayPutElementCall = func(array, indices, value unsafe.Pointer) uintptr {
+safeArrayPutElementCall = func(array uintptr, indices unsafe.Pointer, value unsafe.Pointer) uintptr {
 		putCalls++
 		if putCalls == 2 {
 			events = append(events, "put-failed")
@@ -535,14 +535,14 @@ func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *tes
 	nativeCOMReleaseCall = func(_ uintptr, pointer uintptr) { releases[pointer]++ }
 
 	const arrayPointer = uintptr(0x778800)
-	safeArrayCreateCall = func(vartype, dimensions, bounds unsafe.Pointer) (uintptr, error) {
+	safeArrayCreateCall = func(vartype, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
 		if vartype != uintptr(AutomationVTVariant) { t.Fatalf("SAFEARRAY element VARTYPE=%#x", vartype) }
 		if dimensions != 1 { t.Fatalf("SAFEARRAY dimensions=%d want 1", dimensions) }
 		if bounds == 0 { t.Fatal("SAFEARRAY bounds pointer is NULL") }
 		return arrayPointer, nil
 	}
 	var copied []uintptr
-safeArrayPutElementCall = func(gotArray, _ unsafe.Pointer, value unsafe.Pointer) uintptr {
+safeArrayPutElementCall = func(gotArray uintptr, _ unsafe.Pointer, value unsafe.Pointer) uintptr {
 		if gotArray != arrayPointer { t.Fatalf("SafeArrayPutElement array=%#x", gotArray) }
 		layout := (*nativeVARIANTARGLayout)(value)
 		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
@@ -687,7 +687,7 @@ func TestNativeAutomationSafeArrayElementSerializesAgainstClose(t *testing.T) {
 		return 0
 	}
 	getStarted, releaseGet := make(chan struct{}), make(chan struct{})
-safeArrayGetElementCall = func(got, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != pointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer) }
 		close(getStarted)
 		<-releaseGet
@@ -756,7 +756,7 @@ func TestNativeAutomationSafeArrayElementSerializesAgainstTransfer(t *testing.T)
 	}
 	getStarted := make(chan struct{})
 	releaseGet := make(chan struct{})
-safeArrayGetElementCall = func(got, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != pointer {
 			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer)
 		}
@@ -847,7 +847,7 @@ func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T)
 	}()
 
 	createCalls := 0
-	safeArrayCreateCall = func(_, _, _ unsafe.Pointer) (uintptr, error) {
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
 		switch createCalls {
 		case 1:
@@ -861,7 +861,7 @@ func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T)
 	}
 
 	var inserted []struct { array uintptr; vartype uint16; nested uintptr }
-safeArrayPutElementCall = func(array, _, element unsafe.Pointer) uintptr {
+safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, element unsafe.Pointer) uintptr {
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(element))
 		entry := struct { array uintptr; vartype uint16; nested uintptr }{array: array, vartype: layout.vt}
 		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
@@ -925,14 +925,14 @@ func TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuter
 	}()
 
 	createCalls, putCalls, clearCalls := 0, 0, 0
-	safeArrayCreateCall = func(_, _, _ unsafe.Pointer) (uintptr, error) {
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
 		if createCalls == 1 { return 0x3000, nil }
 		if createCalls == 2 { return 0x4000, nil }
 		t.Fatalf("unexpected SafeArrayCreate call %d", createCalls)
 		return 0, nil
 	}
-safeArrayPutElementCall = func(array, _, _ unsafe.Pointer) uintptr {
+safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 		putCalls++
 		if array == 0x3000 { return uintptr(uint32(0x80004005)) }
 		return 0
