@@ -282,3 +282,22 @@ func TestRecoveryLeaseFallbackRemovalPreservesInvalidMarker(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRecoveryLeaseFallbackReadRejectsInvalidEntryNames(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("portable pathname fallback is not used on Linux")
+	}
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"../outside", filepath.Join("nested", "marker"), ""} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := readRecoveryLeaseMarkerAtRoot(root, rootInfo, name); err == nil {
+				t.Fatalf("readRecoveryLeaseMarkerAtRoot accepted invalid entry name %q", name)
+			}
+		})
+	}
+}
