@@ -16977,3 +16977,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests and all platform CI; validate the Windows directory enumeration FileInfo identity behavior against actual execution.
 - [ ] Review error aggregation and directory durability semantics for Windows, whose directory sync helper is explicitly best-effort/unsupported.
 - Progress: implementation commit 7e9fdd669ab6abfc490b17be028361996506e216; race regression commit e8bf26dfc58f54c972e7e4f8ec53af7ef71c318a. Runtime validation pending.
+
+
+## 2026-12-22 — Freeze Windows WAL entry identity before race injection
+
+- [x] Move `DirEntry.Info` identity capture ahead of the invocation-scoped post-enumeration callback. Windows directory-entry metadata can be lazily resolved; capturing it after the callback would compare the replacement against itself and make the race regression ineffective.
+- [x] Retain opened-handle metadata validation and `os.SameFile` comparison before handle-based delete disposition.
+- [x] Keep the deterministic rename-and-replace regression, now exercising a true pre-hook identity snapshot.
+- [ ] Execute Windows native race/reparse tests and cross-platform CI; confirm `FileInfo` identity semantics and NT disposition behavior in a real Windows runner.
+- [ ] Continue reviewing partial-cleanup error aggregation and the documented lack of guaranteed Windows directory fsync.
+- Progress: implementation commit 862e00052815c69439e24265c83d38ed02da9986. Runtime validation pending; no queued job counted as passing.
