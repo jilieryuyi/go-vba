@@ -14128,7 +14128,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-21 — TypeLib vtable address overflow follow-up
 
 - [x] Match the ITypeInfo vtable accessor's two-stage arithmetic validation in nativeAutomationTypeLibMethod: reject both slot multiplication overflow and vtable + offset address overflow before dereferencing.
-- [x] Add regression coverage to the existing internal/runtime/automation_typelib_native_windows_test.go for nil object/vtable, slot multiplication overflow, address addition overflow, and a valid slot lookup.
+- [x] Add regression coverage to the existing internal/runtime/automation_typelib_native_windows_test.go for nil object/vtable/method slot, slot multiplication overflow, address addition overflow, and a valid slot lookup.
 - [x] Keep the tests in the existing TypeLib native test module; no new test file created.
 - [ ] Run focused Windows/amd64 native tests and Vet/checkptr, plus Linux full suite and Windows cross-compilation; do not claim success until Actions jobs execute.
 - Progress: guard and regression committed; execution validation pending.
@@ -14136,3 +14136,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - CI checkpoint (2026-12-21): overflow-guard commit 5137bc4c triggered Run #27069 (50731771708), cancelled before jobs were exposed; regression commit 8a65eb53 triggered Run #27070 (50731786309), also cancelled before jobs were exposed. Neither run is a pass. Continue implementation and retry validation when Actions allocates runners.
+
+- Regression follow-up: b06eac50 adds an explicit nil ITypeLib method-slot case to the same consolidated test; no new test file.
