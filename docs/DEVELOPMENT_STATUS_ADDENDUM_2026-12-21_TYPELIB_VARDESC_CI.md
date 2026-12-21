@@ -1,0 +1,31 @@
+# TypeLib VARDESC validation and CI checkpoint — 2026-12-21
+
+## Main branch checkpoint
+
+- Branch: `main`
+- HEAD at inspection: `31f956c6bc0c83a577faab3fb1a61a902d10c439` (`docs: track VARDESC flag validation`).
+- Recent implementation commits:
+  - `39aa0f9d`: reject reserved VARDESC VARFLAGS bits while accepting the documented mask `0x1fff`.
+  - `378c029d`: grouped regression coverage for documented flags, all documented flags, and reserved bits.
+  - `ec12c93b`: enforce VARKIND/constant-value ownership invariants.
+- Recent Actions:
+  - Run #27227 (ID `50757898122`), source commit `39aa0f9d`: cancelled; no jobs were exposed.
+  - Run #27228 (ID `50757926486`), test commit `378c029d`: cancelled; no jobs were exposed.
+  - Run #27229 (ID `50757977315`), current HEAD: pending; Jobs endpoint returned an empty list.
+- These runs provide no executable test evidence. Do not mark Linux, Windows native, Vet/checkptr, race, or cross-architecture validation as passed.
+
+## Completed implementation
+
+- [x] Reject unknown/reserved `VARFLAGS` bits using the documented Automation mask; preserve `FIMMEDIATEBIND`.
+- [x] Keep the regression cases in the existing Windows native TypeLib test module.
+- [x] Validate VARKIND discriminants and require a copied constant value only for `VAR_CONST`.
+- [x] Preserve existing COM descriptor release scope and avoid creating a separate test file for this increment.
+
+## Remaining work and progress
+
+- [ ] Validate the current main HEAD on an Actions runner that actually creates jobs: Linux full tests, race, Vet; Windows amd64 native TypeLib tests, Vet/checkptr; Windows amd64/arm64 cross-compilation.
+- [ ] Continue the constant VARIANT versus declared TYPEDESC compatibility audit. Do not use naive scalar equality: aliases and user-defined enum types need Automation-aware handling.
+- [ ] Add focused regression coverage in the existing TypeLib native test file for any confirmed compatibility rule.
+- [ ] Continue auditing FUNCDESC/VARDESC early-return cleanup and BSTR/VARIANT ownership only where a concrete unhandled path is demonstrated.
+
+Progress: source-level VARDESC kind/value/flag validation is implemented and has grouped tests; runtime/CI validation remains unverified because recent Actions runs were cancelled or queued without jobs. No CI pass is claimed.
