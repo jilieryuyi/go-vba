@@ -25244,3 +25244,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No runtime behavior changed. This avoids overstating protection against a same-directory adversary.
 - Push-run lookup for `16ad1abc8742dba56429943613c9a01727f0411b` returned no associated run at inspection time. This is not evidence of a pass or failure; runner-backed validation remains open.
 - Plan update: `8cdcc3fc76c52bf741fb0aadbfec312f654127f4`.
+
+
+## 2026-12-22 — Direct Linux renameat2 no-replace regression
+
+- Added `TestLinuxRenameAt2NoReplacePreservesExistingDestination` to the existing `host_argument_platform_linux_test.go`.
+- The test verifies an existing destination is rejected with `EEXIST`, and neither the source nor destination payload is overwritten or lost. This directly covers the no-replace primitive used by WAL marker quarantine.
+- Kept the regression in the existing Linux platform test file; no additional test file was created.
+- Commits: test `a09e4e7980bdfec5201e09d5404d86b93f7b5c68`; follow-up correction `38a1e6333e520810ce4e210075ff6dbaaed3ac83`.
+- Validation: no local Go test execution is claimed. Latest observed Actions run #27959 remains queued with all three jobs queued; runner-backed validation remains pending.
+- Plan update: `6d154a06b4851c546bf3cad15abd90693be3fe1f`.
