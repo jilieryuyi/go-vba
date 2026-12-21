@@ -16229,3 +16229,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Update CI blocker issue #10 with the latest evidence and the distinction between runner allocation and source test failures.
 - [ ] Resume runner-backed validation when GitHub assigns jobs; resolve any actual source/test diagnostics without skipping stages.
 - Progress: issue #10 follow-up comment 7917588398; runs #27832–#27843 are still queued at this checkpoint. No new source defect was confirmed, so no speculative runtime patch was made. CI acceptance remains blocked by missing runner execution.
+
+## 2026-12-21 — Preserve nil panics in durable transaction callbacks
+
+- [x] Audit staging and publication panic conversion in `HostArgumentTransactionOperationCoordinator.Execute`.
+- [x] Replace `recover() != nil` detection with a completion-flag guard in both callback wrappers, so panic(nil) is converted to an error even with legacy `GODEBUG=panicnil=1` behavior.
+- [x] Preserve callback panic payloads where recover supplies one; clear publisher/token outputs on panic so Execute records Unknown rather than advancing with partial callback output.
+- [x] Add grouped regression cases for error-valued and nil panics in both staging and publication wrappers in existing `govba_test.go`; no new test file.
+- [ ] Run focused/full Go tests, race, Vet, Windows native/checkptr, and Windows amd64/arm64 cross-compilation on actual CI runners.
+- Progress: implementation `d476464a4e9f90e07dfbbd1f4ccb428fe1624fce`; regression tests `e1a202b5804e2552a2e8931cb80456d70e8faa9f`. Runner-backed validation pending.
