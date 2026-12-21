@@ -508,6 +508,17 @@ type nativeAutomationVariantLayout struct {
 	Data [16]byte
 }
 
+// nativeAutomationReadVariantPointer validates the native VARIANT alignment
+// before copying a VARDESC constant payload out of COM-owned memory.
+func nativeAutomationReadVariantPointer(pointer uintptr) (nativeAutomationVariantLayout, error) {
+	if err := nativeAutomationValidateDescriptorPointer(
+		pointer, unsafe.Alignof(uintptr(0)), "VARDESC constant VARIANT",
+	); err != nil {
+		return nativeAutomationVariantLayout{}, err
+	}
+	return *(*nativeAutomationVariantLayout)(unsafe.Pointer(pointer)), nil
+}
+
 type nativeAutomationParamDescExLayout struct {
 	Size uint32
 	_ uint32
@@ -1084,7 +1095,11 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
 				return nil, fmt.Errorf("VARDESC %d is constant but has nil VARIANT pointer", index)
 			}
-			raw := *(*nativeAutomationVariantLayout)(unsafe.Pointer(desc.Value))
+			raw, readErr := nativeAutomationReadVariantPointer(desc.Value)
+			if readErr != nil {
+				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+				return nil, fmt.Errorf("VARDESC %d constant: %w", index, readErr)
+			}
 			decoded, decodeErr := nativeAutomationVariantDefault(raw)
 			if decodeErr != nil {
 				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
