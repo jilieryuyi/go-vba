@@ -239,3 +239,46 @@ func TestRecoveryLeaseFallbackRemovalDoesNotBlockOnFIFOReplacement(t *testing.T)
 		t.Fatalf("original marker identity was not preserved: info=%v err=%v", movedInfo, err)
 	}
 }
+
+
+func TestRecoveryLeaseFallbackRemovalPreservesInvalidMarker(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("portable pathname fallback is not used on Linux")
+	}
+	tests := []struct {
+		name string
+		data []byte
+		want []byte
+	}{
+		{name: "content-mismatch", data: []byte("actual marker"), want: []byte("different marker")},
+		{name: "oversized", data: bytes.Repeat([]byte("x"), 64*1024+1), want: bytes.Repeat([]byte("x"), 64*1024+1)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			rootInfo, err := os.Stat(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(root, ".recovery-lease-key-invalid.tmp")
+			if err := os.WriteFile(path, tt.data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.Lstat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := removeRecoveryEntryAtRoot(root, rootInfo, filepath.Base(path), tt.want); err == nil {
+				t.Fatal("portable cleanup accepted an invalid recovery marker")
+			}
+			after, err := os.Lstat(path)
+			if err != nil || !os.SameFile(before, after) {
+				t.Fatalf("invalid marker identity changed: before=%v after=%v err=%v", before, after, err)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(got, tt.data) {
+				t.Fatalf("invalid marker content changed: got=%d bytes err=%v", len(got), err)
+			}
+		})
+	}
+}
