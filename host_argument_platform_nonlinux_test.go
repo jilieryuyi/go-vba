@@ -334,3 +334,49 @@ func TestPortableWALWriterLeaseRemovalDoesNotFollowReplacedParent(t *testing.T) 
 	}
 }
 
+
+func TestWALSnapshotPortablePinnedCleanupRejectsReplacedParentBeforeMutation(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows directory-handle rename semantics differ")
+	}
+	parent := t.TempDir()
+	root := filepath.Join(parent, "wal")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "journal.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	orphan := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"orphan.tmp")
+	const orphanPayload = "orphan in pinned original directory"
+	if err := os.WriteFile(orphan, []byte(orphanPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := root + ".original"
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("portable cleanup accepted a replaced WAL parent directory")
+	}
+	if got, err := os.ReadFile(filepath.Join(displaced, filepath.Base(orphan))); err != nil || string(got) != orphanPayload {
+		t.Fatalf("cleanup mutated pinned original directory: payload=%q err=%v", got, err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("replacement directory was modified: %v", entries)
+	}
+}
