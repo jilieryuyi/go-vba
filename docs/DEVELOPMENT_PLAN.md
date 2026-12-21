@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL marker replacement regression CI execution checkpoint
+
+- [x] Confirm the pinned-directory marker replacement regression is committed on `main` and remains grouped in the existing `host_argument_test.go`.
+- [x] Triggered push workflow for HEAD `6ad150d6863d4f4ba054449a51352f07cc1bca8c`: run `50892431343` (run number `28338`).
+- [x] Inspect all jobs: Linux Go 1.23, Windows native Automation Go 1.23, and macOS Unix Go 1.23 are present.
+- [ ] Obtain actual runner assignment, step summaries, and logs; at inspection all three jobs are `queued`, with `steps=null` and no logs. This is not a validation pass.
+- [ ] After runner allocation, fix any actionable focused/full/race/vet/platform failures and record evidence here. Continue source-level work while the runner blocker remains open.
+- Progress: regression implementation and CI dispatch are complete; runtime validation is still pending. CI blocker remains tracked by [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10).
+
 ## 2026-12-22 — pinned-directory WAL marker replacement regression
 
 - [x] Audit platform implementations of `removeHostArgumentTransactionWALLeaseMarkerAtDirectory` (Linux, Windows, portable fallback).
