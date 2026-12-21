@@ -42,6 +42,13 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 		return nil, nil, err
 	}
 	closeDirectory := func() { _ = directory.Close() }
+	// The portable fallback cannot open the WAL relative to this descriptor.
+	// Check that the pathname still resolves to the directory we just pinned
+	// before any pathname-based creation can have side effects.
+	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, path); err != nil {
+		closeDirectory()
+		return nil, nil, err
+	}
 
 	// Refuse an existing symlink/reparse point before opening. The post-open
 	// Lstat/Stat identity comparison below also catches replacement between
@@ -76,6 +83,14 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 		return nil, nil, fmt.Errorf("WAL entry changed or is not a regular file")
 	}
 	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
+		_ = file.Close()
+		closeDirectory()
+		return nil, nil, err
+	}
+	// Revalidate the pinned parent after the pathname-based open. This does
+	// not make the portable fallback race-free, but prevents returning a WAL
+	// handle opened through a parent path that changed during the operation.
+	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, path); err != nil {
 		_ = file.Close()
 		closeDirectory()
 		return nil, nil, err
