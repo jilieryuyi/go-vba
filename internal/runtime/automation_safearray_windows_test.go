@@ -215,6 +215,50 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) ui
 }
 
 
+func TestNativeAutomationSafeArrayElementUsesCOMDimensionOrder(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 3, 0 }
+	lowers := []int32{7, -2, 4}
+	uppers := []int32{8, 0, 5}
+	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = lowers[int(dimension)-1]
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = uppers[int(dimension)-1]
+		return 0
+	}
+	var received [3]int32
+	safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
+		copy(received[:], unsafe.Slice((*int32)(indices), 3))
+		layout := (*nativeVARIANTARGLayout)(output)
+		layout.vt = uint16(AutomationVTI4)
+		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 99)
+		return 0
+	}
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		*(*nativeVARIANTARGLayout)(pointer) = nativeVARIANTARGLayout{}
+		return 0
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x4455}
+	value, err := array.Element(7)
+	if err != nil {
+		t.Fatalf("Element(7): %v", err)
+	}
+	if value.VARTYPE != AutomationVTI4 || value.Value != int32(99) {
+		t.Fatalf("decoded element=%#v, want VT_I4 99", value)
+	}
+	want := [3]int32{8, -2, 5}
+	if received != want {
+		t.Fatalf("SafeArrayGetElement indices=%v, want COM right-most-first %v", received, want)
+	}
+}
+
 func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
 	portable := []ArrayBound{{Lower: 2, Upper: 3}, {Lower: -1, Upper: 1}}
 	got, err := nativeSafeArrayBounds(portable)
