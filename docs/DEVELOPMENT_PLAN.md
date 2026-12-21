@@ -14364,3 +14364,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Windows/amd64 native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: decoder guard and consolidated regression committed; executable CI validation remains pending.
 - Commits: `2bbac9308a8e`, `420e5fea648f`.
+
+
+## 2026-12-21 — VARIANT scalar decoding boundary coverage
+
+- [x] Add table-driven boundary coverage for signed/unsigned 8/16/32/64-bit integer variants.
+- [x] Cover R4/R8, both VARIANT_BOOL values, and negative sub-unit CY formatting.
+- [x] Keep all regression cases in the existing native TypeLib test file.
+- [ ] Run focused Windows native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: scalar boundary regression committed; execution remains blocked pending an available Actions runner.
+- Commit: `6e144db78549`.
