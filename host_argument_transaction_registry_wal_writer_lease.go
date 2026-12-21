@@ -34,6 +34,10 @@ type hostArgumentTransactionWALWriterLease struct {
 	directoryInfo os.FileInfo
 }
 
+// verifyHostArgumentTransactionWALWriterDirectoryAfterCreate is isolated so
+// tests can deterministically exercise the post-create rollback boundary.
+var verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = verifyHostArgumentTransactionWALWriterDirectory
+
 var hostArgumentTransactionWALWriterLeases = struct {
 	sync.Mutex
 	byPath map[string]*hostArgumentTransactionWALWriterLeaseEntry
@@ -129,7 +133,7 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 		return nil, errors.Join(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err), cleanupErr)
 	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo}
-	if err := verifyHostArgumentTransactionWALWriterDirectory(lease); err != nil {
+	if err := verifyHostArgumentTransactionWALWriterDirectoryAfterCreate(lease); err != nil {
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
 		return nil, errors.Join(err, cleanupErr)
 	}
