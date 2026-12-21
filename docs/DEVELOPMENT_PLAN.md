@@ -18228,3 +18228,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Extend the existing grouped AIX/Solaris directory-trust regression to assert that open is also rejected while the directory is group/world-writable; retain marker-preservation and successful cleanup assertions.
 - [ ] Run AIX/ppc64 and Solaris/amd64 cross-compilation and native tests, plus full suite/race/vet and Windows/macOS CI when runners execute. Queued jobs are not validation passes.
 - Progress: create/open/remove now share the same partial owner/mode boundary. Extended ACL inspection and inode-conditional unlink remain explicit limitations.
+
+
+
+## 2026-12-22 — AIX/Solaris lease trust-gate parity and CI recheck
+
+- [x] Re-audit the current AIX/Solaris descriptor-relative writer-lease create/open/remove entry points after the open-path correction; all three now apply the same effective-user ownership and group/world-write directory gate.
+- [x] Confirm the grouped regression exercises create, open, and remove rejection while the pinned directory is group/world-writable, verifies marker preservation, and verifies cleanup after restoring mode 0700.
+- [x] Inspect push workflow run #28475 (ID 50910410859) for HEAD cdcd2e2c14f81df19596ce5004809e70ae3385da; Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs remain queued with null steps and no logs.
+- [x] Reconfirm Issue #10 remains open; this is a pre-runner allocation blocker, not an observed Go test failure. Do not mark any runtime validation as passed.
+- [ ] Continue the ACL API investigation only against documented AIX/Solaris interfaces and verified Go bindings; do not add guessed ABI/cgo code or treat owner/mode checks as full ACL enforcement.
+- [ ] Resolve the AIX/Solaris final-component replacement race only if a documented atomic primitive with verified semantics is available; current descriptor-relative Unlinkat is not inode-conditional.
+- [ ] Run AIX/ppc64 and Solaris/amd64 cross-builds, focused/full tests, race, vet, and native platform suites when Actions allocates runners; fix any actual failures without bypassing gates.
+- Progress: lease create/open/remove trust-gate parity and grouped regression are implemented. ACL completeness, inode-conditional deletion, and runner-backed validation remain open.
