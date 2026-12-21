@@ -25472,3 +25472,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Fixed a retry gap in removeCreatedHostArgumentTransactionWALWriterLeaseMarker: if an earlier attempt removed the marker but failed the pinned-directory Sync, a later retry previously returned success on os.ErrNotExist without repeating the durability barrier.
 - The helper now syncs the retained directory on both the marker-present and marker-absent paths. Added a deterministic callback-scoped fault injection test to the existing host_argument_test.go; no new test file was added.
 - No local Go execution is available through the repository connector. Inspect the Actions run for this commit and require executed steps/logs before reporting focused/full/race/vet/platform validation.
+
+
+## 2026-12-22 — WAL lease directory-sync platform capability
+
+- Fixed a cross-platform mismatch: lease acquisition, failed-create cleanup, final release/retry, and verified stale-marker cleanup previously called os.File.Sync on directory handles unconditionally, although the platform capability helper explicitly reports directory fsync unsupported on Windows and generic fallback platforms.
+- Added a capability-aware path that retains directory-handle Sync on supported platforms and skips the unsupported directory flush on platforms whose implementation reports no directory-sync support. Marker file contents are still synced before the directory-entry durability step.
+- Added a handle-scoped sync fault-injection field for deterministic lifecycle tests. Updated the existing release/reacquire regression to exercise the retained directory handle (the old path callback was bypassed by the non-nil directory handle); skip only where directory sync is not supported.
+- Limitation: Windows and generic fallback platforms do not gain Unix-equivalent directory-entry crash durability from this change; they avoid an unsupported operation and report that capability accurately.
+- Validation: pending gofmt, focused/full tests, race, vet, and native platform CI. No pass is claimed before runner logs.
