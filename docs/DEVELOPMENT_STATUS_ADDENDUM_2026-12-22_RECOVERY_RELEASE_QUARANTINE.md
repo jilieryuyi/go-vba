@@ -181,3 +181,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Source commits: `153de0d8` (initial guard), `82088733` (case-fold import), `78f29134` (Unicode-aware comparison), `06697c90` and `0ade8b69` (test fixture corrections), `fc7e7697` (valid operation identifiers), `b189cd75` (import ordering).
 - Validation: no local Go test execution is claimed in this GitHub-only editing pass. Run #28681 / #28682 were queued at last observation; inspect the workflow associated with the latest source/test commits and distinguish runner-allocation failures from actual Go failures.
 - File organization: source change remains in the existing lease implementation file; regressions remain grouped in `host_argument_test.go`.
+
+
+## CI follow-up — Recovery marker key-alias hardening
+
+- The source change is associated with push run #28690 (ID `50929632092`). Its Linux Go test, Windows native Automation, and macOS Unix validation jobs are all still queued with `steps=null` and no logs.
+- Earlier runs #28688 and #28689 were also queued when checked. This is consistent with the pre-existing runner-allocation blocker tracked by Issue #10; it is not evidence of a Go test failure or pass.
+- The expanded grouped test was normalized with gofmt-style formatting before commit. The implementation imports are sorted. Actual repository-wide `gofmt -l`, test, race, vet, Checkptr, and cross-target execution still require an assigned runner.
+- Latest test formatting commit: `c1ed9c26`. Keep the validation checklist open until a runner executes the checks and produces logs.
