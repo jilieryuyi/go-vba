@@ -1,3 +1,12 @@
+## 2026-12-21 — Honor cancellation before external TypeLib loads
+
+- [x] Audit shared `loadReferencedLibrary` path used by interface inheritance, alias traversal, and CoClass interface resolution.
+- [x] Check for nil/canceled contexts before invoking the Provider, so canceled operations do not start external library loads even when a Provider ignores cancellation.
+- [x] Add a regression in the existing `provider_resolution_test.go` proving an already-canceled external interface resolution returns `context.Canceled` before registry lookup.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows amd64/arm64 CI; inspect actual runner logs and fix failures.
+- Progress: guard and regression committed; execution validation pending.
+- Commits: `c4e955de` (implementation), `5c26d05a` (regression).
+
 ## 2026-12-21 — Consistent provider-free local CoClass resolution
 
 - [x] Extend the provider-on-demand contract to `ResolveCoClassInterfacesWithProvider`: local implemented/default/source interface references can resolve without a Provider.
