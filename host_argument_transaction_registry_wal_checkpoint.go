@@ -422,12 +422,44 @@ func cleanupStaleWALSnapshotTempsWithEnumerationHook(snapshotPath string, afterE
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: stale WAL snapshot temp %s changed after enumeration; refusing removal", candidate))
 			continue
 		}
-		if err := os.Remove(candidate); err != nil {
-			if !errors.Is(err, os.ErrNotExist) {
-				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, err))
-				continue
+		// Keep the opened object pinned while checking its identity and link
+		// count. This rejects hard-linked aliases and avoids trusting metadata
+		// obtained only from a replaceable pathname. The final os.Remove still
+		// has a documented check-to-unlink replacement window on this fallback.
+		file, openErr := os.Open(candidate)
+		if openErr != nil {
+			if !errors.Is(openErr, os.ErrNotExist) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: open stale WAL snapshot temp %s for identity check: %w", candidate, openErr))
 			}
 			continue
+		}
+		openedInfo, statErr := file.Stat()
+		var identityErr error
+		if statErr == nil && (!openedInfo.Mode().IsRegular() || !os.SameFile(currentInfo, openedInfo)) {
+			identityErr = fmt.Errorf("govba: stale WAL snapshot temp %s changed before handle validation; refusing removal", candidate)
+		}
+		if statErr == nil && identityErr == nil {
+			identityErr = verifyHostArgumentTransactionWALSingleLink(file)
+		}
+		if identityErr != nil || statErr != nil {
+			closeErr := file.Close()
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: validate stale WAL snapshot temp %s: %w", candidate, errors.Join(identityErr, statErr, closeErr)))
+			continue
+		}
+		removeErr := os.Remove(candidate)
+		closeErr := file.Close()
+		if removeErr != nil {
+			if !errors.Is(removeErr, os.ErrNotExist) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, removeErr), closeErr)
+				continue
+			}
+			if closeErr != nil {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: close stale WAL snapshot temp %s: %w", candidate, closeErr))
+			}
+			continue
+		}
+		if closeErr != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: close removed stale WAL snapshot temp %s: %w", candidate, closeErr))
 		}
 		removed = true
 	}
