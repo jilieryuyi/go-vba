@@ -14555,3 +14555,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: CARRAY flexible-bound arithmetic validation and regression tests committed; runner-backed verification remains pending.
 - Commits: `731eec7f`, `55c2b165`.
+
+
+## 2026-12-21 — Validate reserved fields in VARDESC constant VARIANTs
+
+- [x] Audit VARDESC constant decoding: VARTYPE modifiers were already rejected, but the three reserved words in the native VARIANT header were copied without validation.
+- [x] Reject nonzero reserved VARIANT fields before decoding any scalar payload, avoiding acceptance of malformed native metadata.
+- [x] Add grouped regression coverage for each reserved word in the existing Windows TypeLib native test file.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: reserved-field validation and three focused regression cases committed; CI runner-backed verification remains pending.
+- Commits: `978ebec3`, `eaeb7ddf`.
