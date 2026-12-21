@@ -17455,3 +17455,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Update explicit stale cleanup to close its pinned directory exactly once and to preserve close errors on the success path.
 - [ ] Validate actual Linux/Windows/macOS test execution, race, vet, and cross-compilation. Latest Actions run `50883983180` for main SHA `14ad115f3bcdd717020d7a6b13012119da393557` is queued; each job has `steps=null` and no logs. This is not a test pass.
 - Progress: source lifecycle, stale cleanup, platform replacement regressions, and deterministic retry test are implemented; CI execution remains the acceptance blocker.
+
+
+## 2026-12-22 — WAL lease directory-close failure recovery
+
+- [x] Fix acquire-after-cleanup bookkeeping: after marker removal and directory sync succeed, retire the zero-reference map entry before closing its pinned directory handle. A close error no longer leaves an unusable handle registered and blocking all future acquires.
+- [x] Apply the same ordering to final release: durable marker cleanup retires the in-process lease entry before closing the handle; report close errors without poisoning subsequent acquisitions.
+- [x] Retain a per-lease directory-close operation so fault injection can exercise close-error paths without introducing separate test files.
+- [x] Extend the existing consolidated WAL lease retry test to inject close errors during both acquire retry and final release, assert stale map entries are removed, and prove later acquisitions/releases still work.
+- [x] Make explicit stale-marker cleanup return directory-close failures on both normal and error exits instead of silently discarding deferred close errors.
+- [ ] Run focused WAL lease tests, full Linux/Windows/macOS CI, race, vet, and cross-compilation. Latest run `50884446701` for main SHA `db872b9bb289d0badf88d78ba377e9c76d411ac5` is queued; all previous observed runs remain queued without job steps/logs.
+- Progress: lease creation, failure cleanup, retry, normal release, stale cleanup, and close-error bookkeeping are implemented with regression coverage; execution validation remains pending runner allocation.
