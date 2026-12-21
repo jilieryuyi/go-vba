@@ -185,3 +185,13 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - No test files were added or split. The prior 65-diagnostic SAFEARRAY test inventory is not marked complete until the Windows Vet run reports the new baseline and remaining sites are reconciled.
 - Commits: `03fb032cef8e84d78389f35fa6c051d0097a8c43`, `d50f7549e02b16ed9b8f966aeea6ee8b4bfa20a0`, `567cbc9f7222ce13971bb73c5b2fac1162b80aee`, `fb450accac7a9a9a532d8398419bfed3c7de32c4`, `f624ea60d1a1741df046c7efc7708f9ee225c6a7`, `4beed4b41f35a133c21c807971f35c0ba16dcd08`, `79b3f9af55d62441eb1704d519f88b3c2cf0c87d`, `0c94396957c5f2cdce795c0832bc608a8567e4a2`, `c4452dc60252a90e7638ce29c21b487980bdeabd`, `ea5018d0a6209fafdf63085060c9856a3d5dcce9`, `e1d5e803c933bc1edd73b6846af426c00cfdad93`.
 - Latest Actions run #26623 is queued; no Windows compile, test, or Vet result is available.
+
+
+## SAFEARRAY typed callback re-inspection (2026-12-21)
+
+- Re-inspected the six existing SAFEARRAY Windows test modules after commits through `d932c7ff045999b030398cd58951349d79a23c33`.
+- Confirmed the current SAFEARRAY production callback seams carry bounds, indices, element values, and creation bounds as `unsafe.Pointer`; the native syscall boundary converts them to uintptr immediately. Test callbacks use typed parameters for these Go-memory addresses.
+- Confirmed the shared fake COM helper stores its vtable as `unsafe.Pointer` and registers a test cleanup KeepAlive root. SAFEARRAY descriptor handles and deliberately fabricated test handles remain opaque uintptr identities and must not be converted to Go pointers or dereferenced.
+- Remaining concrete follow-up: `variantClearCall` is still a shared `func(uintptr) uintptr` seam. SAFEARRAY tests that inspect temporary VARIANT storage convert this callback argument back to `unsafe.Pointer`. Audit all consumers before changing the shared seam; a dedicated typed SAFEARRAY cleanup seam may be lower-risk, but it must preserve the immediate OleAut32 ABI conversion and retry semantics.
+- The prior 65 SAFEARRAY test diagnostics came from run #26538 before the recent typed callback and fake-COM fixture commits. They are a historical baseline, not a current count. No post-change Windows Vet output exists because latest run #26625 is queued with empty job steps.
+- Status: pointer classification refined; no additional production change made because the remaining callback contract is shared and requires a consumer-wide compatibility review. A2 remains in progress; no validation pass is claimed.
