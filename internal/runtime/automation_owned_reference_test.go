@@ -2437,22 +2437,19 @@ func TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRet
 		t.Fatalf("pending after rejected Stage cleanup = %d, want 1", len(tx.pending))
 	}
 
-	// The outer Release remains blocked, while a second retry drains the
-	// newly queued rejected candidate. This obligation must not be overwritten
-	// when Commit later queues the outer owner's failed Release.
+	// The transaction cleanup mutex remains owned by Commit until the
+	// outer Release callback returns. A concurrent retry must therefore report
+	// an incomplete pass rather than execute a second Release concurrently.
 	secondRetryDone := make(chan error, 1)
 	go func() { secondRetryDone <- tx.RetryCleanup() }()
 	select {
 	case err := <-secondRetryDone:
-		if err != nil { t.Fatalf("RetryCleanup for reentrant candidate: %v", err) }
+		if err != nil { t.Fatalf("RetryCleanup while Commit Release is active: %v", err) }
 	case <-time.After(2 * time.Second):
-		t.Fatal("RetryCleanup did not finish while the outer Release was blocked")
+		t.Fatal("RetryCleanup waited for the active Commit Release callback")
 	}
-	if got := nestedCallbacks.Load(); got != 2 {
-		t.Fatalf("nested Release callbacks after retry = %d, want 2", got)
-	}
-	if len(tx.pending) != 0 {
-		t.Fatalf("pending after nested candidate retry = %d, want 0", len(tx.pending))
+	if got := nestedCallbacks.Load(); got != 1 {
+		t.Fatalf("nested Release callbacks while Commit is active = %d, want 1", got)
 	}
 
 	close(outerRelease)
@@ -2468,13 +2465,16 @@ func TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRet
 	if got := outerCallbacks.Load(); got != 1 {
 		t.Fatalf("outer Release callbacks after Commit = %d, want 1", got)
 	}
-	if len(tx.pending) != 1 {
-		t.Fatalf("pending after Commit = %d, want only the outer owner", len(tx.pending))
+	if len(tx.pending) != 2 {
+		t.Fatalf("pending after Commit = %d, want both the outer and reentrant owners", len(tx.pending))
 	}
 
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("final RetryCleanup: %v", err) }
 	if got := outerCallbacks.Load(); got != 2 {
 		t.Fatalf("outer Release callbacks after final retry = %d, want 2", got)
+	}
+	if got := nestedCallbacks.Load(); got != 2 {
+		t.Fatalf("nested Release callbacks after final retry = %d, want 2", got)
 	}
 	if len(tx.pending) != 0 { t.Fatalf("pending after final retry = %d, want 0", len(tx.pending)) }
 
