@@ -15091,3 +15091,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: retry behavior now verifies both native destroy call counts and externally observable scope ownership state; CI pending.
 - Test commit: `b72aaaa3ce33cb5166d1a73e8f2d867773914dd2`.
 - CI: newest visible run #27431 is expected for this test commit; prior runs #27419–#27430 remain queued with no completed jobs.
+
+
+## 2026-12-21 — Synchronize VARIANT type inspection with native cleanup
+
+- [x] Audit `NativeAutomationVariantArg.VARTYPE()` against `Clear()`'s unlocked native `VariantClear` callback.
+- [x] Prevent VARTYPE inspection from reading the native layout while cleanup is in progress; return the unavailable sentinel (`0`) during the closing window.
+- [x] Add a focused regression that blocks inside VariantClear, mutates the native VARTYPE, checks the concurrent accessor, then verifies VT_EMPTY after cleanup.
+- [x] Reuse `internal/runtime/automation_variant_windows_test.go`; no new test file.
+- [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
+- Progress: closed a read-vs-clear synchronization gap in the scalar VARIANT accessor; runner-backed validation pending.
+- Commits: `4c1925545aedaacf288d118095c184b1e8995cf5`, `8d131dcf009fb63683f7b405548323d24a725215`.
