@@ -24521,3 +24521,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added regression coverage proving both wrappers retain their pointer after nil-vtable validation failure.
 
 - CI checkpoint update: source commit `ccbb99ae` triggered run #27063 (`50731230309`), which completed as `cancelled`; no jobs were exposed. This is an infrastructure/runner state, not a successful test result. The subsequent test/docs commits have no associated push run in the queried result. Runtime validation remains pending.
+
+
+## 2026-12-21 — TypeLib vtable address overflow follow-up
+
+- [x] Added an explicit uintptr addition-overflow check after validating vtable slot multiplication and before reading the ITypeLib vtable entry.
+- [x] Added consolidated regression cases in the existing automation_typelib_native_windows_test.go for nil object/vtable, multiplication overflow, addition overflow, and valid method lookup. No test file was added.
+- [ ] Windows/amd64 focused test, Vet/checkptr, Linux full suite, and Windows cross-compilation are not yet confirmed.
+- Source commit: 5137bc4c26e757da8b147a6ff1e242d9f534cd62.
+- Test commit: 8a65eb530bdf14dd30b3068f5c03e8baddc593ea.
+- CI: no push run was returned for the test commit at checkpoint; prior Run #27068 remained pending with no jobs. Runtime validation remains pending; no pass is claimed.
