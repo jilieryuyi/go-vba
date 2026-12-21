@@ -1363,3 +1363,28 @@ func TestLibraryValidateAllowsDefaultSourceAlongsideDefaultImplementedInterface(
 		t.Fatalf("validate CoClass with independent default and default source interfaces: %v", err)
 	}
 }
+
+func TestLibraryValidateRejectsQualifiedDefaultInterfaceIdentityMismatch(t *testing.T) {
+	external := Identity{GUID: "{EXTERNAL-DEFAULT-LIB}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: Identity{GUID: "{LOCAL-DEFAULT-LIB}", Version: "1.0", LCID: "0"},
+		Name: "LocalDefaultLibrary",
+		References: []Identity{external},
+		Types: []Type{
+			{Name: "IShared", Kind: KindInterface},
+			{
+				Name: "AutomationObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{{
+					Reference: TypeReference{Name: "IShared"},
+					Default: true,
+				}},
+				DefaultInterfaceRef: &TypeReference{Name: "IShared", Library: &external},
+			},
+		},
+	}
+
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "conflicts with default interface reference") {
+		t.Fatalf("validation error = %v, want qualified default identity conflict", err)
+	}
+}
