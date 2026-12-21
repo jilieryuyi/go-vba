@@ -15945,3 +15945,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to the existing `TestGetFileUDTRecordPreflightsRecordLengthAndDestination` in `internal/interpreter/vba_udt_layout_test.go`: an out-of-range record is rejected even with an invalid destination, and the stream cursor plus prior Random `Loc` remain unchanged.
 - [ ] Validate on actual Linux and Windows runners; retain CI acceptance as pending until jobs have nonzero runner IDs and real test steps.
 - Progress: source commit `9d141ee014b00c646d7af46c817f15f3f89e3b6d`; grouped regression commit `4057ae58a448c8ed574dfd721b4104aaa68bb41a`. No new test file.
+
+
+## 2026-12-21 — Typed UDT Random Get decode failure atomicity
+
+- [x] Fix a confirmed cursor/state inconsistency: `GetFileUDTRecord` previously committed Random `Loc` and left the stream at the next record after a complete byte read even when typed UDT decoding then failed (e.g. invalid ASCII fixed-string bytes).
+- [x] Snapshot the original stream cursor, last successful Random `Loc`, and incomplete-Get state before reading. On a complete-read decode/shape failure, restore cursor and bookkeeping; if cursor restoration itself fails, still restore bookkeeping and report both failures.
+- [x] Extend the existing `vba_udt_layout_test.go` with a two-record regression: a successful first Get establishes `Loc`, a complete but invalid second record fails decode, and cursor plus prior `Loc` remain unchanged.
+- [ ] Run focused and full Go tests, race, Vet, Windows native Automation/checkptr, and cross-compilation on actual runners. Current Actions jobs remain queued with no runner steps; no execution pass is claimed.
+- Progress: implementation commits `65c6229996ae9d329f3560049b187c0dd5b89485` and `6d800a21553cda47ed1b5a0c7bef66e777d35975`; grouped regression commit `eeb337e8c25a8b06c08d32984b23de0a9ea12d1b`. No new test file.
