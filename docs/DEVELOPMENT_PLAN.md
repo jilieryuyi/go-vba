@@ -13323,3 +13323,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Runtime validation remains pending: GitHub Actions jobs for main are still queued; Windows native tests/Vet and Linux test/race/Vet plus Windows amd64/arm64 cross-compilation must be confirmed by actual runner results.
 - Status: A2 and STA shutdown source review complete with no new production defect established; do not claim runtime validation complete.
 - Review base: `main` HEAD `878a9c383d39d072140afad34601daa09c51b003`.
+
+
+## 2026-12-21 — CI queued-run coalescing
+
+- [x] Audited `.github/workflows/ci.yml`: Linux validation independently runs formatting, full tests, race, Vet, and Windows amd64/arm64 cross-compilation; Windows independently runs formatting, full tests, and Vet. Each stage continues after an earlier stage fails and the final step enforces the combined result.
+- [x] Added a workflow/ref concurrency group with `cancel-in-progress: false`: an already-running validation is not interrupted, while obsolete pending runs for the same ref are superseded by the latest run.
+- [x] Kept Linux and Windows jobs independent; no test or validation stage was removed or weakened.
+- [ ] Verify Actions queue behavior and latest HEAD results after the workflow change; queued runs are not test results.
+- Status: CI queue policy updated; runtime validation pending.
+- Commit: `763571f539e0e1dc49cacba90891b0491e7777f7`.
