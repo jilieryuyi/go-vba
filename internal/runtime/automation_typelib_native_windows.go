@@ -374,7 +374,10 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		getRefTypeInfo := *(*uintptr)(unsafe.Pointer(vtable + 14*unsafe.Sizeof(uintptr(0))))
 		var referenced uintptr
 		hr, _, _ := syscall.SyscallN(getRefTypeInfo, pointer, descriptor.Union, uintptr(unsafe.Pointer(&referenced)))
-		if int32(hr) < 0 { return result, fmt.Errorf("ITypeInfo.GetRefTypeInfo failed: HRESULT 0x%08X", uint32(hr)) }
+		if int32(hr) < 0 {
+			if referenced != 0 { nativeAutomationReleaseCOMPointer(referenced) }
+			return result, fmt.Errorf("ITypeInfo.GetRefTypeInfo failed: HRESULT 0x%08X", uint32(hr))
+		}
 		if referenced == 0 { return result, errors.New("GetRefTypeInfo returned nil ITypeInfo") }
 		child := &NativeAutomationTypeInfo{pointer: referenced}
 		metadata, metaErr := child.Metadata()
@@ -1119,7 +1122,10 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
-	if int32(hr) < 0 { return result, fmt.Errorf("ITypeLib.GetLibAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if int32(hr) < 0 {
+		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
+		return result, fmt.Errorf("ITypeLib.GetLibAttr failed: HRESULT 0x%08X", uint32(hr))
+	}
 	if attrPointer == 0 { return result, errors.New("ITypeLib.GetLibAttr returned nil TLIBATTR") }
 	attr := *(*nativeAutomationTypeLibAttrLayout)(unsafe.Pointer(attrPointer))
 	result.GUID = attr.GUID
