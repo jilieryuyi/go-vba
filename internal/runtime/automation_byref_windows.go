@@ -460,7 +460,7 @@ func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	var clearErr error
 	callbackErr := runNativeAutomationCallback("VariantClear ByRef VARIANT", func() error {
-		hr := variantClearCall(uintptr(unsafe.Pointer(layout)))
+		hr := variantClearCall(unsafe.Pointer(layout))
 		if int32(uint32(hr)) < 0 { clearErr = fmt.Errorf("VariantClear ByRef VARIANT failed with HRESULT %#x", uint32(hr)) }
 		return nil
 	})
