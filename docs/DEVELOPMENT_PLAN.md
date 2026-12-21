@@ -13833,3 +13833,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commit: `3cc8432a`.
 - Next: verify latest CI runner allocation and continue checking argument-snapshot cleanup when a later DISPPARAMS slot fails after earlier ByRef leases were acquired.
+
+## 2026-12-21 — Declared ByRef [in] direction preservation
+
+- [x] Traced TypeLib parameter direction through native metadata projection and `AutomationArguments`; confirmed explicit `Direction: in` remains input-only even when the actual VARIANTARG is VT_BYREF.
+- [x] Added a focused regression proving a declared ByRef [in] argument retains its initial value, ByReference marker, and input direction rather than being promoted to inout.
+- [x] Kept the test in the existing event-sink test file.
+- [x] Reviewed Invoke snapshot failure cleanup: every acquired ByRef lease is registered before decode errors are returned, and the deferred cleanup attempts every lease and queues failed releases against the owning STA.
+- [ ] CI validation remains pending/queue-constrained; no test pass is claimed.
+- Progress: audit 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commit: `5f3feaf1`.
+- Next: inspect how callback-produced ByRef writes are handled for TypeLib [in] versus [out]/[in,out] contracts, and add tests only if the runtime contract currently permits an invalid write.
