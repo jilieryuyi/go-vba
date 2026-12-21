@@ -58,7 +58,7 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	walPath string,
 	verifyAfterCreate func(*hostArgumentTransactionWALWriterLease) error,
-) (*hostArgumentTransactionWALWriterLease, error) {
+) (leaseResult *hostArgumentTransactionWALWriterLease, retErr error) {
 	if verifyAfterCreate == nil {
 		verifyAfterCreate = verifyHostArgumentTransactionWALWriterDirectory
 	}
@@ -121,7 +121,9 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	keepDirectoryHandle := false
 	defer func() {
 		if !keepDirectoryHandle {
-			_ = directoryHandle.Close()
+			if closeErr := directoryHandle.Close(); closeErr != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("govba: close pinned WAL writer lease directory after failed acquisition: %w", closeErr))
+			}
 		}
 	}()
 	pinnedDirectoryInfo, err := directoryHandle.Stat()
@@ -179,7 +181,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
 		return nil, errors.Join(fmt.Errorf("govba: close WAL writer lease marker: %w", err), cleanupErr)
 	}
-	if err := syncWALSnapshotDirectory(filepath.Dir(lockPath)); err != nil {
+	if err := directoryHandle.Sync(); err != nil {
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
 		return nil, errors.Join(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err), cleanupErr)
 	}
