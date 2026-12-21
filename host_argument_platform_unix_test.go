@@ -301,3 +301,46 @@ func TestRecoveryLeaseFallbackReadRejectsInvalidEntryNames(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRecoveryLeaseMarkerFallbackReadDoesNotBlockOnFIFOReplacement(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux uses descriptor-relative marker reads")
+	}
+	root := t.TempDir()
+	path := filepath.Join(root, ".recovery-lease-marker-fifo")
+	displaced := path + ".displaced"
+	if err := os.WriteFile(path, []byte("original marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = nil
+	done := make(chan error, 1)
+	go func() {
+		_, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFileWithHook(path, func() error {
+			if renameErr := os.Rename(path, displaced); renameErr != nil {
+				return renameErr
+			}
+			return unix.Mkfifo(path, 0600)
+		})
+		done <- readErr
+	}()
+	select {
+	case err = <-done:
+		if err == nil {
+			t.Fatal("marker reader accepted FIFO replacement")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("marker reader blocked on FIFO replacement")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("FIFO replacement should remain: %v", err)
+	}
+	moved, err := os.Lstat(displaced)
+	if err != nil || !os.SameFile(original, moved) {
+		t.Fatalf("original marker identity not preserved: info=%v err=%v", moved, err)
+	}
+}
