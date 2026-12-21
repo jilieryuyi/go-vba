@@ -201,6 +201,10 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 		return result, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
 	}
 	if attrPointer == 0 { return result, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeAttrLayout{}), "TYPEATTR"); err != nil {
+		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		return result, err
+	}
 	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	result.GUID = attr.GUID
@@ -326,6 +330,14 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 	if err != nil { return nil, err }
 	identity := nativeAutomationPortableLibraryIdentity(metadata)
 	return &identity, nil
+}
+
+func nativeAutomationValidateDescriptorCount(count uint16, label string) error {
+	const maxNativeAutomationDescriptors = 4096
+	if count > maxNativeAutomationDescriptors {
+		return fmt.Errorf("%s count %d exceeds limit %d", label, count, maxNativeAutomationDescriptors)
+	}
+	return nil
 }
 
 func nativeAutomationValidateDescriptorPointer(pointer uintptr, alignment uintptr, label string) error {
@@ -631,9 +643,16 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
 	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeAttrLayout{}), "TYPEATTR"); err != nil {
+		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		return nil, err
+	}
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	functionCount := attr.FunctionCount
 	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	if err := nativeAutomationValidateDescriptorCount(functionCount, "FUNCDESC"); err != nil {
+		return nil, err
+	}
 
 	getFuncDesc := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
 	releaseFuncDesc := *(*uintptr)(unsafe.Pointer(vtable + 20*unsafe.Sizeof(uintptr(0))))
@@ -648,6 +667,10 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr))
 		}
 		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) returned nil FUNCDESC", index) }
+		if err := nativeAutomationValidateDescriptorPointer(descPointer, unsafe.Alignof(nativeAutomationFuncDescLayout{}), "FUNCDESC"); err != nil {
+			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
+		}
 		desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
 		entry := NativeAutomationFunctionMetadata{
 			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
@@ -866,9 +889,16 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
 	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeAttrLayout{}), "TYPEATTR"); err != nil {
+		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		return nil, err
+	}
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.ImplementedTypeCount
 	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	if err := nativeAutomationValidateDescriptorCount(count, "implemented type"); err != nil {
+		return nil, err
+	}
 
 	getRefTypeOfImpl := *(*uintptr)(unsafe.Pointer(vtable + 8*unsafe.Sizeof(uintptr(0))))
 	getImplTypeFlags := *(*uintptr)(unsafe.Pointer(vtable + 9*unsafe.Sizeof(uintptr(0))))
@@ -988,9 +1018,16 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
 	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeAttrLayout{}), "TYPEATTR"); err != nil {
+		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		return nil, err
+	}
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.VariableCount
 	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	if err := nativeAutomationValidateDescriptorCount(count, "VARDESC"); err != nil {
+		return nil, err
+	}
 
 	getVarDesc := *(*uintptr)(unsafe.Pointer(vtable + 6*unsafe.Sizeof(uintptr(0))))
 	releaseVarDesc := *(*uintptr)(unsafe.Pointer(vtable + 21*unsafe.Sizeof(uintptr(0))))
@@ -1005,6 +1042,10 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr))
 		}
 		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) returned nil VARDESC", index) }
+		if err := nativeAutomationValidateDescriptorPointer(descPointer, unsafe.Alignof(nativeAutomationVarDescLayout{}), "VARDESC"); err != nil {
+			syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+			return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d): %w", index, err)
+		}
 		desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
 		entry := NativeAutomationVariableMetadata{
 			VARTYPE: desc.Element.Type.VARTYPE,
@@ -1174,6 +1215,10 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 		return result, fmt.Errorf("ITypeLib.GetLibAttr failed: HRESULT 0x%08X", uint32(hr))
 	}
 	if attrPointer == 0 { return result, errors.New("ITypeLib.GetLibAttr returned nil TLIBATTR") }
+	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeLibAttrLayout{}), "TLIBATTR"); err != nil {
+		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		return result, err
+	}
 	attr := *(*nativeAutomationTypeLibAttrLayout)(unsafe.Pointer(attrPointer))
 	result.GUID = attr.GUID
 	result.LCID = attr.LCID
