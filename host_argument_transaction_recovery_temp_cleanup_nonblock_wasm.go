@@ -2,6 +2,7 @@
 
 package govba
 
-// The js/wasip1 syscall packages do not expose O_NONBLOCK. Their filesystem
-// adapters do not provide the Unix FIFO open contract this guard protects.
+// The js/wasip1 syscall packages do not expose O_NONBLOCK. Keep the portable
+// cleanup implementation buildable on these targets; native Unix targets
+// retain the nonblocking flag used to avoid blocking on raced FIFO entries.
 const recoveryTempOpenNonblockFlag = 0
