@@ -18759,3 +18759,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate on native FreeBSD 15.1/15.2 and 16.x across UFS and ZFS; the upstream ZFS test notes filesystem-specific support differences and the repository CI currently does not run native FreeBSD.
 - Evidence: FreeBSD 15.1 release notes https://www.freebsd.org/releases/15.1R/relnotes/ ; stable/15 renameat2 documentation MFC https://lists.freebsd.org/archives/dev-commits-src-branches/2026-March/028297.html ; upstream filesystem test notes 15.1 has NOREPLACE but not EXCHANGE https://cgit.freebsd.org/src/commit/?id=425faccc5756acd8b94fa1cf6b13241913a5277d .
 - Progress: corrected the overly restrictive 16.0 gate back to 15.1 for the NOREPLACE flag only. `AT_RENAME_EXCHANGE` availability is a separate question and is not used by this implementation.
+
+
+## 2026-12-22 — Darwin and FreeBSD recovery-temp directory durability
+
+- [x] Align Darwin and FreeBSD recovery-temp cleanup with the Linux durability contract: sync the pinned recovery directory after cleanup attempts, including quarantine/restore failure paths.
+- [x] Sync on a clean empty retry as well, so a previous successful unlink followed by a failed directory sync can be made durable on retry.
+- [x] Add invocation-scoped directory-sync seams; no process-global test hooks.
+- [x] Add grouped Darwin and FreeBSD tests proving a sync failure is returned after the orphan has been removed and that an empty retry invokes directory sync again.
+- [ ] Run native macOS and FreeBSD tests to confirm each filesystem accepts directory fsync and that errors propagate as expected; GitHub Actions currently cross-compiles BSD but does not execute FreeBSD.
+- [ ] Validate durability behavior on APFS, FreeBSD UFS and ZFS; do not infer crash-durability solely from successful unit tests.
+- Evidence: FreeBSD renameat2(2) documents EOPNOTSUPP when the filesystem does not implement the requested flag and warns about nondeterministic EEXIST/EOPNOTSUPP under target-creation races: https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-STABLE&query=rename&sektion=2 . Upstream ZFS FreeBSD test notes AT_RENAME_NOREPLACE support while AT_RENAME_EXCHANGE is not supported by ZFS: https://cgit.freebsd.org/src/commit/?id=425faccc5756acd8b94fa1cf6b13241913a5277d .
+- Progress: implementation and injected-failure regressions committed; native filesystem durability verification remains open.
