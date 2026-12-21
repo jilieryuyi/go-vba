@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 	"sync"
 )
 
@@ -176,45 +177,87 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 
 
 func disownAutomationResources(resources []*AutomationResource) error {
-	locked := make([]*AutomationResource, 0, len(resources))
-	seen := make(map[*AutomationResource]struct{}, len(resources))
-	for _, resource := range resources {
+	if len(resources) == 0 {
+		return nil
+	}
+	// Serialize multi-resource ownership operations and use a stable lock order
+	// regardless of the caller's resource slice order.
+	automationResourceTransferMu.Lock()
+	defer automationResourceTransferMu.Unlock()
+	selected := make(map[*AutomationResource]struct{}, len(resources))
+	locked := append([]*AutomationResource(nil), resources...)
+	for _, resource := range locked {
 		if resource == nil {
-			for i := len(locked) - 1; i >= 0; i-- {
-				locked[i].mu.Unlock()
-			}
 			return fmt.Errorf("%w: nil resource", ErrAutomationResourceOwnershipUnavailable)
 		}
-		if _, duplicate := seen[resource]; duplicate {
-			for i := len(locked) - 1; i >= 0; i-- {
-				locked[i].mu.Unlock()
-			}
+		if _, duplicate := selected[resource]; duplicate {
 			return fmt.Errorf("%w: duplicate resource", ErrAutomationResourceOwnershipUnavailable)
 		}
-		seen[resource] = struct{}{}
-		resource.mu.Lock()
-		locked = append(locked, resource)
+		selected[resource] = struct{}{}
 	}
+	sort.Slice(locked, func(i, j int) bool {
+		return reflect.ValueOf(locked[i]).Pointer() < reflect.ValueOf(locked[j]).Pointer()
+	})
+	for _, resource := range locked {
+		resource.mu.Lock()
+	}
+	defer func() {
+		for i := len(locked)-1; i >= 0; i-- { locked[i].mu.Unlock() }
+	}()
+	ownersSet := make(map[*AutomationResourceScope]struct{})
 	for _, resource := range locked {
 		if resource.closing || resource.done || resource.cleanup == nil {
-			for i := len(locked) - 1; i >= 0; i-- {
-				locked[i].mu.Unlock()
-			}
 			return fmt.Errorf("%w: resource is closed, closing, or already disowned", ErrAutomationResourceOwnershipUnavailable)
 		}
+		if resource.owner != nil { ownersSet[resource.owner] = struct{}{} }
 	}
-	// All resources have been validated while locked. Only now commit the
-	// ownership handoff, so a failure cannot partially disown the old value.
+	owners := make([]*AutomationResourceScope, 0, len(ownersSet))
+	for owner := range ownersSet { owners = append(owners, owner) }
+	sort.Slice(owners, func(i, j int) bool {
+		return reflect.ValueOf(owners[i]).Pointer() < reflect.ValueOf(owners[j]).Pointer()
+	})
+	for _, owner := range owners { owner.mu.Lock() }
+	defer func() {
+		for i := len(owners)-1; i >= 0; i-- { owners[i].mu.Unlock() }
+	}()
+	for _, owner := range owners {
+		if owner.closed || owner.closing || owner.activeUses > 0 {
+			return fmt.Errorf("%w: owning scope is closed, closing, or in use", ErrAutomationResourceOwnershipUnavailable)
+		}
+	}
+	for _, resource := range locked {
+		owner := resource.owner
+		if owner == nil { continue }
+		found := false
+		for _, candidate := range owner.resources { if candidate == resource { found = true; break } }
+		if !found { return fmt.Errorf("%w: resource is missing from owning scope registry", ErrAutomationResourceOwnershipUnavailable) }
+		for _, dependency := range resource.after {
+			if _, included := selected[dependency]; !included {
+				return fmt.Errorf("%w: prerequisite is outside ownership transfer", ErrAutomationResourceOwnershipUnavailable)
+			}
+		}
+		for _, candidate := range owner.resources {
+			if _, candidateSelected := selected[candidate]; candidateSelected { continue }
+			for _, dependency := range candidate.after {
+				if dependency == resource { return fmt.Errorf("%w: external resource depends on transferred resource", ErrAutomationResourceOwnershipUnavailable) }
+			}
+		}
+	}
 	for _, resource := range locked {
 		resource.done = true
 		resource.cleanup = nil
+		resource.owner = nil
 	}
-	for i := len(locked) - 1; i >= 0; i-- {
-		locked[i].mu.Unlock()
+	for _, owner := range owners {
+		remaining := owner.resources[:0]
+		for _, resource := range owner.resources {
+			if _, remove := selected[resource]; !remove { remaining = append(remaining, resource) }
+		}
+		for i := len(remaining); i < len(owner.resources); i++ { owner.resources[i] = nil }
+		owner.resources = remaining
 	}
 	return nil
 }
-
 // Take transfers the currently owned value to the caller without cloning.
 // The owner becomes closed and will no longer release the transferred value.
 func (owned *AutomationOwnedValue) Take() (AutomationValue, error) {
