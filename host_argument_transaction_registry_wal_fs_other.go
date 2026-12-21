@@ -37,6 +37,12 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 }
 
 func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error) {
+	return openHostArgumentTransactionWALFilesWithHook(path, nil)
+}
+
+// The hook makes the pathname replacement window deterministic in portable
+// regression tests; production callers always use the hook-free wrapper.
+func openHostArgumentTransactionWALFilesWithHook(path string, beforeOpen func() error) (*os.File, *os.File, error) {
 	directory, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return nil, nil, err
@@ -62,6 +68,12 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 		closeDirectory()
 		return nil, nil, fmt.Errorf("WAL entry is not a regular file")
 	}
+	if beforeOpen != nil {
+		if err := beforeOpen(); err != nil {
+			closeDirectory()
+			return nil, nil, err
+		}
+	}
 
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
@@ -71,7 +83,8 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	fileInfo, statErr := file.Stat()
 	pathInfo, pathErr := os.Lstat(path)
 	if statErr != nil || pathErr != nil || !fileInfo.Mode().IsRegular() ||
-		!pathInfo.Mode().IsRegular() || !os.SameFile(fileInfo, pathInfo) {
+		!pathInfo.Mode().IsRegular() || !os.SameFile(fileInfo, pathInfo) ||
+		(beforeErr == nil && !os.SameFile(beforeInfo, fileInfo)) {
 		_ = file.Close()
 		closeDirectory()
 		if statErr != nil {
@@ -123,7 +136,9 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	}
 	pathInfo, err := os.Stat(walPath)
 	if err != nil {
-		if os.IsNotExist(err) { return ErrHostArgumentTransactionWALPathReplaced }
+		if os.IsNotExist(err) {
+			return ErrHostArgumentTransactionWALPathReplaced
+		}
 		return err
 	}
 	if !os.SameFile(knownInfo, pathInfo) {
