@@ -40,3 +40,12 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [ ] Verify Windows amd64 compile/native tests/Vet and Linux suite. Latest run [#50708849102](https://github.com/jilieryuyi/go-vba/actions/runs/50708849102) for the checkpoint HEAD is queued; no job steps have started and no pass is claimed.
 - Commits: d652a404e12a5737699fe0ef8acf96bb5b8aefd6, b65ac57e84091d56621e7cd16c271e8b540fc142, 80d05574cd66353ea817100832c834b592995a78, 6d02f7c2cc78b34110b057f727c2af20e0a0dbd6.
 - Status: A3 implementation/regression authoring increment complete; validation remains pending. A2/A3/A4 remain in progress and A5 remains pending.
+
+
+## 2026-12-21 — BYREF Sync and output initialization scope leases
+
+- [x] NativeAutomationByRefArgument.Sync now holds a resource-scope use lease across native read, cell publication, and caller writeback.
+- [x] InitializeOutput now holds a use lease before reading its storage pointer and through BSTR/interface/SAFEARRAY/VARIANT cleanup.
+- [x] Added regression coverage in the existing automation_byref_windows_test.go proving Sync and InitializeOutput reject a scope after Close is requested.
+- [ ] Windows amd64 BYREF tests, Windows native Automation/Vet, and Linux full suite remain unverified; Actions are queued.
+- Commits: de9e366e82f21be373d9940cf1383c4a986bed0b, 5fcdac6b5a826a1a4c375a3aa8f265d94d091bac, 6cf65dfe6bd0e23fc704fb1f22e5023e73527b71.
