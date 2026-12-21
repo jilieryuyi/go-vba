@@ -13110,3 +13110,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 实际执行。
 - 状态：回归测试已提交，运行验证待 CI。
 - 提交：`e0d0f51cd8385ebcf9289d770f2c94d18ad6cfa1`。
+
+
+## 2026-12-21 增量计划：嵌套 SAFEARRAY 构造作用域隔离
+
+- [x] 修复外层构造持有 scope lease 时，内层 SAFEARRAY 在同一作用域调用 `TransferToVariant` 被拒绝的问题。
+- [x] 内层 SAFEARRAY 使用独立短生命周期资源作用域；成功转移后由临时 VARIANT 承担清理责任。
+- [x] 内层构造作用域关闭异常时，将已转移临时 VARIANT 的清理责任注册回父作用域，保留失败重试能力。
+- [x] 复用现有嵌套 SAFEARRAY 构造/三级嵌套/失败清理测试，不新增测试文件。
+- [ ] Windows amd64 SAFEARRAY 测试、原生 Automation/Vet 与 Linux 全量测试等待 CI 执行。
+- 状态：代码修复已提交；运行验证待 CI。
+- 提交：`2c06f04d454d53067ce75ee632a16d9ed71a6427`、`a195a5ef81350711ab1c39fb97ce9f0851f357b2`。
