@@ -288,3 +288,14 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	}
 	return nil
 }
+
+
+// removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook is a
+// compile-time counterpart for the Darwin-only deterministic regression. The
+// non-Darwin test path skips before invoking this helper.
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+	directory *os.File, path string, directoryInfo, markerInfo os.FileInfo,
+	beforeQuarantine func() error,
+) error {
+	return removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, markerInfo)
+}
