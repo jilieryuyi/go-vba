@@ -16835,3 +16835,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux cleanup/checkpoint tests, full Go tests, race, Vet, and macOS/Windows CI; inspect actual executed steps/logs before marking validation complete.
 - [ ] Add deterministic fault-injection coverage for directory-sync failure and review whether quarantine restoration errors should expose the surviving quarantine name in all failure paths.
 - Progress: implementation committed as 56c3b22220483214949e3c2603f23da01b20af42; follow-up cleanup committed as 6896c2a0e466eb25c3f2423dcc2a6e137478e298. No runtime test pass is claimed.
+
+## 2026-12-22 — Deterministic WAL quarantine directory-sync failure coverage
+
+- [x] Refactor pinned-directory stale Snapshot-temp cleanup to use an invocation-scoped directory-sync callback; production continues to call the pinned directory handle's Sync method.
+- [x] Add a regression beside the existing Linux WAL Snapshot-temp cleanup tests: reject and restore an interrupted-quarantine symlink, force directory sync to fail, assert the sync error is returned, and verify the external target is untouched.
+- [x] Assert the sync callback runs once for a rejected/restored matching entry, not only after successful deletion.
+- [ ] Run focused Linux WAL cleanup tests, full Go tests, race, Vet, and cross-platform CI; no runtime test pass is claimed until actual job logs are available.
+- [ ] Continue examining restore-collision behavior and reportability of quarantine names when restoration fails.
+- Progress: callback seam committed as e04d009e87c106a831fe3d3f7700a8ead70455e5; regression committed as cd6874ee094a4243b4aad20fbaaf952dc1927e36.
