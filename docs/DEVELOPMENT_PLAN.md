@@ -17262,3 +17262,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the platform regression in the existing Linux test file; no new test file.
 - [ ] Runtime validation pending; Actions jobs have remained queued. Verify current Linux/Windows/macOS runs when runners execute.
 - Progress: Linux enforcement and regression committed; execution validation pending. Windows and portable implementations remain separately bounded by their platform APIs/trust assumptions.
+## 2026-12-22 — Windows WAL writer-lease marker hard-link identity parity
+
+- [x] Audit Windows marker removal: the verified handle already exposes `ByHandleFileInformation.NumberOfLinks`, but removal previously checked only file attributes and inode/path identity.
+- [x] Reject marker deletion unless the opened Windows handle reports exactly one hard link, matching the Linux lease-marker invariant.
+- [x] Add `TestWindowsWALWriterLeaseMarkerRemovalRejectsHardLinkAlias` to the existing `host_argument_platform_windows_test.go`; verify both marker names and payload survive rejection.
+- [x] Keep the regression grouped with existing Windows platform tests; no new test file or package-global hook.
+- [ ] Run the focused Windows lease-marker test and full native Windows suite, plus Linux/macOS regression suites and race/Vet; queued Actions jobs are not passes.
+- Progress: Windows production guard and grouped regression committed as `5911d411` and `936f83e5`; native runtime validation remains pending.
