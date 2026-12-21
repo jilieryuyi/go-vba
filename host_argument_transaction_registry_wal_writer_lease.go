@@ -34,10 +34,6 @@ type hostArgumentTransactionWALWriterLease struct {
 	directoryInfo os.FileInfo
 }
 
-// verifyHostArgumentTransactionWALWriterDirectoryAfterCreate is isolated so
-// tests can deterministically exercise the post-create rollback boundary.
-var verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = verifyHostArgumentTransactionWALWriterDirectory
-
 var hostArgumentTransactionWALWriterLeases = struct {
 	sync.Mutex
 	byPath map[string]*hostArgumentTransactionWALWriterLeaseEntry
@@ -51,6 +47,19 @@ type hostArgumentTransactionWALWriterLeaseEntry struct {
 // acquireHostArgumentTransactionWALWriterLease permits multiple handles in
 // this process while excluding independent processes through O_EXCL.
 func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgumentTransactionWALWriterLease, error) {
+	return acquireHostArgumentTransactionWALWriterLeaseWithVerifier(walPath, nil)
+}
+
+// acquireHostArgumentTransactionWALWriterLeaseWithVerifier scopes the
+// post-create verification seam to one acquire attempt. A nil verifier uses
+// the production directory-identity check.
+func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
+	walPath string,
+	verifyAfterCreate func(*hostArgumentTransactionWALWriterLease) error,
+) (*hostArgumentTransactionWALWriterLease, error) {
+	if verifyAfterCreate == nil {
+		verifyAfterCreate = verifyHostArgumentTransactionWALWriterDirectory
+	}
 	lockPath := walPath + ".writer-lock"
 	directoryInfo, err := os.Stat(filepath.Dir(lockPath))
 	if err != nil {
@@ -133,7 +142,7 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 		return nil, errors.Join(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err), cleanupErr)
 	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo}
-	if err := verifyHostArgumentTransactionWALWriterDirectoryAfterCreate(lease); err != nil {
+	if err := verifyAfterCreate(lease); err != nil {
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
 		return nil, errors.Join(err, cleanupErr)
 	}
