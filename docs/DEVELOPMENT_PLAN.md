@@ -14456,3 +14456,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: public mapping boundary now enforces the same object-reference ownership rule as sink construction; runner-backed validation remains pending.
 - Commits: `6116ea98289f`, `56e46e4e5583`, `e988e5f208f8`.
+
+
+## 2026-12-21 — Repair latest cross-platform CI regressions
+
+- [x] Inspect Actions run #27177 (ID 50741047762): both Linux and Windows jobs reached validation and failed; do not count either as a pass.
+- [x] Fix the nested UDT malformed-Get test callback closure and the nested semantic With-statement test literal; retain both regressions in their existing module test files.
+- [x] Fix the duplicate Connection Point Unadvise panic regression test declaration by giving the retained-lease scenario a distinct test name.
+- [x] Fix the Windows ByRef BSTR typed-pointer call, add missing Event Sink final-free synchronization/state flags, add the missing strings test import, and fix the Host transaction cleanup counter redeclaration.
+- [ ] Investigate remaining Linux project-attribute effective-value validation and TypeLib PARAMFLAGS/ByRef normalized-metadata failures from #27177.
+- [ ] Reconcile any remaining Windows Vet/format diagnostics and run focused Windows amd64 tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
+- Progress: 6 source/test repair commits applied; latest CI rerun #27184 (ID 50754557450) is pending. Validation remains open.
+- Repair commits: ce4aa2d3, b969eed4, 955f495d, 0c2ae744, bb1bf5eb, 40f1c1dc, bb9c1cda.
+- Failure evidence: #27177 Windows reported malformed Go test syntax, ByRef pointer type mismatch, missing Event Sink state fields, and a duplicate test name; Linux reported the same syntax/build blockers plus project-attribute and PARAMFLAGS assertions.
