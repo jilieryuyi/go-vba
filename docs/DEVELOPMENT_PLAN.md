@@ -14446,3 +14446,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: unsafe object-reference defaults are rejected explicitly; runner-backed CI validation remains pending.
 - Commits: `dc8821cb006c`, `7845b6872d22`, `b0a71b998ddc`, `dec3c044b481`, `81c461229d40`.
+
+## 2026-12-21 — Validate Event Sink defaults at the public mapping boundary
+
+- [x] Close the validation bypass in the exported `NativeAutomationEventCall.AutomationArguments` method so callers cannot supply object-reference defaults without constructing a sink first.
+- [x] Validate and clone declared defaults once before mapping; reuse only the validated snapshots for both mapped values and exposed default metadata.
+- [x] Treat `HasDefault=false` as absence of a default and avoid cloning or returning an irrelevant borrowed object reference.
+- [x] Add direct, nested-array, and UDT-field rejection cases plus an unset-default regression in the existing consolidated Event Sink Windows test file.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: public mapping boundary now enforces the same object-reference ownership rule as sink construction; runner-backed validation remains pending.
+- Commits: `6116ea98289f`, `56e46e4e5583`, `e988e5f208f8`.
