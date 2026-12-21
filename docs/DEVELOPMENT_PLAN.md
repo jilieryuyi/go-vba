@@ -1,3 +1,9 @@
+## 2026-12-22 — Portable WAL snapshot-temp cleanup non-regular entry coverage
+- [x] Extend the existing portable symlink-cleanup regression to include a matching directory entry.
+- [x] Verify cleanup rejects the non-regular directory without removing it while continuing to remove an independent regular orphan.
+- [ ] Execute the focused and full test suites on native non-Linux platforms; CI runners remain queued.
+- Progress: deterministic replacement-after-enumeration and non-regular-entry preservation now share the existing platform test file; runtime validation pending.
+
 ## 2026-12-22 — Portable WAL snapshot-temp cleanup identity parity
 - [x] Capture matching temp-entry identities during enumeration, before the scoped post-enumeration test boundary.
 - [x] Recheck regular-file type and identity immediately before pathname removal; reject entries replaced after enumeration and continue cleaning independent regular orphans.
