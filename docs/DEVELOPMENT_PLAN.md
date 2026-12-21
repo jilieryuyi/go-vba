@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL writer lease pinned-directory lifecycle refactor (continuation)
+
+- [ ] Introduce an owned, closeable parent-directory handle in the lease object; capture identity from that handle rather than a one-time pathname Stat.
+- [ ] Change platform marker creation to return/retain the directory capability used for creation, and keep it alive until the lease is fully released or failed acquisition cleanup finishes.
+- [ ] Route marker durability sync, failed-create removal, normal release, and retry-after-sync-failure through the retained directory capability; do not reopen the parent pathname between lifecycle phases.
+- [ ] Define ownership transfer and close-error aggregation for every acquisition exit path, including marker create/write/sync/close, directory sync, post-create verification, and in-process lease reuse.
+- [ ] Add deterministic parent-rename/replacement regressions at creation, marker-write, directory-sync, failed-cleanup, and final-release boundaries, grouped in existing WAL lease test files.
+- [ ] Run focused WAL lease tests, full Go tests, race, vet, and native Windows/macOS plus Linux CI; queued jobs are not validation.
+- Progress: source audit confirms the current lease stores only os.FileInfo; the create helper returns a marker file after its temporary directory handle is closed, while cleanup/release/sync use path-based operations. No lifecycle refactor is claimed yet; implementation is the active next step.
+
 ## 2026-12-22 — Stale WAL handle observes compacted history boundary
 - [x] Extend the existing multi-instance compact-checkpoint regression to call Entries through a handle opened before compaction.
 - [x] Assert the stale handle refreshes to the V2 baseline, returns HistoryUnavailable without stale event entries, remains unpoisoned, and can still append at the next sequence.
