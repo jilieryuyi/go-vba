@@ -27473,11 +27473,11 @@ func TestCleanupStaleWALSnapshotTempsRejectsHardLinkAlias(t *testing.T) {
 	}
 	linkErr := verifyHostArgumentTransactionWALSingleLink(file)
 	closeErr := file.Close()
-	if linkErr == nil {
-		t.Skip("this platform does not expose WAL hard-link count validation")
-	}
 	if closeErr != nil {
 		t.Fatal(closeErr)
+	}
+	if linkErr == nil {
+		t.Fatal("WAL hard-link guard accepted an inode with two directory entries")
 	}
 	if err := cleanupStaleWALSnapshotTemps(snapshot); err == nil {
 		t.Fatal("cleanup unexpectedly removed a stale temp with a hard-link alias")
