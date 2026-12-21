@@ -28052,6 +28052,24 @@ func TestRemoveVerifiedStaleWALWriterLeaseRequiresEvidence(t *testing.T) {
 	}
 }
 
+func TestVerifiedStaleWALWriterLeaseRejectsNonRegularMarker(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "non-regular.wal")
+	markerPath := path + ".writer-lock"
+	if err := os.Mkdir(markerPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(path, "operator verified that no writer can access this WAL"); err == nil {
+		t.Fatal("stale marker cleanup accepted a directory")
+	}
+	info, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatalf("non-regular marker was removed: %v", err)
+	}
+	if !info.IsDir() {
+		t.Fatalf("marker type changed: got %v, want directory", info.Mode())
+	}
+}
+
 func TestVerifiedStaleWALWriterLeaseRejectsMarkerSymlink(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "symlink.wal")
 	markerPath := path + ".writer-lock"
