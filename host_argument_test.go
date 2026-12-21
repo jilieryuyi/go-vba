@@ -25963,8 +25963,18 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRefreshesOtherOpenIn
 	first.compactCheckpointEnabled = true
 	if seq, err := first.CompactCheckpoint(); err != nil || seq != 2 { t.Fatalf("first compact seq=%d err=%v", seq, err) }
 
-	// The second handle predates the compact snapshot. Its next append must
-	// refresh the v2 baseline before assigning a sequence.
+	// The second handle predates the compact snapshot. A public history read
+	// must refresh the V2 baseline and report that event enumeration is no
+	// longer available, without poisoning the handle or exposing stale entries.
+	if entries, err := second.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) || entries != nil {
+		t.Fatalf("stale handle Entries after compaction = (%+v, %v), want unavailable with no stale entries", entries, err)
+	}
+	if state := second.State(); state.Poisoned {
+		t.Fatalf("history-unavailable read poisoned stale handle: %+v", state)
+	}
+
+	// The same stale handle remains writable: its next append must use the
+	// refreshed V2 baseline and continue at sequence 3.
 	if seq, err := second.Append(cRecord); err != nil || seq != 3 { t.Fatalf("append from stale handle seq=%d err=%v", seq, err) }
 	current, err := first.CurrentRecords()
 	if err != nil || len(current) != 3 { t.Fatalf("first handle current records=%d err=%v", len(current), err) }

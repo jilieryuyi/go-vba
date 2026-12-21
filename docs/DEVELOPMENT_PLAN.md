@@ -1,3 +1,9 @@
+## 2026-12-22 — Stale WAL handle observes compacted history boundary
+- [x] Extend the existing multi-instance compact-checkpoint regression to call Entries through a handle opened before compaction.
+- [x] Assert the stale handle refreshes to the V2 baseline, returns HistoryUnavailable without stale event entries, remains unpoisoned, and can still append at the next sequence.
+- [ ] Execute focused/full/race and native Windows/macOS CI; Actions runners remain queued.
+- Progress: public read semantics across cross-instance compaction and continued append are now covered in the existing consolidated WAL test; runtime validation pending.
+
 ## 2026-12-22 — Compact checkpoint retry after visible V2 publication error
 - [x] Extend the existing compact-checkpoint directory-sync failure regression to append through the original handle after the V2 snapshot is visible.
 - [x] Verify a successful compact retry folds the post-publication tail into the V2 baseline, truncates the WAL, and preserves the latest operation projection after reopen.
