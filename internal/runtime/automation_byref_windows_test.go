@@ -1286,6 +1286,41 @@ func TestNativeAutomationByRefBuilderRetainsFailedOwnedSnapshotCleanup(t *testin
 	}
 }
 
+func TestNativeAutomationByRefBuilderRetainsFailedInitialVariantClear(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-builder-initial-clear-retry", AutomationValue{
+		VARTYPE: AutomationVTUI8,
+		Value: uint64(42),
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	calls := 0
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		calls++
+		if calls == 1 { return uintptr(uint32(0x80004005)) }
+		return original(pointer)
+	}
+
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
+		t.Fatal("builder accepted unsupported initial VT_UI8 payload")
+	}
+	if calls != 1 {
+		t.Fatalf("initial VariantClear attempts = %d, want 1", calls)
+	}
+	// The first cleanup failed. The owner must remain in the scope so Close
+	// can retry VariantClear before freeing the CoTaskMem allocation.
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("VariantClear attempts after scope retry = %d, want 2", calls)
+	}
+}
+
 func TestNativeAutomationByRefCloseRetainsVARIANTAfterClearPanic(t *testing.T) {
 	cell, err := NewAutomationReferenceCell("byref-close-variant-panic", AutomationValue{VARTYPE: AutomationVTVariant})
 	if err != nil { t.Fatal(err) }
