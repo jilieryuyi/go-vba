@@ -24423,3 +24423,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Reused `host_argument_test.go`; no additional test file.
 - [ ] New push CI run and focused/full/race/Vet/Windows checks pending; no test pass is claimed.
 - Test commit: `72b4d26afe9efcf66e6a6d84a42b304127dbdcea`.
+
+
+## 2026-12-21 — Native TypeLib optional-parameter count guard
+
+- [x] Added `nativeAutomationValidateOptionalParameterCount` to validate `FUNCDESC.cParamsOpt` against `cParams` before importer allocation.
+- [x] Preserved `-1` as the variable-argument sentinel; rejected lower negative values, values above the parameter count, and invalid total parameter counts.
+- [x] Applied the guard in `NativeAutomationTypeInfo.Functions` and release the current FUNCDESC before returning validation errors.
+- [x] Added table-driven tests to the existing `automation_typelib_native_windows_test.go`; no new test file.
+- [ ] Windows native tests/Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain pending actual Actions runner results.
+- Commits: `6f0549e311258f217d004cc2fa053e7bf085db29` (implementation), `500e39820473040ac2bd10c2136cfa076e13015c` (tests).
+- CI status: previous Run #27029 was Pending with no jobs exposed; the two new commits require fresh CI inspection. Queued/cancelled runs are not passes.
