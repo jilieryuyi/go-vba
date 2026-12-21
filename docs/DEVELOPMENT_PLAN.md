@@ -15565,9 +15565,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-21 — Retain partial native Event Sink allocation cleanup
 
 - [x] Validate outgoing event name metadata before allocating native sink object/vtable memory, removing ignored cleanup calls from this validation path.
-- [x] Retain the first native allocation when the second allocation fails and VirtualFree also fails; expose a typed cleanup error with RetryCleanup.
+- [x] Retain both native allocation outputs when the second allocation fails or panics, including an unexpected non-NULL second output; expose a typed cleanup error with RetryCleanup.
 - [x] Preserve reverse-allocation cleanup order (vtable before object) and per-allocation completion state through AutomationResourceScope.
-- [x] Add a focused regression in the existing automation_event_sink_windows_test.go with injected second-allocation and first-free failures; verify retry does not repeat allocation or a completed free.
+- [x] Add a focused regression in the existing automation_event_sink_windows_test.go with injected partial second-allocation output and first-free failure; verify vtable-before-object rollback, retry does not repeat allocation, and completed frees are not repeated.
 - [ ] Run focused Windows Event Sink/Connection Point tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
-- Progress: Event Sink construction no longer discards VirtualFree failures when vtable allocation fails. Cleanup remains reachable through NativeAutomationEventSinkAllocationCleanupError and can be retried independently of construction. Metadata validation now occurs before native allocation, avoiding the prior ignored-free branch for invalid event names.
-- Commits: 4cc88536d65d7e1a2b1d8464f250ff86f73ac465, 3b18f79d5039f4d0ad78f83232d335036956514b, e1b436dcfbd7f325396ab978b1908174e11557ba.
+- Progress: Event Sink construction now contains allocation callback panics and retains both object/vtable outputs when the vtable allocator reports an error after returning a non-NULL pointer; failed VirtualFree operations remain retryable. Cleanup remains reachable through NativeAutomationEventSinkAllocationCleanupError and can be retried independently of construction. Metadata validation now occurs before native allocation, avoiding the prior ignored-free branch for invalid event names.
+- Commits: 4cc88536d65d7e1a2b1d8464f250ff86f73ac465, 3b18f79d5039f4d0ad78f83232d335036956514b, e1b436dcfbd7f325396ab978b1908174e11557ba, f405d837d5b567428d942f01a3a64bf9e4a1b195, db38272f27b1d25a4b325240448827fec77adda8.
