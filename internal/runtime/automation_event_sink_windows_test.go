@@ -3602,3 +3602,38 @@ func TestNativeAutomationEventSinkConstructionRollsBackAfterSecondAllocationPani
 	}
 }
 
+
+
+func TestNativeAutomationEventSinkRejectsAmbiguousNameIDMetadata(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0xA11CE008, Data2: 0x4322}
+	cases := []struct {
+		name string
+		nameIDs map[string]int32
+	}{
+		{name: "blank name", nameIDs: map[string]int32{" \t ": 1}},
+		{name: "case-insensitive duplicate", nameIDs: map[string]int32{"Workbook_Open": 1, "workbook_open": 2}},
+		{name: "trimmed duplicate", nameIDs: map[string]int32{"Cancel": 1, " Cancel ": 2}},
+	}
+	originalAlloc := nativeEventAllocCall
+	defer func() { nativeEventAllocCall = originalAlloc }()
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			var allocations atomic.Int32
+			nativeEventAllocCall = func(uintptr) (unsafe.Pointer, error) {
+				allocations.Add(1)
+				return nil, errors.New("allocation must not run for invalid metadata")
+			}
+			_, err := NewNativeAutomationEventSinkWithNameIDs(
+				iid,
+				func(NativeAutomationEventCall) error { return nil },
+				test.nameIDs,
+			)
+			if err == nil {
+				t.Fatal("invalid name metadata was accepted")
+			}
+			if allocations.Load() != 0 {
+				t.Fatalf("native allocations=%d; metadata validation must precede allocation", allocations.Load())
+			}
+		})
+	}
+}
