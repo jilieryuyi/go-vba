@@ -137,11 +137,15 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 	originalLastLoc := file.lastLoc
 	originalIncomplete := file.lastGetIncomplete
 	restoreFailedGet := func(cause error) error {
-		if restoreErr := seekVBAStreamStart(file.stream, originalPosition); restoreErr != nil {
-			return fmt.Errorf("%w (also failed to restore stream position %d: %v)", cause, originalPosition, restoreErr)
-		}
+		restoreErr := seekVBAStreamStart(file.stream, originalPosition)
+		// Get bookkeeping describes the last completed Get, not the failed
+		// typed decode. Restore it even if a broken stream prevents cursor
+		// restoration, and surface both failures to the caller.
 		file.lastLoc = originalLastLoc
 		file.lastGetIncomplete = originalIncomplete
+		if restoreErr != nil {
+			return fmt.Errorf("%w (also failed to restore stream position %d: %v)", cause, originalPosition, restoreErr)
+		}
 		return cause
 	}
 
