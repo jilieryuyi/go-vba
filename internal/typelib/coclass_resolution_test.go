@@ -16,6 +16,7 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 			{Name: "IEvents", Kind: KindDispatch, GUID: "{COCLASS-EVENTS-IID}"},
 			{Name: "WidgetAlias", Kind: KindAlias, BaseType: "IWidget"},
 			{Name: "EventsAlias", Kind: KindAlias, BaseType: "IEvents"},
+			{Name: "EventsAliasAlternate", Kind: KindAlias, BaseType: "IEvents"},
 		},
 	}
 	root := &Library{
@@ -27,7 +28,7 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 			ImplementedInterfaces: []ImplementedInterface{
 				{Reference: TypeReference{Name: "WidgetAlias", Library: &extID}, Default: true},
 				{Reference: TypeReference{Name: "EventsAlias", Library: &extID}, Source: true, Default: true},
-				{Reference: TypeReference{Name: "EventsAlias", Library: &extID}, Source: true, Default: true}, // duplicate identity must not duplicate default sources
+				{Reference: TypeReference{Name: "EventsAliasAlternate", Library: &extID}, Source: true, Default: true}, // distinct aliases resolving to one identity must deduplicate
 			},
 			SourceInterfaceRefs: []TypeReference{{Name: "EventsAlias", Library: &extID}},
 		}},
