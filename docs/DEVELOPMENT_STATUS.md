@@ -1,3 +1,12 @@
+## 2026-12-22 — Scoped WAL quarantine hooks and checkpoint recovery continuation
+
+- Main HEAD at inspection: `68242c96c660e5b873a045b86c794f8cd7ac4932`.
+- Confirmed the latest push workflow run #28117 (ID `50868365814`) has three jobs queued: Linux Test, macOS Unix validation, and Windows native Automation. All report runner_id=0 and no steps; this is runner-allocation blockage, not a Go test failure. No CI pass is claimed.
+- Reconciled the plan's stale open item: `beforeWALLeaseMarkerQuarantine` and `afterWALLeaseMarkerQuarantine` are now removed as mutable package globals. The private helper accepts per-call callbacks; production passes nil and the race tests pass local callbacks. Updated the corresponding checklist item in `DEVELOPMENT_PLAN.md`.
+- Current WAL checkpoint fault coverage explicitly includes a truncate operation that changes the file length and then returns an error; the live handle is poisoned, and close/reopen recovers the published snapshot without record loss or duplication.
+- Remaining work: runner-backed Linux focused/full/race/vet and macOS/Windows validation; continue auditing package-level mutable test seams; review portable snapshot temp cleanup's path-based removal limitation under the documented trusted-parent-directory contract.
+- Progress: stale plan state reconciled; no unsupported CI/test success claim. Tests remain grouped in existing module files.
+
 ## 2026-12-22 — WAL lease-marker restore-collision preservation regression
 
 - Test commit: `ef264f57ba0d0e31afacdd237cdb8e67324451ed`.
