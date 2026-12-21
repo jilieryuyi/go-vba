@@ -2915,3 +2915,74 @@ func TestNativeAutomationEventSinkLeaseConcurrentReleaseInvokesNativeReleaseOnce
 	if err := sink.Close(); err != nil { t.Fatalf("Close after lease Release: %v", err) }
 	if nativeEventState(pointer) != nil { t.Fatal("native sink remained registered after lease release and Close") }
 }
+
+
+func TestNativeAutomationEventSinkCloseReservesSinkWhileRetryingPendingRelease(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer, err := sink.AddRefPointer()
+	if err != nil { _ = sink.Close(); t.Fatal(err) }
+
+	original := nativeEventSinkTemporaryReleaseCall
+	injected := errors.New("injected first temporary Release failure")
+	var calls atomic.Int32
+	nativeEventSinkTemporaryReleaseCall = func(got uintptr) (uintptr, error) {
+		if got != pointer { return 0, errors.New("unexpected pending Release pointer") }
+		switch calls.Add(1) {
+		case 1:
+			return 0, injected
+		case 2:
+			close(entered)
+			<-resume
+			return nativeEventReleaseChecked(got)
+		default:
+			return nativeEventReleaseChecked(got)
+		}
+	}
+	entered, resume := make(chan struct{}), make(chan struct{})
+	var resumeOnce sync.Once
+	defer func() {
+		resumeOnce.Do(func() { close(resume) })
+		nativeEventSinkTemporaryReleaseCall = original
+		_ = sink.Close()
+	}()
+
+	if err := sink.ReleasePointer(pointer); !errors.Is(err, injected) {
+		t.Fatalf("initial ReleasePointer error=%v; want injected failure", err)
+	}
+	if len(sink.pendingReleases) != 1 || sink.outstandingReferences != 0 {
+		t.Fatalf("pending ownership pending=%d outstanding=%d; want 1/0", len(sink.pendingReleases), sink.outstandingReferences)
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- sink.Close() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close did not enter pending Release retry")
+	}
+
+	if got := sink.Pointer(); got != 0 {
+		t.Fatalf("Pointer during pending Release retry=%#x; want 0", got)
+	}
+	if _, err := sink.AddRefPointer(); err == nil {
+		t.Fatal("AddRefPointer succeeded while Close was retrying a pending Release")
+	}
+	if err := sink.Close(); err == nil || !strings.Contains(err.Error(), "already in progress") {
+		t.Fatalf("concurrent Close error=%v; want in-progress error", err)
+	}
+
+	resumeOnce.Do(func() { close(resume) })
+	select {
+	case err := <-closeDone:
+		if err != nil { t.Fatalf("Close after pending Release retry: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close did not finish after pending Release retry resumed")
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("temporary Release attempts=%d; want failed attempt plus successful retry", got)
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("native event sink remained registered after pending Release retry and Close")
+	}
+}
