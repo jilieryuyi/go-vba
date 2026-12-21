@@ -2,6 +2,7 @@ package typelib
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -73,6 +74,44 @@ func TestResolveTypeReferenceWithProviderDetectsCrossLibraryAliasCycle(t *testin
 	if err == nil || !strings.Contains(err.Error(), "type alias cycle") {
 		t.Fatalf("cycle error = %v, want type alias cycle", err)
 	}
+}
+
+func TestResolveTypeReferenceWithProviderBoundsAliasDepth(t *testing.T) {
+	buildLibrary := func(aliasCount int) *Library {
+		library := &Library{
+			Identity: Identity{GUID: "{ALIAS-DEPTH}", Version: "1.0", LCID: "0"},
+			Name: "AliasDepth",
+			Types: make([]Type, 0, aliasCount+1),
+		}
+		for index := 0; index < aliasCount; index++ {
+			target := fmt.Sprintf("Alias%03d", index+1)
+			library.Types = append(library.Types, Type{
+				Name: fmt.Sprintf("Alias%03d", index), Kind: KindAlias, BaseType: target,
+			})
+		}
+		library.Types = append(library.Types, Type{
+			Name: fmt.Sprintf("Alias%03d", aliasCount), Kind: KindInterface,
+		})
+		return library
+	}
+
+	t.Run("maximum depth accepted", func(t *testing.T) {
+		library := buildLibrary(maxTypeAliasResolutionDepth)
+		got, err := library.ResolveTypeReferenceWithProvider(context.Background(), nil, "Alias000")
+		if err != nil {
+			t.Fatalf("resolve alias chain at limit: %v", err)
+		}
+		if got.Name != fmt.Sprintf("Alias%03d", maxTypeAliasResolutionDepth) {
+			t.Fatalf("resolved name = %q", got.Name)
+		}
+	})
+	t.Run("depth over limit rejected", func(t *testing.T) {
+		library := buildLibrary(maxTypeAliasResolutionDepth + 1)
+		_, err := library.ResolveTypeReferenceWithProvider(context.Background(), nil, "Alias000")
+		if err == nil || !strings.Contains(err.Error(), "exceeds maximum depth") {
+			t.Fatalf("depth error = %v, want bounded-depth error", err)
+		}
+	})
 }
 
 func TestResolveTypeReferenceWithProviderRejectsWrongLibraryIdentity(t *testing.T) {
