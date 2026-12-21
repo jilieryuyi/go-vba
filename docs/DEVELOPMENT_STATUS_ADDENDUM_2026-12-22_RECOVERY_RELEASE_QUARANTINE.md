@@ -158,3 +158,14 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Explicit residual trust boundary remains: same-effective-UID processes and ACL-based grants able to mutate the owner-controlled directory are trusted; final unlink is not conditional on inode identity at the kernel syscall boundary.
 - Source-level audit found no additional defect warranting a code change. Windows/Linux runtime validation remains pending because Run #28580 (`50921103881`) has all three jobs queued and no logs.
 - Plan update commit: `de4d21c27de6dc2c4efd522eb9bc819fed9635af`.
+
+
+## 2026-12-22 continuation — JavaScript/WASI target build coverage
+
+- [x] Re-audit the generic recovery-temp cleanup fallback and its build-selected nonblocking flag. Native Unix retains `O_NONBLOCK`; js/wasip1 intentionally compile with the portable zero flag because those syscall packages do not expose the POSIX constant.
+- [x] Identify the validation gap: prior isolated constant/build-tag probes covered js/wasm and wasip1/wasm, but the repository CI did not compile the complete module graph for either target.
+- [x] Extend the existing Linux Go validation job with separate `GOOS=js GOARCH=wasm` and `GOOS=wasip1 GOARCH=wasm` `go test -exec=/bin/true` cross-compilation stages. Both stages are independent, continue-on-error so later diagnostics still run, produce dedicated logs/artifacts, and are included in final CI enforcement.
+- [ ] Verify both new targets compile in an actual runner; fix any platform-specific compile errors rather than weakening the checks.
+- [ ] Re-run full Linux tests, race, vet, Windows native Automation/Checkptr, macOS Unix validation, and supported cross-builds on assigned runners.
+- CI blocker: Issue #10 remains open. Before this workflow update, HEAD `a8fb3ea547a3f06d6f1af0b1f3f94f67007e37b5` had push run #28680 (ID `50928718398`) queued; Linux, Windows, and macOS jobs had `steps=null` and no logs. This is runner-allocation blockage, not a source/test failure. Inspect the workflow run created by this change; no validation pass is claimed.
+- File organization: no new test files or workflow files; reuse the existing CI job and the recovery-temp grouped tests.
