@@ -1760,3 +1760,61 @@ func TestWALSnapshotPinnedTempCleanupReportsSyncFailureAfterRemoval(t *testing.T
 		t.Fatalf("stale temp remains after successful unlink: %v", statErr)
 	}
 }
+
+func TestWALSnapshotPinnedTempCleanupPersistsMixedRemovalAndRejection(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	owned := filepath.Join(root, prefix+"owned.tmp")
+	rejected := filepath.Join(root, prefix+"rejected.tmp")
+	target := filepath.Join(t.TempDir(), "outside-target")
+	const payload = "must survive"
+	if err := os.WriteFile(owned, []byte("remove me"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, rejected); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return got.Sync()
+	})
+	if err == nil || !strings.Contains(err.Error(), "refusing to remove non-regular entry") {
+		t.Fatalf("cleanup error = %v, want rejected symlink diagnostic", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want one sync for the mixed batch", syncCalls)
+	}
+	if _, statErr := os.Lstat(owned); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("owned regular temp was not removed: %v", statErr)
+	}
+	if info, statErr := os.Lstat(rejected); statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("rejected symlink was not restored: info=%v err=%v", info, statErr)
+	}
+	got, readErr := os.ReadFile(target)
+	if readErr != nil || string(got) != payload {
+		t.Fatalf("external symlink target changed: data=%q err=%v", got, readErr)
+	}
+	entries, readDirErr := os.ReadDir(root)
+	if readDirErr != nil {
+		t.Fatal(readDirErr)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after mixed cleanup = %v, want WAL plus rejected symlink", entries)
+	}
+}
