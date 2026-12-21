@@ -15867,3 +15867,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Recheck interaction between Invoke-scope cleanup retry and STA event cleanup accounting; add coverage to the existing `automation_apartment_sta_windows_test.go` only if a concrete gap is found.
 - [ ] Obtain actual runner-backed Linux full/race/Vet and Windows native Automation/Vet/checkptr plus amd64/arm64 cross-compilation results.
 - Progress: source/lifecycle audit completed; no confirmed production defect in this path yet. Focused regression design is the next implementation task. Latest known Actions run #27687 (ID `50817604065`) is pending with zero jobs; no executable validation is claimed.
+
+
+## 2026-12-21 — Multi-argument native ByRef decode-failure regression
+
+- [x] Add a focused regression to the existing `internal/runtime/automation_dispatch_windows_test.go`: the first ByRef argument decodes an owned IDispatch result, the later argument fails native decoding, and the first result remains pending.
+- [x] Inject a transient IUnknown::Release panic and verify the first Scope.Close retains the decoded dispatch ownership while the second Scope.Close retries and completes release.
+- [x] Keep tests grouped in the existing Windows Dispatch test file; no new test file.
+- [ ] Validate the new Windows amd64 regression on a real Actions runner; check compile/test failures and repair them.
+- [ ] Continue auditing Invoke-scope cleanup ordering and STA event cleanup accounting after runner feedback.
+- Progress: regression committed; execution validation pending.
