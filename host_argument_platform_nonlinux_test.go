@@ -686,3 +686,47 @@ func TestDarwinWALWriterLeaseMarkerRemovalRejectsUnsafeDirectoryAndHardLinks(t *
 		t.Fatalf("hard-link rejection changed external link: %v", err)
 	}
 }
+
+func TestDarwinWALWriterLeaseMarkerRemovalRejectsSymlink(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Darwin descriptor-relative lease removal implementation only")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	targetPath := filepath.Join(root, "outside-marker")
+	const sentinel = "external marker target must remain unchanged"
+	if err := os.WriteFile(targetPath, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	if err := os.Symlink(targetPath, markerPath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("removal accepted a symlink marker")
+	}
+	if info, err := os.Lstat(markerPath); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("rejected marker symlink was changed: info=%v err=%v", info, err)
+	}
+	got, err := os.ReadFile(targetPath)
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("external symlink target changed: data=%q err=%v", got, err)
+	}
+}
