@@ -1,3 +1,16 @@
+## 2026-12-21 — Linux staging publication CI repair
+
+- [x] Inspect Actions run #26542 (run ID `50701687184`) triggered by the Byte Variant-array coverage commit.
+- [x] Confirm Linux package tests/race/vet and Windows package tests reached execution; the overall run failed and must not be recorded as a pass.
+- [x] Fix Linux staging publication's unavailable `syscall.Linkat` wrapper by invoking the Linux `linkat(2)` syscall relative to the already-verified directory descriptor; retain no-replace publication semantics and keep path buffers alive across the syscall.
+- [x] Remove the unused `errors` import from the Linux WAL filesystem implementation.
+- [ ] Re-run Linux tests/race/vet and Windows native Automation/Vet against the resulting main HEAD; no follow-up Actions run is visible yet.
+- [ ] Investigate the independent Linux failures in project-attribute policy tests and Automation reference lifecycle/transaction tests, including the 10-minute runtime package timeout; fix root causes without reducing assertions.
+- [ ] Continue Windows unsafe.Pointer ownership audit: run #26542 still reports 417 diagnostics across 28 Windows-specific files; do not suppress Vet or weaken native ABI/lifetime guarantees.
+- Progress: 2 source-level Linux compile blockers fixed (2/5 immediate repair items); test failures and Windows Vet audit remain open.
+- Commits: `d818cfab8815031e029e5b624885999c5cd47343`, `80d979321b9e3a12660cafd891806aad5b8ae783`.
+- CI evidence: [run #26542](https://github.com/jilieryuyi/go-vba/actions/runs/50701687184); Windows formatting/native tests/Vet commands completed but diagnostic policy failed; Linux tests/race/vet/cross-compilation did not all pass. See the dated CI addendum for the exact failure groups.
+
 ## 2026-12-21 — Connection Point Release panic retry
 
 - [x] Add a regression in the existing connection-point Windows test module that injects a panic from the first native IUnknown::Release callback.
