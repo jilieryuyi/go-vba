@@ -1,5 +1,10 @@
 name: Go
 
+# Keep active validation running, but replace stale queued runs for the same ref.
+concurrency:
+  group: go-vba-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     branches: [main]
