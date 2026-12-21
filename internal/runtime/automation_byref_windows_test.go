@@ -1847,10 +1847,10 @@ func TestNativeAutomationByRefOperationsRejectClosingScope(t *testing.T) {
 }
 
 type sequencedOwnedByRefSnapshotReference struct {
-	reads int
+	reads      int
 	closeCalls int
-	partial AutomationValue
-	readErr error
+	partial    AutomationValue
+	readErr    error
 }
 
 func (*sequencedOwnedByRefSnapshotReference) Identity() string { return "sequenced-owned-byref-snapshot" }
