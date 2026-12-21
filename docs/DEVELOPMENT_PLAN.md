@@ -13476,3 +13476,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused runtime tests, Linux race/Vet, and Windows SAFEARRAY CI remain pending execution.
 - Status: 3D Preserve regression coverage committed; source implementation already copies contiguous final-dimension row prefixes. No implementation defect confirmed in this pass.
 - Test commit: `c0b890c67bf3e509570ea09c2c38d6dcf9716767`.
+
+
+## 2026-12-21 — LP-04 ReDim Preserve object-reference ownership and failure cleanup
+
+- [x] Extend the existing `internal/runtime/array_test.go` with tracked object-reference leases for a successful Preserve operation.
+- [x] Verify the new array owns an independent element-default lease and independent leases for all resulting elements, and closing the result balances every retain.
+- [x] Inject an incompatible later source element after an earlier element has been retained; verify failed construction releases all partial-result leases without leaks.
+- [x] Verify closing the resized result does not invalidate the source array's borrowed values.
+- [x] Reuse the consolidated runtime array test file; no new test file.
+- [ ] Focused runtime tests, Linux race/Vet, and Windows SAFEARRAY CI remain pending execution.
+- Status: ownership/lifecycle regression coverage committed. The existing ReDim failure cleanup path closes the incomplete result; no implementation defect confirmed by source inspection.
+- Test commit: `46d2e3c1cffb8fe2cba7c89593091c393b94fbe6`.
