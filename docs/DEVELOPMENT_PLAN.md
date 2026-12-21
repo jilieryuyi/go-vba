@@ -16844,3 +16844,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup tests, full Go tests, race, Vet, and cross-platform CI; no runtime test pass is claimed until actual job logs are available.
 - [ ] Continue examining restore-collision behavior and reportability of quarantine names when restoration fails.
 - Progress: callback seam committed as e04d009e87c106a831fe3d3f7700a8ead70455e5; regression committed as cd6874ee094a4243b4aad20fbaaf952dc1927e36.
+
+## 2026-12-22 — Preserve WAL quarantine entries on restore-name collisions
+
+- [x] Add an invocation-scoped post-quarantine test seam while keeping the production helper unchanged at its call site (production passes no hook).
+- [x] Add a Linux regression that creates a replacement at the original temp name after quarantine, forces validation of the quarantined symlink to fail, and verifies no-replace restoration does not overwrite the replacement.
+- [x] Verify the surviving quarantine filename is included in the returned error, the quarantined symlink remains available for recovery, the external target is untouched, and no unexpected directory entries appear.
+- [ ] Run focused Linux WAL temp-cleanup tests, full Go tests, race, Vet, and cross-platform CI; inspect executed logs before recording validation complete.
+- [ ] Review all remaining quarantine failure paths for actionable recovery diagnostics and ensure caller-level directory sync persists both collision entries.
+- Progress: scoped test seam committed as e568dc39d55984547862482cbb6b755149a92082; restore-collision regression committed as f9cc24c744ee5bb78f824cd1f87b72046cc029f8.
