@@ -18556,3 +18556,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the case in the existing `host_argument_platform_linux_test.go`; no new test file.
 - [ ] Run the focused Linux test, race/full suite, and cross-platform CI. The current GitHub Actions backlog is still queued; no runtime pass is claimed.
 - Progress: deterministic Linux same-content replacement coverage committed; broader quarantine failure/retry and runner validation remain open.
+
+
+## 2026-12-22 — Linux recovery-temp symlink substitution after enumeration
+
+- [x] Add a deterministic regression that enumerates an owned regular orphan temp, then replaces its pathname with a symlink before cleanup reopens it.
+- [x] Assert cleanup fails closed, leaves the replacement symlink intact, does not modify the external target, and preserves the original enumerated inode under its displaced name.
+- [x] Keep the test in the existing `host_argument_platform_linux_test.go` recovery-temp group.
+- [ ] Execute focused Linux test, full suite/race/vet and native platform CI. Actions jobs remain queued; no runtime pass is claimed.
+- Progress: Linux temp cleanup now has committed deterministic coverage for same-content regular-file replacement and symlink substitution after enumeration; broader failure-injection and platform execution remain open.
