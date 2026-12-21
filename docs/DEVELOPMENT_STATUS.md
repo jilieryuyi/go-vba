@@ -25464,3 +25464,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Confirmed the existing positive strict-marker test is retained.
 - CI remains unverified: workflow run #28297 (ID 50887442157) and prior run #28296 (ID 50887094567) still report Linux, Windows, and macOS jobs queued with no steps/logs. Current main docs commit 56c0b4bc has no combined status entries. No test pass/failure is claimed.
 - No additional test file or production-code change was necessary in this audit. Focused/full tests, race, vet, and native CI remain open.
+
+
+## 2026-12-22 — Failed-create WAL cleanup durability retry
+
+- Status: **implementation and regression committed; runtime validation pending**.
+- Fixed a retry gap in removeCreatedHostArgumentTransactionWALWriterLeaseMarker: if an earlier attempt removed the marker but failed the pinned-directory Sync, a later retry previously returned success on os.ErrNotExist without repeating the durability barrier.
+- The helper now syncs the retained directory on both the marker-present and marker-absent paths. Added a deterministic callback-scoped fault injection test to the existing host_argument_test.go; no new test file was added.
+- No local Go execution is available through the repository connector. Inspect the Actions run for this commit and require executed steps/logs before reporting focused/full/race/vet/platform validation.
