@@ -1072,7 +1072,7 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	}
 	pendingCloneCleanup = len(t.pendingCloneCleanup)
 	pendingStageCleanup = len(t.pendingStageCleanup)
-	pendingDependentStageCleanup := len(t.pendingDependentStageCleanup)
+	pendingDependentStageCleanup = len(t.pendingDependentStageCleanup)
 	if closeErr == nil && (pendingCloneCleanup != 0 || pendingStageCleanup != 0 || pendingDependentStageCleanup != 0) {
 		// Host Close has completed, but its callbacks transferred new cleanup
 		// obligations. Keep the adapter retryable while remembering not to call
