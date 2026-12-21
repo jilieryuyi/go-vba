@@ -133,6 +133,17 @@ func validateVBAUDTDestinationEnum(value runtime.Variant, expectedName, expected
 	return nil
 }
 
+func validateVBAUDTDestinationEnumShape(value runtime.Variant, expectedName, expectedIdentity string) error {
+	name, identity, isEnum := value.EnumType()
+	if expectedIdentity == "" {
+		if isEnum {
+			return fmt.Errorf("%w: destination unexpectedly carries Enum %s (%s)", ErrUDTTypeMismatch, name, identity)
+		}
+		return nil
+	}
+	return validateVBAUDTDestinationEnum(value, expectedName, expectedIdentity)
+}
+
 func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination runtime.Variant) error {
 	if destination.Kind() != runtime.UserDefinedKind {
 		return fmt.Errorf("destination has kind %s, want UserDefined", destination.Kind())
@@ -176,7 +187,7 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 				return fmt.Errorf("%s: destination has kind %s, want %s", field.Name, current.Kind(), field.Kind)
 			}
 			if field.EnumTypeIdentity != "" {
-				if err := validateVBAUDTDestinationEnum(current, field.EnumTypeName, field.EnumTypeIdentity); err != nil {
+				if err := validateVBAUDTDestinationEnumShape(current, field.EnumTypeName, field.EnumTypeIdentity); err != nil {
 					return fmt.Errorf("%s: %w", field.Name, err)
 				}
 			}
@@ -210,7 +221,7 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 				return fmt.Errorf("%s default element: destination has kind %s, want %s", field.Name, defaultValue.Kind(), field.ElementKind)
 			}
 			if field.ElementEnumTypeIdentity != "" {
-				if defaultErr := validateVBAUDTDestinationEnum(defaultValue, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); defaultErr != nil {
+				if defaultErr := validateVBAUDTDestinationEnumShape(defaultValue, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); defaultErr != nil {
 					return fmt.Errorf("%s default element: %w", field.Name, defaultErr)
 				}
 			}
@@ -230,7 +241,7 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 				return fmt.Errorf("%s element %d: destination has kind %s, want %s", field.Name, index, element.Kind(), field.ElementKind)
 			}
 			if field.ElementEnumTypeIdentity != "" {
-				if err := validateVBAUDTDestinationEnum(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil {
+				if err := validateVBAUDTDestinationEnumShape(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil {
 					return fmt.Errorf("%s element %d: %w", field.Name, index, err)
 				}
 			}
