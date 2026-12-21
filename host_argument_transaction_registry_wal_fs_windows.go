@@ -201,8 +201,8 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtCreateFile.Call(
 		uintptr(unsafe.Pointer(&handle)),
-		transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileWriteData|
-			transactionStoreFileReadAttributes|transactionStoreFileWriteAttributes|transactionStoreSynchronize,
+		transactionStoreFileReadData|transactionStoreFileWriteData|
+			transactionStoreFileReadAttributes|transactionStoreSynchronize,
 		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
 		transactionStoreFileAttributeNormal,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
