@@ -1025,6 +1025,29 @@ func coerceNativeEventByRefValue(base AutomationVARTYPE, value AutomationValue) 
 	return AutomationValue{}, fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", base, value.VARTYPE)
 }
 
+// destroyTransferredEventByRefSafeArray cleans a replacement descriptor
+// after the caller's previous SAFEARRAY could not be destroyed. A failed
+// immediate destroy remains owned by the construction scope for retry.
+func destroyTransferredEventByRefSafeArray(scope *AutomationResourceScope, pointer uintptr) error {
+	if pointer == 0 { return nil }
+	if err := procSafeArrayDestroy.Find(); err != nil {
+		return errors.Join(err, scope.Close())
+	}
+	resource, ownErr := scope.Own(func() error {
+		var destroyErr error
+		callbackErr := runNativeAutomationCallback("SafeArrayDestroy failed event ByRef replacement", func() error {
+			hr := safeArrayDestroyCall(pointer)
+			if int32(uint32(hr)) < 0 {
+				destroyErr = fmt.Errorf("SafeArrayDestroy failed event ByRef replacement failed with HRESULT %#x", uint32(hr))
+			}
+			return nil
+		})
+		return errors.Join(destroyErr, callbackErr)
+	})
+	if ownErr != nil { return errors.Join(ownErr, scope.Close()) }
+	return errors.Join(resource.Close(), scope.Close())
+}
+
 func (reference *nativeAutomationEventByRefReference) Write(value Variant) error {
 	if reference == nil { return errors.New("nil COM event ByRef reference") }
 	reference.mu.Lock()
@@ -1080,10 +1103,15 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		scope := &AutomationResourceScope{}
 		array, err := BuildNativeAutomationSafeArray(encoded, scope)
 		if err != nil { return errors.Join(err, scope.Close()) }
+		// Transfer the replacement before destroying the caller's current
+		// array. If transfer fails (for example, because its scope is in use),
+		// the caller's VARIANT must continue to reference its still-live value.
+		transferred, err := array.TransferToVariant()
+		if err != nil { return errors.Join(err, scope.Close()) }
 		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
 		if current != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil {
-				return errors.Join(err, scope.Close())
+				return errors.Join(err, destroyTransferredEventByRefSafeArray(scope, transferred))
 			}
 			var destroyErr error
 			callbackErr := runNativeAutomationCallback("SafeArrayDestroy event ByRef target", func() error {
@@ -1094,11 +1122,9 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 				return nil
 			})
 			if err := errors.Join(destroyErr, callbackErr); err != nil {
-				return errors.Join(err, scope.Close())
+				return errors.Join(err, destroyTransferredEventByRefSafeArray(scope, transferred))
 			}
 		}
-		transferred, err := array.TransferToVariant()
-		if err != nil { return errors.Join(err, scope.Close()) }
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(reference.pointer), 8), uint64(transferred))
 		if err := scope.Close(); err != nil { return err }
 	case AutomationVTBool:
