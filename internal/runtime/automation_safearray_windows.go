@@ -245,7 +245,14 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 			nestedScope := &AutomationResourceScope{}
 			nested, err := BuildNativeAutomationSafeArray(item, nestedScope)
 			if err != nil {
-				return nil, fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err)
+				// A failed recursive build can still leave its descriptor and
+				// already-created element temporaries owned by the child scope.
+				// The child scope is local to this element, so close it here;
+				// otherwise the failed subtree becomes unreachable.
+				return nil, errors.Join(
+					fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err),
+					nestedScope.Close(),
+				)
 			}
 			nestedPointer, err := nested.TransferToVariant()
 			if err != nil {
