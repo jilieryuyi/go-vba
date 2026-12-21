@@ -299,3 +299,57 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 		t.Fatalf("idempotent Close changed ownership: Releases=%d refs=%d clears=%d destroys=%d", releaseCalls, refCount, clearCalls, destroyCalls)
 	}
 }
+
+func TestCleanupFailedNativeSafeArrayDecodeReleasesElementsInReverseOrder(t *testing.T) {
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	var firstVTable, secondVTable, currentVTable [3]uintptr
+	firstPointer := newNativeSafeArrayTestCOMObject(t, &firstVTable)
+	secondPointer := newNativeSafeArrayTestCOMObject(t, &secondVTable)
+	currentPointer := newNativeSafeArrayTestCOMObject(t, &currentVTable)
+	firstVTable[1], secondVTable[1], currentVTable[1] = 1, 1, 1
+	firstVTable[2], secondVTable[2], currentVTable[2] = 2, 2, 2
+
+	var released []uintptr
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 {
+			t.Fatalf("unexpected AddRef function=%#x", function)
+		}
+		return 2
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 {
+			t.Fatalf("unexpected Release function=%#x", function)
+		}
+		released = append(released, pointer)
+	}
+
+	first, err := NewNativeAutomationDispatchReference(firstPointer)
+	if err != nil { t.Fatalf("create first decoded reference: %v", err) }
+	second, err := NewNativeAutomationDispatchReference(secondPointer)
+	if err != nil { t.Fatalf("create second decoded reference: %v", err) }
+	current, err := NewNativeAutomationDispatchReference(currentPointer)
+	if err != nil { t.Fatalf("create partially decoded current reference: %v", err) }
+
+	previous := []AutomationValue{
+		{VARTYPE: AutomationVTDispatch, Value: first},
+		{VARTYPE: AutomationVTDispatch, Value: second},
+	}
+	currentValue := AutomationValue{VARTYPE: AutomationVTDispatch, Value: current}
+	if err := cleanupFailedNativeSafeArrayDecode(currentValue, previous, nil); err != nil {
+		t.Fatalf("rollback partial SAFEARRAY decode: %v", err)
+	}
+	want := []uintptr{currentPointer, secondPointer, firstPointer}
+	if len(released) != len(want) {
+		t.Fatalf("Release order=%#v, want %#v", released, want)
+	}
+	for i := range want {
+		if released[i] != want[i] {
+			t.Fatalf("Release order=%#v, want %#v", released, want)
+		}
+	}
+}
+
