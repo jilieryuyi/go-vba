@@ -25651,3 +25651,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Extended `TestAIXSolarisWALWriterLeaseRejectsGroupWorldWritableDirectory` in the existing `host_argument_platform_nonlinux_test.go` to verify open is rejected while the parent is unsafe, without creating another test file.
 - Security scope is unchanged: this is a traditional owner/mode gate, not full AIX/Solaris ACL enumeration; marker removal remains descriptor-relative but not inode-conditional against a final-component replacement race.
 - Validation: source and grouped regression committed; platform cross-compilation/native execution remain pending actual Actions runner allocation.
+
+
+
+## 2026-12-22 — AIX/Solaris lease trust-gate parity and CI recheck
+
+- Re-audited the AIX/Solaris descriptor-relative writer-lease create/open/remove entry points on the latest source: each now applies the same effective-user ownership and group/world-write directory gate.
+- Confirmed the existing grouped test covers unsafe-directory rejection for create, open, and remove, preserves the marker on rejection, and permits cleanup after restoring mode 0700; no new test file was added.
+- Inspected push run #28475 (ID 50910410859) for HEAD cdcd2e2c14f81df19596ce5004809e70ae3385da. Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs are queued; Jobs API reports steps=null and logs_url=null. No runner executed and no test pass is claimed.
+- Issue #10 remains open. This is still a runner-allocation failure before test execution, not an observed source/test failure.
+- Remaining security limitations: traditional UID/mode validation does not inspect extended AIX ACLs or Solaris NFSv4/ZFS ACEs; descriptor-relative Unlinkat is not inode-conditional and retains a final-component replacement window.
+- Validation status: source-level audit and regression coverage committed; AIX/ppc64 and Solaris/amd64 cross-builds, native tests, full suite, race, vet, Windows, and macOS execution remain pending an assigned runner.
