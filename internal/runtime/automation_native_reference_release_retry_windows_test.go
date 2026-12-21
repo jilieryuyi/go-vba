@@ -535,3 +535,107 @@ func TestNativeAutomationReferenceConcurrentCloseReleasesExactlyOnce(t *testing.
 		})
 	}
 }
+
+func TestNativeAutomationReferenceCloseWaitsForActiveAddRef(t *testing.T) {
+	originalAddRef := nativeCOMAddRefCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	tests := []struct {
+		name string
+		newReference func(uintptr) (addRef func() (uintptr, error), close func() error, pointer func() uintptr)
+	}{
+		{
+			name: "IUnknown",
+			newReference: func(pointer uintptr) (func() (uintptr, error), func() error, func() uintptr) {
+				ref := &NativeAutomationUnknownReference{pointer: pointer}
+				return ref.AddRefPointer, ref.Close, ref.Pointer
+			},
+		},
+		{
+			name: "IDispatch",
+			newReference: func(pointer uintptr) (func() (uintptr, error), func() error, func() uintptr) {
+				ref := &NativeAutomationDispatchReference{pointer: pointer}
+				return ref.AddRefPointer, ref.Close, ref.Pointer
+			},
+		},
+		{
+			name: "generic interface",
+			newReference: func(pointer uintptr) (func() (uintptr, error), func() error, func() uintptr) {
+				ref := &NativeAutomationInterfaceReference{pointer: pointer}
+				return ref.AddRefPointer, ref.Close, ref.Pointer
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+			defer keepAlive()
+			addRef, closeReference, currentPointer := test.newReference(pointer)
+			addRefStarted := make(chan struct{})
+			allowAddRef := make(chan struct{})
+			var addRefAttempts atomic.Int32
+			var releaseAttempts atomic.Int32
+			nativeCOMAddRefCall = func(function, got uintptr) uintptr {
+				if got != pointer {
+					t.Errorf("AddRef pointer = %#x, want %#x", got, pointer)
+				}
+				addRefAttempts.Add(1)
+				close(addRefStarted)
+				<-allowAddRef
+				return 2
+			}
+			nativeCOMReleaseCall = func(function, got uintptr) {
+				if got != pointer {
+					t.Errorf("Release pointer = %#x, want %#x", got, pointer)
+				}
+				releaseAttempts.Add(1)
+			}
+
+			addRefDone := make(chan struct {
+				pointer uintptr
+				err error
+			}, 1)
+			go func() {
+				result, err := addRef()
+				addRefDone <- struct { pointer uintptr; err error }{result, err}
+			}()
+			<-addRefStarted
+
+			if err := closeReference(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
+				t.Fatalf("Close during active AddRef error = %v, want close-in-progress", err)
+			}
+			if got := currentPointer(); got != pointer {
+				t.Fatalf("pointer while AddRef is active = %#x, want %#x", got, pointer)
+			}
+			if got := releaseAttempts.Load(); got != 0 {
+				t.Fatalf("Release attempts during active AddRef = %d, want 0", got)
+			}
+
+			close(allowAddRef)
+			result := <-addRefDone
+			if result.err != nil {
+				t.Fatalf("AddRefPointer: %v", result.err)
+			}
+			if result.pointer != pointer {
+				t.Fatalf("AddRefPointer result = %#x, want %#x", result.pointer, pointer)
+			}
+			if err := closeReference(); err != nil {
+				t.Fatalf("Close after AddRef completed: %v", err)
+			}
+			if got := currentPointer(); got != 0 {
+				t.Fatalf("pointer after Close = %#x, want zero", got)
+			}
+			if got := addRefAttempts.Load(); got != 1 {
+				t.Fatalf("AddRef attempts = %d, want 1", got)
+			}
+			if got := releaseAttempts.Load(); got != 1 {
+				t.Fatalf("Release attempts = %d, want 1", got)
+			}
+		})
+	}
+}
