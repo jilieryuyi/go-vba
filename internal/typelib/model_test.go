@@ -393,6 +393,24 @@ func TestLibraryValidateRequiresByRefForOutputDirections(t *testing.T) {
 }
 
 
+func TestLibraryValidateRequiresByRefWhenParamFlagsDeclareOutput(t *testing.T) {
+	for _, flags := range []uint16{ParamFlagOut, ParamFlagIn | ParamFlagOut} {
+		library := sampleLibrary()
+		parameter := &library.Types[0].Members[0].Parameters[0]
+		parameter.Direction = ""
+		parameter.ParamFlags = flags
+		parameter.HasParamFlags = true
+		parameter.ByReference = false
+		if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "not ByRef") {
+			t.Errorf("PARAMFLAGS %#x validation error = %v, want ByRef requirement", flags, err)
+		}
+		parameter.ByReference = true
+		if err := library.Validate(); err != nil {
+			t.Errorf("PARAMFLAGS %#x with ByRef should validate: %v", flags, err)
+		}
+	}
+}
+
 func TestFindMemberByInvokeKindSeparatesPropertyAccessors(t *testing.T) {
 	typ := &Type{Name: "IWidget", Kind: KindDispatch, Members: []Member{
 		{Name: "Caption", Kind: MemberProperty, InvokeKind: InvokePropertyPut, DISPID: 7, HasDISPID: true},
