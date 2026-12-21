@@ -14119,3 +14119,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: shared COM release entry point is guarded; execution validation pending.
 
 - Follow-up: preserve nil COM pointer release as an idempotent no-op while rejecting malformed non-nil objects; regression test covers both behaviors.
+
+- [x] Preserve owned COM pointers when IUnknown.Release slot validation fails during Close, allowing the caller to correct/retry rather than silently losing the reference.
