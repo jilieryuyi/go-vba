@@ -24736,3 +24736,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Add exact-limit and over-limit regression cases to the existing `internal/typelib/model_test.go`; no new test file.
 - [ ] Validate focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation through Actions; inspect job logs once runners are allocated.
 - Progress: source and consolidated regression test committed; executable validation pending. Source: `8c309075`; test: `03b5fcbc`.
+
+
+### CI checkpoint — local TypeLib alias-depth hardening
+
+- Run #27266 (ID `50760326677`, HEAD `445c21dd`), #27267 (ID `50760835946`, source `8c309075`), and #27268 (ID `50760862351`, tests `03b5fcbc`) all completed as `cancelled` before jobs were exposed (zero jobs).
+- These cancellations are not test failures and provide no validation evidence. The local alias-depth implementation and consolidated boundary regression remain committed; focused TypeLib, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain unverified.
