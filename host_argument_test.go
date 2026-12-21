@@ -14947,7 +14947,7 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 		{name: "exact duplicate", duplicate: `"epoch":0,"epoch":1`},
 		{name: "case-insensitive alias", duplicate: `"epoch":0,"EPOCH":1`},
 		{name: "mixed-case alias", duplicate: `"epoch":0,"EpOcH":1`},
-		{name: "escaped case-insensitive alias", duplicate: `"epoch":0,"\\u0045POCH":1`},
+		{name: "escaped case-insensitive alias", duplicate: `"epoch":0,"\u0045POCH":1`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
