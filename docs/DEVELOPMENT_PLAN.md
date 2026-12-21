@@ -18700,3 +18700,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Implement FreeBSD 15.1+ recovery-temp quarantine using the already audited `renameat2(RENAME_NOREPLACE)` path; explicitly refuse unsupported filesystems.
 - [ ] Keep portable fallback final check-to-remove race documented for OpenBSD/NetBSD/DragonFly/AIX/Solaris until a verified atomic primitive or safe refusal policy is implemented.
 - Progress: Darwin implementation and deterministic replacement/unsupported-primitive tests committed; native execution and ACL review remain outstanding.
+
+
+## 2026-12-22 — FreeBSD recovery-temp atomic quarantine
+
+- [x] Split FreeBSD recovery-temp cleanup from the portable fallback; the generic fallback and its tests now exclude both Darwin and FreeBSD.
+- [x] Gate cleanup on kern.osreldate >= 1501000; older FreeBSD releases fail closed instead of using pathname deletion or ordinary rename.
+- [x] Pin the recovery directory, verify directory identity/owner/mode, enumerate through the descriptor, and capture each candidate identity with openat(O_NOFOLLOW|O_NONBLOCK).
+- [x] Quarantine with FreeBSD 15.1+ renameat2(AT_RENAME_NOREPLACE) syscall 602, verify the quarantined inode, and unlink only the private quarantine name. Propagate EOPNOTSUPP without fallback.
+- [x] Add FreeBSD grouped regressions for unsupported filesystem behavior, replacement after enumeration, and successful removal of a verified orphan. Reuse the existing FreeBSD WAL test file.
+- [ ] Run native FreeBSD 15.1/16.x tests on UFS and ZFS; CI cross-compilation does not validate syscall/filesystem support.
+- [ ] Add a directory-sync durability policy consistent with Linux cleanup if required by the recovery-temp lifecycle; current implementation prioritizes identity-safe removal and reports unlink/close failures.
+- [ ] Continue ACL/trust-boundary review; owner/mode checks do not inspect extended ACL grants or defend against a same-UID actor with write access to the trusted directory.
+- [ ] Keep OpenBSD/NetBSD/DragonFly/AIX/Solaris on the documented portable fallback until each target has a verified exclusive quarantine primitive or a deliberate safe-refusal policy.
+- Progress: Darwin and FreeBSD have dedicated atomic-quarantine implementations and grouped deterministic tests committed. Native execution remains pending; the portable fallback race remains explicitly open for the other targets.
