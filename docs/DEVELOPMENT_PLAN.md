@@ -14180,3 +14180,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows/amd64 Connection Point tests and Vet/checkptr; run Linux full suite and Windows cross-compilation when CI runners are available.
 - Progress: implementation and consolidated regression committed; runtime validation pending.
 - Commits: adb570dc (checked accessor and call-site hardening), afd056bf (regression coverage).
+
+
+## 2026-12-21 — TypeInfo descriptor and BSTR panic-safe cleanup
+
+- [x] Scope each valid `FUNCDESC` and `VARDESC` to a per-entry cleanup closure so `ReleaseFuncDesc` / `ReleaseVarDesc` run on ordinary errors and panics.
+- [x] Defer freeing every BSTR returned by `GetNames` and `GetDocumentation`, including partially populated outputs on failed HRESULTs and panic paths.
+- [x] Keep the implementation in the existing Windows TypeLib source and retain the consolidated native TypeLib test module; no new test file was added.
+- [ ] Run Windows/amd64 native tests and Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. No executable validation pass is claimed yet.
+- Progress: descriptor and BSTR cleanup scopes are implemented and committed; CI/runtime validation remains open.
+- Commits: `a28337bf`, `7d277627`, `aefb5679`, `a96745fb`, `6e1eb2d1`.
