@@ -14083,3 +14083,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `66ca659b` (implementation), `c43bdde2` (tests).
 - CI: previous HEAD run #270? was Pending with zero jobs; inspect the newest run after this batch. Queued/cancelled runs are not passes.
 - Next: extend the same audit to ITypeInfo/ITypeLib descriptor-method call sites, preserving descriptor release obligations when a required method slot is absent; then inspect BSTR and descriptor cleanup consistency.
+
+## 2026-12-21 — Native ITypeInfo vtable validation increment
+
+- [x] Add a shared ITypeInfo vtable accessor that rejects nil interface pointers, nil vtables, nil method slots, slot multiplication overflow, and vtable-address addition overflow.
+- [x] Apply checked method lookup to Metadata (GetTypeAttr/ReleaseTypeAttr/GetDocumentation), GetContainingTypeLib, and nested TYPEDESC GetRefTypeInfo calls.
+- [x] Add regression coverage to the existing `automation_typelib_native_windows_test.go`; no new test file.
+- [ ] Extend checked lookup to Functions, Variables, ImplementedTypes, and audit descriptor release paths before every acquisition.
+- [ ] Run Windows amd64 native tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; CI runner execution remains pending.
+- Progress: common guard and first call paths committed; remaining ITypeInfo call sites and runtime validation are open.
