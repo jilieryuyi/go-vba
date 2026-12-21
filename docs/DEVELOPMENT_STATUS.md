@@ -25307,3 +25307,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The regression injects a failure at the pre-quarantine boundary and verifies `errors.Is` preserves the cause, marker bytes and inode remain unchanged, and no quarantine artifact is created.
 - This completes direct failure-path coverage around both sides of the quarantine transition: before transition, successful rollback after transition, and collision-preserving rollback after transition.
 - No production change was needed. No local Go test execution is claimed; CI runner validation remains pending.
+
+
+## 2026-12-22 — WAL lease-marker entry-race and CI checkpoint
+
+- Latest Linux regression commit: `ef264f57ba0d0e31afacdd237cdb8e67324451ed`; grouped coverage remains in `host_argument_platform_linux_test.go`.
+- Re-read `TestWALLeaseMarkerRemovalPreservesQuarantineAfterRestoreCollision`: it verifies the replacement marker survives and the original owned marker remains recoverable under the quarantine name when restoration collides.
+- Push workflow #28108 (ID `50867339962`) currently has Linux Test, Windows native Automation, and macOS Unix validation all queued; Jobs API exposes `steps: null`. No runtime test, Vet, race, or native Automation pass is claimed.
+- Next source task: trace Linux lease-marker removal from identity capture through quarantine and final unlink; close or explicitly bound the marker-entry TOCTOU, with deterministic tests grouped in the existing Linux platform test file and no package-global hooks.
+- Continue implementation while CI is queued; inspect actual job logs as soon as runners execute and repair actionable failures.
