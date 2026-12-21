@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL open parent-path revalidation
+
+- [x] Revalidate that the pathname parent still identifies the retained directory handle immediately before the portable pathname-based WAL open/create.
+- [x] Revalidate the parent again after open and close both handles on mismatch; do not return a WAL handle obtained across an observed parent-path replacement.
+- [x] Clarify the shared helper name from snapshot-only wording to WAL-directory wording.
+- [x] Commits on `main`: `27cd812566f551f4e1d5c57d65bc154147a4aaa1` and `0749442219b69ea2a182f49995ded8b1187f734f`.
+- [ ] Native non-Linux runtime validation and race testing remain pending. The portable pathname fallback still has an unavoidable check-to-open race; these checks narrow and detect observable substitutions but do not provide descriptor-relative atomicity.
+- [ ] Push workflow for the latest commits has not produced a run record; run #28492 remains queued with no runner steps.
+- Progress: implementation and documentation wording updated; runtime/CI validation not yet complete.
+
 ## 2026-12-22 — Portable WAL snapshot symlink regression test correction
 
 - [x] Fix a vacuous regression in `TestWALSnapshotPortableRejectsSymlinkWithoutTouchingTarget`: it previously passed a nil directory handle, so the helpers rejected the call before reaching snapshot path/symlink validation.
