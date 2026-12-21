@@ -17346,3 +17346,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Retain one pinned parent-directory handle across marker creation, directory durability sync, failed-create cleanup, and final release; current implementation still reopens the parent path in later phases.
 - [ ] Runtime validation and CI remain pending runner assignment.
 - Progress: read/close error aggregation committed as 15f43d02; pinned-directory lifecycle work remains open.
+## WAL writer lease parent replacement regression
+
+- [x] Add a regression to the existing non-Linux platform test file proving marker creation rejects a parent directory whose pathname was replaced after the expected directory identity was captured.
+- [x] Assert the replacement directory receives no marker and the displaced original directory remains intact.
+- [ ] Exercise the regression on Windows and macOS CI; runner execution remains pending.
+- [ ] Continue the broader pinned-directory lifecycle refactor: keep one directory handle alive through marker creation, marker write/sync, directory durability sync, failed-create cleanup, and final release. The current helper closes its temporary directory handle immediately after creation, so the later phases still reopen the parent path.
+- Progress: regression committed as 2b295c86 in the existing consolidated platform test file; source lifecycle refactor and runtime validation remain open.
