@@ -13776,3 +13776,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native Automation/Connection Point tests and full Linux/race/Vet plus amd64/arm64 cross-compilation through Actions; execution pending.
 - Progress: audit completed; no additional code change was justified by this pass. CI validation pending.
 - Next: inspect remaining COM event metadata/routing edge cases and verify actual Windows CI results when a runner is allocated.
+
+
+## 2026-12-21 — Native Connection Point / event-sink edge-case coverage checkpoint
+
+- [x] Reconciled the latest `main` HEAD (`c2405fc16d850c496030248656487a3148664e2c`) and the preceding Connection Point / WithEvents lifecycle commits before selecting the next audit slice.
+- [x] Reviewed the Windows amd64 Connection Point implementation and its existing grouped regression module. Coverage already includes failed-Advise cookie retention, panic-after-cookie cleanup, retryable Unadvise HRESULT/panic failures, concurrent Unadvise serialization, Close-vs-Advise reservation, Close-vs-Unadvise ownership, in-flight Invoke lease retention, callback re-entry, and temporary sink lease cleanup.
+- [x] Reviewed event argument routing coverage: reversed COM positional slots, named DISPID mapping, unknown/duplicate named DISPIDs, ambiguous metadata, optional/default materialization, and borrowed ByRef object ownership are already exercised in the existing event-sink test module.
+- [x] Avoided adding duplicate tests or splitting same-module coverage into more files; this review found no distinct missing invariant that justified a production change in this pass.
+- [ ] Actions run #26966 (ID `50722511408`) for this HEAD is pending and currently exposes no jobs. This is queue state only; no CI pass is claimed. Earlier push runs #26965–#26959 were cancelled by workflow concurrency and are not test failures or passes.
+- [ ] After runner allocation, inspect the actual Linux, race, Vet, Windows native Automation, and cross-compile job results; fix concrete failures and continue implementation independently of queue delays.
+- Progress: source/test audit 4/4 (100%); validation 0/1 (0%), overall checkpoint 80%. No runtime execution is claimed.
+- Next: continue the COM event-source metadata/routing audit at the boundary between type-info-derived parameter metadata and native Invoke dispatch; add only a distinct failing regression in the existing event-sink test module if a real gap is found.
