@@ -16354,3 +16354,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [ ] Obtain runner-backed Linux full/race/Vet, Windows native/full/Vet/checkptr and amd64/arm64 cross-compilation, plus macOS full/race/Vet and BSD cross-compilation.
 - [ ] Continue adversarial WAL path/lease lifecycle audit; do not mark queued or zero-step jobs as validation passes.
+
+
+## 2026-12-22 — Strictly validate complete stale WAL writer markers
+
+- [x] Audit stale writer-marker cleanup and identify that `json.Unmarshal` accepted duplicate keys and ignored unknown fields in otherwise complete marker JSON.
+- [x] Require complete markers to have unique keys, known fields only, no trailing JSON, supported version/path, positive PID, a 16-byte hex token, and a valid RFC3339Nano creation time.
+- [x] Preserve the explicit operator-confirmation path for syntactically incomplete JSON left by a process crash during marker creation.
+- [x] Add regression cases to the existing `host_argument_test.go` for duplicate keys, unknown fields, trailing JSON, invalid token, PID, and timestamp; assert rejected cleanup leaves marker bytes unchanged.
+- [ ] Run focused WAL lease tests and the full Linux/Windows/macOS CI matrix on actual runners; fix any compile or test failures.
+- Progress: implementation `1ad90698f3cee29c47a4339f420328902cc37b7d` and grouped regressions `04358c0b1ed4ca20831f520f1002c7be0bd42d0b` are committed. No local Go execution is claimed; latest observed Actions run #27900 remains queued with no executed steps, and no push run was returned yet for the regression commit.
+
+## Next WAL lifecycle audit
+
+- [ ] Continue reviewing writer-lease marker creation, removal, and directory replacement races; prefer pinned-directory-relative operations where supported.
+- [ ] Obtain runner-backed Linux race/Vet, Windows native/checkptr, macOS race/Vet, and BSD cross-compilation results.
