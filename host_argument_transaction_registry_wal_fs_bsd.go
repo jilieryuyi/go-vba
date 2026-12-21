@@ -27,10 +27,10 @@ func verifyBSDWALWriterLeaseDirectory(info os.FileInfo) error {
 	return nil
 }
 
-// BSD targets have openat/unlinkat primitives. Keep lease-marker operations
-// anchored to the retained directory instead of falling back to path-based
-// os.OpenFile/os.Remove. The final unlink is not inode-conditional; callers
-// must retain the owner-only trusted-directory boundary.
+// BSD targets have descriptor-relative marker operations. FreeBSD 16 additionally
+// uses renameat2(RENAME_NOREPLACE) to quarantine the marker before unlink; older
+// FreeBSD and the other BSD targets retain descriptor-relative unlink with its
+// documented final-component race limitation.
 func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
 	if expectedDirectory == nil || !expectedDirectory.IsDir() {
 		return nil, fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
