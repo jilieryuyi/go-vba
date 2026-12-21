@@ -1,3 +1,13 @@
+## 2026-12-22 — Darwin WAL lease marker descriptor-relative removal
+
+- [x] Add a Darwin-specific `removeHostArgumentTransactionWALLeaseMarkerAtDirectory` implementation using the retained directory descriptor for marker open and `unix.Unlinkat` for removal.
+- [x] Validate the pinned directory identity, effective-user ownership, non-group/world-writable permissions, marker regular-file identity, and single-link count before unlink.
+- [x] Keep the residual final-entry-name race explicit: descriptor-relative `Unlinkat` prevents parent-path redirection but cannot atomically condition deletion on the previously inspected inode.
+- [x] Add `TestDarwinWALWriterLeaseMarkerRemovalStaysOnPinnedDirectory` to the existing `host_argument_platform_nonlinux_test.go`; replace the parent pathname after pinning and verify removal affects only the original pinned directory.
+- [ ] Native macOS compilation/test, Linux and Windows regressions, full suite, race, and vet remain pending runner execution.
+- [ ] Same-directory entry replacement between marker identity validation and `Unlinkat` remains bounded by the trusted-directory threat model; do not describe this as inode-conditional deletion.
+- Progress: Darwin marker creation and removal now both anchor operations to retained directory descriptors. The portable fallback still uses pathname operations and retains both documented creation and deletion limitations.
+
 ## 2026-12-22 — Darwin WAL lease marker descriptor-relative creation
 
 - [x] Split Darwin from the generic `!linux && !windows` fallback build constraint.
