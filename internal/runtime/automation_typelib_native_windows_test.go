@@ -1728,18 +1728,19 @@ func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *t
 
 
 func TestNativeAutomationReleaseBSTRsRetainsFailedFreeForRetry(t *testing.T) {
-	originalFree := nativeBSTRFreeCall
-	defer func() { nativeBSTRFreeCall = originalFree }()
+	originalFree := nativeSysFreeStringCall
+	defer func() { nativeSysFreeStringCall = originalFree }()
 
 	const first = uintptr(0x34560)
 	const second = uintptr(0x45670)
 	var attempts []uintptr
 	panicCause := errors.New("injected SysFreeString panic")
-	nativeBSTRFreeCall = func(pointer uintptr) {
+	nativeSysFreeStringCall = func(pointer uintptr) error {
 		attempts = append(attempts, pointer)
 		if pointer == second && len(attempts) == 1 {
 			panic(panicCause)
 		}
+		return nil
 	}
 
 	err := nativeAutomationReleaseBSTRs(first, 0, second)
