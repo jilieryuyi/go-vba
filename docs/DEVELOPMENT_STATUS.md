@@ -1,3 +1,12 @@
+## 2026-12-21 — TypeLib Snapshot child-reference panic safety
+
+- Added a per-child deferred ITypeInfo.Close fallback inside ITypeLib.Snapshot's per-entry scope. Unexpected panics while copying a type no longer bypass the child-reference cleanup attempt.
+- Kept the explicit normal-path Close and now combine SnapshotType and Close errors with errors.Join, rather than dropping either failure when both occur.
+- No new test file created; implementation remains in internal/runtime/automation_typelib_native_windows.go.
+- CI checkpoint before this change: Run #27128 (ID 50736917836) for HEAD 1eb5e3d5 was pending with zero jobs exposed. This is not a test pass or a code failure. The new source commit requires its own CI inspection.
+- Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified.
+- Source commit: 1e21aaebc93ad3ac9d8eeb55d0f6d4b338b3ccdd.
+
 ## 2026-12-21 — TypeInfo descriptor cleanup on early returns
 
 - [x] `Functions`, `ImplementedTypes`, and `Variables` defer ReleaseTypeAttr after validating the acquired TYPEATTR pointer.
