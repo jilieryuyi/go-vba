@@ -13198,3 +13198,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] A4 — Continue the Connection Point/Event Sink audit. First classify the six Connection Point production sites: distinguish COM-owned interface/vtable pointers from Go-owned output slots, keep foreign ABI values opaque, and retain typed owners for any Go-side storage dereference. Reuse `automation_connection_point_windows_test.go` and existing interface-reference tests.
 - [ ] A5 — Run Windows amd64 native tests/Vet and Linux full tests/race/vet, then Windows amd64/arm64 cross-compilation; record job-level evidence and repair actionable failures.
 - Progress: overall audit remains 1/5 work packages (20%); A1 inventory is complete. A2/A3/A4 remediation has meaningful committed increments but is not accepted until ownership classification and executable validation are complete. A5 remains pending.
+
+
+## 2026-12-21 — A4 Connection Point ABI pointer ownership classification
+
+- [x] Audited every unsafe pointer conversion in `automation_connection_point_windows.go` (seven sites): COM object/vtable/function-slot addresses are foreign native ABI memory and remain opaque `uintptr`; IID/result/cookie addresses are Go-owned synchronous call-frame storage passed only during the syscall callback.
+- [x] Added ownership/lifetime comments at the existing dereference and syscall boundaries; no ABI representation changes and no new test file.
+- [x] Confirmed Connection Point lifetime is guarded during Advise by the active-subscription reservation, during Unadvise by the retained subscription count, and during FindConnectionPoint by the locally owned queried interface reference.
+- [ ] Review fake COM object lifetime and concurrent Advise/Unadvise/Close regression coverage in the existing `automation_connection_point_windows_test.go`; add only missing cases there.
+- [ ] Reconcile the A4 classification with fresh Windows Vet/native execution; latest Actions runners remain queued.
+- Status: A4 pointer classification increment complete; A4 overall remains open pending tests and executable CI evidence. A5 remains pending.
