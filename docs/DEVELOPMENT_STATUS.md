@@ -1,3 +1,12 @@
+## 2026-12-21 — LP-03/LP-06 Byte Variant-array coverage
+
+- [x] Added `Byte(0xFE)` to both existing Random and Binary scalar Variant-array round-trip fixtures.
+- [x] Preserved the non-zero lower bound and expanded the upper bound for the added element.
+- [x] Random Variant-array tests now compare full values, not only Variant kinds.
+- [ ] Run focused tests and full `go test ./...`; CI run #26541 for the source commit is queued at the time of this record.
+- Source commit: `6075113451d82f79ef507e5973096641422570f4`.
+- Test ownership: changes are in the existing `internal/interpreter/vba_binary_codec_test.go`; no new test file was created.
+
 ## 2026-12-20 — MS-VBAL 3.0 §4.2 module audit queued
 
 - [x] Reconfirmed the current published MS-VBAL baseline is revision 3.0, dated 2026-08-18.
