@@ -24905,6 +24905,40 @@ func TestHostArgumentTransactionRegistryWALCheckpointTruncateFailureRecoversPubl
 	}
 }
 
+func TestHostArgumentTransactionRegistryWALCheckpointTruncateErrorAfterMutationRecoversSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-truncate-mutated-then-error")
+	if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+
+	injected := errors.New("injected truncate error after file length changed")
+	wal.truncateFile = func(size int64) error {
+		if err := wal.file.Truncate(size); err != nil { return err }
+		return injected
+	}
+	if _, err := wal.Checkpoint(); !errors.Is(err, injected) {
+		t.Fatalf("Checkpoint error = %v, want injected post-mutation truncate error", err)
+	}
+	if state := wal.State(); !state.Poisoned {
+		t.Fatalf("WAL state after ambiguous truncate = %+v, want poisoned", state)
+	}
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	info, err := os.Stat(path)
+	if err != nil { t.Fatal(err) }
+	if info.Size() != 0 {
+		t.Fatalf("WAL size after truncate mutation = %d, want 0", info.Size())
+	}
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("reopen after ambiguous truncate: %v", err) }
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+		t.Fatalf("recovered entries = (%+v, %v), want snapshot-backed original record", entries, err)
+	}
+}
+
 func TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
