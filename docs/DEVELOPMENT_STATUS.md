@@ -24406,3 +24406,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Reviewed existing consolidated coverage for cancellation-detached Rollback, failed Close obligation retry, concurrent Close retry serialization, unknown Commit outcome (no Rollback), and Rollback panic plus Close error aggregation in `internal/interpreter/host_argument_transaction_concurrency_test.go`.
 - Next audit: concrete Host adapter cleanup ledger and transfer/handoff ownership for failed Stage snapshot release, dependent cleanup, and transaction Close. Add regressions only for distinct uncovered transitions and reuse existing test modules.
 - Validation: focused/full/race/Vet and Windows native/cross-compile evidence remains pending; no pass is claimed.
+
+
+## 2026-12-21 — Host Close dependent Stage cleanup barrier
+
+- [x] Fixed the post-Host-Close barrier to include `pendingDependentStageCleanup`; previously that queue could be left behind while `closed` became true.
+- [x] Added a regression in the existing `host_argument_test.go`: Host Close registers a dependent Stage cleanup token; the first adapter Close must remain retryable, and the second drains cleanup without repeating successful Host Close.
+- [ ] Focused/full/race/Vet and Windows native/cross-compile validation pending GitHub Actions; no test pass is claimed.
+- Commits: `2ad10ec498c575fa19ef3ceb36b95f99114a92fb` (fix), `25d7932b86ad4be3bf934d25be31f3feead278ec` (regression).
