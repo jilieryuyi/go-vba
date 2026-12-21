@@ -1,3 +1,14 @@
+## 2026-12-22 — WAL quarantine final-unlink threat-model decision
+
+- [x] Trace the writer-lease acquire/release/stale-cleanup call paths and the Linux quarantine regression in the existing grouped platform test module.
+- [x] Confirm the atomic no-replace rename closes the original marker-name replacement window and the existing regression verifies restoration of a replacement entry.
+- [x] Record the remaining limitation precisely: after the owned inode is moved to a random quarantine name and checked, a principal with write permission to the same parent directory can still replace that quarantine name before `unlinkat`. Linux has no general inode-conditional unlink-by-file-descriptor primitive; repeating `fstatat`/identity checks only narrows, but cannot eliminate, this final name-resolution race.
+- [x] Reject an unsafe “fix” that merely adds another identity check or falls back to pathname unlink; it would not close the race and could overstate the security guarantee.
+- [ ] Decide whether WAL writer-lock directories should have an explicit private-directory ownership/permission contract, and assess compatibility before enforcing it. Document the assumed adversary (untrusted process with same-directory write access) in public API/security documentation.
+- [ ] Add a deterministic test for quarantine-name replacement at the post-rename/pre-unlink boundary if a narrowly scoped hook can be added without global-test races; keep it in `host_argument_platform_linux_test.go`.
+- [ ] Obtain runner-backed Linux/macOS/Windows validation; latest run #27966 (ID `50853044016`) still has all three jobs queued, with no logs or conclusions.
+- Progress: source-level threat-model review complete; no production code change is justified until the directory trust contract is decided. This is an explicitly tracked residual risk, not a claimed complete race elimination.
+
 ## 2026-12-22 — Main-branch continuation and CI allocation checkpoint
 
 - [x] Confirm the current work is on `main`; latest inspected commit: `8fb1a50e4fd93e67fe03b8e9f3e9ee4910a14776` (`docs: record Linux no-replace regression checkpoint`).
