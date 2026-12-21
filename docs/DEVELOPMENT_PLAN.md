@@ -16736,3 +16736,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the focused WAL writer-lease tests, full Linux/Windows/macOS suites, race tests, and Vet on assigned runners; inspect actual job logs and fix any executed failures.
 - [ ] Continue auditing other package-level mutable test seams and confirm whether any additional callbacks require per-call injection or serialization.
 - Progress: implementation committed as `d6f58bbdb0b75027cd102cc332687862fbaed343`; grouped regressions committed as `884c09f201c39d16a6d82ddb8189ada1690b187d`. Push runs #28015 (source commit) and #28016 (grouped test commit) are both queued with Windows, macOS, and Linux jobs unassigned; neither change has yet been runtime-validated.
+
+
+## 2026-12-22 — Verify portable WAL snapshot parent-directory identity
+
+- [x] Use the pinned WAL directory handle to verify that the current parent pathname still resolves to the same directory before and after portable Snapshot stat/open operations.
+- [x] Reject Snapshot pathname access when the parent directory has been replaced; close an opened Snapshot handle and preserve close errors when the final directory identity check fails.
+- [x] Add one regression to the existing Unix platform test file covering both stat and open against a replaced parent directory; Linux skips this fallback-specific assertion because it opens Snapshot entries relative to the pinned directory handle.
+- [x] Keep the existing conservative portable fallback and avoid adding an unverified syscall dependency: dirfd-relative unlink alone would narrow the parent-path race but would not make leaf deletion conditional on inode identity.
+- [ ] Run macOS/BSD and Linux focused/full/race/Vet jobs; this change has not yet been runtime-validated.
+- [ ] Continue platform-specific audit of Snapshot publication/removal and stale temporary cleanup; preserve the distinction between pathname identity checks and handle-relative operations.
+- Progress: implementation committed as `dcba390904881388c406bf7769d37375bd0ed942`; grouped Unix regression committed as `7fc1dcb6a31bde666930a1cdcabfa830fb967893`.
