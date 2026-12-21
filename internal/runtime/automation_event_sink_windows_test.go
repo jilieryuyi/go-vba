@@ -1951,7 +1951,7 @@ func TestNativeAutomationEventByRefVariantReplacementCleanupRetriesOnReferenceCl
 	length, _, _ := nativeEventSysStringLen.Call(uintptr(binary.LittleEndian.Uint64(caller.unionBytes())))
 	units := make([]uint16, int(length))
 	if length != 0 {
-		copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(binary.LittleEndian.Uint64(caller.unionBytes()))), int(length)))
+		copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(uintptr(binary.LittleEndian.Uint64(caller.unionBytes())))), int(length)))
 	}
 	if got := (AutomationBSTR{Units: units}).String(); got != "preserve-on-clear-failure" {
 		t.Fatalf("caller BSTR=%q, want original value", got)
