@@ -1012,3 +1012,58 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsHardLinkAlias(t *tes
 		t.Fatalf("VerifyPathIdentity after alias removal: %v", err)
 	}
 }
+
+
+func TestWALWriterLeaseMarkerRemovalRestoresEntryReplacedAtQuarantineBoundary(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	original := []byte("owned marker")
+	replacement := []byte("replacement marker must survive")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := path + ".original-race"
+
+	originalHook := beforeWALLeaseMarkerQuarantine
+	t.Cleanup(func() { beforeWALLeaseMarkerQuarantine = originalHook })
+	beforeWALLeaseMarkerQuarantine = func(gotPath string) error {
+		if gotPath != path {
+			t.Fatalf("quarantine hook path = %q, want %q", gotPath, path)
+		}
+		if err := os.Rename(path, displaced); err != nil {
+			return err
+		}
+		return os.WriteFile(path, replacement, 0600)
+	}
+
+	err = removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo)
+	if err == nil || !strings.Contains(err.Error(), "marker changed during removal") {
+		t.Fatalf("removal error = %v, want replacement-race rejection", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("replacement marker was not restored: %v", err)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker = %q, want %q", got, replacement)
+	}
+	got, err = os.ReadFile(displaced)
+	if err != nil || !bytes.Equal(got, original) {
+		t.Fatalf("original marker moved by injected race = %q, %v; want %q", got, err, original)
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after safe restoration = %v, want only marker and displaced original", entries)
+	}
+}
