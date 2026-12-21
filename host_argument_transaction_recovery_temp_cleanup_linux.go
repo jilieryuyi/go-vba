@@ -6,9 +6,29 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 )
+
+// cleanupRecoveryTempEntryAtRootWithHooks removes only the exact regular-file
+// identity inspected by the caller. The shared quarantine helper binds the
+// eventual name mutation to that identity and restores on replacement.
+func cleanupRecoveryTempEntryAtRootWithHooks(
+	root string,
+	directoryInfo os.FileInfo,
+	name string,
+	expected os.FileInfo,
+	beforeQuarantine func(string) error,
+	afterQuarantine func(string, string) error,
+) error {
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+		return err
+	}
+	return removeHostArgumentTransactionWALLeaseMarkerWithHooks(
+		filepath.Join(root, name), directoryInfo, expected, beforeQuarantine, afterQuarantine,
+	)
+}
 
 func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) (retErr error) {
 	dir, err := openVerifiedRecoveryRoot(root, expected)
@@ -21,6 +41,10 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 		}
 	}()
 
+	directoryInfo, err := dir.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: stat pinned recovery directory for temp cleanup: %w", err)
+	}
 	names, err := dir.Readdirnames(-1)
 	if err != nil {
 		return fmt.Errorf("govba: list recovery directory through root fd: %w", err)
@@ -49,10 +73,9 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 			retErr = errors.Join(retErr, fmt.Errorf("govba: inspect orphan recovery temp %s: %w", name, openErr))
 			continue
 		}
-
-		var st syscall.Stat_t
-		statErr := syscall.Fstat(fd, &st)
-		closeErr := syscall.Close(fd)
+		file := os.NewFile(uintptr(fd), name)
+		info, statErr := file.Stat()
+		closeErr := file.Close()
 		if statErr != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: stat orphan recovery temp %s: %w", name, statErr))
 		}
@@ -62,11 +85,11 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 		if statErr != nil || closeErr != nil {
 			continue
 		}
-		if st.Mode&syscall.S_IFMT != syscall.S_IFREG {
+		if !info.Mode().IsRegular() {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: refusing to remove non-regular recovery temp %s", name))
 			continue
 		}
-		if err := syscall.Unlinkat(int(dir.Fd()), name); err != nil && !errors.Is(err, syscall.ENOENT) {
+		if err := cleanupRecoveryTempEntryAtRootWithHooks(root, directoryInfo, name, info, nil, nil); err != nil && !errors.Is(err, os.ErrNotExist) {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: remove orphan recovery temp %s: %w", name, err))
 		}
 	}
