@@ -479,6 +479,9 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		if err := validateUniqueWALSnapshotJSONKeys(data); err != nil {
 			return fmt.Errorf("govba: invalid WAL writer lease marker; refusing stale cleanup: %w", err)
 		}
+		if err := validateUniqueWALWriterLeaseJSONFields(data); err != nil {
+			return fmt.Errorf("govba: invalid WAL writer lease marker; refusing stale cleanup: %w", err)
+		}
 		strictDecoder := json.NewDecoder(bytes.NewReader(data))
 		strictDecoder.DisallowUnknownFields()
 		if err := strictDecoder.Decode(&record); err != nil {
@@ -516,4 +519,52 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		return fmt.Errorf("govba: close pinned stale WAL writer lease directory: %w", closeErr)
 	}
 	return nil
+}
+
+// validateUniqueWALWriterLeaseJSONFields rejects case-insensitive aliases of
+// the lease record's top-level JSON fields. encoding/json accepts field names
+// without regard to case, so checking only byte-identical duplicate keys is
+// insufficient for a marker that authorizes destructive stale-lease cleanup.
+func validateUniqueWALWriterLeaseJSONFields(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	first, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delim, ok := first.(json.Delim)
+	if !ok || delim != '{' {
+		return nil // The strict struct decoder below reports non-object values.
+	}
+	canonicalNames := []string{"version", "pid", "hostname", "token", "wal_path", "created_at"}
+	seen := make(map[string]string, len(canonicalNames))
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		name, ok := token.(string)
+		if !ok {
+			return fmt.Errorf("WAL writer lease marker contains a non-string field name")
+		}
+		for _, canonical := range canonicalNames {
+			if !strings.EqualFold(name, canonical) {
+				continue
+			}
+			if previous, exists := seen[canonical]; exists {
+				return fmt.Errorf("duplicate case-insensitive JSON field %q (already supplied as %q)", name, previous)
+			}
+			seen[canonical] = name
+			break
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return err
+	}
+	return nil
+}
+
 }
