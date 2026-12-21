@@ -289,10 +289,13 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 	if releaseCalls != 1 || refCount != 1 {
 		t.Fatalf("ownership after retry: Releases=%d refs=%d, want one wrapper Release and only source reference", releaseCalls, refCount)
 	}
+	if destroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want 1", destroyCalls)
+	}
 	if err := array.Close(); err != nil {
 		t.Fatalf("idempotent array Close: %v", err)
 	}
-	if releaseCalls != 1 || refCount != 1 || clearCalls != 2 {
-		t.Fatalf("idempotent Close changed ownership: Releases=%d refs=%d clears=%d", releaseCalls, refCount, clearCalls)
+	if releaseCalls != 1 || refCount != 1 || clearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("idempotent Close changed ownership: Releases=%d refs=%d clears=%d destroys=%d", releaseCalls, refCount, clearCalls, destroyCalls)
 	}
 }
