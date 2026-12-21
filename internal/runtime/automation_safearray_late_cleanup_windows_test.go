@@ -27,8 +27,8 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		}
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		if pointer == 0 {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer == nil {
 			t.Fatal("VariantClear received a nil VARIANT pointer")
 		}
 		clearCalls++
@@ -80,8 +80,8 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmed
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 
 	destroyCalls := 0
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer == 0 { t.Fatal("SafeArrayDestroy received NULL") }
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer == nil { t.Fatal("SafeArrayDestroy received NULL") }
 		destroyCalls++
 		if destroyCalls == 1 { return uintptr(uint32(0x80004005)) }
 		return originalDestroy(pointer)
