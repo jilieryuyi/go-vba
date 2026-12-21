@@ -13007,3 +13007,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Windows BYREF tests, Windows native Automation/Vet, and Linux full suite.
 - Progress: A3 construction race hardening committed; runtime validation pending. Test remains in the existing module file.
 - Commits: c4550852fbedc63ae7bbd6b386969775a42d7719, 20d8d594d428df76eef907b6b287355722a7c419.
+
+
+## 2026-12-21 — Lease scope during BYREF synchronization and [out] initialization
+
+- [x] Extend the scope-use audit beyond construction/replacement: Sync and InitializeOutput accessed the native BYREF cell without independently holding a scope lease.
+- [x] Hold AutomationResourceScope.BeginUse for the complete Sync/writeback and pure-[out] initialization operations; reject operations once scope Close has been requested.
+- [x] Acquire the InitializeOutput lease before inspecting the native storage pointer, avoiding a check-then-free race with concurrent Close.
+- [x] Add TestNativeAutomationByRefOperationsRejectClosingScope to the existing BYREF test file; verify both operations reject a closing scope and the pending Close subsequently releases the cell.
+- [ ] Execute focused Windows BYREF tests, Windows native Automation/Vet, and Linux full suite.
+- Progress: A3 lifecycle lease coverage now includes construction, VARIANT replacement, SAFEARRAY replacement, synchronization, and output initialization. Runtime validation remains pending.
+- Commits: de9e366e82f21be373d9940cf1383c4a986bed0b, 5fcdac6b5a826a1a4c375a3aa8f265d94d091bac, 6cf65dfe6bd0e23fc704fb1f22e5023e73527b71.
