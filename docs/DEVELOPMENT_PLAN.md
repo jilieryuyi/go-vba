@@ -14954,3 +14954,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped mask/boundary tests to the existing automation_typelib_native_windows_test.go; no new test file.
 - [ ] Run Windows amd64 focused native TypeLib tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows cross-compilation; inspect actual Actions logs and repair confirmed failures.
 - Progress: native-boundary validators and consolidated regression cases committed; runner-backed validation pending.
+
+
+## 2026-12-21 — Validate VARFLAGS in portable TypeLib model
+
+- [x] Define a shared documented VARFLAGS mask through FIMMEDIATEBIND and reuse it in the Windows native VARDESC boundary validator.
+- [x] Reject unknown/reserved VARFLAGS in `Library.Validate()` for both library-level and type-level VARDESC entries.
+- [x] Add grouped model regression cases for empty, complete documented, immediate-bind, reserved, and mixed flag sets across both scopes in the existing `internal/typelib/model_test.go`.
+- [ ] Run focused TypeLib tests, Linux full/race/Vet, Windows native Automation tests and cross-compilation; inspect Actions logs and fix confirmed failures.
+- Progress: portable validation gap closed and native mask deduplicated; runner-backed validation pending.
