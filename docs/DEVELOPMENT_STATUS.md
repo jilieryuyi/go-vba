@@ -25099,3 +25099,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestHostArgumentTransactionWALCanonicalizesSymlinkedPaths` to the existing `govba_test.go`. It verifies directory symlink and existing WAL-file symlink aliases reuse both the same mutex and the same writer-lease object.
 - This is a regression-only change; no additional test file or production code was added. Commit: `cc854b6d156f898b5b41d5072782fdd41fb44176`.
 - Linux and Windows runner-backed validation remains pending; queued jobs are not treated as test passes. Continue WAL recovery and path-replacement audits independently.
+
+## 2026-12-22 — WAL writer-lease directory replacement identity
+
+- Audited the WAL writer lease against the staging writer lease's root-generation checks and found WAL lease reuse/release was keyed only by pathname and marker bytes. If the parent directory were replaced at the same path, a copied marker could be mistaken for the original lease marker.
+- Added the parent directory's `os.FileInfo` identity to each WAL lease generation. Reuse now rejects a different directory identity; final marker cleanup checks identity before reading and again before removal. A failed release retains the zero-reference lease so cleanup can be retried after the original directory is restored.
+- Added `TestWALWriterLeaseRefusesDirectoryReplacement` to the existing `host_argument_test.go`. The regression verifies a replacement directory containing byte-identical marker data is neither adopted nor modified; after restoring the original directory, the retained lease can be released.
+- No new test file was created. Implementation commit: `509ed26d5bc314ac5957d723799444f2c8c0b72e`; regression commit: `48936f16685b0eb0e661832a53d88488fa836925`.
+- [ ] Runner-backed focused WAL tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain pending. Queued jobs are not validation passes.
