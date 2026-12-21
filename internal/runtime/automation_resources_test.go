@@ -4796,3 +4796,55 @@ func TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup(t *testing.T
 		t.Fatalf("scope status after close = %+v, want complete cleanup", status)
 	}
 }
+
+func TestAutomationResourceScopeCloseReconcilesConcurrentDirectClose(t *testing.T) {
+	for iteration := 0; iteration < 256; iteration++ {
+		started := make(chan struct{})
+		release := make(chan struct{})
+		var scope AutomationResourceScope
+		if _, err := scope.Own(func() error {
+			close(started)
+			<-release
+			return nil
+		}); err != nil {
+			t.Fatalf("iteration %d Own: %v", iteration, err)
+		}
+
+		directDone := make(chan error, 1)
+		resource := scope.resources[0]
+		go func() { directDone <- resource.Close() }()
+		select {
+		case <-started:
+		case <-time.After(time.Second):
+			t.Fatalf("iteration %d direct cleanup did not start", iteration)
+		}
+
+		var startRace sync.WaitGroup
+		startRace.Add(2)
+		scopeDone := make(chan error, 1)
+		go func() {
+			defer startRace.Done()
+			<-raceStart
+			scopeDone <- scope.Close()
+		}()
+		go func() {
+			defer startRace.Done()
+			<-raceStart
+			close(release)
+		}()
+		raceStart := make(chan struct{})
+		close(raceStart)
+		startRace.Wait()
+
+		if err := <-directDone; err != nil {
+			t.Fatalf("iteration %d direct Close: %v", iteration, err)
+		}
+		if err := <-scopeDone; err != nil && !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+			t.Fatalf("iteration %d scope Close: %v", iteration, err)
+		}
+		status := scope.Status()
+		if !status.CleanupComplete || status.OwnedResources != 0 || status.PendingResources != 0 {
+			t.Fatalf("iteration %d stale ownership after concurrent closes: %+v", iteration, status)
+		}
+	}
+}
