@@ -16640,3 +16640,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing `host_argument_test.go` WAL test group; no additional test file.
 - [ ] Run the focused checkpoint recovery test, Linux full/race/Vet, Windows full/Vet/checkptr, macOS full/race/Vet, and BSD cross-compilation on assigned Actions runners.
 - Progress: grouped regression committed as `042804f9786155cee7a14f258003fcbb98a5bcb8`. Test execution is not claimed; current Actions jobs remain queued without runner assignment. Continue implementation and treat runner-backed validation as pending.
+
+## 2026-12-22 — Strengthen compact-checkpoint partial-truncate recovery
+
+- [x] Extend the existing compact-checkpoint partial-truncate regression beyond checking the number of projected records: assert both original records and their order/identity survive the partial truncation.
+- [x] Append after recovery and verify the next sequence is 3; close and reopen again to verify the recovered compact baseline plus appended tail remain readable.
+- [x] Keep the regression in the existing `host_argument_test.go` WAL test group; no additional test file.
+- [ ] Run the focused compact-checkpoint test and Linux full/race/Vet, Windows native/full/Vet/checkptr, macOS full/race/Vet, and BSD cross-compilation on actual Actions runners.
+- Progress: test strengthening committed as `631df32a1456391859c9b4838985c3ca839ebad4`. Source/test execution remains pending runner allocation; current observed Actions runs have queued jobs and no executed steps.
