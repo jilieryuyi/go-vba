@@ -90,3 +90,8 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] The test stores values by the actual COM index vector passed to PutElement, then retrieves by the actual vector passed to GetElement and checks all 12 values.
 - [ ] CI pending; the test has been committed but is not yet confirmed by a CI result.
 - [ ] Continue audit of nested SAFEARRAY ownership transfer, failed VariantClear retention, and cleanup ordering.
+
+## Verification refinement
+
+- [x] The 3-D round-trip regression now independently asserts all 12 expected COM coordinate vectors and their stored values, rather than relying only on matching Put/Get behavior.
+- [ ] CI pending for latest test commit `6030942a7ed57b0aa7f5ea4cb819dbd7ced50484`.
