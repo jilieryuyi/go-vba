@@ -269,6 +269,86 @@ func TestMultidimensionalArrayPreserveKeepsRowMajorCoordinatesWhenGrowingAndShri
 	}
 }
 
+func TestThreeDimensionalReDimPreserveKeepsCoordinatesAcrossResize(t *testing.T) {
+	originalBounds := []ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 3, Upper: 4},
+		{Lower: -2, Upper: 0},
+	}
+	value, err := ArrayWithBounds(originalBounds, Long(-99))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := int64(-1); i <= 0; i++ {
+		for j := int64(3); j <= 4; j++ {
+			for k := int64(-2); k <= 0; k++ {
+				want := i*100 + j*10 + k
+				if err := value.SetArrayAt([]int64{i, j, k}, Long(int32(want))); err != nil {
+					t.Fatalf("set [%d,%d,%d]: %v", i, j, k, err)
+				}
+			}
+		}
+	}
+
+	grown, err := value.ReDim([]ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 3, Upper: 4},
+		{Lower: -2, Upper: 2},
+	}, true)
+	if err != nil {
+		t.Fatalf("grow final dimension: %v", err)
+	}
+	for i := int64(-1); i <= 0; i++ {
+		for j := int64(3); j <= 4; j++ {
+			for k := int64(-2); k <= 0; k++ {
+				got, err := grown.ArrayAt([]int64{i, j, k})
+				if err != nil {
+					t.Fatalf("read grown [%d,%d,%d]: %v", i, j, k, err)
+				}
+				want := i*100 + j*10 + k
+				if number, _ := got.Int64(); number != want {
+					t.Fatalf("grown[%d,%d,%d] = %v, want %d", i, j, k, got, want)
+				}
+			}
+			for k := int64(1); k <= 2; k++ {
+				got, err := grown.ArrayAt([]int64{i, j, k})
+				if err != nil {
+					t.Fatalf("read new default [%d,%d,%d]: %v", i, j, k, err)
+				}
+				if number, _ := got.Int64(); number != -99 {
+					t.Fatalf("new element [%d,%d,%d] = %v, want default -99", i, j, k, got)
+				}
+			}
+		}
+	}
+
+	shrunk, err := grown.ReDim([]ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 3, Upper: 4},
+		{Lower: -2, Upper: -1},
+	}, true)
+	if err != nil {
+		t.Fatalf("shrink final dimension: %v", err)
+	}
+	for i := int64(-1); i <= 0; i++ {
+		for j := int64(3); j <= 4; j++ {
+			for k := int64(-2); k <= -1; k++ {
+				got, err := shrunk.ArrayAt([]int64{i, j, k})
+				if err != nil {
+					t.Fatalf("read shrunk [%d,%d,%d]: %v", i, j, k, err)
+				}
+				want := i*100 + j*10 + k
+				if number, _ := got.Int64(); number != want {
+					t.Fatalf("shrunk[%d,%d,%d] = %v, want %d", i, j, k, got, want)
+				}
+			}
+		}
+	}
+	if _, err := shrunk.ArrayAt([]int64{-1, 3, 0}); !errors.Is(err, ErrArraySubscriptOutOfRange) {
+		t.Fatalf("removed final-dimension coordinate error = %v, want out-of-range", err)
+	}
+}
+
 func TestMultidimensionalArrayPreserveRejectsNonFinalDimensionChangesAtomically(t *testing.T) {
 	value, err := ArrayWithBounds([]ArrayBound{
 		{Lower: 1, Upper: 2},
