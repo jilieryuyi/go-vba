@@ -811,7 +811,10 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
-	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if int32(hr) < 0 {
+		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
+		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.ImplementedTypeCount
@@ -930,7 +933,10 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
-	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if int32(hr) < 0 {
+		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
+		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.VariableCount
