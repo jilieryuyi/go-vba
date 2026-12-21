@@ -1340,3 +1340,26 @@ func TestResolveEnumValueRejectsInvalidTargetsAndMembers(t *testing.T) {
 		})
 	}
 }
+
+func TestLibraryValidateAllowsDefaultSourceAlongsideDefaultImplementedInterface(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{DEFAULT-AND-SOURCE-DEFAULT}", Version: "1.0", LCID: "0"},
+		Name: "DefaultAndSourceDefault",
+		Types: []Type{
+			{Name: "IPrimary", Kind: KindInterface},
+			{Name: "IEvents", Kind: KindDispatch},
+			{
+				Name: "AutomationObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{
+					{Reference: TypeReference{Name: "IPrimary"}, Default: true},
+					{Reference: TypeReference{Name: "IEvents"}, Default: true, Source: true},
+				},
+			},
+		},
+	}
+
+	if err := library.Validate(); err != nil {
+		t.Fatalf("validate CoClass with independent default and default source interfaces: %v", err)
+	}
+}
