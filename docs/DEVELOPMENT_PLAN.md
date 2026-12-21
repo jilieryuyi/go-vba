@@ -17889,3 +17889,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Correct the remaining security boundary: the final unlink acts on the random quarantine name, not the stable marker name. Darwin still cannot make that final unlink conditional on the previously inspected inode; safety relies on the verified owner-only, non-group/world-writable directory and the documented trusted-directory boundary.
 - [ ] Native macOS execution, Linux/Windows regression, full suite, race, vet, and Windows cross-compilation remain pending actual runner execution.
 - Progress: stable-name replacement is now guarded by exclusive quarantine and post-rename identity verification. Do not describe the final quarantine-name unlink as inode-conditional or claim same-UID adversarial race elimination.
+
+
+## 2026-12-22 — Darwin WAL lease ACL boundary clarification
+
+- [x] Re-audit the Darwin directory gate and distinguish traditional owner/mode-bit checks from a complete access-control audit.
+- [x] Update the Darwin implementation comment to state explicitly that ACL entries are not inspected and may grant additional principals access; the caller must keep the WAL directory inside its trusted filesystem boundary.
+- [ ] Decide whether a supported ACL inspection strategy is practical without adding cgo/platform dependencies; if not, retain the explicit limitation and require/document a trusted directory policy.
+- [ ] Add/execute focused Darwin regression only if an ACL inspection implementation is introduced; continue native macOS, Linux, and Windows validation when runners execute.
+- Progress: trust-boundary documentation corrected; ACL inspection decision and runtime validation remain open.
