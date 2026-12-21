@@ -24987,3 +24987,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The test checks exclusive terminal-operation success, all-or-nothing visible values, bounded cell version, and final cleanup retry.
 - No new test file was added. Test commit: `a3f621634d0f2ce8a16fc06c67cd31d64dcf9f92`.
 - Actions run #27718 (ID `50821000176`, previous documentation HEAD) is pending; no runner-backed result is available. The new test and platform matrix remain unverified until actual jobs execute.
+
+
+### CI checkpoint — StageBatch terminal-operation race regression
+
+- Test commit: `a3f621634d0f2ce8a16fc06c67cd31d64dcf9f92`.
+- Actions Run #27719 (ID `50821211282`) completed as `cancelled`; Jobs API returned zero jobs. Run #27718 (ID `50821000176`) likewise exposed zero jobs.
+- Open issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) documents the recurring failure/cancellation before runner assignment. No runner executed, so this is neither a Go test failure nor a pass.
+- The StageBatch terminal-race regression remains committed but unverified. Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain pending.
