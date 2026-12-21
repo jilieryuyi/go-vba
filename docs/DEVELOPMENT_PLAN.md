@@ -15614,3 +15614,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and focused regression coverage committed; runner-backed execution remains pending.
 - Commits: `01d27238c5257e4d71bd5e82e8ceed145b667213`, `d8ad95ef8098feb385e6b595ae5af8904e5ecd50`.
 
+## 2026-12-21 — Apply the ByRef depth budget consistently during conversion
+
+- [x] Find the remaining depth reset in `automationValueToVariant`: validating a referenced snapshot with `Validate()` restarted at depth zero even after the outer ByRef descriptor had consumed a level.
+- [x] Pass depth 1 into referenced-snapshot validation, matching `AutomationValue.validateDepth` and counting the outer descriptor.
+- [x] Extend the existing `automation_value_test.go` with a boundary regression: a chain at `maxAutomationVariantDepth` converts successfully, while one additional ByRef level is rejected by both validation and conversion.
+- [ ] Obtain runner-backed Go tests, race/vet, and Windows build/test results; fix any confirmed failures.
+- Progress: conversion fix and exact-boundary regression committed; runner-backed execution remains pending.
+- Commits: `0b9bad3e2467da5e055bf050c0d7c5bc267bb134`, `32db64d539f525f6b17d42d3f412551cf4097dbc`.
+
