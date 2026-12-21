@@ -17577,3 +17577,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reconfirm the positive control TestVerifiedStaleWALWriterLeaseAcceptsStrictlyValidMarker remains alongside the negative table, so strict parsing is checked for both rejection and acceptance.
 - [ ] Obtain executed focused/full Go tests, race, vet, and Linux/Windows/macOS native CI for the final main source. The previously observed jobs remain queued with steps=null; queued status is not validation.
 - Progress: source and grouped tests remain unchanged after this audit; test-fixture concern was investigated and found to be a display-escaping artifact, not a source defect. Validation remains open.
+
+
+## 2026-12-22 — Failed-create WAL lease cleanup must retry directory durability
+
+- [x] Audit the failed-acquisition cleanup retry path and identify that an already-removed marker (os.ErrNotExist) was treated as complete without repeating the directory durability sync after an earlier sync failure.
+- [x] Change the pinned-directory cleanup helper to retry Sync when the marker is already absent; keep the operation anchored to the retained directory handle.
+- [x] Add deterministic fault-injection coverage in the existing host_argument_test.go: first cleanup removes the marker but its directory sync fails; the next cleanup sees no marker and must still execute the sync barrier.
+- [ ] Run focused WAL writer-lease tests, full go test ./..., race, vet, and native Linux/Windows/macOS CI. Do not claim validation until runner steps and logs exist.
+- Progress: implementation and grouped regression committed; runtime validation pending.
