@@ -363,4 +363,12 @@ func TestNativeAutomationQueryInterfacePanicReleasesPartialOutput(t *testing.T) 
 	if got := releaseAttempts.Load(); got != 2 {
 		t.Fatalf("Release attempts=%d want=2", got)
 	}
+	// A completed compensating cleanup is idempotent: callers may retry the
+	// retained error more than once without releasing the same output twice.
+	if err := queryErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after success: %v", err)
+	}
+	if got := releaseAttempts.Load(); got != 2 {
+		t.Fatalf("Release attempts after completed cleanup retry=%d want=2", got)
+	}
 }
