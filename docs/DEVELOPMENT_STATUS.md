@@ -24884,3 +24884,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Actions runs #27664 (ID `50813817109`) and #27665 (ID `50813826741`) were cancelled before runner job creation; both Jobs API responses are empty and neither has status checks.
 - The cancellation is a queue/ref concurrency outcome, not a test failure with source diagnostics and not a validation pass. The final documentation checkpoint is `f5d5d1e5c8de4fbb72e0af4f5f4ba3a0691a494c`; no push run or checks are exposed for that final HEAD at this inspection.
 - Plan status: implementation and grouped tests complete; Windows native execution, Linux full/race/Vet, Windows Vet/checkptr, and amd64/arm64 cross-compilation remain pending. Do not claim test success until actual runner steps and logs are available.
+
+## 2026-12-21 — Event Sink public argument adapter direction validation
+
+- Closed a validation gap in the exported `NativeAutomationEventCall.AutomationArguments` adapter: direct callers no longer bypass direction-token validation performed during Sink construction.
+- Extracted a shared normalizer for empty/`in`/`out`/`inout`, trimming whitespace and folding case.
+- The adapter normalizes a private metadata copy and does not mutate caller-owned parameter slices.
+- Added grouped table-driven coverage for empty, mixed-case, whitespace-padded, and unsupported direction values in the existing Event Sink Windows test file.
+- Pending actual Windows/Linux CI execution; no test pass is claimed from source inspection alone.
