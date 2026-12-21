@@ -247,11 +247,17 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 			if err != nil {
 				// A failed recursive build can still leave its descriptor and
 				// already-created element temporaries owned by the child scope.
-				// The child scope is local to this element, so close it here;
-				// otherwise the failed subtree becomes unreachable.
+				// Close it now, and retain a retry in the parent scope if native
+				// cleanup itself fails; otherwise the failed subtree is lost.
+				closeErr := nestedScope.Close()
+				var retainErr error
+				if closeErr != nil {
+					_, retainErr = scope.Own(nestedScope.Close)
+				}
 				return nil, errors.Join(
 					fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err),
-					nestedScope.Close(),
+					closeErr,
+					retainErr,
 				)
 			}
 			nestedPointer, err := nested.TransferToVariant()
