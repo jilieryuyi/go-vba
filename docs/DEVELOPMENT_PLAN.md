@@ -1,3 +1,12 @@
+## 2026-12-21 — Reuse an active scope lease for nested SAFEARRAY decoding
+
+- [x] Trace nested VARIANT array decoding and identify redundant BeginUse acquisition beneath an already leased outer traversal.
+- [x] Add a lease-aware SAFEARRAY decoder; direct entry acquires a lease, nested decode reuses the caller's lease.
+- [x] Add a Windows regression that requests scope Close during the outer element read and verifies nested element decoding completes before cleanup proceeds.
+- [ ] Run focused Windows SAFEARRAY tests, Linux tests, race, vet, and Windows cross-compilation on an actual CI runner.
+- Progress: lease propagation fix and regression committed; executable validation remains pending.
+- Commits: `f9d57fd18c594fd73634bb151c8f6cfaebbdf4e6`, `d0d175f9ea097cb71fbb402a8e35ecdd04f9c56e`, `77c7bcedb5ec4538bb47aa4c2d0b728b47cf824d`.
+
 ## 2026-12-21 — Cover multiple failures in nested COM cleanup
 
 - [x] Extend the existing SAFEARRAY partial-decode cleanup test group with a three-level nested value graph.
