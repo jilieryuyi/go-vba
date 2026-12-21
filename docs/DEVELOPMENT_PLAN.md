@@ -1,3 +1,11 @@
+## 2026-12-21 — Connection Point concurrent Close exclusion
+
+- [x] Add a deterministic regression in the existing `internal/runtime/automation_connection_point_windows_test.go` that blocks the first native Release call and attempts a second Close.
+- [x] Assert the concurrent Close is rejected as already in progress, the native Release callback is invoked only once, and subsequent Close remains idempotent.
+- [ ] Validate Windows/amd64 native test, Windows Vet/checkptr, and Linux suite through Actions; do not mark the regression as passing while runners are queued.
+- Progress: regression authored and committed; execution/CI validation pending.
+- Commit: `8a39b3ed05863a3e456ae1014d00b95c710726f6`.
+
 
 
 ## 2026-12-21 — Shared VariantClear typed-pointer migration
