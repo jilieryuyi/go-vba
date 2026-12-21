@@ -13333,3 +13333,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Verify Actions queue behavior and latest HEAD results after the workflow change; queued runs are not test results.
 - Status: CI queue policy updated; runtime validation pending.
 - Commit: `763571f539e0e1dc49cacba90891b0491e7777f7`.
+
+
+## 2026-12-21 — LP-03/LP-06 UDT Get preflight and cursor atomicity
+
+- [x] Found a failure-atomicity gap in `GetFileUDTRecord`: it previously sought/read a Random record before checking whether the configured record length matched the UDT layout or whether the destination had the required UDT declaration identity and field/array shape.
+- [x] Preflight the open-file operation/access, Random mode, configured record length, and destination by encoding its current typed value against the declared layout before any record seek/read.
+- [x] Reuse the existing `vba_udt_layout_test.go` module to assert that invalid destination identity and mismatched record length leave the provider cursor unchanged. Existing successful nested-UDT identity round-trip remains the success-path regression.
+- [ ] Run focused interpreter tests, full Linux tests/race/Vet, and Windows cross-compilation through Actions; no execution result is claimed until jobs complete.
+- Status: implementation and regression committed; runtime validation pending.
+- Implementation commit: `fb32b4072d5f7830d947254929ba76995ba03d87`.
+- Test commit: `06eb76ecfcc249f6d639d56937ad25c452b936d5`.
