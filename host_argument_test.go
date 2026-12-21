@@ -31296,3 +31296,59 @@ func TestHostAdapterCloseRetriesDependentStageAfterReleasePanic(t *testing.T) {
 		t.Fatalf("idempotent Close repeated cleanup: Host Close=%d Release=%d, want 1/2", tx.closeCalls, lease.closes)
 	}
 }
+
+
+// An ordinary Stage cleanup failure must not starve an independent
+// dependent-Stage cleanup queue in the same Close pass.
+func TestHostAdapterCloseDrainsIndependentDependentStageAfterStageFailure(t *testing.T) {
+	stageOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
+	stageSnapshot, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(stageOwner))
+	if err != nil {
+		t.Fatalf("prepare ordinary Stage snapshot: %v", err)
+	}
+	dependentOwner := &mixedCleanupLeaseOwner{}
+	dependentSnapshot, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(dependentOwner))
+	if err != nil {
+		t.Fatalf("prepare independent dependent Stage snapshot: %v", err)
+	}
+
+	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingStageCleanup(stageSnapshot)
+	if err := adapter.retainPendingDependentStageCleanup(dependentSnapshot, nil); err != nil {
+		t.Fatalf("retain independent dependent Stage cleanup: %v", err)
+	}
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected mixed-queue Release failure") {
+		t.Fatalf("first Close error = %v, want ordinary Stage Release failure", firstErr)
+	}
+	if stageOwner.releases != 0 || dependentOwner.releases != 1 {
+		t.Fatalf("first Close releases: ordinary Stage=%d dependent Stage=%d, want 0/1",
+			stageOwner.releases, dependentOwner.releases)
+	}
+	if len(adapter.pendingStageCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 0 {
+		t.Fatalf("first Close queues: ordinary Stage=%d dependent Stage=%d, want 1/0",
+			len(adapter.pendingStageCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after partial cleanup = %d, want 0", tx.closeCalls)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after partial cleanup: %v", err)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after ordinary Stage retry: %v", err)
+	}
+	if stageOwner.releases != 1 || dependentOwner.releases != 1 || tx.closeCalls != 1 {
+		t.Fatalf("final releases/Host Close = %d/%d/%d, want 1/1/1",
+			stageOwner.releases, dependentOwner.releases, tx.closeCalls)
+	}
+	if adapter.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup tokens after convergence = %d, want 0", adapter.cleanupDependencies.Pending())
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after convergence: %v", err)
+	}
+}
