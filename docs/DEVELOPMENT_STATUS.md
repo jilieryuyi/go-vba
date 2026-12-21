@@ -25573,3 +25573,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Security boundary: the final quarantine-name unlink is not inode-conditional. The directory ownership and non-group/world-writable checks enforce the documented trusted owner-only directory assumption; no stronger same-UID adversarial guarantee is claimed.
 - GitHub Actions push run #28409 (ID `50900103773`) for commit `c6f6798d4bd1bcc2f25ed60a671c8c80cd153b81`: Linux Test (Go 1.23), Windows native Automation, and macOS Unix validation are all queued; job IDs `157118089056`, `157118088712`, and `157118088449` respectively have no steps/logs. This is not a test pass or a source failure.
 - Validation remains **pending**: focused WAL tests, full suite, race, vet, Darwin native compilation/tests, Windows native tests, and cross-compilation must be confirmed from executed runner logs. Continue implementation while runners are queued; repair actionable failures when available.
+
+
+## 2026-12-22 — Darwin WAL lease ACL boundary audit
+
+- Audited the Darwin quarantine removal permission gate. It checks effective-user ownership and rejects group/world write bits, but does **not** inspect macOS ACL entries; ACLs may grant additional principals access even when traditional mode bits look restrictive.
+- Updated `host_argument_transaction_registry_wal_fs_darwin.go` to state this limitation next to the gate and require the caller to keep the WAL directory within its trusted filesystem boundary. This avoids claiming that mode-bit checks prove ACL isolation.
+- Implementation commit: `65c8ba557a038860e2cf7166476116ec82f6ce4`.
+- Follow-up: evaluate whether ACL inspection can be added portably without cgo or fragile platform dependencies. Until then, do not claim the directory is fully owner-only based solely on mode bits.
+- CI: run #28412 (ID `50900993611`) and #28413 (ID `50901019847`) remain queued; Linux, Windows, and macOS jobs have no steps/logs. Neither run validates this change. Inspect the new push run for commit `65c8ba557a038860e2cf7166476116ec82f6ce4` when available.
+- Validation: no native Darwin, Linux, or Windows execution evidence yet; all related runtime checks remain pending.
