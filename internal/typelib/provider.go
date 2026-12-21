@@ -329,6 +329,12 @@ func loadReferencedLibrary(ctx context.Context, provider Provider, owner *Librar
 	if owner == nil {
 		return nil, fmt.Errorf("declaring type library is nil")
 	}
+	if ctx == nil {
+		return nil, fmt.Errorf("type library loading: context is nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	declared := false
 	for _, reference := range owner.References {
 		if reference.Key() == identity.Key() {
