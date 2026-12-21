@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL snapshot temp cleanup regression
+
+- Code/test commit: `ba2863d8f986c1fae187a70069b6a4885b3604a6`.
+- Added `TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues` to the existing `host_argument_platform_nonlinux_test.go`; no new test file was created.
+- The regression creates a symlink temp entry and a separate regular orphan. It verifies cleanup reports the non-regular entry, still removes the safe regular orphan, preserves the symlink, and leaves the external target bytes unchanged.
+- This validates the portable helper's fail-closed handling of a static symlink and error aggregation/continued cleanup. It does NOT eliminate the documented same-directory TOCTOU interval between `Lstat` and `Remove`; that remains bounded by the trusted-parent-directory precondition.
+- Plan update: marked the static symlink/continue-cleanup regression complete while keeping inode-conditional unlink as an explicit open limitation.
+- CI at inspection: latest previous push run #28129 (ID `50870113975`) remains queued with no conclusion; no runtime pass/failure is claimed. The new code/test commit should trigger a fresh workflow.
+- Next: continue audit of package-level mutable test seams and portable snapshot publication path replacement; inspect runner logs when jobs are actually assigned.
+
 ## 2026-12-22 — Scoped WAL quarantine hooks and checkpoint recovery continuation
 
 - Main HEAD at inspection: `68242c96c660e5b873a045b86c794f8cd7ac4932`.
