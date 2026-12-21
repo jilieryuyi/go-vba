@@ -29,7 +29,7 @@ func TestNativeAutomationSafeArrayElementDefersCloseAcrossReentrantGetElement(t 
 	}
 	var reentrantErr error
 	getCalls, destroyCalls := 0, 0
-safeArrayGetElementCall = func(_ uintptr, _, _ unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(_ uintptr, _, _ unsafe.Pointer) uintptr {
 		getCalls++
 		reentrantErr = array.Close()
 		return uintptr(uint32(0x80004005))
@@ -93,7 +93,6 @@ func TestNativeAutomationSafeArrayCloseAllowsReentrantCloseFromDestroy(t *testin
 	}
 }
 
-
 func TestNativeAutomationSafeArrayDeferredDestroyFailureRemainsRetryableInScope(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	oldGet, oldDestroy := safeArrayGetElementCall, safeArrayDestroyCall
@@ -120,7 +119,7 @@ func TestNativeAutomationSafeArrayDeferredDestroyFailureRemainsRetryableInScope(
 
 	var firstScopeCloseErr error
 	getCalls, destroyCalls := 0, 0
-safeArrayGetElementCall = func(_ uintptr, _, _ unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(_ uintptr, _, _ unsafe.Pointer) uintptr {
 		getCalls++
 		// Scope teardown re-enters array.Close while the native read is pinned.
 		firstScopeCloseErr = scope.Close()
