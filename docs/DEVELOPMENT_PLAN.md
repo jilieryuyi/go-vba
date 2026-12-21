@@ -14621,3 +14621,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: VARDESC discriminants, constant-value ownership, and VARFLAGS reserved-bit validation now have focused guards; declared-type compatibility and runner-backed verification remain open.
 - Commits: `39aa0f9d`, `378c029d`.
+
+
+## 2026-12-21 — Local TypeLib alias-depth hardening
+
+- [x] Audit the remaining local-only alias loops in `Library.ResolveTypeReference` and `hasExternalAliasReference`; both were iterative but lacked the shared depth ceiling.
+- [x] Apply `maxTypeAliasResolutionDepth` to local alias resolution and stop external-alias classification once the same ceiling is exceeded, allowing the canonical resolver to report the bounded-depth error.
+- [x] Add exact-limit and over-limit regression cases to the existing `internal/typelib/model_test.go`; no new test file.
+- [ ] Validate focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation through Actions; inspect job logs once runners are allocated.
+- Progress: source and consolidated regression test committed; executable validation pending. Source: `8c309075`; test: `03b5fcbc`.
