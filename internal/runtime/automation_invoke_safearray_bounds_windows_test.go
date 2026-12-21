@@ -146,7 +146,7 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedB
 		}
 		return 0
 	}
-	variantClearCall = func(uintptr) uintptr {
+	variantClearCall = func(unsafe.Pointer) uintptr {
 		clearCalls++
 		return 0
 	}
@@ -230,7 +230,7 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 		releaseAttempts++
 		if releaseAttempts == 1 { panic("injected transient COM Release failure") }
 	}
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		clearCalls++
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
 		layout.vt = uint16(AutomationVTEmpty)
@@ -324,7 +324,7 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseA
 		releases++
 		if releases == 1 { panic("injected nested COM Release failure") }
 	}
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		clears++
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
 		if clears == 1 {
@@ -430,7 +430,7 @@ func TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure(t
 		return 0
 	}
 	clearCalls := 0
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		clearCalls++
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
 		if clearCalls == 1 {
