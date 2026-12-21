@@ -1,3 +1,10 @@
+## 2026-12-21 — Retry failed leaves in mixed nested Array/UDT cleanup
+
+- [x] Extend the existing mixed nested cleanup fixture to inject a transient returned error as well as a panic.
+- [x] Add a regression covering UDT → Array → UDT nesting: successful siblings are released in deterministic reverse order, while only the failed leaf is retried.
+- [x] Keep the new case in the existing `mixed_nested_object_cleanup_panic_retry_test.go`; no new test file.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows CI; inspect runner logs and repair confirmed failures.
+- Progress: regression committed; execution validation pending.
 ## 2026-12-21 — Verify successful VBA Array ownership transfer
 
 - [x] Add a complementary success-path regression: evaluated object references remain owned by the returned Array and are released exactly once when the result and context are closed.
