@@ -25048,3 +25048,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added grouped stage/publish regression coverage for error-valued and nil panics in existing `govba_test.go`; no additional test file.
 - Implementation commit: `d476464a4e9f90e07dfbbd1f4ccb428fe1624fce`; test commit: `e1a202b5804e2552a2e8931cb80456d70e8faa9f`.
 - No test execution is claimed. Repeated Actions runs remain queued before runner assignment; actual Linux/Windows validation is still required.
+
+
+## 2026-12-21 — Legacy panic(nil) subprocess regression and CI checkpoint
+
+- Added a subprocess test to `govba_test.go` that starts the test binary with `GODEBUG=panicnil=1`, explicitly exercising the runtime mode where `recover()` returns nil for `panic(nil)`.
+- Both transaction staging and publication panic boundaries are asserted to return errors; no additional test file was created.
+- Test commit: `9d600b4fd5122ba7576ff94f9cdd1b96eae20ecd`.
+- The preceding Actions run #27850 was queued with Linux and Windows jobs but had no runner execution at the last inspection. The new commit triggers another push run; only completed runner-backed steps count as validation.
+- Required Linux full/race/Vet and Windows full/Vet/checkptr plus amd64/arm64 cross-compilation remain pending. Continue implementation audits independently; fix concrete failures once logs are available.
