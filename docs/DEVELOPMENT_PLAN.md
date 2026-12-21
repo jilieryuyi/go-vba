@@ -13982,3 +13982,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: descriptor size checks pre-existed; field-offset coverage added for critical ABI boundaries. Runtime validation remains pending.
 - Commits: `cb2e3f09` (offset assertions), `023644c0` (corrected expected offsets after layout arithmetic review).
 - Next: continue descriptor-derived count/bounds review and investigate whether a small call-table abstraction can support deterministic COM cleanup tests without Go callbacks.
+
+## 2026-12-21 — Validate native FUNCDESC parameter-array bounds
+
+- [x] Extract parameter-array construction into a focused helper used by the existing Functions importer.
+- [x] Reject negative and excessive parameter counts, nil pointers for non-empty arrays, misaligned pointers, and uintptr address-range overflow before constructing an unsafe slice.
+- [x] Preserve zero-parameter behavior without dereferencing the provider pointer.
+- [x] Add regression cases to the existing native TypeLib test file, including a valid two-element array and near-address-limit overflow.
+- [ ] Execute Windows amd64 native tests and Linux CI; the helper is Windows/amd64 build-tagged and these assertions remain unexecuted until a runner reports results.
+- Progress: caller-side count/alignment/arithmetic validation now precedes every FUNCDESC parameter-array slice. The actual allocation extent remains the COM provider's contract and cannot be established from a raw pointer alone.
+- Commits: `b94a6a5c` (validation helper), `37425f58` (validation tests), `06b370b7` (address-overflow regression).
+- Next: inspect BSTR output ownership and all descriptor release paths for early-return consistency; consider a small COM vtable-call seam only if it avoids callback-based fake COM objects and materially improves cleanup tests.
