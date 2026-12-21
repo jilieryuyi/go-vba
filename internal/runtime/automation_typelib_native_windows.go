@@ -1073,9 +1073,9 @@ func nativeAutomationCallingConvention(code int32) typelib.CallingConvention {
 	case 4: return typelib.CallConventionStdCall
 	case 5: return typelib.CallConventionFPFastCall
 	case 6: return typelib.CallConventionSysCall
-	case 7: return typelib.CallConventionMPW
-	case 8: return typelib.CallConventionMPWCDecl
-	case 9: return typelib.CallConventionPPC
+	case 7: return typelib.CallConventionMPWCDecl
+	case 8: return typelib.CallConventionMPWPascal
+	default: return ""
 	default: return ""
 	}
 }
