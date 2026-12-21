@@ -1443,7 +1443,7 @@ func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) 
 	if info.bstrHelpFile != nil || info.bstrDescription != nil || info.bstrSource != nil {
 		t.Fatalf("retry left EXCEPINFO pointers: %#v", info)
 	}
-	if len(freed) != 3 || freed[2] != failedPointer {
+	if len(freed) != 3 || freed[2] != uintptr(failedPointer) {
 		t.Fatalf("free sequence=%#v want failed description retried once", freed)
 	}
 	if status := scope.Status(); !status.CleanupComplete {
