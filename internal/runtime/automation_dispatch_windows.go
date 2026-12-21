@@ -38,6 +38,13 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	if scope == nil {
 		return nil, fmt.Errorf("nil Automation resource scope")
 	}
+	// Keep all intermediate BYREF cells, VARIANTARG buffers, and transaction
+	// registrations alive until the complete DISPPARAMS build has committed.
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		return nil, fmt.Errorf("begin DISPPARAMS construction scope use: %w", err)
+	}
+	defer releaseUse()
 	if uint64(len(call.Parameters.Arguments)) > uint64(^uint32(0)) || uint64(len(call.Parameters.NamedDISPIDs)) > uint64(^uint32(0)) {
 		return nil, fmt.Errorf("DISPPARAMS argument count exceeds UINT limit")
 	}
