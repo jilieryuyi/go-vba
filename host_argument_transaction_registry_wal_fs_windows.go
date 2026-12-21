@@ -398,18 +398,26 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 // openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory opens the
 // marker relative to the retained directory handle without following reparse points.
 func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.File, path string) (*os.File, error) {
-	if directory == nil { return nil, fmt.Errorf("govba: WAL writer lease directory handle is unavailable") }
+	if directory == nil {
+		return nil, fmt.Errorf("govba: WAL writer lease directory handle is unavailable")
+	}
 	return openHostArgumentTransactionStoreEntryAtWithAccess(directory, filepath.Base(path), transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize)
 }
 
 // removeHostArgumentTransactionWALLeaseMarkerAtDirectory deletes the verified
 // marker object through a handle opened relative to the retained directory.
 func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) error {
-	if directory == nil || directoryInfo == nil || markerInfo == nil { return fmt.Errorf("govba: WAL writer lease marker identity is unavailable") }
+	if directory == nil || directoryInfo == nil || markerInfo == nil {
+		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
+	}
 	pinned, err := directory.Stat()
-	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) { return fmt.Errorf("govba: pinned WAL writer lease directory identity changed") }
+	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) {
+		return fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, path)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	var native syscall.ByHandleFileInformation
 	infoErr := syscall.GetFileInformationByHandle(syscall.Handle(marker.Fd()), &native)
 	openedInfo, statErr := marker.Stat()
@@ -419,6 +427,8 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	if infoErr == nil && (statErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo)) {
 		infoErr = fmt.Errorf("govba: WAL writer lease marker changed; refusing handle deletion")
 	}
-	if infoErr == nil { infoErr = unlinkHostArgumentTransactionStoreEntryAt(marker) }
+	if infoErr == nil {
+		infoErr = unlinkHostArgumentTransactionStoreEntryAt(marker)
+	}
 	return errors.Join(infoErr, marker.Close())
 }
