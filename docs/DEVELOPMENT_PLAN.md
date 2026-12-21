@@ -17318,3 +17318,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add Windows regression coverage proving marker creation remains in the pinned directory after the parent pathname is replaced.
 - [ ] Run Windows/Linux/macOS tests and cross-compilation when Actions runners are assigned; no runtime pass is claimed.
 - Progress: platform helpers committed in 69ad24f4, 14c599bc, and 8b7157db; WAL lease integration cad80687; Windows regression f3993f21. Runtime validation pending.
+## WAL writer lease inspection cleanup error propagation
+
+- [x] Preserve marker-handle close errors when release-time identity inspection fails.
+- [x] Preserve marker-handle close errors when stale-lease identity inspection fails.
+- [x] Join inspection and close failures rather than discarding cleanup errors on early-return paths.
+- [ ] Runtime validation and CI remain pending runner assignment.
+- Progress: implementation committed as aaba64f7; runtime validation pending.
