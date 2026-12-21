@@ -1,3 +1,10 @@
+## 2026-12-22 — WAL writer lease retained parent-handle implementation checkpoint
+
+- Source commits: `8bb03702e9c7e6a8cd5707e608a34f3a1318fd7` retains a verified parent-directory handle in each active lease and uses that handle for directory sync; `114c83157d4510ce27cb8c6c3e76681746fa9f2b` keeps zero-ref bookkeeping intact if closing the retained handle fails; `09a781b607a95c8fc45c247251b32806a50f3c06` closes the old retained handle before a later acquire replaces the lease.
+- Plan update: `52faa2ce671c38a103ec6dbecab34138a7d244d9` marks the retained-handle and handle-based sync slice complete, while explicitly leaving marker removal, failed-create cleanup, regression coverage, and CI validation open.
+- Important limitation: the platform marker-create helper still opens and closes its own directory handle; the lease's retained handle is independently verified before creation. Existing cleanup/removal helpers still resolve the parent path, so the full capability-based lifecycle is not yet achieved.
+- No test pass is claimed in this checkpoint. Next: refactor removal/failed cleanup to accept the retained directory handle on Linux/Windows/portable builds, then add tests in existing grouped platform WAL test files and run focused/full/race/vet validation.
+
 ## 2026-12-22 — WAL writer lease pinned-directory lifecycle audit
 
 - Main-branch plan update: `8e1f5d9a70b2778578d7973029c9031fc938077a` decomposes the outstanding lifecycle refactor into directory-handle ownership, capability-based marker create/sync/remove, close-error handling, transition-boundary regressions, and runner-backed validation.
