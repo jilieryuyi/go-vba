@@ -50,10 +50,15 @@ func (l *Library) ResolveTypeReferenceWithProvider(ctx context.Context, provider
 		return TypeIdentity{}, err
 	}
 	visited := make(map[string]bool)
-	return resolveTypeReference(ctx, provider, l, name, visited)
+	return resolveTypeReference(ctx, provider, l, name, visited, 0)
 }
 
-func resolveTypeReference(ctx context.Context, provider Provider, library *Library, name string, visited map[string]bool) (TypeIdentity, error) {
+const maxTypeAliasResolutionDepth = 128
+
+func resolveTypeReference(ctx context.Context, provider Provider, library *Library, name string, visited map[string]bool, depth int) (TypeIdentity, error) {
+	if depth > maxTypeAliasResolutionDepth {
+		return TypeIdentity{}, fmt.Errorf("type alias resolution exceeds maximum depth %d", maxTypeAliasResolutionDepth)
+	}
 	if err := ctx.Err(); err != nil {
 		return TypeIdentity{}, err
 	}
@@ -82,7 +87,7 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 	visited[key] = true
 	defer delete(visited, key)
 	if typ.BaseTypeLibrary == nil {
-		return resolveTypeReference(ctx, provider, library, target, visited)
+		return resolveTypeReference(ctx, provider, library, target, visited, depth+1)
 	}
 	if provider == nil {
 		return TypeIdentity{}, fmt.Errorf("type alias %q requires referenced library %q but no provider is configured", typ.Name, typ.BaseTypeLibrary.Key())
@@ -104,7 +109,7 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 	if _, exists := targetLibrary.FindType(target); !exists {
 		return TypeIdentity{}, fmt.Errorf("type alias %q target %q is missing from referenced library %q", typ.Name, target, typ.BaseTypeLibrary.Key())
 	}
-	return resolveTypeReference(ctx, provider, targetLibrary, target, visited)
+	return resolveTypeReference(ctx, provider, targetLibrary, target, visited, depth+1)
 }
 
 
@@ -181,7 +186,7 @@ func (l *Library) ResolveTypeReferenceInLibrary(ctx context.Context, provider Pr
 	if _, exists := targetLibrary.FindType(name); !exists {
 		return TypeIdentity{}, fmt.Errorf("type %q is missing from referenced library %q", name, reference.Key())
 	}
-	return resolveTypeReference(ctx, provider, targetLibrary, name, make(map[string]bool))
+	return resolveTypeReference(ctx, provider, targetLibrary, name, make(map[string]bool), 0)
 }
 
 // ResolveTypeReferenceDescriptor resolves a reusable, optionally qualified
