@@ -110,3 +110,45 @@ func TestPortableWALSnapshotRejectsReplacedParentDirectory(t *testing.T) {
 		t.Fatalf("replacement snapshot changed: got %q, want %q", got, replacement)
 	}
 }
+
+
+func TestPortableWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux cleans snapshot temps relative to the pinned directory handle")
+	}
+	parent := t.TempDir()
+	directoryPath := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directoryPath, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacementTemp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"replacement.tmp")
+	if err := os.WriteFile(replacementTemp, []byte("replacement temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("portable cleanup accepted a replaced WAL parent directory")
+	}
+	got, err := os.ReadFile(replacementTemp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "replacement temp" {
+		t.Fatalf("replacement-directory temp changed: got %q", got)
+	}
+}
