@@ -755,9 +755,9 @@ func TestBuildNativeAutomationVariantArgBufferRetainsFailedNestedArrayBuildClean
 		switch AutomationVARTYPE(layout.vt) {
 		case AutomationVTDispatch:
 			dispatchClearCalls++
-			if dispatchClearCalls == 1 {
-				// Keep the COM reference in the failed child-scope cleanup so
-				// only the retained retry can release it.
+			if dispatchClearCalls <= 2 {
+				// Fail both the immediate temporary close and the child-scope
+				// retry. Only the outer scope's retained retry may release it.
 				return uintptr(uint32(0x80004005))
 			}
 			nativeCOMReleaseCall(3, uintptr(binary.LittleEndian.Uint64(layout.unionBytes())))
