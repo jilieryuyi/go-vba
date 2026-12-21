@@ -4,6 +4,7 @@
 - [x] Route temporary replacement cleanup through an `AutomationResourceScope` and retain that scope on the ByRef reference when the first cleanup attempt fails, allowing event-dispatch teardown to retry.
 - [x] Keep replacement ownership local until the caller's prior VARIANT has been cleared; publish the replacement only after successful preparation and clear.
 - [x] Add deterministic injected-failure coverage for temporary `VariantClear` cleanup; force failure of the old-value clear, immediate replacement cleanup, and scope retry, then verify reference-close retry succeeds without changing the caller's original BSTR.
+- [x] Audit multi-argument ByRef dispatch: each `Reference.Write` publishes directly to caller storage during the synchronous handler; later failures do not roll back earlier writes. This is per-argument COM ByRef behavior, not an implicit all-arguments transaction.
 - [ ] Verify Windows native tests, Windows Vet/checkptr, and Linux full/race/Vet on actual runners.
 - Progress: implementation commits `4b0c1c7d` and `254f7a22`; regression coverage commits `5bf3c815`, `32d4ef04`, and `727b62f9`. No local test execution is claimed; runner validation remains outstanding.
 
