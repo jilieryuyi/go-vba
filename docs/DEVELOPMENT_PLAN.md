@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL stale-marker bounded read
+
+- [x] Bound stale writer-lock marker reads to 64 KiB plus one detection byte, preventing unbounded memory consumption from an unexpectedly large marker.
+- [x] Reject oversized marker content before JSON classification or unlink; the operator verification string does not override this structural limit.
+- [x] Add an oversized interrupted-marker case to the existing grouped strict-marker regression table and preserve the rejected marker bytes.
+- [ ] Validate the focused test and all supported CI jobs when runners become available; latest observed Actions run remains queued.
+- [ ] Complete platform-specific directory-handle-relative marker removal and deterministic parent-directory replacement coverage; pathname unlink still leaves a TOCTOU gap.
+- Progress: bounded read and grouped regression committed; CI execution and cross-platform atomic deletion remain open.
+
 ## 2026-12-22 — WAL stale-marker complete JSON value validation
 
 - [x] Fix stale-marker classification to decode the first JSON value as `json.RawMessage` before interpreting it as a lease record. A complete JSON array, string, number, boolean, or null is no longer mistaken for an interrupted/truncated marker.
