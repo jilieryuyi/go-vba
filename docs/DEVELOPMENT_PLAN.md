@@ -3,7 +3,7 @@
 - [x] Inspect the partial-clone-with-error rollback path in `cloneOwnedAutomationValue`.
 - [x] Detect pointer-identifiable partial results that alias the source wrapper before adding them to the rollback set.
 - [x] Preserve the provider error while reporting the independent-wrapper contract violation.
-- [x] Add a regression to the existing `internal/runtime/automation_value_test.go` proving the caller-owned source is not closed.
+- [x] Add a regression to the existing `internal/runtime/automation_value_test.go` proving the caller-owned source is not closed and earlier acquired clones are still rolled back in reverse order.
 - [ ] Run focused Runtime tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any confirmed failures.
 - Progress: source-wrapper aliasing can no longer cause rollback to release the caller's existing ownership. Changes are committed; executable validation is pending.
 - Commits: `cb8d840f62326a25bbb00f3f6432c800c560ca6b` (fix), `e9eba06d60ec2827aa9772b494a5d718fa3c6073` (regression).
