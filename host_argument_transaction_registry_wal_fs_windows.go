@@ -182,6 +182,9 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 		return nil, nil, err
 	}
 	name := filepath.Base(path)
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+		return nil, nil, closeWindowsTransactionStoreFileOnError(directory, "validate WAL entry name", err)
+	}
 	wide, err := syscall.UTF16FromString(name)
 	if err != nil {
 		return nil, nil, closeWindowsTransactionStoreFileOnError(directory, "encode WAL entry name", err)
