@@ -825,3 +825,61 @@ func TestResolveCoClassInterfacesWithProviderDeduplicatesRepeatedDefaultIdentity
 		t.Fatalf("implemented interfaces = %#v, want one deduplicated identity", resolved.Implemented)
 	}
 }
+
+func TestResolveCoClassInterfacesWithProviderSeparatesDefaultAndDefaultSource(t *testing.T) {
+	root := &Library{
+		Identity: Identity{GUID: "{DEFAULT-SOURCE-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "DefaultSourceRoot",
+		Types: []Type{
+			{Name: "IEvents", Kind: KindDispatch},
+			{
+				Name: "EventSourceObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{{
+					Reference: TypeReference{Name: "IEvents"},
+					Source: true,
+					Default: true,
+				}},
+			},
+		},
+	}
+
+	resolved, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "EventSourceObject")
+	if err != nil {
+		t.Fatalf("resolve default source interface: %v", err)
+	}
+	if resolved.Default != nil {
+		t.Fatalf("default interface = %#v, want nil for a source-only default", resolved.Default)
+	}
+	if len(resolved.Sources) != 1 || resolved.Sources[0].Name != "IEvents" {
+		t.Fatalf("source interfaces = %#v, want IEvents", resolved.Sources)
+	}
+	if len(resolved.DefaultSources) != 1 || resolved.DefaultSources[0].Name != "IEvents" {
+		t.Fatalf("default source interfaces = %#v, want IEvents", resolved.DefaultSources)
+	}
+}
+
+func TestResolveCoClassInterfacesWithProviderRejectsConflictingDefaultReference(t *testing.T) {
+	root := &Library{
+		Identity: Identity{GUID: "{CONFLICTING-DEFAULT-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "ConflictingDefaultRoot",
+		Types: []Type{
+			{Name: "IFirst", Kind: KindInterface},
+			{Name: "ISecond", Kind: KindInterface},
+			{
+				Name: "ConflictingObject",
+				Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{{
+					Reference: TypeReference{Name: "IFirst"},
+					Default: true,
+				}},
+				DefaultInterfaceRef: &TypeReference{Name: "ISecond"},
+			},
+		},
+	}
+
+	_, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "ConflictingObject")
+	if err == nil || !strings.Contains(err.Error(), "conflicts with default implemented interface") {
+		t.Fatalf("resolution error = %v, want conflicting default-interface error", err)
+	}
+}
