@@ -14442,6 +14442,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm Variant.Clone deliberately drops COM object-reference ownership and therefore cannot safely establish an independently owned lifetime for an event metadata default.
 - [x] Reject object-reference-containing Optional defaults during Event Sink metadata construction, before cloning or publishing metadata.
 - [x] Add a regression test in the existing consolidated Event Sink Windows test file; scalar and composite non-object defaults remain supported.
+- [x] Cover direct object defaults and object references nested inside arrays and UDT fields with table-driven subtests in the same test file.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: unsafe object-reference defaults are rejected explicitly; runner-backed CI validation remains pending.
 - Commits: `dc8821cb006c`, `7845b6872d22`, `b0a71b998ddc`.
