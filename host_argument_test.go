@@ -27196,6 +27196,38 @@ func TestWriteAtomicWALSnapshotFailureBoundaries(t *testing.T) {
 	}
 }
 
+func TestWriteAtomicWALSnapshotReportsTemporaryCleanupFailures(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "registry.snapshot")
+	primary := errors.New("injected snapshot chmod failure")
+	closeFailure := errors.New("injected snapshot temp close failure")
+	removeFailure := errors.New("injected snapshot temp removal failure")
+	ops := defaultHostArgumentTransactionWALSnapshotFileOps()
+	ops.chmod = func(*os.File, os.FileMode) error { return primary }
+	ops.close = func(file *os.File) error {
+		_ = file.Close()
+		return closeFailure
+	}
+	ops.remove = func(string) error { return removeFailure }
+
+	err := writeAtomicWALSnapshotWithOps(path, []byte("snapshot"), ops)
+	for _, want := range []error{primary, closeFailure, removeFailure} {
+		if !errors.Is(err, want) {
+			t.Fatalf("snapshot error = %v, want it to preserve %v", err, want)
+		}
+	}
+	temps, globErr := filepath.Glob(filepath.Join(dir, ".registry.wal.snapshot-*.tmp"))
+	if globErr != nil {
+		t.Fatal(globErr)
+	}
+	if len(temps) != 1 {
+		t.Fatalf("temporary files after injected remove failure = %v, want one observable leaked temp", temps)
+	}
+	if err := os.Remove(temps[0]); err != nil {
+		t.Fatalf("remove test's intentionally retained temp: %v", err)
+	}
+}
+
 func TestWALCheckpointDirectorySyncFailureDoesNotTruncateJournal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
