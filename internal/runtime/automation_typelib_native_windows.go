@@ -146,9 +146,9 @@ func (library *NativeAutomationTypeLibrary) Close() error {
 	library.pointer = 0
 	library.mu.Unlock()
 	if pointer == 0 { return nil }
-	nativeAutomationReleaseCOMPointer(pointer)
+	releaseErr := nativeAutomationReleaseCOMPointer(pointer)
 	runtime.KeepAlive(library)
-	return nil
+	return releaseErr
 }
 
 
@@ -1442,14 +1442,16 @@ func (info *NativeAutomationTypeInfo) Close() error {
 	info.pointer = 0
 	info.mu.Unlock()
 	if pointer == 0 { return nil }
-	nativeAutomationReleaseCOMPointer(pointer)
+	releaseErr := nativeAutomationReleaseCOMPointer(pointer)
 	runtime.KeepAlive(info)
-	return nil
+	return releaseErr
 }
 
-func nativeAutomationReleaseCOMPointer(pointer uintptr) {
-	if pointer == 0 { return }
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	release := *(*uintptr)(unsafe.Pointer(vtable + 2*unsafe.Sizeof(uintptr(0))))
-	_, _, _ = syscall.SyscallN(release, pointer)
+func nativeAutomationReleaseCOMPointer(pointer uintptr) error {
+	release, err := nativeAutomationTypeInfoMethod(pointer, 2, "IUnknown.Release")
+	if err != nil { return err }
+	_, _, callErr := syscall.SyscallN(release, pointer)
+	runtime.KeepAlive(pointer)
+	if callErr != syscall.Errno(0) { return fmt.Errorf("IUnknown.Release failed: %w", callErr) }
+	return nil
 }
