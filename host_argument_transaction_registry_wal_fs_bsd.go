@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"golang.org/x/sys/unix"
 )
@@ -72,6 +73,10 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	pinned, err := directory.Stat()
 	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) {
 		return errors.Join(fmt.Errorf("govba: pinned WAL writer lease directory identity changed"), err)
+	}
+	directoryStat, ok := pinned.Sys().(*syscall.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || pinned.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
 	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
