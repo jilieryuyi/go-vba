@@ -261,7 +261,16 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 			nestedScope := &AutomationResourceScope{}
 			array, err := BuildNativeAutomationSafeArray(values[i], nestedScope)
 			if err != nil {
-				err = errors.Join(err, nestedScope.Close())
+				closeErr := nestedScope.Close()
+				if closeErr != nil {
+					// A failed child-scope cleanup remains retryable only while
+					// the scope itself stays reachable. Transfer that obligation
+					// to the caller's durable scope before discarding the child.
+					_, retainErr := scope.Own(nestedScope.Close)
+					err = errors.Join(err, closeErr, retainErr)
+				} else {
+					err = errors.Join(err, closeErr)
+				}
 			}
 			if err == nil {
 				var pointer uintptr
