@@ -13923,3 +13923,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commits: `ce3151d1` (extract and use tested FHASDEFAULT gate), `4293a206` (gate regression), `6f2f5dc5` (typed pointer cleanup).
 - CI: latest runs for earlier documentation-only updates were queued/pending and then cancelled before jobs became available. Do not treat those runs as passing or as source test failures. Check the newest code commit's run separately.
 - Next: inspect the active Windows/Linux workflow runs and their job logs; if the runner continues cancelling before job creation, use a single validation-triggering commit after the current code batch and continue implementation meanwhile.
+
+- Follow-up refinement: importer and tests now use the exported `typelib.ParamFlagHasDefault` / `typelib.ParamFlagOptional` constants rather than duplicated numeric flag literals; commits `abd2d813` and `b9a1e1c7`.
+- CI observation after the code/test batch: workflow `Go` remains active, but run `50724916971` for commit `df7cb299` is still pending with zero jobs exposed. Earlier runs for this ref were cancelled before job creation. This is an Actions scheduling/queue observation, not evidence of test success or a source failure.
