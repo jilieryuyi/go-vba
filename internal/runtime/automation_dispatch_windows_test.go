@@ -1439,3 +1439,38 @@ func TestBuildNativeDISPPARAMSRejectsClosingScope(t *testing.T) {
 		t.Fatalf("scope not clean after rejected build: %#v", status)
 	}
 }
+
+
+func TestNativeDISPPARAMSByRefSyncRejectsClosingScope(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: Long(7)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(7), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	releaseUse, err := scope.BeginUse()
+	if err != nil { t.Fatal(err) }
+	closed := make(chan error, 1)
+	go func() { closed <- scope.Close() }()
+	deadline := time.Now().Add(2 * time.Second)
+	for !scope.Status().CloseRequested {
+		if time.Now().After(deadline) {
+			releaseUse()
+			t.Fatal("scope Close did not request closure")
+		}
+		runtime.Gosched()
+	}
+	if err := native.SyncByReferences(); err == nil {
+		releaseUse()
+		t.Fatal("SyncByReferences succeeded after scope Close was requested")
+	}
+	releaseUse()
+	if err := <-closed; err != nil { t.Fatalf("scope Close: %v", err) }
+	if status := scope.Status(); !status.CleanupComplete {
+		t.Fatalf("scope not clean after rejected sync: %#v", status)
+	}
+}
