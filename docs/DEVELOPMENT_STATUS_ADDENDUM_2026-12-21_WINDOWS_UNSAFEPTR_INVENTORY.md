@@ -116,3 +116,14 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Updated the existing `automation_invoke_windows_test.go` BSTR and cleanup tests; no new test file was created. Cleanup sentinel addresses now point to live test storage instead of fabricated integer addresses.
 - Commits: `56ca29dd7f92b128956bbe151c916c302ea9b842`, `56aac03a851ea9ad21ae14c85fbff21deaf8e829`, `325d6a52f3566d7fbdc4c33b368fcf84f446d6dd`, `976479c9f457a550d1f08be34c155927db28130e`, `5709ce7a8677afd3ffa88243df905fdd44b6f405`.
 - The EXCEPINFO layout remains 64 bytes on Windows/amd64; validation must be confirmed by the Windows runner. Existing runs #26558 and #26559 remain queued at the latest inspection; no test/vet pass is claimed.
+
+## Event Sink native allocation ownership (2026-12-21)
+
+- Reviewed the IDispatch event sink registry, QueryInterface/AddRef/Release critical sections, callback pinning, and final-release path. COM `this` and vtable addresses remain opaque uintptr identities at the ABI boundary; they are not Go heap pointers.
+- Changed the two `VirtualAlloc` allocations (the COM object cell and its vtable) to be retained as typed `unsafe.Pointer` owners in `nativeAutomationEventSinkState`. The uintptr values remain only for COM identity/map lookup and native ABI calls.
+- Go-side vtable initialization now uses the typed allocation pointer directly. The object cell is initialized through its typed pointer. Final Release frees the typed owners, rather than converting stored uintptr addresses back to pointers.
+- Updated the existing `automation_event_sink_windows_test.go` reference-count test to assert that typed owners are retained and match the published COM addresses. No new test file was added.
+- Commit: `b011689836fb18a257fe07f882895a8592053aae`; test commit: `ed34e0c405aff2284b3f45cf287650b8093089bb`.
+- Connection Point review: the returned IConnectionPoint pointer is a separately owned COM reference; the container reference is closed after lookup, active subscriptions prevent connection-point Close, and Unadvise only discharges the cookie/reference edge after successful HRESULT. The vtable/function addresses remain native ABI values.
+- Marshaled-interface review: the IStream marshal packet remains a COM-owned interface pointer; CoGetInterfaceAndReleaseStream consumes it on unmarshal, while abandoned leases use CoReleaseMarshalData before releasing the stream. Retry flags preserve incomplete cleanup. No unsafe layout change was made without evidence of a Go-owned pointer round trip.
+- Windows execution is still required to validate the changed build and native lifecycle tests; no pass is claimed.
