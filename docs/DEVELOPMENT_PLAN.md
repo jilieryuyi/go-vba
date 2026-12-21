@@ -15102,3 +15102,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
 - Progress: closed a read-vs-clear synchronization gap in the scalar VARIANT accessor; runner-backed validation pending.
 - Commits: `4c1925545aedaacf288d118095c184b1e8995cf5`, `8d131dcf009fb63683f7b405548323d24a725215`.
+
+
+## 2026-12-21 — Verify VARIANT accessor state across failed cleanup and retry
+
+- [x] Extend the existing `TestNativeAutomationVariantArgClearCanRetryFailure` to assert `VARTYPE()` is unavailable while the native clear callback is active.
+- [x] Verify a failed HRESULT restores the original readable VARTYPE and preserves the cleanup obligation.
+- [x] Verify a successful retry exposes `VT_EMPTY`, and repeated Clear does not invoke VariantClear again.
+- [x] Keep coverage in the existing `automation_variant_windows_test.go`; no new test file.
+- [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
+- Progress: covers accessor state transitions across in-progress, failed, retry, and completed cleanup; CI remains queued.
+- Test commit: `3f7de8029a0b77bce9900f60e4fd2c07ea71504f`.
