@@ -921,6 +921,85 @@ func TestReDimPreserveRejectsInvalidNestedScalarWithoutChangingSource(t *testing
 	}
 }
 
+// ReDim Preserve must own each retained object reference independently and
+// release every partially constructed reference when a later element fails.
+type reDimObjectLeaseState struct {
+	retains int
+	closes  int
+	active  int
+}
+
+type reDimObjectLeaseOwner struct {
+	state *reDimObjectLeaseState
+}
+
+type reDimObjectLease struct {
+	state *reDimObjectLeaseState
+	closed bool
+}
+
+func (owner *reDimObjectLeaseOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	owner.state.retains++
+	owner.state.active++
+	return &reDimObjectLease{state: owner.state}, nil
+}
+
+func (lease *reDimObjectLease) Close() error {
+	if lease.closed {
+		return nil
+	}
+	lease.closed = true
+	lease.state.closes++
+	lease.state.active--
+	return nil
+}
+
+func TestReDimPreserveBalancesObjectReferencesOnSuccessAndFailure(t *testing.T) {
+	t.Run("successful preserve owns independent references", func(t *testing.T) {
+		state := &reDimObjectLeaseState{}
+		owner := &reDimObjectLeaseOwner{state: state}
+		source, err := ArrayWithBounds([]ArrayBound{{Lower: -1, Upper: 0}}, ObjectValue(owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resized, err := source.ReDim([]ArrayBound{{Lower: -1, Upper: 1}}, true)
+		if err != nil {
+			t.Fatalf("ReDim Preserve object array: %v", err)
+		}
+		if state.active != 4 {
+			t.Fatalf("active object leases after Preserve = %d, want 4 (default plus three elements)", state.active)
+		}
+		if err := CloseOwnedObjectReferences(resized); err != nil {
+			t.Fatalf("close preserved array: %v", err)
+		}
+		if state.active != 0 || state.retains != state.closes {
+			t.Fatalf("object lease accounting after close: active=%d retains=%d closes=%d", state.active, state.retains, state.closes)
+		}
+		// The source remains independently readable after the resized owner is closed.
+		if _, err := source.ArrayAt([]int64{-1}); err != nil {
+			t.Fatalf("source changed after closing preserved result: %v", err)
+		}
+	})
+
+	t.Run("failed preserve releases partial result", func(t *testing.T) {
+		state := &reDimObjectLeaseState{}
+		owner := &reDimObjectLeaseOwner{state: state}
+		source, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, ObjectValue(owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Force the second preserved element to fail after the first one has
+		// already been retained into the new array.
+		source.array[1] = String("not an object")
+		if _, err := source.ReDim([]ArrayBound{{Lower: 0, Upper: 2}}, true); err == nil {
+			t.Fatal("ReDim Preserve accepted an incompatible object element")
+		}
+		if state.active != 0 || state.retains != state.closes {
+			t.Fatalf("partial ReDim result leaked object leases: active=%d retains=%d closes=%d", state.active, state.retains, state.closes)
+		}
+	})
+}
+
 // Source: array_object_cleanup_multiple_release_failures_test.go
 var (
 	errArrayLeaseOne   = errors.New("array lease one release failed")
