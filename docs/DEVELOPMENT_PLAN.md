@@ -18565,3 +18565,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the test in the existing `host_argument_platform_linux_test.go` recovery-temp group.
 - [ ] Execute focused Linux test, full suite/race/vet and native platform CI. Actions jobs remain queued; no runtime pass is claimed.
 - Progress: Linux temp cleanup now has committed deterministic coverage for same-content regular-file replacement and symlink substitution after enumeration; broader failure-injection and platform execution remain open.
+
+
+## 2026-12-22 — Linux recovery-temp quarantine failure and retry
+
+- [x] Add a deterministic post-quarantine fault-injection regression using the existing per-invocation hook; verify the injected failure is returned and the original inode and bytes are restored at the active temp name.
+- [x] Assert successful restoration leaves no quarantine artifact, then retry cleanup without injection and verify the temp is removed.
+- [x] Group the regression in the existing Linux platform test file; no new test file.
+- [ ] Run focused Linux test, full tests/race/vet and native platform CI. Actions jobs remain queued; runtime validation is not claimed.
+- Progress: Added explicit Linux recovery-temp quarantine rollback and retry coverage; directory-sync fault injection and broader cross-platform execution remain open.
