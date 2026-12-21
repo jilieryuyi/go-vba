@@ -27,6 +27,7 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 			ImplementedInterfaces: []ImplementedInterface{
 				{Reference: TypeReference{Name: "WidgetAlias", Library: &extID}, Default: true},
 				{Reference: TypeReference{Name: "EventsAlias", Library: &extID}, Source: true, Default: true},
+				{Reference: TypeReference{Name: "EventsAlias", Library: &extID}, Source: true, Default: true}, // duplicate identity must not duplicate default sources
 			},
 			SourceInterfaceRefs: []TypeReference{{Name: "EventsAlias", Library: &extID}},
 		}},
