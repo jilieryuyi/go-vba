@@ -23,7 +23,6 @@ import (
 var (
 	nativeTypeLibOLEAut32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeLoadRegTypeLibProc = nativeTypeLibOLEAut32.NewProc("LoadRegTypeLib")
-	nativeSysFreeStringProc = nativeTypeLibOLEAut32.NewProc("SysFreeString")
 )
 
 // NativeAutomationTypeLibGUID is the Windows GUID ABI used by LoadRegTypeLib.
@@ -251,10 +250,6 @@ func (err *NativeAutomationBSTRReleaseError) RetryCleanup() error {
 	return err.Cleanup.Close()
 }
 
-var nativeBSTRFreeCall = func(pointer uintptr) {
-	nativeSysFreeStringProc.Call(pointer)
-}
-
 func nativeAutomationReleaseBSTRs(pointers ...uintptr) error {
 	var cleanup AutomationResourceScope
 	for _, pointer := range pointers {
@@ -264,7 +259,9 @@ func nativeAutomationReleaseBSTRs(pointers ...uintptr) error {
 		current := pointer
 		if _, err := cleanup.Own(func() error {
 			return runNativeAutomationCallback("SysFreeString", func() error {
-				nativeBSTRFreeCall(current)
+				if err := nativeSysFreeStringCall(current); err != nil {
+					return err
+				}
 				runtime.KeepAlive(current)
 				return nil
 			})
@@ -280,10 +277,6 @@ func nativeAutomationReleaseBSTRs(pointers ...uintptr) error {
 		}
 	}
 	return nil
-}
-
-func nativeAutomationFreeBSTR(pointer uintptr) {
-	if pointer != 0 { nativeSysFreeStringProc.Call(pointer) }
 }
 
 // NativeAutomationTypeInfoDescriptorReleaseError retains a descriptor cleanup
