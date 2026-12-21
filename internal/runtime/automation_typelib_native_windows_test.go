@@ -83,6 +83,45 @@ func TestNativeAutomationTypeInfoCloseIsIdempotent(t *testing.T) {
 	if err := info.Close(); err != nil { t.Fatalf("second Close: %v", err) }
 }
 
+func TestNativeAutomationTypeLibraryCloseRetainsPointerAfterReleasePanic(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	library := &NativeAutomationTypeLibrary{pointer: pointer}
+	panicCause := errors.New("injected ITypeLib Release panic")
+	attempts := 0
+	nativeCOMReleaseCall = func(function, gotPointer uintptr) {
+		if gotPointer != pointer {
+			t.Errorf("Release pointer = %#x, want %#x", gotPointer, pointer)
+		}
+		attempts++
+		if attempts == 1 {
+			panic(panicCause)
+		}
+	}
+
+	if err := library.Close(); !errors.Is(err, panicCause) {
+		t.Fatalf("first Close error = %v, want recovered Release panic", err)
+	}
+	if library.pointer != pointer {
+		t.Fatalf("pointer after failed Release = %#x, want retained %#x", library.pointer, pointer)
+	}
+	if err := library.Close(); err != nil {
+		t.Fatalf("second Close retry: %v", err)
+	}
+	if library.pointer != 0 || attempts != 2 {
+		t.Fatalf("pointer = %#x, Release attempts = %d; want closed pointer and two attempts", library.pointer, attempts)
+	}
+	if err := library.Close(); err != nil {
+		t.Fatalf("third Close: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("Release attempts after idempotent Close = %d, want 2", attempts)
+	}
+}
+
 func TestNativeAutomationTypeAttrLayoutSize(t *testing.T) {
 	if got, want := unsafe.Sizeof(nativeAutomationTypeAttrLayout{}), uintptr(96); got != want {
 		t.Fatalf("TYPEATTR layout size = %d, want %d", got, want)

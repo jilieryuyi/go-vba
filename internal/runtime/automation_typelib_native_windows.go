@@ -42,9 +42,15 @@ func (guid NativeAutomationTypeLibGUID) String() string {
 // NativeAutomationTypeLibrary owns the ITypeLib reference returned by
 // LoadRegTypeLib. All methods must be called from the COM apartment in which
 // the reference was acquired. Close releases the reference exactly once.
+type nativeAutomationTypeLibraryCloseAttempt struct {
+	done chan struct{}
+	err  error
+}
+
 type NativeAutomationTypeLibrary struct {
-	mu sync.Mutex
-	pointer uintptr
+	mu           sync.Mutex
+	pointer      uintptr
+	closeAttempt *nativeAutomationTypeLibraryCloseAttempt
 }
 
 func LoadNativeAutomationTypeLibrary(guid NativeAutomationTypeLibGUID, major, minor uint16, lcid uint32) (*NativeAutomationTypeLibrary, error) {
@@ -156,17 +162,37 @@ func (library *NativeAutomationTypeLibrary) TypeInfo(index uint32) (*NativeAutom
 
 // Close releases the owned ITypeLib reference. It is idempotent.
 func (library *NativeAutomationTypeLibrary) Close() error {
-	if library == nil { return nil }
+	if library == nil {
+		return nil
+	}
 	library.mu.Lock()
+	if attempt := library.closeAttempt; attempt != nil {
+		library.mu.Unlock()
+		<-attempt.done
+		return attempt.err
+	}
 	pointer := library.pointer
-	if pointer == 0 { library.mu.Unlock(); return nil }
-	release, err := nativeAutomationIUnknownReleaseMethod(pointer)
-	if err != nil { library.mu.Unlock(); return err }
-	library.pointer = 0
+	if pointer == 0 {
+		library.mu.Unlock()
+		return nil
+	}
+	attempt := &nativeAutomationTypeLibraryCloseAttempt{done: make(chan struct{})}
+	library.closeAttempt = attempt
 	library.mu.Unlock()
-	_, _, _ = syscall.SyscallN(release, pointer)
+
+	// Keep ownership until Release succeeds; failed callbacks remain retryable.
+	err := releaseNativeAutomationInterface(pointer)
 	runtime.KeepAlive(library)
-	return nil
+
+	library.mu.Lock()
+	if err == nil && library.pointer == pointer {
+		library.pointer = 0
+	}
+	attempt.err = err
+	library.closeAttempt = nil
+	close(attempt.done)
+	library.mu.Unlock()
+	return err
 }
 
 

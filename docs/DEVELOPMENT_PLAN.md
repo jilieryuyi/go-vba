@@ -1,3 +1,11 @@
+## 2026-12-21 — Make ITypeLib.Close retry-safe
+
+- [x] Apply the same panic-safe Release lifecycle to NativeAutomationTypeLibrary.
+- [x] Keep the ITypeLib pointer until Release succeeds; concurrent callers share the active close attempt.
+- [x] Add regression coverage for failed Release, retry, and idempotent Close.
+- [ ] Validate Windows native tests and CI when Actions executes.
+- Progress: ITypeInfo and ITypeLib wrapper close paths now preserve ownership on failed Release.
+
 ## 2026-12-21 — Make ITypeInfo.Close retry-safe
 
 - [x] Route ITypeInfo Release through the shared panic-safe COM release helper.
