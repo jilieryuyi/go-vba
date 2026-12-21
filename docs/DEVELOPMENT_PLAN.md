@@ -13521,3 +13521,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: rollback cleanup ownership fix and retry regression test committed; test execution pending CI.
 - Implementation commit: `c4af772ff90f5a091164b721fb8dce188a8494cf`.
 - Test commits: `7711ff6fc780b9bfbb9f92dbb6f2e791f843007e`, `bce348233fc5570b8dddf4b0638d94df233e3543`, `7865721b07261c71b732a9bbbf2564e22ec8e6f9`.
+
+
+## 2026-12-21 — Host replacement nested UDT/array object Release retries
+
+- [x] Extend the existing Host array transaction outcome test module with a nested UDT containing both a direct object reference and a nested object-reference array.
+- [x] Inject independent one-shot Release failures at different ownership depths (UDT scalar field and nested array element).
+- [x] Verify failed replacement retains the old Host value and both failed leaves remain retryable; a subsequent replacement succeeds and all object leases balance.
+- [x] Reuse `internal/interpreter/host_array_transaction_outcome_test.go`; no new test file.
+- [ ] Focused interpreter tests, full Linux test/race/Vet, Windows native Automation tests/Vet, and Windows amd64/arm64 cross-compilation remain pending Actions execution.
+- Status: regression committed; runtime validation pending. No test pass is claimed.
+- Test commit: `f37a6fff82adce38ea34b6b38d46433fb64beb85`.
+- Next: inspect the Actions run for this commit, then extend the same ownership matrix to nested UDT-in-array and array-in-UDT replacement/rollback combinations only where source review identifies a distinct cleanup path.
