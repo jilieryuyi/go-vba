@@ -32825,7 +32825,7 @@ func TestValidateUniqueWALWriterLeaseJSONFieldsRejectsCaseInsensitiveAliases(t *
 func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *testing.T) {
 	walPath := filepath.Join(t.TempDir(), "duplicate-alias.wal")
 	markerPath := walPath + ".writer-lock"
-	marker := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"` + walPath + `","created_at":"2026-12-22T00:00:00Z","VERSION":null}`)
+	marker := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"` + walPath + `","created_at":"2026-12-22T00:00:00Z","\u0056ERSION":null}`)
 	if err := os.WriteFile(markerPath, marker, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -32844,8 +32844,23 @@ func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *tes
 
 
 func TestValidateUniqueWALWriterLeaseJSONFieldsDecodesEscapedFieldNames(t *testing.T) {
-	data := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"/tmp/registry.wal","created_at":"2026-12-22T00:00:00Z","\u0056ERSION":null}`)
-	if err := validateUniqueWALWriterLeaseJSONFields(data); err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
-		t.Fatalf("validator error=%v; want escaped case-insensitive duplicate rejection", err)
+	aliases := []struct {
+		name string
+		key  string
+	}{
+		{name: "version", key: `\u0056ERSION`},
+		{name: "pid", key: `\u0050ID`},
+		{name: "hostname", key: `\u0048OSTNAME`},
+		{name: "token", key: `\u0054OKEN`},
+		{name: "wal_path", key: `\u0057AL_PATH`},
+		{name: "created_at", key: `\u0043REATED_AT`},
+	}
+	for _, alias := range aliases {
+		t.Run(alias.name, func(t *testing.T) {
+			data := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"/tmp/registry.wal","created_at":"2026-12-22T00:00:00Z","` + alias.key + `":null}`)
+			if err := validateUniqueWALWriterLeaseJSONFields(data); err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
+				t.Fatalf("validator error=%v; want escaped case-insensitive duplicate rejection for %q", err, alias.name)
+			}
+		})
 	}
 }
