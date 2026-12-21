@@ -1080,7 +1080,8 @@ func TestLinuxRenameAt2NoReplacePreservesExistingDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := renameat2NoReplace(int(openTestDirectory(t, directory)), filepath.Base(source), filepath.Base(destination))
+	directoryFile := openTestDirectory(t, directory)
+	err := renameat2NoReplace(int(directoryFile.Fd()), filepath.Base(source), filepath.Base(destination))
 	if !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("renameat2NoReplace error = %v, want EEXIST", err)
 	}
