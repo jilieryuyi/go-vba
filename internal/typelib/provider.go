@@ -479,9 +479,13 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 			implementedSeen[identity.Key()] = true
 		}
 		if implemented.Default && !implemented.Source {
-			if result.Default != nil { return result, fmt.Errorf("CoClass %q has multiple default interfaces", coclass.Name) }
-			copy := identity
-			result.Default = &copy
+			if result.Default != nil && result.Default.Key() != identity.Key() {
+				return result, fmt.Errorf("CoClass %q has multiple default interfaces", coclass.Name)
+			}
+			if result.Default == nil {
+				copy := identity
+				result.Default = &copy
+			}
 		}
 		if implemented.Source {
 			if !sourceSeen[identity.Key()] {
