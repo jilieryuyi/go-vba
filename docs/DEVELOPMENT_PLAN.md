@@ -1,3 +1,16 @@
+## 2026-12-22 — WAL lease removal cross-platform audit and CI follow-up
+
+- [x] Recheck current main tip before continuing: `ccaabbec2b40ca1438c33fc4c7e30d5737a4f4c6`; recent commit history shows no intervening source changes.
+- [x] Audit Darwin lease-marker removal: marker is opened relative to the retained directory with no-follow/nonblocking flags; regular-file identity and single-link constraints are checked; exclusive quarantine is verified against the captured inode before unlink; restore uses exclusive rename to avoid overwriting a replacement. Directory ownership/mode checks explicitly do not claim to inspect macOS ACLs.
+- [x] Audit BSD lease-marker removal: descriptor-relative marker open/create and unlink are used; FreeBSD 16+ uses no-replace quarantine and verifies the quarantined inode; older FreeBSD/OpenBSD/NetBSD/DragonFly retain a documented final-component unlink race. Existing grouped platform tests cover the pinned-directory behavior and FreeBSD quarantine replacement case.
+- [x] Confirm no safe portable source change is justified by this audit: generic fallback uses pathname-based create/remove and accurately documents the remaining check-to-use windows; additional pre/post path checks would not close them.
+- [x] Inspect push workflow run [#28512](https://github.com/jilieryuyi/go-vba/actions/runs/50914739464) for documentation checkpoint `ccaabbec2b40ca1438c33fc4c7e30d5737a4f4c6`: Linux, Windows, and macOS jobs remain `queued`; Jobs API returns no runner steps/logs. Issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) remains open.
+- [x] Review `.github/workflows/ci.yml`: formatting, unit, race, vet, Checkptr, and platform cross-compilation stages are retained as independent continue-on-error steps, with a final aggregate enforcement step; no CI bypass or cancellation weakening introduced.
+- [ ] Continue with deterministic WAL lease cleanup and snapshot-temp cleanup failure-path review; add coverage only for a concrete missing state transition, reusing existing grouped platform/module test files.
+- [ ] Revisit the BSD legacy unlink limitation only if a supported, documented inode-conditional primitive can be established per target; do not replace it with an unverified syscall or claim the race is closed.
+- [ ] Obtain actual Linux/Windows/macOS runner execution and fix any reported source failures. Formatting, tests, race, vet, Checkptr, and cross-compilation remain unverified until jobs execute.
+- Progress: cross-platform lease removal audit completed and recorded; no speculative source modification made. Native runner-backed validation remains blocked by queued Actions jobs.
+
 ## 2026-12-22 — Latest main CI queue checkpoint and snapshot recovery validation boundary
 
 - [x] Reconcile latest main HEAD at inspection: `481d48ba570a1e3e64b2d5b61f9c6e64715170d2` (`docs: record checkpoint directory sync recovery test`); only branch returned by branch search is `main`.
