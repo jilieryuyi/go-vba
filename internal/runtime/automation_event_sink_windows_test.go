@@ -149,7 +149,7 @@ func TestNativeAutomationEventCallValidatesAndNormalizesParameterDirections(t *t
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			call := NativeAutomationEventCall{DISPID: 930, Arguments: []NativeAutomationEventArgument{{Value: Long(7), ByReference: true}}}
+			call := NativeAutomationEventCall{DISPID: 930, Arguments: []NativeAutomationEventArgument{{Value: Long(7), ByReference: test.direction != ""}}}
 			parameters := []NativeAutomationEventParameter{{Name: "Value", DISPID: 0, Direction: test.direction}}
 			arguments, err := call.AutomationArguments(parameters)
 			if test.invalid {
