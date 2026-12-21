@@ -14941,7 +14941,7 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 
 func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 	cases := []struct {
-		name string
+		name      string
 		duplicate string
 	}{
 		{name: "exact-duplicate", duplicate: `"epoch":0,"epoch":1`},
@@ -14952,16 +14952,26 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			request := newCoordinatorTestRequest(t, "lease-validator-duplicate-fields-"+tc.name)
 			lease, err := store.Acquire(context.Background(), request)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			path := store.leasePath(request)
 			data, err := os.ReadFile(path)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			duplicated := strings.Replace(string(data), `"epoch":1`, tc.duplicate, 1)
-			if duplicated == string(data) { t.Fatal("test fixture did not find epoch field") }
-			if err := os.WriteFile(path, []byte(duplicated), 0600); err != nil { t.Fatal(err) }
+			if duplicated == string(data) {
+				t.Fatal("test fixture did not find epoch field")
+			}
+			if err := os.WriteFile(path, []byte(duplicated), 0600); err != nil {
+				t.Fatal(err)
+			}
 			if err := store.ValidateActiveRecoveryLease(context.Background(), request,
 				lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(),
 				lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
@@ -14970,7 +14980,6 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 		})
 	}
 }
-
 
 func TestFileMutationBatchRecoveryLeasePublishesCompleteMarkerAndReapsOrphanTemps(t *testing.T) {
 	root := t.TempDir()
