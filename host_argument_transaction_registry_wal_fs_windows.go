@@ -34,6 +34,23 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps through pinned Windows directory: %w", err)
 	}
+	// Capture entry identities before exposing the post-enumeration hook.
+	// DirEntry.Info may otherwise resolve metadata lazily after a concurrent
+	// rename has already installed a replacement under the same name.
+	enumeratedInfos := make(map[string]os.FileInfo, len(entries))
+	enumerationInfoErrors := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, walSnapshotTempPatternPrefix(walPath+".snapshot")) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			enumerationInfoErrors[name] = infoErr
+			continue
+		}
+		enumeratedInfos[name] = info
+	}
 	if afterEnumeration != nil {
 		if err := afterEnumeration(); err != nil {
 			return fmt.Errorf("govba: after Windows WAL snapshot-temp enumeration: %w", err)
@@ -49,8 +66,11 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 			retErr = errors.Join(retErr, fmt.Errorf("govba: reject unsafe stale WAL snapshot temp name %q: %w", name, err))
 			continue
 		}
-		enumeratedInfo, infoErr := entry.Info()
-		if infoErr != nil {
+		enumeratedInfo, infoErr := enumeratedInfos[name], enumerationInfoErrors[name]
+		if infoErr != nil || enumeratedInfo == nil {
+			if infoErr == nil {
+				infoErr = fmt.Errorf("enumerated entry identity is unavailable")
+			}
 			retErr = errors.Join(retErr, fmt.Errorf("govba: inspect enumerated stale WAL snapshot temp %q: %w", name, infoErr))
 			continue
 		}
