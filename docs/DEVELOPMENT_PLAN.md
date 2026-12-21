@@ -1,3 +1,12 @@
+## 2026-12-22 — Windows WAL snapshot-temp reparse replacement regression
+
+- [x] Extend the existing `host_argument_platform_windows_test.go`; no additional test file.
+- [x] Add `TestWindowsWALSnapshotTempCleanupRejectsReparseReplacementAfterEnumeration`: replace an enumerated regular temp with a symlink before child open, then require cleanup to reject the reparse point and preserve the link, displaced original bytes, and external target bytes.
+- [x] Skip only when the Windows environment cannot create symlinks; keep cleanup errors and all postconditions asserted otherwise.
+- [x] Commit the regression and its symlink-capability guard on `main` (`5823966d`, `38d51b0e`).
+- [ ] Run focused Windows test and native Windows CI; Actions runners remain queued, so execution is pending.
+- Progress: Windows post-enumeration final-component reparse substitution now has deterministic source coverage; handle-disposition failure/retry behavior remains to be tested.
+
 ## 2026-12-22 — Linux WAL snapshot quarantine restore-failure regression
 
 - [x] Add `TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries` to the existing Linux platform test file `host_argument_platform_linux_test.go`.
