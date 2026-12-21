@@ -14,28 +14,28 @@ import (
 // VARIANT buffers, and COM interface references without leaking OS details
 // into the language runtime.
 type AutomationResourceScope struct {
-	mu           sync.Mutex
-	resources    []*AutomationResource
+	mu             sync.Mutex
+	resources      []*AutomationResource
 	deferredDetach map[*AutomationResource]struct{}
-	closed       bool
-	closing      bool
-	closeAttempt *automationResourceScopeCloseAttempt
-	closeErr     error
-	activeUses   int
-	useCond      *sync.Cond
+	closed         bool
+	closing        bool
+	closeAttempt   *automationResourceScopeCloseAttempt
+	closeErr       error
+	activeUses     int
+	useCond        *sync.Cond
 }
 
 // AutomationResourceScopeStatus is a concurrency-safe snapshot of resource
 // ownership and the most recent cleanup pass. OwnedResources are not leaks:
 // they remain the caller's responsibility until Close is requested.
 type AutomationResourceScopeStatus struct {
-	CloseRequested bool
-	Closing bool
-	ActiveUses int
-	OwnedResources int
+	CloseRequested  bool
+	Closing         bool
+	ActiveUses      int
+	OwnedResources  int
 	PendingResources int
 	CleanupComplete bool
-	LastCloseError error
+	LastCloseError  error
 }
 
 // Status snapshots scope state without holding the scope lock while inspecting
