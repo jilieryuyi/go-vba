@@ -1578,8 +1578,8 @@ func TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails(
 			panic(fmt.Sprintf("IUnknown::Release unexpected pointer %#x", pointer))
 		}
 		releaseAttempts++
-		if releaseAttempts == 1 {
-			panic("injected first IUnknown::Release failure")
+		if releaseAttempts == 2 {
+			panic("injected second IUnknown::Release failure after one successful release")
 		}
 		successfulReleases[pointer]++
 	}
@@ -1587,16 +1587,23 @@ func TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails(
 	if err := scope.Close(); err == nil {
 		t.Fatal("scope Close succeeded despite injected first Release failure")
 	}
-	for index := 0; index < 2; index++ {
-		if parameters.byReferences[index].pendingDispatchValue == nil {
-			t.Fatalf("failed Release discarded decoded dispatch value %d", index)
+	if len(successfulReleases) != 1 {
+		t.Fatalf("successful releases before retry = %#v, want exactly one", successfulReleases)
+	}
+	for index, reference := range parameters.byReferences[:2] {
+		_, alreadyReleased := successfulReleases[[]uintptr{firstPointer, secondPointer}[index]]
+		if alreadyReleased && reference.pendingDispatchValue != nil {
+			t.Fatalf("successfully released dispatch value %d remains pending", index)
+		}
+		if !alreadyReleased && reference.pendingDispatchValue == nil {
+			t.Fatalf("failed Release discarded still-owned dispatch value %d", index)
 		}
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope Close retry: %v", err)
 	}
 	if releaseAttempts != 3 {
-		t.Fatalf("IUnknown::Release attempts = %d, want 3 (one failed and two successful)", releaseAttempts)
+		t.Fatalf("IUnknown::Release attempts = %d, want 3 (two successful and one failed)", releaseAttempts)
 	}
 	if successfulReleases[firstPointer] != 1 || successfulReleases[secondPointer] != 1 {
 		t.Fatalf("successful Release counts = %#v, want one release for each decoded dispatch", successfulReleases)
