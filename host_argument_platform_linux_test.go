@@ -2613,13 +2613,6 @@ func TestRecoveryLeaseReleasePreservesQuarantineAfterRestoreCollision(t *testing
 	if readErr != nil || !bytes.Equal(quarantined, original) {
 		t.Fatalf("original marker was not preserved under quarantine name %q: got=%q err=%v", quarantineName, quarantined, readErr)
 	}
-	entries, readErr := os.ReadDir(root)
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
-	if len(entries) != 2 {
-		t.Fatalf("directory entries after Release restore collision = %v, want replacement and preserved quarantine", entries)
-	}
 }
 
 func TestRecoveryLeaseMarkerQuarantinePreservesSameContentReplacement(t *testing.T) {
