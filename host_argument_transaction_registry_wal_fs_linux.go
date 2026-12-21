@@ -97,7 +97,7 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
-		deleted, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name)
+		deleted, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name, prefix)
 		if removeErr != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
@@ -303,12 +303,12 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 // entry before inspecting it. The WAL directory must be owner-controlled and
 // not group/world-writable (checked by the caller); processes running as the
 // same effective user remain inside the directory's trust boundary.
-func quarantineAndRemoveWALSnapshotTemp(dirFD int, name string) (bool, error) {
+func quarantineAndRemoveWALSnapshotTemp(dirFD int, name, prefix string) (bool, error) {
 	token := make([]byte, 16)
 	if _, err := rand.Read(token); err != nil {
 		return false, fmt.Errorf("generate quarantine name: %w", err)
 	}
-	quarantineName := "." + name + ".cleanup-" + hex.EncodeToString(token) + ".tmp"
+	quarantineName := prefix + hex.EncodeToString(token) + ".tmp"
 	if err := renameat2NoReplace(dirFD, name, quarantineName); err != nil {
 		if errors.Is(err, syscall.ENOENT) { return false, nil }
 		return false, fmt.Errorf("atomically quarantine entry: %w", err)
