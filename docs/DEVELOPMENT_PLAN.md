@@ -16151,3 +16151,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep all cases in the existing `internal/runtime/automation_native_reference_release_retry_windows_test.go` suite.
 - [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners.
 - Progress: test commits `4d6a6a67` and `ec71a754`; production implementation unchanged; CI validation pending.
+
+## 2026-12-21 — Native COM late registration cleanup retry
+
+- [x] Add table-driven Windows/amd64 coverage for IUnknown, IDispatch, and generic interface wrappers registering with an already-closed resource scope.
+- [x] Inject a panic in the immediate compensating Release and verify the failed cleanup remains owned and visible as one pending scope resource.
+- [x] Verify duplicate Register cannot transfer the same cleanup obligation again; retrying scope.Close releases exactly once more, clears the wrapper pointer, and leaves the scope fully clean.
+- [x] Reuse `internal/runtime/automation_native_reference_registration_windows_test.go`; no new test file or production change.
+- [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners.
+- Progress: regression committed as `4d5b22c32403f7958c95e44a6de5c4868be65eaf`; CI validation pending.
