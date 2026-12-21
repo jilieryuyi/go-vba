@@ -2376,3 +2376,35 @@ func TestWALWriterLeaseMarkerRemovalRestoresReplacementInstalledBeforeQuarantine
 		t.Fatalf("directory entries after replacement race = %v, want replacement and original marker", entries)
 	}
 }
+
+
+func TestWALWriterLeaseMarkerRemovalRejectsHardLinkAlias(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	alias := filepath.Join(directory, "marker-alias")
+	payload := []byte("owned writer lease marker")
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(path, alias); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo)
+	if err == nil || !strings.Contains(err.Error(), "exactly one hard link") {
+		t.Fatalf("removal error = %v, want hard-link alias rejection", err)
+	}
+	for _, candidate := range []string{path, alias} {
+		got, readErr := os.ReadFile(candidate)
+		if readErr != nil || !bytes.Equal(got, payload) {
+			t.Fatalf("marker alias %q changed: data=%q err=%v", candidate, got, readErr)
+		}
+	}
+}
