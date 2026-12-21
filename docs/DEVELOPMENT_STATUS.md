@@ -24541,3 +24541,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Regression follow-up commit: b06eac50c3b7d421022b6f5724c6673b6bf45761 adds nil method-slot coverage in the same test module.
 - CI: no push run was returned for b06eac50 at checkpoint; no execution result is available.
+
+
+## 2026-12-21 — Connection Point vtable access hardening
+
+- [x] Added nativeAutomationCOMVTableMethod to validate COM object/vtable/method pointers and uintptr slot/address arithmetic before any indirect method dispatch.
+- [x] Routed IConnectionPointContainer::FindConnectionPoint, IConnectionPoint::Advise and IConnectionPoint::Unadvise through the checked accessor; removed the corresponding unchecked vtable reads.
+- [x] Added cases to the existing automation_connection_point_windows_test.go covering nil object, nil vtable, nil method entry, slot multiplication overflow, address addition overflow, and successful method lookup. No new test file created.
+- [ ] Windows/amd64 focused tests, Vet/checkptr, Linux suite, and cross-compilation remain unverified.
+- Source commit: adb570dcc48df221a49c03f8ef8e4a25ee223583.
+- Test commit: afd056bf6af1e492625bc063a68f95aae0fdc686.
+- CI: no push workflow run was returned for the test commit at checkpoint; no execution pass is claimed.
