@@ -496,7 +496,7 @@ func (l *Library) Validate() error {
 			for _, parameter := range member.Parameters {
 				if !parameter.IsRetval { continue }
 				retvalCount++
-				if parameter.Direction != DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray {
+				if effectiveParameterDirection(parameter) != DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray {
 					return fmt.Errorf("member %q.%q retval parameter %q must be a required [out] parameter", name, member.Name, parameter.Name)
 				}
 			}
@@ -546,17 +546,7 @@ func (l *Library) Validate() error {
 				if parameter.Direction != "" && !validParameterDirection(parameter.Direction) {
 					return fmt.Errorf("member %q.%q parameter %q has invalid direction %q", name, memberName, parameter.Name, parameter.Direction)
 				}
-				effectiveDirection := parameter.Direction
-				if effectiveDirection == "" && parameter.HasParamFlags {
-					switch parameter.ParamFlags & (ParamFlagIn | ParamFlagOut) {
-					case ParamFlagOut:
-						effectiveDirection = DirectionOut
-					case ParamFlagIn | ParamFlagOut:
-						effectiveDirection = DirectionInOut
-					case ParamFlagIn:
-						effectiveDirection = DirectionIn
-					}
-				}
+				effectiveDirection := effectiveParameterDirection(parameter)
 				if (effectiveDirection == DirectionOut || effectiveDirection == DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
 					return fmt.Errorf("member %q.%q parameter %q has direction %q but is not ByRef", name, memberName, parameter.Name, effectiveDirection)
 				}
@@ -627,6 +617,22 @@ func validMemberKind(kind MemberKind) bool {
 func validInvokeKind(kind InvokeKind) bool {
 	return kind == InvokeMethod || kind == InvokePropertyGet ||
 		kind == InvokePropertyPut || kind == InvokePropertyPutRef
+}
+
+func effectiveParameterDirection(parameter Parameter) ParameterDirection {
+	if parameter.Direction != "" || !parameter.HasParamFlags {
+		return parameter.Direction
+	}
+	switch parameter.ParamFlags & (ParamFlagIn | ParamFlagOut) {
+	case ParamFlagIn:
+		return DirectionIn
+	case ParamFlagOut:
+		return DirectionOut
+	case ParamFlagIn | ParamFlagOut:
+		return DirectionInOut
+	default:
+		return ""
+	}
 }
 
 func validParameterDirection(direction ParameterDirection) bool {
