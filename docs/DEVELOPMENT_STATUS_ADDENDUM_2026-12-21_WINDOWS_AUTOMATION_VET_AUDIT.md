@@ -146,3 +146,13 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Existing initial-array and transactional-replacement tests cover the affected paths; no new test file was added.
 - [ ] Windows amd64 native Automation/Vet and Linux full-suite validation remain pending; Actions runs are queued.
 - Commit: `de61b614f5c6e63cbc9c89175e92c62fa7b53451`.
+
+
+## 2026-12-21 — VARIANTARG buffer build lease
+
+- [x] Closed a concurrency window where a parent scope could be closed after a SAFEARRAY argument was built but before it was transferred into its VARIANTARG slot.
+- [x] The full buffer build now holds a parent scope lease; each SAFEARRAY is staged in an isolated child scope and transferred before the parent lease is released.
+- [x] Child-scope cleanup is attempted on build/transfer errors. If transfer succeeded but child-scope close reports an error, the staged pointer is retained in the partially initialized VARIANTARG buffer for its existing retryable VariantClear path.
+- [x] Reused the existing VARIANTARG buffer partial-build, SAFEARRAY cleanup, and concurrent Clear/Close tests; no test file added.
+- [ ] Windows amd64 native Automation/Vet and Linux full-suite checks remain pending until Actions runners execute.
+- Commits: `d32d73142476af6d329923e4ec3af5c858a464bd`, `1a606bec7ea9ce28e26544ed75fcdae46810b5a9`.
