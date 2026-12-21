@@ -1,3 +1,14 @@
+## 2026-12-22 — WAL lease marker removal anchored to parent directory
+
+- [x] Add a Linux implementation that opens the parent directory with `O_DIRECTORY|O_NOFOLLOW`, verifies its identity, opens the marker relative to that pinned descriptor with `O_NOFOLLOW`, and removes it with `unlinkat`.
+- [x] Route failed-acquire cleanup, final lease release, and verified stale-marker cleanup through the platform helper.
+- [x] Add a conservative non-Linux fallback retaining parent and marker identity checks; this fallback does not claim directory-handle-relative unlink guarantees.
+- [x] Add a grouped regression proving marker removal refuses a replaced parent directory and preserves the replacement marker.
+- [ ] Add/verify Windows and macOS directory-relative removal implementations or document platform limitations with tests.
+- [ ] Run Linux, macOS, and Windows Go 1.23 CI and repair runner-backed failures.
+- [ ] Assess the remaining marker-entry replacement race between descriptor identity verification and `unlinkat`; Linux parent anchoring removes the parent-path redirection window but is not an inode-conditional unlink primitive.
+- Progress: Linux parent-anchored unlink path and cross-platform fallback committed; marker-entry race and non-Linux atomicity remain open pending CI.
+
 ## 2026-12-22 — WAL writer-lease failed-acquire cleanup identity
 
 - [x] Capture the identity of the newly created regular marker from its open file descriptor before writing.
