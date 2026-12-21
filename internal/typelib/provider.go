@@ -51,6 +51,7 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 		currentLibrary := owner
 		currentName := strings.TrimSpace(name)
 		aliasPath := make(map[string]bool)
+		aliasDepth := 0
 		var typ *Type
 		for {
 			if err := ctx.Err(); err != nil {
@@ -68,6 +69,10 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 			aliasPath[aliasIdentity.Key()] = true
 			if typ.Kind != KindAlias {
 				break
+			}
+			aliasDepth++
+			if aliasDepth > maxTypeAliasResolutionDepth {
+				return fmt.Errorf("type alias resolution exceeds maximum depth %d", maxTypeAliasResolutionDepth)
 			}
 			target := strings.TrimSpace(typ.BaseType)
 			if target == "" {
