@@ -13744,3 +13744,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: regression committed; CI validation pending.
 - Test commit: `3ba07422514bbd9d8dd17549ac774b23063114d5`.
 - Next: inspect the queued workflow and continue auditing cross-queue reentrancy and cleanup ownership transitions.
+
+
+## 2026-12-21 — Prevent reentrant WithEvents detach retry loops
+
+- [x] Audit WithEvents unsubscribe teardown and identify the reentrant-detach + persistent-unsubscribe-failure path that could repeat the same callback indefinitely in one call.
+- [x] Change the active detach pass to retain failed obligations for the next explicit detach instead of immediately retrying when the current pass has an error.
+- [x] Add a timeout-guarded regression in the existing `internal/interpreter/events_detach_reentrant_test.go`; verify each detach call invokes the failing callback once, returns the original error, and retains the obligation.
+- [ ] Run focused interpreter event tests, full Linux/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; execution pending.
+- Progress: implementation and regression committed; CI validation pending.
+- Commits: `3b19c15d` (fix), `95d9f63f` (test), `20e509d8` (test import).
+- Next: audit other WithEvents rollback/detach reentrancy combinations and verify Actions runner allocation without allowing CI queueing to block implementation.
