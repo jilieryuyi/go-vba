@@ -12976,3 +12976,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows native tests/Vet and Linux suite; Actions remain queued.
 - Progress: A2 found and fixed a concrete boundary-arithmetic defect; continue multidimensional coordinate and native descriptor validation.
 - Commits: `dc1e774f88f2716fe13fbcd1cc02f4382ae148b9`, `f30ed7f35e5a1249d85d870a871c5b1e69a5bec4`.
+
+
+## 2026-12-21 — Transactional VT_BYREF|VT_VARIANT replacement
+
+- [x] Audit the non-array VT_BYREF|VT_VARIANT replacement path and identify that it cleared the caller's current VARIANT before validating/marshalling the replacement.
+- [x] Marshal replacements into temporary VARIANT storage first; retain that storage in the call resource scope before clearing the original cell.
+- [x] Hold a resource-scope use lease across staging, original-cell clear, ownership transfer, and temporary cleanup so concurrent scope Close cannot race the replacement.
+- [x] Add regressions to the existing internal/runtime/automation_byref_windows_test.go: conversion failure preserves the original VARIANT, and a failed original VariantClear retains both the original cell and staged replacement for safe scope cleanup.
+- [ ] Execute focused Windows BYREF tests, Windows native Automation/Vet, and Linux full suite; do not treat queued Actions as validation.
+- Progress: implementation and regression authoring committed; A3 runtime validation remains pending. No new test file created.
+- Commits: d652a404e12a5737699fe0ef8acf96bb5b8aefd6 (implementation), b65ac57e84091d56621e7cd16c271e8b540fc142 (regression), 80d05574cd66353ea817100832c834b592995a78 (assertion correction).
