@@ -90,9 +90,61 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	return file.Stat()
 }
 
-// removeHostArgumentTransactionWALLeaseMarker removes a verified marker
-// relative to a pinned parent directory. This prevents a parent-path swap
-// from redirecting the unlink to a different directory.
+// beforeWALLeaseMarkerQuarantine is a deterministic test seam for the
+// last-moment replacement race. Production leaves it as a no-op.
+var beforeWALLeaseMarkerQuarantine = func(string) error { return nil }
+
+const (
+	linuxRenameAt2NoReplace = 1
+	linuxRenameAt2AMD64     = 316
+	linuxRenameAt2ARM64     = 276
+	linuxRenameAt2RISCV64   = 276
+	linuxRenameAt2386       = 353
+	linuxRenameAt2PPC64     = 357
+	linuxRenameAt2PPC64LE   = 357
+	linuxRenameAt2S390X     = 347
+)
+
+// renameat2NoReplace atomically moves an entry only when the destination does
+// not exist. Unsupported architectures fail closed rather than falling back
+// to a check-then-rename sequence.
+func renameat2NoReplace(dirFD int, oldName, newName string) error {
+	var trap uintptr
+	switch runtime.GOARCH {
+	case "amd64":
+		trap = linuxRenameAt2AMD64
+	case "arm64":
+		trap = linuxRenameAt2ARM64
+	case "riscv64":
+		trap = linuxRenameAt2RISCV64
+	case "386":
+		trap = linuxRenameAt2_386
+	case "ppc64":
+		trap = linuxRenameAt2PPC64
+	case "ppc64le":
+		trap = linuxRenameAt2PPC64LE
+	case "s390x":
+		trap = linuxRenameAt2S390X
+	default:
+		return syscall.ENOSYS
+	}
+	oldPtr, err := syscall.BytePtrFromString(oldName)
+	if err != nil { return err }
+	newPtr, err := syscall.BytePtrFromString(newName)
+	if err != nil { return err }
+	_, _, errno := syscall.Syscall6(trap,
+		uintptr(dirFD), uintptr(unsafe.Pointer(oldPtr)),
+		uintptr(dirFD), uintptr(unsafe.Pointer(newPtr)),
+		linuxRenameAt2NoReplace, 0)
+	if errno != 0 { return errno }
+	return nil
+}
+
+// removeHostArgumentTransactionWALLeaseMarker removes the marker by first
+// atomically moving the current directory entry to a unique quarantine name.
+// It then verifies the moved inode before unlinking it. This closes the
+// check-then-unlink race: a replacement present at rename time is detected
+// under the quarantine name and restored without overwriting a new entry.
 func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
 	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
@@ -108,7 +160,8 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	if err != nil || !openedDirectoryInfo.IsDir() || !os.SameFile(directoryInfo, openedDirectoryInfo) {
 		return fmt.Errorf("govba: WAL writer lease directory changed; refusing anchored removal")
 	}
-	markerFD, err := syscall.Openat(dirFD, filepath.Base(path), syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	markerName := filepath.Base(path)
+	markerFD, err := syscall.Openat(dirFD, markerName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
 	}
@@ -118,8 +171,41 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	if err != nil || !openedMarkerInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedMarkerInfo) {
 		return fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal")
 	}
-	if err := syscall.Unlinkat(dirFD, filepath.Base(path)); err != nil {
-		return fmt.Errorf("govba: unlink WAL writer lease marker relative to pinned directory: %w", err)
+	if err := beforeWALLeaseMarkerQuarantine(path); err != nil {
+		return fmt.Errorf("govba: prepare WAL writer lease marker quarantine: %w", err)
+	}
+
+	token := make([]byte, 16)
+	if _, err := rand.Read(token); err != nil {
+		return fmt.Errorf("govba: generate WAL writer lease quarantine name: %w", err)
+	}
+	quarantineName := "." + markerName + ".remove-" + hex.EncodeToString(token)
+	if err := renameat2NoReplace(dirFD, markerName, quarantineName); err != nil {
+		return fmt.Errorf("govba: quarantine WAL writer lease marker atomically: %w", err)
+	}
+
+	quarantineFD, err := syscall.Openat(dirFD, quarantineName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
+		return errors.Join(fmt.Errorf("govba: inspect quarantined WAL writer lease marker: %w", err), restoreErr)
+	}
+	quarantine := os.NewFile(uintptr(quarantineFD), quarantineName)
+	quarantineInfo, statErr := quarantine.Stat()
+	closeErr := quarantine.Close()
+	if statErr != nil || closeErr != nil {
+		restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
+		return errors.Join(fmt.Errorf("govba: inspect quarantined WAL writer lease marker: %w", errors.Join(statErr, closeErr)), restoreErr)
+	}
+	if !quarantineInfo.Mode().IsRegular() || !os.SameFile(markerInfo, quarantineInfo) {
+		restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
+		if restoreErr != nil {
+			return fmt.Errorf("govba: WAL writer lease marker changed during removal; replacement preserved at %s because restoration failed: %w", quarantineName, restoreErr)
+		}
+		return fmt.Errorf("govba: WAL writer lease marker changed during removal; replacement restored")
+	}
+	if err := syscall.Unlinkat(dirFD, quarantineName); err != nil {
+		restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
+		return errors.Join(fmt.Errorf("govba: unlink quarantined WAL writer lease marker: %w", err), restoreErr)
 	}
 	return nil
 }
