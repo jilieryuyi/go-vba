@@ -524,6 +524,10 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	if directory == nil || directoryInfo == nil || markerInfo == nil { return fmt.Errorf("govba: WAL writer lease marker identity is unavailable") }
 	pinned, err := directory.Stat()
 	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) { return fmt.Errorf("govba: pinned WAL writer lease directory identity changed") }
+	directoryStat, ok := pinned.Sys().(*syscall.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || pinned.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
+	}
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, path)
 	if err != nil { return err }
 	openedInfo, statErr := marker.Stat()
@@ -542,8 +546,13 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	}
 	quarantined := os.NewFile(uintptr(fd), quarantine)
 	quarantineInfo, statErr := quarantined.Stat()
+	quarantineStat, quarantineStatOK := func() (*syscall.Stat_t, bool) {
+		if statErr != nil || quarantineInfo == nil { return nil, false }
+		value, ok := quarantineInfo.Sys().(*syscall.Stat_t)
+		return value, ok
+	}()
 	closeErr = quarantined.Close()
-	if statErr != nil || closeErr != nil || !os.SameFile(markerInfo, quarantineInfo) {
+	if statErr != nil || closeErr != nil || !os.SameFile(markerInfo, quarantineInfo) || !quarantineStatOK || quarantineStat.Nlink != 1 {
 		restoreErr := renameat2NoReplace(int(directory.Fd()), quarantine, name)
 		return errors.Join(fmt.Errorf("govba: WAL writer lease marker changed during removal"), statErr, closeErr, restoreErr)
 	}
