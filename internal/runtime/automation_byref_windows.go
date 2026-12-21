@@ -104,6 +104,16 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if err := validateNativeAutomationByRefDescriptor(value, scope); err != nil {
 		return nil, err
 	}
+	// Keep the scope alive for the complete allocation/registration/initial
+	// marshal transaction. Registering the allocation before initialization
+	// is necessary for cleanup retry, but without this lease a concurrent
+	// Close could free the cell between Own and writeNative.
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		return nil, fmt.Errorf("begin ByRef construction scope use: %w", err)
+	}
+	defer releaseUse()
+
 	base := value.VARTYPE &^ AutomationVTByRef
 	if initial != nil {
 		if err := initial.Validate(); err != nil { return nil, err }
