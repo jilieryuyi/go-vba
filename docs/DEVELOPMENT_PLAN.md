@@ -15572,3 +15572,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows Event Sink/Connection Point tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
 - Progress: Event Sink construction now contains allocation callback panics and retains both object/vtable outputs when the vtable allocator reports an error after returning a non-NULL pointer; failed VirtualFree operations remain retryable. Cleanup remains reachable through NativeAutomationEventSinkAllocationCleanupError and can be retried independently of construction. Metadata validation now occurs before native allocation, avoiding the prior ignored-free branch for invalid event names. Regression coverage also includes a non-NULL first-allocation result returned alongside an error.
 - Commits: 4cc88536d65d7e1a2b1d8464f250ff86f73ac465, 3b18f79d5039f4d0ad78f83232d335036956514b, e1b436dcfbd7f325396ab978b1908174e11557ba, f405d837d5b567428d942f01a3a64bf9e4a1b195, db38272f27b1d25a4b325240448827fec77adda8, 112fd6ab1eb60dc0fa4a7db1576325ded587f7f3.
+
+## 2026-12-21 — Retain Event Sink allocations when allocator callbacks panic
+
+- [x] Extend the existing Windows Event Sink allocation regression group; no new test file.
+- [x] Inject a second-allocation callback panic after it has produced a non-NULL vtable allocation.
+- [x] Verify construction preserves both allocation outputs and attempts rollback in reverse allocation order.
+- [x] Inject the first VirtualFree failure; verify RetryCleanup retries only the vtable, then frees the object, without repeating completed cleanup.
+- [x] Verify repeated RetryCleanup is idempotent and the allocator is never called again during cleanup.
+- [ ] Run focused Windows Event Sink/Connection Point tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
+- Progress: regression source committed; executable validation remains pending until Actions creates runner jobs. No test pass is claimed.
+- Test commit: 292a541af4565309a7b7fddbc7005f92102f5aa7.
