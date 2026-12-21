@@ -133,11 +133,13 @@ func quotedHeaderIdentifier(expression ast.Expression) (string, error) {
 }
 
 func booleanHeaderValue(expression ast.Expression) (bool, bool) {
-	identifier, ok := expression.(*ast.IdentifierExpression)
-	if !ok {
+	// The parser represents VBA True/False as literal expressions whose token
+	// kind is Keyword, not as identifier expressions.
+	literal, ok := expression.(*ast.LiteralExpression)
+	if !ok || literal.Token.Kind != token.Keyword {
 		return false, false
 	}
-	switch strings.ToLower(identifier.Name) {
+	switch strings.ToLower(literal.Token.Lexeme) {
 	case "true":
 		return true, true
 	case "false":
@@ -146,7 +148,6 @@ func booleanHeaderValue(expression ast.Expression) (bool, bool) {
 		return false, false
 	}
 }
-
 
 // classModuleAttributes resolves the effective Boolean class-header values.
 // MS-VBAL §4.2 defines False for each attribute when it is omitted and uses
