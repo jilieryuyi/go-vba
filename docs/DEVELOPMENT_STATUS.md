@@ -1,3 +1,13 @@
+## 2026-12-21 — Linux staging publication CI repair
+
+- [x] Replaced the unavailable `syscall.Linkat` wrapper with a direct Linux `linkat(2)` syscall using the verified directory FD; retained atomic no-replace semantics and kept path buffers alive.
+- [x] Removed the unused `errors` import in the Linux WAL filesystem file.
+- [ ] Follow-up Actions validation has not yet been observed; do not claim CI success.
+- [ ] Run #26542 also exposed independent project-attribute policy failures and Automation reference lifecycle/transaction failures, with the runtime package reaching the 10-minute test timeout. These remain open.
+- [ ] Windows Vet still reports 417 unsafe.Pointer diagnostics across 28 Windows files; continue per-site ownership classification and safe remediation.
+- Commits: `d818cfab8815031e029e5b624885999c5cd47343`, `80d979321b9e3a12660cafd891806aad5b8ae783`.
+- Evidence: [Actions run #26542](https://github.com/jilieryuyi/go-vba/actions/runs/50701687184).
+
 ## 2026-12-21 — Connection Point Release panic retry
 
 - [x] Added a deterministic regression for a panic in the first native Release callback.
