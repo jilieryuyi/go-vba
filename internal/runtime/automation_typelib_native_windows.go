@@ -594,8 +594,7 @@ func nativeAutomationValidateParameterFlags(flags uint16) error {
 // nativeAutomationValidateVariableFlags rejects reserved VARFLAGS bits while
 // preserving every flag defined by Automation, including FIMMEDIATEBIND.
 func nativeAutomationValidateVariableFlags(flags uint16) error {
-	const knownMask = uint16(0x1fff)
-	if unknown := flags &^ knownMask; unknown != 0 {
+	if unknown := flags &^ typelib.VarFlagKnownMask; unknown != 0 {
 		return fmt.Errorf("VARDESC contains unknown VARFLAGS bits 0x%04X", unknown)
 	}
 	return nil
