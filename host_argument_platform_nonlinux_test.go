@@ -629,3 +629,60 @@ func TestDarwinWALWriterLeaseMarkerRemovalStaysOnPinnedDirectory(t *testing.T) {
 		t.Fatalf("replacement directory was affected or unreadable: entries=%v err=%v", entries, err)
 	}
 }
+
+// TestDarwinWALWriterLeaseMarkerRemovalRejectsUnsafeDirectoryAndHardLinks
+// keeps the Darwin-specific ownership and single-link preconditions explicit.
+func TestDarwinWALWriterLeaseMarkerRemovalRejectsUnsafeDirectoryAndHardLinks(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Darwin descriptor-relative lease removal implementation only")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	if err := os.WriteFile(markerPath, []byte("lease marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chmod(directoryPath, 0770); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("removal accepted a group-writable pinned directory")
+	}
+	if _, err := os.Lstat(markerPath); err != nil {
+		t.Fatalf("unsafe-directory rejection removed marker: %v", err)
+	}
+	if err := os.Chmod(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	hardLinkPath := filepath.Join(root, "marker-hard-link")
+	if err := os.Link(markerPath, hardLinkPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("removal accepted a multiply-linked marker")
+	}
+	if _, err := os.Lstat(markerPath); err != nil {
+		t.Fatalf("hard-link rejection removed marker: %v", err)
+	}
+	if _, err := os.Lstat(hardLinkPath); err != nil {
+		t.Fatalf("hard-link rejection changed external link: %v", err)
+	}
+}
