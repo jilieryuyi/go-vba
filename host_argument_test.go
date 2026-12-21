@@ -32207,7 +32207,7 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsParentDirectoryRepla
 // TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory verifies
 // that the rollback path used after post-create verification failure never
 // removes a marker from a replacement parent directory.
-func TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory(t *testing.T) {
+func TestWALWriterLeaseFailedAcquireCleanupUsesPinnedDirectoryAfterReplacement(t *testing.T) {
 	parent := t.TempDir()
 	directory := filepath.Join(parent, "journal")
 	if err := os.Mkdir(directory, 0700); err != nil {
@@ -32253,8 +32253,11 @@ func TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory(t *testing.T
 		t.Fatal(err)
 	}
 
-	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, markerPath, directoryInfo, createdInfo); err == nil {
-		t.Fatal("failed-acquire cleanup accepted a replaced parent directory")
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, markerPath, directoryInfo, createdInfo); err != nil {
+		t.Fatalf("failed-acquire cleanup did not use the pinned original directory: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(displaced, filepath.Base(markerPath))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("pinned original marker remains after cleanup: %v", err)
 	}
 	got, err := os.ReadFile(markerPath)
 	if err != nil {
