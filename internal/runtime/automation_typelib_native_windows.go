@@ -363,7 +363,9 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 	library := &NativeAutomationTypeLibrary{pointer: libraryPointer}
 	defer library.Close()
 	metadata, err := library.Metadata()
+	closeErr := library.Close()
 	if err != nil { return nil, err }
+	if closeErr != nil { return nil, fmt.Errorf("release containing ITypeLib: %w", closeErr) }
 	identity := nativeAutomationPortableLibraryIdentity(metadata)
 	return &identity, nil
 }
@@ -992,6 +994,9 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		}
 		if childPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) returned nil", index) }
 		child := &NativeAutomationTypeInfo{pointer: childPointer}
+		// The returned ITypeInfo owns a COM reference. Keep a panic-safe
+		// fallback even though the normal path checks Close explicitly below.
+		defer child.Close()
 		metadata, metadataErr := child.Metadata()
 		var identity *typelib.Identity
 		if metadataErr == nil { identity, metadataErr = nativeAutomationContainingLibrary(child) }
