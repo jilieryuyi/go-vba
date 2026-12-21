@@ -1476,6 +1476,23 @@ func nativeAutomationPortableType(
 
 // SnapshotType reads and combines type-level, function, variable and
 // implemented-interface metadata into one portable typelib.Type value.
+// nativeAutomationValidateEnumVariables enforces the Automation enum representation:
+// every enum member is a constant whose value is a signed 32-bit VT_I4.
+func nativeAutomationValidateEnumVariables(variables []NativeAutomationVariableMetadata) error {
+	for index, variable := range variables {
+		if variable.Kind != 2 || !variable.HasValue || variable.Value == nil {
+			return fmt.Errorf("enum member %d (%q) must be a constant with a value", index, variable.Name)
+		}
+		if variable.Value.Kind != typelib.VariantI4 {
+			return fmt.Errorf("enum member %d (%q) has value kind %q; expected signed 32-bit VT_I4", index, variable.Name, variable.Value.Kind)
+		}
+		if err := variable.Value.Validate(); err != nil {
+			return fmt.Errorf("enum member %d (%q) has invalid value: %w", index, variable.Name, err)
+		}
+	}
+	return nil
+}
+
 func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
 	var result typelib.Type
 	metadata, err := info.Metadata()
@@ -1484,6 +1501,11 @@ func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
 	if err != nil { return result, err }
 	variables, err := info.Variables()
 	if err != nil { return result, err }
+	if metadata.TypeKind == 0 {
+		if err := nativeAutomationValidateEnumVariables(variables); err != nil {
+			return result, fmt.Errorf("enum %q: %w", metadata.Name, err)
+		}
+	}
 	implemented, err := info.ImplementedTypes()
 	if err != nil { return result, err }
 	return nativeAutomationPortableType(metadata, functions, variables, implemented), nil
