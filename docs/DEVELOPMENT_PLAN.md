@@ -16967,3 +16967,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests and cross-platform CI; confirm Windows SDK/NT API behavior and repair any compile/runtime failures from actual logs.
 - [ ] Add deterministic Windows replacement-race coverage if a narrow invocation-scoped seam can be introduced without global hooks; retain existing parent-directory replacement coverage.
 - Progress: implementation commit ba67a0fda361245bafb09527eb776acefce3de18; regression commit 5942fda46a13eec7190cb74bbbb78836a263c751. Runtime validation pending; no CI job is counted as passed while queued.
+
+
+## 2026-12-22 — Detect Windows WAL temp replacement between enumeration and open
+
+- [x] Add an invocation-scoped post-enumeration seam to the Windows WAL Snapshot-temp cleanup path.
+- [x] Capture each enumerated entry's identity and compare it with the opened handle's identity before applying delete disposition; reject non-regular, reparse, multi-link, or replaced entries.
+- [x] Add a deterministic Windows regression that renames the enumerated temp and installs a replacement at the same name before the child handle is opened; assert both replacement and displaced original contents remain intact.
+- [ ] Run Windows native tests and all platform CI; validate the Windows directory enumeration FileInfo identity behavior against actual execution.
+- [ ] Review error aggregation and directory durability semantics for Windows, whose directory sync helper is explicitly best-effort/unsupported.
+- Progress: implementation commit 7e9fdd669ab6abfc490b17be028361996506e216; race regression commit e8bf26dfc58f54c972e7e4f8ec53af7ef71c318a. Runtime validation pending.
