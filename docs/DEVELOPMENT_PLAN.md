@@ -1,3 +1,11 @@
+## 2026-12-21 — Verify repeated owned VT_BYREF aliases retain independent snapshots
+
+- [x] Convert an array containing the same owned reference-cell descriptor twice.
+- [x] Assert each occurrence receives its own independently cloned COM wrapper rather than sharing one releasable snapshot.
+- [x] Close the resulting Variant and verify both snapshots release exactly once while the source cell remains independently owned.
+- [x] Extend the existing object fixture and keep the regression in `internal/runtime/automation_value_test.go`; no new test file.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: repeated-alias snapshot ownership regression committed; execution validation pending.
 ## 2026-12-21 — Retain and retry deeply nested VT_BYREF rollback failures
 
 - [x] Inject a transient Release failure for a VT_BYREF snapshot nested inside a SAFEARRAY.

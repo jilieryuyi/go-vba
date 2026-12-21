@@ -792,6 +792,7 @@ type automationOwnedObjectFixture struct {
 	failClone bool
 	failClose bool
 	lastClone *automationOwnedObjectFixture
+	cloneValues []*automationOwnedObjectFixture
 }
 
 func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (Object, error) {
@@ -801,6 +802,7 @@ func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (O
 	fixture.clones++
 	clone := &automationOwnedObjectFixture{failClose: fixture.failClose}
 	fixture.lastClone = clone
+	fixture.cloneValues = append(fixture.cloneValues, clone)
 	return clone, nil
 }
 
@@ -2045,6 +2047,57 @@ func TestAutomationValueToVariantRetainsDeeplyNestedByRefRollbackFailure(t *test
 	}
 
 	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
+
+
+func TestAutomationValueToVariantSnapshotsRepeatedOwnedByRefAliasesIndependently(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/repeated-byref-aliases",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byRef := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value:   []AutomationValue{byRef, byRef},
+	}
+
+	converted, err := AutomationValueToVariant(value)
+	if err != nil {
+		t.Fatalf("convert repeated ByRef aliases: %v", err)
+	}
+	if object.clones != 2 || len(object.cloneValues) != 2 {
+		t.Fatalf("repeated alias snapshot clones = %d (%d recorded), want two independent snapshots", object.clones, len(object.cloneValues))
+	}
+	if converted.kind != ArrayKind || len(converted.array) != 2 {
+		t.Fatalf("converted repeated aliases = %#v, want two-element array", converted)
+	}
+	for i, item := range converted.array {
+		if item.kind != ObjectKind || item.object != object.cloneValues[i] {
+			t.Fatalf("converted alias %d = %#v, want its independently owned snapshot %p", i, item, object.cloneValues[i])
+		}
+	}
+	if err := CloseAutomationVariantObjects(converted); err != nil {
+		t.Fatalf("close repeated alias snapshots: %v", err)
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 1 {
+			t.Fatalf("snapshot %d Release calls = %d, want exactly one", i, clone.closed)
+		}
+	}
+	if object.closed != 0 {
+		t.Fatal("closing repeated alias snapshots released the source object")
+	}
 	if err := cell.Close(); err != nil {
 		t.Fatalf("close source reference cell: %v", err)
 	}
