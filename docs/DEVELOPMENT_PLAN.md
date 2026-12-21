@@ -2,10 +2,11 @@
 
 - [x] Audit the current validator: `json.Decoder.Token` returns decoded field-name strings, so escaped spellings are compared after JSON unescaping; strict struct decoding rejects unknown fields and a second decode rejects trailing values.
 - [x] Confirm the existing direct regression covers one escaped case-insensitive alias (`\\u0056ERSION`) and that the broader table covers the six ordinary case-insensitive aliases.
-- [ ] Extend the existing table-driven validator test so each of the six recognized lease fields has an escaped alias case; keep it in `host_argument_test.go`.
-- [ ] Add stale-cleanup integration coverage for an escaped alias and assert the marker bytes remain unchanged; keep it beside the existing stale-cleanup test.
+- [x] Extend the existing validator test with escaped aliases for all six recognized lease fields; keep it in `host_argument_test.go`.
+- [x] Change the stale-cleanup integration fixture to use an escaped alias and retain the assertion that rejected cleanup leaves marker bytes unchanged.
+- [ ] Run focused/full/race/vet and native Windows/macOS/Linux CI. Do not count queued jobs as validation.
 - [ ] Run focused/full/race/vet and native Windows/macOS/Linux CI after the test extension. Do not count queued jobs as validation.
-- Progress: source audit complete; implementation gap is test breadth/integration only. No production-code defect identified by this audit.
+- Progress: source audit and expanded regression coverage are committed; production code unchanged. Runtime validation remains pending.
 
 ## 2026-12-22 — WAL lease escaped JSON field-name alias regression
 
