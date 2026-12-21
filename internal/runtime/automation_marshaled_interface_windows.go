@@ -50,6 +50,22 @@ type NativeAutomationMarshaledInterface struct {
 	marshalDataReleased bool
 }
 
+// cleanupNativeAutomationMarshaledLeaseAfterFailure releases valid marshal
+// data before releasing its stream. The lease's Close state makes either step
+// retryable without repeating a successful CoReleaseMarshalData.
+func cleanupNativeAutomationMarshaledLeaseAfterFailure(stream uintptr, cause error) error {
+	lease := &NativeAutomationMarshaledInterface{stream: stream}
+	var cleanup AutomationResourceScope
+	_, ownErr := cleanup.Own(lease.Close)
+	if ownErr != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, ownErr), Cleanup: &cleanup}
+	}
+	if cleanupErr := cleanup.Close(); cleanupErr != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, cleanupErr), Cleanup: &cleanup}
+	}
+	return cause
+}
+
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
 // from this apartment. The temporary AddRef is released before Do returns;
 // the marshaling stream owns the transport obligation thereafter.
@@ -57,12 +73,16 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 	if pointer == 0 { return nil, errors.New("nil COM interface pointer") }
 	var stream uintptr
 	guid := nativeCOMGUID(iid)
-	hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&guid)), pointer, uintptr(unsafe.Pointer(&stream)))
+	var hr uintptr
+	callErr := runNativeAutomationCallback("CoMarshalInterThreadInterfaceInStream", func() error {
+		hr = nativeCOMMarshalCall(uintptr(unsafe.Pointer(&guid)), pointer, uintptr(unsafe.Pointer(&stream)))
+		return nil
+	})
 	runtime.KeepAlive(guid)
-	marshalErr := error(nil)
-	if int32(uint32(hr)) < 0 {
+	marshalErr := callErr
+	if marshalErr == nil && int32(uint32(hr)) < 0 {
 		marshalErr = fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
-	} else if stream == 0 {
+	} else if marshalErr == nil && stream == 0 {
 		marshalErr = errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream")
 	}
 	temporaryReleaseErr := releaseNativeAutomationInterface(pointer)
@@ -77,10 +97,10 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 		return nil, errors.Join(marshalErr, temporaryReleaseErr)
 	}
 	if temporaryReleaseErr != nil {
-		// Do not strand a successfully-created stream when the temporary
-		// AddRef could not be discharged. The cleanup helper retains a retry
-		// scope if releasing the stream also fails.
-		return nil, cleanupNativeAutomationReferenceAfterFailure(stream, temporaryReleaseErr)
+		// The stream contains valid marshal data, so release the marshal data
+		// before releasing IStream. Close remembers which step completed and
+		// retains the remaining obligation if either native operation fails.
+		return nil, cleanupNativeAutomationMarshaledLeaseAfterFailure(stream, temporaryReleaseErr)
 	}
 	return &NativeAutomationMarshaledInterface{stream: stream, iid: iid}, nil
 }
@@ -273,11 +293,22 @@ func (lease *NativeAutomationMarshaledInterface) Close() error {
 	lease.mu.Unlock()
 
 	if !marshalDataReleased {
-		hr := nativeCOMReleaseMarshalDataCall(stream)
+		var hr uintptr
+		if callErr := runNativeAutomationCallback("CoReleaseMarshalData", func() error {
+			hr = nativeCOMReleaseMarshalDataCall(stream)
+			return nil
+		}); callErr != nil {
+			lease.mu.Lock()
+			lease.closing = false
+			lease.mu.Unlock()
+			runtime.KeepAlive(lease)
+			return callErr
+		}
 		if int32(uint32(hr)) < 0 {
 			lease.mu.Lock()
 			lease.closing = false
 			lease.mu.Unlock()
+			runtime.KeepAlive(lease)
 			return fmt.Errorf("CoReleaseMarshalData failed: HRESULT %#x", uint32(hr))
 		}
 		lease.mu.Lock()
