@@ -70,11 +70,11 @@ func removeRecoveryTempPathWithIdentity(root string, expectedRoot os.FileInfo, p
 	}
 	openedInfo, statErr := file.Stat()
 	closeErr := file.Close()
-	if statErr != nil || closeErr != nil {
-		return errors.Join(
-			fmt.Errorf("govba: inspect opened recovery temp before removal: %w", statErr),
-			closeErr,
-		)
+	if statErr != nil {
+		return fmt.Errorf("govba: inspect opened recovery temp before removal: %w", statErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("govba: close opened recovery temp before removal: %w", closeErr)
 	}
 	if !openedInfo.Mode().IsRegular() || !os.SameFile(expectedEntry, openedInfo) {
 		return fmt.Errorf("govba: recovery temp identity changed before removal")
