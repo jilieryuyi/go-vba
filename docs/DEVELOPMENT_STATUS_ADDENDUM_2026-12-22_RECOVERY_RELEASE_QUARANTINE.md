@@ -7,7 +7,8 @@
 - [x] Confirm `removalPending` is set only after the removal helper succeeds; a directory-sync failure after removal remains retryable, and a retry with the marker absent performs the outstanding sync before marking the lease released.
 - [x] Confirm the existing Linux same-content replacement regression exercises the removal helper's pre-quarantine interleaving and proves the replacement and original inode are preserved.
 - [ ] Add an invocation-scoped Release-level seam and grouped end-to-end regression for a post-quarantine failure plus restore-name collision. Assert the returned error retains both causes, the replacement remains untouched, and the original marker remains available under its quarantine name. Keep the test in the existing recovery platform test file.
-- [ ] Add Release-level directory-sync failure/retry coverage after successful removal, proving the second Release completes durability without treating an unrelated missing marker as the first owner's successful unlink.
+- [x] Reuse and verify the existing `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure` in `host_argument_test.go`: first Release returns the injected sync error after unlink, second Release performs exactly one retry sync while the marker is absent, and subsequent Release is idempotent. No duplicate test was added.
+- [ ] Add Release-level quarantine restoration-failure coverage with an invocation-scoped seam. Keep this distinct from the already-covered directory-sync retry path.
 - [ ] Continue the cross-platform temp-cleanup identity audit: trace every cleanup caller, carry validated entry identity into deletion where supported, and explicitly retain documented pathname race limits on portable Unix.
 - [ ] Run focused recovery/WAL tests, full Linux tests, race, vet, Checkptr, Windows native Automation, macOS Unix validation, and supported cross-builds on actual runners.
 
@@ -15,15 +16,22 @@
 
 The Release path currently distinguishes three states: active marker, marker removed but directory durability pending, and fully released. A failed removal does not advance the lease state. A successful unlink followed by a failed directory sync sets `removalPending`, so the retry can safely sync the same root even though the active marker is absent. This is an important invariant to preserve while adding failure injection.
 
-The Linux helper-level regression `TestRecoveryLeaseMarkerQuarantinePreservesSameContentReplacement` covers a same-content inode replacement at the pre-quarantine boundary. It does not drive the complete Release state machine. The remaining gap is specifically the integration between quarantine restoration failure, the lease object's retry state, and error aggregation. Do not weaken fail-closed behavior or automatically delete a replacement marker to make the retry pass.
+The Linux helper-level regression `TestRecoveryLeaseMarkerQuarantinePreservesSameContentReplacement` covers a same-content inode replacement at the pre-quarantine boundary. The shared test `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure` already covers the post-unlink durability retry, so that work is not a new gap. The remaining gap is specifically the integration between quarantine restoration failure, the lease object's retry state, and error aggregation through `Release`. Do not weaken fail-closed behavior or automatically delete a replacement marker to make the retry pass.
 
 ## CI evidence
 
-- Main HEAD inspected: `5a6edb11a9dc7ce4a4663ec6b4185c7c3a7bab8f`.
-- Push workflow run #28536 (ID `50917746668`) exists for that commit.
-- Jobs: Linux Go 1.23 test, Windows native Automation Go 1.23, and macOS Unix validation Go 1.23. All three are queued with no steps and no logs.
+- Source baseline inspected: `5a6edb11a9dc7ce4a4663ec6b4185c7c3a7bab8f`.
+- Documentation commits: `94f9f169` (this addendum) and `a7709a55` (README link).
+- Push workflow run #28537 (ID `50918051826`) is associated with the addendum commit.
+- Jobs: Linux Go 1.23 test, Windows native Automation Go 1.23, and macOS Unix validation Go 1.23. All three remain queued with no steps and no logs at the latest check.
 - No test, race, vet, Checkptr, or native-platform pass is claimed. No executable diagnostics are available to fix yet; continue source/test development and inspect this run again when runners allocate.
 
 ## File organization
 
 No new test file was added. Keep Recovery Lease regressions with the existing recovery tests in `host_argument_platform_linux_test.go` and shared host-argument tests in `host_argument_test.go`.
+
+## 2026-12-22 continuation — coverage de-duplication
+
+- Rechecked the actual shared test body rather than relying on the prior checklist: `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure` already verifies the unlink-then-sync-failure state, retry sync count, and idempotent repeated Release. The plan now marks this existing coverage complete instead of creating a duplicate test.
+- The unresolved work is narrowed to Release-level quarantine restore-collision/error aggregation. Existing Linux quarantine coverage remains helper-level only.
+- Rechecked run #28537: all three jobs still queued; no runner logs or test failures are available. Development remains active; no validation pass is claimed.
