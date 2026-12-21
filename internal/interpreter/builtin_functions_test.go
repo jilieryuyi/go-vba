@@ -1834,3 +1834,32 @@ func TestArrayBuiltinPreflightsAllArgumentsBeforeEvaluation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+
+func TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult(t *testing.T) {
+	state := &arrayBuiltinReferenceState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(&arrayBuiltinObjectReference{state: state})); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Array(obj)"))
+	if err != nil {
+		t.Fatalf("evaluate Array: %v", err)
+	}
+	if value.Kind() != runtime.ArrayKind {
+		t.Fatalf("Array result kind = %s, want Array", value.Kind())
+	}
+	if !runtime.HasOwnedObjectReferences(value) {
+		t.Fatal("Array result did not retain the evaluated object's ownership")
+	}
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		t.Fatalf("close Array result: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object reference clone/release mismatch after successful Array evaluation: clones=%d releases=%d", state.clones, state.releases)
+	}
+}

@@ -1,3 +1,9 @@
+## 2026-12-21 — Verify successful VBA Array ownership transfer
+
+- [x] Add a complementary success-path regression: evaluated object references remain owned by the returned Array and are released exactly once when the result and context are closed.
+- [x] Keep the regression beside the Array failure-path cases in `internal/interpreter/builtin_functions_test.go`.
+- [ ] Validate focused interpreter tests and the complete Linux/Windows CI matrix; inspect and repair any confirmed failures.
+- Progress: success-path ownership regression committed; CI execution pending.
 ## 2026-12-21 — Make VBA Array argument evaluation failure-safe
 
 - [x] Preflight every Array argument before evaluating any expression, so a malformed later named/omitted argument cannot trigger earlier side effects.
