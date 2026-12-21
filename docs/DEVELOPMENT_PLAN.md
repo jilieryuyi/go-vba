@@ -16767,3 +16767,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression in the existing Linux platform test file: after the WAL parent pathname is replaced, cleanup refuses to touch the replacement directory.
 - [ ] Run focused WAL open/temp-cleanup/checkpoint tests, Linux race/Vet, and macOS/Windows CI; inspect actual logs before marking runtime validation complete.
 - Progress: open-order change 8ed076f0; Linux pinned cleanup e8f18f38 and correction 8b0bb393; portable fallback 9360b675; Windows fallback a2ac90f6; regression 7f8ac78e. CI pending.
+
+
+## 2026-12-22 — Portable stale-temp cleanup parent-replacement regression
+
+- [x] Add a regression to the existing Unix platform test file for the non-Linux fallback: pin the WAL directory and file, replace the parent pathname, then require cleanup to reject the replacement and preserve its temp file.
+- [x] Keep Linux coverage in the existing Linux platform test file, where cleanup is directory-relative; no new test files were introduced.
+- [ ] Execute the Linux, macOS, and Windows CI jobs, then run focused WAL cleanup/checkpoint tests plus race and Vet validation; queued jobs are not test results.
+- Progress: portable fallback regression committed as 867fc5814a269fe6cc0f60bb2c1b32d57b343256. The prior run #28031 is still queued; this test commit's workflow status is being checked.
