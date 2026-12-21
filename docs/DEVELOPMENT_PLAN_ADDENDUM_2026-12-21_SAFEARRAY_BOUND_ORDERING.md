@@ -76,3 +76,10 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 
 - [ ] Add/verify an integration-level native round-trip test that asserts actual SAFEARRAY Get/Put values, not only the index-vector helper.
 - [ ] Continue nested SAFEARRAY ownership, cleanup retry, and re-entrant Close audit.
+
+## Follow-up — verify native SAFEARRAY writes
+
+- [x] Added a native-builder regression that captures every `SafeArrayPutElement` index vector for an asymmetric 3-D array.
+- [x] Asserted native `SAFEARRAYBOUND` descriptor ordering and first/last COM index vectors, complementing the earlier `Element`/GetElement regression.
+- [ ] CI pending for latest test commit `9ed4f502782ad164876e4fce4a58051aa38b1c73`; no local or CI pass is claimed.
+- [ ] Next: add a callback-backed Get/Put round-trip value test and continue nested ownership cleanup review.
