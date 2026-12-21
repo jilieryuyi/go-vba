@@ -13753,5 +13753,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a timeout-guarded regression in the existing `internal/interpreter/events_detach_reentrant_test.go`; verify each detach call invokes the failing callback once, returns the original error, and retains the obligation.
 - [ ] Run focused interpreter event tests, full Linux/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; execution pending.
 - Progress: implementation and regression committed; CI validation pending.
-- Commits: `3b19c15d` (fix), `95d9f63f` (test), `20e509d8` (test import).
+- Commits: `3b19c15d` (fix), `95d9f63f` (test), `20e509d8` (test import), `66a358e2` (clarify retry contract).
 - Next: audit other WithEvents rollback/detach reentrancy combinations and verify Actions runner allocation without allowing CI queueing to block implementation.
