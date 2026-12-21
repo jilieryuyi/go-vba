@@ -183,10 +183,12 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFails(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldDestroy := safeArrayDestroyCall
 	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
 	defer func() {
 		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
 		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		safeArrayDestroyCall = oldDestroy
 		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
 	}()
 
@@ -228,6 +230,12 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTDispatch)
 		binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(interfacePointer))
+		return 0
+	}
+	destroyCalls := 0
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer != 0xCAFE { t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, uintptr(0xCAFE)) }
+		destroyCalls++
 		return 0
 	}
 	clearCalls := 0
