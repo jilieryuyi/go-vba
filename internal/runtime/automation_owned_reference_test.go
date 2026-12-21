@@ -9635,3 +9635,86 @@ func TestAutomationOwnedReferenceWriteFailureAfterConcurrentCloseIsRetried(t *te
 		t.Fatalf("pending cleanup after completed Close/Write race = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
 	}
 }
+
+// TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace exercises
+// the multi-cell admission path against both terminal operations. StageBatch
+// must either publish its complete staged set before Commit, or leave no
+// partial publication when Rollback wins.
+func TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace(t *testing.T) {
+	const iterations = 64
+	for iteration := 0; iteration < iterations; iteration++ {
+		cell, err := NewAutomationOwnedReferenceCell(
+			fmt.Sprintf("com/transaction/stage-batch-race/%d", iteration),
+			AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := AutomationOwnedByRefValue(cell, AutomationVTVariant); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		stageResult := make(chan error, 1)
+		commitResult := make(chan error, 1)
+		rollbackResult := make(chan error, 1)
+		wg.Add(3)
+		go func() {
+			defer wg.Done()
+			<-start
+			stageResult <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+				cell: {VARTYPE: AutomationVTI4, Value: int32(2)},
+			})
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			commitResult <- tx.Commit()
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			rollbackResult <- tx.Rollback()
+		}()
+		close(start)
+		wg.Wait()
+
+		commitErr := <-commitResult
+		rollbackErr := <-rollbackResult
+		if (commitErr == nil) == (rollbackErr == nil) {
+			t.Fatalf("iteration %d: exactly one terminal operation must win; commit=%v rollback=%v", iteration, commitErr, rollbackErr)
+		}
+		// StageBatch can finish before the terminal operation, or observe the
+		// transaction after it has closed and clean up its private candidates.
+		_ = <-stageResult
+
+		value, version, err := cell.Read()
+		if err != nil {
+			t.Fatalf("iteration %d Read: %v", iteration, err)
+		}
+		integer, ok := value.Value.(int32)
+		if !ok {
+			t.Fatalf("iteration %d payload type = %T, want int32", iteration, value.Value)
+		}
+		if integer != 1 && integer != 2 {
+			t.Fatalf("iteration %d value = %d, want initial 1 or complete batch value 2", iteration, integer)
+		}
+		if version > 1 {
+			t.Fatalf("iteration %d version = %d, want at most 1", iteration, version)
+		}
+		if err := CloseOwnedAutomationValue(value); err != nil {
+			t.Fatalf("iteration %d close read snapshot: %v", iteration, err)
+		}
+		if err := tx.RetryCleanup(); err != nil {
+			t.Fatalf("iteration %d retry cleanup: %v", iteration, err)
+		}
+		if err := cell.Close(); err != nil {
+			t.Fatalf("iteration %d close cell: %v", iteration, err)
+		}
+	}
+}
