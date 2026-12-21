@@ -18497,3 +18497,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Review whether WASI/JS filesystem semantics can represent FIFO entries; the zero flag avoids a compile-time dependency but does not claim Unix-style nonblocking FIFO protection on those runtimes.
 - Progress: compile-time constant portability gap fixed and isolated target probe passed; full repository CI and WASI/JS filesystem behavior remain open.
 
+
+
+## 2026-12-22 — Native Unix recovery-temp FIFO nonblocking regression
+
+- [x] Add a regression to the existing grouped `host_argument_platform_unix_test.go` for the generic recovery-temp fallback on non-Linux Unix targets.
+- [x] Create a FIFO at a candidate recovery-temp path, capture its identity, and invoke the fallback identity-removal helper. The helper must return an error without blocking and must preserve the FIFO.
+- [x] Keep Linux excluded at runtime because it uses the descriptor-relative Linux cleanup implementation; no separate test file was introduced.
+- [ ] Confirm Darwin/BSD/AIX/Solaris compilation and test execution through native/cross-platform CI. The test uses `golang.org/x/sys/unix.Mkfifo`; any platform API availability issue reported by CI must be fixed rather than bypassed.
+- Progress: regression added; runtime validation pending.
+
