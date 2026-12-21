@@ -1692,23 +1692,30 @@ func TestWALSnapshotPinnedTempCleanupContinuesAfterRestoreCollision(t *testing.T
 	defer walFile.Close()
 
 	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
-	firstName := prefix + "a-first.tmp"
-	secondName := prefix + "b-second.tmp"
-	firstPath := filepath.Join(root, firstName)
-	secondPath := filepath.Join(root, secondName)
-	target := filepath.Join(t.TempDir(), "outside-target")
-	if err := os.WriteFile(target, []byte("external data"), 0600); err != nil {
+	firstPath := filepath.Join(root, prefix+"a-first.tmp")
+	secondPath := filepath.Join(root, prefix+"b-second.tmp")
+	thirdPath := filepath.Join(root, prefix+"c-third.tmp")
+	firstTarget := filepath.Join(t.TempDir(), "first-outside-target")
+	secondTarget := filepath.Join(t.TempDir(), "second-outside-target")
+	if err := os.WriteFile(firstTarget, []byte("first external data"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, firstPath); err != nil {
+	if err := os.WriteFile(secondTarget, []byte("second external data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(firstTarget, firstPath); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	if err := os.WriteFile(secondPath, []byte("remove second candidate"), 0600); err != nil {
+	if err := os.Symlink(secondTarget, secondPath); err != nil {
+		t.Skipf("second symlink unavailable: %v", err)
+	}
+	if err := os.WriteFile(thirdPath, []byte("remove third candidate"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
-	hookFailure := errors.New("injected first quarantine validation failure")
-	var quarantineName string
+	firstFailure := errors.New("injected first quarantine validation failure")
+	secondFailure := errors.New("injected second quarantine validation failure")
+	var quarantineNames [2]string
 	hookCalls := 0
 	syncCalls := 0
 	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(got *os.File) error {
@@ -1719,46 +1726,64 @@ func TestWALSnapshotPinnedTempCleanupContinuesAfterRestoreCollision(t *testing.T
 		return got.Sync()
 	}, func(quarantine string) error {
 		hookCalls++
-		if hookCalls != 1 {
+		switch hookCalls {
+		case 1:
+			quarantineNames[0] = quarantine
+			if err := os.WriteFile(firstPath, []byte("first replacement must survive"), 0600); err != nil {
+				return err
+			}
+			return firstFailure
+		case 2:
+			quarantineNames[1] = quarantine
+			if err := os.WriteFile(secondPath, []byte("second replacement must survive"), 0600); err != nil {
+				return err
+			}
+			return secondFailure
+		default:
 			return nil
 		}
-		quarantineName = quarantine
-		// Occupy the original name so restoration must preserve the
-		// quarantined symlink under its diagnostic recovery name.
-		if err := os.WriteFile(firstPath, []byte("replacement must survive"), 0600); err != nil {
-			return err
-		}
-		return hookFailure
 	})
-	if !errors.Is(err, hookFailure) {
-		t.Fatalf("cleanup error = %v, want first quarantine validation failure", err)
+	if !errors.Is(err, firstFailure) || !errors.Is(err, secondFailure) {
+		t.Fatalf("cleanup error = %v, want both candidate validation failures", err)
 	}
 	if !errors.Is(err, os.ErrExist) {
-		t.Fatalf("cleanup error = %v, want restore-name collision", err)
+		t.Fatalf("cleanup error = %v, want both restore-name collisions", err)
 	}
-	if hookCalls != 2 {
-		t.Fatalf("after-quarantine hook calls = %d, want cleanup to continue to second candidate", hookCalls)
+	if hookCalls != 3 {
+		t.Fatalf("after-quarantine hook calls = %d, want cleanup to continue through all three candidates", hookCalls)
 	}
 	if syncCalls != 1 {
-		t.Fatalf("directory sync calls = %d, want one sync for both candidate transitions", syncCalls)
+		t.Fatalf("directory sync calls = %d, want one sync for all candidate transitions", syncCalls)
 	}
-	replacement, readErr := os.ReadFile(firstPath)
-	if readErr != nil || string(replacement) != "replacement must survive" {
-		t.Fatalf("replacement at original name changed: data=%q err=%v", replacement, readErr)
+	for i, tc := range []struct {
+		path, replacement string
+	}{
+		{firstPath, "first replacement must survive"},
+		{secondPath, "second replacement must survive"},
+	} {
+		got, readErr := os.ReadFile(tc.path)
+		if readErr != nil || string(got) != tc.replacement {
+			t.Fatalf("replacement %d changed: data=%q err=%v", i+1, got, readErr)
+		}
+		if quarantineNames[i] == "" {
+			t.Fatalf("quarantine name %d was not recorded", i+1)
+		}
+		info, statErr := os.Lstat(filepath.Join(root, quarantineNames[i]))
+		if statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("quarantined symlink %d was not preserved: info=%v err=%v", i+1, info, statErr)
+		}
 	}
-	if quarantineName == "" {
-		t.Fatal("first quarantine name was not recorded")
+	if _, statErr := os.Lstat(thirdPath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("third candidate was not removed after two restore failures: %v", statErr)
 	}
-	quarantinedInfo, statErr := os.Lstat(filepath.Join(root, quarantineName))
-	if statErr != nil || quarantinedInfo.Mode()&os.ModeSymlink == 0 {
-		t.Fatalf("first quarantined symlink was not preserved: info=%v err=%v", quarantinedInfo, statErr)
-	}
-	if _, statErr := os.Lstat(secondPath); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("second candidate was not removed after first restore failure: %v", statErr)
-	}
-	external, readErr := os.ReadFile(target)
-	if readErr != nil || string(external) != "external data" {
-		t.Fatalf("external symlink target changed: data=%q err=%v", external, readErr)
+	for i, tc := range []struct{ path, want string }{
+		{firstTarget, "first external data"},
+		{secondTarget, "second external data"},
+	} {
+		got, readErr := os.ReadFile(tc.path)
+		if readErr != nil || string(got) != tc.want {
+			t.Fatalf("external target %d changed: data=%q err=%v", i+1, got, readErr)
+		}
 	}
 }
 
