@@ -96,6 +96,17 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationDescriptorCountValidation(t *testing.T) {
+	for _, count := range []uint16{0, 1, 4096} {
+		if err := nativeAutomationValidateDescriptorCount(count, "descriptor"); err != nil {
+			t.Errorf("valid descriptor count %d rejected: %v", count, err)
+		}
+	}
+	if err := nativeAutomationValidateDescriptorCount(4097, "descriptor"); err == nil {
+		t.Fatal("excessive descriptor count accepted")
+	}
+}
+
 func TestNativeAutomationDescriptorPointerAlignment(t *testing.T) {
 	alignment := unsafe.Alignof(nativeAutomationTypeDescLayout{})
 	if err := nativeAutomationValidateDescriptorPointer(alignment, alignment, "TYPEDESC"); err != nil {
