@@ -395,6 +395,7 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if !parentInfo.IsDir() {
 		return fmt.Errorf("govba: stale WAL writer lease parent is not a directory")
 	}
+	expectedParentInfo := parentInfo
 	directory, err := os.Open(parentPath)
 	if err != nil {
 		return fmt.Errorf("govba: open pinned stale WAL writer lease directory: %w", err)
@@ -408,13 +409,14 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 			}
 		}
 	}()
-	parentInfo, err = directory.Stat()
-	if err != nil || !parentInfo.IsDir() {
+	pinnedParentInfo, err := directory.Stat()
+	if err != nil || !pinnedParentInfo.IsDir() || !os.SameFile(expectedParentInfo, pinnedParentInfo) {
 		if err != nil {
 			return fmt.Errorf("govba: inspect pinned stale WAL writer lease directory: %w", err)
 		}
-		return fmt.Errorf("govba: stale WAL writer lease parent is not a directory")
+		return fmt.Errorf("govba: stale WAL writer lease directory changed while opening; refusing cleanup")
 	}
+	parentInfo = pinnedParentInfo
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, lockPath)
 	if err != nil {
 		return fmt.Errorf("govba: open stale WAL writer lease marker through pinned directory: %w", err)
