@@ -16062,3 +16062,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file or production change.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed as `addf78cec0a93976f14845482dfcfa3fb6aa8d76`; CI execution is not yet verified.
+
+## 2026-12-21 — Random UDT partial-Put state preservation
+
+- [x] Strengthen the existing partial-record-write regression to begin with a non-default Random `Loc` and an existing incomplete-Get marker.
+- [x] Verify a provider-reported partial UDT Put preserves both prior state values while still reporting the partial byte count and mapped I/O error.
+- [x] Keep the regression in the existing `internal/interpreter/vba_udt_layout_test.go`; no additional test file or production change.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed as `2a9a4628cf6069fd4345eda74ab217545af7e041`; runtime execution remains unverified pending CI.
