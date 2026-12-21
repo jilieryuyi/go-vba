@@ -100,3 +100,11 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Verified exact AddRef/Release balance for temporary, array-owned, and original IUnknown references.
 - [ ] Windows amd64 runtime validation and Linux suite remain unverified; latest GitHub Actions runs are queued.
 - Commit: 67d52392b1ca37a4ab6bfdea30b6494ad74299e5.
+
+
+## 2026-12-21 — SAFEARRAY TransferToVariant ownership handoff
+
+- [x] Added TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear in the existing SAFEARRAY Windows test file.
+- [x] Verified the transferred VARIANT's VariantClear is the sole destruction path; later scope.Close and wrapper.Close do not destroy the SAFEARRAY again.
+- [ ] Runtime validation remains pending because the latest GitHub Actions runs are queued.
+- Commit: 2fae5850660450381618da0e83023094afc7686e.
