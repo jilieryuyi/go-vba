@@ -3655,6 +3655,41 @@ func TestVBAUDTStreamFixedVariantArrayAllScalarSubtypes(t *testing.T) {
 
 // TestVBAUDTStreamFixedVariantArrayRoundTrip covers fixed-size Variant arrays,
 // whose elements are independently tagged and may therefore be heterogeneous.
+func TestVBAUDTStreamCodecRevalidatesMutatedTopLevelArrayBounds(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{-1}, runtime.Long(11)); err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{0}, runtime.Long(22)); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTStreamLayout("MutableTopLevelArray", []VBAUDTStreamField{{
+		Name: "Values", Kind: runtime.ArrayKind, FixedArray: true,
+		ArrayBounds: bounds, ElementKind: runtime.EmptyKind,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Values": values})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Fields are exported for declaration construction. The codec must
+	// revalidate the declaration on every public encode/decode operation.
+	layout.Fields[0].ArrayBounds[0].Upper = math.MaxInt64
+	if _, err := layout.EncodeRandom(map[string]runtime.Variant{"Values": values}); err == nil {
+		t.Fatal("EncodeRandom accepted mutated out-of-range top-level array bounds")
+	}
+	if _, _, err := layout.DecodeRandom(encoded); err == nil {
+		t.Fatal("DecodeRandom accepted mutated out-of-range top-level array bounds")
+	}
+}
+
 func TestVBAUDTStreamFixedVariantArrayRoundTrip(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
 	values, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
