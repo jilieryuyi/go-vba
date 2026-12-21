@@ -15877,3 +15877,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate the new Windows amd64 regression on a real Actions runner; check compile/test failures and repair them.
 - [ ] Continue auditing Invoke-scope cleanup ordering and STA event cleanup accounting after runner feedback.
 - Progress: regression committed; execution validation pending.
+
+
+## 2026-12-21 — Owned Automation reference transaction cleanup-order audit
+
+- [x] Audit partial-Begin snapshot cleanup and transfer failed snapshots to source-cell retry ownership.
+- [x] Audit Stage/StageBatch admission ordering, re-stage replacement, clone rollback sequencing, and deduplication.
+- [x] Audit coordinated ordinary/owned ByRef commit validation and confirm publication precedes external cleanup without holding cell/commit locks.
+- [x] Audit Commit/Rollback/conflict private-owner detachment and shared LIFO cleanup retry ordering.
+- [x] Record the CI evidence boundary; no unstarted/empty-job run is treated as validation.
+- [ ] Continue concurrent Stage/StageBatch admission and Commit/Rollback race audit; add a grouped regression only if a missing invariant is found.
+- [ ] Obtain Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation on actual runners.
+- Progress: source-level transaction cleanup ordering audit found no confirmed defect; no speculative source/test change. Details: [status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_OWNED_REFERENCE_TRANSACTION_CLEANUP_AUDIT.md). Latest main push run #27714 is pending with zero jobs, so executable validation remains open.
