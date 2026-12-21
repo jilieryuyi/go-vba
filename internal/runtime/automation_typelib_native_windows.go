@@ -449,7 +449,7 @@ func nativeAutomationReadParamDescEx(pointer unsafe.Pointer) (nativeAutomationPa
 // parameter advertises PARAMFLAG_FHASDEFAULT. Optional-only parameters must
 // never cause the Extra pointer to be dereferenced.
 func nativeAutomationParameterDefault(flags uint16, extraPointer unsafe.Pointer) (*typelib.AutomationValue, bool, error) {
-	if flags&0x0020 == 0 {
+	if flags&typelib.ParamFlagHasDefault == 0 {
 		return nil, false, nil
 	}
 	if extraPointer == nil {
