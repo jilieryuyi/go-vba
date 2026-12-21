@@ -168,3 +168,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - No new test file was created. Remaining uintptr arguments in the SAFEARRAY/COM seams are native ABI inputs/outputs and still require per-seam classification; this is not a claim that all ByRef test diagnostics are resolved.
 - Commits: `789db9aadd8a027acd66f0a6b49e39fa590227c0`, `6118a339b529e527846caa18b74341a9fa2a061e`.
 - Actions runs #26604 and #26605 are queued; Windows execution and Vet validation remain pending.
+
+## SAFEARRAY test fake COM fixture ownership cleanup (2026-12-21)
+
+- Added a shared helper to the existing `automation_safearray_windows_test.go` test module that builds a fake COM object with a typed `unsafe.Pointer` vtable field and registers a test cleanup KeepAlive root.
+- Reused the helper from the existing SAFEARRAY copy-lifetime and partial-decode-cleanup test files. Removed the uintptr-backed object/vtable fixture arrays in all three locations.
+- No new test files were created. SAFEARRAY output pointers, element pointers, and fake native callback seams remain separate ABI-boundary audit items; the original 65 SAFEARRAY test diagnostic inventory is not yet marked resolved.
+- Commits: `710b58d0e157a03aec9bc6af2abaad7051bca385`, `81fd42e152948d9078e90984107590c91f16813a`, `b06b8f6347cf1ba0e44285be3b14ac1d7ed1ccbc`.
+- Actions runs #26608–#26610 are queued; no Windows test/Vet result is available.
