@@ -21,12 +21,19 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 // unlink primitive here, so a final check-to-remove race remains on this
 // fallback; callers must keep the recovery directory trusted.
 func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string, expectedData []byte) error {
+	return removeRecoveryEntryAtRootWithOpenHook(root, expected, name, expectedData, nil)
+}
+
+func removeRecoveryEntryAtRootWithOpenHook(root string, expected os.FileInfo, name string, expectedData []byte, afterLstat func() error) error {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil { return err }
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return err }
 	path := filepath.Join(root, name)
 	before, err := os.Lstat(path)
 	if err != nil { return err }
 	if !before.Mode().IsRegular() { return fmt.Errorf("govba: recovery entry is not a regular file") }
+	if afterLstat != nil {
+		if err := afterLstat(); err != nil { return fmt.Errorf("govba: after recovery entry lstat: %w", err) }
+	}
 	file, err := os.OpenFile(path, os.O_RDONLY|recoveryTempOpenNonblockFlag, 0)
 	if err != nil { return err }
 	opened, statErr := file.Stat()
