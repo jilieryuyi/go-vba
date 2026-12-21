@@ -196,7 +196,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	if err := directoryHandle.Sync(); err != nil {
 		return nil, cleanupFailedCreate(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err))
 	}
-	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, syncDirectory: syncWALSnapshotDirectory}
+	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, closeDirectory: directoryHandle.Close, syncDirectory: syncWALSnapshotDirectory}
 	if err := verifyAfterCreate(lease); err != nil {
 		return nil, cleanupFailedCreate(err)
 	}
