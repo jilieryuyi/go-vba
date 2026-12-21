@@ -13099,3 +13099,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] 等待 Windows amd64 Automation 与 Linux 测试 CI 实际执行并核对结果。
 - 状态：回归测试与进度归档已提交；运行验证待 CI Runner。
 - 相关提交：`1e38488d443a37ef5abcc9fb360c99689a7902af`、`fb0677646cb03b1f1837384311b24a230d45f3e1`。
+
+
+## 2026-12-21 增量计划：SAFEARRAY 转移期间的作用域租约
+
+- [x] 覆盖 SAFEARRAY 资源所属作用域存在活动 use lease 时，`TransferToVariant` 必须拒绝转移。
+- [x] 验证拒绝操作不改变原生指针、不触发销毁，且作用域仍保留唯一清理责任。
+- [x] 验证释放 lease 后可正常转移，后续 scope.Close 不会重复销毁已转移数组。
+- [x] 测试并入现有 `automation_safearray_windows_test.go`，不新增文件。
+- [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 实际执行。
+- 状态：回归测试已提交，运行验证待 CI。
+- 提交：`e0d0f51cd8385ebcf9289d770f2c94d18ad6cfa1`。
