@@ -74,6 +74,14 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 // cleanupStaleWALSnapshotTempsAtDirectory enumerates and unlinks snapshot
 // temps relative to the directory handle already pinned by WAL open.
 func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(directory *os.File) error {
+		return directory.Sync()
+	})
+}
+
+// The sync callback is invocation-scoped so tests can deterministically cover
+// directory durability failures without process-wide hooks.
+func cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory *os.File, walPath string, walFile *os.File, syncDirectory func(*os.File) error) error {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
@@ -109,7 +117,9 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 		}
 	}
 	if directoryMutated {
-		if err := directory.Sync(); err != nil {
+		if syncDirectory == nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: directory sync callback is unavailable"))
+		} else if err := syncDirectory(directory); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: %w", err))
 		}
 	}
