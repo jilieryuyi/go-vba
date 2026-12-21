@@ -15662,3 +15662,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows tests and the full CI matrix on actual runners; repair any newly exposed errors.
 - Progress: all ten invalid `uintptr`/nil comparisons found in this test file have been corrected. Executable validation remains pending.
 - Commit: `2793b0fbec439c7a7a6639a48067774a944e6485`.
+
+
+## 2026-12-21 — Repair duplicate declarations in Event Sink concurrency regression
+
+- [x] Re-audit the consolidated `automation_event_sink_windows_test.go` concurrency-release tests after the SAFEARRAY test cleanup.
+- [x] Remove the second declarations of the already-created `entered`, `resume`, and `resumeOnce` values in `TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose`; retain the original channels and deferred cleanup guard.
+- [x] Keep the repair in the existing Event Sink test file; add no new files.
+- [ ] Obtain runner-backed Windows Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; fix any confirmed issues.
+- Progress: confirmed same-scope redeclaration removed. Source-level fix committed; executable validation remains pending.
+- Commit: `506b200656c379d216de1c1e38153305da61c164`.
