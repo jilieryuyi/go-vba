@@ -1381,3 +1381,44 @@ func TestWALSnapshotTempCleanupRejectsGroupWritableDirectory(t *testing.T) {
 		t.Fatalf("temp changed despite unsafe directory permissions: got=%q err=%v", got, err)
 	}
 }
+
+
+func TestWALSnapshotPinnedTempCleanupPreservesHardLinkAlias(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"aliased.tmp")
+	alias := filepath.Join(t.TempDir(), "outside-alias")
+	const payload = "snapshot temp with external hard-link alias"
+	if err := os.WriteFile(temp, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(temp, alias); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("cleanup accepted a temp with an external hard-link alias")
+	}
+	for _, path := range []string{temp, alias} {
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != payload {
+			t.Fatalf("hard-link path %q changed: got=%q err=%v", path, got, err)
+		}
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.Contains(entry.Name(), ".cleanup-") {
+			t.Fatalf("quarantine entry leaked after rejected hard-link cleanup: %q", entry.Name())
+		}
+	}
+}
