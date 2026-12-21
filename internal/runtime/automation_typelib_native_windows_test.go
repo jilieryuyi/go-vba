@@ -1585,9 +1585,13 @@ func TestNativeAutomationReleaseCOMPointerRetainsFailedReleaseForRetry(t *testin
 	var attempts int
 	panicCause := errors.New("injected unexpected COM pointer Release panic")
 	nativeCOMReleaseCall = func(function, got uintptr) {
-		if got != pointer { t.Errorf("Release pointer=%#x, want %#x", got, pointer) }
+		if got != pointer {
+			t.Errorf("Release pointer=%#x, want %#x", got, pointer)
+		}
 		attempts++
-		if attempts == 1 { panic(panicCause) }
+		if attempts == 1 {
+			panic(panicCause)
+		}
 	}
 
 	err := nativeAutomationReleaseCOMPointer(pointer)
