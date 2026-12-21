@@ -4,6 +4,7 @@ package govba
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -106,14 +107,56 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	return nil
 }
 
-func readHostArgumentTransactionWALSnapshot(_ *os.File, walPath string) ([]byte, error) {
-	return os.ReadFile(walPath + ".snapshot")
+func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) ([]byte, error) {
+	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(file)
 }
 
 func statHostArgumentTransactionWALSnapshot(_ *os.File, walPath string) (os.FileInfo, error) {
-	return os.Stat(walPath + ".snapshot")
+	info, err := os.Lstat(walPath + ".snapshot")
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("govba: WAL snapshot is not a regular file")
+	}
+	return info, nil
 }
+
 func openHostArgumentTransactionWALSnapshot(_ *os.File, walPath string) (*os.File, error) {
-	return os.Open(walPath + ".snapshot")
+	path := walPath + ".snapshot"
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("govba: WAL snapshot is not a regular file")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	fileInfo, statErr := file.Stat()
+	pathInfo, pathErr := os.Lstat(path)
+	if statErr != nil || pathErr != nil || !fileInfo.Mode().IsRegular() ||
+		!pathInfo.Mode().IsRegular() || !os.SameFile(fileInfo, pathInfo) {
+		_ = file.Close()
+		if statErr != nil {
+			return nil, statErr
+		}
+		if pathErr != nil {
+			return nil, pathErr
+		}
+		return nil, fmt.Errorf("govba: WAL snapshot entry changed or is not a regular file")
+	}
+	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
 }
 
