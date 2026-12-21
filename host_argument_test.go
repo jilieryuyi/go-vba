@@ -28052,6 +28052,32 @@ func TestRemoveVerifiedStaleWALWriterLeaseRequiresEvidence(t *testing.T) {
 	}
 }
 
+func TestVerifiedStaleWALWriterLeaseRejectsMarkerSymlink(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "symlink.wal")
+	markerPath := path + ".writer-lock"
+	targetPath := filepath.Join(t.TempDir(), "marker-target")
+	targetData := []byte(`{"version":1,"pid":123,"hostname":"test","token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","wal_path":"` + path + `","created_at":"2026-12-22T00:00:00Z"}`)
+	if err := os.WriteFile(targetPath, targetData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(targetPath, markerPath); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(path, "operator verified that no writer can access this WAL"); err == nil {
+		t.Fatal("stale marker cleanup accepted a symlink")
+	}
+	if _, err := os.Lstat(markerPath); err != nil {
+		t.Fatalf("marker symlink was removed or changed: %v", err)
+	}
+	got, err := os.ReadFile(targetPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, targetData) {
+		t.Fatalf("symlink target changed: got %q, want %q", got, targetData)
+	}
+}
+
 func TestVerifiedStaleCleanupRemovesPartialMarker(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "partial.wal")
 	if err := os.WriteFile(path+".writer-lock", []byte(`{"version":1,"token":`), 0600); err != nil {
