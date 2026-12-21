@@ -308,7 +308,7 @@ func TestNativeInvokeScalarResultVariantClearFailureCanRetry(t *testing.T) {
 	result.layout.vt = uint16(AutomationVTBSTR)
 	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
 	calls := 0
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		calls++
 		if calls == 1 {
 			if address != result.Pointer() { t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer()) }
@@ -338,7 +338,7 @@ func TestNativeInvokeResultBSTRCopyFailureStillClearsResultVariant(t *testing.T)
 	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
 	var scope AutomationResourceScope
 	if _, err := scope.Own(result.Clear); err != nil { t.Fatal(err) }
-	nativeBSTRLenCall = func(uintptr) uintptr { return ^uintptr(0) }
+	nativeBSTRLenCall = func(unsafe.Pointer) uintptr { return ^uintptr(0) }
 	if _, err := automationValueFromNativeVariantWithScope(&result.layout, &scope); err == nil {
 		t.Fatal("BSTR copy unexpectedly succeeded with overflowing length")
 	}
@@ -447,7 +447,7 @@ func TestOwnNativeInvokeResultClosedScopeDoesNotRetryFailedClearInline(t *testin
 	var scope AutomationResourceScope
 	if err := scope.Close(); err != nil { t.Fatalf("close empty scope: %v", err) }
 	calls := 0
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		calls++
 		if address != result.Pointer() {
 			t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer())
@@ -779,9 +779,9 @@ func TestAutomationValueFromNativeVariantDecodesNestedSafeArrays(t *testing.T) {
 		return 0
 	}
 	clearCalls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
 		return 0
@@ -854,9 +854,9 @@ func TestAutomationValueFromNativeSafeArrayReleasesEarlierDispatchWhenLaterEleme
 		}
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
 		return 0
@@ -951,9 +951,9 @@ func TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences(t *
 		}
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
 		return 0
@@ -1020,9 +1020,9 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *tes
 	}()
 
 	clearCalls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
 		return 0
@@ -1100,7 +1100,7 @@ func TestCopyNativeEXCEPINFOPreservesReadableFieldsWhenOneBSTRFails(t *testing.T
 	info.dwHelpContext = 42
 	info.scode = int32(-2147352571)
 
-	nativeBSTRLenCall = func(pointer uintptr) uintptr {
+	nativeBSTRLenCall = func(pointer unsafe.Pointer) uintptr {
 		if pointer == uintptr(description) {
 			return ^uintptr(0)
 		}
