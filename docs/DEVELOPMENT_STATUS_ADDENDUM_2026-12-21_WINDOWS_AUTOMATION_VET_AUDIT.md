@@ -108,3 +108,13 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Verified the transferred VARIANT's VariantClear is the sole destruction path; later scope.Close and wrapper.Close do not destroy the SAFEARRAY again.
 - [ ] Runtime validation remains pending because the latest GitHub Actions runs are queued.
 - Commit: 2fae5850660450381618da0e83023094afc7686e.
+
+
+## 2026-12-21 — SAFEARRAY dependency-preserving ownership transfer
+
+- [x] Added `TestNativeAutomationSafeArrayTransferRejectsDependencyLinkedResource` to the existing `automation_safearray_windows_test.go`; no new test file.
+- [x] Covered the resource-scope dependency invariant: a SAFEARRAY cleanup resource referenced by another registered cleanup cannot be disowned independently during `TransferToVariant`.
+- [x] Verified rejected transfer preserves the native pointer and does not destroy it; subsequent scope cleanup destroys the SAFEARRAY and runs the dependent cleanup exactly once.
+- [ ] Windows amd64 focused/native Automation/Vet and Linux full-suite validation remain pending.
+- Commit: `1e38488d443a37ef5abcc9fb360c99689a7902af`.
+- Latest push validation is tracked separately against the current main HEAD; queued jobs are not counted as passes.
