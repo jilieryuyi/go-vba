@@ -1,3 +1,14 @@
+## 2026-12-22 — Portable WAL snapshot symlink hardening
+
+- [x] Audit the shared non-Linux snapshot read/stat/open helpers; the previous implementation followed symlinks through `os.ReadFile`, `os.Stat`, and `os.Open`.
+- [x] Make snapshot metadata inspection use `Lstat` and reject non-regular entries.
+- [x] Open snapshots only after a regular-file check, then compare the opened descriptor with a fresh `Lstat` result before exposing it.
+- [x] Verify the snapshot has a single hard link before reading; route snapshot reads through the checked open helper.
+- [x] Add `TestWALSnapshotPortableRejectsSymlinkWithoutTouchingTarget` to the existing non-Linux platform test module, covering stat/open/read and confirming target bytes and symlink entry are unchanged.
+- [ ] Review portable snapshot publication and stale-temp cleanup for same-directory replacement windows; pathname checks cannot provide descriptor-relative atomicity.
+- [ ] Obtain macOS/Windows runner validation for the new portable open behavior and Windows reparse-point semantics.
+- Progress: static snapshot symlinks and hard-link aliases are rejected on the shared non-Linux path; cross-platform runtime validation is pending.
+
 ## 2026-12-22 — Non-Linux WAL open rejects symlink/reparse entries
 
 - [x] Audit the shared `!linux` WAL open path and identify that `os.OpenFile` followed a pre-existing symlink before the caller's permission normalization.
