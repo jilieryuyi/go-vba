@@ -82,6 +82,12 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 // The sync callback is invocation-scoped so tests can deterministically cover
 // directory durability failures without process-wide hooks.
 func cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory *os.File, walPath string, walFile *os.File, syncDirectory func(*os.File) error) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, syncDirectory, nil)
+}
+
+// Hooks are scoped to one cleanup invocation; production callers do not supply
+// them. This keeps race/failure tests deterministic without global state.
+func cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory *os.File, walPath string, walFile *os.File, syncDirectory func(*os.File) error, afterQuarantine func(string) error) error {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
@@ -110,7 +116,7 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory *os.File, walPath
 			continue
 		}
 		directoryMutated = true
-		_, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name, prefix)
+		_, removeErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), name, prefix, afterQuarantine)
 		if removeErr != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
