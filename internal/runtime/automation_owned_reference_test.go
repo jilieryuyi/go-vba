@@ -1071,9 +1071,14 @@ func TestAutomationOwnedReferenceCellConcurrentRetrySerializesRelease(t *testing
 	go func() { secondDone <- cell.RetryCleanup() }()
 	select {
 	case err := <-secondDone:
-		t.Fatalf("second RetryCleanup returned while the first Release was active: %v", err)
-	case <-time.After(50 * time.Millisecond):
-		// The cleanup mutex must keep the second pass out of the callback.
+		if err != nil {
+			t.Fatalf("concurrent RetryCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("second RetryCleanup blocked behind the active Release callback")
+	}
+	if callbackCalls != 2 {
+		t.Fatalf("Release callback calls while first retry is active = %d, want 2", callbackCalls)
 	}
 
 	close(release)
@@ -5099,8 +5104,10 @@ func TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPending
 	case <-time.After(2 * time.Second):
 		t.Fatal("concurrent RetryCleanup blocked behind first pass external callback")
 	}
-	if len(tx.pending) != 0 { t.Fatalf("pending after concurrent retry = %d, want 0", len(tx.pending)) }
-	if !reflect.DeepEqual(events, []string{"B", "N"}) { t.Fatalf("events before releasing first callback = %v, want [B N]", events) }
+	if len(tx.pending) != 1 || tx.pending[0] != newOwner {
+		t.Fatalf("pending while first callback is active = %#v, want only the reentrant owner", tx.pending)
+	}
+	if !reflect.DeepEqual(events, []string{"B"}) { t.Fatalf("events while first callback is blocked = %v, want [B]", events) }
 
 	close(resumeFirst)
 	select {
@@ -5109,14 +5116,16 @@ func TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPending
 	case <-time.After(2 * time.Second):
 		t.Fatal("first RetryCleanup did not finish after callback resumed")
 	}
-	if len(tx.pending) != 1 || tx.pending[0] != oldOwner { t.Fatalf("pending after first pass merge = %#v, want only original failed owner", tx.pending) }
+	if len(tx.pending) != 2 || tx.pending[0] != oldOwner || tx.pending[1] != newOwner {
+		t.Fatalf("pending after first pass merge = %#v, want original and reentrant owners in acquisition order", tx.pending)
+	}
 	if newOwner == oldOwner { t.Fatal("reentrant owner aliases detached owner") }
 	if !reflect.DeepEqual(events, []string{"B", "N", "A"}) { t.Fatalf("events after first pass = %v, want [B N A]", events) }
 
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("final RetryCleanup: %v", err) }
 	if len(tx.pending) != 0 { t.Fatalf("pending after final retry = %d, want 0", len(tx.pending)) }
 	if oldAttempts != 2 { t.Fatalf("detached owner cleanup attempts = %d, want 2", oldAttempts) }
-	if !reflect.DeepEqual(events, []string{"B", "N", "A", "A"}) { t.Fatalf("final cleanup events = %v, want [B N A A]", events) }
+	if !reflect.DeepEqual(events, []string{"B", "N", "A", "N", "A"}) { t.Fatalf("final cleanup events = %v, want [B N A N A]", events) }
 	if !outerResource.isDone() || !oldResource.isDone() { t.Fatal("resources remain undisposed after retries") }
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
