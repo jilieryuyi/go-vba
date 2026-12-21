@@ -1974,3 +1974,39 @@ func TestWALSnapshotPinnedTempCleanupDetectsWALReplacementAfterEnumeration(t *te
 		t.Fatalf("original WAL inode was not preserved: original=%v pinned=%v errors=%v/%v", originalInfo, pinnedInfo, originalErr, pinnedErr)
 	}
 }
+
+
+func TestWALSnapshotPinnedTempCleanupAbortsAfterEnumerationError(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"owned.tmp")
+	const sentinel = "stale snapshot temp remains until enumeration succeeds"
+	if err := os.WriteFile(temp, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	injectedErr := errors.New("injected post-enumeration failure")
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func(*os.File) error {
+		syncCalls++
+		return nil
+	}, func() error {
+		return injectedErr
+	}, nil)
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("cleanup error = %v, want injected enumeration error", err)
+	}
+	if syncCalls != 0 {
+		t.Fatalf("directory sync calls = %d, want 0 before any mutation", syncCalls)
+	}
+	got, readErr := os.ReadFile(temp)
+	if readErr != nil || got != []byte(sentinel) {
+		t.Fatalf("stale temp changed after enumeration failure: data=%q err=%v", got, readErr)
+	}
+}
