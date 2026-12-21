@@ -217,7 +217,7 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	}
 	file := os.NewFile(uintptr(handle), path)
 	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
-		return nil, nil, errors.Join(err,
+		return nil, nil, errors.Join(
 			closeWindowsTransactionStoreFileOnError(file, "reject WAL entry", err),
 			closeWindowsTransactionStoreFileOnError(directory, "close WAL directory after rejection", nil))
 	}
