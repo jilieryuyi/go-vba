@@ -14425,3 +14425,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: metadata-name normalization and regression coverage committed; runner-backed CI validation remains pending.
 - Commits: `e6efe7a26de4`, `d5c8bd8e4d8e`.
+
+
+## 2026-12-21 — Verify Event Sink metadata snapshot isolation
+
+- [x] Add regression coverage proving the sink owns independent member and parameter metadata slices after construction.
+- [x] Verify mutable array-valued Optional defaults are cloned and remain unchanged when the caller later mutates its original Variant.
+- [x] Keep the regression in the existing consolidated Event Sink Windows test file.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: metadata slice and composite-default snapshot isolation regression committed; runner-backed CI validation remains pending.
+- Commit: `0b2ff1b591a8`.
