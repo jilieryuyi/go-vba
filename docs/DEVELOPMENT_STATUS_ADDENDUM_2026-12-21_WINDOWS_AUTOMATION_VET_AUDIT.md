@@ -136,3 +136,13 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Reused existing nested-array, three-level ownership-order, and failure-cleanup tests in `automation_safearray_windows_test.go`; no test file was added.
 - [ ] Windows amd64 focused SAFEARRAY tests/native Automation/Vet and Linux full-suite validation remain pending; Actions runs are queued.
 - Commits: `2c06f04d454d53067ce75ee632a16d9ed71a6427`, `a195a5ef81350711ab1c39fb97ce9f0851f357b2`.
+
+
+## 2026-12-21 — BYREF SAFEARRAY child-scope transfer
+
+- [x] Found the same active-parent-lease/disown conflict in BYREF SAFEARRAY marshalling: initial ByRef construction and VARIANT replacement hold a parent scope lease while trying to transfer an array owned by that same scope.
+- [x] Direct SAFEARRAY ByRef cells now construct/transfer through a short-lived child scope.
+- [x] VT_VARIANT array replacement now constructs and transfers in a child scope, registers the staged temporary VARIANT cleanup, and only then clears/replaces the original cell. A failed original VariantClear retains the replacement for scope cleanup/retry.
+- [x] Existing initial-array and transactional-replacement tests cover the affected paths; no new test file was added.
+- [ ] Windows amd64 native Automation/Vet and Linux full-suite validation remain pending; Actions runs are queued.
+- Commit: `de61b614f5c6e63cbc9c89175e92c62fa7b53451`.
