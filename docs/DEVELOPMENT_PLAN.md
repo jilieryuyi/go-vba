@@ -17287,3 +17287,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep all regressions in `host_argument_platform_windows_test.go`; no new test file.
 - [ ] Verify Windows compile and native tests, then Linux/macOS regression, race and Vet. CI runner execution remains pending; no local Windows runner is available in this workflow.
 - Progress: Windows helper implementation committed in `5c10d492`, import correction in `e6ca49c2`, and grouped regression in `bbb74c4e`; runtime validation pending.
+- [x] Follow-up review: make Windows snapshot stat open the snapshot through the same validated handle path as snapshot reads, so `statHostArgumentTransactionWALSnapshot` cannot bypass hard-link rejection.
+- Progress update: stat/read share the single-link check after commit `cd83abfa`; Windows runtime and CI execution are still pending.
