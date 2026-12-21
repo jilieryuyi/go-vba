@@ -136,3 +136,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Updated existing ByRef tests to pass typed pointers directly, including aliased target synchronization coverage. No new test file was added.
 - Commits: `99aa26880b1fb089cedbd51f0d3d5c6f8bb6239f`, `130b938a94d744a8fd646ef9eb32db46a89b3714`, `128d113cd5678c9aed77234417fbf8ad2268e2a5`, `9d4a5d19f8bd97e1b9b3d5616a65581e2cc72e89`.
 - Windows native execution is pending; no Vet/test pass is claimed.
+
+## Event Sink EXCEPINFO BSTR typed fields (2026-12-21)
+
+- Changed `nativeEventEXCEPINFO.Source`, `Description`, and `HelpFile` from uintptr to `unsafe.Pointer`, matching the COM EXCEPINFO pointer fields and keeping the BSTR pointers typed while owned by the caller's EXCEPINFO.
+- BSTR allocation and release seams retain their uintptr ABI signatures; conversion occurs at the allocation-result or immediate OleAut32 call boundary. Allocation rollback still tracks each allocated BSTR and clears the EXCEPINFO on failure.
+- Updated the existing event-sink tests to read/free typed BSTR fields, and added Windows/amd64 EXCEPINFO size/offset assertions (64 bytes; Source 8, Description 16, HelpFile 24). No new test file was added.
+- Commits: `8482d868bd3b1fc97206e42a0b4a349cc3180945`, `6619e366af5895a24e071bc9d15e0566b3fa7e0c`, `6c3e960c8aaa98373ea26f4ea6121ee2fe4f90ee`, `8927822a7014530e5c1b7701ee23c57856288823`, `5e3b35acc484614729844e8335dfe3ea6faf2170`.
+- Actions runs #26588–#26592 were queued at the latest inspection; no Windows or Linux validation pass is claimed.
