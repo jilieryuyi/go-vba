@@ -1030,10 +1030,8 @@ func coerceNativeEventByRefValue(base AutomationVARTYPE, value AutomationValue) 
 // immediate destroy remains owned by the construction scope for retry.
 func destroyTransferredEventByRefSafeArray(scope *AutomationResourceScope, pointer uintptr) error {
 	if pointer == 0 { return nil }
-	if err := procSafeArrayDestroy.Find(); err != nil {
-		return errors.Join(err, scope.Close())
-	}
 	resource, ownErr := scope.Own(func() error {
+		if err := procSafeArrayDestroy.Find(); err != nil { return err }
 		var destroyErr error
 		callbackErr := runNativeAutomationCallback("SafeArrayDestroy failed event ByRef replacement", func() error {
 			hr := safeArrayDestroyCall(pointer)
