@@ -13163,3 +13163,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - 状态：实现与回归测试已提交，待 CI 验证。
 - 实现提交：`21dd028b5dc852dbca2cdd3d83774e2766e89db2`。
 - 测试提交：`92a147216c006e2f62a9167b36068067bab59054`。
+
+
+## 2026-12-21 增量计划：失败递归 SAFEARRAY 子作用域清理
+
+- [x] 修复递归 SAFEARRAY 构建失败时未关闭局部 child scope 的资源泄漏。
+- [x] child scope 首次 Close 失败时，将其 Close 重试回调登记到父 scope，确保嵌套描述符清理失败后仍可恢复。
+- [x] 在现有 `automation_safearray_windows_test.go` 增加失败构建 + 首次 SafeArrayDestroy 失败的回归测试，验证 child 重试先于 parent 销毁，且成功后重复 Close 不重复释放。
+- [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 执行。
+- 状态：实现和回归测试已提交，待 CI 验证。
+- 实现提交：`2bf112b6ae697ead12652359272af444241659bb`、`e50d60f927093c51cfdd4e2473b663837eb0b006`。
+- 测试提交：`c2b21b10cfa1abfacd96f5870257cd7eeb131903`。
