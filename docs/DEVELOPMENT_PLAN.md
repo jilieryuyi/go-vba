@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL stale-marker non-regular entry regression
+
+- [x] Add a grouped regression proving stale cleanup rejects a directory at the writer-lock marker path and leaves that directory intact.
+- [x] Keep the symlink-target preservation regression in the same host-argument test module; no new test file was introduced.
+- [x] Re-audit platform primitives: Linux has directory-relative openat support; the current non-Linux implementation uses pathname operations, and the repository targets Go 1.23. A portable atomic unlink implementation is not yet established.
+- [ ] Implement and validate directory-handle-relative marker inspection/removal on macOS and Windows, or document and implement a safe platform-specific fail-closed contract without breaking supported cleanup workflows.
+- [ ] Add deterministic parent-directory replacement coverage where the platform primitives permit it.
+- [ ] Obtain runner-backed Linux, macOS, and Windows CI results and repair any failures; latest observed run #27910 remains queued.
+- Progress: marker type validation and symlink/directory regression coverage are committed. Full cross-platform TOCTOU closure and CI verification remain open.
+
 ## 2026-12-22 — WAL stale marker file-type hardening
 
 - [x] Reject stale writer-lock markers unless the directory entry and opened file are regular files; this prevents cleanup from following a marker symlink to an unrelated target.
