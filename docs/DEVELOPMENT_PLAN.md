@@ -18652,3 +18652,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Investigate whether supported no-replace rename primitives exist for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not replace `unlinkat` with ordinary rename.
 - [ ] Add/extend tests in existing grouped platform test files for the exact platform/release guarantees, and run native BSD/AIX/Solaris validation when runners are available.
 - Progress: source-level primitive inventory complete; FreeBSD 16 has a guarded exclusive-quarantine path, while older/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
+
+
+## 2026-12-22 — Enable FreeBSD 15.1 atomic WAL lease quarantine
+
+- [x] Verify upstream FreeBSD syscall table assigns `renameat2` syscall number 602 and takes `(oldfd, old, newfd, new, flags)`; `AT_RENAME_NOREPLACE` is flag value 1.
+- [x] Verify FreeBSD 15.1 includes `renameat2(2)` (not only FreeBSD 16.0); `kern.osreldate` for 15.1 is 1501000.
+- [x] Correct the runtime gate from `osrel >= 1600000` to `osrel >= 1501000`, retaining the old-kernel fallback and avoiding syscall 602 on pre-15.1 kernels.
+- [x] Add a pure version-boundary regression test and a FreeBSD-native deterministic replacement test: replace the marker after identity capture, ensure the quarantined replacement is restored and the displaced original remains untouched.
+- [x] Keep BSD tests grouped in one FreeBSD-specific test file rather than scattering test files by individual behavior.
+- [ ] Run the new tests on native FreeBSD 15.1 and 16.x; cross-compilation alone cannot validate syscall behavior or filesystem support.
+- [ ] Check supported filesystems for `AT_RENAME_NOREPLACE` behavior; `EOPNOTSUPP` must remain a safe refusal rather than falling back to ordinary rename.
+- Progress: source gate and regression coverage updated; runtime validation pending native FreeBSD CI.
