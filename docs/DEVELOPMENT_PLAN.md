@@ -17503,3 +17503,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute the focused test and full validation matrix; no local runtime execution is available in this workflow.
 - Progress: implementation correction committed as `0d43d946`. The previous checkpoint's completion claim was premature because its implementation edit had not changed the guard; this checkpoint records and closes that discrepancy.
 - CI: run `50885663119` targets `0d43d9461665ed23e002e6a3f843215eb3aae65a`; Linux, Windows, and macOS jobs remain queued with no steps/logs.
+
+
+## 2026-12-22 — Stale-lease verification assertion contract
+
+- [x] Clarify the exported cleanup API documentation: the required non-empty verification argument is a caller assertion only; the library does not validate its truth or persist it as an audit record.
+- [x] State that applications requiring an audit trail must retain the operator verification record separately.
+- [ ] Execute focused WAL lease tests and the full platform validation matrix when Actions runners are available.
+- Progress: API contract clarified in code documentation; no runtime behavior changed.
