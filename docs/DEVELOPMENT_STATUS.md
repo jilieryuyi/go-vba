@@ -25290,3 +25290,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The invocation-scoped post-quarantine callback injects a failure without replacing the original marker path. The regression verifies the injected cause is preserved, the original marker payload and inode are restored, and no quarantine entry remains.
 - This covers the successful rollback branch complementary to the existing restore-collision preservation regression; no production change was needed.
 - No local Go test execution is claimed. Runner-backed Linux/macOS/Windows validation remains pending; inspect the push workflow for this test commit and repair any executed failures.
+
+
+## CI checkpoint — WAL lease-marker restore regression
+
+- Main HEAD at inspection: `8ea32eb6e370be547e4a39dac721ea1fef18c1de` (plan/status documentation follow-up).
+- Test commit `403b59e086fb1e2749a9b1660f511bede61c7eef` has push run #28107 (ID `50868224526`); Linux Go 1.23, macOS Unix, and Windows native Automation jobs are all queued with `steps: null`. Latest documentation HEAD run #28108 (ID `50868286255`) is likewise queued.
+- No runner-backed test result is available. A local clone/test attempt could not resolve github.com in the execution environment, so no local Go test pass is claimed.
+- Continue source/test work while queued; when jobs start, inspect actual logs and repair actionable failures rather than treating queue state as a code failure.
