@@ -393,6 +393,32 @@ func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateVariableKind(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		kind int32
+		wantError bool
+	}{
+		{name: "per instance", kind: 0},
+		{name: "static", kind: 1},
+		{name: "constant", kind: 2},
+		{name: "dispatch", kind: 3},
+		{name: "negative", kind: -1, wantError: true},
+		{name: "unknown", kind: 4, wantError: true},
+		{name: "large", kind: 0x7fffffff, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateVariableKind(tc.kind)
+			if tc.wantError && (err == nil || !strings.Contains(err.Error(), "invalid VARKIND")) {
+				t.Fatalf("validation error = %v, want invalid VARKIND", err)
+			}
+			if !tc.wantError && err != nil {
+				t.Fatalf("valid VARKIND %d rejected: %v", tc.kind, err)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateFunctionDescriptorCodes(t *testing.T) {
 	for _, tc := range []struct {
 		name string
