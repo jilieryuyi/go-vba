@@ -13959,3 +13959,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Commit: `b10432f8`.
 - CI: run #27012 (`50725451036`) was created for the code commit and is pending with no jobs exposed at inspection. Earlier queued runs were cancelled before job creation; neither state is a passing test result.
 - Next: continue reviewing descriptor bounds/layout and determine a maintainable fake-ITypeInfo seam; do not introduce unsafe callback tricks merely to claim integration coverage.
+
+## 2026-12-21 — Complete failed-output cleanup audit across TypeInfo/TypeLib acquisition
+
+- [x] Extend the failed-HRESULT cleanup review beyond the initial TypeInfo function/variable paths.
+- [x] Release non-nil `GetRefTypeInfo` output from nested TYPEDESC resolution when the call reports failure.
+- [x] Release non-nil `GetLibAttr` output when `ITypeLib.GetLibAttr` reports failure.
+- [x] Apply the same TYPEATTR failure cleanup to Metadata, Functions, ImplementedTypes, and Variables.
+- [x] Confirm successful-path descriptor releases and BSTR cleanup remain present by source review; all returned child ITypeInfo/ITypeLib references have explicit Close/release paths.
+- [ ] Run Windows native and cross-compile checks plus Linux full/race/Vet; no executable test result is available from source review alone.
+- Progress: failed-HRESULT output cleanup review now covers ITypeLib/ITypeInfo references, TYPEATTR/TLIBATTR, FUNCDESC, and VARDESC acquisition paths. Runtime validation remains pending.
+- Commits: `b10432f8` (initial cleanup hardening), `3ac735a5` (remaining TYPEATTR sites), `049d0ce9` (nested type reference and TLIBATTR).
+- CI: prior run #27012 (`50725501374` after the docs commit) is pending with no jobs exposed at last check; rapid same-ref pushes have cancelled preceding queued runs. No run is marked as passed.
+- Next: batch the next code increment before updating this plan again; inspect ABI layout assertions and bounds for descriptor-derived arrays, then decide whether an injectable COM-call seam is maintainable without unsafe Go callbacks.
