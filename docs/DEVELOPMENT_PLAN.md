@@ -1,3 +1,13 @@
+## 2026-12-21 — TypeLib Snapshot child-reference panic safety
+
+- [x] Add an immediate deferred ITypeInfo.Close fallback for each child acquired by ITypeLib.Snapshot, so a panic during SnapshotType cannot strand the COM reference.
+- [x] Preserve both SnapshotType and explicit Close failures with errors.Join; keep normal-path release reporting.
+- [x] Keep the change in the existing native TypeLib implementation; no new test file.
+- [ ] Validate Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- [ ] Continue fault-injection coverage for TypeInfo/TypeLib partial outputs and BSTR/VARIANT cleanup.
+- Progress: panic fallback and dual-error propagation implemented; executable CI validation remains pending.
+- Commit: 1e21aaebc93ad3ac9d8eeb55d0f6d4b338b3ccdd.
+
 ## 2026-12-21 — TypeInfo descriptor cleanup on early returns
 
 - [x] In `Functions`, defer `ReleaseTypeAttr` immediately after validating the acquired TYPEATTR pointer; validation failures and later vtable/method lookup errors can no longer bypass release.
