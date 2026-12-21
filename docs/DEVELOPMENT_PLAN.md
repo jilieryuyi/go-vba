@@ -13707,3 +13707,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: regression authored and committed; CI validation pending.
 - Test commit: `7bedfe2ced83d1a3507c153dc482543a6e4f0da1`.
 - Next: inspect the CI queue and continue with another distinct cleanup ownership transition only after checking existing regression coverage.
+
+
+## 2026-12-21 — Independent dependent-Stage progress during Clone Rollback failure
+
+- [x] Remove the blanket Clone Rollback queue-empty gate before retrying the dependent Stage queue; the cleanup dependency registry already determines whether each dependent snapshot is safe to release.
+- [x] Preserve explicit cross-queue ordering: dependent snapshots linked to a pending Clone Rollback token remain blocked by token readiness checks.
+- [x] Add a regression in the existing root `host_argument_test.go`: a failed Clone Rollback no longer starves an independent dependent Stage snapshot, while Host Close remains blocked until all obligations converge.
+- [x] Assert the failed Clone Rollback token remains correctly owned, the independent dependent snapshot is released exactly once, and the registry validates before and after retry.
+- [ ] Run focused Host transaction tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; no validation pass is claimed.
+- Progress: implementation and regression committed; CI validation pending.
+- Implementation commit: `96987c792bba39e533334929d687ba8ac5095f67`.
+- Test commit: `22778c34507a5277b1e562a5fd3d5d994bd702ae`.
+- Next: inspect CI runner allocation; then continue auditing cross-queue cleanup ordering and nested SAFEARRAY/UDT object graphs.
