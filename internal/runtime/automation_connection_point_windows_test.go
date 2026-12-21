@@ -1360,3 +1360,58 @@ func TestNativeAutomationConnectionPointCloseReleasePanicRetainsReferenceForRetr
 		t.Fatalf("Release calls after idempotent Close=%d; want 2", calls)
 	}
 }
+
+
+func TestNativeAutomationConnectionPointCloseMissingReleaseEntryRetainsReferenceForRetry(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	var calls atomic.Int32
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer {
+			t.Errorf("Release pointer=%#x want %#x", pointer, pointPointer)
+		}
+		calls.Add(1)
+	}
+
+	// IUnknown::Release is vtable slot 2. A malformed interface must not
+	// consume the wrapper's only reference or mark the point closed.
+	pointObject.vtable[2] = 0
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	if err := point.Close(); err == nil || !strings.Contains(err.Error(), "Release vtable entry is NULL") {
+		t.Fatalf("Close with missing Release entry error=%v; want NULL-entry validation error", err)
+	}
+	point.mu.Lock()
+	pointer, closed, closing := point.pointer, point.closed, point.closing
+	point.mu.Unlock()
+	if pointer != pointPointer || closed || closing {
+		t.Fatalf("state after rejected Release entry: pointer=%#x closed=%v closing=%v", pointer, closed, closing)
+	}
+	if got := calls.Load(); got != 0 {
+		t.Fatalf("native Release calls with missing entry=%d; want 0", got)
+	}
+
+	// Repair the fixture's vtable and retry. The retained pointer must still
+	// be released exactly once, and subsequent Close calls must be idempotent.
+	pointObject.vtable[2] = 3
+	if err := point.Close(); err != nil {
+		t.Fatalf("retry Close after repairing Release entry: %v", err)
+	}
+	point.mu.Lock()
+	pointer, closed, closing = point.pointer, point.closed, point.closing
+	point.mu.Unlock()
+	if pointer != 0 || !closed || closing {
+		t.Fatalf("state after Release retry: pointer=%#x closed=%v closing=%v", pointer, closed, closing)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("native Release calls after retry=%d; want exactly 1", got)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("native Release calls after idempotent Close=%d; want 1", got)
+	}
+}
