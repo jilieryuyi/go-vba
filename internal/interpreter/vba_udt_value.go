@@ -118,6 +118,9 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 	if file.recordLen != int64(layout.Size) {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: configured Random record length is %d bytes; layout requires exactly %d", layout.Name, file.recordLen, layout.Size)
 	}
+	if _, err := randomRecordOffset(record, file.recordLen); err != nil {
+		return runtime.Variant{}, fmt.Errorf("Get: %w", err)
+	}
 	codec := c.currentFileTextCodec()
 	if err := validateVBAUDTDestinationShape(layout, destination); err != nil {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: invalid Get destination: %w", layout.Name, err)
