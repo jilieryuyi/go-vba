@@ -1,3 +1,13 @@
+## Continuation — 2026-12-21 17:46 +08:00
+
+- Main-branch test commit: `91ac2c3399a4aa1129f8027a9cb5533021bf856d`; plan commit: `a243287b8a6d37927575a32c712e734cfff9c411`; status commit: `3980ce409b02656beeca2526207c3d8b20c6b449`.
+- Extended the existing native TypeLib recursive-descriptor test with self-referential VT_SAFEARRAY and CARRAY/ARRAYDESC.Element cases, in addition to the existing pointer cycle and 32/33-depth boundary checks. No new test file.
+- Source/test work is committed; Windows native Automation, Linux full/race/Vet, and Windows cross-compilation remain unverified until Actions supplies actual steps and logs.
+- Previous HEAD run #27397 (ID `50773114860`) had Windows native Automation and Linux Go 1.23 jobs queued with no steps/logs. Inspect runs for the new commits and fix any actionable failures.
+- Next: validate the newly covered recursive paths, then continue the native TypeLib descriptor ownership/metadata audit.
+
+---
+
 ## Partial Module Static cleanup retry coverage — 2026-12-11
 
 - Expanded `TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails` with two sibling Module Static Environments: the first closes successfully and the second has an injected transient Release failure.
