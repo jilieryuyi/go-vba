@@ -16926,3 +16926,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add a deterministic regression for WAL path replacement during enumeration (before the first quarantine mutation) if a local, invocation-scoped seam can be introduced without package-global hooks; keep it in the existing Linux platform test file.
 - [ ] Execute the focused WAL cleanup/checkpoint suite, full Linux tests, race, Vet, and macOS/Windows jobs; inspect logs and repair any failures. Do not mark queued jobs as passed.
 - Progress: source-level caller-abort audit complete; no production change was justified by this audit. At HEAD `e65b4e4a`, push run `50863940566` has Windows native Automation, macOS Unix validation, and Linux Test jobs all `queued`; there are no executed failure logs to repair yet. Runtime validation remains pending.
+
+
+## 2026-12-22 — Detect WAL replacement immediately after stale-temp enumeration
+
+- [x] Add an invocation-scoped callback seam immediately after Linux pinned-directory ReadDir completes and before permission checks/quarantine mutations; existing production entry points pass nil and retain unchanged behavior.
+- [x] Add a deterministic regression to the existing host_argument_platform_linux_test.go: replace the WAL pathname after enumeration, then verify cleanup returns ErrHostArgumentTransactionWALPathReplaced, completes only against the pinned original directory, syncs that directory, and preserves both the replacement WAL bytes and original open inode.
+- [x] Keep coverage in the existing Linux platform test module; no additional test file or process-global hook.
+- [ ] Execute the focused test, Linux full/race/Vet suites, and macOS/Windows CI; inspect actual logs and fix any failures before claiming validation.
+- Progress: implementation commit ad190d5149b1afa1774d01004112959bc9cd4c65; regression commit 2a480857e646602c7012ef63cb2f52e9ecd3c64c. Push run 50864160607 is queued; runtime validation remains pending.
