@@ -8,9 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
-	"syscall"
 
 	"golang.org/x/sys/unix"
 )
@@ -133,7 +131,7 @@ func removeDarwinRecoveryTempAtDirectoryWithRename(
 	name string,
 	expected os.FileInfo,
 	beforeQuarantine func() error,
-	renameEntry func(int, string, int, string, uint) error,
+	renameEntry func(int, string, int, string, int) error,
 ) error {
 	if dir == nil || expected == nil || !expected.Mode().IsRegular() || renameEntry == nil {
 		return fmt.Errorf("govba: Darwin recovery temp identity or exclusive rename primitive is unavailable")
@@ -187,5 +185,3 @@ func removeDarwinRecoveryTempAtDirectoryWithRename(
 	return nil
 }
 
-var _ = filepath.Separator
-var _ = syscall.O_NONBLOCK
