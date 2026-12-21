@@ -281,9 +281,9 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 // The cleanup mutex serializes drain/restore cycles, while cell.mu is never held
 // across an Automation Release callback. Host callbacks may re-enter the cell
 // (for example, to inspect its closed state) without deadlocking the owner.
-// RetryCleanup retries releases that previously failed during Write or Close.
-// Call RetryCleanupStatus when the caller must distinguish an idle/in-flight
-// cleanup pass from a fully drained cell.
+// The retry is non-blocking when another cleanup pass is active; callers that
+// need to distinguish an in-flight pass from a fully drained cell should use
+// RetryCleanupStatus.
 func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 	_, err := cell.RetryCleanupStatus()
 	return err
