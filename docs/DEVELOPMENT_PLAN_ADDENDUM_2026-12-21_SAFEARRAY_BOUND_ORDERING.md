@@ -125,3 +125,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Asserted temporary VARIANT cleanup destroys grandchild before child, then scope cleanup destroys root.
 - [x] Asserted repeated scope Close does not repeat successful destruction.
 - [ ] CI pending for the three-level regression commit; no local execution is available here.
+
+## Follow-up — ReDim Preserve rollback cleanup retry
+
+- [x] Add a regression in the existing `internal/runtime/variant_test.go` for a ReDim Preserve operation that acquires one destination object lease, then fails while retaining a later source element.
+- [x] Inject a transient Release failure while rolling back the partially built destination and assert that the failed cleanup remains in the source array's durable cleanup queue.
+- [x] Retry the retained cleanup and verify the pending entry is removed and the destination lease is released exactly once after the successful retry; no new test file added.
+- [ ] Validate focused runtime tests, full Linux tests/race/vet, and Windows native Automation tests in GitHub Actions. Latest main push run #26870 (ID `50716806484`) is pending; the previous run #26869 was cancelled. No test pass is claimed.
+- Progress: regression authored; runtime validation pending.
+- Evidence: implementation fix `c4af772ff90f5a091164b721fb8dce188a8494cf`; regression and plan update are tracked in the current continuation.
+- Next: extend ReDim Preserve rollback coverage to multiple destination leases with mixed successful and failed Release callbacks, then audit cleanup-queue drain ordering/reentrancy and continue SAFEARRAY multidimensional index/ownership coverage.
