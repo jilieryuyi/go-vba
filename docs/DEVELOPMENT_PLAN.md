@@ -5,6 +5,8 @@
 - [x] Keep the new case in the existing `mixed_nested_object_cleanup_panic_retry_test.go`; no new test file.
 - [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows CI; inspect runner logs and repair confirmed failures.
 - Progress: regression committed; execution validation pending.
+- Commit: `9989800a5aa3a8ef479ec5cec040d74feff02a2e`.
+- CI: Actions run #27445 (ID `50782274244`); Linux Go 1.23 and Windows native Automation are queued with no execution steps. Older runs #27440–#27444 are also queued; no pass/failure is inferred.
 ## 2026-12-21 — Verify successful VBA Array ownership transfer
 
 - [x] Add a complementary success-path regression: evaluated object references remain owned by the returned Array and are released exactly once when the result and context are closed.
