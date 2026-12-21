@@ -109,6 +109,81 @@ func TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot(t *testing.T) {
 	if err := source.Do(func() error { return reference.Close() }); err != nil { t.Fatal(err) }
 }
 
+func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *testing.T) {
+	unknown, keepUnknown := newMarshaledTestCOMPointer()
+	defer keepUnknown()
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+
+	oldMarshal, oldRelease, oldReleaseData := nativeCOMMarshalCall, nativeCOMReleaseCall, nativeCOMReleaseMarshalDataCall
+	defer func() {
+		nativeCOMMarshalCall = oldMarshal
+		nativeCOMReleaseCall = oldRelease
+		nativeCOMReleaseMarshalDataCall = oldReleaseData
+	}()
+
+	var temporaryReleaseAttempts, streamReleaseAttempts, releaseMarshalDataAttempts int
+	temporaryReleasePanic := errors.New("injected temporary AddRef Release panic")
+	marshalDataPanic := errors.New("injected CoReleaseMarshalData panic")
+	nativeCOMMarshalCall = func(iid, pointer, streamOut uintptr) uintptr {
+		if pointer != unknown {
+			t.Errorf("marshal pointer=%#x want=%#x", pointer, unknown)
+		}
+		*(*uintptr)(unsafe.Pointer(streamOut)) = stream
+		return 0
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		switch pointer {
+		case unknown:
+			temporaryReleaseAttempts++
+			if temporaryReleaseAttempts == 1 {
+				panic(temporaryReleasePanic)
+			}
+		case stream:
+			streamReleaseAttempts++
+		default:
+			t.Errorf("unexpected Release pointer %#x", pointer)
+		}
+	}
+	nativeCOMReleaseMarshalDataCall = func(pointer uintptr) uintptr {
+		if pointer != stream {
+			t.Errorf("CoReleaseMarshalData stream=%#x want=%#x", pointer, stream)
+		}
+		releaseMarshalDataAttempts++
+		if releaseMarshalDataAttempts == 1 {
+			panic(marshalDataPanic)
+		}
+		return 0
+	}
+
+	_, err := marshalNativeAutomationPointer(unknown, NativeAutomationInterfaceID(nativeCOMIIDDispatch))
+	if !errors.Is(err, temporaryReleasePanic) || !errors.Is(err, marshalDataPanic) {
+		t.Fatalf("marshal cleanup error=%v want both injected panics", err)
+	}
+	var cleanupErr *NativeAutomationReferenceCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("marshal cleanup error type=%T want *NativeAutomationReferenceCleanupError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("failed marshal rollback did not retain its cleanup scope")
+	}
+	if temporaryReleaseAttempts != 1 || releaseMarshalDataAttempts != 1 || streamReleaseAttempts != 0 {
+		t.Fatalf("initial attempts: temporary Release=%d marshal data=%d stream Release=%d want 1/1/0",
+			temporaryReleaseAttempts, releaseMarshalDataAttempts, streamReleaseAttempts)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("retry marshaled stream rollback: %v", err)
+	}
+	if temporaryReleaseAttempts != 1 || releaseMarshalDataAttempts != 2 || streamReleaseAttempts != 1 {
+		t.Fatalf("after retry: temporary Release=%d marshal data=%d stream Release=%d want 1/2/1",
+			temporaryReleaseAttempts, releaseMarshalDataAttempts, streamReleaseAttempts)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed marshal cleanup status=%#v want zero owned complete scope", status)
+	}
+}
+
+
 func TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease(t *testing.T) {
 	target, err := NewNativeAutomationMTA()
 	if err != nil { t.Fatal(err) }
