@@ -25146,3 +25146,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Refactored the Linux check into the same helper boundary and kept the platform-specific regressions in the existing consolidated files: `host_argument_platform_linux_test.go` and `host_argument_platform_windows_test.go`. No new test file was added.
 - Commits: Linux helper `7d1368b2`; fallback verifier `24cb39e0`; fallback helper `54a6958e`; Windows helper `99664e18`; Windows regression `6e39bc68`.
 - CI runs #27885–#27890 are queued with no runner execution at the latest check. Windows syscall compilation and all Linux/Windows runtime validation remain pending; queued status is not counted as pass.
+
+
+## 2026-12-22 — Extend WAL hard-link alias guard to BSD and macOS
+
+- The prior no-op link-count helper applied to every non-Linux/non-Windows platform. Darwin, FreeBSD, OpenBSD, NetBSD, and DragonFly expose `Stat_t.Nlink`, so leaving them on the no-op path would retain the same hard-link alias bypass.
+- Added a platform helper for those five Unix targets and narrowed the no-op fallback build constraint. Added regression coverage to the existing `host_argument_platform_unix_test.go`, verifying alias creation is rejected for both an existing handle and a new open, and that removing the alias restores the original handle.
+- No new test file was added. Linux already has its platform-specific regression; Windows retains its native handle-metadata helper and grouped Windows regression.
+- Validation: implementation is not yet runner-validated. Current Actions runs #27885–#27891 remain queued without executed steps; queued runs are not passes. Native Darwin/BSD runtime coverage is not currently configured in CI and remains an explicit validation gap.

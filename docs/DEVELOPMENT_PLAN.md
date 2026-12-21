@@ -16321,3 +16321,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add the Windows hard-link alias regression to the existing `host_argument_platform_windows_test.go`; keep Linux regression grouped in `host_argument_platform_linux_test.go`.
 - [ ] Run Linux full/race/Vet and Windows native/full/Vet/checkptr plus amd64/arm64 cross-compilation on actual Actions runners; verify Windows SDK/Go syscall compatibility.
 - Progress: Linux helper refactor `7d1368b2`; fallback verifier/helper `24cb39e0`, `54a6958e`; Windows helper `99664e18`; grouped Windows regression `6e39bc68`. All changes are committed; CI runs are queued without runner execution, so validation remains pending.
+
+
+## 2026-12-22 — Extend WAL hard-link alias guard to BSD and macOS
+
+- [x] Audit the non-Linux fallback and confirm Darwin, FreeBSD, OpenBSD, NetBSD, and DragonFly expose the hard-link count through `syscall.Stat_t.Nlink`; a no-op fallback left the same WAL alias risk open on these Unix targets.
+- [x] Add a shared Unix link-count helper for those five targets and narrow the no-op helper to platforms without the implemented link-count API.
+- [x] Add the hard-link create/reject/remove/recover regression to the existing `host_argument_platform_unix_test.go`; no new test file.
+- [ ] Validate formatting and compile/runtime behavior on native Darwin/BSD runners, plus Linux full/race/Vet and Windows native/full/Vet/checkptr and amd64/arm64 cross-compilation.
+- Progress: source, grouped Unix regression, and this plan update are committed together; native Darwin/BSD runner validation remains pending.
