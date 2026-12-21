@@ -70,7 +70,7 @@ func populateNativeAutomationVariantArg(value AutomationValue, layout *nativeVAR
 		return fmt.Errorf("native VARIANTARG marshalling does not yet support VARTYPE %#x", value.VARTYPE)
 	}
 	if value.VARTYPE == AutomationVTDecimal {
-		if err := writeNativeAutomationDecimal(uintptr(unsafe.Pointer(layout)), value.Value.(string)); err != nil { return err }
+		if err := writeNativeAutomationDecimal(unsafe.Pointer(layout), value.Value.(string)); err != nil { return err }
 		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(unsafe.Pointer(layout)), 2), uint16(AutomationVTDecimal))
 		return nil
 	}
