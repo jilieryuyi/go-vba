@@ -16293,3 +16293,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to the existing `host_argument_test.go` module that replaces the WAL directory, copies the marker bytes into the replacement, and verifies acquire/release fail closed without deleting the replacement marker.
 - [ ] Run focused WAL writer-lease tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: implementation commit `509ed26d5bc314ac5957d723799444f2c8c0b72e`; regression commit `48936f16685b0eb0e661832a53d88488fa836925`. Runner-backed validation pending.
+
+## 2026-12-22 — WAL parent-directory path identity
+
+- [x] Audit the pinned-directory WAL identity check for parent-directory replacement at the configured pathname.
+- [x] Compare the currently named parent directory with the already-open directory handle before checking the WAL file entry, on Linux and other supported platforms.
+- [x] Add a regression to the existing `host_argument_test.go` proving a renamed WAL directory replaced by a new directory at the same path is rejected, then restore the original directory for safe lease cleanup.
+- [ ] Run focused WAL identity tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: platform guards `f791753f`, `99715234`, cleanup `43e124d0`; regression `a1a67a2f`. Runner-backed validation pending.
