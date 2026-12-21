@@ -24476,3 +24476,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added null-vtable/null-slot and slot-offset overflow checks for ITypeLib `GetTypeInfoCount` and `GetTypeInfo`; tests are consolidated in `internal/runtime/automation_typelib_native_windows_test.go`.
 - Current validation: not yet executed on a runner. Do not mark Windows native tests, Linux full/race/Vet, or Windows cross-compilation as passed until Actions reports completed successful jobs.
 - Continue with the remaining TypeInfo vtable calls and retain the existing descriptor Release paths on every early return.
+
+## 2026-12-21 — Native ITypeInfo vtable validation increment
+
+- Added `nativeAutomationTypeInfoMethod` with nil object/vtable/slot and uintptr overflow validation.
+- Applied it to Metadata's GetTypeAttr, ReleaseTypeAttr and GetDocumentation slots; GetContainingTypeLib; and nested TYPEDESC GetRefTypeInfo.
+- Added nil, valid, missing-slot, slot-overflow and address-overflow tests in the existing `automation_typelib_native_windows_test.go`.
+- Remaining: migrate Functions/Variables/ImplementedTypes vtable access and verify descriptor release obligations; execute Windows native/Vet, Linux full/race/Vet and Windows amd64/arm64 cross-compilation.
+- CI checkpoint before this increment: push run #27044 (ID `50727424187`) for HEAD `cf87fa9d4cfc67230fba1ad4aaacf4bdaed1c1ef` was pending. No pass is claimed.
