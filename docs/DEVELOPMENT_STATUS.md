@@ -1,3 +1,12 @@
+## 2026-12-21 — Connection Point Release panic retry
+
+- [x] Added a deterministic regression for a panic in the first native Release callback.
+- [x] Asserted that the failed Close retains its COM pointer, does not mark the point closed, and clears the closing guard so cleanup can be retried.
+- [x] Asserted retry succeeds exactly once and subsequent Close is idempotent.
+- [ ] Windows native execution, Vet/checkptr, and Linux full-suite validation pending; queued Actions are not counted as passes.
+- Source commit: `182ec7dd3de9a973d3d498870aa3ab0839a26c25`.
+- Status: test committed; CI validation pending.
+
 ## 2026-12-21 — Connection Point concurrent Close exclusion
 
 - [x] Added a regression to the existing connection-point Windows test module. The first native Release is held in flight while a second Close is attempted.
