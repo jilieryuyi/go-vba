@@ -489,9 +489,23 @@ func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 // cleanupFailedNativeSafeArrayDecode rolls back a possibly partially decoded
 // current element, then all earlier elements in reverse decode order.
 func cleanupFailedNativeSafeArrayDecode(current AutomationValue, previous []AutomationValue, scope *AutomationResourceScope) error {
-	cleanupErr := cleanupDecodedAutomationValue(current, scope)
-	for i := len(previous)-1; i >= 0; i-- {
-		cleanupErr = errors.Join(cleanupErr, cleanupDecodedAutomationValue(previous[i], scope))
+	// Keep rollback as one ordered obligation. Registering each failed element
+	// independently would make the scope's LIFO retry reverse this order again,
+	// potentially releasing earlier elements before the partially decoded one.
+	cleanup := func() error {
+		var result error
+		result = errors.Join(result, closeAutomationValueReferences(current))
+		for i := len(previous) - 1; i >= 0; i-- {
+			result = errors.Join(result, closeAutomationValueReferences(previous[i]))
+		}
+		return result
+	}
+	cleanupErr := cleanup()
+	if cleanupErr == nil || scope == nil {
+		return cleanupErr
+	}
+	if _, retryErr := scope.Own(cleanup); retryErr != nil {
+		return errors.Join(cleanupErr, fmt.Errorf("retain partial SAFEARRAY decode rollback for retry: %w", retryErr))
 	}
 	return cleanupErr
 }

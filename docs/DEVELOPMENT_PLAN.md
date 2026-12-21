@@ -1,3 +1,12 @@
+## 2026-12-21 — Preserve SAFEARRAY partial-decode rollback order on retry
+
+- [x] Keep current-element and prior-element COM wrapper rollback in one cleanup obligation.
+- [x] Preserve reverse decode order across both initial cleanup and resource-scope retry.
+- [x] Add a regression test with transient Release panics for the current and earlier elements.
+- [x] Keep coverage in the existing partial-decode cleanup test module.
+- [ ] Validate Windows native tests and CI when Actions executes.
+- Progress: retries now preserve the same deterministic reverse-order rollback rather than relying on independent LIFO registrations.
+
 ## 2026-12-21 — Preserve SAFEARRAY parent while temporary VARIANT cleanup panics
 
 - [x] Add regression coverage for a temporary VARIANT cleanup callback that panics during SAFEARRAY.Close.

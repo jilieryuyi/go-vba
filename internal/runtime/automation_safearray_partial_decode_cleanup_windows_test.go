@@ -303,6 +303,89 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 	}
 }
 
+func TestCleanupFailedNativeSafeArrayDecodePreservesReverseOrderOnScopeRetry(t *testing.T) {
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	var firstVTable, secondVTable, currentVTable [3]uintptr
+	firstPointer := newNativeSafeArrayTestCOMObject(t, &firstVTable)
+	secondPointer := newNativeSafeArrayTestCOMObject(t, &secondVTable)
+	currentPointer := newNativeSafeArrayTestCOMObject(t, &currentVTable)
+	firstVTable[1], secondVTable[1], currentVTable[1] = 1, 1, 1
+	firstVTable[2], secondVTable[2], currentVTable[2] = 2, 2, 2
+
+	var attempts []uintptr
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 {
+			t.Fatalf("unexpected AddRef function=%#x", function)
+		}
+		return 2
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 {
+			t.Fatalf("unexpected Release function=%#x", function)
+		}
+		attempts = append(attempts, pointer)
+		// Simulate a transient panic for every element on its first attempt.
+		if len(attempts) <= 3 {
+			panic("injected first-pass Release panic")
+		}
+	}
+
+	first, err := NewNativeAutomationDispatchReference(firstPointer)
+	if err != nil {
+		t.Fatalf("create first decoded reference: %v", err)
+	}
+	second, err := NewNativeAutomationDispatchReference(secondPointer)
+	if err != nil {
+		t.Fatalf("create second decoded reference: %v", err)
+	}
+	current, err := NewNativeAutomationDispatchReference(currentPointer)
+	if err != nil {
+		t.Fatalf("create partially decoded current reference: %v", err)
+	}
+
+	previous := []AutomationValue{
+		{VARTYPE: AutomationVTDispatch, Value: first},
+		{VARTYPE: AutomationVTDispatch, Value: second},
+	}
+	currentValue := AutomationValue{VARTYPE: AutomationVTDispatch, Value: current}
+	var scope AutomationResourceScope
+	if err := cleanupFailedNativeSafeArrayDecode(currentValue, previous, &scope); err == nil {
+		t.Fatal("rollback succeeded, want transient Release panics")
+	}
+	want := []uintptr{currentPointer, secondPointer, firstPointer}
+	if len(attempts) != len(want) {
+		t.Fatalf("first rollback attempts=%#v, want %#v", attempts, want)
+	}
+	for i, pointer := range want {
+		if attempts[i] != pointer {
+			t.Fatalf("first rollback order=%#v, want %#v", attempts, want)
+		}
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry: %v", err)
+	}
+	want = append(want, currentPointer, secondPointer, firstPointer)
+	if len(attempts) != len(want) {
+		t.Fatalf("all Release attempts=%#v, want %#v", attempts, want)
+	}
+	for i, pointer := range want {
+		if attempts[i] != pointer {
+			t.Fatalf("Release retry order=%#v, want %#v", attempts, want)
+		}
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope Close: %v", err)
+	}
+	if len(attempts) != len(want) {
+		t.Fatalf("idempotent Close repeated Release: %#v", attempts)
+	}
+}
+
 func TestCleanupFailedNativeSafeArrayDecodeReleasesElementsInReverseOrder(t *testing.T) {
 	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
 	defer func() {
