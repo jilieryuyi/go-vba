@@ -6132,6 +6132,65 @@ func TestGetFileUDTRecordDecodeFailureRestoresCursorAndLastLoc(t *testing.T) {
 	}
 }
 
+func TestGetFileUDTRecordNestedDecodeFailurePreservesDestinationAndGetState(t *testing.T) {
+	child, err := NewVBAUDTLayout("NestedLabel", []VBAUDTFieldLayout{
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTLayout("NestedRecord", []VBAUDTFieldLayout{
+		{Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, fs := newFileIOContext()
+	path := "udt-nested-decode-failure.dat"
+	stream := &memoryVBAStream{data: []byte{0x80, 'B', ' ', ' '}}
+	fs.files[path] = stream
+	if err := ctx.OpenFileNumber(36, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(36, parent.Size); err != nil {
+		t.Fatal(err)
+	}
+
+	destination := runtime.UserDefinedValue("NestedRecord", map[string]runtime.Variant{
+		"Child": runtime.UserDefinedValue("NestedLabel", map[string]runtime.Variant{
+			"Label": runtime.String("SAFE"),
+		}),
+	})
+	file := ctx.openFiles[36]
+	file.lastLoc = 7
+	file.lastGetIncomplete = true
+
+	if _, err := ctx.GetFileUDTRecord(36, 1, parent, destination); err == nil || !strings.Contains(err.Error(), "non-ASCII") {
+		t.Fatalf("GetFileUDTRecord nested decode error = %v, want non-ASCII failure", err)
+	}
+	if position, err := stream.Seek(0, io.SeekCurrent); err != nil || position != 0 {
+		t.Fatalf("stream position after nested decode failure = %d, %v; want 0", position, err)
+	}
+	if got, err := ctx.Loc(36); err != nil || got != 7 {
+		t.Fatalf("Random Loc after nested decode failure = %d, %v; want 7", got, err)
+	}
+	if !file.lastGetIncomplete {
+		t.Fatal("nested decode failure cleared prior incomplete-Get state")
+	}
+	childValue, err := destination.Field("Child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	label, err := childValue.Field("Label")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := label.Text(); err != nil || got != "SAFE" {
+		t.Fatalf("destination.Child.Label = %q, %v; want unchanged SAFE", got, err)
+	}
+}
+
 func TestGetFileUDTRecordAllowsUnencodableDestinationStringValue(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Task", []VBAUDTFieldLayout{
 		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
