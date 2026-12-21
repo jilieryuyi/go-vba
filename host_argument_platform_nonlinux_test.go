@@ -10,6 +10,37 @@ import (
 	"testing"
 )
 
+func TestWALOpenPortableRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "outside.wal")
+	const sentinel = "external WAL target must remain unchanged"
+	if err := os.WriteFile(target, []byte(sentinel), 0400); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "journal.wal")
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	directory, file, err := openHostArgumentTransactionWALFiles(path)
+	if err == nil {
+		if file != nil {
+			_ = file.Close()
+		}
+		if directory != nil {
+			_ = directory.Close()
+		}
+		t.Fatal("WAL opener accepted a symlink entry")
+	}
+	got, readErr := os.ReadFile(target)
+	if readErr != nil || string(got) != sentinel {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, readErr)
+	}
+	info, statErr := os.Lstat(path)
+	if statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("symlink entry was modified: info=%v err=%v", info, statErr)
+	}
+}
+
 // Source: host_argument_transaction_mutation_receipt_read_other_test.go
 
 func TestReceiptJournalReadPortableRegularFile(t *testing.T) {
