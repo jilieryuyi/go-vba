@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL writer lease parent replacement regression
+
+- Test commit: `2b295c8693e1b2c087afb7747c06117004affa1f`.
+- Added `TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory` to the existing `host_argument_platform_nonlinux_test.go`; no new test file was created.
+- The regression captures the expected parent identity, renames that directory, creates a replacement at the original pathname, and asserts marker creation rejects the replacement without writing into it.
+- This covers the pre-create identity check on non-Linux implementations, including the Windows handle-relative helper. It does not close the post-create lifecycle race: the helper still closes its temporary parent handle before marker writing and later path-based directory sync/cleanup.
+- CI remains queued for run #28214 (Linux Test, Windows native Automation, macOS Unix validation); this test commit has not yet been executed by a runner.
+- Next: refactor the lease object/helper contract to retain a pinned directory handle through the complete create/write/sync/cleanup/release lifecycle, then add deterministic replacement tests at each transition and run platform CI.
+
 ## 2026-12-22 — WAL writer lease read/close error aggregation and CI checkpoint
 
 - Main HEAD: `fe64e78ed589f35c057d4cbd2b410ee72bee9137`.
