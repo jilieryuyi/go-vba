@@ -17,6 +17,20 @@ func TestParseNativeAutomationEventIID(t *testing.T) {
 		t.Fatalf("parsed IID = %#v", iid)
 	}
 	if _, err := parseNativeAutomationEventIID("not-a-guid"); err == nil { t.Fatal("expected malformed GUID error") }
+	for _, malformed := range []string{
+		"{00112233-4455-6677-8899-AABBCCDDEEFF",
+		"00112233-4455-6677-8899-AABBCCDDEEFF}",
+		"00112233-4455-6677-8899-AABBCCDDEEF-",
+		"001122334455-6677-8899-AABBCCDDEEFF",
+		"00112233--4455-6677-8899-AABBCCDDEEFF",
+	} {
+		if _, err := parseNativeAutomationEventIID(malformed); err == nil {
+			t.Errorf("malformed GUID %q was accepted", malformed)
+		}
+	}
+	if _, err := parseNativeAutomationEventIID("00112233445566778899AABBCCDDEEFF"); err != nil {
+		t.Fatalf("compact 32-digit GUID rejected: %v", err)
+	}
 }
 
 func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
