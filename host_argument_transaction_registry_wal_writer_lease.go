@@ -254,7 +254,11 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	}
 	var record hostArgumentTransactionWALWriterLeaseRecord
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	if decodeErr := decoder.Decode(&record); decodeErr == nil {
+	var firstValue json.RawMessage
+	if decodeErr := decoder.Decode(&firstValue); decodeErr == nil {
+		if err := json.Unmarshal(firstValue, &record); err != nil {
+			return fmt.Errorf("govba: WAL writer lease marker is a complete but invalid JSON value; refusing stale cleanup: %w", err)
+		}
 		// A complete JSON object must have one unambiguous, fully supported
 		// representation before it can authorize stale-marker removal.
 		if err := validateUniqueWALSnapshotJSONKeys(data); err != nil {
