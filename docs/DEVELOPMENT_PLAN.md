@@ -15500,7 +15500,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a panic-contained ReleaseTypeAttr cleanup helper backed by AutomationResourceScope; expose NativeAutomationTypeInfoDescriptorReleaseError with Unwrap and RetryCleanup.
 - [x] Join cleanup errors with the primary metadata error instead of silently discarding a failed descriptor release.
 - [x] Add a retry regression to the existing automation_typelib_native_windows_test.go; no new test file.
-- [ ] Extend the same retained-cleanup handling to Functions() FUNCDESC and Variables() VARDESC paths, then inspect GetDocumentation BSTR cleanup.
+- [x] Extend retained-cleanup handling to Functions() FUNCDESC, Variables() VARDESC, and ImplementedTypes() TYPEATTR paths, including HRESULT and descriptor-validation failure branches.
+- [ ] Inspect GetDocumentation/GetNames BSTR cleanup and ITypeLib.GetLibAttr/ReleaseTLibAttr pairing.
 - [ ] Run focused Windows native TypeLib tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; repair confirmed runner failures.
-- Progress: Metadata() TYPEATTR cleanup is now retryable and its failure is surfaced with the primary operation error. FUNCDESC/VARDESC still need the same treatment. CI has not yet supplied runner-backed validation.
+- Progress: Metadata(), Functions(), Variables(), and ImplementedTypes() now route TYPEATTR/FUNCDESC/VARDESC release through the retained, panic-contained cleanup helper; cleanup failures are joined with primary errors. Runner-backed validation remains pending.
 - Commits: b3b1d1cee35d3881c0ea1e836bb4f2dd6fba05fd, e3be63c07129ccec7e6a2a78e9a6a5e5fd4495cd.
+
+
+### TypeInfo descriptor release coverage extension
+
+- [x] Route Functions() FUNCDESC release through the retained cleanup helper on normal completion, parse/metadata failure, HRESULT failure with unexpected output, and descriptor validation failure.
+- [x] Route Variables() VARDESC release through the same helper and preserve cleanup errors alongside decode errors.
+- [x] Route ImplementedTypes() TYPEATTR release through the helper, covering the additional TypeInfo metadata reader.
+- [ ] Review remaining ITypeLib TLIBATTR and BSTR ownership paths before declaring native TypeLib cleanup coverage complete.
+- [ ] Validate on Windows runners; current repeated queued runs were cancelled before job allocation and are not test results.
+- Commits: c4d3b64185de6c66cc08fa95f07ebbf8cc77b616, 314f51801a37721dae6981f281aaaf1af74d5532, 18addbb2109197897c9a191ab7a5fbbb50cf88ca.
