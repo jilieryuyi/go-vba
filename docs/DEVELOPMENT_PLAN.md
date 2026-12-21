@@ -13683,3 +13683,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] CI run #26941 was pending with no jobs exposed at last check; this additional test commit supersedes that queued head and should receive a fresh push run. Focused/full/race/Vet/Windows validation remains pending.
 - Progress: implementation + primary barrier regression + failed-release retry regression committed; executable validation pending.
 - Test commit: `72b4d26afe9efcf66e6a6d84a42b304127dbdcea`.
+
+
+## 2026-12-21 — Host dependent Stage Release panic retry
+
+- [x] Extend the existing root `host_argument_test.go` with a one-shot panic from a dependent Stage snapshot's native Release callback.
+- [x] Verify the panic is recovered and reported, while the dependent payload/token remain queued and owned by the dependent-stage cleanup domain.
+- [x] Verify the Host Close barrier remains closed after the panic; a later Close retries the release, completes the token, and invokes Host Close exactly once.
+- [x] Assert cleanup registry validity, zero pending tokens after convergence, and idempotent repeated Close.
+- [ ] Run focused Host transaction tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; no test pass is claimed until jobs complete.
+- Progress: regression authored and committed; CI validation pending.
+- Test commit: `ec7fbde609abba6e2cc5f44a01bf46e7a5651a03`.
+- Next: inspect Actions diagnostics; continue with any distinct Host cleanup ownership transition not already covered.
