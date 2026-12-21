@@ -143,3 +143,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Keep both ReDim rollback cases in `internal/runtime/variant_test.go`; no additional test file.
 - [ ] CI validation remains pending for main HEAD `43b57bb15c451dbe5b09368d460575e670031e55`; new commits may cancel older push runs by workflow concurrency. Check the latest run rather than treating cancellation as a test failure.
 - Progress: mixed-outcome regression authored; validation pending.
+
+## Follow-up — nested UDT rollback with multiple failed Releases
+
+- [x] Extended the existing `internal/interpreter/host_nested_array_udt_rollback_test.go` fixture to inject independent one-shot Release failures for multiple object identities.
+- [x] Added a nested Array/UDT partial-clone regression where both A and B cleanup callbacks fail during rollback.
+- [x] Asserted both failed cleanup handles remain pending, context Close retries both, and a repeated Close does not release either object again.
+- [x] Kept coverage in the existing nested Array/UDT rollback test module; no new test file.
+- [ ] CI validation pending for commit `d70eab135637187911ff09e1007251128a6d2f7a`; no local execution is available in this workflow.
+- Progress: regression and plan record committed; runtime validation pending.
+- Next: audit Host array transaction compensation retry behavior, then continue SAFEARRAY nested VariantClear and ownership transfer failure-path coverage.
