@@ -779,3 +779,41 @@ func TestNativeAutomationSnapshotTypeInfoCleanup(t *testing.T) {
 	})
 }
 
+
+func TestNativeAutomationReadImplementedTypeCleanup(t *testing.T) {
+	readErr := errors.New("metadata read failed")
+	t.Run("normal close exactly once", func(t *testing.T) {
+		reads, closes := 0, 0
+		metadata, identity, gotReadErr, closeErr := nativeAutomationReadImplementedType(
+			func() (NativeAutomationTypeInfoMetadata, *typelib.Identity, error) {
+				reads++
+				return NativeAutomationTypeInfoMetadata{Name: "ITest"}, nil, nil
+			},
+			func() error { closes++; return nil },
+		)
+		if reads != 1 || closes != 1 || gotReadErr != nil || closeErr != nil || metadata.Name != "ITest" || identity != nil {
+			t.Fatalf("reads=%d closes=%d metadata=%#v identity=%#v readErr=%v closeErr=%v", reads, closes, metadata, identity, gotReadErr, closeErr)
+		}
+	})
+	t.Run("read and close errors preserved", func(t *testing.T) {
+		closes := 0
+		_, _, gotReadErr, closeErr := nativeAutomationReadImplementedType(
+			func() (NativeAutomationTypeInfoMetadata, *typelib.Identity, error) { return NativeAutomationTypeInfoMetadata{}, nil, readErr },
+			func() error { closes++; return errors.New("close failed") },
+		)
+		if !errors.Is(gotReadErr, readErr) || closeErr == nil || closes != 1 {
+			t.Fatalf("readErr=%v closeErr=%v closes=%d", gotReadErr, closeErr, closes)
+		}
+	})
+	t.Run("panic fallback closes once", func(t *testing.T) {
+		closes := 0
+		func() {
+			defer func() { if recover() == nil { t.Fatal("expected read panic") } }()
+			_, _, _, _ = nativeAutomationReadImplementedType(
+				func() (NativeAutomationTypeInfoMetadata, *typelib.Identity, error) { panic("injected metadata panic") },
+				func() error { closes++; return nil },
+			)
+		}()
+		if closes != 1 { t.Fatalf("panic cleanup calls=%d, want 1", closes) }
+	})
+}
