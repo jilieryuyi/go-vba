@@ -24597,3 +24597,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file created; existing consolidated TypeLib native tests retained.
 - CI: Run #27108 (`50734276894`) for source commit `96f9d6f4` completed as cancelled before jobs were exposed; prior Run #27107 (`50734168704`) was also cancelled with zero jobs. Neither is a test pass or a code failure. Windows native/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified.
 - Commit: `96f9d6f4`.
+
+
+## 2026-12-21 — Native TypeInfo nested-reference failure cleanup
+
+- [x] Preserve the primary HRESULT failure when GetRefTypeInfo/GetContainingTypeLib/GetTypeInfo/LoadRegTypeLib return a non-nil output alongside failure; report an additional cleanup error if the unexpected COM reference cannot be released safely.
+- [x] Add an immediate deferred fallback for the nested ITypeInfo acquired while resolving a user-defined TYPEDESC; keep the explicit normal-path Close and report Close errors.
+- [x] Preserve both metadata/identity errors and normal-path COM Close errors with errors.Join rather than dropping one failure.
+- [x] Keep all changes in the existing native TypeLib implementation; no new test file created.
+- [ ] Validate gofmt, Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- CI: push run #27113 (ID 50734864471) for source commit c661ce1c is pending with no completed result yet; do not count it as a pass.
+- Progress: failed-HRESULT output cleanup and nested-reference lifetime/error propagation hardened; focused regression seams and executable CI validation remain open.
+- Commit: c661ce1ce41eb72c4ca8cc2633b6fde07809c300.
