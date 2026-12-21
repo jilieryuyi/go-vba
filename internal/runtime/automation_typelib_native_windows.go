@@ -431,6 +431,13 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		vtUserDefined = 29
 	)
 	if depth > 32 { return NativeAutomationTypeDescMetadata{}, errors.New("TYPEDESC nesting exceeds 32 levels") }
+	// TYPEDESC uses VT_PTR / VT_SAFEARRAY / VT_CARRAY for indirection and
+	// arrays. Modifier bits (VT_VECTOR, VT_ARRAY, VT_BYREF, VT_RESERVED)
+	// are not valid substitutes here; masking them would silently change
+	// the descriptor's declared representation.
+	if modifiers := descriptor.VARTYPE &^ uint16(0x0fff); modifiers != 0 {
+		return NativeAutomationTypeDescMetadata{}, fmt.Errorf("TYPEDESC VARTYPE 0x%04X contains unsupported modifier bits 0x%04X", descriptor.VARTYPE, modifiers)
+	}
 	result := NativeAutomationTypeDescMetadata{VARTYPE: descriptor.VARTYPE}
 	base := descriptor.VARTYPE & 0x0fff
 	switch base {
