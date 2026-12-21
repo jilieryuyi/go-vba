@@ -1,3 +1,14 @@
+## 2026-12-22 — Latest main CI queue checkpoint and snapshot recovery validation boundary
+
+- [x] Reconcile latest main HEAD at inspection: `481d48ba570a1e3e64b2d5b61f9c6e64715170d2` (`docs: record checkpoint directory sync recovery test`); only branch returned by branch search is `main`.
+- [x] Inspect push workflow run [#28511](https://github.com/jilieryuyi/go-vba/actions/runs/50914532312): Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs are all `queued`; Jobs API has `steps=null` and `logs_url=null`. This provides no source-level test result and is not a validation pass.
+- [x] Confirm open infrastructure blocker [#10](https://github.com/jilieryuyi/go-vba/issues/10) still requires real Linux and Windows runner execution; do not weaken CI or count queued jobs as passes.
+- [x] Reconcile latest snapshot regressions already committed: temp-file Sync failure before publication preserves the old snapshot and cleans the temp entry; post-rename directory Sync failure returns the error while retaining WAL replay data, and reopen is asserted to produce exactly one original record. Both tests reuse the existing grouped non-Linux platform test file.
+- [x] Confirm no local Go execution is available in this environment: repository clone cannot resolve github.com, so gofmt, focused/full tests, race and vet have not been run locally.
+- [ ] Continue WAL/checkpoint review only for a concrete correctness gap with a deterministic regression; keep platform-specific cases in existing grouped files and document any unavoidable pathname TOCTOU boundary precisely.
+- [ ] When run #28511 receives runners, inspect all three jobs, step outcomes, logs and artifacts; fix actual failures without stopping unrelated validation stages. Keep issue #10 open until its Linux/Windows acceptance criteria are met.
+- Progress: latest snapshot recovery tests and implementation checkpoints are committed; runtime, race, vet, formatting and native-platform validation remain unverified because Actions has not assigned runners.
+
 ## 2026-12-22 — Checkpoint directory-sync failure recovery
 
 - [x] Exercise the post-rename snapshot directory-sync failure boundary through the existing injectable snapshot file operations.
