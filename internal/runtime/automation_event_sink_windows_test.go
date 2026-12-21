@@ -605,6 +605,42 @@ func TestNativeAutomationEventArgumentsIgnoreUnsetDefaults(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationEventSinkMetadataNormalizesAndValidatesParameterDirections(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0x10203051, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8}}
+	var allocations atomic.Int32
+	originalAlloc := nativeEventAllocCall
+	nativeEventAllocCall = func(size uintptr) (unsafe.Pointer, error) {
+		allocations.Add(1)
+		return originalAlloc(size)
+	}
+	defer func() { nativeEventAllocCall = originalAlloc }()
+
+	for _, direction := range []string{"output", "in-out", "return"} {
+		_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{{
+			Name: "BeforeSave", DISPID: 1,
+			Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 0, Direction: direction}},
+		}})
+		if err == nil || !strings.Contains(err.Error(), "unsupported direction") {
+			t.Fatalf("direction %q error=%v; want unsupported-direction error", direction, err)
+		}
+	}
+	if got := allocations.Load(); got != 0 {
+		t.Fatalf("invalid metadata reached native allocator %d times; want 0", got)
+	}
+
+	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{{
+		Name: "BeforeSave", DISPID: 1,
+		Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 0, Direction: " OUT "}},
+	}})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	state := nativeEventState(sink.Pointer())
+	if state == nil { t.Fatal("event sink state is unavailable") }
+	if got := state.members[1].Parameters[0].Direction; got != "out" {
+		t.Fatalf("stored direction=%q; want normalized out", got)
+	}
+}
+
 func TestNativeAutomationEventSinkMetadataRejectsDuplicateMembers(t *testing.T) {
 	iid := NativeAutomationInterfaceID{Data1: 0x10203041, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
 	_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
