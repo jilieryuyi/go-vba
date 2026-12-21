@@ -1000,3 +1000,44 @@ func TestBSDWALWriterLeaseMarkerRemovalRejectsSymlinkAndHardLinks(t *testing.T) 
 		}
 	})
 }
+
+
+func TestBSDWALWriterLeaseMarkerRemovalRejectsWritableDirectory(t *testing.T) {
+	switch runtime.GOOS {
+	case "freebsd", "openbsd", "netbsd", "dragonfly":
+	default:
+		t.Skip("BSD descriptor-relative WAL lease implementation only")
+	}
+	directoryPath := filepath.Join(t.TempDir(), "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, statErr := marker.Stat()
+	closeErr := marker.Close()
+	if statErr != nil || closeErr != nil {
+		t.Fatalf("inspect created marker: stat=%v close=%v", statErr, closeErr)
+	}
+	if err := os.Chmod(directoryPath, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("marker removal accepted a group/world-writable WAL directory")
+	}
+	if _, err := os.Lstat(markerPath); err != nil {
+		t.Fatalf("marker was removed from an unsafe directory: %v", err)
+	}
+}
