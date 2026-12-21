@@ -24892,3 +24892,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The adapter normalizes a private metadata copy and does not mutate caller-owned parameter slices.
 - Added grouped table-driven coverage for empty, mixed-case, whitespace-padded, and unsupported direction values in the existing Event Sink Windows test file.
 - Pending actual Windows/Linux CI execution; no test pass is claimed from source inspection alone.
+
+## 2026-12-21 — Public Event Sink argument metadata CI checkpoint
+
+- Direct-adapter validation and grouped regression coverage are committed on `main`; follow-up test setup keeps the ByRef fixture consistent with the declared direction (empty direction exercises by-value inference; explicit directions use ByRef).
+- Actions push run #27673 (ID `50814203530`) and #27674 (ID `50814327394`) remain pending at inspection time; both Jobs API responses are empty and combined commit status exposes no checks.
+- Earlier runs #27669 and #27670 were cancelled before jobs were created. None of these outcomes provides executable test evidence; do not mark Windows tests, Linux full/race/Vet, Windows Vet/checkptr, or amd64/arm64 cross-compilation as passed.
+- Continue development independently while waiting for actual runner jobs and logs.
