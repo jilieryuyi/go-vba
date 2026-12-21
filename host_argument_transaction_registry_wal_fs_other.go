@@ -239,12 +239,26 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 // fallback; pathname checks bracket the open because descriptor-relative open
 // is not available on every supported platform.
 func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.File, path string) (*os.File, error) {
-	if err := verifyHostArgumentTransactionWALWriterDirectory(&hostArgumentTransactionWALWriterLease{path:path, directory:directory, directoryInfo:func() os.FileInfo { if directory == nil { return nil }; info, _ := directory.Stat(); return info }()}); err != nil { return nil, err }
+	if err := verifyHostArgumentTransactionWALWriterDirectory(&hostArgumentTransactionWALWriterLease{path: path, directory: directory, directoryInfo: func() os.FileInfo {
+		if directory == nil {
+			return nil
+		}
+		info, _ := directory.Stat()
+		return info
+	}()}); err != nil {
+		return nil, err
+	}
 	info, err := os.Lstat(path)
-	if err != nil { return nil, err }
-	if !info.Mode().IsRegular() { return nil, fmt.Errorf("govba: WAL writer lease marker is not a regular file") }
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("govba: WAL writer lease marker is not a regular file")
+	}
 	file, err := os.Open(path)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	opened, statErr := file.Stat()
 	if statErr != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
 		return nil, errors.Join(fmt.Errorf("govba: WAL writer lease marker changed during open"), statErr, file.Close())
@@ -255,11 +269,19 @@ func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.Fi
 // removeHostArgumentTransactionWALLeaseMarkerAtDirectory is a conservative
 // pathname fallback on platforms without a directory-relative unlink API.
 func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) error {
-	if directory == nil || directoryInfo == nil || markerInfo == nil { return fmt.Errorf("govba: WAL writer lease marker identity is unavailable") }
+	if directory == nil || directoryInfo == nil || markerInfo == nil {
+		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
+	}
 	pinned, err := directory.Stat()
-	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) { return fmt.Errorf("govba: pinned WAL writer lease directory identity changed") }
-	if err := removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo); err != nil { return err }
+	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) {
+		return fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo); err != nil {
+		return err
+	}
 	current, err := directory.Stat()
-	if err != nil || !os.SameFile(current, directoryInfo) { return fmt.Errorf("govba: WAL writer lease directory changed during portable removal") }
+	if err != nil || !os.SameFile(current, directoryInfo) {
+		return fmt.Errorf("govba: WAL writer lease directory changed during portable removal")
+	}
 	return nil
 }
