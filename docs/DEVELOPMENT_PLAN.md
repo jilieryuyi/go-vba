@@ -1,3 +1,11 @@
+## 2026-12-21 — Roll back repeated aliases across nested SAFEARRAY branches
+
+- [x] Place two occurrences of one owned VT_BYREF cell in separate nested SAFEARRAY branches.
+- [x] Force a later outer-array sibling conversion failure and verify both nested snapshots are released exactly once.
+- [x] Verify rollback leaves the source reference-cell owner intact until its explicit close.
+- [x] Keep the regression alongside the existing Automation value conversion tests.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: nested cross-branch repeated-alias rollback regression committed; execution validation pending.
 ## 2026-12-21 — Roll back prior alias snapshots when a later clone fails
 
 - [x] Inject a clone failure specifically on the second occurrence of a repeated owned ByRef alias.

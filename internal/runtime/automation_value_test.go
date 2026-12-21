@@ -2209,3 +2209,53 @@ func TestAutomationValueToVariantRollsBackEarlierAliasWhenLaterSnapshotCloneFail
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+
+func TestAutomationValueToVariantRollsBackRepeatedAliasesAcrossNestedArrays(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/nested-repeated-byref-aliases",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byRef := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell}
+	inner := func(item AutomationValue) AutomationValue {
+		return AutomationValue{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds:  []ArrayBound{{Lower: -1, Upper: -1}},
+			Value:   []AutomationValue{item},
+		}
+	}
+	outer := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 4, Upper: 6}},
+		Value: []AutomationValue{
+			inner(byRef),
+			inner(byRef),
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+
+	if _, err := AutomationValueToVariant(outer); err == nil {
+		t.Fatal("expected outer sibling conversion to fail")
+	}
+	if object.clones != 2 || len(object.cloneValues) != 2 {
+		t.Fatalf("nested repeated-alias snapshot clones = %d (%d recorded), want two", object.clones, len(object.cloneValues))
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 1 {
+			t.Fatalf("nested snapshot %d rollback Release calls = %d, want exactly one", i, clone.closed)
+		}
+	}
+	if object.closed != 0 {
+		t.Fatal("nested rollback released the source reference-cell object")
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
