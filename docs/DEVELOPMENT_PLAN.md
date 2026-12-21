@@ -14005,3 +14005,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: caller-side alignment checks now precede dereferences of nested TYPEDESC, ARRAYDESC and PARAMDESCEX. As with other COM-owned pointers, actual allocation extent remains governed by the COM provider and cannot be proven from the address alone.
 - Commits: `be149c6d` (descriptor alignment checks), `9bbfbc4d` (alignment regression tests).
 - Next: continue reviewing descriptor release paths and output-pointer contracts, then consolidate CI validation after the next focused batch.
+
+## 2026-12-21 — Validate native descriptor pointers and collection counts
+
+- [x] Validate TYPEATTR pointers returned by ITypeInfo before reading them in Metadata, Functions, Variables and ImplementedTypes; release malformed non-null outputs.
+- [x] Validate FUNCDESC and VARDESC pointer alignment before dereferencing; release malformed descriptor outputs on rejection.
+- [x] Validate TLIBATTR pointer alignment before reading; release malformed non-null output.
+- [x] Bound native function, variable and implemented-type descriptor counts to 4096 before allocating result slices or iterating.
+- [x] Add focused descriptor-count boundary tests to the existing native TypeLib test file.
+- [ ] Execute Windows native tests and observe a non-cancelled CI result.
+- Progress: pointer alignment checks now cover the primary TYPEATTR/TLIBATTR and per-member descriptor reads; descriptor counts are capped before bulk allocations. Existing per-call release paths remain responsible for returning COM-owned descriptors on every rejection.
+- Commits: `cabb7ce9` (pointer/count validation), `4720e330` (count boundary tests).
+- Next: review vtable slot assumptions and BSTR ownership contracts, then inspect CI jobs after pushes settle.
