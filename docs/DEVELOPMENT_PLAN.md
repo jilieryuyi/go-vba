@@ -16143,3 +16143,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing automation_native_reference_release_retry_windows_test.go test file.
 - [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners.
 - Progress: test and fixture correction committed as 71b86a7a and e6c404b9; implementation unchanged; CI validation pending.
+
+## 2026-12-21 — Native COM QueryInterface HRESULT and output cleanup
+
+- [x] Add regression coverage for failing HRESULT with no output, failing HRESULT with an unexpected output pointer, and successful HRESULT with a NULL output pointer.
+- [x] Verify unexpected output is released exactly once when cleanup succeeds; if compensating Release panics, preserve the cleanup scope and successfully retry it without repeating QueryInterface.
+- [x] Keep all cases in the existing `internal/runtime/automation_native_reference_release_retry_windows_test.go` suite.
+- [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners.
+- Progress: test commits `4d6a6a67` and `ec71a754`; production implementation unchanged; CI validation pending.
