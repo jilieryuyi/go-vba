@@ -21288,6 +21288,7 @@ func TestRecoveryLeaseMarkerRootRemovalRejectsReplacedContents(t *testing.T) {
 	path := filepath.Join(root, name)
 	if err := os.WriteFile(path, original, 0600); err != nil { t.Fatal(err) }
 	if err := os.WriteFile(path+".new", replacement, 0600); err != nil { t.Fatal(err) }
+	if err := os.Remove(path); err != nil { t.Fatal(err) }
 	if err := os.Rename(path+".new", path); err != nil { t.Fatal(err) }
 	if err := removeRecoveryEntryAtRoot(root, identity, name, original); err == nil {
 		t.Fatal("removal accepted a replacement marker with different contents")
