@@ -18008,3 +18008,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Corrected the release boundary after reading the FreeBSD 15.1 manual's HISTORY section: `renameat2` first appeared in FreeBSD 16.0. The 15.1 manual synopsis alone was insufficient evidence of 15.1 kernel support.
 - [ ] OpenBSD ACL model remains unconfirmed from primary documentation; keep the ACL policy marked unresolved rather than inferring support or absence from the Go dependency surface.
+
+
+## 2026-12-22 — OpenBSD WAL lease ACL policy evidence review
+
+- [x] Review current OpenBSD primary manual material for filesystem permission semantics; the reviewed OpenBSD `intro(2)` documents the traditional owner/group/other permission classes and effective-ID/group-list access checks.
+- [x] Confirm the reviewed OpenBSD filesystem and syscall documentation does not establish a portable extended-ACL query API usable by the current Go implementation.
+- [ ] Do not infer that all OpenBSD filesystems universally lack ACL-like extensions from the reviewed generic manual pages; verify filesystem-specific support and any supported ACL administration/query interface before making a platform-wide claim.
+- [ ] Keep the existing owner/mode-bit gate explicitly scoped as a partial policy check until the filesystem ACL question is resolved. Do not add unverified cgo or raw syscall code.
+- References reviewed: https://man.openbsd.org/OpenBSD-8.0/intro.2 and https://man.openbsd.org/OpenBSD-current/intro.2.
+- Progress: generic OpenBSD permission semantics are grounded; filesystem-specific ACL coverage and native validation remain open.
