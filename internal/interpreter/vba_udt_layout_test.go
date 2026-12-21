@@ -6142,3 +6142,50 @@ func TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata(t *testing.T) {
 	}
 }
 }
+
+func TestGetFileUDTRecordTruncatedRecordPreservesDestination(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Right", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, fs := newFileIOContext()
+	path := "udt-get-truncated.dat"
+	fs.files[path] = &memoryVBAStream{data: []byte{1, 0, 0, 0, 2, 0}}
+	if err := ctx.OpenFileNumber(35, path, VBAFileRandom, VBAFileRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(35, layout.Size); err != nil {
+		t.Fatal(err)
+	}
+	destination := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
+		"Left": runtime.Long(101), "Right": runtime.Long(202),
+	})
+	got, err := ctx.GetFileUDTRecord(35, 1, layout, destination)
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("GetFileUDTRecord error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	if got.Kind() != runtime.EmptyKind {
+		t.Fatalf("GetFileUDTRecord returned partial value %v on truncated record", got)
+	}
+	for field, want := range map[string]int64{"Left": 101, "Right": 202} {
+		value, fieldErr := destination.Field(field)
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		actual, valueErr := value.Int64()
+		if valueErr != nil || actual != want {
+			t.Fatalf("destination.%s = %d, %v; want %d", field, actual, valueErr, want)
+		}
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
+		t.Fatalf("truncated UDT Get mapped error = %#v, want VBA 62", mapped)
+	}
+	if position, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || position != 6 {
+		t.Fatalf("stream position after truncated UDT Get = %d, %v; want 6", position, seekErr)
+	}
+}
+
