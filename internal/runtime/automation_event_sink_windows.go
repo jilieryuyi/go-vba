@@ -91,6 +91,8 @@ type NativeAutomationEventParameter struct {
 	Name string
 	DISPID int32
 	Direction string
+	// ByReference preserves the type library's ByRef contract independently of COM [in]/[out] flags.
+	ByReference bool
 	Optional bool
 	ParameterType string
 	HasDefault bool
