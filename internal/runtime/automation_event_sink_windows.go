@@ -119,10 +119,11 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 	defaults := make([]Variant, len(normalizedParameters))
 	for i := range normalizedParameters {
 		parameter := &normalizedParameters[i]
-		parameter.Direction, _ = normalizeNativeAutomationEventParameterDirection(parameter.Direction)
-		if _, err := normalizeNativeAutomationEventParameterDirection(parameter.Direction); err != nil {
+		direction, err := normalizeNativeAutomationEventParameterDirection(parameter.Direction)
+		if err != nil {
 			return nil, fmt.Errorf("event DISPID %d parameter %q: %w", call.DISPID, parameter.Name, err)
 		}
+		parameter.Direction = direction
 		if !parameter.HasDefault {
 			continue
 		}
