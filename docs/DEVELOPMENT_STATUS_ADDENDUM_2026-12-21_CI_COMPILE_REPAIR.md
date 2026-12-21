@@ -86,3 +86,11 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] No runtime defect found in this audit; public stream codec entry points reconstruct/validate layouts before processing values or bytes. This is regression coverage for the exported-metadata mutation boundary.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and cross-compilation on actual runners; latest Actions runs still queue without runner assignment.
 - Progress: grouped test commit `8a40bc7c397b778bee44305bc38a2940673c4c13`; no new test file and no runtime source change.
+
+
+## 2026-12-21 — Typed UDT Get restores prior incomplete-EOF state
+
+- [x] Extended the existing `TestGetFileUDTRecordDecodeFailureRestoresCursorAndLastLoc` regression: seed a prior `lastGetIncomplete` state before a complete Random record fails UDT ASCII decoding, then assert the failed typed Get preserves that state along with stream cursor and Random Loc.
+- [x] No runtime change required; `GetFileUDTRecord` already snapshots and restores `lastGetIncomplete` on typed decode failure. The test now covers the full rollback contract.
+- [ ] Run focused/full Go tests and Windows native Automation/checkptr once Actions runners are available.
+- Progress: test commit `e808a2bf81fc1f4ff0772da991d2d91a4a484035`; grouped in the existing UDT layout test file.
