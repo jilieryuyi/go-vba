@@ -1,3 +1,16 @@
+## 2026-12-22 — WAL checkpoint publication, truncation, and replay audit
+
+- [x] Reconcile checkpoint implementation in `host_argument_transaction_registry_wal_checkpoint.go`: snapshot temp is chmodded, fully written, file-synced and closed before atomic rename; parent-directory sync is required before WAL truncation. A post-rename directory-sync error returns without truncating the original WAL.
+- [x] Review classic checkpoint mutation ordering: only after durable snapshot publication does it truncate the WAL, seek to the start, sync the WAL, seek back to end, and remember the disk identity/state. Truncate/seek/sync/remember failures poison the live handle so callers must reopen rather than continue with uncertain offsets or durability.
+- [x] Review compact checkpoint ordering and gating: V2 snapshot publication (including directory sync) precedes truncation; the feature remains disabled by default behind `ErrHostArgumentTransactionWALCompactCheckpointUnverified`, and test-only enablement does not bypass recovery validation.
+- [x] Review compact replay crash windows in `host_argument_transaction_registry_wal_compact_replay.go`: handles empty post-truncate WAL, complete sequence-one history overlap, prior compact-tail overlap, direct post-baseline tail, and partial-truncation residue; verifies transition semantics and digest/baseline overlap before accepting the snapshot tail.
+- [x] Inspect grouped WAL regressions in `host_argument_test.go`: coverage exists for snapshot publish failure/retry, directory-sync failure preserving the WAL and subsequent retry, full and repeated compact checkpoint overlap, partial initial/repeated truncation, WAL sync failure, concurrent append/compact convergence, invalid overlap, and reopen/current-state preservation. Existing tests stay grouped in the existing WAL test file.
+- [x] No additional source/test change justified: the reviewed crash boundaries already have explicit deterministic tests; no untested production transition was established by this pass.
+- [x] Inspect push workflow run [#28514](https://github.com/jilieryuyi/go-vba/actions/runs/50915134696) for the preceding plan checkpoint: Linux, Windows native Automation, and macOS jobs are still `queued`; no runner IDs or step results are available. Infrastructure issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) remains open.
+- [ ] Next audit: WAL incomplete-tail repair and disk-change detection, including truncation/sync failures, timestamp/size identity limitations, and interaction with multiple open handles; add only a demonstrable missing regression.
+- [ ] Revisit all three CI jobs when runners start; inspect formatting, tests, race, vet, Checkptr, cross-compilation, logs, and artifacts. Queued is not a pass.
+- Progress: checkpoint publication/truncation/replay audit completed; implementation and existing crash-boundary regression coverage reviewed. No runtime test, gofmt, race, vet, Checkptr, or native platform result is claimed because Actions has not assigned runners.
+
 ## 2026-12-22 — WAL snapshot-temp cleanup failure-path review and runner status
 
 - [x] Reconcile the current `main` tip: `d3ee852126ed206d0caae2db0ecdaab33272dff5`; no source commits followed the previous cross-platform audit checkpoint.
