@@ -2197,3 +2197,59 @@ func TestNativeAutomationSafeArrayTransferRejectsDependencyLinkedResource(t *tes
 		t.Fatalf("SAFEARRAY pointer remains %#x after scope cleanup", array.Pointer())
 	}
 }
+
+
+func TestNativeAutomationSafeArrayTransferRejectsActiveScopeUse(t *testing.T) {
+	oldDestroy := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = oldDestroy }()
+
+	const pointer = uintptr(0x994400)
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatalf("register SAFEARRAY: %v", err)
+	}
+	array.resource = resource
+
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		t.Fatalf("BeginUse: %v", err)
+	}
+	if transferred, err := array.TransferToVariant(); err == nil {
+		t.Fatalf("TransferToVariant succeeded during active scope use: %#x", transferred)
+	}
+	if got := array.Pointer(); got != pointer {
+		t.Fatalf("rejected transfer changed pointer to %#x, want %#x", got, pointer)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy ran during active scope use: %d calls", destroyCalls)
+	}
+	if status := scope.Status(); status.ActiveUses != 1 || status.OwnedResources != 1 {
+		t.Fatalf("scope status after rejected transfer: %+v", status)
+	}
+
+	releaseUse()
+	transferred, err := array.TransferToVariant()
+	if err != nil {
+		t.Fatalf("TransferToVariant after lease release: %v", err)
+	}
+	if transferred != pointer || array.Pointer() != 0 {
+		t.Fatalf("transfer result=%#x remaining pointer=%#x, want %#x and NULL", transferred, array.Pointer(), pointer)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close after transfer: %v", err)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("scope destroyed transferred SAFEARRAY: %d calls", destroyCalls)
+	}
+}
