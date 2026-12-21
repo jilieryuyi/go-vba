@@ -160,3 +160,61 @@ func TestResolveCoClassInterfacesWithProviderRequiresCoClass(t *testing.T) {
 	_, err := library.ResolveCoClassInterfacesWithProvider(context.Background(), NewRegistry(), "IWidget")
 	if err == nil { t.Fatal("expected non-CoClass error") }
 }
+
+
+func TestResolveCoClassInterfacesWithProviderHandlesAliasCyclesAndCanceledContext(t *testing.T) {
+	identityA := Identity{GUID: "{COCLASS-CYCLE-A}", Version: "1.0", LCID: "0"}
+	identityB := Identity{GUID: "{COCLASS-CYCLE-B}", Version: "1.0", LCID: "0"}
+	libraryA := &Library{
+		Identity: identityA,
+		Name: "CoClassCycleA",
+		References: []Identity{identityB},
+		Types: []Type{{Name: "AliasA", Kind: KindAlias, BaseType: "AliasB", BaseTypeLibrary: &identityB}},
+	}
+	libraryB := &Library{
+		Identity: identityB,
+		Name: "CoClassCycleB",
+		References: []Identity{identityA},
+		Types: []Type{{Name: "AliasB", Kind: KindAlias, BaseType: "AliasA", BaseTypeLibrary: &identityA}},
+	}
+	root := &Library{
+		Identity: Identity{GUID: "{COCLASS-CYCLE-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "CoClassCycleRoot",
+		References: []Identity{identityA},
+		Types: []Type{{
+			Name: "CycleObject",
+			Kind: KindCoClass,
+			ImplementedInterfaces: []ImplementedInterface{{
+				Reference: TypeReference{Name: "AliasA", Library: &identityA},
+			}},
+		}},
+	}
+	registry := NewRegistry()
+	for _, library := range []*Library{libraryA, libraryB} {
+		if err := registry.Register(library); err != nil {
+			t.Fatalf("register %s: %v", library.Name, err)
+		}
+	}
+	t.Run("cross-library alias cycle", func(t *testing.T) {
+		_, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), registry, "CycleObject")
+		if err == nil || !strings.Contains(err.Error(), "type alias cycle") {
+			t.Fatalf("CoClass alias cycle error = %v, want type alias cycle", err)
+		}
+	})
+	t.Run("canceled context avoids provider call", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		loads := 0
+		provider := resolverProviderFunc(func(context.Context, Identity) (*Library, error) {
+			loads++
+			return nil, fmt.Errorf("provider must not be called")
+		})
+		_, err := root.ResolveCoClassInterfacesWithProvider(ctx, provider, "CycleObject")
+		if err == nil || !strings.Contains(err.Error(), context.Canceled.Error()) {
+			t.Fatalf("canceled CoClass resolution error = %v, want context canceled", err)
+		}
+		if loads != 0 {
+			t.Fatalf("provider loads = %d, want 0 for canceled context", loads)
+		}
+	})
+}
