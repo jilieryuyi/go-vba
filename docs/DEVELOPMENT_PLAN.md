@@ -16507,3 +16507,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add a deterministic test for quarantine-name replacement between the final identity check and unlink, if a safe test seam can exercise the boundary without making the test flaky; otherwise document why the race is not atomically preventable.
 - [ ] Obtain runner-backed Linux focused/full/race/Vet and macOS/Windows CI results. Latest observed push run #27954 (ID `50850965067`) for HEAD `40ed57e83070f581f57b676bac56b834f7215385` is queued with no executed jobs; queued is not a pass or a source failure.
 - Progress: source audit and CI state refreshed. No production code or test execution is claimed in this checkpoint; continue implementation work independently of runner allocation.
+
+
+## 2026-12-22 — Correct WAL quarantine deletion guarantee
+
+- [x] Correct the Linux helper comment to distinguish the atomic original-name quarantine boundary from the non-atomic final unlink of the quarantine name.
+- [x] Explicitly state that this does not provide inode-conditional unlink and does not protect against an adversary able to mutate the same directory.
+- [ ] Continue evaluating whether the directory ownership/permission contract can be made explicit and tested, or whether a stronger kernel primitive is available; do not claim a stronger guarantee than the implementation provides.
+- [ ] Recheck CI for the implementation-comment commit and obtain runner-backed Linux/macOS/Windows validation. Commit `16ad1abc8742dba56429943613c9a01727f0411b` had no associated push run at the time of inspection.
+- Progress: security guarantee documentation now matches the actual syscall boundary. No runtime behavior changed and no test pass is claimed.
