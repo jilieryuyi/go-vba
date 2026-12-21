@@ -1,3 +1,12 @@
+## 2026-12-22 — Portable WAL failed-create cleanup durability retry
+
+- [x] Extend the existing `host_argument_platform_nonlinux_test.go`; no new test file.
+- [x] Add a deterministic regression for the retry path where the lease marker is already absent but the prior directory-sync durability barrier failed.
+- [x] Inject a first-call sync failure, assert it is returned, retry with a successful sync, and verify the callback runs again and the marker remains absent.
+- [x] Commit the regression directly to `main` (`28555f76`).
+- [ ] Run focused non-Linux test, full test suite, race, vet, and native Windows/macOS CI when Actions runners execute.
+- Progress: the already-removed-marker durability retry branch now has direct regression coverage; runner-backed execution remains pending. This does not resolve the separately documented final-component pathname TOCTOU limitation.
+
 ## 2026-12-22 — Portable WAL unlink audit and CI execution checkpoint
 
 - [x] Reconcile the latest main-branch source/documentation state: portable marker cleanup rejects parent-directory substitution and marker regular-file/symlink substitutions observable before unlink; Linux quarantine recovery and Windows handle-relative retry/reparse regressions remain grouped in their existing platform test files.
