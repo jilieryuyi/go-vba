@@ -4,6 +4,7 @@
 - [x] Keep the regression beside the Array failure-path cases in `internal/interpreter/builtin_functions_test.go`.
 - [ ] Validate focused interpreter tests and the complete Linux/Windows CI matrix; inspect and repair any confirmed failures.
 - Progress: success-path ownership regression committed; CI execution pending.
+- CI: Actions run #27443 (ID `50782057995`) for commit `0d4436cf21e9a906591c58992ea17fee3ae14ae0`; Linux and Windows jobs are queued without execution steps. Earlier queued runs #27441/#27442 remain unexecuted; no pass/failure is inferred.
 ## 2026-12-21 — Make VBA Array argument evaluation failure-safe
 
 - [x] Preflight every Array argument before evaluating any expression, so a malformed later named/omitted argument cannot trigger earlier side effects.
