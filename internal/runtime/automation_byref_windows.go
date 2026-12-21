@@ -166,10 +166,33 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 	if argument == nil || argument.pointer == 0 { return fmt.Errorf("native ByRef storage is closed") }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
 		if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects SAFEARRAY(VARIANT), got %#x", value.VARTYPE) }
-		array, err := BuildNativeAutomationSafeArray(value, argument.scope)
+		// The caller may already hold a lease on argument.scope (initial
+		// ByRef construction and Sync both do). Build and transfer in a child
+		// scope so Disown never attempts to move a resource out of an active
+		// parent scope.
+		nestedScope := &AutomationResourceScope{}
+		array, err := BuildNativeAutomationSafeArray(value, nestedScope)
 		if err != nil { return err }
 		pointer, err := array.TransferToVariant()
-		if err != nil { _ = array.Close(); return err }
+		if err != nil { return errors.Join(err, nestedScope.Close()) }
+		if err := nestedScope.Close(); err != nil {
+			cleanupErr := runNativeAutomationCallback("SafeArrayDestroy staged ByRef array", func() error {
+				hr := safeArrayDestroyCall(pointer)
+				if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy staged ByRef array failed with HRESULT %#x", uint32(hr)) }
+				return nil
+			})
+			if cleanupErr != nil {
+				_, retainErr := argument.scope.Own(func() error {
+					return runNativeAutomationCallback("SafeArrayDestroy retained ByRef array", func() error {
+						hr := safeArrayDestroyCall(pointer)
+						if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy retained ByRef array failed with HRESULT %#x", uint32(hr)) }
+						return nil
+					})
+				})
+				cleanupErr = errors.Join(cleanupErr, retainErr)
+			}
+			return errors.Join(err, cleanupErr)
+		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(argument.storage), 8), uint64(pointer))
 		return nil
 	}
@@ -221,26 +244,36 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
 				return fmt.Errorf("native ByRef VARIANT does not support array VARTYPE %#x", value.VARTYPE)
 			}
-			// Keep the call scope alive from array construction through ownership
-			// transfer. Without a lease, a concurrent scope Close could destroy
-			// the staged SAFEARRAY between Build and TransferToVariant.
-			releaseUse, err := argument.scope.BeginUse()
-			if err != nil {
-				return fmt.Errorf("begin ByRef SAFEARRAY replacement scope use: %w", err)
-			}
-			defer releaseUse()
-			// Construct the replacement before clearing the current cell. If
-			// construction fails, the caller's original VARIANT remains intact.
-			array, err := BuildNativeAutomationSafeArray(value, argument.scope)
+			// Construct and transfer in an isolated scope: this method can run
+			// while the owning ByRef scope already has an active use lease.
+			nestedScope := &AutomationResourceScope{}
+			array, err := BuildNativeAutomationSafeArray(value, nestedScope)
 			if err != nil { return err }
-			// If VariantClear fails, the replacement remains scope-owned and
-			// can be reclaimed later; the old cell remains unchanged/retryable.
-			if err := argument.clearVariantCell(); err != nil { return err }
 			pointer, err := array.TransferToVariant()
-			if err != nil { return errors.Join(err, array.Close()) }
-			layout.vt = uint16(value.VARTYPE)
-			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
-			return nil
+			if err != nil { return errors.Join(err, nestedScope.Close()) }
+			if err := nestedScope.Close(); err != nil {
+				replacement := nativeVARIANTARGLayout{vt: uint16(value.VARTYPE)}
+				binary.LittleEndian.PutUint64(replacement.unionBytes(), uint64(pointer))
+				_, retainErr := argument.scope.Own(func() error {
+					return clearTemporaryNativeVariant(&replacement, "ByRef array replacement after child-scope close failure")
+				})
+				return errors.Join(err, retainErr)
+			}
+
+			var replacement nativeVARIANTARGLayout
+			replacement.vt = uint16(value.VARTYPE)
+			binary.LittleEndian.PutUint64(replacement.unionBytes(), uint64(pointer))
+			temporary, ownErr := argument.scope.Own(func() error {
+				return clearTemporaryNativeVariant(&replacement, "ByRef array replacement VARIANT")
+			})
+			if ownErr != nil { return ownErr }
+			// The replacement is fully marshalled and scope-owned before the
+			// original cell is cleared. A clear failure leaves the old value
+			// intact and the staged array available for retryable cleanup.
+			if err := argument.clearVariantCell(); err != nil { return err }
+			*layout = replacement
+			replacement = nativeVARIANTARGLayout{}
+			return temporary.Close()
 		}
 		// Marshal the replacement into independently owned temporary storage
 		// before clearing the caller's current VARIANT. A conversion/AddRef/BSTR
