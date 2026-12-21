@@ -66,6 +66,12 @@ const (
 	VarFlagImmediateBind   uint16 = 0x1000
 )
 
+// VarFlagKnownMask contains every documented VARFLAGS bit through FIMMEDIATEBIND.
+const VarFlagKnownMask uint16 = VarFlagReadOnly | VarFlagSource | VarFlagBindable |
+	VarFlagRequestEdit | VarFlagDisplayBind | VarFlagDefaultBind | VarFlagHidden |
+	VarFlagRestricted | VarFlagDefaultCollelem | VarFlagUIDefault | VarFlagNonBrowsable |
+	VarFlagReplaceable | VarFlagImmediateBind
+
 // LibraryDescriptor is the host-neutral input to the Type Library importer.
 // A Windows adapter may populate it from ITypeLib/ITypeInfo; tests and other
 // hosts can construct it directly without COM dependencies.
