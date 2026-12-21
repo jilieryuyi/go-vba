@@ -25590,3 +25590,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Plan update commit `43a8b0da1f62aa98162f15a0323c2310f67854a0` triggered push run #28415 (ID `50901246202`). Linux Test, Windows native Automation, and macOS Unix validation jobs are all queued with no steps or logs.
 - The implementation commit `65c8ba557a038860e2cf7166476116ec82f6ce4` and status commit `fd3458a01a83ccfa63214ae500da4c72973e965d` have no separately returned push runs from the workflow lookup; do not infer execution from that absence.
 - Issue #10 remains the active infrastructure blocker. All runtime validation for the ACL-comment change and prior WAL changes remains pending.
+
+
+## 2026-12-22 — OpenBSD WAL lease ACL policy evidence review
+
+- Reviewed the OpenBSD primary manual pages for generic filesystem access checks. The documented model describes owner, group, and other permission classes; effective UID and group membership determine access.
+- The reviewed generic manuals do not establish a portable extended-ACL inspection interface for this Go implementation. This is not sufficient evidence to claim that every OpenBSD filesystem lacks ACL extensions.
+- No source change was made: avoid introducing an unverified ACL ABI, cgo dependency, or unsupported syscall. Keep the existing traditional owner/mode-bit gate documented as partial pending filesystem-specific evidence.
+- References: https://man.openbsd.org/OpenBSD-8.0/intro.2 and https://man.openbsd.org/OpenBSD-current/intro.2.
+- CI checkpoint: main push run #28443 (ID 50904272402), commit 8e0cae2fbbb078a45a9e77c97816340b7f781fb5, has Linux, Windows, and macOS jobs queued with no runner IDs, steps, or logs. This is runner-allocation blockage tracked by Issue #10, not a source failure and not a passing validation.
+- Runtime validation remains pending; continue independent WAL work and inspect/fix actual runner-reported failures when jobs execute.
