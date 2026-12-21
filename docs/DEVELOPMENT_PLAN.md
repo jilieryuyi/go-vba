@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL lease-marker replacement guard
+
+- [x] Extend the existing non-Linux platform test file; no new test file.
+- [x] Add a deterministic regression that captures the original lease-marker identity, replaces the pathname with a new regular-file owner, and verifies portable removal rejects the replacement while preserving both payloads.
+- [x] Scope the regression to non-Windows platforms, which use the pathname fallback rather than Windows handle-relative deletion.
+- [x] Commit the regression on `main` (`4213b39f`, `8e0f2428`).
+- [ ] Run non-Linux platform CI and focused tests; Actions runner execution remains pending.
+- [ ] Resolve/document the residual final-component TOCTOU boundary for pathname-only unlink: the portable standard-library API cannot atomically unlink only if the directory entry still names a previously inspected inode. Current checks reject substitutions observable before unlink, but cannot eliminate a replacement in the final check-to-`os.Remove` interval. Do not claim race-free deletion; evaluate platform-specific unlink-at support or an explicit trusted-directory threat boundary before changing behavior.
+- Progress: pre-unlink replacement is now covered. The final syscall race remains an explicit open security limitation, not marked complete.
+
 ## 2026-12-22 — Linux WAL snapshot quarantine orphan recovery
 
 - [x] Extend the existing Linux quarantine restore-failure regression instead of adding another test file.
