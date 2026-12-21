@@ -6689,3 +6689,43 @@ func TestVBAUDTLayoutCodecRevalidatesMutatedNestedArrayElementBounds(t *testing.
 		t.Fatal("Decode accepted mutated nested array-element bounds")
 	}
 }
+
+func TestVBAUDTLayoutCodecRejectsMutatedNestedArrayElementSize(t *testing.T) {
+	child, err := NewVBAUDTLayout("NestedSize", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Right", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	childValue := runtime.UserDefinedValue("NestedSize", map[string]runtime.Variant{
+		"Left": runtime.Long(11), "Right": runtime.Long(22),
+	})
+	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 1}}
+	children, err := runtime.ArrayWithBounds(bounds, childValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTLayout("NestedSizeContainer", []VBAUDTFieldLayout{{
+		Name: "Children", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind,
+		ArrayElementNested: &child,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Children": children})
+	if err != nil {
+		t.Fatalf("encode valid nested UDT array: %v", err)
+	}
+
+	// The nested record's public Size must still cover its final field after
+	// construction. Otherwise array element slicing could truncate a child.
+	layout.Fields[0].ArrayElementNested.Size = 4
+	if _, err := layout.Encode(map[string]runtime.Variant{"Children": children}); err == nil {
+		t.Fatal("Encode accepted nested array-element size smaller than its occupied field extent")
+	}
+	if _, err := layout.Decode(encoded); err == nil {
+		t.Fatal("Decode accepted nested array-element size smaller than its occupied field extent")
+	}
+}
