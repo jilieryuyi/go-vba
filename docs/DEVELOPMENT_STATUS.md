@@ -25281,3 +25281,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Latest inspected Actions run #27959 (ID 50851807044) still reports Linux, Windows, and macOS jobs queued with no executed steps. A push-run lookup for the new test/docs commits returned no associated run. No runner-backed pass or source failure is claimed.
 - No local Go test execution is claimed.
 - Plan update: 9eb588be6156b678312ee565c7cbb3db1e507306.
+
+
+## 2026-12-22 — WAL lease-marker quarantine restore after validation failure
+
+- Test commit: `403b59e086fb1e2749a9b1660f511bede61c7eef`.
+- Added `TestWALWriterLeaseMarkerRemovalRestoresOwnedMarkerAfterQuarantineFailure` to the existing `host_argument_platform_linux_test.go`.
+- The invocation-scoped post-quarantine callback injects a failure without replacing the original marker path. The regression verifies the injected cause is preserved, the original marker payload and inode are restored, and no quarantine entry remains.
+- This covers the successful rollback branch complementary to the existing restore-collision preservation regression; no production change was needed.
+- No local Go test execution is claimed. Runner-backed Linux/macOS/Windows validation remains pending; inspect the push workflow for this test commit and repair any executed failures.
