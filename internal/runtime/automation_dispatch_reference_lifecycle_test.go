@@ -89,6 +89,14 @@ type leasedAutomationDispatchWriteLease struct {
 	closed bool
 }
 
+// DispatchReferenceVersion exposes the revision while this lease is held.
+func (l *leasedAutomationDispatchWriteLease) DispatchReferenceVersion() (uint64, error) {
+	if l.closed {
+		return 0, errors.New("lease already closed")
+	}
+	return l.owner.revision, nil
+}
+
 func (l *leasedAutomationDispatchWriteLease) WriteDispatchReference(value Variant) error {
 	if l.closed { return errors.New("lease already closed") }
 	l.owner.order = append(l.owner.order, "write")
