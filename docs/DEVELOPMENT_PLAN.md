@@ -1,3 +1,12 @@
+## 2026-12-21 — Preserve per-commit CI validation queue
+
+- [x] Inspect the Actions history: multiple rapid main pushes produced pending runs that were cancelled before any jobs were allocated.
+- [x] Confirm the existing workflow used one concurrency group per workflow/ref. GitHub permits only one pending run in a group, so newer pushes replace older queued runs even when `cancel-in-progress: false`.
+- [x] Include `github.sha` in the concurrency group. Each commit now has its own queue slot, and active runs remain uncancelled.
+- [ ] Verify the next pushes retain independent runs and inspect actual Linux/Windows job steps; queued status is not a pass.
+- Progress: workflow change committed; behavior verification pending.
+- Commit: `90eb0842052b4e937d308d0477ee9bb1dd385f39`.
+
 
 ## 2026-12-21 — CoClass validation queue checkpoint
 
