@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL writer-lease release marker validation
+
+- [x] Harden final lease release to inspect the marker with `Lstat`, reject non-regular entries, and compare the opened descriptor identity with the inspected entry before reading.
+- [x] Bound release-time marker reads to the expected lease payload length plus one byte; reject changed contents.
+- [x] Recheck parent-directory identity and marker identity/type immediately before pathname removal.
+- [x] Add a regression in the existing host-argument test module proving release refuses a symlink marker and preserves its target; restore a regular marker and verify cleanup can complete.
+- [ ] Run focused and full Linux/macOS/Windows CI; latest observed Actions runs are still queued.
+- [ ] Replace pathname-based final unlink with platform-appropriate directory-handle-relative removal; identity rechecks reduce exposure but do not close the final unlink TOCTOU interval.
+- Progress: release-path marker validation and regression committed; CI execution and atomic unlink remain open.
+
 ## 2026-12-22 — WAL stale-marker bounded read
 
 - [x] Bound stale writer-lock marker reads to 64 KiB plus one detection byte, preventing unbounded memory consumption from an unexpectedly large marker.
