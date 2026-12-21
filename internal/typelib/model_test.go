@@ -133,6 +133,11 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			want: "invalid invoke kind",
 		},
 		{
+			name: "reserved function flags",
+			edit: func(library *Library) { library.Types[0].Members[0].FunctionFlags = 0x2000 },
+			want: "unsupported FUNCFLAGS bits",
+		},
+		{
 			name: "unknown parameter direction",
 			edit: func(library *Library) { library.Types[0].Members[0].Parameters[0].Direction = ParameterDirection("sideways") },
 			want: "invalid direction",
@@ -194,6 +199,14 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 				t.Fatalf("validation error = %v, want substring %q", err, test.want)
 			}
 		})
+	}
+}
+
+func TestLibraryValidateAcceptsDocumentedFunctionFlags(t *testing.T) {
+	library := sampleLibrary()
+	library.Types[0].Members[0].FunctionFlags = FuncFlagKnownMask
+	if err := library.Validate(); err != nil {
+		t.Fatalf("documented FUNCFLAGS mask rejected: %v", err)
 	}
 }
 
