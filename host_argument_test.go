@@ -31235,3 +31235,64 @@ func TestPublicHostArrayAdapterConvertsMetadataPanicToError(t *testing.T) {
 		t.Fatalf("panic capability = %q, want array metadata", capabilityPanic.Capability)
 	}
 }
+
+
+// A dependent Stage snapshot Release panic must retain its token and payload,
+// keep the Host Close barrier closed, and converge on a later Close retry.
+func TestHostAdapterCloseRetriesDependentStageAfterReleasePanic(t *testing.T) {
+	lease := &panicOnceObjectReferenceLease{}
+	snapshot, err := runtimebridge.CloneOwnedObjectReferences(
+		runtimebridge.ObjectValue(&panicOnceObjectReferenceOwner{lease: lease}),
+	)
+	if err != nil {
+		t.Fatalf("prepare dependent Stage snapshot: %v", err)
+	}
+
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	if err := adapter.retainPendingDependentStageCleanup(snapshot, nil); err != nil {
+		t.Fatalf("retain dependent Stage cleanup: %v", err)
+	}
+	token := adapter.pendingDependentStageCleanupTokens[0]
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected one-shot Release panic") {
+		t.Fatalf("first Close error = %v, want recovered dependent Release panic", firstErr)
+	}
+	if lease.closes != 1 || len(adapter.pendingDependentStageCleanup) != 1 ||
+		len(adapter.pendingDependentStageCleanupTokens) != 1 {
+		t.Fatalf("after Release panic: releases=%d payloads=%d tokens=%d, want 1/1/1",
+			lease.closes, len(adapter.pendingDependentStageCleanup), len(adapter.pendingDependentStageCleanupTokens))
+	}
+	if token.Owner() != hostCleanupOwnerDependentStage || tx.closeCalls != 0 {
+		t.Fatalf("after Release panic: token owner=%q Host Close calls=%d, want dependent-stage/0",
+			token.Owner(), tx.closeCalls)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after dependent Release panic: %v", err)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after dependent Release panic: %v", err)
+	}
+	if lease.closes != 2 || len(adapter.pendingDependentStageCleanup) != 0 ||
+		len(adapter.pendingDependentStageCleanupTokens) != 0 {
+		t.Fatalf("after retry: releases=%d payloads=%d tokens=%d, want 2/0/0",
+			lease.closes, len(adapter.pendingDependentStageCleanup), len(adapter.pendingDependentStageCleanupTokens))
+	}
+	if tx.closeCalls != 1 || !adapter.closed {
+		t.Fatalf("after retry: Host Close calls=%d adapter closed=%t, want 1/true", tx.closeCalls, adapter.closed)
+	}
+	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
+		t.Fatalf("pending cleanup tokens after retry = %d, want 0", pending)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after dependent Release retry: %v", err)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent Close after dependent Release retry: %v", err)
+	}
+	if tx.closeCalls != 1 || lease.closes != 2 {
+		t.Fatalf("idempotent Close repeated cleanup: Host Close=%d Release=%d, want 1/2", tx.closeCalls, lease.closes)
+	}
+}
