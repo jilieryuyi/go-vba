@@ -385,7 +385,7 @@ func TestNativeAutomationVariantDefaultDecimal(t *testing.T) {
 		{name: "fraction", scale: 2, lo: 12345, want: "123.45"},
 		{name: "negative fraction", scale: 4, sign: 0x80, lo: 1, want: "-0.0001"},
 		{name: "high word", hi: 1, want: "18446744073709551616"},
-		{name: "maximum coefficient scale 28", scale: 28, hi: 0xffffffff, lo: 0xffffffffffffffff, want: "792281625142643375935439.50335"},
+		{name: "maximum coefficient scale 28", scale: 28, hi: 0xffffffff, lo: 0xffffffffffffffff, want: "7.9228162514264337593543950335"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
