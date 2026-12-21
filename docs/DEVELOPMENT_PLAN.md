@@ -14374,3 +14374,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: scalar boundary regression committed; execution remains blocked pending an available Actions runner.
 - Commit: `6e144db78549`.
+
+
+## 2026-12-21 — VARIANT special scalar sentinel coverage
+
+- [x] Cover VT_EMPTY and VT_NULL defaults.
+- [x] Verify VT_DATE preserves its OLE DATE numeric payload.
+- [x] Verify ordinary VT_ERROR HRESULT preservation and DISP_E_PARAMNOTFOUND mapping to the missing-argument sentinel.
+- [x] Keep coverage in the existing native TypeLib test file.
+- [ ] Run focused Windows native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: special scalar and sentinel regression cases committed; Actions runner-backed validation remains pending.
+- Commit: `21507cd7e2d1`.
