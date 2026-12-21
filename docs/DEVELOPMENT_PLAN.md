@@ -1,3 +1,15 @@
+## 2026-12-22 — Recovery temp cleanup cross-platform identity audit
+
+- [x] Compare Linux, Windows, and generic Unix recovery-temp cleanup implementations and their shared caller contract. All paths restrict cleanup to supplied operation-specific prefixes and `.tmp` suffixes, validate entry names, and reject non-regular entries; Linux uses a pinned directory descriptor plus `openat(O_NOFOLLOW)`/`fstat`, Windows uses a pinned directory handle and handle-based deletion.
+- [x] Confirm Windows recovery-entry deletion is bound to the opened child handle, while its read path rejects reparse points and directories and bounds marker reads to 64 KiB.
+- [x] Identify and record the generic Unix fallback limitation: it validates the root pathname, enumerates with `os.ReadDir`, then performs `Lstat`/`os.Remove` by pathname. A root or matching entry can be replaced between checks and mutation; this fallback does not provide descriptor-relative, identity-bound deletion. The root validator is only an initial gate in this cleanup routine. Do not describe it as race-free.
+- [x] Identify and record a narrower Linux recovery-entry removal boundary: `removeRecoveryEntryAtRoot` currently unlinks the child name relative to the pinned root without opening and comparing the entry identity supplied by the preceding marker read. This leaves a same-directory name-replacement window for that operation. The temp cleanup path similarly closes the inspected child before `Unlinkat`.
+- [ ] Trace every caller of `removeRecoveryEntryAtRoot` and determine whether the marker's validated identity can be carried into deletion; if so, add an identity-bound quarantine/removal path and a deterministic replacement-race regression in the existing recovery test group.
+- [ ] For generic Unix fallback, add best-effort opened-handle identity revalidation and root revalidation around pathname cleanup where portable APIs permit, while retaining an explicit residual check-to-remove limitation. Prefer platform-specific atomic primitives only when their semantics are documented and tested.
+- [ ] Add grouped tests for replacement after enumeration/validation, preserving replacement entries and outside targets. Keep recovery tests in the existing host-argument test source; do not create a new test file without a build-tag necessity.
+- [ ] Run Linux/Windows/macOS/BSD/AIX/Solaris focused tests and cross-builds, then full tests/race/vet/Checkptr when runners execute. Push run #28522 remains queued with no runner/steps; Issue #10 remains open. No runtime validation is claimed.
+- Progress: source-level comparison complete; concrete name-replacement windows identified and captured as open remediation items (approximately 60%).
+
 ## 2026-12-22 — WAL writer-lease lifecycle and stale-marker audit
 
 - [x] Audit same-process lease sharing: canonical WAL path indexes one lease entry; the process-global mutex serializes acquire/release; reference increments reject integer overflow; reuse verifies the pinned directory identity before incrementing.
