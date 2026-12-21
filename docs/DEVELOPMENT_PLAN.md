@@ -1,3 +1,11 @@
+## 2026-12-22 — Scoped Linux WAL lease quarantine test seams
+
+- [x] Remove process-wide mutable `beforeWALLeaseMarkerQuarantine` and `afterWALLeaseMarkerQuarantine` callbacks.
+- [x] Keep the production entry point unchanged; it delegates to a private per-call helper with nil callbacks, so production behavior has no mutable test state.
+- [x] Convert the two quarantine-boundary race tests to pass local callbacks directly to that helper. This removes cross-test hook save/restore and prevents concurrent WAL operations from observing another test's injected behavior.
+- [ ] Run Linux race tests and the full cross-platform CI matrix when runners become available; source changes are committed but runtime validation is pending.
+- Progress: global-hook concurrency hazard removed from this seam; broader audit for other package-level mutable test hooks remains open.
+
 ## 2026-12-22 — Snapshot temp cleanup and platform identity audit
 
 - [x] Rechecked Windows link-count validation: snapshot opens on the shared non-Linux path use the Windows handle-based `NumberOfLinks` verifier after descriptor/path identity checks; reparse-point rejection is based on the non-regular `Lstat` entry check.
