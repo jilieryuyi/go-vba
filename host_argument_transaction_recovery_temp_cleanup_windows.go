@@ -14,7 +14,11 @@ import (
 // Enumeration and deletion stay relative to the same verified directory
 // handle; opening the final component without following reparse points avoids
 // deleting a symlink target if an attacker swaps an entry after enumeration.
-func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) (retErr error) {
+func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) error {
+	return cleanupRecoveryTempsAtRootWithEnumerationHook(root, expected, prefixes, nil)
+}
+
+func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.FileInfo, prefixes []string, afterEnumeration func() error) (retErr error) {
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil {
 		return err
@@ -28,6 +32,34 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 	entries, err := dir.ReadDir(-1)
 	if err != nil {
 		return fmt.Errorf("govba: list Windows recovery directory through pinned handle: %w", err)
+	}
+	// Resolve candidate identities before the hook can replace an enumerated
+	// name. The subsequent delete handle must still identify this same file.
+	enumeratedInfo := make(map[string]os.FileInfo)
+	enumerationErrors := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		matched := false
+		for _, prefix := range prefixes {
+			if prefix != "" && strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".tmp") {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			enumerationErrors[name] = infoErr
+		} else {
+			enumeratedInfo[name] = info
+		}
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after Windows recovery temp enumeration: %w", err)
+		}
 	}
 	for _, entry := range entries {
 		name := entry.Name()
@@ -46,6 +78,18 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 			continue
 		}
 
+		enumInfo := enumeratedInfo[name]
+		if enumErr := enumerationErrors[name]; enumErr != nil {
+			if errors.Is(enumErr, os.ErrNotExist) {
+				continue
+			}
+			retErr = errors.Join(retErr, fmt.Errorf("govba: inspect enumerated Windows recovery temp %q: %w", name, enumErr))
+			continue
+		}
+		if enumInfo == nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: enumerated Windows recovery temp %q has no identity", name))
+			continue
+		}
 		file, openErr := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
 		if errors.Is(openErr, os.ErrNotExist) {
 			continue
@@ -73,6 +117,11 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 		if !info.Mode().IsRegular() {
 			rejectErr := fmt.Errorf("govba: refusing to remove non-regular Windows recovery temp %q", name)
 			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject non-regular orphan recovery temp", rejectErr))
+			continue
+		}
+		if !enumInfo.Mode().IsRegular() || !os.SameFile(enumInfo, info) {
+			rejectErr := fmt.Errorf("govba: Windows recovery temp %q changed after directory enumeration", name)
+			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject replaced orphan recovery temp", rejectErr))
 			continue
 		}
 
