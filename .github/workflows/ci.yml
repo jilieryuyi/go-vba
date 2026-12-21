@@ -1,10 +1,11 @@
 name: Go
 
-# Keep active validation running, but replace stale queued runs for the same ref.
+# Preserve every push validation request; do not let a newer commit silently
+# replace a queued run before any runner has started it.
 concurrency:
-  # GitHub keeps one pending run per concurrency group. Reuse the ref-level
-  # group so newer pushes replace stale queued runs while active runs continue.
-  group: go-vba-${{ github.workflow }}-${{ github.ref }}
+  # A unique run group prevents GitHub's one-pending-run-per-group behavior
+  # from cancelling earlier queued commits on the same branch.
+  group: go-vba-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 on:
