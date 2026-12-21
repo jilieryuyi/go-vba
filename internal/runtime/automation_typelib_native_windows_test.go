@@ -393,6 +393,32 @@ func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateVariableFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		flags uint16
+		wantError bool
+	}{
+		{name: "no flags"},
+		{name: "read only", flags: 0x0001},
+		{name: "all documented flags", flags: 0x1fff},
+		{name: "immediate bind", flags: 0x1000},
+		{name: "first reserved bit", flags: 0x2000, wantError: true},
+		{name: "high reserved bit", flags: 0x8000, wantError: true},
+		{name: "documented and reserved", flags: 0x1001 | 0x4000, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateVariableFlags(tc.flags)
+			if tc.wantError && err == nil {
+				t.Fatal("expected unknown VARFLAGS error")
+			}
+			if !tc.wantError && err != nil {
+				t.Fatalf("documented VARFLAGS rejected: %v", err)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateVariableValue(t *testing.T) {
 	for _, tc := range []struct {
 		name string
