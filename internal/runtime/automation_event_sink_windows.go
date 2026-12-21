@@ -1539,7 +1539,11 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 			key := strings.ToLower(parameterName)
 			if _, exists := parameterNames[key]; exists { return nil, fmt.Errorf("event %q has duplicate parameter name %q", name, parameterName) }
 			parameterNames[key] = struct{}{}
+			// Keep the copied metadata canonical so lookup indexes and the
+			// parameter metadata later exposed to callers use the same name.
+			parameter.Name = parameterName
 		}
+		memberByID[member.DISPID] = member
 	}
 	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs, memberByID)
 }
