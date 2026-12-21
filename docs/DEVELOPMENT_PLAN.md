@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL lease test formatting audit and CI queue checkpoint
+
+- [x] Review the shared stale-WAL-lease JSON field validator regressions, including case-insensitive aliases and escaped JSON field names.
+- [x] Correct two excess blank-line sequences between top-level test declarations in `host_argument_test.go`; keep the existing test grouping and avoid new files.
+- [x] Commit formatting correction directly to `main` (`aef3adca`).
+- [x] Inspect push run #28369 for the preceding plan commit (`a32ad7be`): Linux, Windows native Automation, and macOS jobs remain queued with no steps/logs; no runner-backed validation is established.
+- [ ] Verify formatting, focused tests, full suite, race, vet, Windows cross-compilation, and native platform suites once a runner executes.
+- Progress: source-level formatting defect found and corrected; test/runtime verification remains pending because GitHub Actions has not assigned runners. Continue WAL code review independently of CI queue state.
+
 ## 2026-12-22 — Portable WAL failed-create cleanup durability retry
 
 - [x] Extend the existing `host_argument_platform_nonlinux_test.go`; no new test file.
