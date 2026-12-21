@@ -13360,3 +13360,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Tightened the structural preflight to validate scalar field kinds and declared Enum identities, plus array default/element kinds, Enum metadata, and nested UDT shapes; this prevents SetField coercion from silently losing declaration metadata.
 - Follow-up implementation commits: `3be6abfb27d610f90c7fed74cf70e1380df6da8c`, `0c0d7d1222c78fec8b1274ddcccc4bd0dc7c0a3f`.
+
+
+## 2026-12-21 — LP-03 exact UDT Get destination field shape
+
+- [x] Continued the destination preflight audit and found that it checked every declared field but did not reject additional fields in a destination UDT with the same type name. Such a value is not an exact instance of the declared record shape and could retain unrelated fields after Get.
+- [x] Require the destination UDT field count to exactly match the layout before reading; the existing case-insensitive lookup for every declared field then ensures the field-name set matches as well.
+- [x] Extend the existing Get preflight regression to pass a same-name destination with an extra field and assert rejection leaves the stream cursor unchanged.
+- [ ] Focused tests and full Linux/Windows CI remain pending; no local execution is claimed.
+- Status: implementation and regression committed; runtime validation pending.
+- Implementation commit: `7a08cde575e8a5d8f8145a00becf075d2a929734`.
+- Test commit: `584f024c5e4ef1d186dffa29a8bbe7c63b551b9b`.
