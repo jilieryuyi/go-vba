@@ -284,6 +284,9 @@ type NativeAutomationEventSinkLease struct {
 }
 
 type nativeAutomationEventSinkState struct {
+	freeMu sync.Mutex
+	vtableFreed bool
+	objectFreed bool
 	pointer uintptr
 	objectStorage unsafe.Pointer
 	apartment *NativeAutomationSTA
