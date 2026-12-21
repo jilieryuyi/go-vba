@@ -31493,3 +31493,58 @@ func TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailu
 		t.Fatalf("cleanup registry after convergence: %v", err)
 	}
 }
+
+// TestWALWriterLeaseRefusesDirectoryReplacement protects a replacement
+// directory's marker and retains the original lease for a safe retry.
+func TestWALWriterLeaseRefusesDirectoryReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "journal")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "operations.wal")
+	lease, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMarker, err := os.ReadFile(lease.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacementMarker := filepath.Join(root, filepath.Base(lease.path))
+	if err := os.WriteFile(replacementMarker, originalMarker, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := acquireHostArgumentTransactionWALWriterLease(walPath); err == nil || !strings.Contains(err.Error(), "directory changed") {
+		t.Fatalf("acquire after directory replacement = %v, want directory identity error", err)
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(walPath, lease); err == nil || !strings.Contains(err.Error(), "directory changed") {
+		t.Fatalf("release after directory replacement = %v, want directory identity error", err)
+	}
+	got, err := os.ReadFile(replacementMarker)
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if !bytes.Equal(got, originalMarker) {
+		t.Fatalf("replacement marker changed: got %q, want %q", got, originalMarker)
+	}
+
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(displaced, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(walPath, lease); err != nil {
+		t.Fatalf("release after restoring original directory: %v", err)
+	}
+}
