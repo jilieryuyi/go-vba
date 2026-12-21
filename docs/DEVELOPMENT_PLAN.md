@@ -13018,3 +13018,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Windows BYREF tests, Windows native Automation/Vet, and Linux full suite.
 - Progress: A3 lifecycle lease coverage now includes construction, VARIANT replacement, SAFEARRAY replacement, synchronization, and output initialization. Runtime validation remains pending.
 - Commits: de9e366e82f21be373d9940cf1383c4a986bed0b, 5fcdac6b5a826a1a4c375a3aa8f265d94d091bac, 6cf65dfe6bd0e23fc704fb1f22e5023e73527b71.
+
+
+## 2026-12-21 — Lease scope during native DISPPARAMS construction
+
+- [x] Hold AutomationResourceScope.BeginUse for the complete BuildNativeAutomationDispatchParameters transaction, covering BYREF cell creation, VARIANTARG buffer allocation, pointer wiring, and transaction registration.
+- [x] Reject DISPPARAMS construction when Close has already been requested.
+- [x] Add TestBuildNativeDISPPARAMSRejectsClosingScope in the existing automation_dispatch_windows_test.go; no new test file.
+- [ ] Run Windows amd64 Dispatch/BYREF tests, Windows native Automation/Vet, and Linux full suite.
+- Progress: A3 BYREF scope protection now extends to its Dispatch parameter construction caller; runtime validation pending.
+- Commits: d148d8c8dc05ac2986bfc996a3f183eabce6dffc, 7280dc1e0b0a08062bb273b8a551e43b6ccb2ada, fe2970d22e36a054a72122d25c0b4aa54daa8818.
