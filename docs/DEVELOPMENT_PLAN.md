@@ -16956,3 +16956,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue evaluating whether Windows can use a handle-relative cleanup primitive without introducing unsafe fallback behavior; add coverage only when the implementation can guarantee the claimed semantics.
 - [ ] Execute queued Linux, Windows, and macOS CI jobs and repair any actual failures. Latest push run 50864503603 remains queued with all three jobs queued; no runtime result is available to claim.
 - Progress: source and existing-test audit complete; no production change was justified in this pass. Main remains 7f0802d427287dca0c2ba934ac3035ff0e83cc24 before this plan update.
+
+
+## 2026-12-22 — Anchor Windows WAL Snapshot-temp cleanup to opened handles
+
+- [x] Replace the Windows WAL Snapshot-temp pathname cleanup fallback with enumeration through the already-pinned directory handle and child opens relative to that handle.
+- [x] Open candidate entries with DELETE access and no-follow/reparse-point semantics; reject directories, reparse points, non-regular files, and files with more than one hard link using native handle metadata.
+- [x] Apply deletion disposition to the verified opened file handle, so a pathname replacement after enumeration cannot redirect deletion to a different object.
+- [x] Add a regression in the existing Windows platform test file proving a reparse-point Snapshot temp is rejected without changing its external target or removing the link.
+- [ ] Run Windows native tests and cross-platform CI; confirm Windows SDK/NT API behavior and repair any compile/runtime failures from actual logs.
+- [ ] Add deterministic Windows replacement-race coverage if a narrow invocation-scoped seam can be introduced without global hooks; retain existing parent-directory replacement coverage.
+- Progress: implementation commit ba67a0fda361245bafb09527eb776acefce3de18; regression commit 5942fda46a13eec7190cb74bbbb78836a263c751. Runtime validation pending; no CI job is counted as passed while queued.
