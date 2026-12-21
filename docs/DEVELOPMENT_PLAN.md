@@ -16178,3 +16178,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_resources_test.go`; no production change or extra test file.
 - [ ] Execute Go test/race and Windows native Automation/checkptr on assigned CI runners.
 - Progress: test committed as `b5286b253b32e7527b41bccdf53cdd7bc589edc4`; CI validation pending.
+
+## 2026-12-21 — Make Disown atomic with scope-close admission
+
+- [x] Fix `AutomationResource.Disown` so the owner scope mutex remains held from state validation through resource state mutation and registry removal.
+- [x] Preserve resource-to-scope lock ordering and reject Disown if scope close/use has already started.
+- [x] Reuse existing `TestAutomationResourceScopeDisownRacingCloseHasSingleOwner`, `TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable`, and `TestAutomationResourceOwnAfterRacingPrerequisiteDisownHasSingleOutcome` coverage; no additional test file.
+- [ ] Execute focused/full Go tests, race detector, and Windows native Automation/checkptr on assigned CI runners.
+- Progress: production fix committed as `18cea3c10e91d9d4d73a41dfd10ab9e06f8f69c2`; CI validation pending.
