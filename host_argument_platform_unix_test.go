@@ -220,7 +220,7 @@ func TestRecoveryTempFallbackRemovalDoesNotBlockOnFIFO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := removeRecoveryTempPathWithIdentity(root, rootInfo, path, fifoInfo); err == nil {
+	if err := removeRecoveryEntryAtRoot(root, rootInfo, filepath.Base(path), nil); err == nil {
 		t.Fatal("portable cleanup accepted a FIFO")
 	}
 	if _, err := os.Lstat(path); err != nil {
