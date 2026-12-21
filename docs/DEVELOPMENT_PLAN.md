@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL stale-marker cleanup path-identity follow-up
+
+- [x] Trace the explicit stale-lease cleanup path from WAL path canonicalization through marker read, strict JSON validation, unlink, and directory sync.
+- [x] Confirm the existing grouped regression cases cover empty operator evidence, interrupted/truncated markers, duplicate JSON keys, unknown fields, trailing JSON, invalid token/PID/time, and preservation of rejected marker bytes in `host_argument_test.go`.
+- [x] Re-check the newest Actions push run (#27906, ID `50846492134`): Linux, macOS, and Windows jobs are allocated, but all remain queued; no runner-backed test result or failure log is available.
+- [ ] Close the remaining TOCTOU review gap in stale-marker cleanup: the current helper canonicalizes the WAL path once, then uses pathname-based read/remove. Evaluate directory-handle-relative marker open/unlink on each supported OS (or an explicitly fail-closed portable alternative) so a parent-directory replacement cannot redirect cleanup between validation and unlink.
+- [ ] Add focused regression coverage for parent-directory replacement and marker symlink behavior to the existing `host_argument_test.go`; do not create a new test module.
+- [ ] Re-run/monitor Linux full+race+Vet+Windows cross-compilation, macOS race+Vet+BSD cross-compilation, and Windows native+Vet+checkptr; repair any actual runner failures.
+- Progress: audit and coverage inventory complete; implementation of anchored stale-marker deletion and its regressions remain open. CI run #27906 is queued, not passed.
+
 ## 2026-12-22 — WAL writer-marker validation runner checkpoint
 
 - [x] Confirm the latest `main` head is `2e7ce628b05356a12c0998429966235e20d24676`; the strict stale writer-marker validation and ambiguous-marker regression commits are present.
