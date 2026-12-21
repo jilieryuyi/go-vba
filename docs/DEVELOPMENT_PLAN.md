@@ -13371,3 +13371,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: implementation and regression committed; runtime validation pending.
 - Implementation commit: `7a08cde575e8a5d8f8145a00becf075d2a929734`.
 - Test commit: `584f024c5e4ef1d186dffa29a8bbe7c63b551b9b`.
+
+
+## 2026-12-21 — LP-03 reject unexpected Enum metadata in Get targets
+
+- [x] Destination-shape review found an asymmetry: declared Enum fields/elements required the expected Enum identity, but plain Long declarations did not reject a destination carrying unrelated Enum metadata.
+- [x] Added symmetric Enum-shape validation for scalar Long fields, array default elements, and each actual array element. Plain Long declarations now reject tagged Enum values; Enum declarations still require the exact name and declaration identity.
+- [x] Added regression coverage for an Enum-tagged scalar destination and an Enum-tagged fixed-array default where the layout declares ordinary Long values.
+- [ ] Focused interpreter tests and full Linux/Windows CI remain pending; no local execution is claimed.
+- Status: implementation and regression committed; runtime validation pending.
+- Implementation commit: `50b1bf7bbd6843fcf7ec5d88c6c7190fd3da7164`.
+- Test commit: `2953967d6dce9693bda3d3290e53dc448ca8c624`.
