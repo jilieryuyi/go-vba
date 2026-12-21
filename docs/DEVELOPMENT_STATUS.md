@@ -25492,3 +25492,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push workflow run `50891537363` (run #28333): Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs are all queued; each has `steps=null` and no logs.
 - This is runner-allocation/infrastructure status, not a Go test failure and not a successful validation. Track with [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10).
 - Continue implementation and test hardening independently; do not bypass CI or mark queued jobs as passed. Revisit the three jobs when runner allocation resumes.
+
+## 2026-12-22 — Portable pinned-directory WAL snapshot cleanup parent-replacement regression
+
+- Added `TestWALSnapshotPortablePinnedCleanupRejectsReplacedParentBeforeMutation` to the existing `host_argument_platform_nonlinux_test.go`.
+- The test retains an open WAL/directory handle, replaces the public parent pathname, and verifies cleanup rejects before removing an orphan from the pinned original directory or modifying the replacement directory. Windows skips this rename scenario because directory-handle rename semantics differ; native Windows behavior remains covered by its handle-relative implementation and separate tests.
+- Commit: `f3934337ddb658d77f06ed360fac59aa61b39eae`.
+- Runtime validation has not been performed. Push workflow lookup currently returns no run for this commit; do not count this as a pass. Continue tracking the queued-runner issue #10 and validate on native macOS/Windows when Actions executes.
