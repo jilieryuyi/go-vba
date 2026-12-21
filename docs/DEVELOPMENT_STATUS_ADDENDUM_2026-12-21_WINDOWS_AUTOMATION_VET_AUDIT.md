@@ -127,3 +127,12 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Verified the transfer succeeds after lease release and the subsequent scope close does not destroy the transferred SAFEARRAY.
 - [ ] Windows amd64 native Automation/Vet and Linux full-suite validation remain pending; latest Actions runs are queued.
 - Commit: `e0d0f51cd8385ebcf9289d770f2c94d18ad6cfa1`.
+
+
+## 2026-12-21 — Nested SAFEARRAY construction scope isolation
+
+- [x] Fixed nested SAFEARRAY construction attempting `TransferToVariant` while the parent construction scope has an active use lease. The scope correctly rejects independent disown during active use; nested descriptors now use a short-lived child scope.
+- [x] After transfer, the temporary VARIANT becomes the sole owner; the child scope is empty and closed. If child-scope close unexpectedly fails, the temporary VARIANT cleanup is retained by the parent scope for retry.
+- [x] Reused existing nested-array, three-level ownership-order, and failure-cleanup tests in `automation_safearray_windows_test.go`; no test file was added.
+- [ ] Windows amd64 focused SAFEARRAY tests/native Automation/Vet and Linux full-suite validation remain pending; Actions runs are queued.
+- Commits: `2c06f04d454d53067ce75ee632a16d9ed71a6427`, `a195a5ef81350711ab1c39fb97ce9f0851f357b2`.
