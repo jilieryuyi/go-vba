@@ -98,12 +98,31 @@ type NativeAutomationEventParameter struct {
 	Default Variant
 }
 
+func normalizeNativeAutomationEventParameterDirection(direction string) (string, error) {
+	normalized := strings.ToLower(strings.TrimSpace(direction))
+	switch normalized {
+	case "", "in", "out", "inout":
+		return normalized, nil
+	default:
+		return "", fmt.Errorf("unsupported direction %q", direction)
+	}
+}
+
 // AutomationArguments adapts the native Invoke snapshot to the runtime's
 // metadata-aware event contract. References remain borrowed and usable only
 // until the native Invoke handler returns.
 func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAutomationEventParameter) ([]AutomationEventArgument, error) {
-	defaults := make([]Variant, len(parameters))
-	for i, parameter := range parameters {
+	// This adapter is also public and may be called without constructing a
+	// NativeAutomationEventSink first. Validate and canonicalize its own
+	// metadata snapshot instead of relying on constructor-only validation.
+	normalizedParameters := append([]NativeAutomationEventParameter(nil), parameters...)
+	defaults := make([]Variant, len(normalizedParameters))
+	for i := range normalizedParameters {
+		parameter := &normalizedParameters[i]
+		parameter.Direction, _ = normalizeNativeAutomationEventParameterDirection(parameter.Direction)
+		if _, err := normalizeNativeAutomationEventParameterDirection(parameter.Direction); err != nil {
+			return nil, fmt.Errorf("event DISPID %d parameter %q: %w", call.DISPID, parameter.Name, err)
+		}
 		if !parameter.HasDefault {
 			continue
 		}
@@ -112,6 +131,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 		}
 		defaults[i] = parameter.Default.Clone()
 	}
+	parameters = normalizedParameters
 	if len(call.Arguments) > len(parameters) {
 		return nil, fmt.Errorf("event DISPID %d supplied %d arguments, metadata declares %d", call.DISPID, len(call.Arguments), len(parameters))
 	}
@@ -1647,11 +1667,9 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 		parameterIDs := make(map[int32]struct{})
 		for parameterIndex := range member.Parameters {
 			parameter := &member.Parameters[parameterIndex]
-			direction := strings.ToLower(strings.TrimSpace(parameter.Direction))
-			switch direction {
-			case "", "in", "out", "inout":
-			default:
-				return nil, fmt.Errorf("event %q parameter %q has unsupported direction %q", name, parameter.Name, parameter.Direction)
+			direction, directionErr := normalizeNativeAutomationEventParameterDirection(parameter.Direction)
+			if directionErr != nil {
+				return nil, fmt.Errorf("event %q parameter %q: %w", name, parameter.Name, directionErr)
 			}
 			parameter.Direction = direction
 			if parameter.HasDefault && variantContainsObjectReference(parameter.Default) {
