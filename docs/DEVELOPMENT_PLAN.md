@@ -12907,3 +12907,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate Windows amd64 compile/native tests/Vet and Linux suite. Latest run #26650 for HEAD `2338d2405cb94f73f14112ba62dd61b871771aa2` is queued; no jobs have started, so no test pass is claimed.
 - Progress: source fix and audit documentation committed; A4 and A5 validation remain open.
 - Commit: `fd72c01782c633a937644ffea98b02f9437fac04` (implementation), `2338d2405cb94f73f14112ba62dd61b871771aa2` (audit record).
+
+
+## 2026-12-21 — Dispatch/Invoke ABI pointer ownership classification
+
+- [x] Re-inspect remaining unsafe pointer sites in `automation_dispatch_reference_windows.go` and `automation_invoke_windows.go` after the typed-owner fix.
+- [x] Classify the dispatch-reference vtable read and Invoke vtable/function-slot traversal as native COM object/vtable addresses; these are foreign ABI pointers, not Go-owned storage, so retain uintptr representation at the COM boundary.
+- [x] Classify Invoke's IID/EXCEPINFO/argument-error pointers as addresses of Go-owned call-frame values passed synchronously through the syscall ABI; the typed owners remain in scope for the call.
+- [x] Classify DECIMAL and BSTR payload access as typed pointers after the native call boundary; no additional safe code change was identified in this pass.
+- [ ] Continue the same ownership/lifetime review for Connection Point and Event Sink callbacks; obtain post-fix Windows Vet output before declaring any diagnostic baseline resolved.
+- [ ] Validate Windows amd64 compile/native tests/Vet and Linux tests. Run #26651 (HEAD `f7bba6ce2469aa864ec858b361faa6756c76a939`) has both jobs queued with no steps; validation remains pending.
+- Progress: dispatch/invoke site classification increment complete; A4/A5 remain in progress/pending. No tests are claimed as executed by this audit pass.
