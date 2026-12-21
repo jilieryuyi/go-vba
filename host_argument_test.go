@@ -32706,3 +32706,26 @@ func TestWALWriterLeaseFailedCleanupRetainsDirectoryForRetry(t *testing.T) {
 	}
 }
 
+
+
+func TestWALWriterLeaseExistingMarkerDiagnosticIsBounded(t *testing.T) {
+	walPath := filepath.Join(t.TempDir(), "registry.wal")
+	markerPath := walPath + ".writer-lock"
+	markerData := bytes.Repeat([]byte("diagnostic-marker-"), 1024)
+	if err := os.WriteFile(markerPath, markerData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := OpenHostArgumentTransactionRegistryWAL(walPath)
+	if !errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+		t.Fatalf("open with existing marker error = %v, want writer-owned sentinel", err)
+	}
+	if len(err.Error()) > 5<<10 {
+		t.Fatalf("existing marker diagnostic is not bounded: error length=%d", len(err.Error()))
+	}
+	if !strings.Contains(err.Error(), "…") {
+		t.Fatalf("oversized existing marker diagnostic lacks truncation marker: %v", err)
+	}
+	if got, readErr := os.ReadFile(markerPath); readErr != nil || !bytes.Equal(got, markerData) {
+		t.Fatalf("existing marker was modified: bytes=%d err=%v", len(got), readErr)
+	}
+}
