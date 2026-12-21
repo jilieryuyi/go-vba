@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL lease marker symlink-replacement regression
+
+- [x] Extend the existing shared pinned-directory marker-removal regression group in `host_argument_test.go`; no new test file.
+- [x] Replace the captured marker pathname with a symlink to an external sentinel file and assert removal rejects it, preserves the symlink, preserves the displaced original marker, and leaves the external target bytes unchanged.
+- [x] Commit the regression on `main` as `e7291cf5`.
+- [ ] Execute the focused regression, full Go suite, race, vet, and native Windows/macOS/Linux CI. The commit workflow lookup returned no run at inspection; do not treat this as a pass or assume a run was triggered.
+- Progress: regression source committed (3/4); execution evidence remains pending. If platform symlink creation is unavailable, the test skips with the platform error.
+
 ## 2026-12-22 — WAL marker replacement regression CI execution checkpoint
 
 - [x] Confirm the pinned-directory marker replacement regression is committed on `main` and remains grouped in the existing `host_argument_test.go`.
