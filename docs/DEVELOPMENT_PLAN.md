@@ -17880,3 +17880,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a Darwin-only long-marker-name regression to the existing `host_argument_platform_nonlinux_test.go`; it verifies successful removal and no quarantine residue without adding a test file.
 - [ ] Confirm formatting and Darwin/Linux/Windows test suites in runner-backed CI. Latest workflow #28408 is queued; no job output yet.
 - Progress: implementation and grouped regression committed (`2ce7a552`, `c6f6798d`); runtime validation pending.
+
+
+## 2026-12-22 — Darwin WAL lease quarantine semantics reconciliation
+
+- [x] Reconcile the earlier Darwin removal checklist with the subsequent exclusive-quarantine implementation: the stable marker name is moved with `RenameatxNp(RENAME_EXCL)`, then the quarantined entry is reopened and checked against the captured inode, regular-file type, and single-link requirement before unlink.
+- [x] Record that replacement of the stable marker name before quarantine is detected and the moved entry is restored without overwriting a concurrent stable-name entry; the grouped regression is `TestDarwinWALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine` in `host_argument_platform_nonlinux_test.go`.
+- [x] Correct the remaining security boundary: the final unlink acts on the random quarantine name, not the stable marker name. Darwin still cannot make that final unlink conditional on the previously inspected inode; safety relies on the verified owner-only, non-group/world-writable directory and the documented trusted-directory boundary.
+- [ ] Native macOS execution, Linux/Windows regression, full suite, race, vet, and Windows cross-compilation remain pending actual runner execution.
+- Progress: stable-name replacement is now guarded by exclusive quarantine and post-rename identity verification. Do not describe the final quarantine-name unlink as inode-conditional or claim same-UID adversarial race elimination.
