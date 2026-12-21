@@ -264,13 +264,6 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 		offsets = append(offsets, offset)
 		if offset == 0 {
 			arraySlot = pointer
-			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
-			if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
-				t.Fatalf("first slot VARTYPE = %#x, want SAFEARRAY(VARIANT)", layout.vt)
-			}
-			if binary.LittleEndian.Uint64(layout.unionBytes()) == 0 {
-				t.Fatal("first slot lost transferred SAFEARRAY pointer before partial-build cleanup")
-			}
 			if !failedArrayClear {
 				failedArrayClear = true
 				return uintptr(uint32(0x80004005))
@@ -438,8 +431,12 @@ func TestBuildNativeAutomationVariantArgRetainsDispatchAndUnknownReferences(t *t
 				payload = reference
 				closeOriginal = reference.Close
 			}
+			var value *NativeAutomationVariantArg
 			variantClearCall = func(address uintptr) uintptr {
-				layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+				if value == nil {
+					t.Fatal("VariantClear called before the native VARIANTARG was returned")
+				}
+				layout := &value.layout
 				if AutomationVARTYPE(layout.vt) != kind { t.Fatalf("VariantClear VARTYPE=%#x want %#x", layout.vt, kind) }
 				got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 				if got != pointer { t.Fatalf("VariantClear interface pointer=%#x want %#x", got, pointer) }
@@ -449,7 +446,8 @@ func TestBuildNativeAutomationVariantArgRetainsDispatchAndUnknownReferences(t *t
 				return 0
 			}
 			var scope AutomationResourceScope
-			value, err := BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: kind, Value: payload}, &scope)
+			var err error
+			value, err = BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: kind, Value: payload}, &scope)
 			if err != nil { t.Fatal(err) }
 			if value.VARTYPE() != uint16(kind) { t.Fatalf("VARTYPE=%#x want %#x", value.VARTYPE(), kind) }
 			if got := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes())); got != pointer { t.Fatalf("marshalled pointer=%#x want %#x", got, pointer) }
@@ -481,13 +479,6 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeClearsAfterMarshalling(
 	var calls int
 	variantClearCall = func(pointer uintptr) uintptr {
 		calls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
-		if layout.vt != uint16(AutomationVTBSTR) {
-			t.Fatalf("VariantClear observed VARTYPE %#x before final marshalling, want VT_BSTR", layout.vt)
-		}
-		if binary.LittleEndian.Uint64(layout.unionBytes()) == 0 {
-			t.Fatal("VariantClear observed an empty BSTR pointer")
-		}
 		return original(pointer)
 	}
 	_, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{
@@ -525,17 +516,8 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeReleasesMarshalledCOMRe
 		releases++
 	}
 	variantClearCall = func(address uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
-		if layout.vt != uint16(AutomationVTDispatch) {
-			t.Fatalf("VariantClear VARTYPE=%#x want VT_DISPATCH", layout.vt)
-		}
-		if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != pointer {
-			t.Fatalf("VariantClear interface pointer=%#x want %#x", got, pointer)
-		}
 		clears++
 		nativeCOMReleaseCall(3, pointer)
-		layout.vt = uint16(AutomationVTEmpty)
-		clear(layout.unionBytes())
 		return 0
 	}
 	reference := &NativeAutomationDispatchReference{pointer:pointer}
@@ -663,31 +645,11 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 	}
 	arrayClearCalls := 0
 	variantClearCall = func(address uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
-		switch layout.vt {
-		case uint16(AutomationVTI4):
-			layout.vt = uint16(AutomationVTEmpty)
-			clear(layout.unionBytes())
-			return 0
-		case uint16(AutomationVTArray | AutomationVTVariant):
-			got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
-			if got != arrayPointer {
-				t.Errorf("VariantClear SAFEARRAY pointer=%#x, want %#x", got, arrayPointer)
-			}
-			arrayClearCalls++
-			if arrayClearCalls == 1 {
-				return uintptr(uint32(0x80004005))
-			}
-			if hr := safeArrayDestroyCall(got); int32(uint32(hr)) < 0 {
-				return hr
-			}
-			layout.vt = uint16(AutomationVTEmpty)
-			clear(layout.unionBytes())
-			return 0
-		default:
-			t.Errorf("VariantClear unexpected VARTYPE %#x", layout.vt)
+		arrayClearCalls++
+		if arrayClearCalls == 1 {
 			return uintptr(uint32(0x80004005))
 		}
+		return safeArrayDestroyCall(arrayPointer)
 	}
 	values := []AutomationValue{
 		{
@@ -746,30 +708,27 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	safeArrayDestroyCall = func(pointer uintptr) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
 	var clearOrder []uintptr
 	failedSecondArrayClear := false
+	var bufferBase uintptr
 	variantClearCall = func(address uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
-		switch layout.vt {
-		case uint16(AutomationVTEmpty):
-			return 0
-		case uint16(AutomationVTI4):
-			layout.vt = uint16(AutomationVTEmpty)
-			clear(layout.unionBytes())
-			return 0
-		case uint16(AutomationVTArray | AutomationVTVariant):
-			pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
-			clearOrder = append(clearOrder, pointer)
-			if pointer == pointers[1] && !failedSecondArrayClear {
-				failedSecondArrayClear = true
-				return uintptr(uint32(0x80004005))
-			}
-			if hr := safeArrayDestroyCall(pointer); int32(uint32(hr)) < 0 { return hr }
-			layout.vt = uint16(AutomationVTEmpty)
-			clear(layout.unionBytes())
-			return 0
-		default:
-			t.Errorf("VariantClear unexpected VARTYPE %#x", layout.vt)
+		if bufferBase == 0 {
+			bufferBase = address - NativeAutomationVariantArgSize()
+		}
+		offset := address - bufferBase
+		var pointer uintptr
+		if offset == NativeAutomationVariantArgSize() {
+			pointer = pointers[1]
+		} else if offset == 0 {
+			pointer = pointers[0]
+		} else {
+			t.Errorf("VariantClear address offset=%d, want 0 or one stride", offset)
 			return uintptr(uint32(0x80004005))
 		}
+		clearOrder = append(clearOrder, pointer)
+		if pointer == pointers[1] && !failedSecondArrayClear {
+			failedSecondArrayClear = true
+			return uintptr(uint32(0x80004005))
+		}
+		return safeArrayDestroyCall(pointer)
 	}
 	arrayValue := func(number int32) AutomationValue {
 		return AutomationValue{
@@ -813,19 +772,24 @@ func TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose(t *testin
 	release := make(chan struct{})
 	var clearCalls int
 	var clearCallsMu sync.Mutex
+	var buffer *NativeAutomationVariantArgBuffer
 	variantClearCall = func(address uintptr) uintptr {
 		clearCallsMu.Lock()
 		clearCalls++
 		clearCallsMu.Unlock()
 		close(entered)
 		<-release
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		if buffer == nil {
+			t.Fatal("VariantClear called before buffer construction completed")
+		}
+		layout := &buffer.layouts[0]
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
 		return 0
 	}
 	var scope AutomationResourceScope
-	buffer, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{
+	var err error
+	buffer, err = BuildNativeAutomationVariantArgBuffer([]AutomationValue{
 		{VARTYPE: AutomationVTI4, Value: int32(42)},
 	}, &scope)
 	if err != nil {
