@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -440,6 +441,20 @@ func readAutomationReference(reference AutomationReference) (value AutomationVal
 	}()
 	value, version, err = reference.Read()
 	completed = true
+	return value, version, err
+}
+
+// readAutomationReferenceSnapshot closes an independently-owned partial
+// snapshot when a provider reports both a value and an error. The built-in
+// owned cell currently returns an empty value on failure, but the callback
+// boundary must not leak resources from other ownership-aware implementations.
+func readAutomationReferenceSnapshot(reference AutomationReference) (AutomationValue, uint64, error) {
+	value, version, err := readAutomationReference(reference)
+	if err != nil {
+		if _, independentlyOwned := reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
+			err = errors.Join(err, closeAutomationReferenceSnapshot(reference, value))
+		}
+	}
 	return value, version, err
 }
 
