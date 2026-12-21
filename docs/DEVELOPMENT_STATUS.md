@@ -1,3 +1,11 @@
+## 2026-12-21 — Cyclic native TYPEDESC regression expansion
+
+- [x] Extended the existing `internal/runtime/automation_typelib_native_windows_test.go` recursive-tree test to cover self-referential VT_SAFEARRAY and CARRAY/ARRAYDESC.Element edges in addition to VT_PTR.
+- [x] Kept all coverage in the existing native TypeLib test module; no test file added.
+- [ ] Validate the test on Windows native Automation and run Linux full/race/Vet plus Windows cross-compilation; Actions must expose actual job steps/logs before any pass is claimed.
+- Code commit: `91ac2c3399a4aa1129f8027a9cb5533021bf856d`; plan commit: `a243287b8a6d37927575a32c712e734cfff9c411`.
+- Status: regression source committed; runner-backed validation pending.
+
 ## 2026-12-21 — CoClass alias-depth hardening
 
 - [x] Bound the iterative alias traversal inside `ResolveCoClassInterfacesWithProvider`; this path handles default, implemented, and source interfaces and previously could follow an arbitrarily long acyclic cross-library alias chain.
