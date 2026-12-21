@@ -855,6 +855,24 @@ func TestNativeAutomationSnapshotTypeInfoCleanup(t *testing.T) {
 		}
 	})
 
+	t.Run("close panic is not retried", func(t *testing.T) {
+		closeCalls := 0
+		func() {
+			defer func() {
+				if recovered := recover(); recovered != "close panic" {
+					t.Fatalf("panic = %#v; want close panic", recovered)
+				}
+			}()
+			_, _, _ = nativeAutomationSnapshotTypeInfo(
+				func() (typelib.Type, error) { return typelib.Type{Name: "Example"}, nil },
+				func() error { closeCalls++; panic("close panic") },
+			)
+		}()
+		if closeCalls != 1 {
+			t.Fatalf("Close calls after release panic = %d; want exactly 1", closeCalls)
+		}
+	})
+
 	t.Run("snapshot and close errors are both retained", func(t *testing.T) {
 		snapshotFailure := errors.New("snapshot failed")
 		closeFailure := errors.New("close failed")
