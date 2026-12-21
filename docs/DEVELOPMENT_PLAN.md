@@ -16267,3 +16267,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to existing govba_test.go proving real-directory and symlink-directory handles share the same lock; skip only on Windows where symlink creation may require privileges.
 - [ ] Run focused/full Go tests, race, Vet, formatting, Windows native/checkptr, and Windows amd64/arm64 cross-compilation on actual CI runners.
 - Progress: implementation 78adc15f1f536d2ae47e1afd262c40f37a1b6baf; regression e29fec47de98ffb9f833e978c6d7639c1793c727. No runner-backed test result is claimed.
+
+
+## 2026-12-21 — File-registry file-symlink alias regression
+
+- [x] Extend the existing `govba_test.go` file-registry path canonicalization regression to cover both directory symlink aliases and an existing registry-file symlink alias.
+- [x] Assert all three handles select the same in-process lock; no additional test file or production file added.
+- [ ] Run focused/full Go tests, race, Vet, Windows native/checkptr, and amd64/arm64 cross-compilation on actual CI runners.
+- Progress: regression committed as `f04964ebdc95c0df2aa6391682d8fec9235c5b9a`. Runtime validation remains pending; queued jobs are not counted as passes.
