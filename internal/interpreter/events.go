@@ -670,7 +670,9 @@ func (o *classInstance) detachWithEvents() error {
 	o.withEventsMu.Unlock()
 
 	var result error
+	detachPasses := 0
 	for {
+		detachPasses++
 		o.withEventsMu.Lock()
 		o.eventMu.Lock()
 		alreadyClosed := o.eventClosed
@@ -732,6 +734,16 @@ func (o *classInstance) detachWithEvents() error {
 			// and request another pass before returning an error. Retrying the same
 			// failed callback synchronously would repeat that request forever.
 			// Keep the failed obligations queued for the next explicit detach.
+			retry = false
+		}
+		if retry && detachPasses >= 2 {
+			// Bound one explicit detach to its initial snapshot and one retry
+			// pass. A cleanup callback can publish another failed obligation
+			// while returning successfully; repeatedly following such reentrant
+			// publications would otherwise keep this call alive indefinitely.
+			// Leave any newly published obligations queued for the next explicit
+			// detach and make the incomplete cleanup visible to the caller.
+			result = errors.Join(result, errors.New("WithEvents cleanup remains pending after reentrant retry pass"))
 			retry = false
 		}
 		if !retry {
