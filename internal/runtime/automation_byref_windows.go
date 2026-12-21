@@ -34,6 +34,7 @@ type NativeAutomationByRefArgument struct {
 	ownedCell *AutomationOwnedReferenceCell
 	base AutomationVARTYPE
 	pointer uintptr
+	storage unsafe.Pointer // typed view of the CoTaskMem allocation; never round-trip through uintptr
 	variantCell bool
 	initialDispatchPointer uintptr
 	initialUnknownPointer uintptr
@@ -121,7 +122,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("CoTaskMemAlloc: %w", callErr) }
 		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
 	}
-	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, variantCell:base == AutomationVTVariant, scope:scope}
+	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, storage:unsafe.Pointer(pointer), variantCell:base == AutomationVTVariant, scope:scope}
 	clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size)))
 	if initial != nil {
 		if err := result.writeNative(*initial); err != nil {
@@ -157,7 +158,7 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		if err != nil { return err }
 		pointer, err := array.TransferToVariant()
 		if err != nil { _ = array.Close(); return err }
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(pointer))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(argument.storage), 8), uint64(pointer))
 		return nil
 	}
 	if argument.base == AutomationVTUnknown {
@@ -171,7 +172,7 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			unknownPointer = acquiredPointer
 			argument.initialUnknownPointer = acquiredPointer
 		}
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(unknownPointer))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(argument.storage), 8), uint64(unknownPointer))
 		return nil
 	}
 	if argument.base == AutomationVTDispatch {
@@ -185,12 +186,12 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			dispatchPointer = acquiredPointer
 			argument.initialDispatchPointer = dispatchPointer
 		}
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(dispatchPointer))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(argument.storage), 8), uint64(dispatchPointer))
 		return nil
 	}
 	if argument.base == AutomationVTDecimal {
 		if value.VARTYPE != AutomationVTDecimal { return fmt.Errorf("native ByRef storage expects VT_DECIMAL, got %#x", value.VARTYPE) }
-		return writeNativeAutomationDecimal(argument.pointer, value.Value.(string))
+		return writeNativeAutomationDecimal(argument.storage, value.Value.(string))
 	}
 	if argument.base == AutomationVTBSTR {
 		bstr, err := AutomationValueToBSTR(value)
@@ -199,11 +200,11 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		if err != nil { return err }
 		pointer, err := native.TransferToVariant()
 		if err != nil { _ = native.Close(); return err }
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(pointer))
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(argument.storage), 8), uint64(pointer))
 		return nil
 	}
 	if argument.base == AutomationVTVariant {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer))
+		layout := (*nativeVARIANTARGLayout)(argument.storage)
 		if value.VARTYPE&AutomationVTArray != 0 {
 			if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
 				return fmt.Errorf("native ByRef VARIANT does not support array VARTYPE %#x", value.VARTYPE)
@@ -225,7 +226,7 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		return populateNativeAutomationVariantArg(value, layout)
 	}
 	if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects VARTYPE %#x, got %#x", argument.base, value.VARTYPE) }
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+	bytes := unsafe.Slice((*byte)(argument.storage), 8)
 	for i := range bytes { bytes[i] = 0 }
 	switch argument.base {
 	case AutomationVTI1: bytes[0] = byte(value.Value.(int8))
@@ -252,14 +253,14 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, error) {
 	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
-		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
+		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)))
 		// Element reads create temporary native VARIANTs. Register their
 		// cleanup in the Invoke call scope so they are cleared before the
 		// ByRef storage (and its SAFEARRAY) is destroyed.
 		return automationValueFromNativeSafeArray(pointer, argument.scope)
 	}
 	if argument.base == AutomationVTUnknown {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer == 0 { return AutomationValue{VARTYPE: AutomationVTUnknown}, nil }
 		if argument.initialUnknownPointer != 0 && pointer == argument.initialUnknownPointer {
@@ -284,7 +285,7 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
 	}
 	if argument.base == AutomationVTDispatch {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer == 0 { return AutomationValue{VARTYPE:AutomationVTDispatch}, nil }
 		if argument.initialDispatchPointer != 0 && pointer == argument.initialDispatchPointer {
@@ -311,12 +312,12 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		return AutomationValue{VARTYPE:AutomationVTDispatch, Value:reference}, nil
 	}
 	if argument.base == AutomationVTDecimal {
-		decimal, err := readNativeAutomationDecimal(argument.pointer)
+		decimal, err := readNativeAutomationDecimal(argument.storage)
 		if err != nil { return AutomationValue{}, err }
 		return AutomationValue{VARTYPE:AutomationVTDecimal, Value:decimal}, nil
 	}
 	if argument.base == AutomationVTBSTR {
-		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
+		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)))
 		text, err := copyNativeBSTR(pointer)
 		if err != nil { return AutomationValue{}, err }
 		value := AutomationValue{VARTYPE: AutomationVTBSTR, Value: text}
@@ -326,9 +327,9 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 	if argument.base == AutomationVTVariant {
 		// Nested SAFEARRAY elements decoded from a replacement VARIANT
 		// must share the call scope for deterministic temporary cleanup.
-		return automationValueFromNativeVariantWithScope((*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer)), argument.scope)
+		return automationValueFromNativeVariantWithScope((*nativeVARIANTARGLayout)(argument.storage), argument.scope)
 	}
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+	bytes := unsafe.Slice((*byte)(argument.storage), 8)
 	value := AutomationValue{VARTYPE:argument.base}
 	switch argument.base {
 	case AutomationVTI1: value.Value = int8(bytes[0])
@@ -456,7 +457,7 @@ func (argument *NativeAutomationByRefArgument) VARTYPE() AutomationVARTYPE {
 func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 	if argument == nil || !argument.variantCell || argument.pointer == 0 { return nil }
 	if err := procVariantClear.Find(); err != nil { return err }
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	var clearErr error
 	callbackErr := runNativeAutomationCallback("VariantClear ByRef VARIANT", func() error {
 		hr := variantClearCall(uintptr(unsafe.Pointer(layout)))
@@ -498,7 +499,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 	}
 	if err := procCoTaskMemFree.Find(); err != nil { return err }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		arrayPointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if arrayPointer != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil { return err }
@@ -513,7 +514,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		}
 	}
 	if argument.base == AutomationVTUnknown {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		unknown := uintptr(binary.LittleEndian.Uint64(bytes))
 		if unknown != 0 {
 			if err := runNativeAutomationCallback("IUnknown::Release ByRef", func() error { return releaseNativeAutomationByRefUnknownCall(unknown) }); err != nil { return err }
@@ -521,7 +522,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		}
 	}
 	if argument.base == AutomationVTDispatch {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		dispatch := uintptr(binary.LittleEndian.Uint64(bytes))
 		if dispatch != 0 {
 			if err := runNativeAutomationCallback("IDispatch::Release ByRef", func() error { return releaseNativeAutomationDispatch(dispatch) }); err != nil { return err }
@@ -529,7 +530,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		}
 	}
 	if argument.base == AutomationVTBSTR {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		bstr := uintptr(binary.LittleEndian.Uint64(bytes))
 		if bstr != 0 {
 			// Keep the pointer in the cell until SysFreeString has actually
@@ -541,6 +542,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 	if err := argument.clearVariantCell(); err != nil { return err }
 	pointer := argument.pointer
 	argument.pointer = 0
+	argument.storage = nil
 	procCoTaskMemFree.Call(pointer)
 	runtime.KeepAlive(argument)
 	if argument.ownedCell != nil {
@@ -561,28 +563,28 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 	case AutomationVTVariant:
 		return argument.clearVariantCell()
 	case AutomationVTBSTR:
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
 			if err := runNativeAutomationCallback("SysFreeString ByRef output", func() error { return freeNativeAutomationBSTRCall(pointer) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTUnknown:
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
 			if err := runNativeAutomationCallback("IUnknown::Release ByRef output", func() error { return releaseNativeAutomationByRefUnknownCall(pointer) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTDispatch:
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
 			if err := runNativeAutomationCallback("IDispatch::Release ByRef output", func() error { return releaseNativeAutomationByRefDispatchCall(pointer) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTArray | AutomationVTVariant:
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil { return err }
@@ -597,9 +599,9 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 		}
 	case AutomationVTDecimal:
 		// DECIMAL is a 16-byte structure, unlike the eight-byte scalar cells.
-		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 16))
+		clear(unsafe.Slice((*byte)(argument.storage), 16))
 	default:
-		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8))
+		clear(unsafe.Slice((*byte)(argument.storage), 8))
 	}
 	return nil
 }
@@ -616,8 +618,8 @@ func zeroAutomationByRefValue(base AutomationVARTYPE) (AutomationValue, error) {
 
 // DECIMAL is a 16-byte OLE structure: reserved, scale, sign, Hi32, Lo64.
 // VT_DECIMAL ByRef points to DECIMAL itself, not to the VARIANT union.
-func writeNativeAutomationDecimal(pointer uintptr, text string) error {
-	if pointer == 0 { return fmt.Errorf("nil native DECIMAL pointer") }
+func writeNativeAutomationDecimal(pointer unsafe.Pointer, text string) error {
+	if pointer == nil { return fmt.Errorf("nil native DECIMAL pointer") }
 	rational, ok := new(big.Rat).SetString(text)
 	if !ok { return fmt.Errorf("invalid VT_DECIMAL value %q", text) }
 	denominator := new(big.Int).Set(rational.Denom())
@@ -632,7 +634,7 @@ func writeNativeAutomationDecimal(pointer uintptr, text string) error {
 	}
 	if !found { return fmt.Errorf("VT_DECIMAL value %q exceeds 28 decimal places", text) }
 	if magnitude.BitLen() > 96 { return fmt.Errorf("VT_DECIMAL value %q exceeds 96-bit magnitude", text) }
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 16)
+	bytes := unsafe.Slice((*byte)(pointer), 16)
 	clear(bytes)
 	bytes[2] = scale
 	if rational.Sign() < 0 { bytes[3] = 0x80 }
@@ -641,9 +643,9 @@ func writeNativeAutomationDecimal(pointer uintptr, text string) error {
 	return nil
 }
 
-func readNativeAutomationDecimal(pointer uintptr) (string, error) {
-	if pointer == 0 { return "", fmt.Errorf("nil native DECIMAL pointer") }
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 16)
+func readNativeAutomationDecimal(pointer unsafe.Pointer) (string, error) {
+	if pointer == nil { return "", fmt.Errorf("nil native DECIMAL pointer") }
+	bytes := unsafe.Slice((*byte)(pointer), 16)
 	scale := bytes[2]
 	if scale > 28 { return "", fmt.Errorf("invalid native DECIMAL scale %d", scale) }
 	if bytes[3] != 0 && bytes[3] != 0x80 { return "", fmt.Errorf("invalid native DECIMAL sign %#x", bytes[3]) }
