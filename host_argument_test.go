@@ -28431,6 +28431,9 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 		{name: "complete JSON number", data: []byte(`123`)},
 		{name: "complete JSON boolean", data: []byte(`true`)},
 		{name: "complete JSON null", data: []byte(`null`)},
+		{name: "malformed object syntax", data: []byte(`{not-json}`)},
+		{name: "malformed object delimiter", data: []byte(`{"version":1,}`)},
+		{name: "non-JSON marker text", data: []byte("garbage")},
 		{name: "oversized interrupted marker", data: bytes.Repeat([]byte("x"), maxWALWriterLeaseMarkerSize+1)},
 	}
 	for _, test := range tests {
