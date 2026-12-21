@@ -17395,3 +17395,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add boundary regressions to existing grouped files only: `host_argument_test.go`, `host_argument_platform_linux_test.go`, `host_argument_platform_windows_test.go`, and `host_argument_platform_nonlinux_test.go`; cover path replacement during failed cleanup and release without adding one-off test files.
 - [ ] Run focused WAL writer-lease tests, `go test ./...`, race, vet, and native Linux/Windows/macOS jobs. No validation is complete until jobs have nonzero runner IDs, executed steps, and logs.
 - Progress: marker creation through retained directory is complete; cleanup/read/removal remain incomplete. Latest run `50882189442` has macOS, Linux, and Windows jobs all queued with `steps=null` and no logs. CI remains an infrastructure blocker tracked by Issue #10; implementation continues independently.
+
+
+## 2026-12-22 — Retained-directory WAL writer-lease cleanup implementation
+
+- [x] Add platform-specific marker open helpers that resolve the marker through the retained directory handle (Linux `openat/O_NOFOLLOW`, Windows native RootDirectory open, portable checked pathname fallback).
+- [x] Add platform-specific marker removal helpers anchored to the retained directory handle. Linux uses no-replace quarantine/identity verification and directory-relative unlink; Windows applies deletion to the opened child handle; portable targets retain the documented pathname race.
+- [x] Route failed-acquisition cleanup and normal final release through the retained-directory open/remove helpers; directory durability sync now uses the retained handle.
+- [x] Preserve the pinned directory handle in the in-process zero-reference lease table when failed-acquisition cleanup itself fails, allowing a later acquire to retry cleanup instead of losing the only safe directory capability.
+- [x] Add Linux and Windows regression tests in the existing platform test files for marker removal after the public parent path is renamed and replaced; verify the replacement directory is untouched.
+- [ ] Add portable-platform fallback regression coverage and exercise the failed-acquisition cleanup retry path with deterministic fault injection.
+- [ ] Validate Windows native compilation/runtime and Linux tests, race, and vet; CI jobs are still queued without execution logs, so this work is not yet validated.
+- Current implementation commits: `6270ee3`, `a088e23`, `182279d`, `8d2ea3b`, `a1c99f7`, `bc2fb20`, `0d8214d`, `3ef730b`, `f87495a`, `8968306`.
+- Latest observed Actions run `50882893047` is queued for `f87495ae449da016ce57cb09ef45d164b1747959`; previous runs are also queued. Do not interpret queued jobs as successful validation. Continue implementation while Issue #10's runner-allocation problem is unresolved.
+- Progress for this increment: retained-directory read/remove integration and Linux/Windows replacement tests implemented; cross-platform validation and deterministic failure/retry tests remain outstanding.
