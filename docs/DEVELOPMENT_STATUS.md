@@ -24969,3 +24969,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The test constructs two ByRef arguments, installs an owned fake IDispatch pointer in the first native cell, then forces the later argument to return an unsupported VARTYPE. It verifies the first decoded dispatch remains pending and that a transient Release panic leaves it retained until a subsequent Scope.Close succeeds.
 - No extra test file was created. Test source is committed in `177a2af1613a8b28e9989b7e347811f44c2cba0a`.
 - Runner-backed Windows amd64 execution has not yet been observed; do not count this regression as passing until the workflow executes.
+
+
+## 2026-12-21 — Owned Automation reference transaction cleanup-order audit
+
+- Main HEAD at audit: `5e438481dc5f7697d0dd79b207bbba0d0760ba80`.
+- Audited Begin partial-failure cleanup, Stage/StageBatch admission ordering, clone rollback handoff, coordinated ordinary/owned commit, conflict, Commit, Rollback, and retry queue restoration.
+- Confirmed stable acquisition sequencing and LIFO release across owned values and clone rollback scopes; no additional defect confirmed and no speculative source change made.
+- Push Actions run #27714 (ID `50820669890`) is pending with an empty Jobs list. No test pass is claimed.
+- Next: continue concurrent Stage/StageBatch and Commit/Rollback race audit; add only missing coverage to the existing transaction test module. Linux full/race/Vet and Windows native/Vet/checkptr/amd64/arm64 validation remain open.
+- Details: [owned-reference transaction cleanup audit](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_OWNED_REFERENCE_TRANSACTION_CLEANUP_AUDIT.md).
