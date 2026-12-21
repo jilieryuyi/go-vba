@@ -28065,6 +28065,76 @@ func TestVerifiedStaleCleanupRemovesPartialMarker(t *testing.T) {
 	}
 }
 
+func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "strict-marker.wal")
+	validRecord := hostArgumentTransactionWALWriterLeaseRecord{
+		Version: 1, PID: os.Getpid(), Hostname: "test-host",
+		Token: strings.Repeat("a", 32), WALPath: path,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	valid, err := json.Marshal(validRecord)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicateKey := bytes.Replace(valid, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1)
+	unknownField := bytes.Replace(valid, []byte(`}`), []byte(`,"unexpected":true}`), 1)
+	trailingJSON := append(append([]byte(nil), valid...), []byte(` {}`)...)
+	invalidToken, err := json.Marshal(func() hostArgumentTransactionWALWriterLeaseRecord {
+		record := validRecord
+		record.Token = "not-hex"
+		return record
+	}())
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalidPID, err := json.Marshal(func() hostArgumentTransactionWALWriterLeaseRecord {
+		record := validRecord
+		record.PID = 0
+		return record
+	}())
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalidTime, err := json.Marshal(func() hostArgumentTransactionWALWriterLeaseRecord {
+		record := validRecord
+		record.CreatedAt = "not-a-time"
+		return record
+	}())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "duplicate key", data: duplicateKey},
+		{name: "unknown field", data: unknownField},
+		{name: "trailing JSON value", data: trailingJSON},
+		{name: "invalid token", data: invalidToken},
+		{name: "invalid PID", data: invalidPID},
+		{name: "invalid creation time", data: invalidTime},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			markerPath := path + ".writer-lock"
+			if err := os.WriteFile(markerPath, test.data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(path, "operator verified that no writer can access this WAL"); err == nil {
+				t.Fatal("stale marker cleanup accepted an ambiguous or invalid complete marker")
+			}
+			got, err := os.ReadFile(markerPath)
+			if err != nil {
+				t.Fatalf("marker read after rejected cleanup: %v", err)
+			}
+			if !bytes.Equal(got, test.data) {
+				t.Fatalf("rejected cleanup changed marker: got %q, want %q", got, test.data)
+			}
+		})
+	}
+}
+
 func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "retry-close.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
