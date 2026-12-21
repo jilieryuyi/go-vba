@@ -915,3 +915,113 @@ func TestHostArgumentTransactionScopeSerializesConcurrentCloseRetries(t *testing
 		t.Fatalf("final Close outcome: succeeded=%v error=%v, want true/nil", scope.closeSucceeded, scope.closeErr)
 	}
 }
+
+
+type terminalOutcomeScopeTransaction struct {
+	commitCalls int
+	rollbackCalls int
+	closeCalls int
+	commitErr error
+	rollbackPanic any
+	closeErr error
+}
+
+func (*terminalOutcomeScopeTransaction) Read(context.Context, runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	return runtime.Long(1), nil
+}
+func (*terminalOutcomeScopeTransaction) Stage(context.Context, runtime.HostArgumentTransactionLocation, runtime.Variant) error {
+	return nil
+}
+func (tx *terminalOutcomeScopeTransaction) Commit(context.Context) error {
+	tx.commitCalls++
+	return tx.commitErr
+}
+func (tx *terminalOutcomeScopeTransaction) Rollback(context.Context) error {
+	tx.rollbackCalls++
+	if tx.rollbackPanic != nil {
+		panic(tx.rollbackPanic)
+	}
+	return nil
+}
+func (tx *terminalOutcomeScopeTransaction) Close() error {
+	tx.closeCalls++
+	return tx.closeErr
+}
+
+func TestHostArgumentTransactionScopeDoesNotRollbackUnknownCommitOutcome(t *testing.T) {
+	commitCause := errors.New("adapter lost connection after publication")
+	commitErr := fmt.Errorf("%w: %w", runtime.ErrHostArgumentCommitOutcomeUnknown, commitCause)
+	closeErr := errors.New("Close after unknown Commit failed")
+	transaction := &terminalOutcomeScopeTransaction{
+		commitErr: commitErr,
+		closeErr: closeErr,
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: transaction,
+		state: hostArgumentTransactionActive,
+	}
+
+	if err := scope.commit(); !errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("Commit error = %v, want unknown-outcome sentinel", err)
+	}
+	finishErr := scope.finish(commitErr)
+	if !errors.Is(finishErr, runtime.ErrHostArgumentCommitOutcomeUnknown) ||
+		!errors.Is(finishErr, commitCause) || !errors.Is(finishErr, closeErr) {
+		t.Fatalf("finish error = %v, want unknown Commit cause and Close failure", finishErr)
+	}
+	if transaction.commitCalls != 1 || transaction.rollbackCalls != 0 || transaction.closeCalls != 1 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 1/0/1",
+			transaction.commitCalls, transaction.rollbackCalls, transaction.closeCalls)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(finishErr, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError", finishErr)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateCommitOutcomeUnknown ||
+		!transactionErr.Outcome.CommitOutcomeUnknown ||
+		!transactionErr.Outcome.CloseAttempted ||
+		transactionErr.Outcome.CloseSucceeded ||
+		!errors.Is(transactionErr.Outcome.CloseError, closeErr) {
+		t.Fatalf("unknown Commit outcome snapshot = %+v", transactionErr.Outcome)
+	}
+}
+
+func TestHostArgumentTransactionScopePreservesRollbackPanicAndCloseFailure(t *testing.T) {
+	primary := errors.New("ByRef invocation failed")
+	rollbackPanic := errors.New("Rollback adapter panic")
+	closeErr := errors.New("Close after Rollback panic failed")
+	transaction := &terminalOutcomeScopeTransaction{
+		rollbackPanic: rollbackPanic,
+		closeErr: closeErr,
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: transaction,
+		state: hostArgumentTransactionActive,
+	}
+
+	finishErr := scope.finish(primary)
+	for _, cause := range []error{primary, rollbackPanic, closeErr} {
+		if !errors.Is(finishErr, cause) {
+			t.Errorf("finish error %v does not preserve cause %v", finishErr, cause)
+		}
+	}
+	if transaction.commitCalls != 0 || transaction.rollbackCalls != 1 || transaction.closeCalls != 1 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 0/1/1",
+			transaction.commitCalls, transaction.rollbackCalls, transaction.closeCalls)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(finishErr, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError", finishErr)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!transactionErr.Outcome.RollbackAttempted ||
+		transactionErr.Outcome.RollbackSucceeded ||
+		!errors.Is(transactionErr.Outcome.RollbackError, rollbackPanic) ||
+		!transactionErr.Outcome.CloseAttempted ||
+		transactionErr.Outcome.CloseSucceeded ||
+		!errors.Is(transactionErr.Outcome.CloseError, closeErr) {
+		t.Fatalf("Rollback panic/Close failure snapshot = %+v", transactionErr.Outcome)
+	}
+}
