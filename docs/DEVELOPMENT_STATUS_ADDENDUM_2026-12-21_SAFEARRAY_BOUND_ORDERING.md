@@ -74,3 +74,11 @@
 - Source commit: `4c1925545aedaacf288d118095c184b1e8995cf5`; regression commit: `3f7de8029a0b77bce9900f60e4fd2c07ea71504f`.
 - Latest documentation HEAD: `d52c099f6400f6104c03c4f505fd6fd5483732ac`; Actions run #27437 (ID `50776624300`) is queued with Linux Go 1.23 and Windows native Automation jobs queued and no execution steps. Runs #27430–#27436 are also queued at last inspection; none is a pass or a failure.
 - Progress: accessor guard and retry-state regression committed; runtime/CI validation pending.
+
+
+## 2026-12-21 — Host nested UDT/array cleanup audit checkpoint
+
+- Reviewed `internal/interpreter/host_array_transaction_outcome_test.go` and the ReDim/Erase transaction paths in `internal/interpreter/arrays.go`.
+- Existing tests cover array-of-UDT and UDT-with-array-field ownership graphs, independent failed object leaves, retention of the old Host value on failed replacement, retry on subsequent replacement, and exactly-once successful releases.
+- No missing ownership path was established in this audit; no speculative change was made.
+- Focused interpreter tests and Linux full/race/Vet remain pending runner execution. This is source/test coverage review, not an execution pass.
