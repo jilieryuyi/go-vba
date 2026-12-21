@@ -27455,6 +27455,41 @@ func TestCleanupStaleWALSnapshotTempsAtDirectoryRejectsSymlink(t *testing.T) {
 	}
 }
 
+func TestCleanupStaleWALSnapshotTempsRejectsHardLinkAlias(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := filepath.Join(dir, "registry.wal.snapshot")
+	tempPath := filepath.Join(dir, walSnapshotTempPatternPrefix(snapshot)+"aliased.tmp")
+	aliasPath := tempPath + ".alias"
+	const payload = "stale temp with external hard-link alias"
+	if err := os.WriteFile(tempPath, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(tempPath, aliasPath); err != nil {
+		t.Skipf("hard links unavailable on this filesystem: %v", err)
+	}
+	file, err := os.Open(tempPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkErr := verifyHostArgumentTransactionWALSingleLink(file)
+	closeErr := file.Close()
+	if linkErr == nil {
+		t.Skip("this platform does not expose WAL hard-link count validation")
+	}
+	if closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err := cleanupStaleWALSnapshotTemps(snapshot); err == nil {
+		t.Fatal("cleanup unexpectedly removed a stale temp with a hard-link alias")
+	}
+	for _, path := range []string{tempPath, aliasPath} {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != payload {
+			t.Fatalf("hard-link artifact %s changed: data=%q err=%v", path, got, readErr)
+		}
+	}
+}
+
 func TestCleanupStaleWALSnapshotTempsWithEnumerationHookPreservesReplacement(t *testing.T) {
 	dir := t.TempDir()
 	snapshot := filepath.Join(dir, "registry.wal.snapshot")
