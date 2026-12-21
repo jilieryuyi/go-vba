@@ -24899,3 +24899,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Actions push run #27673 (ID `50814203530`) and #27674 (ID `50814327394`) remain pending at inspection time; both Jobs API responses are empty and combined commit status exposes no checks.
 - Earlier runs #27669 and #27670 were cancelled before jobs were created. None of these outcomes provides executable test evidence; do not mark Windows tests, Linux full/race/Vet, Windows Vet/checkptr, or amd64/arm64 cross-compilation as passed.
 - Continue development independently while waiting for actual runner jobs and logs.
+
+
+## 2026-12-21 — Event Sink metadata snapshot ownership regression
+
+- [x] Extend the existing Windows Event Sink test module to verify that constructor metadata is an owned canonical snapshot, not a live view of caller-owned slices.
+- [x] Cover post-construction mutation of member name/DISPID, parameter name/DISPID/direction, and scalar default; verify stored lookup and argument adaptation remain stable.
+- [x] Keep the regression in internal/runtime/automation_event_sink_windows_test.go; no new test file.
+- [ ] Run focused Windows amd64 Event Sink tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual runners.
+- CI checkpoint before this change: Actions run #27675 (ID 50814408990) was Pending with zero jobs. This is queue state, not a test pass or source failure.
+- Progress: regression and plan entry authored; runner-backed validation remains pending.

@@ -3705,3 +3705,43 @@ func TestNativeAutomationEventSinkRejectsAmbiguousNameIDMetadata(t *testing.T) {
 		})
 	}
 }
+
+
+func TestNativeAutomationEventSinkMetadataOwnsCanonicalParameterSnapshot(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0xA11CE009, Data2: 0x4322}
+	members := []NativeAutomationEventMember{{
+		Name: " Workbook_Open ",
+		DISPID: 11,
+		Parameters: []NativeAutomationEventParameter{{
+			Name: " Cancel ",
+			DISPID: 0,
+			Direction: " OUT ",
+			ByReference: true,
+			HasDefault: true,
+			Default: Long(7),
+		}},
+	}}
+	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, members)
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	// Construction must snapshot and canonicalize caller-owned metadata.
+	members[0].Name = "Changed"
+	members[0].DISPID = 99
+	members[0].Parameters[0].Name = "ChangedParameter"
+	members[0].Parameters[0].DISPID = 99
+	members[0].Parameters[0].Direction = "in"
+	members[0].Parameters[0].Default = Long(99)
+	state := nativeEventState(sink.Pointer())
+	if state == nil { t.Fatal("constructed sink has no registered metadata state") }
+	if got := state.nameIDs["workbook_open"]; got != 11 { t.Fatalf("canonical member name maps to DISPID %d; want 11", got) }
+	if _, exists := state.nameIDs["changed"]; exists { t.Fatal("caller mutation changed the sink's member-name index") }
+	member, exists := state.members[11]
+	if !exists { t.Fatal("original member metadata was not retained") }
+	if member.Name != "Workbook_Open" || len(member.Parameters) != 1 { t.Fatalf("stored member metadata=%+v; want canonical member and one parameter", member) }
+	parameter := member.Parameters[0]
+	if parameter.Name != "Cancel" || parameter.DISPID != 0 || parameter.Direction != "out" || !parameter.ByReference { t.Fatalf("stored parameter metadata=%+v; want canonical independent snapshot", parameter) }
+	if got, err := parameter.Default.Int64(); err != nil || got != 7 { t.Fatalf("stored parameter default=%v, err=%v; want 7", got, err) }
+	arguments, err := member.Arguments(NativeAutomationEventCall{DISPID: 11, Arguments: []NativeAutomationEventArgument{{Value: Boolean(false), ByReference: true}}})
+	if err != nil { t.Fatal(err) }
+	if len(arguments) != 1 || arguments[0].Direction != "out" || !arguments[0].ByReference { t.Fatalf("adapted arguments=%+v; want ByRef [out] metadata", arguments) }
+}

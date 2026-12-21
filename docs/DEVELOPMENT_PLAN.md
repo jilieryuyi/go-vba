@@ -15800,3 +15800,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain runner-backed execution for Windows amd64 SAFEARRAY/Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
 - [ ] Repair any compiler, test, race, vet, or cross-compilation errors exposed by real CI job logs; keep progressing on independent work while runners are unavailable.
 - Progress: latest SAFEARRAY run #27660 (ID `50812638934`) is now `cancelled` and exposes zero jobs. This is not executable validation; all matrix checks remain pending.
+
+
+## 2026-12-21 — Preserve Event Sink metadata snapshot ownership
+
+- [x] Verify NewNativeAutomationEventSinkWithMetadata stores canonical member/parameter metadata independently of caller-owned slices.
+- [x] Add a regression that mutates the original member, parameter, and default value after construction and verifies name lookup, parameter direction, ByRef contract, and default remain unchanged.
+- [x] Keep coverage in the existing internal/runtime/automation_event_sink_windows_test.go; no new test file.
+- [ ] Execute focused Windows amd64 Event Sink tests and the full Linux/Windows CI matrix on actual runners; repair any confirmed failures.
+- Progress: metadata snapshot ownership regression is authored; runtime validation remains pending until Actions exposes actual runner jobs.
