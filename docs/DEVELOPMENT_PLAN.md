@@ -16106,3 +16106,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_native_reference_release_retry_windows_test.go`; no additional test file or production change.
 - [ ] Execute Windows native Automation/checkptr and full Go CI on actual Actions runners; current workflow remains queued.
 - Progress: regression committed as `8dc6fab13d5ba05c4849a6d4bf2760600368a1da`; runtime execution remains unverified pending CI.
+
+## 2026-12-21 — Native COM concurrent Close serialization
+
+- [x] Extend the existing Windows/amd64 native-reference release suite with concurrent Close calls while the first native Release callback is blocked.
+- [x] Verify concurrent callers either observe the explicit close-in-progress result or the completed idempotent result; no caller issues a duplicate native Release.
+- [x] Verify the owning pointer is cleared after the primary Release completes and later Close remains idempotent.
+- [x] Reuse `internal/runtime/automation_native_reference_release_retry_windows_test.go`; no additional test file or production change.
+- [ ] Execute Windows native Automation/checkptr, race, and full Go CI on actual Actions runners.
+- Progress: regression committed as `548d772e45f1fc4ee1a3e95075b9fab482588b65` (test and import commits `d4a91454d473205ccdff95a93998ece66412ef58`, `548d772e45f1fc4ee1a3e95075b9fab482588b65`); runtime execution remains unverified pending CI.
