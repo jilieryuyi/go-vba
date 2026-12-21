@@ -25050,16 +25050,26 @@ func TestHostArgumentTransactionRegistryWALCheckpointDirectorySyncFailureKeepsWA
 		t.Fatalf("Entries after snapshot publication error = (%+v, %v), want original record", entries, err)
 	}
 
-	// A fresh handle must also reconcile the newly visible snapshot with the
-	// still-complete WAL, including the duplicate sequence overlap.
+	// The still-open handle must be able to append after the snapshot became
+	// visible but directory durability reporting failed. Refresh must reconcile
+	// the snapshot with the complete, not-yet-truncated WAL before assigning 2.
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-directory-sync-failure-followup")
+	if sequence, err := wal.Append(second); err != nil || sequence != 2 {
+		t.Fatalf("append after post-publication checkpoint error = (%d, %v), want sequence 2", sequence, err)
+	}
+
+	// A fresh handle must reconcile the published snapshot's sequence-1
+	// baseline with the old overlapping frame and the newly appended sequence 2.
 	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
 	if err != nil {
-		t.Fatalf("reopen after post-publication checkpoint error: %v", err)
+		t.Fatalf("reopen after post-publication checkpoint error and append: %v", err)
 	}
 	defer reopened.Close()
 	recovered, err := reopened.Entries()
-	if err != nil || len(recovered) != 1 || recovered[0].Record != record {
-		t.Fatalf("reopened entries = (%+v, %v), want original record", recovered, err)
+	if err != nil || len(recovered) != 2 ||
+		recovered[0].Sequence != 1 || recovered[0].Record != record ||
+		recovered[1].Sequence != 2 || recovered[1].Record != second {
+		t.Fatalf("reopened entries = (%+v, %v), want both ordered records", recovered, err)
 	}
 }
 

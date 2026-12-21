@@ -1,3 +1,9 @@
+## 2026-12-22 — Append after visible Snapshot with checkpoint durability error
+- [x] Extend the existing post-publication checkpoint-error regression to append through the same live handle after the Snapshot is visible but checkpoint reports an error.
+- [x] Verify refresh reconciles the sequence-1 Snapshot/WAL overlap before assigning sequence 2, and a fresh open recovers both records in order.
+- [ ] Execute focused/full/race and native Windows/macOS CI; Actions runners remain queued.
+- Progress: covers continued writes after a non-poisoning post-publication checkpoint error; runtime validation pending.
+
 ## 2026-12-22 — Public WAL refresh failure remains fail-closed
 - [x] Strengthen the existing atomic-refresh regression to exercise the public `Entries()` path rather than only calling the internal refresh helper.
 - [x] Assert a corrupt later frame leaves the previously committed in-memory history intact, poisons the handle, and prevents subsequent reads from using stale state.
