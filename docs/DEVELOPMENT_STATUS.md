@@ -24531,3 +24531,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Source commit: 5137bc4c26e757da8b147a6ff1e242d9f534cd62.
 - Test commit: 8a65eb530bdf14dd30b3068f5c03e8baddc593ea.
 - CI: no push run was returned for the test commit at checkpoint; prior Run #27068 remained pending with no jobs. Runtime validation remains pending; no pass is claimed.
+
+
+## 2026-12-21 — TypeLib overflow regression CI checkpoint
+
+- Run #27069 (ID 50731771708), for source commit 5137bc4c, completed as cancelled with no jobs exposed.
+- Run #27070 (ID 50731786309), for regression commit 8a65eb53, completed as cancelled with no jobs exposed.
+- These are runner/workflow cancellations, not test failures and not successful validation. The TypeLib vtable overflow guard and regression remain committed; Windows execution, Vet/checkptr, Linux suite, and cross-compilation remain pending.
