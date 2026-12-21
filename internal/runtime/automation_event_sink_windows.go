@@ -214,7 +214,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 				Optional: metadata.Optional,
 				ParameterType: metadata.ParameterType,
 				HasDefault: metadata.HasDefault,
-				Default: metadata.Default.Clone(),
+				Default: defaults[i].Clone(),
 				Reference: argument.Reference,
 			}
 			continue
@@ -225,7 +225,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 		value := Missing()
 		missing := true
 		if metadata.HasDefault {
-			value = metadata.Default.Clone()
+			value = defaults[i].Clone()
 			missing = false
 		}
 		result[i] = AutomationEventArgument{
@@ -236,7 +236,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 			Optional: true,
 			ParameterType: metadata.ParameterType,
 			HasDefault: metadata.HasDefault,
-			Default: metadata.Default.Clone(),
+			Default: defaults[i].Clone(),
 		}
 	}
 	return result, nil
