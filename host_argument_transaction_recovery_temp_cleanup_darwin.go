@@ -45,6 +45,10 @@ func cleanupRecoveryTempsAtRootWithSyncHook(root string, expected os.FileInfo, p
 		return fmt.Errorf("govba: Darwin recovery directory identity changed")
 	}
 	st, ok := directoryInfo.Sys().(*unix.Stat_t)
+	// This verifies owner and traditional mode bits only. Darwin extended ACLs
+	// are not enumerated here; the recovery directory must remain inside a
+	// filesystem boundary trusted by the effective user. Do not treat this as
+	// an ACL audit or as protection from another principal granted ACL access.
 	if !ok || st.Uid != uint32(os.Geteuid()) || directoryInfo.Mode().Perm()&0022 != 0 {
 		return fmt.Errorf("govba: Darwin recovery directory must be owned by the effective user and not group/world-writable")
 	}
