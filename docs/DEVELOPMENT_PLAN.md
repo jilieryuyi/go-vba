@@ -1,3 +1,13 @@
+## 2026-12-21 — Normalize consolidated Go test and resource-scope formatting
+
+- [x] Align the new deferred-detach and scope-status fields in `internal/runtime/automation_resources.go`.
+- [x] Normalize imports in the consolidated `internal/project/model_test.go` test file.
+- [x] Normalize imports in the consolidated `internal/runtime/automation_value_test.go` test file.
+- [x] Keep tests grouped with their existing project/runtime modules; add no new test files.
+- [ ] Verify repository-wide formatting, focused project/runtime tests, Linux full/race/Vet, and Windows native/cross-compile CI.
+- Progress: formatting corrections committed to `main`; latest Actions run is pending and has not exposed runner jobs. No test or CI pass is claimed.
+- Commits: `3e786c02ec5e83644298410751180ef58c3ebbf2`, `b7b381e3562e9e11561804aa48a549a5e3128cf5`, `4b519b3588cb3eb495789663d899b00a149561d7`, `d4fc73bea6e67118272e3019c1e28a513effa0f1`, `fa9f2b3d66161f3e17d2d0a8f082c0d3f0dc815b`.
+
 ## 2026-12-21 — Prevent stale per-commit CI queue buildup
 
 - [x] Inspect the active Actions workflow and confirm the concurrency group included `github.sha`, creating a distinct queue for every commit instead of coalescing pending runs for the same branch.
