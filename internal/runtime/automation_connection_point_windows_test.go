@@ -1415,3 +1415,84 @@ func TestNativeAutomationConnectionPointCloseMissingReleaseEntryRetainsReference
 		t.Fatalf("native Release calls after idempotent Close=%d; want 1", got)
 	}
 }
+
+
+func TestNativeAutomationConnectionPointFailedAdviseCleanupRetainsCloseGuardUntilRetry(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+
+	oldAdvise, oldUnadvise, oldRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall = oldAdvise, oldUnadvise, oldRelease
+	}()
+
+	nativeCOMAdviseCall = func(_, gotPoint, _, cookieOut uintptr) uintptr {
+		if gotPoint != pointPointer {
+			t.Errorf("Advise point=%#x, want %#x", gotPoint, pointPointer)
+		}
+		*(*uint32)(unsafe.Pointer(cookieOut)) = 61
+		return uintptr(uint32(0x80004005))
+	}
+	unadviseCalls, releaseCalls := 0, 0
+	nativeCOMUnadviseCall = func(_, gotPoint, cookie uintptr) uintptr {
+		if gotPoint != pointPointer || cookie != 61 {
+			t.Errorf("Unadvise point=%#x cookie=%d, want %#x/61", gotPoint, cookie, pointPointer)
+		}
+		unadviseCalls++
+		if unadviseCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+	nativeCOMReleaseCall = func(_, gotPoint uintptr) {
+		if gotPoint != pointPointer {
+			t.Errorf("Release point=%#x, want %#x", gotPoint, pointPointer)
+		}
+		releaseCalls++
+	}
+
+	_, err := point.Advise(0x1234)
+	var adviseErr *NativeAutomationAdviseError
+	if !errors.As(err, &adviseErr) || adviseErr.Subscription == nil {
+		t.Fatalf("Advise error=%v, want retained cleanup subscription", err)
+	}
+	if got := adviseErr.Subscription.Cookie(); got != 61 {
+		t.Fatalf("retained cookie=%d, want 61", got)
+	}
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close with failed-Advise cleanup pending=%v, want active-subscription error", err)
+	}
+	if releaseCalls != 0 {
+		t.Fatalf("Release calls while cleanup pending=%d, want 0", releaseCalls)
+	}
+
+	if err := adviseErr.RetryCleanup(); err == nil || !strings.Contains(err.Error(), "Unadvise failed") {
+		t.Fatalf("first RetryCleanup error=%v, want transient Unadvise failure", err)
+	}
+	if point.activeSubscriptions != 1 || adviseErr.Subscription.Cookie() != 61 {
+		t.Fatalf("failed cleanup lost ownership: active=%d cookie=%d", point.activeSubscriptions, adviseErr.Subscription.Cookie())
+	}
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close after failed cleanup retry=%v, want active-subscription error", err)
+	}
+
+	if err := adviseErr.RetryCleanup(); err != nil {
+		t.Fatalf("second RetryCleanup: %v", err)
+	}
+	if point.activeSubscriptions != 0 || adviseErr.Subscription.Cookie() != 0 {
+		t.Fatalf("successful cleanup state: active=%d cookie=%d, want 0/0", point.activeSubscriptions, adviseErr.Subscription.Cookie())
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("Close after cleanup: %v", err)
+	}
+	if unadviseCalls != 2 || releaseCalls != 1 {
+		t.Fatalf("native calls: Unadvise=%d Release=%d, want 2/1", unadviseCalls, releaseCalls)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if releaseCalls != 1 {
+		t.Fatalf("idempotent Close repeated Release: %d calls", releaseCalls)
+	}
+}
