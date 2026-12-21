@@ -17606,3 +17606,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain actual Linux, Windows native Automation, and macOS execution; all three jobs are currently queued with `steps=null`, so none is a test pass.
 - [ ] Once runners execute, repair any real focused/full/race/vet or platform failures and update this plan with logs-backed outcomes.
 - Progress: workflow dispatch confirmed; runtime validation remains blocked by the pre-runner allocation issue tracked in [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10). Development is not considered complete and queued jobs are not counted as passing.
+
+## 2026-12-22 — Portable pinned-directory WAL snapshot cleanup parent-replacement regression
+
+- [x] Extend the existing `host_argument_platform_nonlinux_test.go` rather than creating a new test module.
+- [x] Open a WAL and retain its parent-directory handle, place an owned orphan snapshot temp in that directory, then rename the parent and create a replacement at the original path.
+- [x] Assert `cleanupStaleWALSnapshotTempsAtDirectory` rejects the replaced public parent before mutating either the pinned original directory or the replacement directory.
+- [ ] Run the focused non-Linux regression, full suite, race, vet, and native macOS/Windows CI; source commit alone is not runtime validation.
+- Progress: deterministic pre-cleanup parent replacement coverage committed as `f3934337`; production code unchanged because the existing fail-closed path already behaves correctly. Runtime validation pending.
