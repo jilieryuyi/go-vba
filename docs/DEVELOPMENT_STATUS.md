@@ -24468,3 +24468,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Corrected the pointer declaration indentation in the existing TypeLib Windows test file to satisfy gofmt.
 - [ ] Actual gofmt/CI execution remains pending runner allocation.
 - Commit: pending this commit.
+
+
+## 2026-12-21 — Native TypeLib vtable validation checkpoint
+
+- Current implementation commits: `66ca659b` and `c43bdde2`; plan checkpoint: `d4467cab`.
+- Added null-vtable/null-slot and slot-offset overflow checks for ITypeLib `GetTypeInfoCount` and `GetTypeInfo`; tests are consolidated in `internal/runtime/automation_typelib_native_windows_test.go`.
+- Current validation: not yet executed on a runner. Do not mark Windows native tests, Linux full/race/Vet, or Windows cross-compilation as passed until Actions reports completed successful jobs.
+- Continue with the remaining TypeInfo vtable calls and retain the existing descriptor Release paths on every early return.
