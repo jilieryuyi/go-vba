@@ -723,3 +723,78 @@ func TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle(t *te
 		t.Fatalf("source Release calls=%d; want 1", sourceReleases)
 	}
 }
+
+
+func TestNativeAutomationEventUnsubscribeRetriesFailureAndIsIdempotent(t *testing.T) {
+	var calls atomic.Int32
+	unsubscribe := newNativeAutomationEventUnsubscribe(func() error {
+		if calls.Add(1) == 1 {
+			return errors.New("injected unsubscribe failure")
+		}
+		return nil
+	})
+
+	func() {
+		defer func() {
+			value := recover()
+			if value == nil || !strings.Contains(fmt.Sprint(value), "injected unsubscribe failure") {
+				t.Fatalf("first unsubscribe panic = %v, want injected cleanup failure", value)
+			}
+		}()
+		unsubscribe()
+	}()
+
+	unsubscribe()
+	unsubscribe()
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("cleanup calls = %d, want one failed attempt and one successful attempt", got)
+	}
+}
+
+func TestNativeAutomationEventUnsubscribeRejectsConcurrentCleanup(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var calls atomic.Int32
+	unsubscribe := newNativeAutomationEventUnsubscribe(func() error {
+		calls.Add(1)
+		close(entered)
+		<-release
+		return nil
+	})
+
+	firstDone := make(chan any, 1)
+	go func() {
+		defer func() { firstDone <- recover() }()
+		unsubscribe()
+	}()
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("first unsubscribe did not enter cleanup")
+	}
+
+	func() {
+		defer func() {
+			value := recover()
+			if value == nil || !strings.Contains(fmt.Sprint(value), "already in progress") {
+				t.Fatalf("concurrent unsubscribe panic = %v, want already-in-progress error", value)
+			}
+		}()
+		unsubscribe()
+	}()
+
+	close(release)
+	select {
+	case value := <-firstDone:
+		if value != nil {
+			t.Fatalf("first unsubscribe unexpectedly panicked: %v", value)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("first unsubscribe did not finish")
+	}
+
+	unsubscribe()
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("cleanup calls = %d, want exactly one successful cleanup", got)
+	}
+}
