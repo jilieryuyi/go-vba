@@ -538,7 +538,7 @@ func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *tes
 	safeArrayCreateCall = func(vartype, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
 		if vartype != uintptr(AutomationVTVariant) { t.Fatalf("SAFEARRAY element VARTYPE=%#x", vartype) }
 		if dimensions != 1 { t.Fatalf("SAFEARRAY dimensions=%d want 1", dimensions) }
-		if bounds == 0 { t.Fatal("SAFEARRAY bounds pointer is NULL") }
+		if bounds == nil { t.Fatal("SAFEARRAY bounds pointer is NULL") }
 		return arrayPointer, nil
 	}
 	var copied []uintptr
@@ -862,7 +862,7 @@ func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T)
 
 	var inserted []struct { array uintptr; vartype uint16; nested uintptr }
 safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, element unsafe.Pointer) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(element))
+		layout := (*nativeVARIANTARGLayout)(element)
 		entry := struct { array uintptr; vartype uint16; nested uintptr }{array: array, vartype: layout.vt}
 		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
 			entry.nested = uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
