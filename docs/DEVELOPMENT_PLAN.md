@@ -16648,3 +16648,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing `host_argument_test.go` WAL test group; no additional test file.
 - [ ] Run the focused compact-checkpoint test and Linux full/race/Vet, Windows native/full/Vet/checkptr, macOS full/race/Vet, and BSD cross-compilation on actual Actions runners.
 - Progress: test strengthening committed as `631df32a1456391859c9b4838985c3ca839ebad4`. Source/test execution remains pending runner allocation; current observed Actions runs have queued jobs and no executed steps.
+
+## 2026-12-22 — Bound WAL lease quarantine cleanup to a trusted directory
+
+- [x] Revisit the residual race between quarantine inode verification and final `unlinkat`: POSIX unlink has no inode-conditional form, so same-directory mutation by another principal cannot be ruled out by the existing check alone.
+- [x] On Linux, require the pinned WAL writer-lease directory to be owned by the effective user and reject group/world-writable mode bits before quarantine cleanup. This narrows the race to the trusted owner boundary rather than claiming atomic inode-conditional unlink.
+- [x] Add a grouped Linux regression proving cleanup rejects a group/world-writable directory and leaves the lease marker unchanged.
+- [ ] Validate behavior with Linux focused/full/race/Vet runners and check supported Linux architectures; inspect Windows/macOS implementations separately because this hardening is Linux-specific.
+- [ ] Document operational assumptions: same-UID processes and ACL grants remain trusted; mode-bit checks do not prove absence of extended ACL write grants.
+- Progress: implementation `e149da38dcf212392a93cbab9c5a58e2073f890c` and regression `869e3775c919475d2682ee4e5d395703a13150cc` committed. Runtime tests not executed; latest observed Actions jobs are queued with no runner assignment.
