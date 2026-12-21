@@ -315,6 +315,50 @@ func TestRecoveryTempCleanupRejectsFIFO(t *testing.T) {
 	}
 }
 
+func TestRecoveryTempCleanupPreservesSameContentReplacement(t *testing.T) {
+	root := t.TempDir()
+	directoryInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = ".recovery-lease-key-orphan.tmp"
+	path := filepath.Join(root, name)
+	originalPath := path + ".original"
+	payload := []byte("same-content recovery temp")
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = cleanupRecoveryTempEntryAtRootWithHooks(root, directoryInfo, name, originalInfo, func(gotPath string) error {
+		if gotPath != path {
+			t.Fatalf("pre-quarantine path = %q, want %q", gotPath, path)
+		}
+		if err := os.Rename(path, originalPath); err != nil {
+			return err
+		}
+		return os.WriteFile(path, payload, 0600)
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "replacement restored") {
+		t.Fatalf("cleanup error = %v, want same-content replacement rejection", err)
+	}
+	replacement, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(replacement, payload) {
+		t.Fatalf("replacement temp changed: data=%q err=%v", replacement, err)
+	}
+	movedInfo, err := os.Lstat(originalPath)
+	if err != nil || !os.SameFile(originalInfo, movedInfo) {
+		t.Fatalf("original temp identity was not preserved: info=%v err=%v", movedInfo, err)
+	}
+	original, err := os.ReadFile(originalPath)
+	if err != nil || !bytes.Equal(original, payload) {
+		t.Fatalf("original temp content changed: data=%q err=%v", original, err)
+	}
+}
+
 func TestRecoveryTempCleanupContinuesAfterNonRegularEntry(t *testing.T) {
 	root := t.TempDir()
 	identity, err := os.Stat(root)
