@@ -23,6 +23,7 @@ const (
 	ParamFlagOptional   uint16 = 0x0010
 	ParamFlagHasDefault uint16 = 0x0020
 	ParamFlagHasCustData uint16 = 0x0040
+	ParamFlagKnownMask  uint16 = ParamFlagIn | ParamFlagOut | ParamFlagLCID | ParamFlagRetval | ParamFlagOptional | ParamFlagHasDefault | ParamFlagHasCustData
 )
 
 // FUNCFLAGS values from OLE Automation. FunctionFlags retains the raw bitset.
