@@ -400,6 +400,27 @@ func TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip(t *testing.T) 
 	if array.Pointer() != 0 { t.Fatal("SAFEARRAY pointer remains non-zero after cleanup") }
 }
 
+func TestNativeSafeArrayBoundsPreservesSignedLONGEndpoints(t *testing.T) {
+	bounds := []ArrayBound{
+		{Lower: -1 << 31, Upper: -1 << 31},
+		{Lower: 1<<31 - 1, Upper: 1<<31 - 1},
+	}
+	got, err := nativeSafeArrayBounds(bounds)
+	if err != nil {
+		t.Fatalf("valid signed LONG endpoints rejected: %v", err)
+	}
+	want := []nativeSAFEARRAYBOUND{
+		{elements: 1, lower: 1<<31 - 1},
+		{elements: 1, lower: -1 << 31},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("native bounds = %+v, want %+v", got, want)
+	}
+	if indices := safeArrayIndices(0, bounds); !reflect.DeepEqual(indices, []int32{1<<31 - 1, -1 << 31}) {
+		t.Fatalf("COM indices = %v, want [%d %d]", indices, int32(1<<31-1), int32(-1<<31))
+	}
+}
+
 func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
 	portable := []ArrayBound{{Lower: 2, Upper: 3}, {Lower: -1, Upper: 1}}
 	got, err := nativeSafeArrayBounds(portable)
