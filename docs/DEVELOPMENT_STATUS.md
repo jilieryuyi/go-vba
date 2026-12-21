@@ -1,3 +1,10 @@
+## 2026-12-21 — Native type-library metadata cleanup hardening
+
+- [x] ITypeLib Metadata now defers ReleaseTLibAttr immediately after validating the returned TLIBATTR pointer.
+- [x] ITypeLib and ITypeInfo Metadata now defer all returned BSTR frees, covering both HRESULT failures and normal conversion.
+- [ ] Windows/Linux and cross-architecture CI validation pending. Run #27089 was cancelled before jobs; no pass is claimed.
+- Commits: `35f3afcb792226850c6a8c047daeb4fa37b3be65`, `d01790050793ecff7821b0b475605dbcf28cc76c`.
+
 ## 2026-12-21 — Linux staging publication CI repair
 
 - [x] Replaced the unavailable `syscall.Linkat` wrapper with a direct Linux `linkat(2)` syscall using the verified directory FD; retained atomic no-replace semantics and kept path buffers alive.
