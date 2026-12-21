@@ -13488,3 +13488,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused runtime tests, Linux race/Vet, and Windows SAFEARRAY CI remain pending execution.
 - Status: ownership/lifecycle regression coverage committed. The existing ReDim failure cleanup path closes the incomplete result; no implementation defect confirmed by source inspection.
 - Test commit: `46d2e3c1cffb8fe2cba7c89593091c393b94fbe6`.
+
+
+## 2026-12-21 — Windows SAFEARRAY nested transfer-failure cleanup retention
+
+- [x] Fix the nested SAFEARRAY `TransferToVariant` failure path: close the child construction scope and, if cleanup fails, register the child-scope retry with the parent scope instead of dropping the only remaining owner.
+- [x] Add a focused regression test in the existing `internal/runtime/automation_safearray_late_cleanup_windows_test.go` covering transfer failure plus first cleanup failure, parent-scope retry, and idempotent final close.
+- [x] Reuse the existing Windows SAFEARRAY late-cleanup test file; no new test file.
+- [ ] Windows amd64 focused test, Linux runtime/race/Vet, and full CI remain pending execution.
+- Status: source leak fixed and retry ownership regression test committed; test execution is pending CI.
+- Implementation commit: `43fbece1e7f996e024f26243a916d52b1e28a16e`.
+- Test commit: `bc7264af96a498c03eeeaa93e9f16735f9a6850c`.
