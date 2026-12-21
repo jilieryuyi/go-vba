@@ -823,6 +823,60 @@ safeArrayPutElementCall = func(gotArray uintptr, _ unsafe.Pointer, value unsafe.
 
 // Close can be invoked concurrently through an explicit owner and its
 // AutomationResourceScope. Only one caller may destroy the native pointer.
+func TestNativeAutomationSafeArrayTransferRejectedAfterScopeCloseStarts(t *testing.T) {
+	oldDestroy := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = oldDestroy }()
+
+	const pointer = uintptr(0x9900aa)
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatal(err)
+	}
+	array.resource = resource
+
+	blockerStarted, releaseBlocker := make(chan struct{}), make(chan struct{})
+	if _, err := scope.Own(func() error {
+		close(blockerStarted)
+		<-releaseBlocker
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	<-blockerStarted
+
+	if transferred, err := array.TransferToVariant(); err == nil {
+		t.Fatalf("TransferToVariant succeeded after scope close started: pointer=%#x", transferred)
+	}
+	if array.Pointer() != pointer {
+		t.Fatalf("SAFEARRAY pointer changed after rejected transfer: %#x", array.Pointer())
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy ran before blocker release: %d", destroyCalls)
+	}
+
+	close(releaseBlocker)
+	if err := <-closeDone; err != nil {
+		t.Fatalf("scope.Close: %v", err)
+	}
+	if destroyCalls != 1 || array.Pointer() != 0 {
+		t.Fatalf("final state: destroyCalls=%d pointer=%#x, want 1 and NULL", destroyCalls, array.Pointer())
+	}
+}
+
 func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
 	original := safeArrayDestroyCall
 	defer func() { safeArrayDestroyCall = original }()
