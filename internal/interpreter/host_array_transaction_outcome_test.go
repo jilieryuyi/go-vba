@@ -440,18 +440,21 @@ type hostArrayObjectReferenceState struct {
 	clones            int
 	releases          int
 	failReleaseOnce   bool
+	failReleaseIDs    map[string]bool
+	failedReleaseIDs  map[string]bool
 	releaseAttempts   int
 }
 
 type hostArrayObjectReference struct {
 	state  *hostArrayObjectReferenceState
+	id     string
 	closed bool
 }
 
 func (o *hostArrayObjectReference) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.active++
 	o.state.clones++
-	return &hostArrayObjectReference{state: o.state}, nil
+	return &hostArrayObjectReference{state: o.state, id: o.id}, nil
 }
 
 func (o *hostArrayObjectReference) Close() error {
@@ -461,6 +464,10 @@ func (o *hostArrayObjectReference) Close() error {
 	o.state.releaseAttempts++
 	if o.state.failReleaseOnce {
 		o.state.failReleaseOnce = false
+		return errHostArrayObjectReleaseOnce
+	}
+	if o.state.failReleaseIDs[o.id] && !o.state.failedReleaseIDs[o.id] {
+		o.state.failedReleaseIDs[o.id] = true
 		return errHostArrayObjectReleaseOnce
 	}
 	o.closed = true
@@ -511,10 +518,15 @@ func newObjectBearingOutcomeHostArrays(t *testing.T) *objectBearingOutcomeHostAr
 	for _, name := range []string{"a", "b"} {
 		initial, err := runtime.ArrayWithBounds(
 			[]runtime.ArrayBound{{Lower: 0, Upper: 1}},
-			runtime.ObjectValue(&hostArrayObjectReference{state: state}),
+			runtime.ObjectValue(&hostArrayObjectReference{state: state, id: name + "-default"}),
 		)
 		if err != nil {
 			t.Fatal(err)
+		}
+		for index := int64(0); index <= 1; index++ {
+			if err := initial.SetArrayAt([]int64{index}, runtime.ObjectValue(&hostArrayObjectReference{state: state, id: fmt.Sprintf("%s-%d", name, index)})); err != nil {
+				t.Fatal(err)
+			}
 		}
 		owned, err := runtime.CloneOwnedObjectReferences(initial)
 		if err != nil {
@@ -610,5 +622,49 @@ func TestHostArrayReplacementRetainsOldObjectGraphWhenReleaseFails(t *testing.T)
 	}
 	if host.state.releaseAttempts <= host.state.releases {
 		t.Fatalf("release attempts = %d, successful releases = %d; want a retried failed Release", host.state.releaseAttempts, host.state.releases)
+	}
+}
+
+
+func TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently(t *testing.T) {
+	host := newObjectBearingOutcomeHostArrays(t)
+	host.state.failReleaseIDs = map[string]bool{"a-1": true, "a-default": true}
+	host.state.failedReleaseIDs = make(map[string]bool)
+	replacement, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.Long(99),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	committed, writeErr := host.LetMemberWithOutcome("A", replacement)
+	if committed || !errors.Is(writeErr, errHostArrayObjectReleaseOnce) {
+		t.Fatalf("replacement outcome = (%v, %v), want not-committed with multiple Release errors", committed, writeErr)
+	}
+	if len(host.state.failedReleaseIDs) != 2 {
+		t.Fatalf("independently failed object leaves = %d, want 2 (%v)", len(host.state.failedReleaseIDs), host.state.failedReleaseIDs)
+	}
+	if host.state.active == 0 {
+		t.Fatal("failed object-reference leaves were not retained for retry")
+	}
+	// The second replacement retries the two failed leaves while already
+	// released siblings remain closed and are never released a second time.
+	committed, writeErr = host.LetMemberWithOutcome("A", replacement)
+	if !committed || writeErr != nil {
+		t.Fatalf("replacement retry outcome = (%v, %v), want committed", committed, writeErr)
+	}
+	for name, value := range host.values {
+		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+			t.Fatalf("close Host value %s: %v", name, err)
+		}
+	}
+	if host.state.active != 0 {
+		t.Fatalf("active object references after retry and teardown = %d, want 0", host.state.active)
+	}
+	if host.state.clones != host.state.releases {
+		t.Fatalf("clone/release mismatch = %d/%d", host.state.clones, host.state.releases)
+	}
+	if host.state.releaseAttempts-host.state.releases != 2 {
+		t.Fatalf("extra Release attempts = %d, want exactly 2 failed attempts", host.state.releaseAttempts-host.state.releases)
 	}
 }
