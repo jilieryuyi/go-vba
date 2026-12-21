@@ -94,3 +94,11 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] No runtime change required; `GetFileUDTRecord` already snapshots and restores `lastGetIncomplete` on typed decode failure. The test now covers the full rollback contract.
 - [ ] Run focused/full Go tests and Windows native Automation/checkptr once Actions runners are available.
 - Progress: test commit `e808a2bf81fc1f4ff0772da991d2d91a4a484035`; grouped in the existing UDT layout test file.
+
+
+## 2026-12-21 — Nested UDT Get decode failure atomicity
+
+- [x] Added `TestGetFileUDTRecordNestedDecodeFailurePreservesDestinationAndGetState` to the existing UDT layout test file. It injects invalid ASCII bytes into a nested UDT member and verifies the failed typed Get restores stream position, preserves prior Random Loc and incomplete-Get state, and leaves the caller's nested destination value unchanged.
+- [x] This exercises the recursive nested-UDT decode path separately from the existing scalar UDT decode-failure regression. No runtime change was indicated by source inspection.
+- [ ] Execute focused/full Go tests and Windows native Automation/checkptr on an assigned CI runner.
+- Progress: test commit `33cd29118a4adcfc857ace8e6cebc65a745a549a`; test remains grouped in `vba_udt_layout_test.go`.
