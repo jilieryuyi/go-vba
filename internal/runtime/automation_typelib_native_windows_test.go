@@ -631,3 +631,19 @@ func TestNativeAutomationTypeInfoMethodValidatesVTableEntry(t *testing.T) {
 		t.Fatal("overflowing ITypeInfo vtable address unexpectedly accepted")
 	}
 }
+
+func TestNativeAutomationReleaseCOMPointerValidatesIUnknownRelease(t *testing.T) {
+	if err := nativeAutomationReleaseCOMPointer(0); err == nil {
+		t.Fatal("nil COM pointer unexpectedly accepted")
+	}
+	var nilVTable uintptr
+	object := uintptr(unsafe.Pointer(&nilVTable))
+	if err := nativeAutomationReleaseCOMPointer(object); err == nil {
+		t.Fatal("nil COM vtable unexpectedly accepted")
+	}
+	vtable := []uintptr{0, 0, 0}
+	objectPointer := uintptr(unsafe.Pointer(&vtable[0]))
+	if err := nativeAutomationReleaseCOMPointer(objectPointer); err == nil {
+		t.Fatal("nil IUnknown.Release slot unexpectedly accepted")
+	}
+}
