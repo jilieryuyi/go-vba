@@ -133,7 +133,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		}
 		return nil, fmt.Errorf("govba: WAL writer lease directory changed before acquisition")
 	}
-	file, err := createHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, 0600)
+	file, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directoryHandle, lockPath, directoryInfo, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, readErr := os.ReadFile(lockPath)
