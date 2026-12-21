@@ -13401,3 +13401,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused tests and full CI remain pending; no local execution is claimed.
 - Status: regression coverage committed; runtime validation pending.
 - Test commits: `6dd8b1114db3a4cbc6020807966e375d367d279b`, `3d4fcc4220208bf4604a01bf8e201b297415d15a`.
+
+
+## 2026-12-21 — LP-03 recursive Enum metadata destination validation
+
+- [x] Extend the existing `TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata` in `internal/interpreter/vba_udt_layout_test.go` to cover Enum-tagged Long values nested inside a scalar UDT field.
+- [x] Add coverage for an Enum-tagged Long inside an actual element of a fixed array of nested UDT values; the outer array's default nested value remains valid.
+- [x] Reuse the existing UDT layout test module; no new test file created.
+- [ ] Focused interpreter test, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain pending Actions execution.
+- Status: recursive destination-shape regression authored and committed; runtime validation pending.
+- Test commit: `5c30f3d6681023d47d8dee660f5f9b3d8c0a324e`.
