@@ -28600,6 +28600,12 @@ func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
 	if err := wal.Close(); err == nil {
 		t.Fatal("Close unexpectedly accepted a replaced writer marker")
 	}
+	if state := wal.State(); !state.Closed || state.Open {
+		t.Fatalf("state after cleanup failure = %+v, want closed handle", state)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatalf("second Close after cleanup failure = %v, want idempotent success", err)
+	}
 	if err := os.WriteFile(lockPath, original, 0600); err != nil {
 		t.Fatal(err)
 	}
