@@ -25611,3 +25611,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Commits: implementation `fe048016`; initial regression `d9e235b9`; success-path assertion `90ec2f10`; source comment clarification recorded in the subsequent documentation sequence.
 - Validation: not executed locally. Native FreeBSD 16 execution is required to validate syscall ABI/flag behavior; FreeBSD 15 and BSD cross-compilation, full suite, race, and vet remain pending runner execution. Do not treat a queued job as a pass.
 - CI remains tracked by Issue #10; inspect the latest workflow jobs and fix any actionable runner-reported failures.
+
+
+### FreeBSD 16 quarantine boundary and CI checkpoint
+
+- Follow-up source comment commit: `7f38fabb`.
+- Residual security boundary: the random quarantine name is protected by exclusive creation/rename and a 128-bit unpredictable token, but the final `Unlinkat` is not inode-conditional. Continue to require the trusted owner-only directory boundary; do not claim protection against a same-UID adversary able to mutate that directory.
+- Filesystem support is not universal. `EOPNOTSUPP` is propagated without an unsafe ordinary-rename or unlink fallback on FreeBSD 16.
+- Latest observed Actions runs #28446–#28450 are queued; the Linux, Windows, and macOS jobs have not supplied executed steps/logs. This remains Issue #10 runner allocation, not an observed source failure or a passing validation.
