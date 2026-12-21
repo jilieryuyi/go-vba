@@ -5991,3 +5991,54 @@ func TestGetFileUDTRecordPreflightsRecordLengthAndDestination(t *testing.T) {
 		t.Fatalf("stream position after record length mismatch = %d, %v; want 2", position, err)
 	}
 }
+
+
+func TestGetFileUDTRecordAllowsDefaultEnumDestinationValue(t *testing.T) {
+	const enumName = "Priority"
+	const enumIdentity = "project:module:Priority"
+	layout, err := NewVBAUDTLayout("Task", []VBAUDTFieldLayout{
+		{Name: "Level", Kind: runtime.LongKind, Offset: 0, EnumTypeName: enumName, EnumTypeIdentity: enumIdentity},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encodedEnum, err := runtime.Long(7).WithEnumType(enumName, enumIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, fs := newFileIOContext()
+	fs.files["udt-enum-get.dat"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(34, "udt-enum-get.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(34, layout.Size); err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Level": encodedEnum})
+	if err := ctx.PutFileUDTRecord(34, 1, layout, value); err != nil {
+		t.Fatal(err)
+	}
+
+	// A freshly initialized destination can hold the underlying Long without
+	// already carrying the enum declaration identity; Get must overwrite it.
+	destination := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Level": runtime.Long(0)})
+	got, err := ctx.GetFileUDTRecord(34, 1, layout, destination)
+	if err != nil {
+		t.Fatalf("GetFileUDTRecord rejected a structurally valid default enum destination: %v", err)
+	}
+	level, err := got.Field("Level")
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := level.EnumTypeIdentity()
+	if err != nil {
+		t.Fatalf("decoded enum identity: %v", err)
+	}
+	number, err := level.Int64()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != enumIdentity || number != 7 {
+		t.Fatalf("decoded enum = (%q, %d), want (%q, 7)", identity, number, enumIdentity)
+	}
+}
