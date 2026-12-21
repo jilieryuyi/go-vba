@@ -1,3 +1,10 @@
+## CI and implementation checkpoint — Event Sink argument clone rollback
+
+- Main includes implementation `f4f0397a9b32f31f06faa6c7d700a6e09670487e` and regression coverage `e6288ce38624053329d73872b69cc898e0a5868c`.
+- Change: by-value event argument object clones are now rolled back in reverse order if a later metadata/argument check fails; cleanup errors are joined with the mapping error. Successful mapping transfers ownership to returned arguments.
+- Actual Windows/Linux runner validation remains pending until Actions exposes jobs with nonzero runner IDs and executed steps. Do not treat queued/pending runs as passes.
+- CI blocker Issue #10 remains open; continue source-level work while monitoring runner availability.
+
 ## CI checkpoint — Event Sink public argument adapter
 
 - Main HEAD: `c564e3e199ac718e7bfa92c39c64df3171d20911` (`fix(event-sink): reject apartment changes during close`).
