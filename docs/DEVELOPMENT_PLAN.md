@@ -17071,3 +17071,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add deterministic coverage for the marker-entry replacement window only if an invocation-scoped seam can test the real unlink boundary without package-global hooks; keep cases in the existing Linux platform test file.
 - [ ] Run focused lease/WAL tests, full Linux tests, race, Vet, and native Windows/macOS validation when runners execute; inspect actual steps/logs and repair actionable failures without stopping other development.
 - Progress: latest restore-collision regression source is committed; this pass is an audit/CI checkpoint only. Marker-entry race follow-up and runner-backed validation remain open.
+
+## 2026-12-22 — WAL lease-marker replacement at quarantine boundary
+
+- [x] Re-audit current Linux implementation in `host_argument_transaction_registry_wal_fs_linux.go`: removal is anchored to a pinned, owner-controlled directory; quarantine uses `renameat2(RENAME_NOREPLACE)`; the moved entry is checked against the originally observed inode before unlink.
+- [x] Confirm the final quarantine-name unlink is not inode-conditional. This is explicitly bounded by the documented trust boundary: directory owner is the effective UID, group/world write bits are absent, and same-UID processes / ACL grants remain trusted. Do not claim protection against a same-UID adversary.
+- [x] Confirm test hooks are invocation-scoped (`removeHostArgumentTransactionWALLeaseMarkerWithHooks`), not package-global.
+- [x] Add `TestWALWriterLeaseMarkerRemovalRestoresReplacementInstalledBeforeQuarantine` to the existing Linux platform test file. It swaps the marker after initial identity validation but before atomic quarantine, then verifies the replacement is restored and the originally observed inode is preserved at its moved-aside name.
+- [ ] Run focused Linux lease-marker tests, full Linux tests, race and Vet; inspect Windows/macOS workflow jobs where applicable.
+- Progress: source trust boundary audited and the missing pre-quarantine replacement regression committed; runner-backed validation remains pending.
