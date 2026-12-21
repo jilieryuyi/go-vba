@@ -4,7 +4,7 @@
 - Removed the per-iteration deferred Close in ImplementedTypes. Child COM references are now released immediately after their metadata is copied, rather than accumulating deferred calls until the entire type list returns.
 - The extracted cleanup helper retains panic fallback behavior but does not redundantly call Close after normal completion; read and release errors remain independently observable.
 - Added tests in the existing automation_typelib_native_windows_test.go; no new test file created.
-- Actions run #27136 (ID 50737276565) is pending with no jobs exposed. No validation pass is claimed.
+- Actions run #27136 (ID 50737276565) remained pending with no jobs exposed. Follow-up runs #27137 (ID 50737665027, source commit) and #27138 (ID 50737671178, test commit) were cancelled with empty job lists. These are runner/queue outcomes, not source-level test failures or passes; no validation pass is claimed.
 
 ## 2026-12-21 — TypeInfo Snapshot cleanup regression coverage
 
