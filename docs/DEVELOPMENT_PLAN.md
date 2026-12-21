@@ -16525,3 +16525,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute the focused test and full Linux race/Vet checks on a real runner; confirm amd64/arm64 Linux behavior and review any unsupported architecture/kernel result.
 - [ ] Continue documenting the non-conditional final quarantine unlink boundary; this regression validates rename no-replace semantics only and does not claim to close the later unlink race.
 - Progress: regression committed in `a09e4e7980bdfec5201e09d5404d86b93f7b5c68`, with a follow-up compile-time correction in `38a1e6333e520810ce4e210075ff6dbaaed3ac83`. No local test execution is claimed.
+
+
+## 2026-12-22 — Linux no-replace regression checkpoint
+
+- [x] Add direct coverage for the renameat2(RENAME_NOREPLACE) destination-collision contract in the existing Linux platform test file.
+- [x] Verify test wiring and inspect the committed test source; the directory FD is passed to the syscall helper and the regression asserts both files retain their original contents.
+- [ ] Run the focused test and the Linux race/Vet/full suite on a runner; source inspection is not a substitute for execution.
+- [ ] Follow the remaining same-directory quarantine-name replacement boundary and cross-platform CI coverage.
+- Progress: regression and correction commits are present on main; the latest observed workflow run #27959 (ID 50851807044) still has Linux, Windows, and macOS jobs queued with no executed steps. The current documentation/test commits have no associated push run returned by the workflow lookup. No pass is claimed.
