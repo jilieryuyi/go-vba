@@ -1,3 +1,11 @@
+## 2026-12-21 — Normalize SAFEARRAY regression formatting
+
+- [x] Correct unindented native callback assignments in the existing SAFEARRAY regression file.
+- [x] Expand inline conditionals in cleanup assertions and error checks to standard Go formatting.
+- [x] Keep all partial-decode and rollback-order cases grouped in the same Windows test file.
+- [ ] Run `gofmt -d` and focused Windows tests through an actual runner; verify no unrelated formatting or compile failures.
+- Progress: source formatting corrections committed; executable validation remains pending because recent Actions runs have not started jobs.
+
 ## 2026-12-21 — Assert SAFEARRAY partial rollback release order
 
 - [x] Extend the existing Windows amd64 partial-decode cleanup test group; do not create another test file.
