@@ -71,15 +71,15 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 				}
 				return 0
 			}
-			safeArrayDestroyCall = func(pointer uintptr) uintptr {
-				if pointer != 0x7788 {
+			safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+				if pointer != nilx7788 {
 					t.Fatalf("destroy pointer=%#x, want %#x", pointer, uintptr(0x7788))
 				}
 				refCount-- // source SAFEARRAY releases its original interface ref
 				return 0
 			}
-			variantClearCall = func(pointer uintptr) uintptr {
-				layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+			variantClearCall = func(pointer unsafe.Pointer) uintptr {
+				layout := (*nativeVARIANTARGLayout)(pointer)
 				if layout.vt == uint16(test.vt) {
 					refCount-- // temporary VariantCopy reference
 				}
@@ -101,7 +101,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 			if !ok {
 				t.Fatalf("decoded value type=%T, want owned COM interface wrapper", value.Value)
 			}
-			if !array.closed || array.pointer != 0 || array.closing || array.activeReads != 0 {
+			if !array.closed || array.pointer != nil || array.closing || array.activeReads != 0 {
 				t.Fatalf("source array not destroyed: pointer=%#x closed=%v closing=%v activeReads=%d", array.pointer, array.closed, array.closing, array.activeReads)
 			}
 			if got := reference.Pointer(); got != interfacePointer {
