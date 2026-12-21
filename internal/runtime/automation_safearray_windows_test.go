@@ -97,7 +97,7 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	if err := array.Close(); err == nil {
 		t.Fatal("first Close succeeded despite SafeArrayDestroy failure")
 	}
-	if array.pointer != nilx1234 || array.closed {
+	if array.pointer != 0x1234 || array.closed {
 		t.Fatalf("failed destroy lost ownership: pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 	if err := array.Close(); err != nil {
@@ -510,7 +510,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	}
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyCalls++
-		if pointer != nilx44 {
+		if pointer != 0x44 {
 			t.Fatalf("SafeArrayDestroy pointer=%#x, want 0x44", pointer)
 		}
 		return 0
@@ -1489,8 +1489,8 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 		return safeArrayDestroyCall(nested)
 	}
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer == nilx4000 { events = append(events, "nested-destroyed") }
-		if pointer == nilx3000 { events = append(events, "outer-destroyed") }
+		if pointer == 0x4000 { events = append(events, "nested-destroyed") }
+		if pointer == 0x3000 { events = append(events, "outer-destroyed") }
 		return 0
 	}
 
@@ -1534,7 +1534,7 @@ func TestNativeAutomationSafeArrayDoesNotDestroyBeforeTemporaryCleanupRetry(t *t
 		t.Fatal(err)
 	}
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != nilx7788 {
+		if pointer != 0x7788 {
 			t.Errorf("SafeArrayDestroy pointer=%#x, want 0x7788", pointer)
 		}
 		destroyCalls++
@@ -1865,7 +1865,7 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 	array := &NativeAutomationSafeArray{pointer: 0x5566}
 	destroyCalls := 0
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != nilx5566 {
+		if pointer != 0x5566 {
 			t.Fatalf("destroy pointer=%#x, want 0x5566", pointer)
 		}
 		destroyCalls++
@@ -2012,7 +2012,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		return 0
 	}
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != nilx6677 {
+		if pointer != 0x6677 {
 			t.Fatalf("destroy pointer=%#x, want 0x6677", pointer)
 		}
 		destroyCalls++
@@ -2090,7 +2090,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if clearCalls != 1 || destroyCalls != 1 {
 		t.Fatalf("initial cleanup counts: VariantClear=%d SafeArrayDestroy=%d, want 1 and 1", clearCalls, destroyCalls)
 	}
-	if array.pointer != nilx778899 || array.closed || array.activeReads != 0 {
+	if array.pointer != 0x778899 || array.closed || array.activeReads != 0 {
 		t.Fatalf("state after failed destroy: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
 	}
 	if err := array.Close(); err != nil {
