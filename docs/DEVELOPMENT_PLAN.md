@@ -18264,3 +18264,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The final os.Remove still resolves the pathname and therefore retains a check-to-unlink replacement window. Do not describe the portable fallback as identity-conditional; investigate only documented platform primitives before attempting a stronger implementation.
 - [ ] Run focused portable cleanup tests, full tests, race, vet, and Darwin/BSD/AIX/Solaris/Windows cross-build or native CI. Queued Actions jobs are not validation passes; repair any actual runner-reported failures.
 - Progress: source audit complete and hard-link validation plus grouped regression committed. Runtime validation and the portable final-name replacement race remain open (approximately 75%).
+
+
+## 2026-12-22 — Non-Linux Unix WAL cleanup build coverage
+
+- [x] Reconcile WAL cleanup call sites with build constraints: the Linux and Windows files provide their own cleanup entry point, while the generic fallback build tag deliberately excludes Darwin, BSD, AIX, and Solaris. No matching cleanup entry point was present in the corresponding platform filesystem files.
+- [x] Add one shared Unix fallback source file for Darwin, FreeBSD, OpenBSD, NetBSD, DragonFly, AIX, and Solaris. It brackets the portable pathname cleanup with pinned WAL directory/path identity checks and joins cleanup/revalidation errors.
+- [x] Keep the security boundary explicit: this restores the missing platform implementation symbol but does not turn pathname removal into descriptor-relative or inode-conditional deletion. Per-entry hard-link checks added in the portable helper remain active where the platform exposes link counts.
+- [ ] Verify the new build-tag coverage with Darwin/BSD/AIX/Solaris cross-builds and native CI. Check for duplicate symbols or platform-specific compile errors once a runner executes; do not infer success from queued runs.
+- Progress: source-level build-boundary repair committed; runner-backed validation and the portable final-name race remain open (approximately 80%).
