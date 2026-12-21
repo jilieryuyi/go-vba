@@ -14405,3 +14405,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: named-argument resolution now uses indexed lookup; runner-backed CI validation remains pending.
 - Commit: `d1de62af6ed6`.
+
+
+## 2026-12-21 — Index member-scoped event parameter names
+
+- [x] Build a case-insensitive parameter-name-to-DISPID index once when the Event Sink metadata is installed.
+- [x] Resolve IDispatch::GetIDsOfNames parameter names through the member-scoped index instead of rescanning parameter metadata on each lookup.
+- [x] Preserve member scoping and unknown member/parameter rejection; retain existing consolidated coverage for member-scoped parameter names.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: parameter name lookup now uses precomputed per-member indexes; runner-backed CI validation remains pending.
+- Commit: `59dfbb620faa`.
