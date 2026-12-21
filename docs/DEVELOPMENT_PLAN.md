@@ -10,12 +10,12 @@
 
 ## 2026-12-21 — Windows Automation vet audit continuation
 
-- [ ] A1 — Inventory the remaining Windows COM/Automation unsafe.Pointer findings by ownership and ABI category.
+- [x] A1 — Extract and group all 417 Windows COM/Automation unsafe.Pointer diagnostics by file and subsystem; detailed ownership classification remains part of A2–A4.
 - [ ] A2 — Audit SAFEARRAY construction/decoding/copy/cleanup and add regressions in existing SAFEARRAY test files.
 - [ ] A3 — Audit VARIANT/BYREF/argument marshalling and retain native ownership/aliasing semantics in existing tests.
 - [ ] A4 — Audit Dispatch/Invoke/event-sink/marshalled-interface pointer lifetimes.
 - [ ] A5 — Re-run Windows native tests/vet plus Linux tests/race/vet and Windows amd64/arm64 cross-compilation; record each stage separately.
-- Progress: 0/5 (0%). Run #26538 exposed 417 possible misuse-of-unsafe.Pointer diagnostics across 29 Windows-specific files; run #26545 for HEAD `bf4c0238c3e673b5947cb2bbef21336c3207bb32` was queued when inspected. No pass is claimed.
+- Progress: 1/5 (20%) for the inventory/audit work packages. Run #26538 exposed 417 possible misuse-of-unsafe.Pointer diagnostics across 28 Windows-specific files (11 production and 17 test files); run #26545 for HEAD `bf4c0238c3e673b5947cb2bbef21336c3207bb32` was queued when inspected. No pass is claimed.
 - Detailed scope and validation evidence: [Windows Automation vet audit continuation](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_WINDOWS_AUTOMATION_VET_AUDIT.md).
 
 ## 2026-12-21 — Main-branch CI compile repair
