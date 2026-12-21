@@ -121,7 +121,7 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
 	if _, err := rand.Read(token); err != nil {
 		return fmt.Errorf("govba: generate WAL writer lease quarantine name: %w", err)
 	}
-	quarantine := "." + name + ".remove-" + hex.EncodeToString(token)
+	quarantine := ".govba-wal-lease-remove-" + hex.EncodeToString(token)
 	dirFD := int(directory.Fd())
 	if err := unix.RenameatxNp(dirFD, name, dirFD, quarantine, unix.RENAME_EXCL); err != nil {
 		return fmt.Errorf("govba: quarantine WAL writer lease marker relative to pinned directory: %w", err)
