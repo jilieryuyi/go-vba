@@ -402,7 +402,7 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 	}
 	if argument.base == AutomationVTBSTR {
 		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)))
-		text, err := copyNativeBSTR(pointer)
+		text, err := copyNativeBSTR(unsafe.Pointer(pointer))
 		if err != nil { return AutomationValue{}, err }
 		value := AutomationValue{VARTYPE: AutomationVTBSTR, Value: text}
 		if err := value.Validate(); err != nil { return AutomationValue{}, err }
