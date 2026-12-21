@@ -31352,3 +31352,71 @@ func TestHostAdapterCloseDrainsIndependentDependentStageAfterStageFailure(t *tes
 		t.Fatalf("cleanup registry after convergence: %v", err)
 	}
 }
+
+
+func TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure(t *testing.T) {
+	cloneOwner := &completionRaceStageOwner{failFirst: true}
+	cloneSource := runtimebridge.Array([]runtimebridge.Variant{
+		runtimebridge.ObjectValue(cloneOwner),
+		runtimebridge.ObjectValue(completionRaceFailRetainOwner{}),
+	})
+	_, cloneErr := runtimebridge.CloneOwnedObjectReferences(cloneSource)
+	if cloneErr == nil {
+		t.Fatal("partial clone error = nil, want pending rollback handle")
+	}
+	var pending *runtimebridge.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("partial clone error = %v, want pending rollback handle", cloneErr)
+	}
+
+	dependentOwner := &completionRaceStageOwner{}
+	dependentSnapshot, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(dependentOwner))
+	if err != nil {
+		t.Fatalf("prepare independent dependent Stage snapshot: %v", err)
+	}
+	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	cloneToken, err := adapter.retainPendingCloneCleanup(cloneErr)
+	if err != nil || cloneToken == nil {
+		t.Fatalf("retain Clone Rollback cleanup: token=%v err=%v", cloneToken, err)
+	}
+	if err := adapter.retainPendingDependentStageCleanup(dependentSnapshot, nil); err != nil {
+		t.Fatalf("retain independent dependent Stage cleanup: %v", err)
+	}
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected initial clone rollback release failure") {
+		t.Fatalf("first Close error = %v, want Clone Rollback failure", firstErr)
+	}
+	if cloneOwner.calls != 1 || dependentOwner.calls != 1 {
+		t.Fatalf("first Close Release calls: Clone Rollback=%d dependent Stage=%d, want 1/1",
+			cloneOwner.calls, dependentOwner.calls)
+	}
+	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 0 {
+		t.Fatalf("first Close queues: Clone Rollback=%d dependent Stage=%d, want 1/0",
+			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls while Clone Rollback remains pending = %d, want 0", tx.closeCalls)
+	}
+	if cloneToken.Owner() != hostCleanupOwnerClone {
+		t.Fatalf("Clone Rollback token owner after failure = %q", cloneToken.Owner())
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after independent progress: %v", err)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after Clone Rollback retry: %v", err)
+	}
+	if cloneOwner.calls != 2 || dependentOwner.calls != 1 || tx.closeCalls != 1 {
+		t.Fatalf("final Release/Host Close calls = %d/%d/%d, want 2/1/1",
+			cloneOwner.calls, dependentOwner.calls, tx.closeCalls)
+	}
+	if adapter.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup tokens after convergence = %d, want 0", adapter.cleanupDependencies.Pending())
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after convergence: %v", err)
+	}
+}
