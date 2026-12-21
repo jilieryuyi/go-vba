@@ -1720,6 +1720,13 @@ func TestWindowsWALSnapshotTempCleanupRejectsReparseReplacementAfterEnumeration(
 	temp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"reparse-race.tmp")
 	displaced := temp + ".displaced"
 	target := filepath.Join(t.TempDir(), "external-sentinel")
+	probe := filepath.Join(directoryPath, "symlink-capability-probe")
+	if err := os.Symlink(target, probe); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+	if err := os.Remove(probe); err != nil {
+		t.Fatal(err)
+	}
 	originalPayload := []byte("enumerated original temp")
 	targetPayload := []byte("external target must remain untouched")
 	if err := os.WriteFile(temp, originalPayload, 0600); err != nil {
