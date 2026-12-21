@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL lease escaped field-name alias
+
+- Status: **test committed; runtime validation pending**.
+- Added coverage proving a JSON-escaped alias (decoded by `encoding/json`) is treated as a duplicate canonical field.
+- Tests remain consolidated in `host_argument_test.go`.
+- CI: latest main-branch runs have been observed queued without runner assignment; no test failure log is available to diagnose yet.
+- Next: continue WAL marker validation audit and retry CI observation; do not mark validation complete until jobs execute.
+
 ## 2026-12-22 — WAL writer lease JSON alias validation regression
 
 - Status: **implemented; execution pending**.
