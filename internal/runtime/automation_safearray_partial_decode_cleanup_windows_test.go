@@ -72,8 +72,8 @@ safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintpt
 		layout.vt = 0x7fff
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if AutomationVARTYPE(layout.vt) == AutomationVTDispatch {
 			refCount-- // release the temporary SafeArrayGetElement VARIANT copy
 		}
@@ -143,9 +143,9 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		panic("injected element copy panic")
 	}
 	clearCalls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if layout.vt != uint16(AutomationVTI4) {
 			t.Fatalf("temporary VARTYPE=%#x, want VT_I4", layout.vt)
 		}
