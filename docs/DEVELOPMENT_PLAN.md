@@ -1,3 +1,12 @@
+## 2026-12-21 — Connection Point Release panic retry
+
+- [x] Add a regression in the existing connection-point Windows test module that injects a panic from the first native IUnknown::Release callback.
+- [x] Assert Close reports the recovered panic, retains the COM pointer and open state, clears the in-progress flag, and permits a successful retry.
+- [x] Assert successful retry clears the pointer exactly once and later Close is idempotent.
+- [ ] Validate Windows native execution, Vet/checkptr, and Linux full suite through Actions; execution remains pending until runners report results.
+- Progress: regression authored and committed; runtime validation pending.
+- Commit: `182ec7dd3de9a973d3d498870aa3ab0839a26c25`.
+
 ## 2026-12-21 — Connection Point concurrent Close exclusion
 
 - [x] Add a deterministic regression in the existing `internal/runtime/automation_connection_point_windows_test.go` that blocks the first native Release call and attempts a second Close.
