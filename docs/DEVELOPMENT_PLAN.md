@@ -16160,3 +16160,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_native_reference_registration_windows_test.go`; no new test file or production change.
 - [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners.
 - Progress: regression committed as `4d5b22c32403f7958c95e44a6de5c4868be65eaf`; CI validation pending.
+
+## 2026-12-21 — Reject resource transfers after source-scope close request
+
+- [x] Fix `AutomationResource.TransferTo` to reject both cross-scope and same-scope transfers when the source scope has already been closed, including the retryable-cleanup state after a failed Close pass.
+- [x] Fix `AutomationResourceScope.TransferResourcesTo` to reject transfers from a source scope whose Close was requested, even after the close pass returns and `closing` becomes false.
+- [x] Add regressions for a single pending resource and a dependency-connected group: failed transfers preserve both registries and owners, and the original scope can retry cleanup in dependency order.
+- [x] Reuse `internal/runtime/automation_resources_test.go`; no additional test file.
+- [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and cross-compilation on actual CI runners.
+- Progress: regression `7f5beaf2510605c138a1e5dcd31a0b8cd3543607`; runtime fix `83906065c6e7a0121356f22fd2e9089f05224f75`; CI validation pending.
