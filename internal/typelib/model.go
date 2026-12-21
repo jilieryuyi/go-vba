@@ -1107,6 +1107,9 @@ func validateVariables(owner string, variables []Variable, references map[string
 		if variable.Kind == VariableConstant && !variable.HasValue {
 			return fmt.Errorf("%s constant variable %q has no value", owner, name)
 		}
+		if unknown := variable.Flags &^ VarFlagKnownMask; unknown != 0 {
+			return fmt.Errorf("%s variable %q has unsupported VARFLAGS bits 0x%x", owner, name, unknown)
+		}
 		key := strings.ToLower(name)
 		if _, exists := seen[key]; exists {
 			return fmt.Errorf("%s contains duplicate variable %q", owner, name)
