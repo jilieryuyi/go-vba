@@ -1,3 +1,13 @@
+## Continuation — 2026-12-21 18:12 +08:00
+
+- Latest code/test commit: `6c38166f39eadbd04ce7405fa3d7e1485143fe64`; plan update: `31b86caf0fedddac9852779fd4b9805a3bc2d61b`; status update: `3a34c6d51a0282eccfef1d531befc8befadfc10c`.
+- Added explicit 32-level accepted and 33-level rejected recursive chains for VT_SAFEARRAY and CARRAY; retained pointer chains and self-cycle coverage in the same existing Windows native TypeLib test file.
+- Actions Run #27404 (ID `50773686757`) is Queued; both Linux Go 1.23 and Windows native Automation jobs are queued without steps/logs. Combined commit status has no reported checks. Do not report CI success.
+- Development plan count: 4,672 / 7,124 checked items (65.58%).
+- Next: inspect Run #27404 as jobs become available; investigate actual failures, and continue native Automation descriptor validation without adding redundant test files.
+
+---
+
 ## Continuation — 2026-12-21 18:02 +08:00
 
 - Added 32-level accepted and 33-level rejected recursive descriptor trees for VT_SAFEARRAY and CARRAY, in the same existing native TypeLib test. Existing pointer depth tests and pointer/SAFEARRAY/CARRAY self-cycle cases remain grouped there.
