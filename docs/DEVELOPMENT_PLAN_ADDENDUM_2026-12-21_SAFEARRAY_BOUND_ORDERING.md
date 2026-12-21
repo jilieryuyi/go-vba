@@ -33,3 +33,10 @@ Checkpoint HEAD: `ad412a519d99a92e7979ae9765670b543558044a`
 ## Test-file policy
 
 Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the existing SAFEARRAY Windows test files. Do not add a one-off test file for an individual boundary.
+
+## Follow-up — SAFEARRAY destroy callback ABI consistency
+
+- [x] Reconcile SAFEARRAY test fakes with the production `safeArrayDestroyCall(uintptr) uintptr` contract. The SAFEARRAY descriptor is an opaque native COM handle, not Go-owned memory.
+- [x] Correct all 11 stale test callback signatures in the existing `internal/runtime/automation_safearray_windows_test.go`; preserve uintptr identity comparisons and call forwarding.
+- [ ] Validate Windows native test compilation and execution in Actions; do not mark this compile repair validated until the job runs.
+- Commit: `1328610621fe4b73c654cd3f3ba34ad634f9401a`.
