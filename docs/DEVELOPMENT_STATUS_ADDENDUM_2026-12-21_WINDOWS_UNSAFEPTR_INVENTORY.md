@@ -216,3 +216,14 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Current Actions push run: [#26647](https://github.com/jilieryuyi/go-vba/actions/runs/50705747719), run ID `50705747719`, for this HEAD. Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` are queued with no steps/results. This is pending, not a pass or failure.
 - Next: obtain the first post-migration Windows Vet output, reconcile the new diagnostic baseline by file and site, then continue A2/A3/A4 based on actual remaining diagnostics. Do not mechanically rewrite opaque COM handles, vtable addresses, HREFTYPE tokens, or syscall ABI values. Keep tests consolidated in existing subsystem files.
 - Status: shared callback contract migration implemented; A2/A3/A4 semantic audit and A5 validation remain open. Overall five-package audit remains 1/5 (20%); no percentage increase is claimed before Windows validation.
+
+
+## Dispatch argument-buffer typed-owner follow-up (2026-12-21)
+
+- A4 source review found one remaining Go-owned-memory round trip in `BuildNativeAutomationDispatchParameters`: the code recovered each ByRef VARIANT slot from the ABI-facing `DISPPARAMS.rgvarg uintptr` even though the owning `NativeAutomationVariantArgBuffer` was still directly available.
+- Replaced that recovery with direct indexing of `buffer.layouts[i]`. The public/native `rgvarg` field remains uintptr for the COM ABI; only Go-side access now uses the typed owner. This does not alter layout, argument ordering, or ownership.
+- Existing coverage in `automation_dispatch_windows_test.go` already checks contiguous rgvarg storage, VARTYPE ordering, ByRef cell population, and argument aliasing; no test file added.
+- Commit: `fd72c01782c633a937644ffea98b02f9437fac04`.
+- Remaining dispatch/event-sink uintptr values are being treated as ABI object/vtable/function addresses or callback arguments until each owner/lifetime relationship is proven; no blanket conversions are planned.
+- Validation: current main push run #26648 remains queued (Linux and Windows jobs have not started). This source change is committed but not yet Windows-compiled or Vet-validated.
+- A4 remains in progress; A5 remains pending. Do not claim the 417-site historical diagnostic baseline is resolved until a post-change Windows Vet log is available.
