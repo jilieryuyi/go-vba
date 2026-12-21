@@ -786,7 +786,7 @@ safeArrayPutElementCall = func(gotArray uintptr, _ unsafe.Pointer, value unsafe.
 		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 		switch AutomationVARTYPE(layout.vt) {
 		case AutomationVTDispatch, AutomationVTUnknown:
-			if pointer == nil { t.Fatal("object array element has NULL interface pointer") }
+			if pointer == 0 { t.Fatal("object array element has NULL interface pointer") }
 			copied = append(copied, pointer)
 			// Model SafeArrayPutElement's independent copy of the interface
 			// pointer. The temporary VARIANT is cleared immediately afterward.
