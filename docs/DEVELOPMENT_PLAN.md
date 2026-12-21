@@ -1,3 +1,13 @@
+## 2026-12-21 — Close the late-completion window in resource reconciliation
+
+- [x] Keep the existing post-snapshot reconciliation for resources that completed while the scope close pass was assembling its pending registry.
+- [x] Recheck completed pending resources after the scope leaves its closing state, covering a direct Close that finishes immediately after the first reconciliation check.
+- [x] Delay the current close attempt's completion signal until the post-closing detach pass finishes.
+- [x] Preserve the existing focused regression in `internal/runtime/automation_resources_test.go`; no extra test file.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: tightened reconciliation ordering; executable validation pending.
+- Commits: `b4743e51e0811b9e8184455b19279639518cbb0d` (reconciliation ordering), `845947e0f4929e98fa2aa765b71f341542777f22` (late-completion recheck).
+
 ## 2026-12-21 — Reconcile direct resource completion during scope Close
 
 - [x] Close the stale-registry window where an independently closing resource completes after scope pending-state calculation but before the scope commits its close snapshot.
