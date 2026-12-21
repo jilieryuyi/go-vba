@@ -16916,3 +16916,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual execution logs before marking validation complete.
 - [ ] Review replacement during enumeration and verify higher-level WAL callers abort before performing subsequent state changes.
 - Progress: replacement-during-quarantine regression committed as 6f75e3a65adddf3ccc2275b6690227377b8a78ae.
+
+
+## 2026-12-22 — WAL cleanup replacement propagation and CI queue audit
+
+- [x] Trace `OpenHostArgumentTransactionRegistryWAL`: stale-temp cleanup errors close both pinned handles and return before WAL permission changes, replay, tail repair, or publishing a live handle.
+- [x] Trace Linux cleanup: directory enumeration and quarantine are performed through the pinned directory descriptor; the final WAL directory-entry identity check is joined into the cleanup result, so callers abort if the WAL path was replaced during enumeration/quarantine/sync.
+- [x] Reconfirm the current main HEAD and inspect the latest push workflow's individual jobs rather than treating workflow creation as validation.
+- [ ] Add a deterministic regression for WAL path replacement during enumeration (before the first quarantine mutation) if a local, invocation-scoped seam can be introduced without package-global hooks; keep it in the existing Linux platform test file.
+- [ ] Execute the focused WAL cleanup/checkpoint suite, full Linux tests, race, Vet, and macOS/Windows jobs; inspect logs and repair any failures. Do not mark queued jobs as passed.
+- Progress: source-level caller-abort audit complete; no production change was justified by this audit. At HEAD `e65b4e4a`, push run `50863940566` has Windows native Automation, macOS Unix validation, and Linux Test jobs all `queued`; there are no executed failure logs to repair yet. Runtime validation remains pending.
