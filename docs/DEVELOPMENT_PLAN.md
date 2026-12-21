@@ -14991,3 +14991,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add regression cases for missing constant payloads, unexpected non-constant payloads, and malformed decoded values in the existing native TypeLib test file.
 - [ ] Run Windows native Automation tests and Linux full/race/Vet CI; inspect runner logs and fix confirmed failures.
 - Progress: validation and regression committed; CI execution pending.
+
+
+## 2026-12-21 — Check VARDESC constant type compatibility
+
+- [x] Compare decoded constant VARIANT kinds against concrete scalar VARTYPE declarations.
+- [x] Preserve VT_INT/VT_UINT storage equivalence and VT_ERROR missing-argument sentinel behavior.
+- [x] Leave VT_VARIANT and VT_USERDEFINED unconstrained because their concrete payload kind is not represented by the declared VARTYPE alone.
+- [x] Add grouped native Windows regression cases in the existing TypeLib test file.
+- [ ] Run Windows native Automation and Linux Go/race/Vet CI; inspect runner logs and repair confirmed failures.
+- Progress: VARDESC constant type compatibility guard and tests committed; CI execution pending.
