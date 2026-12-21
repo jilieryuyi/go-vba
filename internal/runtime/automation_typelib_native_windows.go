@@ -328,6 +328,16 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 	return &identity, nil
 }
 
+func nativeAutomationValidateDescriptorPointer(pointer uintptr, alignment uintptr, label string) error {
+	if pointer == 0 {
+		return fmt.Errorf("%s pointer is nil", label)
+	}
+	if alignment == 0 || pointer%alignment != 0 {
+		return fmt.Errorf("%s pointer 0x%X is not aligned to %d bytes", label, pointer, alignment)
+	}
+	return nil
+}
+
 // nativeAutomationResolveTypeDesc resolves nested TYPEDESC forms. The caller
 // owns the source ITypeInfo and must hold its mutex for the duration.
 func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomationTypeDescLayout, depth int) (NativeAutomationTypeDescMetadata, error) {
@@ -342,7 +352,11 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 	base := descriptor.VARTYPE & 0x0fff
 	switch base {
 	case vtPointer, vtSafeArray:
-		if descriptor.Union == 0 { return result, fmt.Errorf("TYPEDESC VARTYPE %d has nil nested descriptor", base) }
+		if err := nativeAutomationValidateDescriptorPointer(
+			descriptor.Union, unsafe.Alignof(nativeAutomationTypeDescLayout{}), "nested TYPEDESC",
+		); err != nil {
+			return result, fmt.Errorf("TYPEDESC VARTYPE %d: %w", base, err)
+		}
 		nested := *(*nativeAutomationTypeDescLayout)(unsafe.Pointer(descriptor.Union))
 		resolved, err := nativeAutomationResolveTypeDesc(pointer, nested, depth+1)
 		if err != nil { return result, err }
@@ -357,14 +371,20 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		}
 		return result, nil
 	case vtCArray:
-		if descriptor.Union == 0 { return result, errors.New("CARRAY TYPEDESC has nil ARRAYDESC") }
+		if err := nativeAutomationValidateDescriptorPointer(
+			descriptor.Union, unsafe.Alignof(nativeAutomationArrayDescLayout{}), "ARRAYDESC",
+		); err != nil {
+			return result, fmt.Errorf("CARRAY TYPEDESC: %w", err)
+		}
 		array := *(*nativeAutomationArrayDescLayout)(unsafe.Pointer(descriptor.Union))
+		if array.Dimensions == 0 || array.Dimensions > 32 {
+			return result, fmt.Errorf("CARRAY has invalid dimension count %d", array.Dimensions)
+		}
 		resolved, err := nativeAutomationResolveTypeDesc(pointer, array.Element, depth+1)
 		if err != nil { return result, err }
 		result = resolved
 		result.VARTYPE = descriptor.VARTYPE
 		result.ArrayDimensions = array.Dimensions
-		if array.Dimensions == 0 || array.Dimensions > 32 { return result, fmt.Errorf("CARRAY has invalid dimension count %d", array.Dimensions) }
 		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" }
 		return result, nil
 	case vtUserDefined:
@@ -472,6 +492,11 @@ type nativeAutomationParamDescExLayout struct {
 func nativeAutomationReadParamDescEx(pointer unsafe.Pointer) (nativeAutomationParamDescExLayout, error) {
 	if pointer == nil {
 		return nativeAutomationParamDescExLayout{}, errors.New("nil PARAMDESCEX")
+	}
+	if err := nativeAutomationValidateDescriptorPointer(
+		uintptr(pointer), unsafe.Alignof(nativeAutomationParamDescExLayout{}), "PARAMDESCEX",
+	); err != nil {
+		return nativeAutomationParamDescExLayout{}, err
 	}
 	size := *(*uint32)(pointer)
 	minimum := uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{}))
