@@ -17014,3 +17014,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Review existing coverage for mixed successful removal/rejected entries, rejected-quarantine sync failure, post-removal sync failure, restore collision persistence, and interrupted quarantine recovery; avoid duplicating those scenarios.
 - [ ] Execute Linux/macOS/Windows CI. Latest observed runs remain queued; no runtime pass is claimed.
 - Progress: regression commit `03aa0572aab785f1c856d6e1c21bf6f7a302e1fb`.
+
+
+## 2026-12-22 — Continue Linux WAL temp cleanup after a restore collision
+
+- [x] Add a multi-candidate regression where the first quarantine restore collides with a replacement at the original name and the later regular temp is still removed.
+- [x] Assert both the original replacement and the failed-restore quarantine entry survive, the external symlink target is unchanged, and the cleanup reports both the injected validation failure and restore collision.
+- [x] Assert the directory is synchronized once after both candidates, retaining the regression in the existing Linux platform test file.
+- [ ] Execute Linux/macOS/Windows CI; latest observed workflow runs remain queued, so runtime validation is pending.
+- Progress: regression commit `881c6444f05c91fafb7c61fb4333a8e217e95323`.
