@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package govba
 
@@ -41,6 +41,7 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 		return err
 	}
 	if !os.SameFile(knownInfo, pathInfo) { return ErrHostArgumentTransactionWALPathReplaced }
+	if err := verifyHostArgumentTransactionWALSingleLink(walFile); err != nil { return err }
 	return nil
 }
 
@@ -54,3 +55,7 @@ func statHostArgumentTransactionWALSnapshot(_ *os.File, walPath string) (os.File
 func openHostArgumentTransactionWALSnapshot(_ *os.File, walPath string) (*os.File, error) {
 	return os.Open(walPath + ".snapshot")
 }
+
+// Platforms without a portable link-count API retain their existing path
+// identity checks; platform-specific implementations may strengthen this.
+func verifyHostArgumentTransactionWALSingleLink(_ *os.File) error { return nil }
