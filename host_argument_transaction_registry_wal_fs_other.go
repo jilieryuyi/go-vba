@@ -96,19 +96,27 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 		return fmt.Errorf("%w: WAL parent directory was replaced", ErrHostArgumentTransactionWALPathReplaced)
 	}
 
-	if walFile == nil { return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced) }
+	if walFile == nil {
+		return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
 	if knownInfo == nil {
 		var err error
 		knownInfo, err = walFile.Stat()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 	}
 	pathInfo, err := os.Stat(walPath)
 	if err != nil {
 		if os.IsNotExist(err) { return ErrHostArgumentTransactionWALPathReplaced }
 		return err
 	}
-	if !os.SameFile(knownInfo, pathInfo) { return ErrHostArgumentTransactionWALPathReplaced }
-	if err := verifyHostArgumentTransactionWALSingleLink(walFile); err != nil { return err }
+	if !os.SameFile(knownInfo, pathInfo) {
+		return ErrHostArgumentTransactionWALPathReplaced
+	}
+	if err := verifyHostArgumentTransactionWALSingleLink(walFile); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -194,7 +202,6 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	}
 	return file, nil
 }
-
 
 
 // openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory is the portable
