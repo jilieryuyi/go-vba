@@ -1,3 +1,14 @@
+## 2026-12-22 — Darwin WAL lease marker descriptor-relative creation
+
+- [x] Split Darwin from the generic `!linux && !windows` fallback build constraint.
+- [x] Add a Darwin implementation using `golang.org/x/sys/unix.Open` to pin the parent directory and `unix.Openat` with `O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW` to create the lease marker relative to that descriptor.
+- [x] Preserve the existing helper contract and close-error propagation when the temporary directory handle is retired.
+- [x] Add `TestDarwinWALWriterLeaseMarkerCreationStaysOnPinnedDirectory` to the existing `host_argument_platform_nonlinux_test.go`; it renames the pinned directory, installs a replacement at the old pathname, then verifies creation lands in the original directory rather than the replacement.
+- [x] Add the Go 1.23-compatible `golang.org/x/sys v0.28.0` dependency and verified module checksums.
+- [ ] Darwin native CI execution, full test suite, race, vet, and Windows/Linux regression CI remain pending; source changes are not treated as executed tests.
+- [ ] Portable fallback deletion still has the documented pathname check-to-unlink race; this change only closes the marker-creation redirection window on Darwin.
+- Progress: Darwin no longer uses pathname-based exclusive marker creation. Linux and Windows retain their existing descriptor/handle-relative implementations; unsupported platforms continue to use the documented conservative fallback.
+
 ## 2026-12-22 — Portable WAL lease creation race boundary
 
 - [x] Audit both portable lease-marker creation entry points and the existing replaced-parent regression in `host_argument_platform_nonlinux_test.go`.
