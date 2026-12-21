@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
+	"unsafe"
 )
 
 // cleanupStaleWALSnapshotTempsAtDirectory enumerates through the pinned
