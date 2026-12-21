@@ -624,8 +624,29 @@ func TestNativeAutomationVARTYPENameAndCallingConvention(t *testing.T) {
 	if got := nativeAutomationVARTYPEName(17); got != "Byte" { t.Fatalf("VT_UI1 unsigned type name = %q", got) }
 
 	if got := nativeAutomationVARTYPEName(0x1234); got != "VARTYPE(0x1234)" { t.Fatalf("unknown type name = %q", got) }
-	if got := nativeAutomationCallingConvention(4); got != typelib.CallConventionStdCall { t.Fatalf("stdcall mapping = %q", got) }
-	if got := nativeAutomationCallingConvention(99); got != "" { t.Fatalf("unknown calling convention = %q", got) }
+	for _, tc := range []struct {
+		code int32
+		want typelib.CallingConvention
+	}{
+		{0, typelib.CallConventionFastCall},
+		{1, typelib.CallConventionCDecl},
+		{2, typelib.CallConventionPascal},
+		{3, typelib.CallConventionMacro},
+		{4, typelib.CallConventionStdCall},
+		{5, typelib.CallConventionFPFastCall},
+		{6, typelib.CallConventionSysCall},
+		{7, typelib.CallConventionMPWCDecl},
+		{8, typelib.CallConventionMPWPascal},
+	} {
+		if got := nativeAutomationCallingConvention(tc.code); got != tc.want {
+			t.Errorf("CALLCONV %d mapping = %q, want %q", tc.code, got, tc.want)
+		}
+	}
+	for _, code := range []int32{9, 99, -1} {
+		if got := nativeAutomationCallingConvention(code); got != "" {
+			t.Errorf("invalid CALLCONV %d mapped to %q", code, got)
+		}
+	}
 }
 
 func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
