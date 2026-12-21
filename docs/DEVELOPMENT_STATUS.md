@@ -25298,3 +25298,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit `403b59e086fb1e2749a9b1660f511bede61c7eef` has push run #28107 (ID `50868224526`); Linux Go 1.23, macOS Unix, and Windows native Automation jobs are all queued with `steps: null`. Latest documentation HEAD run #28108 (ID `50868286255`) is likewise queued.
 - No runner-backed test result is available. A local clone/test attempt could not resolve github.com in the execution environment, so no local Go test pass is claimed.
 - Continue source/test work while queued; when jobs start, inspect actual logs and repair actionable failures rather than treating queue state as a code failure.
+
+
+## 2026-12-22 — WAL lease-marker pre-quarantine failure preservation
+
+- Test commit: `50500a1a6c9bdaa46c923552fb0e848ae76d8696`.
+- Added `TestWALWriterLeaseMarkerRemovalLeavesMarkerUntouchedWhenPreQuarantineFails` to the existing Linux platform test file.
+- The regression injects a failure at the pre-quarantine boundary and verifies `errors.Is` preserves the cause, marker bytes and inode remain unchanged, and no quarantine artifact is created.
+- This completes direct failure-path coverage around both sides of the quarantine transition: before transition, successful rollback after transition, and collision-preserving rollback after transition.
+- No production change was needed. No local Go test execution is claimed; CI runner validation remains pending.
