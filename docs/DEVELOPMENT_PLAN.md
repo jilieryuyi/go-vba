@@ -1,3 +1,12 @@
+## 2026-12-21 — Fix concurrent retry test result-channel reuse
+
+- [x] Re-review the updated cell-level concurrent RetryCleanup regression after changing its expected behavior to non-blocking.
+- [x] Remove the second receive from `secondDone`: the result is already consumed by the initial prompt-return assertion, and reading the same one-shot channel again would falsely time out.
+- [x] Keep the fix in the existing OwnedReference test file; no additional test file created.
+- [ ] Validate on the latest Linux and Windows CI runs.
+- Progress: test harness channel-consumption bug fixed; CI validation pending.
+- Commit: `ec17e33add2306007991f31b189e9c9423356d44`.
+
 ## 2026-12-21 — OwnedReference concurrent retry contract regression sweep
 
 - [x] Audit existing cell/transaction tests that assumed concurrent RetryCleanup waits or runs a second Release callback while another pass owns the cleanup lease.
