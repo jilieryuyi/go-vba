@@ -11,11 +11,11 @@
 ## 2026-12-21 — Windows Automation vet audit continuation
 
 - [x] A1 — Extract and group all 417 Windows COM/Automation unsafe.Pointer diagnostics by file and subsystem; detailed ownership classification remains part of A2–A4.
-- [ ] A2 — Audit SAFEARRAY construction/decoding/copy/cleanup and add regressions in existing SAFEARRAY test files.
-- [ ] A3 — Audit VARIANT/BYREF/argument marshalling and retain native ownership/aliasing semantics in existing tests.
+- [ ] A2 — SAFEARRAY production lifecycle audit completed; classify 65 existing test-only diagnostic sites and validate with Windows CI. Reuse existing SAFEARRAY test files.
+- [ ] A3 — BYREF CoTaskMem storage now retains a typed pointer owner; classify 42 existing BYREF test diagnostics and continue VARIANT/argument-marshalling audit. Windows CI validation pending.
 - [ ] A4 — Audit Dispatch/Invoke/event-sink/marshalled-interface pointer lifetimes.
 - [ ] A5 — Re-run Windows native tests/vet plus Linux tests/race/vet and Windows amd64/arm64 cross-compilation; record each stage separately.
-- Progress: 1/5 (20%) for the inventory/audit work packages. Run #26538 exposed 417 possible misuse-of-unsafe.Pointer diagnostics across 28 Windows-specific files (11 production and 17 test files); run #26545 for HEAD `bf4c0238c3e673b5947cb2bbef21336c3207bb32` was queued when inspected. No pass is claimed.
+- Progress: A1 inventory complete (1/5); A2 SAFEARRAY production review complete but test-site classification pending; A3 BYREF production pointer-owner correction committed, test-site and CI validation pending. Overall work-package completion remains 1/5; no percentage increase is claimed for unvalidated work. Run #26538 exposed 417 possible misuse-of-unsafe.Pointer diagnostics across 28 Windows-specific files (11 production and 17 test files); run #26545 for HEAD `bf4c0238c3e673b5947cb2bbef21336c3207bb32` was queued when inspected. No pass is claimed.
 - Detailed scope and validation evidence: [Windows Automation vet audit continuation](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_WINDOWS_AUTOMATION_VET_AUDIT.md).
 
 ## 2026-12-21 — Main-branch CI compile repair
@@ -26,7 +26,7 @@
 - [x] Correct internal runtime type references after the initial alias rename in `host_argument_test.go`.
 - [ ] Validate the latest HEAD on Linux and Windows; inspect remaining failures rather than treating queued/running jobs as passes.
 - [x] Resolve the seven Windows-only unsafe.Pointer vet findings in `internal/runtime/automation_variant_windows_test.go` without weakening cleanup/retry assertions.
-- [ ] Audit and resolve the remaining Windows Vet unsafe.Pointer findings across the Automation/COM subsystem (run #26538 reported 417 diagnostics across 29 Windows-specific files); preserve native ABI correctness and do not disable the analyzer.
+- [ ] Audit and resolve the remaining Windows Vet unsafe.Pointer findings across the Automation/COM subsystem (run #26538 reported 417 diagnostics across 28 Windows-specific files); preserve native ABI correctness and do not disable the analyzer.
 - [x] Continue LP-03 / LP-06 despite the outstanding Windows Vet debt: add the missing Byte scalar subtype to the existing Random and Binary Variant-array round-trip tests, including full value equality and non-zero lower bounds.
 - [ ] Continue the next LP-03 / LP-06 gaps (UDT member/array shapes, Get/Put cursor accounting, and failure atomicity); keep each module's tests consolidated.
 - [ ] Execute the Byte Variant-array regression on CI and record focused/full test outcomes.
