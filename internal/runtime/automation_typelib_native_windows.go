@@ -223,6 +223,65 @@ func nativeAutomationCopyBSTR(pointer uintptr) string {
 	return string(utf16.Decode(units))
 }
 
+// NativeAutomationBSTRReleaseError retains BSTR free obligations when
+// SysFreeString cannot complete, allowing callers to retry cleanup.
+type NativeAutomationBSTRReleaseError struct {
+	Cause   error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *NativeAutomationBSTRReleaseError) Error() string {
+	if err == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("%v (BSTR release remains pending)", err.Cause)
+}
+
+func (err *NativeAutomationBSTRReleaseError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	return err.Cause
+}
+
+func (err *NativeAutomationBSTRReleaseError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil {
+		return nil
+	}
+	return err.Cleanup.Close()
+}
+
+var nativeBSTRFreeCall = func(pointer uintptr) {
+	nativeSysFreeStringProc.Call(pointer)
+}
+
+func nativeAutomationReleaseBSTRs(pointers ...uintptr) error {
+	var cleanup AutomationResourceScope
+	for _, pointer := range pointers {
+		if pointer == 0 {
+			continue
+		}
+		current := pointer
+		if _, err := cleanup.Own(func() error {
+			return runNativeAutomationCallback("SysFreeString", func() error {
+				nativeBSTRFreeCall(current)
+				runtime.KeepAlive(current)
+				return nil
+			})
+		}); err != nil {
+			return &NativeAutomationBSTRReleaseError{
+				Cause: fmt.Errorf("register SysFreeString cleanup: %w", err), Cleanup: &cleanup,
+			}
+		}
+	}
+	if err := cleanup.Close(); err != nil {
+		return &NativeAutomationBSTRReleaseError{
+			Cause: fmt.Errorf("SysFreeString: %w", err), Cleanup: &cleanup,
+		}
+	}
+	return nil
+}
+
 func nativeAutomationFreeBSTR(pointer uintptr) {
 	if pointer != 0 { nativeSysFreeStringProc.Call(pointer) }
 }
@@ -360,9 +419,9 @@ func (info *NativeAutomationTypeInfo) metadataWithDepth(depth int) (result Nativ
 		uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
 	runtime.KeepAlive(info)
 	defer func() {
-		nativeAutomationFreeBSTR(name)
-		nativeAutomationFreeBSTR(documentation)
-		nativeAutomationFreeBSTR(helpFile)
+		if releaseErr := nativeAutomationReleaseBSTRs(name, documentation, helpFile); releaseErr != nil {
+			retErr = errors.Join(retErr, releaseErr)
+		}
 	}()
 	if int32(hr) < 0 {
 		return result, fmt.Errorf("ITypeInfo.GetDocumentation failed: HRESULT 0x%08X", uint32(hr))
@@ -1178,7 +1237,11 @@ func (info *NativeAutomationTypeInfo) Functions() (result []NativeAutomationFunc
 
 			nameCapacity := int(desc.ParameterCount) + 1
 			namePointers := make([]uintptr, nameCapacity)
-			defer func() { for _, bstr := range namePointers { nativeAutomationFreeBSTR(bstr) } }()
+			defer func() {
+				if releaseErr := nativeAutomationReleaseBSTRs(namePointers...); releaseErr != nil {
+					entryErr = errors.Join(entryErr, releaseErr)
+				}
+			}()
 			var namesReturned uint32
 			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&namePointers[0])), uintptr(nameCapacity), uintptr(unsafe.Pointer(&namesReturned)))
@@ -1197,7 +1260,11 @@ func (info *NativeAutomationTypeInfo) Functions() (result []NativeAutomationFunc
 			hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
 				uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
-			defer func() { nativeAutomationFreeBSTR(memberName); nativeAutomationFreeBSTR(help); nativeAutomationFreeBSTR(helpFile) }()
+			defer func() {
+				if releaseErr := nativeAutomationReleaseBSTRs(memberName, help, helpFile); releaseErr != nil {
+					entryErr = errors.Join(entryErr, releaseErr)
+				}
+			}()
 			if int32(hr) >= 0 {
 				if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
 				entry.HelpString = nativeAutomationCopyBSTR(help)
@@ -1627,7 +1694,11 @@ func (info *NativeAutomationTypeInfo) Variables() (result []NativeAutomationVari
 				}
 			}
 			var names [1]uintptr
-			defer func() { nativeAutomationFreeBSTR(names[0]) }()
+			defer func() {
+				if releaseErr := nativeAutomationReleaseBSTRs(names[0]); releaseErr != nil {
+					entryErr = errors.Join(entryErr, releaseErr)
+				}
+			}()
 			var namesReturned uint32
 			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&names[0])), uintptr(1), uintptr(unsafe.Pointer(&namesReturned)))
@@ -1642,7 +1713,11 @@ func (info *NativeAutomationTypeInfo) Variables() (result []NativeAutomationVari
 			hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
 				uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
-			defer func() { nativeAutomationFreeBSTR(memberName); nativeAutomationFreeBSTR(help); nativeAutomationFreeBSTR(helpFile) }()
+			defer func() {
+				if releaseErr := nativeAutomationReleaseBSTRs(memberName, help, helpFile); releaseErr != nil {
+					entryErr = errors.Join(entryErr, releaseErr)
+				}
+			}()
 			if int32(hr) >= 0 {
 				if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
 				entry.HelpString = nativeAutomationCopyBSTR(help)
@@ -1885,9 +1960,9 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 		uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&documentation)),
 		uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
 	defer func() {
-		nativeAutomationFreeBSTR(name)
-		nativeAutomationFreeBSTR(documentation)
-		nativeAutomationFreeBSTR(helpFile)
+		if releaseErr := nativeAutomationReleaseBSTRs(name, documentation, helpFile); releaseErr != nil {
+			retErr = errors.Join(retErr, releaseErr)
+		}
 	}()
 	if int32(hr) < 0 {
 		return result, fmt.Errorf("ITypeLib.GetDocumentation failed: HRESULT 0x%08X", uint32(hr))
