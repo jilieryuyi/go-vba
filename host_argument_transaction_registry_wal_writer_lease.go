@@ -233,12 +233,16 @@ func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgument
 	}
 	openedInfo, statErr := marker.Stat()
 	if statErr != nil {
-		_ = marker.Close()
-		return fmt.Errorf("govba: inspect opened WAL writer lease before release: %w", statErr)
+		return errors.Join(
+			fmt.Errorf("govba: inspect opened WAL writer lease before release: %w", statErr),
+			func() error { if err := marker.Close(); err != nil { return fmt.Errorf("govba: close WAL writer lease after inspection failure: %w", err) }; return nil }(),
+		)
 	}
 	if !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
-		_ = marker.Close()
-		return fmt.Errorf("govba: WAL writer lease marker changed during release inspection; refusing to remove %s", lease.path)
+		return errors.Join(
+			fmt.Errorf("govba: WAL writer lease marker changed during release inspection; refusing to remove %s", lease.path),
+			func() error { if err := marker.Close(); err != nil { return fmt.Errorf("govba: close replaced WAL writer lease handle: %w", err) }; return nil }(),
+		)
 	}
 	current, readErr := io.ReadAll(io.LimitReader(marker, int64(len(lease.data))+1))
 	closeErr := marker.Close()
@@ -337,12 +341,16 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	}
 	openedInfo, statErr := marker.Stat()
 	if statErr != nil {
-		_ = marker.Close()
-		return fmt.Errorf("govba: inspect stale WAL writer lease marker: %w", statErr)
+		return errors.Join(
+			fmt.Errorf("govba: inspect stale WAL writer lease marker: %w", statErr),
+			func() error { if err := marker.Close(); err != nil { return fmt.Errorf("govba: close stale WAL writer lease after inspection failure: %w", err) }; return nil }(),
+		)
 	}
 	if !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
-		_ = marker.Close()
-		return fmt.Errorf("govba: stale WAL writer lease marker changed during inspection; refusing cleanup")
+		return errors.Join(
+			fmt.Errorf("govba: stale WAL writer lease marker changed during inspection; refusing cleanup"),
+			func() error { if err := marker.Close(); err != nil { return fmt.Errorf("govba: close replaced stale WAL writer lease handle: %w", err) }; return nil }(),
+		)
 	}
 	const maxWALWriterLeaseMarkerSize = 64 << 10
 	data, readErr := io.ReadAll(io.LimitReader(marker, maxWALWriterLeaseMarkerSize+1))
