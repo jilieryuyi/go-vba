@@ -13411,3 +13411,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused interpreter test, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain pending Actions execution.
 - Status: recursive destination-shape regression authored and committed; runtime validation pending.
 - Test commit: `5c30f3d6681023d47d8dee660f5f9b3d8c0a324e`.
+
+
+## 2026-12-21 — LP-03 truncated Random UDT Get destination preservation
+
+- [x] Add a regression in the existing `internal/interpreter/vba_udt_layout_test.go` proving a short Random record returns `io.ErrUnexpectedEOF` without returning a partial UDT or changing the caller's destination.
+- [x] Assert VBA error mapping remains error 62 and document the stream cursor behavior: the partial read consumes the available bytes.
+- [x] Reuse the existing UDT/file-I/O test module; no new test file created.
+- [ ] Focused interpreter test, Linux full/race/Vet, and Windows native/cross-compile checks remain pending Actions execution.
+- Status: regression and required imports committed; runtime validation pending.
+- Test commits: `87812b5536baa89dc62378f944feda413fb16ae6`, `62896700bbfae253ba46e4091e8cfb986422a76a`.
