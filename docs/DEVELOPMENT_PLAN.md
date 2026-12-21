@@ -13584,3 +13584,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 native execution/Vet and Linux full test/race/Vet remain pending Actions execution.
 - Status: regression authored and committed; runtime validation pending. No test pass is claimed.
 - Test commits: `df8b4bf8916d798a9e2702858be0e4328f3b3fff`, `fede17d79ca2e5bcd1c67dc020ab9a5069e525ff`, `c1706e2fb51916787fdc6cd0fae13962fce0f2ed`.
+
+
+## 2026-12-21 — A4 joined Advise and temporary Event Sink lease cleanup failures
+
+- [x] Extend the existing `internal/runtime/automation_connection_point_windows_test.go` integration suite; do not create a new test file.
+- [x] Inject an Advise failure that returns a live cleanup cookie and independently inject failure while releasing the temporary Event Sink lease.
+- [x] Verify `errors.Join` preserves both the typed `NativeAutomationAdviseError` cleanup subscription and the lease-release cause.
+- [x] Verify Sink.Close drains the failed temporary lease but retains the connection-point-owned COM reference; then Unadvise releases the final reference.
+- [x] Assert the sink native registry entry disappears only after both independent ownership obligations are completed.
+- [ ] Windows amd64 native execution, focused Automation/Vet, and Linux full/race/Vet remain pending Actions execution.
+- Status: integration regression authored and committed; executable validation pending. No test pass is claimed.
+- Test commit: `00a0831a95e0d09f3c2ab15aecb247665a9ecc3b`.
