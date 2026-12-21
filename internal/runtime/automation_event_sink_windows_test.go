@@ -2627,6 +2627,22 @@ func TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree(t *testi
 	if nativeEventState(pointer) != state {
 		t.Fatal("partial final Release discarded retryable native state")
 	}
+	// A zero-reference object retained only for memory-cleanup retry is dead
+	// from COM's perspective and must never be resurrected by AddRef/QI.
+	if got := nativeEventAddRefCore(pointer); got != 0 {
+		t.Fatalf("AddRef resurrected zero-reference sink and returned %d", got)
+	}
+	iid := nativeCOMIIDDispatch
+	var queried uintptr = ^uintptr(0)
+	if hr := nativeEventQueryInterfaceCore(pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&queried))); hr != nativeCOMENoInterface {
+		t.Fatalf("QueryInterface on zero-reference cleanup state HRESULT=%#x; want E_NOINTERFACE", hr)
+	}
+	if queried != 0 {
+		t.Fatalf("QueryInterface on zero-reference cleanup state returned %#x; want NULL", queried)
+	}
+	if got := state.refs.Load(); got != 0 {
+		t.Fatalf("rejected resurrection changed zero reference count to %d", got)
+	}
 	if !state.vtableFreed || state.objectFreed {
 		t.Fatalf("partial free state: vtableFreed=%v objectFreed=%v; want true,false", state.vtableFreed, state.objectFreed)
 	}

@@ -14286,3 +14286,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the test in the existing Event Sink Windows test module.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: concurrent idempotent final-cleanup retry regression committed; executable CI validation remains pending.
+
+
+## 2026-12-21 — Event Sink rejects resurrection during pending final cleanup
+
+- [x] Retain a zero-reference sink after an injected partial native-free failure.
+- [x] Verify AddRef rejects the retained cleanup-only state rather than resurrecting it.
+- [x] Verify QueryInterface returns E_NOINTERFACE and clears the output pointer while cleanup remains retryable.
+- [x] Verify the reference count stays zero and the existing final-free retry still succeeds.
+- [x] Extend the existing partial VirtualFree regression in the Event Sink test module.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: zero-reference COM resurrection guard regression committed; executable CI validation remains pending.
