@@ -18644,20 +18644,20 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — BSD/AIX/Solaris writer-lease removal primitive audit
 
-- [x] Inspect BSD writer-lease marker cleanup: FreeBSD 15.1 and newer are gated on `kern.osreldate` and use syscall 602 (`renameat2` with `AT_RENAME_NOREPLACE`) for exclusive quarantine; pre-15.1 FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative `unlinkat` after identity checks, but retain a final-component replacement race.
+- [x] Inspect BSD writer-lease marker cleanup: FreeBSD 16.0 and newer are gated on `kern.osreldate` and use syscall 602 (`renameat2` with `AT_RENAME_NOREPLACE`) for exclusive quarantine; pre-16.0 FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative `unlinkat` after identity checks, but retain a final-component replacement race.
 - [x] Confirm the BSD implementation refuses the deterministic pre-quarantine hook on targets/releases without the exclusive rename primitive rather than pretending the hook or check-then-unlink is atomic.
 - [x] Inspect AIX/Solaris writer-lease marker cleanup: it uses descriptor-relative `unlinkat`, validates the opened marker identity and single-link property, and explicitly rejects the pre-quarantine hook because atomic quarantine is not implemented there.
 - [x] Distinguish writer-lease marker cleanup from stale snapshot-temp cleanup: the latter still uses the shared pathname cleanup fallback on these Unix targets and must be audited separately; the marker helper's descriptor-relative unlink does not close that snapshot-temp race.
 - [ ] Validate the FreeBSD 16 syscall number, ABI, flags, and release gate against native FreeBSD 16 headers/runtime before treating exclusive quarantine as CI-verified.
 - [ ] Investigate whether supported no-replace rename primitives exist for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not replace `unlinkat` with ordinary rename.
 - [ ] Add/extend tests in existing grouped platform test files for the exact platform/release guarantees, and run native BSD/AIX/Solaris validation when runners are available.
-- Progress: source-level primitive inventory complete; FreeBSD 15.1+ has a guarded exclusive-quarantine path (native validation pending), while pre-15.1/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
+- Progress: source-level primitive inventory complete; FreeBSD 16.0+ has a guarded exclusive-quarantine path (native validation pending), while pre-15.1/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
 
 
-## 2026-12-22 — Enable FreeBSD 15.1 atomic WAL lease quarantine
+## 2026-12-22 — Correct FreeBSD atomic WAL lease quarantine release gate
 
 - [x] Verify upstream FreeBSD syscall table assigns `renameat2` syscall number 602 and takes `(oldfd, old, newfd, new, flags)`; `AT_RENAME_NOREPLACE` is flag value 1.
-- [x] Verify FreeBSD 15.1 includes `renameat2(2)` (not only FreeBSD 16.0); `kern.osreldate` for 15.1 is 1501000.
+- [x] Correct the release gate: FreeBSD 15.1 documents the interface but its HISTORY says the syscall first appeared in FreeBSD 16.0; require `kern.osreldate >= 1600000`.
 - [x] Correct the runtime gate from `osrel >= 1600000` to `osrel >= 1501000`, retaining the old-kernel fallback and avoiding syscall 602 on pre-15.1 kernels.
 - [x] Add a pure version-boundary regression test and a FreeBSD-native deterministic replacement test: replace the marker after identity capture, ensure the quarantined replacement is restored and the displaced original remains untouched.
 - [x] Keep BSD tests grouped in one FreeBSD-specific test file rather than scattering test files by individual behavior.
@@ -18667,7 +18667,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: source gate and regression coverage updated; unsupported-filesystem failure behavior has deterministic test coverage, while native FreeBSD/filesystem validation remains pending.
 
 
-## CI matrix note — FreeBSD 15.1 gate correction
+## CI matrix note — FreeBSD 16.0 gate correction
 
 - [x] Confirm `.github/workflows/ci.yml` cross-compiles FreeBSD amd64/arm64 test binaries on the macOS job, but does not run native FreeBSD tests.
 - [x] Keep native FreeBSD syscall and filesystem behavior explicitly pending; successful cross-compilation only validates build tags and Go ABI compilation, not syscall availability or filesystem semantics.
@@ -18682,7 +18682,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a deterministic FreeBSD test seam proving `EOPNOTSUPP` leaves the original marker identity and contents untouched.
 - [ ] Execute the FreeBSD version-boundary, replacement, and unsupported-filesystem tests on native 15.1/16.x with UFS and ZFS; macOS cross-compilation cannot validate these semantics.
 - [x] Re-audit generic non-Linux/non-Windows recovery-temp cleanup: it captures identities and rejects replacements detected before the final path check, but `os.Remove(path)` still has a final check-to-remove race. Existing tests cover replacement after enumeration, not the final race.
-- [x] Implement Darwin `RENAME_EXCL` and FreeBSD 15.1+ `renameat2` recovery-temp quarantine without using overwrite-capable `os.Rename`; other BSD/Unix targets remain on the documented portable fallback pending primitive review.
+- [x] Implement Darwin `RENAME_EXCL` and FreeBSD 16.0+ `renameat2` recovery-temp quarantine without using overwrite-capable `os.Rename`; other BSD/Unix targets remain on the documented portable fallback pending primitive review.
 - [x] Add deterministic Darwin and FreeBSD recovery-temp regressions in existing platform-grouped test files; keep the portable fallback limitation explicit until it can be closed.
 - Progress: Darwin and FreeBSD now have dedicated identity-checked exclusive-quarantine paths; generic recovery-temp final-component race remains open only on the other portable fallback targets.
 
@@ -18697,7 +18697,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Darwin-native tests and macOS CI; cross-compilation is not sufficient to establish APFS/HFS+ semantics.
 - [x] Add a normal-success cleanup test for a verified orphan.
 - [ ] Consider ACL evaluation for recovery roots; the current ownership/mode check does not inspect macOS ACL grants.
-- [ ] Implement FreeBSD 15.1+ recovery-temp quarantine using the already audited `renameat2(RENAME_NOREPLACE)` path; explicitly refuse unsupported filesystems.
+- [x] Implement FreeBSD 16.0+ recovery-temp quarantine using the already audited `renameat2(AT_RENAME_NOREPLACE)` path; explicitly refuse unsupported filesystems.
 - [ ] Keep portable fallback final check-to-remove race documented for OpenBSD/NetBSD/DragonFly/AIX/Solaris until a verified atomic primitive or safe refusal policy is implemented.
 - Progress: Darwin implementation and deterministic replacement/unsupported-primitive tests committed; native execution and ACL review remain outstanding.
 
@@ -18707,9 +18707,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Split FreeBSD recovery-temp cleanup from the portable fallback; the generic fallback and its tests now exclude both Darwin and FreeBSD.
 - [x] Gate cleanup on kern.osreldate >= 1501000; older FreeBSD releases fail closed instead of using pathname deletion or ordinary rename.
 - [x] Pin the recovery directory, verify directory identity/owner/mode, enumerate through the descriptor, and capture each candidate identity with openat(O_NOFOLLOW|O_NONBLOCK).
-- [x] Quarantine with FreeBSD 15.1+ renameat2(AT_RENAME_NOREPLACE) syscall 602, verify the quarantined inode, and unlink only the private quarantine name. Propagate EOPNOTSUPP without fallback.
+- [x] Quarantine with FreeBSD 16.0+ renameat2(AT_RENAME_NOREPLACE) syscall 602, verify the quarantined inode, and unlink only the private quarantine name. Propagate EOPNOTSUPP without fallback.
 - [x] Add FreeBSD grouped regressions for unsupported filesystem behavior, replacement after enumeration, and successful removal of a verified orphan. Reuse the existing FreeBSD WAL test file.
-- [ ] Run native FreeBSD 15.1/16.x tests on UFS and ZFS; CI cross-compilation does not validate syscall/filesystem support.
+- [ ] Run native FreeBSD 16.x tests on UFS and ZFS; CI cross-compilation does not validate syscall/filesystem support.
 - [ ] Add a directory-sync durability policy consistent with Linux cleanup if required by the recovery-temp lifecycle; current implementation prioritizes identity-safe removal and reports unlink/close failures.
 - [ ] Continue ACL/trust-boundary review; owner/mode checks do not inspect extended ACL grants or defend against a same-UID actor with write access to the trusted directory.
 - [ ] Keep OpenBSD/NetBSD/DragonFly/AIX/Solaris on the documented portable fallback until each target has a verified exclusive quarantine primitive or a deliberate safe-refusal policy.
@@ -18727,3 +18727,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] If fail-closed behavior is selected, add platform-tagged tests proving unsupported cleanup is explicit and preserves candidate entries; keep tests grouped by platform.
 - Evidence: OpenBSD https://man.openbsd.org/rename.2 ; NetBSD https://man.netbsd.org/renameat.2 ; DragonFly https://man.dragonflybsd.org/?command=rename&section=2 .
 - Progress: no safe exclusive rename primitive established for OpenBSD, NetBSD, or DragonFly from their documented renameat interfaces; existing fallback limitation remains intentionally visible.
+
+
+## 2026-12-22 — Correct FreeBSD renameat2 syscall availability
+
+- [x] Re-read the FreeBSD 15.1 manual HISTORY: `renameat2(2)` first appeared in FreeBSD 16.0, despite being documented in the 15.1 manual.
+- [x] Correct the shared `freeBSDSupportsWALLeaseRenameat2` runtime gate from `kern.osreldate >= 1501000` to `>= 1600000`; this protects both WAL marker and Recovery Temp quarantine.
+- [x] Correct boundary tests: 15.0.999, 15.1.0 and 15.999.999 are unsupported; 16.0.0 is supported.
+- [ ] Validate on native FreeBSD 16.x and supported filesystems; 15.x must use the legacy path and must never issue syscall 602.
+- Progress: release-gate correction committed; native FreeBSD validation remains pending.
