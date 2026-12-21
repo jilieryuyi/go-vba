@@ -16134,3 +16134,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing internal/runtime/automation_native_reference_release_retry_windows_test.go; no additional test file or production change.
 - [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners; queued jobs are not validation.
 - Progress: regression committed as c663d82f0063d8055118c8b71536950110ae1207; implementation unchanged; runtime validation pending CI runner execution.
+
+## 2026-12-21 — Native COM QueryInterface versus Close lifetime protection
+
+- [x] Add a table-driven Windows/amd64 regression for IUnknown, IDispatch, and generic interface QueryInterface while the native callback is blocked.
+- [x] Exercise QueryInterface and Close on the same wrapper instance; assert Close reports ErrNativeAutomationReferenceCloseInProgress and does not release the source pointer while QueryInterface is active.
+- [x] Verify the queried interface remains separately owned and both source and result references are released exactly once after the query completes.
+- [x] Keep coverage in the existing automation_native_reference_release_retry_windows_test.go test file.
+- [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners.
+- Progress: test and fixture correction committed as 71b86a7a and e6c404b9; implementation unchanged; CI validation pending.
