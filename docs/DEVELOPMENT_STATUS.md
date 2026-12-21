@@ -24860,3 +24860,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Actions push run #27660 (ID `50812638934`) is pending; the Jobs API currently returns zero jobs.
 - Pending/zero-job is neither a test failure nor a passing validation result. Do not mark focused Windows SAFEARRAY tests, Linux full/race/Vet, Windows native/Vet/checkptr, or amd64/arm64 cross-compilation as passed.
 - Continue development while waiting for runner allocation; inspect actual job logs and repair confirmed failures when jobs appear.
+
+
+## 2026-12-21 — CI follow-up: SAFEARRAY rollback run cancelled
+
+- Rechecked Actions Run #27660 (ID `50812638934`, commit `5ec9eead`): conclusion is `cancelled`; Jobs API returns zero jobs.
+- The run never exposed executable jobs, so it is neither a test failure nor a pass. No validation check is marked complete.
+- Audited the consolidated SAFEARRAY partial-decode cleanup regressions and Event Sink lease/Close retry tests; retain current module grouping and avoid unnecessary new test files.
+- Pending: Windows amd64 SAFEARRAY/Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. Continue independent source/test work and inspect logs when Actions allocates runners.
+- Plan update: commit `13b4f48a78cdd99dd72b3484c3e1c7cb8772eb6d`.
