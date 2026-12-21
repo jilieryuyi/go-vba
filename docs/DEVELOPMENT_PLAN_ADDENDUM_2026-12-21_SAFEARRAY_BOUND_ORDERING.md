@@ -102,3 +102,10 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Verified the outer array never receives an incomplete nested descriptor.
 - [x] Verified the scalar temporary VARIANT is cleared once and the nested then outer descriptors are destroyed in dependency-safe order.
 - [ ] CI pending for this regression; local execution is not available in this workflow.
+
+## Ownership race audit — scope close vs SAFEARRAY transfer
+
+- [x] Found that `AutomationResource.Disown` did not reject an owner scope that had already started closing (or still had active-use leases), unlike `TransferTo`.
+- [x] Made disown atomic with the owning-scope state check: reject after close is requested, during cleanup, or while a scope lease is active.
+- [x] Added a Windows SAFEARRAY regression that blocks an in-flight scope close, attempts `TransferToVariant`, and verifies transfer is rejected and the scope remains the sole cleanup owner.
+- [ ] CI pending for the code and regression commits; local test execution is not available here.
