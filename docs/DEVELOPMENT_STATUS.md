@@ -24434,3 +24434,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Windows native tests/Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain pending actual Actions runner results.
 - Commits: `6f0549e311258f217d004cc2fa053e7bf085db29` (implementation), `500e39820473040ac2bd10c2136cfa076e13015c` (tests).
 - CI status: previous Run #27029 was Pending with no jobs exposed; the two new commits require fresh CI inspection. Queued/cancelled runs are not passes.
+
+
+## 2026-12-21 — Native VARDESC constant VARIANT alignment guard
+
+- [x] Added `nativeAutomationReadVariantPointer` to validate 8-byte native VARIANT alignment before reading a VARDESC constant payload.
+- [x] Updated `NativeAutomationTypeInfo.Variables` to release the active VARDESC on validation failure rather than dereferencing malformed storage.
+- [x] Added nil, misaligned, and aligned pointer tests in the existing `automation_typelib_native_windows_test.go`; no additional test file.
+- [ ] Windows native tests/Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified pending Actions runner execution.
+- Commits: `a8fbedd97a0afba0b9125c2a269b90b5165aafdd` (implementation), `60f377ca702c3ea8ae394923c8f847947184e780` (tests).
+- CI queue: inspect the newest run after these commits; earlier runs were repeatedly cancelled before jobs were exposed.
