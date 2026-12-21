@@ -572,6 +572,16 @@ type nativeAutomationFuncDescLayout struct {
 }
 
 // nativeAutomationValidateFunctionDescriptorCodes rejects unknown FUNCKIND and INVOKEKIND values.
+func nativeAutomationValidateVariableValue(kind int32, hasValue bool) error {
+	if kind == 2 && !hasValue {
+		return errors.New("VAR_CONST is missing its constant value")
+	}
+	if kind != 2 && hasValue {
+		return fmt.Errorf("VARKIND %d must not expose a constant value", kind)
+	}
+	return nil
+}
+
 func nativeAutomationValidateVariableKind(kind int32) error {
 	switch kind {
 	case 0, 1, 2, 3: // VAR_PERINSTANCE, VAR_STATIC, VAR_CONST, VAR_DISPATCH
@@ -1304,6 +1314,9 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 				}
 				entry.HasValue = true
 				entry.Value = &decoded
+			}
+			if valueErr := nativeAutomationValidateVariableValue(desc.VariableKind, entry.HasValue); valueErr != nil {
+				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d: %w", index, valueErr)
 			}
 			var names [1]uintptr
 			defer func() { nativeAutomationFreeBSTR(names[0]) }()
