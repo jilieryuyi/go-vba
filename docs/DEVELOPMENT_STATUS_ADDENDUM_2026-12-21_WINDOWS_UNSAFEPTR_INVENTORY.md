@@ -283,3 +283,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Added `TestNativeAutomationByRefBuilderRetainsFailedInitialVariantClear` in the existing BYREF test file. It injects one VariantClear HRESULT failure during rejected initial VT_UI8 marshalling and verifies that scope.Close retries VariantClear.
 - Commits: `bfd10f9b7cbdf50b190aa49de41a935ad9329eef`, `c52b142e0ea182cc5cb6fe7f955cc351c2280efd`.
 - Validation: pending Actions; no pass claim.
+
+
+## SAFEARRAY bound ordering before unsigned count (2026-12-21)
+
+- Found that `nativeSafeArrayBounds` checked Windows LONG representability, then computed the inclusive element count with unsigned subtraction. Reversed extreme endpoints `MaxInt32..MinInt32` wrap modulo 2^64 to a small positive count and could pass the existing zero/oversize checks, despite representing an invalid bound.
+- Added an explicit `Upper < Lower` rejection before unsigned arithmetic.
+- Added `TestNativeSafeArrayBoundsRejectsReversedExtremeLongEndpoints` to the existing SAFEARRAY test file. Existing ordinary reversed-bound coverage remains.
+- Commits: `dc1e774f88f2716fe13fbcd1cc02f4382ae148b9`, `f30ed7f35e5a1249d85d870a871c5b1e69a5bec4`.
+- Validation: pending Actions; no pass claim.
