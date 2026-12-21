@@ -15008,5 +15008,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Carry a shared depth budget when VT_USERDEFINED resolves another ITypeInfo and reads its metadata.
 - [x] Apply the same 32-level bound to nested TYPEDESCs and cross-reference metadata traversal, preventing cyclic alias graphs from recursing without limit.
 - [x] Add focused boundary tests for negative, valid, maximum, and excessive reference depths in the existing native TypeLib test file.
+- [x] Exercise real 32/33-level nested pointer descriptors and a self-referential TYPEDESC to verify recursive termination.
 - [ ] Run Windows native Automation and Linux Go/race/Vet CI; inspect logs and repair confirmed failures.
-- Progress: cross-ITypeInfo recursion guard and regression tests committed; CI pending.
+- Progress: cross-ITypeInfo and nested TYPEDESC recursion guards are covered by boundary and cyclic-descriptor regression tests; CI pending.
