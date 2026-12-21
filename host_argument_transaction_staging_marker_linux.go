@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
+	"unsafe"
 )
 
 func readHostArgumentTransactionStagingFileAtRoot(root, name string, expectedRoot os.FileInfo) ([]byte, error) {
@@ -79,8 +81,23 @@ func publishHostArgumentTransactionStagingFileAtRoot(root, tempName, payloadName
 	if expectedRoot == nil || !info.IsDir() || !os.SameFile(expectedRoot, info) {
 		return fmt.Errorf("govba: staging store root identity changed; refusing publication")
 	}
-	if err := syscall.Linkat(fd, tempName, fd, payloadName, 0); err != nil {
-		return err
+	oldPath, err := syscall.BytePtrFromString(tempName)
+	if err != nil {
+		return fmt.Errorf("govba: encode staging temp name: %w", err)
+	}
+	newPath, err := syscall.BytePtrFromString(payloadName)
+	if err != nil {
+		return fmt.Errorf("govba: encode staging payload name: %w", err)
+	}
+	_, _, linkErr := syscall.Syscall6(
+		syscall.SYS_LINKAT,
+		uintptr(fd), uintptr(unsafe.Pointer(oldPath)),
+		uintptr(fd), uintptr(unsafe.Pointer(newPath)), 0, 0,
+	)
+	runtime.KeepAlive(oldPath)
+	runtime.KeepAlive(newPath)
+	if linkErr != 0 {
+		return linkErr
 	}
 	if err := syscall.Fsync(fd); err != nil {
 		return fmt.Errorf("govba: sync staging root after publication: %w", err)
