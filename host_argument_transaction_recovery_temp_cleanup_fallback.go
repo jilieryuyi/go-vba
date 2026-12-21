@@ -11,13 +11,45 @@ import (
 	"syscall"
 )
 
-func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) (retErr error) {
+func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) error {
+	return cleanupRecoveryTempsAtRootWithEnumerationHook(root, expected, prefixes, nil)
+}
+
+func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.FileInfo, prefixes []string, afterEnumeration func() error) (retErr error) {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return fmt.Errorf("govba: list recovery lease directory: %w", err)
+	}
+	// Capture directory-entry identities immediately after enumeration so
+	// later path opens can reject same-name replacements.
+	enumeratedInfo := make(map[string]os.FileInfo)
+	enumerationErrors := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		matched := false
+		for _, prefix := range prefixes {
+			if prefix != "" && strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".tmp") {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			enumerationErrors[name] = infoErr
+		} else {
+			enumeratedInfo[name] = info
+		}
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after recovery temp enumeration: %w", err)
+		}
 	}
 	for _, entry := range entries {
 		name := entry.Name()
@@ -35,15 +67,19 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 			retErr = errors.Join(retErr, fmt.Errorf("govba: reject unsafe recovery temp name: %w", err))
 			continue
 		}
-		path := filepath.Join(root, name)
-		info, statErr := os.Lstat(path)
-		if statErr != nil {
-			if errors.Is(statErr, os.ErrNotExist) {
+		if enumErr := enumerationErrors[name]; enumErr != nil {
+			if errors.Is(enumErr, os.ErrNotExist) {
 				continue
 			}
-			retErr = errors.Join(retErr, fmt.Errorf("govba: inspect recovery temp %s: %w", name, statErr))
+			retErr = errors.Join(retErr, fmt.Errorf("govba: inspect enumerated recovery temp %s: %w", name, enumErr))
 			continue
 		}
+		info := enumeratedInfo[name]
+		if info == nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: enumerated recovery temp %s has no identity", name))
+			continue
+		}
+		path := filepath.Join(root, name)
 		if !info.Mode().IsRegular() {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: refusing to remove non-regular recovery temp %s", name))
 			continue
