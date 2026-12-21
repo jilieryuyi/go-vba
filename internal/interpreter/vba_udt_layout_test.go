@@ -6199,7 +6199,7 @@ func TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 4}}
 	parent, err := NewVBAUDTLayout("ArrayRecord", []VBAUDTFieldLayout{
 		{Name: "Items", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
 			ArrayElementNested: &child, ArrayBounds: bounds},
@@ -6214,18 +6214,31 @@ func TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := items.SetArrayAt([]int64{0}, runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
-		"Label": runtime.String("TWO"), "Code": runtime.Long(2),
-	})); err != nil {
-		t.Fatal(err)
+	inputs := []struct {
+		indices []int64
+		label   string
+		code    int32
+	}{
+		{[]int64{-1, 3}, "ONE", 1},
+		{[]int64{-1, 4}, "TWO", 2},
+		{[]int64{0, 3}, "THREE", 3},
+		{[]int64{0, 4}, "FOUR", 4},
+	}
+	for _, item := range inputs {
+		value := runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
+			"Label": runtime.String(item.label), "Code": runtime.Long(item.code),
+		})
+		if err := items.SetArrayAt(item.indices, value); err != nil {
+			t.Fatal(err)
+		}
 	}
 	record, err := parent.Encode(map[string]runtime.Variant{"Items": items})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first array element decodes successfully; the second fails. This
-	// catches accidental publication of a partially updated destination.
-	record[child.Size] = 0x80
+	// The first three elements decode successfully; the last element fails.
+	// This catches partial publication across a multidimensional array.
+	record[3*child.Size] = 0x80
 
 	ctx, fs := newFileIOContext()
 	path := "udt-nested-array-decode-failure.dat"
@@ -6244,10 +6257,23 @@ func TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := destinationItems.SetArrayAt([]int64{0}, runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
-		"Label": runtime.String("SAFE"), "Code": runtime.Long(20),
-	})); err != nil {
-		t.Fatal(err)
+	destinations := []struct {
+		indices []int64
+		label   string
+		code    int32
+	}{
+		{[]int64{-1, 3}, "KEEP", 10},
+		{[]int64{-1, 4}, "SAFE", 20},
+		{[]int64{0, 3}, "HOLD", 30},
+		{[]int64{0, 4}, "STAY", 40},
+	}
+	for _, item := range destinations {
+		value := runtime.UserDefinedValue("ArrayLabel", map[string]runtime.Variant{
+			"Label": runtime.String(item.label), "Code": runtime.Long(item.code),
+		})
+		if err := destinationItems.SetArrayAt(item.indices, value); err != nil {
+			t.Fatal(err)
+		}
 	}
 	destination := runtime.UserDefinedValue("ArrayRecord", map[string]runtime.Variant{"Items": destinationItems})
 	file := ctx.openFiles[37]
@@ -6271,12 +6297,8 @@ func TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range []struct {
-		index int64
-		label string
-		code  int64
-	}{{-1, "KEEP", 10}, {0, "SAFE", 20}} {
-		got, err := gotItems.ArrayAt([]int64{item.index})
+	for _, item := range destinations {
+		got, err := gotItems.ArrayAt(item.indices)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -6296,8 +6318,8 @@ func TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		if labelText != item.label || codeValue != item.code {
-			t.Errorf("Items(%d) = (%q, %d), want (%q, %d)", item.index, labelText, codeValue, item.label, item.code)
+		if labelText != item.label || codeValue != int64(item.code) {
+			t.Errorf("Items%v = (%q, %d), want (%q, %d)", item.indices, labelText, codeValue, item.label, item.code)
 		}
 	}
 }
