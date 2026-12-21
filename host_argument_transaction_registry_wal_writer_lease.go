@@ -567,4 +567,3 @@ func validateUniqueWALWriterLeaseJSONFields(data []byte) error {
 	return nil
 }
 
-}
