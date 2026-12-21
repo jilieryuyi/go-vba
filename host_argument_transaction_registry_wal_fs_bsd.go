@@ -12,6 +12,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func verifyBSDWALWriterLeaseDirectory(info os.FileInfo) error {
+	if info == nil || !info.IsDir() {
+		return fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
+	}
+	directoryStat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || info.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
+	}
+	return nil
+}
+
 // BSD targets have openat/unlinkat primitives. Keep lease-marker operations
 // anchored to the retained directory instead of falling back to path-based
 // os.OpenFile/os.Remove. The final unlink is not inode-conditional; callers
@@ -47,6 +58,9 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, expectedDirectory) {
 		return nil, errors.Join(fmt.Errorf("govba: pinned WAL writer lease directory identity changed"), err)
 	}
+	if err := verifyBSDWALWriterLeaseDirectory(pinned); err != nil {
+		return nil, err
+	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC|unix.O_NOFOLLOW, uint32(mode.Perm()))
 	if err != nil {
 		return nil, fmt.Errorf("govba: create WAL writer lease marker relative to pinned directory: %w", err)
@@ -74,9 +88,8 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) {
 		return errors.Join(fmt.Errorf("govba: pinned WAL writer lease directory identity changed"), err)
 	}
-	directoryStat, ok := pinned.Sys().(*syscall.Stat_t)
-	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || pinned.Mode().Perm()&0022 != 0 {
-		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
+	if err := verifyBSDWALWriterLeaseDirectory(pinned); err != nil {
+		return err
 	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
