@@ -7,12 +7,21 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 	"unsafe"
 )
+
+type nativeSafeArrayTestCOMObject struct { vtable unsafe.Pointer }
+
+func newNativeSafeArrayTestCOMObject(t *testing.T, vtable *[3]uintptr) uintptr {
+	object := &nativeSafeArrayTestCOMObject{vtable: unsafe.Pointer(&vtable[0])}
+	t.Cleanup(func() { runtime.KeepAlive(object) })
+	return uintptr(unsafe.Pointer(object))
+}
 
 func TestNativeSAFEARRAYBOUNDABISize(t *testing.T) {
 	if got := NativeSAFEARRAYBoundSize(); got != 8 {
@@ -510,10 +519,8 @@ func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *tes
 
 	dispatchVTable := [3]uintptr{1, 2, 3}
 	unknownVTable := [3]uintptr{4, 5, 6}
-	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
-	unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
-	dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
-	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+	dispatchPointer := newNativeSafeArrayTestCOMObject(t, &dispatchVTable)
+	unknownPointer := newNativeSafeArrayTestCOMObject(t, &unknownVTable)
 	dispatch, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
 	if err != nil { t.Fatal(err) }
 	unknown, err := AdoptNativeAutomationUnknownReference(unknownPointer)
