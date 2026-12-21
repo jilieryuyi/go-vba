@@ -57,7 +57,7 @@ func TestNativeAutomationSafeArrayPartialDecodeRetainsFailedCOMReleaseForScopeRe
 		return 0
 	}
 	getCalls := 0
-safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
 		index := *(*int32)(indices)
 		layout := (*nativeVARIANTARGLayout)(output)
 		getCalls++
@@ -136,7 +136,7 @@ func TestNativeAutomationSafeArrayDecodeRetainsPanickedElementCleanupInCallerSco
 		*(*int32)(output) = 0
 		return 0
 	}
-safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 99)
@@ -234,7 +234,9 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 	}
 	destroyCalls := 0
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != 0xCAFE { t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, uintptr(0xCAFE)) }
+		if pointer != 0xCAFE {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, uintptr(0xCAFE))
+		}
 		destroyCalls++
 		return 0
 	}
@@ -328,11 +330,17 @@ func TestCleanupFailedNativeSafeArrayDecodeReleasesElementsInReverseOrder(t *tes
 	}
 
 	first, err := NewNativeAutomationDispatchReference(firstPointer)
-	if err != nil { t.Fatalf("create first decoded reference: %v", err) }
+	if err != nil {
+		t.Fatalf("create first decoded reference: %v", err)
+	}
 	second, err := NewNativeAutomationDispatchReference(secondPointer)
-	if err != nil { t.Fatalf("create second decoded reference: %v", err) }
+	if err != nil {
+		t.Fatalf("create second decoded reference: %v", err)
+	}
 	current, err := NewNativeAutomationDispatchReference(currentPointer)
-	if err != nil { t.Fatalf("create partially decoded current reference: %v", err) }
+	if err != nil {
+		t.Fatalf("create partially decoded current reference: %v", err)
+	}
 
 	previous := []AutomationValue{
 		{VARTYPE: AutomationVTDispatch, Value: first},
