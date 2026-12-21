@@ -5,6 +5,7 @@
 - [x] Confirm cleanup drains detached batches outside `cell.mu`, preserves reverse acquisition order, and restores failed work ahead of re-entrant registrations.
 - [x] Audit transaction-scope terminal ordering across successful/failed Commit, cancellation-detached Rollback, partial-Begin Close, panic conversion, and retryable Close obligations; confirm unknown Commit outcomes never trigger Rollback.
 - [ ] Obtain runner-backed Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation results.
+- [ ] Add and execute a dedicated Windows native Checkptr CI stage; the current Windows workflow runs tests and Vet but does not yet invoke Checkptr.
 - [x] Strengthen the existing `StageBatch`/`Commit`/`Rollback` race regression from one cell to two cells and assert only the complete old pair or complete new pair is observable.
 - Progress: the cell-level and transaction-scope audits found no additional confirmed production correctness defect. The prior StageBatch race test's one-cell setup could not detect partial multi-cell publication; it now races a two-cell batch against both terminal operations for 64 iterations and checks both values and versions remain atomic. Test source is committed in `c51f07a042c8940f6cf3b144688728e2497a8b72`; runner-backed execution remains pending. Earlier adjacent Actions runs were cancelled with zero jobs, so none count as validation.
 
