@@ -13732,3 +13732,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: regression strengthened and committed; CI validation pending.
 - Test commit: `235946ffb0597eba108e3d91b215e8d3442c7a61`.
 - Next: inspect the CI queue again, then continue with other Host callback reentrancy and cleanup-ledger invariants.
+
+
+## 2026-12-21 — Reentrant dependent registration during Clone Rollback Release
+
+- [x] Add a focused regression in the existing root `host_argument_test.go` for a Release callback that registers a new dependent Stage obligation against the Clone Rollback token currently being discharged.
+- [x] Verify Clone Rollback's post-Release completion is rejected while the reentrant dependent obligation is pending, and the already-released cleanup handle remains queued for an idempotent retry.
+- [x] Verify the same Close pass drains the newly registered dependent Stage obligation without prematurely completing the Clone token.
+- [x] Verify a later Close completes the Clone token and reaches Host Close exactly once, with an empty and valid cleanup registry.
+- [ ] Run focused Host transaction tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; execution is pending.
+- Progress: regression committed; CI validation pending.
+- Test commit: `3ba07422514bbd9d8dd17549ac774b23063114d5`.
+- Next: inspect the queued workflow and continue auditing cross-queue reentrancy and cleanup ownership transitions.
