@@ -1514,6 +1514,8 @@ func TestNativeAutomationFailedAdviseCleanupInFlightPreventsConnectionPointClose
 		return uintptr(uint32(0x80004005))
 	}
 	entered, resume := make(chan struct{}), make(chan struct{})
+	var resumeOnce sync.Once
+	defer resumeOnce.Do(func() { close(resume) })
 	var unadviseCalls, releaseCalls atomic.Int32
 	nativeCOMUnadviseCall = func(_, gotPoint, cookie uintptr) uintptr {
 		if gotPoint != pointPointer || cookie != 73 {
@@ -1549,7 +1551,7 @@ func TestNativeAutomationFailedAdviseCleanupInFlightPreventsConnectionPointClose
 		t.Fatalf("Release calls during cleanup=%d, want 0", got)
 	}
 
-	close(resume)
+	resumeOnce.Do(func() { close(resume) })
 	if err := <-cleanupDone; err != nil { t.Fatalf("RetryCleanup: %v", err) }
 	if adviseErr.Subscription.Cookie() != 0 || point.activeSubscriptions != 0 {
 		t.Fatalf("cleanup completion left cookie=%d active=%d", adviseErr.Subscription.Cookie(), point.activeSubscriptions)
