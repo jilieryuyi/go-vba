@@ -41,6 +41,40 @@ func TestWALSnapshotPortableRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 	}
 }
 
+func TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues(t *testing.T) {
+	root := t.TempDir()
+	snapshotPath := filepath.Join(root, "journal.wal.snapshot")
+	target := filepath.Join(t.TempDir(), "outside.tmp")
+	const sentinel = "external snapshot temp must remain unchanged"
+	if err := os.WriteFile(target, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	prefix := walSnapshotTempPatternPrefix(snapshotPath)
+	symlinkPath := filepath.Join(root, prefix+"symlink.tmp")
+	if err := os.Symlink(target, symlinkPath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	regularPath := filepath.Join(root, prefix+"regular.tmp")
+	if err := os.WriteFile(regularPath, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleWALSnapshotTemps(snapshotPath); err == nil {
+		t.Fatal("portable cleanup succeeded despite a symlink temp entry")
+	}
+	if _, err := os.Lstat(regularPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("cleanup did not continue to remove regular orphan: %v", err)
+	}
+	info, err := os.Lstat(symlinkPath)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("rejected symlink temp changed: info=%v err=%v", info, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, err)
+	}
+}
+
 func TestWALOpenPortableRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 	target := filepath.Join(t.TempDir(), "outside.wal")
 	const sentinel = "external WAL target must remain unchanged"
