@@ -1652,7 +1652,7 @@ func TestWindowsWALWriterLeaseRemovalUsesRetainedDirectoryAfterPathReplacement(t
 	root := filepath.Join(parent, "wal")
 	moved := root + ".original"
 	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
-	directory, err := openHostArgumentTransactionStoreDirectory(root, nil)
+	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(root, nil)
 	if err != nil { t.Fatal(err) }
 	defer directory.Close()
 	directoryInfo, err := directory.Stat()
