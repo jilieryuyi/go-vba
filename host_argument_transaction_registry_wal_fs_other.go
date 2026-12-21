@@ -297,5 +297,8 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
 	directory *os.File, path string, directoryInfo, markerInfo os.FileInfo,
 	beforeQuarantine func() error,
 ) error {
+	if beforeQuarantine != nil {
+		return fmt.Errorf("govba: pre-quarantine test hook is unsupported by the portable removal fallback")
+	}
 	return removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, markerInfo)
 }
