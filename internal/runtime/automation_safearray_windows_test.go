@@ -2140,3 +2140,60 @@ func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *t
 	if err := array.Close(); err != nil { t.Fatalf("wrapper Close after ownership transfer: %v", err) }
 	if destroyCalls != 1 { t.Fatalf("SAFEARRAY destroyed %d times, want exactly once", destroyCalls) }
 }
+
+
+func TestNativeAutomationSafeArrayTransferRejectsDependencyLinkedResource(t *testing.T) {
+	oldCreate, oldDestroy := safeArrayCreateCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayDestroyCall = oldCreate, oldDestroy
+	}()
+
+	const pointer = uintptr(0xabc500)
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) { return pointer, nil }
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value:   []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(9)}},
+	}
+	var scope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil {
+		t.Fatalf("BuildNativeAutomationSafeArray: %v", err)
+	}
+	var dependentCleanupCalls int
+	if _, err := scope.OwnAfter(func() error {
+		dependentCleanupCalls++
+		return nil
+	}, array.resource); err != nil {
+		t.Fatalf("register dependent resource: %v", err)
+	}
+
+	if transferred, err := array.TransferToVariant(); err == nil {
+		t.Fatalf("TransferToVariant unexpectedly detached dependency-linked SAFEARRAY %#x", transferred)
+	}
+	if got := array.Pointer(); got != pointer {
+		t.Fatalf("rejected transfer changed SAFEARRAY pointer to %#x, want %#x", got, pointer)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy ran during rejected transfer: %d calls", destroyCalls)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close: %v", err)
+	}
+	if destroyCalls != 1 || dependentCleanupCalls != 1 {
+		t.Fatalf("cleanup counts: destroy=%d dependent=%d, want 1 each", destroyCalls, dependentCleanupCalls)
+	}
+	if array.Pointer() != 0 {
+		t.Fatalf("SAFEARRAY pointer remains %#x after scope cleanup", array.Pointer())
+	}
+}
