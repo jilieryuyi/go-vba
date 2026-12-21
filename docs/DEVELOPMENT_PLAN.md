@@ -15652,3 +15652,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows SAFEARRAY tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions; repair any additional failures.
 - Progress: fixed nine compile-time type errors found by source audit. Runtime validation remains pending; no test pass is claimed.
 - Commit: `d83c45946b10d9023f9b4c3501deae38c7fe1ef0`.
+
+
+## 2026-12-21 — Complete SAFEARRAY pointer null-check audit
+
+- [x] Follow up the nine SAFEARRAY owner-pointer fixes with a full scan of the same consolidated Windows test file.
+- [x] Correct the remaining interface-element pointer check: its extracted `uintptr` value must be compared with zero, not `nil`.
+- [x] Keep the correction in the existing SAFEARRAY test group; no new files.
+- [ ] Run focused Windows tests and the full CI matrix on actual runners; repair any newly exposed errors.
+- Progress: all ten invalid `uintptr`/nil comparisons found in this test file have been corrected. Executable validation remains pending.
+- Commit: `2793b0fbec439c7a7a6639a48067774a944e6485`.
