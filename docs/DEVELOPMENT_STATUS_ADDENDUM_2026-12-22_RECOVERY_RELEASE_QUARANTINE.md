@@ -209,3 +209,13 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Earlier run #28694 (ID `50930010624`) was also queued. No Go compiler or test process has executed, so this does not establish pass/fail for the source change.
 - Issue #10 remains the tracked runner-allocation blocker. Continue source-level work while preserving all CI gates; do not mark the verification checklist complete until real runner logs exist.
 - Latest source/test commits: `59da5863`, `e4467330`, `b823892b`, `8a634d20`; plan update: `4e259d24`.
+
+
+## 2026-12-22 continuation — stale WAL snapshot-temp hard-link regression
+
+- [x] Audited platform-specific stale snapshot-temp cleanup paths: Linux uses descriptor-relative quarantine and identity/link-count checks; Windows deletes through an opened handle and validates reparse/link metadata; the generic Unix pathname fallback still has an explicitly documented same-directory replacement window; directory fsync is explicitly unsupported on non-Unix builds.
+- [x] Added a grouped regression in `host_argument_test.go` that creates a stale snapshot temp with a second hard-link name, requires cleanup to fail closed where the platform exposes link-count validation, and verifies both names still reference unchanged content. The test skips only when hard links or the platform link-count guard are unavailable.
+- [ ] Continue reducing the Darwin/BSD/AIX/Solaris pathname-cleanup fallback race without weakening fail-closed behavior. Do not claim equivalent handle-bound deletion on these targets until the platform-specific implementation and deterministic replacement tests exist.
+- [ ] Execute the new regression and the full platform matrix on actual CI runners.
+- CI observation: run #28699 (ID `50930155737`) is still queued; its macOS, Windows, and Linux jobs have `steps=null` and no logs. Issue #10 remains open; this is a runner-allocation blocker, not a test result.
+- Test commit: `68b0d545`. No new test file was created.
