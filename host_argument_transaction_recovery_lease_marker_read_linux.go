@@ -17,7 +17,8 @@ func readHostArgumentTransactionRecoveryLeaseMarkerFile(path string) ([]byte, er
 	info, err := file.Stat()
 	if err != nil { return nil, fmt.Errorf("govba: inspect recovery lease marker: %w", err) }
 	if !info.Mode().IsRegular() { return nil, fmt.Errorf("govba: recovery lease marker is not a regular file") }
-	data, err := io.ReadAll(file)
+	data, err := io.ReadAll(io.LimitReader(file, 64*1024+1))
 	if err != nil { return nil, fmt.Errorf("govba: read recovery lease marker: %w", err) }
+	if len(data) > 64*1024 { return nil, fmt.Errorf("govba: recovery lease marker exceeds 64 KiB") }
 	return data, nil
 }
