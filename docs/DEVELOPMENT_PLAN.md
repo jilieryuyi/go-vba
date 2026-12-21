@@ -18792,3 +18792,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add TestRecoveryLeaseFallbackReadRejectsInvalidEntryNames to the existing Unix platform test file; no new test file.
 - [ ] Run gofmt, focused fallback tests, full tests/race/vet/Checkptr, and native macOS/BSD/AIX/Solaris validation on actual runners.
 - Progress: source guard and grouped regression committed; execution and cross-platform validation pending. This closes the missing name-validation check at the portable marker-read boundary, but does not remove the documented portable pathname check-to-open/remove race.
+
+
+## 2026-12-22 — Recovery lease marker read boundedness and FIFO-race hardening
+
+- [x] Audit the newly introduced non-Linux marker reader and identify two gaps: the Lstat-to-open window could block on a raced FIFO, and marker reads were unbounded (including the Linux implementation).
+- [x] On native non-Linux targets, use the existing nonblocking open flag, compare the opened descriptor with the Lstat identity, cap reads at 64 KiB + 1, reject oversized markers, and close the handle before returning.
+- [x] Preserve js/wasip1 build coverage with a separately build-tagged bounded reader that does not depend on native nonblocking flags.
+- [x] Apply the same 64 KiB bound to Linux marker reads.
+- [x] Add grouped regressions for FIFO replacement and oversized markers to the existing Unix/Linux platform test files; no extra test files.
+- [ ] Run gofmt, focused marker tests, full tests/race/vet/Checkptr, and native Windows/macOS plus BSD/AIX/Solaris/js/wasip1 build validation. GitHub Actions runner allocation remains blocked; no runtime pass is claimed.
+- Progress: source hardening and targeted regression commits are on main. Runtime and target build verification remain pending. The portable path still has its documented pathname check-to-open race outside the specific FIFO blocking mitigation.
