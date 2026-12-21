@@ -25164,14 +25164,6 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Validation limitation: latest main commit's Linux and Windows jobs remain queued without runner assignment or executed steps. Issue #10 documents the long-running infrastructure blocker. The new macOS job cannot be considered validated until it obtains a runner and exposes logs.
 
 
-## 2026-12-22 — Activate Unix WAL identity regression tests
-
-- Found that `host_argument_platform_unix_test.go` used `//go:build unix`, while the CI workflow did not provide a custom `unix` build tag. This could silently exclude the new hard-link alias regression from the macOS job and BSD test-binary cross-compiles.
-- Changed the test constraint to the explicit supported targets: `darwin || freebsd || openbsd || netbsd || dragonfly`. Tests remain grouped in the existing platform test file; no extra test file was created.
-- Commit: `62ec6f7906d90723f1501feac39a82e11dd755a1`.
-- CI checkpoint: the preceding code commit `c23dd28b` had push run #27893 (ID `50844487990`) queued. Its Linux, macOS, and Windows jobs were all queued with no step summaries; this is infrastructure queue state, not a test pass or a source failure. A push-run lookup for `62ec6f79` has not yet returned a run. Runner-backed validation remains outstanding.
-
-
 ## 2026-12-22 — Correct Unix build-tag audit
 
 - Follow-up source verification against the Go 1.23 build-constraint documentation confirmed that `unix` is a predefined build tag for Unix and Unix-like GOOS targets (introduced in Go 1.19). The original test constraint was valid; the earlier concern that CI needed a custom tag was incorrect.
