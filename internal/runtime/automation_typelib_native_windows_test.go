@@ -1851,7 +1851,13 @@ func TestNativeAutomationDescriptorRetryDoesNotReleaseDescriptorTwice(t *testing
 
 func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t *testing.T) {
 	originalRelease := nativeTypeInfoDescriptorReleaseCall
-	defer func() { nativeTypeInfoDescriptorReleaseCall = originalRelease }()
+	originalAddRef := nativeCOMAddRefCall
+	originalCOMRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeTypeInfoDescriptorReleaseCall = originalRelease
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalCOMRelease
+	}()
 
 	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
 	defer keepAlive()
@@ -1859,6 +1865,8 @@ func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t
 	const releaseFunction = uintptr(0x56780)
 	var attempts int
 	panicCause := errors.New("injected descriptor Release panic")
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr { return 2 }
+	nativeCOMReleaseCall = func(function, pointer uintptr) {}
 	nativeTypeInfoDescriptorReleaseCall = func(function, gotInfo, gotDescriptor uintptr) {
 		if function != releaseFunction || gotInfo != infoPointer || gotDescriptor != descriptorPointer {
 			t.Errorf("Release args = (%#x, %#x, %#x), want (%#x, %#x, %#x)",
@@ -2144,7 +2152,7 @@ func TestNativeAutomationReleaseBSTRsRetriesEveryFailedOutputIndependently(t *te
 
 
 func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
-	vtable := []uintptr{0, 0, 0, 1}
+	vtable := []uintptr{0, 1, 1, 1}
 	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
 	keepAlive := func() {
