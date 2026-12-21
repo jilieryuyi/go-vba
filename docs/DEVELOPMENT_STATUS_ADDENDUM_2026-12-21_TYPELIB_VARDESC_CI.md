@@ -39,3 +39,11 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - Commits: `dade951892a6c0313dba92a696407b9366375861` (decoder), `985b070808549e3e54edd2f88f7ad3fb238b7702` (tests).
 - CI: run #27231 (ID `50758351345`) was cancelled; run #27232 (ID `50758359044`) is pending and its Jobs endpoint currently returns no jobs. No execution pass is claimed.
 - Progress: implementation and focused regression authored (2/2 source/test tasks); runtime validation remains open.
+
+## Follow-up — CY (VT_CY) scalar-default boundaries
+
+- [x] Audited the signed 64-bit CY scaling/formatting path. The remainder magnitude is bounded by 9999, so negating the remainder is safe even for the minimum int64 input; whole-part division also stays within int64.
+- [x] Extended the existing grouped scalar-default table in `internal/runtime/automation_typelib_native_windows_test.go` with positive fraction, zero, minimum int64, and maximum int64 currency encodings. Expected decimal strings preserve exactly four fractional digits.
+- [ ] Run Windows amd64 native TypeLib tests and the Linux/Vet/race/cross-compile matrix; the source is Windows amd64 build-tagged, so Linux cannot execute this test directly.
+- Commit: `759debc9380fea08477f890fe09434ac92c86a67`.
+- Progress: CY boundary regression authored; execution remains pending. No test pass is claimed.
