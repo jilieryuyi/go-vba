@@ -1,3 +1,12 @@
+## 2026-12-21 — Validate Event Sink parameter directions at the public argument adapter
+
+- [x] Extract one direction normalizer shared by metadata construction and argument adaptation.
+- [x] Validate direct `NativeAutomationEventCall.AutomationArguments` calls, not only metadata-backed Sink construction.
+- [x] Normalize whitespace/case in a private metadata snapshot without mutating caller-owned parameter slices.
+- [x] Add grouped table-driven tests for empty, mixed-case, whitespace, and invalid direction tokens.
+- [ ] Run focused Windows tests, Windows Vet/checkptr, Linux full/race/Vet, and amd64/arm64 cross-compilation on actual CI runners.
+- Progress: public adapter and constructor now share one validation contract; runner-backed validation remains pending.
+
 ## 2026-12-21 — Validate Event Sink parameter direction metadata before allocation
 
 - [x] Normalize caller-supplied parameter directions by trimming whitespace and folding case.
