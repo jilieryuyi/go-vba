@@ -49,9 +49,27 @@ func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.File
 		if !matched {
 			continue
 		}
-		info, infoErr := entry.Info()
-		if infoErr != nil {
-			enumerationErrors[name] = infoErr
+		file, openErr := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
+		if openErr != nil {
+			enumerationErrors[name] = openErr
+			continue
+		}
+		var native syscall.ByHandleFileInformation
+		identityErr := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native)
+		var info os.FileInfo
+		if identityErr == nil && native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
+			identityErr = fmt.Errorf("govba: enumerated Windows recovery temp %q is not a regular file", name)
+		}
+		if identityErr == nil {
+			info, identityErr = file.Stat()
+		}
+		closeErr := file.Close()
+		if identityErr != nil {
+			enumerationErrors[name] = errors.Join(identityErr, closeErr)
+		} else if closeErr != nil {
+			enumerationErrors[name] = closeErr
+		} else if info == nil || !info.Mode().IsRegular() {
+			enumerationErrors[name] = fmt.Errorf("govba: enumerated Windows recovery temp %q is not a regular file", name)
 		} else {
 			enumeratedInfo[name] = info
 		}
