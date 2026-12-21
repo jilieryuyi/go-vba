@@ -170,7 +170,8 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		outerPointer  = uintptr(0xA600)
 		nestedPointer = uintptr(0xB700)
 	)
-	createCalls, putCalls, clearCalls, destroyCalls := 0, 0, 0, 0
+	createCalls, putCalls, clearCalls := 0, 0, 0
+	destroyed := make([]uintptr, 0, 2)
 	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
 		if createCalls == 1 {
@@ -203,11 +204,14 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		if clearCalls == 1 {
 			return uintptr(uint32(0x80004005))
 		}
+		if hr := safeArrayDestroyCall(nestedPointer); int32(uint32(hr)) < 0 {
+			return hr
+		}
 		*layout = nativeVARIANTARGLayout{}
 		return 0
 	}
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		destroyCalls++
+		destroyed = append(destroyed, pointer)
 		if pointer != outerPointer && pointer != nestedPointer {
 			t.Fatalf("SafeArrayDestroy pointer=%#x is unknown", pointer)
 		}
@@ -240,13 +244,13 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 	if clearCalls != 2 {
 		t.Fatalf("VariantClear calls after retry=%d, want 2", clearCalls)
 	}
-	if destroyCalls != 1 {
-		t.Fatalf("SafeArrayDestroy calls after parent cleanup=%d, want outer descriptor only", destroyCalls)
+	if len(destroyed) != 2 || destroyed[0] != nestedPointer || destroyed[1] != outerPointer {
+		t.Fatalf("SafeArrayDestroy order = %#v, want nested then outer descriptor", destroyed)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent scope Close: %v", err)
 	}
-	if clearCalls != 2 || destroyCalls != 1 {
-		t.Fatalf("idempotent Close repeated cleanup: clear=%d destroy=%d", clearCalls, destroyCalls)
+	if clearCalls != 2 || len(destroyed) != 2 {
+		t.Fatalf("idempotent Close repeated cleanup: clear=%d destroyed=%#v", clearCalls, destroyed)
 	}
 }
