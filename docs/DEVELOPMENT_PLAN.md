@@ -16945,3 +16945,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused WAL cleanup/checkpoint tests, full Linux tests, race, Vet, and cross-platform CI; inspect execution logs and fix failures.
 - [ ] Continue reviewing platform-specific cleanup guarantees; Windows and other non-Linux implementations intentionally use pathname operations bracketed by pinned-directory identity checks and have a narrower race guarantee than Linux directory-relative cleanup.
 - Progress: regression committed as b80672334deb105b8dd69622b21c47ba0502bfeb. The current main CI workflow is queued in the GitHub Actions backlog; runtime validation is still pending and no queued job is counted as passed.
+
+
+## 2026-12-22 — Cross-platform stale Snapshot-temp cleanup guarantee audit
+
+- [x] Re-trace the WAL open caller: any stale-temp cleanup error closes both pinned file/directory handles and returns before chmod, replay/tail repair, or publishing a live WAL handle.
+- [x] Re-inspect Linux cleanup ordering: pinned identity is checked before enumeration and after batch mutation/sync; directory ownership and group/world-write checks precede quarantine; every matching entry is quarantined via directory-relative operations; batch mutations are synced even when an entry is rejected.
+- [x] Re-inspect Windows and other non-Linux cleanup implementations and their existing tests. Their path-based cleanup is bracketed by pinned-directory identity checks, but retains a narrower concurrent-replacement guarantee than Linux; keep this limitation explicit rather than implying parity.
+- [x] Confirm Windows already has a regression proving a replaced parent directory is rejected without modifying a replacement-directory temp.
+- [ ] Continue evaluating whether Windows can use a handle-relative cleanup primitive without introducing unsafe fallback behavior; add coverage only when the implementation can guarantee the claimed semantics.
+- [ ] Execute queued Linux, Windows, and macOS CI jobs and repair any actual failures. Latest push run 50864503603 remains queued with all three jobs queued; no runtime result is available to claim.
+- Progress: source and existing-test audit complete; no production change was justified in this pass. Main remains 7f0802d427287dca0c2ba934ac3035ff0e83cc24 before this plan update.
