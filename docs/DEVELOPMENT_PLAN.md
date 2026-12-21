@@ -17052,3 +17052,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the case beside the existing WAL lease-marker quarantine regressions in `host_argument_platform_linux_test.go`; no new test file or production hook.
 - [ ] Run the focused Linux lease-marker tests, full Linux suite, race/Vet, and Windows/macOS CI; inspect actual job steps/logs and repair actionable failures.
 - Progress: regression source committed as `403b59e086fb1e2749a9b1660f511bede61c7eef`; runtime validation pending.
+
+
+## 2026-12-22 — WAL lease-marker pre-quarantine failure preservation
+
+- [x] Add a focused regression for the invocation-scoped pre-quarantine callback returning an error before any rename or unlink occurs.
+- [x] Assert the injected cause is preserved, marker bytes and inode remain unchanged, and the directory contains no quarantine artifact.
+- [x] Keep the case in the existing `host_argument_platform_linux_test.go` beside the other lease-marker transition tests.
+- [ ] Run focused Linux lease-marker tests, full Linux suite, race/Vet, and native Windows/macOS CI; inspect runner logs and repair actionable failures.
+- Progress: regression source committed as `50500a1a6c9bdaa46c923552fb0e848ae76d8696`; runtime validation pending.
