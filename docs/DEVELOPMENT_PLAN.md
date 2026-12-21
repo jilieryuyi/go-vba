@@ -13121,3 +13121,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 SAFEARRAY 测试、原生 Automation/Vet 与 Linux 全量测试等待 CI 执行。
 - 状态：代码修复已提交；运行验证待 CI。
 - 提交：`2c06f04d454d53067ce75ee632a16d9ed71a6427`、`a195a5ef81350711ab1c39fb97ce9f0851f357b2`。
+
+
+## 2026-12-21 增量计划：BYREF SAFEARRAY 子作用域转移
+
+- [x] 修复 BYREF 的直接 SAFEARRAY 指针单元在父作用域活动租约期间转移失败的问题。
+- [x] 修复 BYREF VARIANT 的初始 SAFEARRAY 和替换 SAFEARRAY 在构造/同步租约期间转移失败的问题。
+- [x] VARIANT 替换遵循事务顺序：先在子作用域构造并转移新数组，再登记临时 VARIANT 清理责任，最后清理旧值并提交新值。
+- [x] 复用现有 `TestNativeAutomationByRefVariantMarshalsInitialSafeArray`、`TestNativeAutomationByRefVariantArrayReplacementIsTransactional` 和 SAFEARRAY BYREF 测试。
+- [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 实际执行。
+- 状态：代码修复已提交，CI 待执行。
+- 提交：`de61b614f5c6e63cbc9c89175e92c62fa7b53451`。
