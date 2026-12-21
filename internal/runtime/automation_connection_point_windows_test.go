@@ -1626,3 +1626,40 @@ func TestNativeAutomationSTAAdviseEventSinkJoinsFailedAdviseAndLeaseReleaseClean
 	if nativeEventState(sinkPointer) != nil { t.Fatal("sink remained registered after both independent cleanup obligations completed") }
 	if err := point.Close(); err != nil { t.Fatalf("point Close: %v", err) }
 }
+
+
+func TestNativeAutomationCOMVTableMethodValidatesAddressAndEntry(t *testing.T) {
+	if _, err := nativeAutomationCOMVTableMethod(0, 4, "IConnectionPointContainer", "FindConnectionPoint"); err == nil {
+		t.Fatal("nil COM object accepted")
+	}
+
+	var object uintptr
+	if _, err := nativeAutomationCOMVTableMethod(uintptr(unsafe.Pointer(&object)), 4, "IConnectionPointContainer", "FindConnectionPoint"); err == nil {
+		t.Fatal("nil COM vtable accepted")
+	}
+
+	var nilEntryVTable [5]uintptr
+	object = uintptr(unsafe.Pointer(&nilEntryVTable[0]))
+	if _, err := nativeAutomationCOMVTableMethod(uintptr(unsafe.Pointer(&object)), 4, "IConnectionPointContainer", "FindConnectionPoint"); err == nil {
+		t.Fatal("nil COM method entry accepted")
+	}
+	runtime.KeepAlive(nilEntryVTable)
+
+	object = 1
+	if _, err := nativeAutomationCOMVTableMethod(uintptr(unsafe.Pointer(&object)), ^uintptr(0)/unsafe.Sizeof(uintptr(0))+1, "IConnectionPoint", "Advise"); err == nil || !strings.Contains(err.Error(), "slot overflows") {
+		t.Fatalf("vtable slot multiplication overflow error=%v", err)
+	}
+
+	object = ^uintptr(0) - (unsafe.Sizeof(uintptr(0)) - 1)
+	if _, err := nativeAutomationCOMVTableMethod(uintptr(unsafe.Pointer(&object)), 1, "IConnectionPoint", "Unadvise"); err == nil || !strings.Contains(err.Error(), "address overflows") {
+		t.Fatalf("vtable address addition overflow error=%v", err)
+	}
+
+	vtable := [5]uintptr{0, 0, 0, 0, 0x1234}
+	object = uintptr(unsafe.Pointer(&vtable[0]))
+	got, err := nativeAutomationCOMVTableMethod(uintptr(unsafe.Pointer(&object)), 4, "IConnectionPointContainer", "FindConnectionPoint")
+	if err != nil || got != 0x1234 {
+		t.Fatalf("valid method=%#x, err=%v; want 0x1234", got, err)
+	}
+	runtime.KeepAlive(vtable)
+}
