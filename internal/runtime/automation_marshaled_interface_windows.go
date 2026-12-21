@@ -92,6 +92,9 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 	}
 	if marshalErr != nil {
 		if stream != 0 {
+			// A failed HRESULT does not establish valid marshal data, so only
+			// release the unexpected IStream output; do not call
+			// CoReleaseMarshalData on an unsuccessful marshal operation.
 			marshalErr = cleanupNativeAutomationReferenceAfterFailure(stream, marshalErr)
 		}
 		return nil, errors.Join(marshalErr, temporaryReleaseErr)
