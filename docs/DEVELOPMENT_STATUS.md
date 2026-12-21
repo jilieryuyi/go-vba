@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL failed-acquire cleanup regression checkpoint
+
+- Latest source/test commit: `0da1a0bd511abe1d3d0935221c01a2714145ab0b`; development-plan update: `40ebb274823e81f731d731dd901b4f5303dc3e64`.
+- Added `TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory` to the existing `host_argument_test.go`. It creates the owned marker, replaces its parent directory, invokes the same identity-guarded cleanup helper used by failed acquire, and verifies the replacement marker is preserved byte-for-byte.
+- Scope is deliberately recorded as helper-level regression coverage; deterministic injection through the complete acquire verification-failure branch remains open.
+- Push Actions run #27937 (ID `50849248376`) for the source/test commit is queued. No jobs have completed and no Go test result is claimed. Earlier run #27936 also had Windows, macOS, and Linux jobs queued without steps/logs.
+- Next: add a narrow deterministic injection seam for the final acquire verification boundary, then resolve the Linux marker-entry unlink race and document/test the Windows/macOS deletion contract. Keep tests grouped in `host_argument_test.go`.
+- No local Go test execution is claimed in this session.
+
 ## CI checkpoint — latest main HEAD
 
 - Main HEAD remains `a4a77502c50e63a9aef76888b876e9718443c46f`.
