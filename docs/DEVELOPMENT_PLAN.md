@@ -16757,3 +16757,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to the existing Linux platform test group: a lexically earlier symlink is rejected and preserved, a later regular orphan is still removed, and the symlink target remains unchanged.
 - [ ] Run focused WAL temp-cleanup/checkpoint tests, full Linux/macOS/Windows suites, race tests, and Vet; verify actual CI logs.
 - Progress: implementation committed as `71fbbffef911ca8565ca475036509fb0d781e443`; regression committed as `8da173e65c2a896b427d708bd996acca151f7ab9`. The previous HEAD's run #28021 and this change's run #28023 are both queued with Linux, macOS, and Windows jobs unassigned; no runtime result is available yet.
+
+
+## 2026-12-22 — Pin WAL directory before stale Snapshot-temp cleanup
+
+- [x] Reorder WAL open so the directory and WAL file handles are opened and validated before stale Snapshot-temp cleanup begins.
+- [x] On Linux, enumerate entries through the pinned directory handle and use openat/unlinkat with no-follow, regular-file, and single-link checks; sync the pinned directory after removals.
+- [x] On portable non-Linux and Windows implementations, verify the WAL parent and WAL file identity before and after pathname-based cleanup, documenting the remaining fallback race boundary.
+- [x] Add a regression in the existing Linux platform test file: after the WAL parent pathname is replaced, cleanup refuses to touch the replacement directory.
+- [ ] Run focused WAL open/temp-cleanup/checkpoint tests, Linux race/Vet, and macOS/Windows CI; inspect actual logs before marking runtime validation complete.
+- Progress: open-order change 8ed076f0; Linux pinned cleanup e8f18f38 and correction 8b0bb393; portable fallback 9360b675; Windows fallback a2ac90f6; regression 7f8ac78e. CI pending.
