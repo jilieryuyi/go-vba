@@ -17485,3 +17485,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Bound existing-marker diagnostic reads to 4 KiB and add a regression asserting truncation, the writer-owned error sentinel, and no marker mutation.
 - [ ] Run focused WAL lease tests, full Go suite, race, vet, and native Linux/Windows/macOS CI. Latest Actions run `50885034988` targets main SHA `4d2dda602ce444546e2d2ceff09dc003e2fd37f8`; all three jobs are queued with no steps/logs, so no validation is claimed.
 - Progress: stale-directory identity replacement and unbounded marker diagnostics are addressed in code and grouped regressions. Runtime execution remains blocked by Actions runner allocation.
+
+
+## 2026-12-22 — Explicit stale-lease verification assertion validation
+
+- [x] Clarify the public API contract: the verification argument is an operator-supplied audit assertion, not a machine-checked proof or PID liveness check.
+- [x] Reject empty and whitespace-only verification assertions before touching the WAL marker.
+- [x] Add a grouped regression covering empty, space-only, and tab/newline-only assertions and verifying the marker remains byte-for-byte unchanged.
+- [ ] Execute focused/full Go tests, race, vet, and native Linux/Windows/macOS CI.
+- Progress: API guard and regression are committed; runtime validation remains pending while Actions runner allocation is blocked.
