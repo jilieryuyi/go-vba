@@ -1,3 +1,12 @@
+## 2026-12-22 — Linux WAL snapshot quarantine restore-failure regression
+
+- [x] Add `TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries` to the existing Linux platform test file `host_argument_platform_linux_test.go`.
+- [x] Force the post-quarantine validation hook to install a new owner at the original pathname and return an injected error, making no-replace restoration fail deterministically.
+- [x] Assert cleanup reports the restore failure, leaves the replacement untouched at the original name, and preserves the quarantined original bytes at the reported quarantine path for manual/retry recovery.
+- [x] Commit regression on `main` as `36b32357`.
+- [ ] Run focused/full/race/vet and Linux/macOS/Windows CI. This is Linux-specific behavior; runtime execution remains pending until a runner starts.
+- Progress: restore-failure data preservation is now directly covered; automated recovery/retry policy for a stranded quarantine entry remains a separate design item.
+
 ## 2026-12-22 — WAL snapshot-temp post-enumeration replacement regression
 
 - [x] Add `TestCleanupStaleWALSnapshotTempsWithEnumerationHookPreservesReplacement` beside the existing stale snapshot-temp cleanup tests in `host_argument_test.go`.
