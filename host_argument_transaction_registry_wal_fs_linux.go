@@ -78,6 +78,10 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	info, err := file.Stat()
 	if err != nil { _ = file.Close(); return nil, err }
 	if !info.Mode().IsRegular() { _ = file.Close(); return nil, fmt.Errorf("WAL snapshot is not a regular file") }
+	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
 	return file, nil
 }
 
