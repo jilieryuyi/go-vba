@@ -35,3 +35,13 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Rechecked the actual shared test body rather than relying on the prior checklist: `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure` already verifies the unlink-then-sync-failure state, retry sync count, and idempotent repeated Release. The plan now marks this existing coverage complete instead of creating a duplicate test.
 - The unresolved work is narrowed to Release-level quarantine restore-collision/error aggregation. Existing Linux quarantine coverage remains helper-level only.
 - Rechecked run #28537: all three jobs still queued; no runner logs or test failures are available. Development remains active; no validation pass is claimed.
+
+
+## 2026-12-22 continuation — Release-level quarantine restore collision
+
+- Added a package-private per-lease removal seam to the Recovery Lease object. Production instances leave it nil and continue to call the platform's identity-bound remover; tests can inject one invocation without process-global mutable hooks.
+- Added `TestRecoveryLeaseReleasePreservesQuarantineAfterRestoreCollision` to the existing Linux host-argument platform test file. It acquires a real lease, drives its public `Release()`, injects a failure after quarantine while creating a replacement at the active name, then verifies `errors.Is` finds both the injected failure and `syscall.EEXIST`, the replacement bytes are untouched, and the original marker bytes remain at the quarantine name.
+- The existing shared `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure` already covers post-unlink directory-sync retry and idempotence; no duplicate test was added.
+- Commits: `f5ff51b2` (per-lease test seam), `f4ee4944` (Release-level Linux regression), `22cdd1bc` (plan status).
+- CI: no push run was returned for the test commit at the time of inspection. Previous run #28539 (ID `50918212574`) remains the latest observed workflow for the preceding documentation commit; inspect its jobs and the new test commit's checks again. No runtime pass is claimed because this GitHub-only workflow has no local Go execution.
+- Progress: Release-level restore-collision/error-aggregation test implemented and recorded; cross-platform runner validation and temp-cleanup identity remediation remain open.
