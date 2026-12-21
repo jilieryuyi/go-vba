@@ -1,3 +1,4 @@
+- [2026-12-21 Windows Automation vet audit continuation](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_WINDOWS_AUTOMATION_VET_AUDIT.md)
 > **WARNING**
 >
 > This project is under active development and testing and is experimental. Its APIs, behavior, and VBA compatibility may change at any time. It is not yet intended for production use. Use it at your own risk.
