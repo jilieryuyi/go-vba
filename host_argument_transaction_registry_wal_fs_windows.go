@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"strings"
 )
 
 // cleanupStaleWALSnapshotTempsAtDirectory enumerates through the pinned
