@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -225,15 +226,11 @@ func renameFreeBSDRecoveryTempEntryNoReplace(dirFD int, oldName, newName string)
 		uintptr(dirFD), uintptr(unsafe.Pointer(newPath)),
 		uintptr(1), 0,
 	)
-	runtimeKeepAliveRecoveryTemp(oldPath, newPath)
+	runtime.KeepAlive(oldPath)
+	runtime.KeepAlive(newPath)
 	if errno != 0 {
 		return errno
 	}
 	return nil
 }
 
-func runtimeKeepAliveRecoveryTemp(oldPath, newPath *byte) {
-	// Keep the syscall path buffers live until the kernel has consumed them.
-	_ = oldPath
-	_ = newPath
-}
