@@ -36,6 +36,65 @@ func TestNativeAutomationTypeLibraryClosedState(t *testing.T) {
 	if err := library.Close(); err != nil { t.Fatalf("second Close: %v", err) }
 }
 
+func TestLoadNativeAutomationTypeLibraryReleasesUnexpectedFailureOutput(t *testing.T) {
+	originalCall := nativeLoadRegTypeLibCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeLoadRegTypeLibCall = originalCall
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const failureHRESULT = uintptr(0x80004005)
+	var releases int
+	nativeLoadRegTypeLibCall = func(guid, major, minor, lcid, output uintptr) (uintptr, uintptr, error) {
+		*(*uintptr)(unsafe.Pointer(output)) = pointer
+		return failureHRESULT, 0, errors.New("injected LoadRegTypeLib failure")
+	}
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if got != pointer { t.Errorf("Release pointer = %#x, want %#x", got, pointer) }
+		releases++
+	}
+
+	library, err := LoadNativeAutomationTypeLibrary(NativeAutomationTypeLibGUID{}, 1, 0, 0)
+	if library != nil { t.Fatal("failed LoadRegTypeLib returned a library wrapper") }
+	if err == nil || !strings.Contains(err.Error(), "HRESULT 0x80004005") {
+		t.Fatalf("LoadRegTypeLib error = %v, want injected HRESULT", err)
+	}
+	if releases != 1 { t.Fatalf("unexpected output Release calls = %d, want 1", releases) }
+}
+
+func TestLoadNativeAutomationTypeLibraryTransfersSuccessfulReference(t *testing.T) {
+	originalCall := nativeLoadRegTypeLibCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeLoadRegTypeLibCall = originalCall
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	var releases int
+	nativeLoadRegTypeLibCall = func(guid, major, minor, lcid, output uintptr) (uintptr, uintptr, error) {
+		*(*uintptr)(unsafe.Pointer(output)) = pointer
+		return 0, 0, nil
+	}
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if got != pointer { t.Errorf("Release pointer = %#x, want %#x", got, pointer) }
+		releases++
+	}
+
+	library, err := LoadNativeAutomationTypeLibrary(NativeAutomationTypeLibGUID{}, 1, 0, 0)
+	if err != nil { t.Fatalf("LoadNativeAutomationTypeLibrary: %v", err) }
+	if library == nil || library.pointer != pointer {
+		t.Fatalf("loaded library = %#v, want wrapper owning %#x", library, pointer)
+	}
+	if releases != 0 { t.Fatalf("Release calls before Close = %d, want 0", releases) }
+	if err := library.Close(); err != nil { t.Fatalf("Close: %v", err) }
+	if releases != 1 { t.Fatalf("Release calls after Close = %d, want 1", releases) }
+}
+
 func TestNativeAutomationTypeInfoCloseRetainsPointerAfterReleasePanic(t *testing.T) {
 	originalRelease := nativeCOMReleaseCall
 	defer func() { nativeCOMReleaseCall = originalRelease }()

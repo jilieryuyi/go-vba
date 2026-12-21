@@ -23,6 +23,9 @@ import (
 var (
 	nativeTypeLibOLEAut32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeLoadRegTypeLibProc = nativeTypeLibOLEAut32.NewProc("LoadRegTypeLib")
+	nativeLoadRegTypeLibCall = func(guid, major, minor, lcid, output uintptr) (uintptr, uintptr, error) {
+		return nativeLoadRegTypeLibProc.Call(guid, major, minor, lcid, output)
+	}
 )
 
 // NativeAutomationTypeLibGUID is the Windows GUID ABI used by LoadRegTypeLib.
@@ -58,7 +61,7 @@ func LoadNativeAutomationTypeLibrary(guid NativeAutomationTypeLibGUID, major, mi
 		return nil, fmt.Errorf("load oleaut32 LoadRegTypeLib: %w", err)
 	}
 	var library uintptr
-	hr, _, callErr := nativeLoadRegTypeLibProc.Call(
+	hr, _, callErr := nativeLoadRegTypeLibCall(
 		uintptr(unsafe.Pointer(&guid)), uintptr(major), uintptr(minor),
 		uintptr(lcid), uintptr(unsafe.Pointer(&library)))
 	runtime.KeepAlive(&guid)
