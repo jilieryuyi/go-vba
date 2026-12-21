@@ -518,16 +518,16 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 	state := nativeEventAcquireState(this)
 	if state == nil { return nativeCOMEFail }
 	defer nativeEventRelease(this)
-	namePointers := unsafe.Slice((*uintptr)(unsafe.Pointer(names)), int(count))
+	namePointers := unsafe.Slice((*unsafe.Pointer)(unsafe.Pointer(names)), int(count))
 	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
 	// IDispatch requires unknown names to be reported as DISPID_UNKNOWN,
 	// rather than leaving caller-provided output memory untouched.
 	for index := range ids { ids[index] = -1 }
 	for index, namePointer := range namePointers {
-		if namePointer == 0 { return nativeCOMDispEUnknownName }
+		if namePointer == nil { return nativeCOMDispEUnknownName }
 		units := make([]uint16, 0, 32)
 		for offset := uintptr(0); offset < 1<<16; offset++ {
-			unit := *(*uint16)(unsafe.Pointer(namePointer + offset*2))
+			unit := *(*uint16)(unsafe.Add(namePointer, offset*2))
 			if unit == 0 { break }
 			units = append(units, unit)
 			if offset == (1<<16)-1 { return nativeCOMDispEUnknownName }
