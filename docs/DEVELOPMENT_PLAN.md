@@ -5,6 +5,7 @@
 - [x] Apply the boundary consistently to portable validation/conversion and Windows native ByRef construction.
 - [x] Add regression coverage in the existing `internal/runtime/automation_value_test.go` for validation and conversion cleanup.
 - [x] Add a Windows amd64 regression in the existing `internal/runtime/automation_byref_windows_test.go` for a partial snapshot returned by the second read during native ByRef construction.
+- [x] Contain panics from ownership-aware snapshot cleanup callbacks and preserve the original read error; cover this in the existing `automation_value_test.go`.
 - [ ] Run focused Runtime tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any failures.
 
 Validation note: source-level review and regression test added; executable Go/Windows validation remains pending CI.
