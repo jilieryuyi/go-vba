@@ -2843,7 +2843,7 @@ func TestRecoveryTempCleanupRetriesAfterQuarantineFailure(t *testing.T) {
 	quarantineObserved := false
 
 	err = cleanupRecoveryTempEntryAtRootWithHooks(root, directoryInfo, name, originalInfo, nil,
-		func(quarantinePath, originalPath string) error {
+		func(originalPath, quarantinePath string) error {
 			quarantineObserved = true
 			if originalPath != path {
 				t.Fatalf("quarantine original path = %q, want %q", originalPath, path)
