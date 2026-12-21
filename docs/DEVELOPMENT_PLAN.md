@@ -14972,3 +14972,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Expand the existing native TypeLib test to cover every valid ordinal (0–8) and reject 9, negative, and out-of-range values.
 - [ ] Run focused Windows TypeLib tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows cross-compilation; inspect Actions logs and fix confirmed failures.
 - Progress: mapping correction and consolidated regression committed; runner-backed validation pending.
+
+
+## 2026-12-21 — Restrict VTable offset metadata to virtual FUNCKINDs
+
+- [x] Preserve `oVft`/VTableOffset only for `FUNC_VIRTUAL` and `FUNC_PUREVIRTUAL` descriptors.
+- [x] Do not advertise vtable slots for `FUNC_NONVIRTUAL`, `FUNC_STATIC`, or `FUNC_DISPATCH` descriptors.
+- [x] Extend the existing native TypeLib mapping test for non-virtual, static, pure-virtual, and dispatch cases.
+- [ ] Validate on Windows native Automation CI and Linux Go test/race/vet jobs; inspect and fix any confirmed failures.
+- Progress: native mapping and consolidated regression committed; CI validation pending.
