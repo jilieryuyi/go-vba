@@ -15773,3 +15773,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain runner-backed Windows Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; fix any confirmed issues.
 - Progress: confirmed same-scope redeclaration removed. Source-level fix committed; executable validation remains pending.
 - Commit: `506b200656c379d216de1c1e38153305da61c164`.
+
+
+## 2026-12-21 — SAFEARRAY and Automation CI validation recovery
+
+- [x] Recheck the latest SAFEARRAY rollback CI run and distinguish cancelled/no-job runs from test failures or passes.
+- [x] Audit the existing SAFEARRAY partial-decode cleanup regressions and Event Sink lease/close retry paths; preserve module-local test grouping.
+- [ ] Obtain runner-backed execution for Windows amd64 SAFEARRAY/Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
+- [ ] Repair any compiler, test, race, vet, or cross-compilation errors exposed by real CI job logs; keep progressing on independent work while runners are unavailable.
+- Progress: latest SAFEARRAY run #27660 (ID `50812638934`) is now `cancelled` and exposes zero jobs. This is not executable validation; all matrix checks remain pending.
