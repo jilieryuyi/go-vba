@@ -58,3 +58,8 @@
 - [x] Confirmed active lease rejection preserves one registered owner; after release, Disown detaches it and subsequent scope Close does not invoke cleanup.
 - [x] Reviewed nested SAFEARRAY recursive ownership and VariantClear retry ordering; existing regression `TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuterDestroy` covers the dependency-safe retry sequence.
 - [ ] CI pending; no test pass is claimed.
+
+- [x] Added `TestBuildNativeAutomationSafeArrayCleansUpThreeNestedLevelsInOwnershipOrder` to the existing SAFEARRAY Windows test file.
+- [x] Verified the root -> child -> grandchild insertion chain and expected clear/destroy sequence (grandchild, child, root).
+- [x] Verified repeated scope Close does not repeat cleanup.
+- [ ] CI pending for this test; no pass is claimed.
