@@ -7388,7 +7388,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				}
 			}
 		})
-	}
+	})
 }
 
 
