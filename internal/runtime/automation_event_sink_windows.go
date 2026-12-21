@@ -1647,6 +1647,13 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 		parameterIDs := make(map[int32]struct{})
 		for parameterIndex := range member.Parameters {
 			parameter := &member.Parameters[parameterIndex]
+			direction := strings.ToLower(strings.TrimSpace(parameter.Direction))
+			switch direction {
+			case "", "in", "out", "inout":
+			default:
+				return nil, fmt.Errorf("event %q parameter %q has unsupported direction %q", name, parameter.Name, parameter.Direction)
+			}
+			parameter.Direction = direction
 			if parameter.HasDefault && variantContainsObjectReference(parameter.Default) {
 				return nil, fmt.Errorf("event %q parameter %q has an unsupported object-reference default", name, parameter.Name)
 			}
