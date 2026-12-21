@@ -16880,3 +16880,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual execution logs before marking validation complete.
 - [ ] Continue reviewing directory-tree safety, nested mount behavior, and all cleanup failure diagnostics.
 - Progress: hard-link durability regression committed as 80e84116b5e0801c3962edab09354a591a94f8ce; interrupted-directory regression committed as 79cccd14a03e0993b2aa028dc5bee32f316dccb9.
+
+## 2026-12-22 — Verify directory-sync errors after successful Snapshot-temp unlink
+
+- [x] Extend the existing Linux WAL Snapshot-temp cleanup test file with a pinned-directory case that removes an owned regular stale temp and injects a directory-sync failure.
+- [x] Assert the cleanup reports the sync failure even though unlink succeeded, invokes the sync callback exactly once, and leaves the stale temp absent.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual job logs before marking validation complete.
+- [ ] Continue auditing durability around mixed batches containing both successful unlinks and rejected entries, plus WAL identity replacement during cleanup.
+- Progress: successful-unlink sync-failure regression committed as 149a8ef14cfc33598704065b9fa75fad58e38d91.
