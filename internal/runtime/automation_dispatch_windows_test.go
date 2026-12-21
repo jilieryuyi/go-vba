@@ -1512,3 +1512,79 @@ func TestNativeDISPPARAMSTransactionOperationsSerialize(t *testing.T) {
 	<-statusDone
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails(t *testing.T) {
+	firstReference := &byRefTestIdentity{
+		byRefTestReference: &byRefTestReference{value: Nothing()},
+		id: "first-dispatch-result",
+	}
+	secondReference := &byRefTestIdentity{
+		byRefTestReference: &byRefTestReference{value: Long(2)},
+		id: "second-scalar-result",
+	}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{Name: "object", Value: Nothing(), ByReference: true, Reference: firstReference, AutomationType: AutomationVTDispatch},
+			{Name: "number", Value: Long(2), ByReference: true, Reference: secondReference, AutomationType: AutomationVTI4},
+		},
+	}}
+	var scope AutomationResourceScope
+	parameters, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var vtable [3]uintptr
+	vtable[2] = 1 // The Release slot is validated before the injected call.
+	object, pointer := newByRefTestNativeCOMObject(&vtable)
+	dispatchStorage := unsafe.Slice((*byte)(parameters.byReferences[0].storage), 8)
+	binary.LittleEndian.PutUint64(dispatchStorage, uint64(pointer))
+
+	// Force the second argument to fail after the first IDispatch result has
+	// been adopted. This models a later malformed native result without
+	// invalidating the earlier COM ownership obligation.
+	parameters.byReferences[1].base = AutomationVARTYPE(0x7fff)
+	if err := parameters.SyncByReferences(); err == nil {
+		t.Fatal("SyncByReferences succeeded despite unsupported second ByRef VARTYPE")
+	}
+	if parameters.byReferences[0].pendingDispatchValue == nil {
+		t.Fatal("first decoded IDispatch result was not retained after later decode failure")
+	}
+	status := parameters.ByRefStatus()
+	if status.PendingArguments == 0 || status.Complete {
+		t.Fatalf("ByRef status after later decode failure = %#v; want pending first argument", status)
+	}
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeCOMReleaseCall = originalRelease
+		runtime.KeepAlive(object)
+	}()
+	releases := 0
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if got != pointer {
+			panic(fmt.Sprintf("IUnknown::Release pointer = %#x, want %#x", got, pointer))
+		}
+		releases++
+		if releases == 1 {
+			panic("injected first IUnknown::Release failure")
+		}
+	}
+
+	if err := scope.Close(); err == nil {
+		t.Fatal("scope Close succeeded despite injected first Release failure")
+	}
+	if parameters.byReferences[0].pendingDispatchValue == nil {
+		t.Fatal("failed Release discarded the retained decoded dispatch value")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if releases != 2 {
+		t.Fatalf("IUnknown::Release calls = %d, want 2", releases)
+	}
+	if parameters.byReferences[0].pendingDispatchValue != nil {
+		t.Fatal("decoded dispatch value remains after successful cleanup retry")
+	}
+}
