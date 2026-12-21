@@ -17309,3 +17309,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Verify that a WAL handle pinned to the original directory rejects `VerifyPathIdentity` after the pathname is replaced, and that the replacement directory remains untouched.
 - [ ] Windows native test execution and cross-platform regression remain pending CI runner assignment.
 - Progress: regression test committed as `867d03c8`; runtime validation pending.
+## WAL writer lease marker creation hardening
+
+- [x] Replace generic pathname-based O_CREATE|O_EXCL lease marker creation with a platform helper that verifies the expected parent directory identity first.
+- [x] On Linux, open the parent with O_DIRECTORY|O_NOFOLLOW and create the marker using openat relative to that pinned directory descriptor.
+- [x] On Windows, open the expected transaction-store directory handle and create the marker with NtCreateFile(FILE_CREATE) relative to RootDirectory, preventing a parent-path swap from redirecting marker creation.
+- [x] Keep a conservative verified-path fallback for other platforms.
+- [x] Add Windows regression coverage proving marker creation remains in the pinned directory after the parent pathname is replaced.
+- [ ] Run Windows/Linux/macOS tests and cross-compilation when Actions runners are assigned; no runtime pass is claimed.
+- Progress: platform helpers committed in 69ad24f4, 14c599bc, and 8b7157db; WAL lease integration cad80687; Windows regression f3993f21. Runtime validation pending.
