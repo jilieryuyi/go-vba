@@ -1,3 +1,11 @@
+
+## 2026-12-21 — Implemented-type child ITypeInfo cleanup scope
+
+- Removed the per-iteration deferred Close in ImplementedTypes. Child COM references are now released immediately after their metadata is copied, rather than accumulating deferred calls until the entire type list returns.
+- The extracted cleanup helper retains panic fallback behavior but does not redundantly call Close after normal completion; read and release errors remain independently observable.
+- Added tests in the existing automation_typelib_native_windows_test.go; no new test file created.
+- Actions run #27136 (ID 50737276565) is pending with no jobs exposed. No validation pass is claimed.
+
 ## 2026-12-21 — TypeInfo Snapshot cleanup regression coverage
 
 - Extracted the per-child snapshot/close lifecycle into `nativeAutomationSnapshotTypeInfo`. The deferred fallback now runs only when normal completion has not been reached, so a successful normal Close is not redundantly invoked.
