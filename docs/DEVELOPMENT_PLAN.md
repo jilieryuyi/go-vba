@@ -13800,3 +13800,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Implementation commit: `0617325c40d57ee20ec78b570a69b2bf88c576f3`.
 - Test commit: `01cd8d604e03493c3203c88f0950c5868e554b1b`.
 - Next: inspect CI results and continue auditing type-library metadata projection for parameter flags and dispatch argument ABI edge cases.
+
+
+## 2026-12-21 — Preserve ByRef independently from COM parameter direction
+
+- [x] Found a metadata projection gap: `typelib.Parameter.ByReference` was not represented in `NativeAutomationEventParameter`, despite the type-library model intentionally distinguishing VBA ByRef passing from COM `[in]` / `[out]` direction flags.
+- [x] Added an explicit `ByReference` field to the existing native event parameter metadata structure and projected it from type-library parameters without conflating it with Direction.
+- [x] Extended the existing native event type-library test to assert that ByRef, inout direction, and Optional metadata survive projection together; no new test file created.
+- [ ] Run focused Windows amd64 event type-library/sink tests, Linux full/race/Vet, and amd64/arm64 cross-compilation. Actions runner allocation remains pending; no runtime test pass is claimed.
+- Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commits: `1ff94bc5` (metadata field), `00173bd6` (projection), `bacf72f2` (regression).
+- Next: inspect downstream event argument adaptation and ensure the newly preserved ByRef contract is consumed where it affects argument validation and copy-back semantics, without overriding actual native VARIANT flags.
