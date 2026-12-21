@@ -13499,3 +13499,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: source leak fixed and retry ownership regression test committed; test execution is pending CI.
 - Implementation commit: `43fbece1e7f996e024f26243a916d52b1e28a16e`.
 - Test commit: `bc7264af96a498c03eeeaa93e9f16735f9a6850c`.
+
+
+## 2026-12-21 — LP-04 ReDim Preserve failed rollback cleanup ownership
+
+- [x] Fix the failure rollback path so a partially constructed ReDim result whose object-reference release fails is retained in the source array's durable cleanup queue instead of becoming unreachable when the failed result is discarded.
+- [x] Add regression coverage in the existing `internal/runtime/array_test.go`: inject a first-release failure during rollback, verify the failed result's outstanding lease remains owned, then close the source and verify cleanup retries and balances all leases.
+- [x] Reuse the consolidated runtime array test file; no new test file.
+- [ ] Focused runtime tests, Linux race/Vet, and full CI remain pending execution.
+- Status: rollback cleanup ownership fix and retry regression test committed; test execution pending CI.
+- Implementation commit: `c4af772ff90f5a091164b721fb8dce188a8494cf`.
+- Test commits: `7711ff6fc780b9bfbb9f92dbb6f2e791f843007e`, `bce348233fc5570b8dddf4b0638d94df233e3543`.
