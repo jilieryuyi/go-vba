@@ -16247,3 +16247,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep helper and parent tests in the existing `govba_test.go`; do not add a test file.
 - [ ] Validate formatting, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual CI runners.
 - Progress: regression committed as `9d600b4fd5122ba7576ff94f9cdd1b96eae20ecd`. No local test execution is claimed; runner validation is pending.
+
+
+## 2026-12-21 — Transaction panic regression formatting and recovery-registry audit
+
+- [x] Recheck the legacy `panic(nil)` subprocess regression and its test-binary environment isolation.
+- [x] Correct the import grouping in the existing `govba_test.go` so the newly added `os`/`os/exec` dependencies are gofmt-ordered; no test file added.
+- [x] Review the in-memory operation registry's reservation, fingerprint binding, monotonic commit-decision marker, fenced transitions, and evidence-gated Unknown-to-Aborted path.
+- [x] Confirm the legacy unfenced mutation APIs reject records after a positive recovery fencing epoch has been persisted; fenced mutation APIs require the exact current epoch.
+- [ ] Obtain actual Linux and Windows runner execution for formatting, full tests, race, vet, native Automation, checkptr, and amd64/arm64 cross-compilation.
+- Progress: import-only formatting correction committed as `c7a08c9de348a1b91703191a8bf46cf693e4e364`. Registry review found no additional confirmed state-machine defect; no speculative runtime change was made. Runner validation remains blocked/pending.
