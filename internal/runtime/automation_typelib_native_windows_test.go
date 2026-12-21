@@ -122,6 +122,8 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 			{Name: "value", VARTYPE: 8, Flags: typelib.ParamFlagIn},
 			{Name: "limit", VARTYPE: 3, Flags: typelib.ParamFlagIn | typelib.ParamFlagOptional | typelib.ParamFlagHasDefault, HasDefault: true, Default: &defaultValue},
 			{Name: "result", VARTYPE: 26, Flags: typelib.ParamFlagOut | typelib.ParamFlagRetval},
+			{Name: "byrefInput", VARTYPE: 26, Flags: typelib.ParamFlagIn},
+			{Name: "output", VARTYPE: 3, Flags: typelib.ParamFlagOut},
 		},
 	}
 	member := nativeAutomationFunctionMember(function)
@@ -134,12 +136,18 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 	if !member.HasVTableOffset || member.VTableOffset != 24 || member.CallingConvention != typelib.CallConventionStdCall {
 		t.Fatalf("calling metadata = %#v", member)
 	}
-	if len(member.Parameters) != 3 { t.Fatalf("parameter count = %d", len(member.Parameters)) }
+	if len(member.Parameters) != 5 { t.Fatalf("parameter count = %d", len(member.Parameters)) }
 	if !member.Parameters[1].Optional || !member.Parameters[1].HasDefault || member.Parameters[1].Default.(typelib.AutomationValue).Int64 != 7 {
 		t.Fatalf("optional parameter = %#v", member.Parameters[1])
 	}
 	if member.Parameters[2].Direction != typelib.DirectionOut || !member.Parameters[2].ByReference || !member.Parameters[2].IsRetval {
 		t.Fatalf("retval parameter = %#v", member.Parameters[2])
+	}
+	if member.Parameters[3].Direction != typelib.DirectionIn || !member.Parameters[3].ByReference {
+		t.Fatalf("VT_PTR [in] parameter mapping = %#v; want DirectionIn and ByReference", member.Parameters[3])
+	}
+	if member.Parameters[4].Direction != typelib.DirectionOut || !member.Parameters[4].ByReference {
+		t.Fatalf("non-pointer [out] parameter mapping = %#v; want DirectionOut and ByReference", member.Parameters[4])
 	}
 
 	function.FunctionKind = 4
