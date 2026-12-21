@@ -1098,7 +1098,10 @@ func nativeAutomationFunctionMember(function NativeAutomationFunctionMetadata) t
 	}
 	if member.ReturnType == "" { member.ReturnType = nativeAutomationVARTYPEName(function.ReturnVARTYPE) }
 	if function.ReturnTypeLibrary != nil { identity := *function.ReturnTypeLibrary; member.ReturnTypeLibrary = &identity }
-	if function.FunctionKind != 4 {
+	// oVft is meaningful only for virtual and pure-virtual FUNCDESCs.
+	// Non-virtual/static functions and dispatch members must not advertise a
+	// vtable slot merely because the native descriptor contains an offset field.
+	if function.FunctionKind == 0 || function.FunctionKind == 1 {
 		member.VTableOffset = function.VTableOffset
 		member.HasVTableOffset = true
 	}
