@@ -14840,3 +14840,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect runner logs and fix confirmed failures.
 - Progress: regression committed; execution validation pending.
 - Commit: `7c00ceb0b039430a7e2eefe6df850ab91345ef4a`.
+
+
+## 2026-12-21 — CoClass cancellation CI queue checkpoint
+
+- [x] Confirm the regression commit `7c00ceb0` triggered Actions Run #27342.
+- [x] Confirm Linux Go 1.23 and Windows native Automation Go 1.23 jobs were created for the regression commit.
+- [ ] Inspect actual runner steps/logs after jobs start; run focused TypeLib tests and broader race/Vet/native checks, then repair any confirmed failures.
+- Progress: regression and plan entry committed; both jobs are queued, not yet validated.
+- Related plan-update run: #27343.
