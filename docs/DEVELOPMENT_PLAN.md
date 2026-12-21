@@ -14831,3 +14831,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Inspect both job logs after allocation; run focused `internal/typelib` validation plus Linux full/race/Vet and Windows native tests/Vet/checkptr; fix any confirmed failures and continue the plan.
 - Progress: source-level CoClass/provider snapshot reuse regressions are committed; runner-backed validation remains pending (queued is not passing).
 - Commit: `ae63ff6175fa18b90e0878ee4d6e288d2026fc86`.
+
+
+## 2026-12-21 — CoClass canceled-context regression
+
+- [x] Extend the existing Provider cancellation contract to CoClass resolution: an already-canceled context must return `context.Canceled` before calling an external TypeLib Provider.
+- [x] Add the regression to the existing `internal/typelib/provider_resolution_test.go`; no additional test file.
+- [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect runner logs and fix confirmed failures.
+- Progress: regression committed; execution validation pending.
+- Commit: `7c00ceb0b039430a7e2eefe6df850ab91345ef4a`.
