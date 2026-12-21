@@ -79,3 +79,11 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Windows amd64 execution, Linux/Vet/race, and Windows cross-compilation remain outstanding. No CI pass is claimed.
 - Commits: `3dd9157da50d2527efcca81e2e35e0c838ff00e7` (implementation), `117ac19278dbcd27fb8ecaee7fc2fdab51032d6a` (tests).
 - Progress: validation is now enforced at the native decoder boundary; execution validation pending.
+## Follow-up — enum constant representation and BSTR ownership audit
+
+- [x] Added enum snapshot validation: every TKIND_ENUM member must be a VAR_CONST with a present, non-nil signed 32-bit VT_I4 value.
+- [x] Added grouped tests for valid signed values, non-constant members, missing/nil values, and incompatible unsigned/string values in the existing Windows TypeLib test file.
+- [x] Audited BSTR ownership: GetDocumentation-returned BSTRs are freed in deferred cleanup, including HRESULT failure paths; VARDESC constant BSTRs are copied to Go strings and remain owned by the VARDESC/provider, so they are not independently freed.
+- [ ] Windows amd64 native tests, Linux/Vet/race, and Windows cross-compilation remain outstanding. No CI pass is claimed.
+- Commits: 91ed077cfbc42a6460b9d3b25b9d994575d3608f (enum validation), afaaae0b7b8a15846d1f45ac31d5be938539343d (tests).
+- Progress: enum value representation is validated at the native snapshot boundary; Alias target metadata continues to preserve base type and external library identity. Runtime validation pending.
