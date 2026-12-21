@@ -8,6 +8,28 @@ import (
 	"path/filepath"
 )
 
+// removeHostArgumentTransactionWALLeaseMarker is the conservative
+// non-Linux fallback. Platforms without the Linux directory-relative
+// unlink primitive retain identity checks but cannot close the parent-path
+// replacement window.
+func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
+	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
+		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
+	}
+	currentDirectory, err := os.Stat(filepath.Dir(path))
+	if err != nil || !currentDirectory.IsDir() || !os.SameFile(directoryInfo, currentDirectory) {
+		return fmt.Errorf("govba: WAL writer lease directory changed; refusing marker removal")
+	}
+	currentMarker, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !currentMarker.Mode().IsRegular() || !os.SameFile(markerInfo, currentMarker) {
+		return fmt.Errorf("govba: WAL writer lease marker changed; refusing marker removal")
+	}
+	return os.Remove(path)
+}
+
 func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error) {
 	directory, err := os.Open(filepath.Dir(path))
 	if err != nil { return nil, nil, err }
