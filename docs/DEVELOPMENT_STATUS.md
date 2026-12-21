@@ -24397,3 +24397,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Windows native execution/Vet and Linux full suite/race/Vet remain pending CI.
 - Test commit: `595cb4a4de6369ae1175c816eb755b0d99a857c5`.
 - Status: regression authored and committed; runtime validation pending.
+
+
+## 2026-12-21 — Host ByRef transaction cleanup audit checkpoint
+
+- Latest main HEAD observed: `a81a2225c0131f44d3ea417a57b5dcc64f014c08` (`ci: validate Host transaction terminal cleanup outcomes`).
+- Actions push run #26935 (ID `50720192428`) is `pending`; no jobs/steps are exposed yet. Do not interpret queue state as successful or failed test execution.
+- Reviewed existing consolidated coverage for cancellation-detached Rollback, failed Close obligation retry, concurrent Close retry serialization, unknown Commit outcome (no Rollback), and Rollback panic plus Close error aggregation in `internal/interpreter/host_argument_transaction_concurrency_test.go`.
+- Next audit: concrete Host adapter cleanup ledger and transfer/handoff ownership for failed Stage snapshot release, dependent cleanup, and transaction Close. Add regressions only for distinct uncovered transitions and reuse existing test modules.
+- Validation: focused/full/race/Vet and Windows native/cross-compile evidence remains pending; no pass is claimed.
