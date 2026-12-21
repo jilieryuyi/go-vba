@@ -88,12 +88,24 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory *os.File, walPath
 // Hooks are scoped to one cleanup invocation; production callers do not supply
 // them. This keeps race/failure tests deterministic without global state.
 func cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory *os.File, walPath string, walFile *os.File, syncDirectory func(*os.File) error, afterQuarantine func(string) error) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, syncDirectory, nil, afterQuarantine)
+}
+
+// The enumeration hook is invocation-scoped and is used only to exercise a
+// WAL path replacement after the directory snapshot is captured but before
+// any stale-temp entry is mutated.
+func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.File, walPath string, walFile *os.File, syncDirectory func(*os.File) error, afterEnumeration func() error, afterQuarantine func(string) error) error {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
 	entries, err := directory.ReadDir(-1)
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory: %w", err)
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after WAL snapshot-temp enumeration: %w", err)
+		}
 	}
 	directoryInfo, err := directory.Stat()
 	if err != nil {
