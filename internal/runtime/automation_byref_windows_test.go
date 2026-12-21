@@ -49,6 +49,33 @@ func TestNativeAutomationByRefArgumentRoundTrip(t *testing.T) {
 	if argument.Pointer() != 0 { t.Fatal("native ByRef pointer remains after scope close") }
 }
 
+func TestNativeAutomationByRefSyncRejectsReentrantClose(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-reentrant-close", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(argument.storage), 8), 9)
+
+	var reentrantCloseErr error
+	argument.SetWriteback(func(Variant) error {
+		reentrantCloseErr = argument.Close()
+		return nil
+	})
+	if err := argument.Sync(); err != nil { t.Fatalf("Sync: %v", err) }
+	if !errors.Is(reentrantCloseErr, ErrAutomationResourceCleanupInProgress) {
+		t.Fatalf("reentrant Close error = %v, want cleanup-in-progress", reentrantCloseErr)
+	}
+	if argument.Pointer() == 0 { t.Fatal("reentrant Close freed storage during Sync") }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if got := value.Value.(int32); got != 9 { t.Fatalf("published value = %d, want 9", got) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	if argument.Pointer() != 0 { t.Fatal("scope Close did not release ByRef storage") }
+}
+
 func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
 	cell, err := NewAutomationReferenceCell("byref-decimal", AutomationValue{VARTYPE:AutomationVTDecimal, Value:"1.25"})
 	if err != nil { t.Fatal(err) }
