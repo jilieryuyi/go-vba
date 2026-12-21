@@ -1767,6 +1767,63 @@ type nativeAutomationTypeLibAttrLayout struct {
 	_ uint16
 }
 
+// NativeAutomationTypeLibraryAttrReleaseError retains a failed ReleaseTLibAttr
+// cleanup obligation so callers can retry without losing the descriptor pointer.
+type NativeAutomationTypeLibraryAttrReleaseError struct {
+	Cause   error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *NativeAutomationTypeLibraryAttrReleaseError) Error() string {
+	if err == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("%v (ITypeLib TLIBATTR release remains pending)", err.Cause)
+}
+
+func (err *NativeAutomationTypeLibraryAttrReleaseError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	return err.Cause
+}
+
+func (err *NativeAutomationTypeLibraryAttrReleaseError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil {
+		return nil
+	}
+	return err.Cleanup.Close()
+}
+
+var nativeTypeLibAttrReleaseCall = func(function, libraryPointer, descriptorPointer uintptr) {
+	syscall.SyscallN(function, libraryPointer, descriptorPointer)
+}
+
+func nativeAutomationReleaseTypeLibraryAttr(function, libraryPointer, descriptorPointer uintptr) error {
+	if descriptorPointer == 0 {
+		return nil
+	}
+	var cleanup AutomationResourceScope
+	if _, err := cleanup.Own(func() error {
+		return runNativeAutomationCallback("ITypeLib.ReleaseTLibAttr", func() error {
+			nativeTypeLibAttrReleaseCall(function, libraryPointer, descriptorPointer)
+			return nil
+		})
+	}); err != nil {
+		return &NativeAutomationTypeLibraryAttrReleaseError{
+			Cause: fmt.Errorf("register ITypeLib.ReleaseTLibAttr cleanup: %w", err), Cleanup: &cleanup,
+		}
+	}
+	if err := cleanup.Close(); err != nil {
+		runtime.KeepAlive(libraryPointer)
+		return &NativeAutomationTypeLibraryAttrReleaseError{
+			Cause: fmt.Errorf("ITypeLib.ReleaseTLibAttr: %w", err), Cleanup: &cleanup,
+		}
+	}
+	runtime.KeepAlive(libraryPointer)
+	return nil
+}
+
 type NativeAutomationTypeLibraryMetadata struct {
 	GUID NativeAutomationTypeLibGUID
 	LCID uint32
@@ -1792,15 +1849,26 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	if int32(hr) < 0 {
-		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
-		return result, fmt.Errorf("ITypeLib.GetLibAttr failed: HRESULT 0x%08X", uint32(hr))
+		failure := fmt.Errorf("ITypeLib.GetLibAttr failed: HRESULT 0x%08X", uint32(hr))
+		if attrPointer != 0 {
+			if releaseErr := nativeAutomationReleaseTypeLibraryAttr(releaseAttr, pointer, attrPointer); releaseErr != nil {
+				failure = errors.Join(failure, releaseErr)
+			}
+		}
+		return result, failure
 	}
 	if attrPointer == 0 { return result, errors.New("ITypeLib.GetLibAttr returned nil TLIBATTR") }
 	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeLibAttrLayout{}), "TLIBATTR"); err != nil {
-		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		if releaseErr := nativeAutomationReleaseTypeLibraryAttr(releaseAttr, pointer, attrPointer); releaseErr != nil {
+			return result, errors.Join(err, releaseErr)
+		}
 		return result, err
 	}
-	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	defer func() {
+		if releaseErr := nativeAutomationReleaseTypeLibraryAttr(releaseAttr, pointer, attrPointer); releaseErr != nil {
+			retErr = errors.Join(retErr, releaseErr)
+		}
+	}()
 	attr := *(*nativeAutomationTypeLibAttrLayout)(unsafe.Pointer(attrPointer))
 	result.GUID = attr.GUID
 	result.LCID = attr.LCID
