@@ -711,6 +711,7 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		syscall.SyscallN(releaseAttr, pointer, attrPointer)
 		return nil, err
 	}
+	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	functionCount := attr.FunctionCount
 	if err := nativeAutomationValidateDescriptorCount(functionCount, "FUNCDESC"); err != nil {
@@ -965,6 +966,7 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		syscall.SyscallN(releaseAttr, pointer, attrPointer)
 		return nil, err
 	}
+	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.ImplementedTypeCount
 	if err := nativeAutomationValidateDescriptorCount(count, "implemented type"); err != nil {
@@ -1097,6 +1099,7 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 		syscall.SyscallN(releaseAttr, pointer, attrPointer)
 		return nil, err
 	}
+	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.VariableCount
 	if err := nativeAutomationValidateDescriptorCount(count, "VARDESC"); err != nil {
