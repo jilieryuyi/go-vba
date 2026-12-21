@@ -20,6 +20,12 @@ type Provider interface {
 // and dispatch types are treated as their direct base-interface declarations.
 // Each identity appears once; a repeated identity on the active path is a cycle.
 func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, provider Provider, reference TypeReference) ([]TypeIdentity, error) {
+	return l.resolveInterfaceInheritanceWithProvider(ctx, provider, reference, make(map[string]*Library))
+}
+
+// resolveInterfaceInheritanceWithProvider shares validated external-library
+// snapshots with callers that need to materialize metadata from the same graph.
+func (l *Library) resolveInterfaceInheritanceWithProvider(ctx context.Context, provider Provider, reference TypeReference, libraries map[string]*Library) ([]TypeIdentity, error) {
 	if l == nil {
 		return nil, fmt.Errorf("type library is nil")
 	}
@@ -29,10 +35,30 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 	if strings.TrimSpace(reference.Name) == "" {
 		return nil, fmt.Errorf("interface reference is empty")
 	}
+	if libraries == nil {
+		libraries = make(map[string]*Library)
+	}
+	libraries[l.Identity.Key()] = l
+	load := func(owner *Library, identity Identity) (*Library, error) {
+		for _, declared := range owner.References {
+			if declared.Key() == identity.Key() {
+				if cached := libraries[identity.Key()]; cached != nil {
+					return cached, nil
+				}
+				loaded, err := loadReferencedLibrary(ctx, provider, owner, identity)
+				if err != nil {
+					return nil, err
+				}
+				libraries[identity.Key()] = loaded
+				return loaded, nil
+			}
+		}
+		return nil, fmt.Errorf("referenced type library %q is not declared by %q", identity.Key(), owner.Identity.Key())
+	}
 	rootLibrary := l
 	if reference.Library != nil {
 		var err error
-		rootLibrary, err = loadReferencedLibrary(ctx, provider, l, *reference.Library)
+		rootLibrary, err = load(l, *reference.Library)
 		if err != nil {
 			return nil, fmt.Errorf("interface %q: %w", reference.Name, err)
 		}
@@ -76,7 +102,7 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 				currentName = target
 				continue
 			}
-			loaded, err := loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
+			loaded, err := load(currentLibrary, *typ.BaseTypeLibrary)
 			if err != nil {
 				return nil, nil, fmt.Errorf("resolve interface alias %q: %w", typ.Name, err)
 			}
@@ -114,7 +140,7 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 		base := implemented.Reference
 		baseLibrary := top.library
 		if base.Library != nil {
-			baseLibrary, err = loadReferencedLibrary(ctx, provider, top.library, *base.Library)
+			baseLibrary, err = load(top.library, *base.Library)
 			if err != nil {
 				return nil, fmt.Errorf("interface %q base %q: %w", top.typ.Name, base.Name, err)
 			}
@@ -154,7 +180,8 @@ func (l *Library) ResolveInterfaceMembersWithProvider(ctx context.Context, provi
 	if l == nil {
 		return nil, fmt.Errorf("type library is nil")
 	}
-	chain, err := l.ResolveInterfaceInheritanceWithProvider(ctx, provider, reference)
+	libraries := make(map[string]*Library)
+	chain, err := l.resolveInterfaceInheritanceWithProvider(ctx, provider, reference, libraries)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +189,7 @@ func (l *Library) ResolveInterfaceMembersWithProvider(ctx context.Context, provi
 	// Reuse one validated snapshot per declaring library. A provider may return
 	// fresh snapshots on every call, so reloading for each inherited interface
 	// could otherwise mix metadata versions within one member-resolution pass.
-	owners := map[string]*Library{l.Identity.Key(): l}
+	owners := libraries
 	for _, identity := range chain {
 		if err := ctx.Err(); err != nil {
 			return nil, err
