@@ -1665,7 +1665,7 @@ func TestNativeAutomationCOMVTableMethodValidatesAddressAndEntry(t *testing.T) {
 }
 
 
-func TestNativeAutomationEventSubscriptionUnadvisePanicIsRetryable(t *testing.T) {
+func TestNativeAutomationEventSubscriptionUnadvisePanicIsRetryableAfterRetainedLease(t *testing.T) {
 	pointObject, pointPointer := newFakeNativeCOMObject(7)
 	defer runtime.KeepAlive(pointObject)
 	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
