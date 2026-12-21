@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL lease escaped-alias validation follow-up
+
+- Status: **source audit complete; test expansion planned**.
+- Confirmed the validator reads JSON field names through `json.Decoder.Token`, which yields decoded names; the existing escaped `VERSION` regression exercises that behavior. Strict decoding also rejects unknown struct fields and trailing JSON values.
+- Remaining gap: escaped-alias coverage currently exercises one field directly, while the six-field table covers ordinary case variants; stale-cleanup byte-preservation integration currently uses an ordinary uppercase alias.
+- Next: expand the existing grouped test cases to all six escaped field aliases and add the escaped-alias stale-cleanup preservation case. Keep tests in `host_argument_test.go`; no new file.
+- CI: latest main push run #28310 (ID `50888964180`, HEAD before this documentation update `fb0ddb2`) has three jobs queued (Ubuntu, Windows, macOS), all with `runner_id=null`, no steps and no logs. This is runner allocation pending, not a test failure or a pass.
+- Validation: no local execution is available through the repository connector; keep runtime validation pending until runner-backed results exist.
+
 ## 2026-12-22 — WAL lease escaped field-name alias
 
 - Status: **test committed; runtime validation pending**.
