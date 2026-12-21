@@ -17,14 +17,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
+	runtimebridge "github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // Source: host_argument_host_close_reentrant_cleanup_test.go
@@ -11578,7 +11578,7 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	if s.persistFailAt == "before-rename" { _ = tmp.Close(); return errors.New("injected failure before rename") }
 	if err := os.Rename(name, s.path); err != nil { return err }
 	if s.persistFailAt == "after-rename" { return errors.New("injected failure after rename before directory sync") }
-	if runtime.GOOS == "windows" { return nil }
+	if goruntime.GOOS == "windows" { return nil }
 	dir, err := os.Open(filepath.Dir(s.path))
 	if err != nil { return err }
 	syncErr := dir.Sync()
@@ -11834,7 +11834,7 @@ func TestAtomicMutationTestStoreRollsBackBeforePublicationFailures(t *testing.T)
 }
 
 func TestAtomicMutationTestStoreReconcilesDirectorySyncError(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" {
 		t.Skip("directory sync is not used by this fixture on Windows")
 	}
 	ctx := context.Background()
@@ -19391,9 +19391,9 @@ func TestFileMutationReceiptStoreDirectorySyncCapabilityMatchesPlatformImplement
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := runtime.GOOS != "windows"
+	want := goruntime.GOOS != "windows"
 	if got := store.DirectorySyncSupported(); got != want {
-		t.Fatalf("DirectorySyncSupported()=%v on %s; want %v", got, runtime.GOOS, want)
+		t.Fatalf("DirectorySyncSupported()=%v on %s; want %v", got, goruntime.GOOS, want)
 	}
 	var nilStore *FileHostArgumentTransactionMutationReceiptStore
 	if nilStore.DirectorySyncSupported() {
@@ -26570,7 +26570,7 @@ func TestHostArgumentTransactionRegistryWALLifecycleAfterClose(t *testing.T) {
 
 
 func TestHostArgumentTransactionRegistryWALDetectsReplacedPath(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" {
 		t.Skip("Windows does not permit renaming an open WAL file")
 	}
 	path := filepath.Join(t.TempDir(), "registry.wal")
@@ -26792,7 +26792,7 @@ func TestHostArgumentTransactionWALVerifyPathIdentity(t *testing.T) {
 }
 
 func TestHostArgumentTransactionWALVerifyPathReplacement(t *testing.T) {
-	if runtime.GOOS == "windows" { t.Skip("open-file replacement semantics differ on Windows") }
+	if goruntime.GOOS == "windows" { t.Skip("open-file replacement semantics differ on Windows") }
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
 	if err != nil { t.Fatal(err) }
@@ -29752,7 +29752,7 @@ func TestFileTransactionStagingStoreRejectsReplacedRoot(t *testing.T) {
 // Root replacement after the temporary payload is durable must be detected
 // before the store publishes into the replacement directory.
 func TestFileTransactionStagingStoreRevalidatesRootBeforePublish(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" {
 		t.Skip("renaming a directory containing an open file is not portable on Windows")
 	}
 	root := filepath.Join(t.TempDir(), "staging")
@@ -29790,7 +29790,7 @@ func TestFileTransactionStagingStoreRevalidatesRootBeforePublish(t *testing.T) {
 
 
 func TestFileTransactionStagingStoreRevalidatesRootAfterLoadRead(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" {
 		t.Skip("renaming a directory containing an open lease marker is not portable on Windows")
 	}
 	parent := t.TempDir()
@@ -30471,7 +30471,7 @@ func TestVerifiedStaleStagingLeaseDoesNotRemovePublishedPayload(t *testing.T) {
 // different process still owns the staging writer lease. After that process
 // releases the lease, reopening the store completes the same cleanup.
 func TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease(t *testing.T) {
-	if runtime.GOOS != "windows" {
+	if goruntime.GOOS != "windows" {
 		t.Skip("Windows startup recovery is platform-specific")
 	}
 	root := filepath.Join(t.TempDir(), "staging")
@@ -30910,7 +30910,7 @@ func TestPublicVersionedHostArrayAdapterValidatesAtomicSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("adapt versioned Host array: %v", err)
 	}
-	versioned, ok := adapted.(runtime.VersionedArrayArgumentReference)
+	versioned, ok := adapted.(goruntime.VersionedArrayArgumentReference)
 	if !ok {
 		t.Fatalf("adapted reference type %T does not preserve versioned array capability", adapted)
 	}
@@ -30975,7 +30975,7 @@ func TestPublicVersionedHostArrayAdapterRejectsMismatchedAtomicSnapshot(t *testi
 			if err != nil {
 				t.Fatalf("adapt versioned Host array: %v", err)
 			}
-			versioned, ok := adapted.(runtime.VersionedArrayArgumentReference)
+			versioned, ok := adapted.(goruntime.VersionedArrayArgumentReference)
 			if !ok {
 				t.Fatalf("adapted reference type %T lost versioned array capability", adapted)
 			}
@@ -31008,7 +31008,7 @@ func TestPublicVersionedHostArrayAdapterRejectsEmptyReadVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	versioned := adapted.(runtime.VersionedArrayArgumentReference)
+	versioned := adapted.(goruntime.VersionedArrayArgumentReference)
 	if _, _, _, err := versioned.ReadArrayWithMetadataAndVersion(); !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
 		t.Fatalf("empty read version error = %v, want ErrHostArrayVersionTokenInvalid", err)
 	}
@@ -31032,7 +31032,7 @@ func TestPublicVersionedHostArrayAdapterReportsEmptyPostWriteVersion(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	versioned := adapted.(runtime.VersionedArrayArgumentReference)
+	versioned := adapted.(goruntime.VersionedArrayArgumentReference)
 	_, metadata, _, err := versioned.ReadArrayWithMetadataAndVersion()
 	if err != nil {
 		t.Fatal(err)
@@ -31041,21 +31041,21 @@ func TestPublicVersionedHostArrayAdapterReportsEmptyPostWriteVersion(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = versioned.CompareAndWriteArray("v1", replacement.inner, runtime.ArrayArgumentMetadata{
+	_, err = versioned.CompareAndWriteArray("v1", replacement.inner, goruntime.ArrayArgumentMetadata{
 		ElementDefault: metadata.ElementDefault,
-		Bounds: []runtime.ArrayBound{{Lower: 1, Upper: 1}},
+		Bounds: []goruntime.ArrayBound{{Lower: 1, Upper: 1}},
 	})
 	if !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
 		t.Fatalf("empty post-write version error = %v, want ErrHostArrayVersionTokenInvalid", err)
 	}
-	if fixture.version != "v1-next" || fixture.value.inner.Kind() != runtime.ArrayKind {
+	if fixture.version != "v1-next" || fixture.value.inner.Kind() != goruntime.ArrayKind {
 		t.Fatalf("fixture did not record the committed write before reporting invalid token: version=%q kind=%v", fixture.version, fixture.value.inner.Kind())
 	}
 	gotBounds, err := fixture.value.inner.ArrayBounds()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gotBounds) != 1 || gotBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 1}) {
+	if len(gotBounds) != 1 || gotBounds[0] != (goruntime.ArrayBound{Lower: 1, Upper: 1}) {
 		t.Fatalf("post-write array bounds = %#v, want [1..1]", gotBounds)
 	}
 }
@@ -31079,7 +31079,7 @@ func TestPublicVersionedHostArrayAdapterConvertsSnapshotPanicToError(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	versioned := adapted.(runtime.VersionedArrayArgumentReference)
+	versioned := adapted.(goruntime.VersionedArrayArgumentReference)
 	_, _, _, err = versioned.ReadArrayWithMetadataAndVersion()
 	if !errors.Is(err, panicCause) {
 		t.Fatalf("snapshot panic error = %v, want wrapped cause %v", err, panicCause)
@@ -31112,7 +31112,7 @@ func TestPublicHostArrayAdapterConvertsMetadataPanicToError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	array, ok := adapted.(runtime.ArrayArgumentReference)
+	array, ok := adapted.(goruntime.ArrayArgumentReference)
 	if !ok {
 		t.Fatalf("adapter type %T does not expose ArrayArgumentReference", adapted)
 	}
