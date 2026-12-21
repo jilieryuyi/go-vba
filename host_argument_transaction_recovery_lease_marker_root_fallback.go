@@ -13,6 +13,7 @@ import (
 
 func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil { return nil, err }
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
 	return readHostArgumentTransactionRecoveryLeaseMarkerFile(filepath.Join(root, name))
 }
 
