@@ -24952,3 +24952,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No concrete transaction-level correctness defect was confirmed in this pass, so no speculative runtime change was made. Continue with a focused adversarial gap review and only add tests/fixes for demonstrated gaps.
 - Latest observed main source HEAD before this documentation checkpoint: `d8d1f5daedddf5756ecfaf1e52901b6dac066f83`. Push Actions Run #27685 (ID `50816865288`) is pending; Jobs API returns zero jobs. No runner-backed validation has executed and no pass is claimed.
 - Issue #10 remains open: repeated runner-allocation failures are infrastructure state, not evidence of Go test failures. Required Linux full/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain pending.
+
+
+## 2026-12-21 — Native ByRef multi-argument decode and STA cleanup audit
+
+- Reviewed `automation_dispatch_windows.go` and `automation_byref_windows.go`: SyncByReferences retains each successfully decoded result in the corresponding pending field before moving to the next argument. A later decode failure returns without discarding earlier pending values.
+- Verified ByRef Close drains pending dispatch/VARIANT object graphs before freeing native storage; a failed object Release returns early, preserving the pending graph and native cell for a later resource-scope Close retry.
+- Reviewed `automation_apartment_sta_windows.go`: STA shutdown retries retained callback ByRef cleanup on the owning apartment; a failed retry reopens admission rather than exiting with COM ownership stranded. Existing grouped STA tests cover cleanup retry, apartment isolation, and cleanup created by accepted tasks.
+- No concrete production defect was confirmed in this audit. Next: add a focused multi-argument decode-failure regression to the existing `automation_dispatch_windows_test.go` and verify cleanup/retry without creating another test file.
+- CI: latest observed Actions run #27687 (ID `50817604065`, HEAD `224ec957`) is Pending with zero jobs. This is runner allocation/queue state, not a test pass or source failure. Issue #10 remains open; Linux full/race/Vet, Windows native Automation/Vet/checkptr, and amd64/arm64 cross-compilation remain unverified.
