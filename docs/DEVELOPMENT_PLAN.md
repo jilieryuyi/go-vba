@@ -14576,3 +14576,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: invalid VARKIND rejection and regression coverage committed; deeper constant-type compatibility and runner-backed verification remain open.
 - Commits: `a6e0fc96`, `7175efba`.
+
+
+## 2026-12-21 — Enforce VARDESC constant-value ownership
+
+- [x] Confirmed VARDESC's value union is interpreted as a VARIANT pointer only for VAR_CONST; other VARKIND values represent non-constant storage metadata.
+- [x] Added an explicit invariant: VAR_CONST metadata must carry a decoded value, and non-constant VARKIND metadata must not expose one.
+- [x] Added grouped tests for constant/non-constant value-presence combinations in the existing Windows native TypeLib test file.
+- [ ] Constant VARIANT versus declared TYPEDESC compatibility remains under audit; aliases and enum references require Automation-aware treatment, so no naive scalar equality rule was introduced.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: VARKIND discriminants and constant-value ownership invariants now have focused validation and regression coverage; declared-type compatibility and CI verification remain open.
+- Commits: `a22b3d18`, `61a48428`.
