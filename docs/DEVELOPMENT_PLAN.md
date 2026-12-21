@@ -1,3 +1,10 @@
+## 2026-12-22 — WAL writer lease case-insensitive JSON field alias regression
+
+- [x] Add grouped table-driven coverage for case-insensitive duplicate aliases of all six recognized WAL lease marker fields (`version`, `pid`, `hostname`, `token`, `wal_path`, `created_at`).
+- [x] Add stale-cleanup integration coverage proving a complete marker with a case-insensitive duplicate field is rejected and its bytes remain unchanged.
+- [ ] Execute focused WAL lease tests, full Go tests, race, vet, and native platform CI; GitHub Actions runner availability is being monitored.
+- Progress: regression tests added to the existing consolidated `host_argument_test.go`; no new test file. Runtime execution remains pending.
+
 ## WAL writer lease pinned-directory lifecycle refactor — implementation checkpoint
 
 - [x] Retain an opened parent-directory handle in the in-process lease object from acquisition through successful release or failed-cleanup retry.
