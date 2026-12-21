@@ -259,6 +259,55 @@ func TestNativeAutomationSafeArrayElementUsesCOMDimensionOrder(t *testing.T) {
 	}
 }
 
+func TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder(t *testing.T) {
+	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall = oldCreate, oldPut
+		variantClearCall, safeArrayDestroyCall = oldClear, oldDestroy
+	}()
+	const arrayPointer = uintptr(0x556677)
+	safeArrayCreateCall = func(vartype, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
+		if vartype != uintptr(AutomationVTVariant) || dimensions != 3 || bounds == nil {
+			t.Fatalf("SafeArrayCreate args: vartype=%#x dimensions=%d bounds=%p", vartype, dimensions, bounds)
+		}
+		// SAFEARRAYBOUND is stored in reverse portable dimension order.
+		nativeBounds := unsafe.Slice((*nativeSAFEARRAYBOUND)(bounds), 3)
+		wantBounds := []nativeSAFEARRAYBOUND{{elements: 2, lower: 7}, {elements: 3, lower: -2}, {elements: 2, lower: 4}}
+		if !reflect.DeepEqual(nativeBounds, wantBounds) {
+			t.Fatalf("native bounds=%v, want %v", nativeBounds, wantBounds)
+		}
+		return arrayPointer, nil
+	}
+	var received [][]int32
+	safeArrayPutElementCall = func(got uintptr, indices, _ unsafe.Pointer) uintptr {
+		if got != arrayPointer { t.Fatalf("SafeArrayPutElement array=%#x, want %#x", got, arrayPointer) }
+		received = append(received, append([]int32(nil), unsafe.Slice((*int32)(indices), 3)...))
+		return 0
+	}
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
+	safeArrayDestroyCall = func(uintptr) uintptr { return 0 }
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 4, Upper: 5}, {Lower: -2, Upper: 0}, {Lower: 7, Upper: 8}},
+		Value: make([]AutomationValue, 12),
+	}
+	for i := range value.Value {
+		value.Value[i] = AutomationValue{VARTYPE: AutomationVTI4, Value: int32(i)}
+	}
+	var scope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil { t.Fatalf("BuildNativeAutomationSafeArray: %v", err) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close: %v", err) }
+	if len(received) != 12 { t.Fatalf("SafeArrayPutElement calls=%d, want 12", len(received)) }
+	wantFirst := []int32{8, -2, 4}
+	wantLast := []int32{7, 0, 5}
+	if !reflect.DeepEqual(received[0], wantFirst) || !reflect.DeepEqual(received[11], wantLast) {
+		t.Fatalf("first/last COM indices=%v/%v, want %v/%v", received[0], received[11], wantFirst, wantLast)
+	}
+	if array.Pointer() != 0 { t.Fatal("array pointer remains non-zero after scope cleanup") }
+}
+
 func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
 	portable := []ArrayBound{{Lower: 2, Upper: 3}, {Lower: -1, Upper: 1}}
 	got, err := nativeSafeArrayBounds(portable)
