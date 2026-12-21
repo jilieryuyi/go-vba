@@ -817,3 +817,46 @@ func TestNativeAutomationReadImplementedTypeCleanup(t *testing.T) {
 		if closes != 1 { t.Fatalf("panic cleanup calls=%d, want 1", closes) }
 	})
 }
+
+func TestNativeAutomationReadOwnedResourceCleanup(t *testing.T) {
+	t.Run("normal close exactly once", func(t *testing.T) {
+		reads, closes := 0, 0
+		value, readErr, closeErr := nativeAutomationReadOwnedResource(
+			func() (string, error) { reads++; return "copied", nil },
+			func() error { closes++; return nil },
+		)
+		if value != "copied" || reads != 1 || closes != 1 || readErr != nil || closeErr != nil {
+			t.Fatalf("value=%q reads=%d closes=%d readErr=%v closeErr=%v", value, reads, closes, readErr, closeErr)
+		}
+	})
+	t.Run("read and release errors preserved", func(t *testing.T) {
+		readFailure := errors.New("read failed")
+		_, readErr, closeErr := nativeAutomationReadOwnedResource(
+			func() (int, error) { return 0, readFailure },
+			func() error { return errors.New("release failed") },
+		)
+		if !errors.Is(readErr, readFailure) || closeErr == nil { t.Fatalf("readErr=%v closeErr=%v", readErr, closeErr) }
+	})
+	t.Run("read panic triggers one fallback release", func(t *testing.T) {
+		closes := 0
+		func() {
+			defer func() { if recover() == nil { t.Fatal("expected read panic") } }()
+			_, _, _ = nativeAutomationReadOwnedResource(
+				func() (int, error) { panic("read panic") },
+				func() error { closes++; return nil },
+			)
+		}()
+		if closes != 1 { t.Fatalf("release calls=%d, want 1", closes) }
+	})
+	t.Run("release panic is not retried", func(t *testing.T) {
+		closes := 0
+		func() {
+			defer func() { if recover() == nil { t.Fatal("expected release panic") } }()
+			_, _, _ = nativeAutomationReadOwnedResource(
+				func() (int, error) { return 1, nil },
+				func() error { closes++; panic("release panic") },
+			)
+		}()
+		if closes != 1 { t.Fatalf("release calls=%d, want 1", closes) }
+	})
+}
