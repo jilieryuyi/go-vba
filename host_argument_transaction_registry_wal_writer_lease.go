@@ -383,7 +383,10 @@ func openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(path string, exp
 
 // RemoveVerifiedStaleHostArgumentTransactionWALWriterLease removes a leftover
 // marker only after the caller has independently verified that the former
-// writer process is stopped and no other writer can access this WAL. This
+// writer process is stopped and no other writer can access this WAL. The
+// verification argument is a required, non-empty caller assertion; this
+// function neither validates its truth nor persists it as an audit record.
+// Callers that need an audit trail must retain that record separately. This
 // function does not attempt PID-based liveness detection.
 func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) (retErr error) {
 	if strings.TrimSpace(verification) == "" {
