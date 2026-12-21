@@ -17289,3 +17289,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: Windows helper implementation committed in `5c10d492`, import correction in `e6ca49c2`, and grouped regression in `bbb74c4e`; runtime validation pending.
 - [x] Follow-up review: make Windows snapshot stat open the snapshot through the same validated handle path as snapshot reads, so `statHostArgumentTransactionWALSnapshot` cannot bypass hard-link rejection.
 - Progress update: stat/read share the single-link check after commit `cd83abfa`; Windows runtime and CI execution are still pending.
+## 2026-12-22 — Pin Windows WAL open and verification to the directory handle
+
+- [x] Replace pathname-based Windows WAL open/create with `NtCreateFile(FILE_OPEN_IF)` rooted at the already-open, identity-checked transaction-store directory handle.
+- [x] Reject reparse points, non-regular entries, and WAL handles whose native hard-link count is not exactly one before returning the WAL handle.
+- [x] Change WAL path identity verification to reopen the entry relative to the pinned directory handle and compare the opened object identity; retain parent-path identity checks.
+- [x] Preserve handle-close errors when WAL open validation fails.
+- [ ] Validate Windows native build/tests and Linux/macOS regression once Actions runners are assigned; no runtime pass is claimed.
+- Progress: implementation committed in `679d6148`, imports in `e33baea5`, cleanup error aggregation in `33eac7fa`; validation pending.
