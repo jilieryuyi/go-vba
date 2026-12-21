@@ -180,6 +180,27 @@ func TestNativeAutomationParameterArrayValidation(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationReadVariantPointerValidatesAlignment(t *testing.T) {
+	if _, err := nativeAutomationReadVariantPointer(0); err == nil {
+		t.Fatal("nil constant VARIANT pointer unexpectedly accepted")
+	}
+	storage := struct {
+		_ uintptr
+		value nativeAutomationVariantLayout
+	}{value: nativeAutomationVariantLayout{VARTYPE: 3}}
+		pointer := uintptr(unsafe.Pointer(&storage.value))
+	if pointer%unsafe.Alignof(uintptr(0)) != 0 {
+		t.Fatalf("test VARIANT storage is not naturally aligned: 0x%X", pointer)
+	}
+	if _, err := nativeAutomationReadVariantPointer(pointer + 1); err == nil {
+		t.Fatal("misaligned constant VARIANT pointer unexpectedly accepted")
+	}
+	got, err := nativeAutomationReadVariantPointer(pointer)
+	if err != nil || got.VARTYPE != 3 {
+		t.Fatalf("aligned constant VARIANT = %#v, %v", got, err)
+	}
+}
+
 func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
 	if _, err := nativeAutomationReadParamDescEx(nil); err == nil {
 		t.Fatal("nil PARAMDESCEX unexpectedly accepted")
