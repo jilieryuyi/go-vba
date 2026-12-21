@@ -32841,3 +32841,11 @@ func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *tes
 		t.Fatalf("rejected cleanup changed marker: got %q, want %q", got, marker)
 	}
 }
+
+
+func TestValidateUniqueWALWriterLeaseJSONFieldsDecodesEscapedFieldNames(t *testing.T) {
+	data := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"/tmp/registry.wal","created_at":"2026-12-22T00:00:00Z","\\u0056ERSION":null}`)
+	if err := validateUniqueWALWriterLeaseJSONFields(data); err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
+		t.Fatalf("validator error=%v; want escaped case-insensitive duplicate rejection", err)
+	}
+}
