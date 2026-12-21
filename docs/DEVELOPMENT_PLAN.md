@@ -13382,3 +13382,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: implementation and regression committed; runtime validation pending.
 - Implementation commit: `50b1bf7bbd6843fcf7ec5d88c6c7190fd3da7164`.
 - Test commit: `2953967d6dce9693bda3d3290e53dc448ca8c624`.
+
+
+## 2026-12-21 — LP-03 complete symmetric Enum-shape enforcement
+
+- [x] Follow-up review caught a guard-condition omission in the first Enum-shape change: validation was still called only when an Enum identity was declared, so the new helper's plain-Long rejection branch was unreachable for ordinary Long fields/elements.
+- [x] Invoke the shape validator for every scalar Long field and every Long array default/element, passing an empty expected identity for plain Long declarations. This makes both positive and negative Enum constraints effective.
+- [x] The existing regression `TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata` exercises the previously missed scalar and array-default cases.
+- [ ] Focused tests and full Linux/Windows CI remain pending; no local execution is claimed.
+- Status: guard-condition correction committed; runtime validation pending.
+- Implementation commit: `9b561607fa260c6a539e11d53da9f396d7df38ea`.
