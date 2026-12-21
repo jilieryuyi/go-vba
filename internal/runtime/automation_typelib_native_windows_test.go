@@ -958,6 +958,24 @@ func TestNativeAutomationResolveNestedTypeDesc(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateTypeInfoDepth(t *testing.T) {
+	for _, tc := range []struct {
+		depth int
+		wantError bool
+	}{
+		{depth: 0},
+		{depth: 1},
+		{depth: 32},
+		{depth: 33, wantError: true},
+		{depth: -1, wantError: true},
+	} {
+		err := nativeAutomationValidateTypeInfoDepth(tc.depth)
+		if (err != nil) != tc.wantError {
+			t.Errorf("depth %d validation error = %v, wantError %v", tc.depth, err, tc.wantError)
+		}
+	}
+}
+
 func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.T) {
 	for _, vt := range []uint16{0x1003, 0x2003, 0x4003, 0x8003} {
 		if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: vt}, 0); err == nil {
