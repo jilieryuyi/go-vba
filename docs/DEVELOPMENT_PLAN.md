@@ -16341,16 +16341,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: workflow configuration committed; actual runner validation remains blocked by the repository's previously documented GitHub Actions runner-assignment issue (Issue #10). No CI pass is claimed.
 
 
-## 2026-12-22 — Activate Unix WAL identity regression tests
+## 2026-12-22 — Verify Unix WAL identity test build constraints
 
-- [x] Audit the new macOS/BSD validation job against the platform-specific WAL hard-link regression file.
-- [x] Replace the unprovided `unix` build tag with explicit supported GOOS constraints: Darwin, FreeBSD, OpenBSD, NetBSD, and DragonFly. The CI workflow does not pass custom build tags, so the previous constraint could leave the regression file out of native macOS and BSD cross-compilation.
-- [x] Keep the tests in the existing `host_argument_platform_unix_test.go`; no new test file.
-- [ ] Confirm the macOS job compiles and executes the Unix regression file; fix any runner-reported compile/test failures.
-- Progress: build-constraint correction committed directly to `main` as `62ec6f7906d90723f1501feac39a82e11dd755a1`. No local test execution is claimed. CI run lookup for this commit has not yet returned a push run; the prior run remains queued without runner execution.
+- [x] Inspect the Unix WAL hard-link regression build constraint against the Go 1.23 build-tag contract.
+- [x] Confirm `unix` is a predefined Go build tag for Unix and Unix-like GOOS targets; the CI workflow does not need a custom `-tags` argument.
+- [x] Revert the unnecessary explicit GOOS narrowing and preserve the portable `//go:build unix` constraint.
+- [x] Keep tests grouped in `host_argument_platform_unix_test.go`; no new test file.
+- [ ] Confirm the macOS job compiles/runs the Unix tests and BSD cross-compilation includes the platform test file.
+- Progress: an incorrect build-constraint edit (`62ec6f7906d90723f1501feac39a82e11dd755a1`) was immediately corrected by `06f93c663aedf1d13200cf4e4609ea9a8352fa4e`. The original `unix` tag was already valid since Go 1.19; no defect in the original constraint is claimed. No local test execution is claimed.
 
 ## Next WAL validation items
 
-- [ ] Verify the new Unix test file is selected by Go's build constraints on Darwin and all four BSD targets (including the configured BSD test-binary cross-compiles).
 - [ ] Obtain runner-backed Linux full/race/Vet, Windows native/full/Vet/checkptr and amd64/arm64 cross-compilation, plus macOS full/race/Vet and BSD cross-compilation.
 - [ ] Continue adversarial WAL path/lease lifecycle audit; do not mark queued or zero-step jobs as validation passes.
