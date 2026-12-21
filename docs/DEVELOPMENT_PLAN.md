@@ -4,6 +4,7 @@
 - [x] Add a shared read boundary that releases independently-owned partial snapshots when a provider returns both a value and an error.
 - [x] Apply the boundary consistently to portable validation/conversion and Windows native ByRef construction.
 - [x] Add regression coverage in the existing `internal/runtime/automation_value_test.go` for validation and conversion cleanup.
+- [x] Add a Windows amd64 regression in the existing `internal/runtime/automation_byref_windows_test.go` for a partial snapshot returned by the second read during native ByRef construction.
 - [ ] Run focused Runtime tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any failures.
 
 Validation note: source-level review and regression test added; executable Go/Windows validation remains pending CI.
