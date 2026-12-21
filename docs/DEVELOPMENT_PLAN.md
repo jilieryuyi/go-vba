@@ -18089,3 +18089,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue ACL investigation on Darwin and the remaining BSD deletion guarantees; do not infer ACL safety from traditional mode bits.
 - [ ] When Actions runners become available, execute focused WAL tests, full tests, race, vet, and native Windows/macOS jobs; repair real failures without skipping gates.
 - Progress: no production syscall changes made in this pass because the remaining fallback targets have not yet been mapped to verified API contracts. CI remains unexecuted, not failed at test-step level.
+
+
+## 2026-12-22 — AIX/Solaris descriptor-relative WAL API verification
+
+- [x] Inspect the pinned golang.org/x/sys v0.28.0 source rather than infer API availability from generic Unix build tags.
+- [x] Verify both unix.Openat and unix.Unlinkat are declared for Solaris and AIX and have generated platform implementations (zsyscall_solaris_amd64.go, zsyscall_aix_ppc64.go).
+- [x] Verify the same pinned release exports O_DIRECTORY, O_NOFOLLOW, O_CLOEXEC, O_CREAT, and O_EXCL for Solaris/amd64 and AIX/ppc64. This is sufficient API evidence for descriptor-relative exclusive marker creation and directory-relative unlink, but not for inode-conditional unlink.
+- [x] Record the remaining limitation: neither verified Unlinkat signature accepts an expected inode, so the final-component replacement race remains unless a separately verified atomic quarantine primitive is added.
+- [ ] Refactor the portable WAL lease marker helpers out of host_argument_transaction_registry_wal_fs_other.go and add a shared AIX/Solaris implementation using Openat/Unlinkat; keep the portable fallback for targets without verified primitives.
+- [ ] Add AIX/ppc64 and Solaris/amd64 cross-compile validation to CI after the implementation lands; add deterministic pinned-directory tests to the existing grouped non-Linux platform test file.
+- [ ] Native/runtime validation and full/race/vet remain pending actual Actions runner allocation.
+- Progress: AIX and Solaris are no longer an unknown API surface. Their descriptor-relative create/delete primitives are confirmed in the repository's pinned x/sys dependency; implementation and CI coverage remain open.
