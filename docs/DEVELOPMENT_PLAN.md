@@ -18695,7 +18695,8 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Restore the quarantined entry with another exclusive rename if post-quarantine inspection fails; never fall back to overwrite-capable rename or unlink the original stable name.
 - [x] Add grouped Darwin regression coverage for replacement after enumeration and `EOPNOTSUPP` fail-closed behavior.
 - [ ] Run Darwin-native tests and macOS CI; cross-compilation is not sufficient to establish APFS/HFS+ semantics.
-- [ ] Add a normal-success cleanup test and consider ACL evaluation for recovery roots; the current ownership/mode check does not inspect macOS ACL grants.
+- [x] Add a normal-success cleanup test for a verified orphan.
+- [ ] Consider ACL evaluation for recovery roots; the current ownership/mode check does not inspect macOS ACL grants.
 - [ ] Implement FreeBSD 15.1+ recovery-temp quarantine using the already audited `renameat2(RENAME_NOREPLACE)` path; explicitly refuse unsupported filesystems.
 - [ ] Keep portable fallback final check-to-remove race documented for OpenBSD/NetBSD/DragonFly/AIX/Solaris until a verified atomic primitive or safe refusal policy is implemented.
 - Progress: Darwin implementation and deterministic replacement/unsupported-primitive tests committed; native execution and ACL review remain outstanding.
