@@ -1,3 +1,12 @@
+## 2026-12-22 — Cross-platform stale WAL-temp identity parity audit
+
+- [x] Confirm Windows already captures each matching directory entry identity before its post-enumeration hook, opens children relative to the pinned directory, and compares the opened handle with the captured identity before handle-based deletion.
+- [x] Confirm Windows regression coverage already exists in `host_argument_platform_windows_test.go` as `TestWindowsWALSnapshotTempCleanupRejectsReplacementAfterEnumeration`; retain that grouped test rather than duplicating it.
+- [x] Bring Linux cleanup to the same enumerate-before-hook identity-check contract and add the matching regression in the existing Linux platform test file.
+- [ ] Keep the portable non-Linux/non-Windows fallback's documented pathname race limitation visible; assess platform-specific safe primitives before claiming equivalent protection.
+- [ ] Validate Linux, Windows and macOS with actual CI execution; current previously observed runs remain queued and do not count as passes.
+- Progress: Linux and Windows now both reject a replacement installed after enumeration; portable fallback remains explicitly weaker by design pending platform-specific hardening.
+
 ## 2026-12-22 — Preserve WAL snapshot-temp replacements across enumeration/cleanup
 
 - [x] Capture each matching stale-temp entry's file identity during the pinned-directory enumeration, before invoking the scoped post-enumeration test seam.
