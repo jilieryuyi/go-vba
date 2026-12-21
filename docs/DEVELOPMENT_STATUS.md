@@ -24942,3 +24942,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Kept coverage in the existing Event Sink Windows test module; no new test file.
 - [ ] Run focused Windows Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: source and regression committed; no CI pass is claimed until runner jobs execute.
+
+
+## 2026-12-21 — Owned ByRef transaction cleanup audit and CI checkpoint
+
+- Audited `AutomationOwnedReferenceTransaction` Begin/Read/Stage/StageBatch/Commit/Rollback and shared cleanup queue ordering in `internal/runtime/automation_owned_reference.go`.
+- Verified Begin pins cells in stable identity order and transfers failed snapshot cleanup back to the source cell; Stage/StageBatch reserve acquisition sequence before provider Clone callbacks; Commit/Rollback detach private owners and release outside transaction/cell locks.
+- Verified grouped transaction regressions remain in `internal/runtime/automation_owned_reference_test.go` (9,637 lines); no new test file was created.
+- No concrete transaction-level correctness defect was confirmed in this pass, so no speculative runtime change was made. Continue with a focused adversarial gap review and only add tests/fixes for demonstrated gaps.
+- Latest observed main source HEAD before this documentation checkpoint: `d8d1f5daedddf5756ecfaf1e52901b6dac066f83`. Push Actions Run #27685 (ID `50816865288`) is pending; Jobs API returns zero jobs. No runner-backed validation has executed and no pass is claimed.
+- Issue #10 remains open: repeated runner-allocation failures are infrastructure state, not evidence of Go test failures. Required Linux full/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain pending.
