@@ -16115,3 +16115,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_native_reference_release_retry_windows_test.go`; no additional test file or production change.
 - [ ] Execute Windows native Automation/checkptr, race, and full Go CI on actual Actions runners.
 - Progress: regression committed as `548d772e45f1fc4ee1a3e95075b9fab482588b65` (test and import commits `d4a91454d473205ccdff95a93998ece66412ef58`, `548d772e45f1fc4ee1a3e95075b9fab482588b65`); runtime execution remains unverified pending CI.
+
+
+## 2026-12-21 — Native COM concurrent Close wrapper parity
+
+- [x] Expand the existing Windows/amd64 concurrent native-reference Close regression from IUnknown alone to IUnknown, IDispatch, and generic interface wrappers.
+- [x] For each wrapper, block the first native Release while 24 concurrent Close callers execute; assert callers return only nil or the explicit close-in-progress error, exactly one native Release occurs, the owned pointer is cleared, and later Close remains idempotent.
+- [x] Keep all cases in the existing `internal/runtime/automation_native_reference_release_retry_windows_test.go`; no new test file.
+- [ ] Execute Windows native Automation/checkptr, race, and full Go CI on assigned runners. A queued workflow is not a test pass.
+- Progress: test commit `e15d25a8a3dcce9e8aaee75457f91900588becad`; implementation unchanged; validation pending Actions runner execution.
