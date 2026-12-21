@@ -29022,10 +29022,19 @@ func TestRemoveVerifiedStaleWALWriterLeaseRetriesDirectorySyncWhenMarkerAbsent(t
 	root := t.TempDir()
 	walPath := filepath.Join(root, "registry.wal")
 	markerPath := walPath + ".writer-lock"
-	if err := os.WriteFile(markerPath, []byte("stale marker"), 0600); err != nil {
+	hostname, err := os.Hostname()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(markerPath); err != nil {
+	markerData, err := json.Marshal(hostArgumentTransactionWALWriterLeaseRecord{
+		Version: 1, PID: os.Getpid(), Hostname: hostname,
+		Token: strings.Repeat("a", 32), WALPath: walPath,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(markerPath, markerData, 0600); err != nil {
 		t.Fatal(err)
 	}
 
