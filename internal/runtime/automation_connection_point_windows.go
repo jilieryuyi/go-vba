@@ -88,6 +88,32 @@ type nativeAutomationConnectionPointSource interface {
 	QueryInterface(iid NativeAutomationInterfaceID) (*NativeAutomationInterfaceReference, error)
 }
 
+// nativeAutomationCOMVTableMethod validates a COM object and one vtable
+// entry before an indirect call. The object and vtable addresses remain opaque
+// uintptr values because they are owned by COM, not Go.
+func nativeAutomationCOMVTableMethod(pointer, slot uintptr, interfaceName, label string) (uintptr, error) {
+	if pointer == 0 {
+		return 0, fmt.Errorf("%s pointer is nil", interfaceName)
+	}
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 {
+		return 0, fmt.Errorf("%s vtable is nil", interfaceName)
+	}
+	entrySize := unsafe.Sizeof(uintptr(0))
+	if slot > (^uintptr(0))/entrySize {
+		return 0, fmt.Errorf("%s %s vtable slot overflows uintptr", interfaceName, label)
+	}
+	offset := slot * entrySize
+	if offset > (^uintptr(0))-vtable {
+		return 0, fmt.Errorf("%s %s vtable address overflows uintptr", interfaceName, label)
+	}
+	method := *(*uintptr)(unsafe.Pointer(vtable + offset))
+	if method == 0 {
+		return 0, fmt.Errorf("%s %s vtable entry is NULL", interfaceName, label)
+	}
+	return method, nil
+}
+
 // FindConnectionPoint queries IConnectionPointContainer and requests the
 // outgoing event IID. The returned connection point owns its COM reference.
 func findNativeAutomationConnectionPoint(source nativeAutomationConnectionPointSource, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
@@ -98,20 +124,11 @@ func findNativeAutomationConnectionPoint(source nativeAutomationConnectionPointS
 	if pointer == 0 {
 		return nil, errors.Join(errors.New("IConnectionPointContainer reference is closed"), container.Close())
 	}
-	// pointer and vtable are COM-owned addresses returned by QueryInterface;
-	// they are foreign ABI memory, not Go allocations. Keep them opaque as uintptr.
-	// The retained connection-point reference protects this COM-owned object
-	// and vtable while Unadvise is in flight; both addresses stay opaque.
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 {
-		return nil, errors.Join(errors.New("IConnectionPointContainer vtable is NULL"), container.Close())
-	}
 	// IConnectionPointContainer: IUnknown[0..2], EnumConnectionPoints[3],
-	// FindConnectionPoint[4].
-	// The vtable slot is likewise a foreign COM function address.
-	find := *(*uintptr)(unsafe.Pointer(vtable + 4*unsafe.Sizeof(uintptr(0))))
-	if find == 0 {
-		return nil, errors.Join(errors.New("IConnectionPointContainer::FindConnectionPoint entry is NULL"), container.Close())
+	// FindConnectionPoint[4]. The COM object/vtable remain opaque.
+	find, methodErr := nativeAutomationCOMVTableMethod(pointer, 4, "IConnectionPointContainer", "FindConnectionPoint")
+	if methodErr != nil {
+		return nil, errors.Join(methodErr, container.Close())
 	}
 	iid := nativeCOMGUID(outgoingIID)
 	var result uintptr
@@ -207,14 +224,10 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 		reservationActive = false
 	}
 	defer rollbackReservation()
-	// The connection-point object and its vtable are COM-owned foreign ABI memory.
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint vtable is NULL") }
 	// IConnectionPoint: IUnknown[0..2], GetConnectionInterface[3],
 	// GetConnectionPointContainer[4], Advise[5], Unadvise[6].
-	// This slot is a native COM code address, not a Go function pointer.
-	advise := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
-	if advise == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint::Advise entry is NULL") }
+	advise, methodErr := nativeAutomationCOMVTableMethod(pointer, 5, "IConnectionPoint", "Advise")
+	if methodErr != nil { rollbackReservation(); return nil, methodErr }
 	var cookie uint32
 	var hr uintptr
 	// cookie is Go-owned synchronous output storage; keep its address within
@@ -294,20 +307,13 @@ func (subscription *NativeAutomationEventSubscription) Unadvise() error {
 	}
 	pointer := point.pointer
 	point.mu.Unlock()
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 {
+	// Unadvise is a foreign COM code address read from the native vtable.
+	unadvise, methodErr := nativeAutomationCOMVTableMethod(pointer, 6, "IConnectionPoint", "Unadvise")
+	if methodErr != nil {
 		subscription.mu.Lock()
 		subscription.unadvising = false
 		subscription.mu.Unlock()
-		return errors.New("IConnectionPoint vtable is NULL")
-	}
-	// Unadvise is another foreign COM code address read from the native vtable.
-	unadvise := *(*uintptr)(unsafe.Pointer(vtable + 6*unsafe.Sizeof(uintptr(0))))
-	if unadvise == 0 {
-		subscription.mu.Lock()
-		subscription.unadvising = false
-		subscription.mu.Unlock()
-		return errors.New("IConnectionPoint::Unadvise entry is NULL")
+		return methodErr
 	}
 	var hr uintptr
 	callErr := runNativeAutomationCallback("IConnectionPoint::Unadvise", func() error {
