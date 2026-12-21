@@ -25107,3 +25107,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestWALWriterLeaseRefusesDirectoryReplacement` to the existing `host_argument_test.go`. The regression verifies a replacement directory containing byte-identical marker data is neither adopted nor modified; after restoring the original directory, the retained lease can be released.
 - No new test file was created. Implementation commit: `509ed26d5bc314ac5957d723799444f2c8c0b72e`; regression commit: `48936f16685b0eb0e661832a53d88488fa836925`.
 - [ ] Runner-backed focused WAL tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain pending. Queued jobs are not validation passes.
+
+### CI checkpoint — 2026-12-22 00:07 +08:00
+
+- WAL writer-lease directory-identity implementation: `509ed26d`; regression in the existing `host_argument_test.go`: `48936f16`.
+- Applied gofmt-compatible formatting/import ordering in the touched implementation and test files (`599e7717`, `f1eb2be7`).
+- Latest observed push run #27872 (ID `50841899216`, HEAD `599e7717`) has Linux Go 1.23 and Windows native Automation jobs queued; neither has a runner assignment or executed steps. Runs #27868–#27872 are queued. No runner-backed pass or source failure is claimed.
+- The new directory-replacement regression and full Linux/Windows validation remain pending actual runner execution. Continue with the next WAL recovery/path-identity audit independently of the queue.
