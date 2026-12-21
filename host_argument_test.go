@@ -28561,6 +28561,57 @@ func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsReplacedMarker(t *testing.
 	}
 }
 
+func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsSymlinkReplacement(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	original := []byte("owned marker")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directoryHandle, err := os.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	target := filepath.Join(t.TempDir(), "external-marker-target")
+	const targetPayload = "external target must remain unchanged"
+	if err := os.WriteFile(target, []byte(targetPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	displaced := path + ".original"
+	if err := os.Rename(path, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directoryHandle, path, directoryInfo, markerInfo); err == nil {
+		t.Fatal("pinned-directory marker removal unexpectedly accepted a symlink replacement")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("replacement symlink was modified: info=%v err=%v", info, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != targetPayload {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, err)
+	}
+	got, err = os.ReadFile(displaced)
+	if err != nil || !bytes.Equal(got, original) {
+		t.Fatalf("displaced original marker changed: data=%q err=%v", got, err)
+	}
+}
+
 func TestWALWriterLeaseFailedCreateCleanupRetriesDirectorySyncAfterMarkerRemoval(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "retry-directory-sync.wal.writer-lock")
