@@ -1,3 +1,10 @@
+## 2026-12-21 — Cover multi-level nested VT_BYREF snapshot ownership
+
+- [x] Add rollback coverage for a VT_BYREF object snapshot nested inside an inner SAFEARRAY when a later outer-array sibling fails conversion.
+- [x] Add the success counterpart: ownership transfers through multiple SAFEARRAY levels and is released exactly once when the returned Variant is closed.
+- [x] Keep both regressions beside existing Automation value conversion tests in `internal/runtime/automation_value_test.go`; no new test file.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: nested-depth regressions committed; execution validation pending.
 ## 2026-12-21 — Retry failed leaves in mixed nested Array/UDT cleanup
 
 - [x] Extend the existing mixed nested cleanup fixture to inject a transient returned error as well as a panic.

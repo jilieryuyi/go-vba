@@ -1905,3 +1905,91 @@ func TestAutomationBSTRAndSafeArrayPreserveAllocatedEmptyUTF16Payload(t *testing
 	if err != nil { t.Fatalf("SAFEARRAY item TextUTF16: %v", err) }
 	if itemUnits == nil { t.Fatal("nested SAFEARRAY BSTR round trip collapsed allocated-empty payload") }
 }
+
+
+func TestAutomationValueToVariantRollsBackDeeplyNestedByRefSnapshotOnOuterFailure(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/deep-nested-byref-rollback",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: -1, Upper: -1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+		},
+	}
+	outer := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 3, Upper: 4}},
+		Value: []AutomationValue{
+			inner,
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+
+	if _, err := AutomationValueToVariant(outer); err == nil {
+		t.Fatal("expected outer sibling Decimal conversion to fail")
+	}
+	if object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("deeply nested ByRef snapshot cleanup = %v, want exactly one Release", object.lastClone)
+	}
+	if object.closed != 0 {
+		t.Fatal("deeply nested rollback released the source reference-cell object")
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
+
+func TestAutomationValueToVariantTransfersDeeplyNestedByRefSnapshotOnSuccess(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/deep-nested-byref-success",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 2, Upper: 2}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+		},
+	}
+	outer := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value:   []AutomationValue{inner},
+	}
+	converted, err := AutomationValueToVariant(outer)
+	if err != nil {
+		t.Fatalf("convert deeply nested ByRef arrays: %v", err)
+	}
+	if object.lastClone == nil || object.lastClone.closed != 0 {
+		t.Fatalf("successful deeply nested snapshot should remain owned by result; clone=%v", object.lastClone)
+	}
+	if err := CloseAutomationVariantObjects(converted); err != nil {
+		t.Fatalf("close deeply nested converted Variant: %v", err)
+	}
+	if object.lastClone.closed != 1 {
+		t.Fatalf("deeply nested snapshot Release calls = %d, want 1", object.lastClone.closed)
+	}
+	if object.closed != 0 {
+		t.Fatal("closing converted result released the source reference-cell object")
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
