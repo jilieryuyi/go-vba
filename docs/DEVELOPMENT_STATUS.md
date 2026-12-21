@@ -24808,3 +24808,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Actions Run #27283 (ID `50762057006`, plan update HEAD `6340a277`) completed as `cancelled`; Jobs endpoint returned zero jobs.
 - These runs provide no test evidence. Latest documentation-only status commit does not itself have a push run; the next source/test commit should be allowed to remain at HEAD long enough for Actions to allocate jobs.
 - Implementation and both regression variants remain committed on `main`; focused TypeLib and platform matrix validation remain pending.
+
+## 2026-12-21 — Event Sink allocator panic rollback regression
+
+- Test commit: `292a541af4565309a7b7fddbc7005f92102f5aa7`.
+- Extended `internal/runtime/automation_event_sink_windows_test.go` with a second-allocation callback that returns a non-NULL vtable output and then panics.
+- The regression asserts the panic is surfaced, the vtable cleanup is attempted before the object, a failed first VirtualFree remains retryable, and completed frees are never repeated.
+- No new test file was created; the test remains with the Event Sink allocation/cleanup cases.
+- Actions run #27594 (ID `50802416675`) for the previous documentation HEAD `69fe3842` is pending and currently exposes zero jobs. The new test commit and this status update need runner-backed execution; no pass is claimed.
+- Status: implementation/test source committed; focused Windows tests, Linux full/race/Vet, Windows Automation/Vet/checkptr, and amd64/arm64 cross-compilation remain pending.
