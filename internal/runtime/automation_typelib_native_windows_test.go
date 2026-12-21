@@ -573,6 +573,23 @@ func TestNativeAutomationValidateVariableVARTYPE(t *testing.T) {
 		value typelib.AutomationValue
 		wantError bool
 	}{
+		{name: "empty scalar", declared: 0, value: typelib.AutomationValue{Kind: typelib.VariantEmpty}},
+		{name: "null scalar", declared: 1, value: typelib.AutomationValue{Kind: typelib.VariantNull}},
+		{name: "signed short", declared: 2, value: typelib.AutomationValue{Kind: typelib.VariantI2, Int64: -7}},
+		{name: "single precision", declared: 4, value: typelib.AutomationValue{Kind: typelib.VariantR4, Float64: 1.5}},
+		{name: "double precision", declared: 5, value: typelib.AutomationValue{Kind: typelib.VariantR8, Float64: 1.5}},
+		{name: "currency", declared: 6, value: typelib.AutomationValue{Kind: typelib.VariantCurrency, Text: "1.2500"}},
+		{name: "date", declared: 7, value: typelib.AutomationValue{Kind: typelib.VariantDate, Float64: 1}},
+		{name: "string", declared: 8, value: typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: "value"}},
+		{name: "error", declared: 10, value: typelib.AutomationValue{Kind: typelib.VariantError, ErrorCode: -1}},
+		{name: "boolean", declared: 11, value: typelib.AutomationValue{Kind: typelib.VariantBool, Bool: true}},
+		{name: "decimal", declared: 14, value: typelib.AutomationValue{Kind: typelib.VariantDecimal, Text: "1.25"}},
+		{name: "signed byte", declared: 16, value: typelib.AutomationValue{Kind: typelib.VariantI1, Int64: -7}},
+		{name: "unsigned byte", declared: 17, value: typelib.AutomationValue{Kind: typelib.VariantUI1, Uint64: 7}},
+		{name: "unsigned short", declared: 18, value: typelib.AutomationValue{Kind: typelib.VariantUI2, Uint64: 7}},
+		{name: "signed long long", declared: 20, value: typelib.AutomationValue{Kind: typelib.VariantI8, Int64: -7}},
+		{name: "unsigned long long", declared: 21, value: typelib.AutomationValue{Kind: typelib.VariantUI8, Uint64: 7}},
+		{name: "unsigned int uses unsigned long storage", declared: 23, value: typelib.AutomationValue{Kind: typelib.VariantUI4, Uint64: 7}},
 		{name: "matching signed long", declared: 3, value: typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}},
 		{name: "VT_INT uses signed long storage", declared: 22, value: typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}},
 		{name: "matching unsigned long", declared: 19, value: typelib.AutomationValue{Kind: typelib.VariantUI4, Uint64: 7}},
@@ -580,6 +597,8 @@ func TestNativeAutomationValidateVariableVARTYPE(t *testing.T) {
 		{name: "variant accepts scalar", declared: 12, value: typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: "value"}},
 		{name: "user-defined enum accepts integer payload", declared: 29, value: typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}},
 		{name: "mismatched signedness", declared: 3, value: typelib.AutomationValue{Kind: typelib.VariantUI4}, wantError: true},
+		{name: "mismatched integer width", declared: 2, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
+		{name: "mismatched date", declared: 7, value: typelib.AutomationValue{Kind: typelib.VariantR8, Float64: 1}, wantError: true},
 		{name: "mismatched string", declared: 8, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
 		{name: "unsupported modifier", declared: 0x2003, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
 	} {
@@ -589,6 +608,9 @@ func TestNativeAutomationValidateVariableVARTYPE(t *testing.T) {
 				t.Fatalf("validation error = %v, wantError %v", err, tc.wantError)
 			}
 		})
+	}
+	if err := nativeAutomationValidateVariableVARTYPE(3, nil); err == nil {
+		t.Fatal("nil constant payload unexpectedly accepted")
 	}
 }
 

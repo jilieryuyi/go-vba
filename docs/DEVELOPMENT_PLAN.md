@@ -1,3 +1,11 @@
+## 2026-12-21 — TypeLib constant VARTYPE compatibility matrix
+
+- [x] Expand the existing grouped native TypeLib validation table across all supported scalar VARTYPE-to-VARIANT mappings, including signed/unsigned widths, currency, date, decimal, error, and Boolean.
+- [x] Add explicit rejection coverage for nil constant payloads and mismatched integer-width/date representations.
+- [x] Keep all cases in `internal/runtime/automation_typelib_native_windows_test.go`; no new test file.
+- [ ] Await actual Windows native Actions execution and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; queued/cancelled runs are not passes.
+- Progress: regression matrix authored and committed; runtime validation remains pending.
+
 ## 2026-12-21 — Retry independent TypeLib BSTR output cleanup failures
 
 - [x] Extend the existing Windows native TypeLib test module with two independently failing BSTR frees in one cleanup pass.
