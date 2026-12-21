@@ -87,13 +87,39 @@ func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
 
 	for _, size := range []uint32{0, 4, uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})) - 1} {
 		descriptor.Size = size
-		if _, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err == nil {
+		if _, err := nativeAutomationReadParamDescEx(unsafe.Pointer(&descriptor)); err == nil {
 			t.Errorf("PARAMDESCEX size %d unexpectedly accepted", size)
 		}
 	}
 	descriptor.Size = uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{}))
 	if got, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err != nil || got.Default.VARTYPE != 3 {
 		t.Fatalf("valid descriptor after truncated cases = %#v, %v", got, err)
+	}
+}
+
+func TestNativeAutomationParameterDefaultFlagGate(t *testing.T) {
+	// FOPT without FHASDEFAULT must not inspect Extra, even when it is nil.
+	if value, hasDefault, err := nativeAutomationParameterDefault(0x0010, nil); err != nil || hasDefault || value != nil {
+		t.Fatalf("optional-only parameter default = %#v, %v, %v", value, hasDefault, err)
+	}
+	if value, hasDefault, err := nativeAutomationParameterDefault(0, nil); err != nil || hasDefault || value != nil {
+		t.Fatalf("parameter without default flags = %#v, %v, %v", value, hasDefault, err)
+	}
+	if _, hasDefault, err := nativeAutomationParameterDefault(0x0020, nil); err == nil || hasDefault {
+		t.Fatalf("FHASDEFAULT with nil descriptor = hasDefault %v, err %v", hasDefault, err)
+	}
+
+	descriptor := nativeAutomationParamDescExLayout{
+		Size: uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})),
+		Default: nativeAutomationVariantLayout{VARTYPE: 3},
+	}
+	value, hasDefault, err := nativeAutomationParameterDefault(0x0020, unsafe.Pointer(&descriptor))
+	if err != nil || !hasDefault || value == nil || value.Kind != typelib.VariantI4 {
+		t.Fatalf("FHASDEFAULT with valid descriptor = %#v, %v, %v", value, hasDefault, err)
+	}
+	descriptor.Size = 4
+	if _, hasDefault, err := nativeAutomationParameterDefault(0x0020, unsafe.Pointer(&descriptor)); err == nil || hasDefault {
+		t.Fatalf("FHASDEFAULT with truncated descriptor = hasDefault %v, err %v", hasDefault, err)
 	}
 }
 
