@@ -522,8 +522,8 @@ func TestNativeAutomationValidateVariableFlags(t *testing.T) {
 	}{
 		{name: "no flags"},
 		{name: "read only", flags: 0x0001},
-		{name: "all documented flags", flags: 0x1fff},
-		{name: "immediate bind", flags: 0x1000},
+		{name: "all documented flags", flags: typelib.VarFlagKnownMask},
+		{name: "immediate bind", flags: typelib.VarFlagImmediateBind},
 		{name: "first reserved bit", flags: 0x2000, wantError: true},
 		{name: "high reserved bit", flags: 0x8000, wantError: true},
 		{name: "documented and reserved", flags: 0x1001 | 0x4000, wantError: true},
