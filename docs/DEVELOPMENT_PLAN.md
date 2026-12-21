@@ -1,3 +1,14 @@
+## WAL writer lease pinned-directory lifecycle refactor — implementation checkpoint
+
+- [x] Retain an opened parent-directory handle in the in-process lease object from acquisition through successful release.
+- [x] Verify the retained handle identifies the originally inspected directory before marker creation.
+- [x] Use the retained directory handle for directory durability sync instead of reopening the parent pathname.
+- [x] Close the retained handle on successful final release and before retrying acquisition after prior final-cleanup failure; preserve the zero-reference entry if close fails so cleanup can be retried.
+- [ ] Route marker removal and failed-create cleanup through the retained directory handle on Linux, Windows, and portable implementations; current helpers still reopen/use the pathname.
+- [ ] Add focused regression coverage for retained-handle ownership, parent replacement, sync failure, and close failure in existing grouped WAL test files.
+- [ ] Run Go tests, race, vet, and all native CI jobs.
+- Progress: first source slice committed as `8bb03702`, with close-error bookkeeping correction `114c8315` and reacquire cleanup `09a781b6`. This is a partial lifecycle refactor, not completion: marker cleanup remains pathname-based and needs the next increment.
+
 ## 2026-12-22 — WAL writer lease pinned-directory lifecycle refactor (continuation)
 
 - [ ] Introduce an owned, closeable parent-directory handle in the lease object; capture identity from that handle rather than a one-time pathname Stat.
