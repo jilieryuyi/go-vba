@@ -15594,3 +15594,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows amd64 Event Sink tests, full Linux tests/race/vet, and Windows amd64/arm64 cross-compilation on actual CI runners; repair any confirmed failures.
 - Progress: implementation and regression committed; executable validation remains pending.
 - Commits: 84572ef9832130b1d02a078603ceb713db74751a, 645f24beab4714c16e1f674e5076a3453fda7528.
+
+
+## 2026-12-21 — Normalize SAFEARRAY reentrant-close regression formatting
+
+- [x] Re-audit SAFEARRAY close/read pinning, reentrant callbacks, deferred destroy, and retryable temporary VARIANT cleanup.
+- [x] Normalize the two mis-indented native GetElement callback assignments in the existing reentrant-close test file; keep the test grouping unchanged.
+- [x] Confirm the existing regressions already cover reentrant Close during GetElement and SafeArrayDestroy, plus failed deferred destruction retried through the owning scope.
+- [ ] Obtain runner-backed Windows amd64 SAFEARRAY tests and full Linux/race/vet/Windows cross-compilation results; repair any confirmed failures.
+- Progress: source audit and test formatting correction committed; no new ownership defect established in this pass. Executable validation remains pending.
+- Commit: `3f97b9e148e69fb12a4fff6e87cf077d54e18ad0`.
