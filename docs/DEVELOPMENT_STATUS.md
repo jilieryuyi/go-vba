@@ -24552,3 +24552,6 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Source commit: adb570dcc48df221a49c03f8ef8e4a25ee223583.
 - Test commit: afd056bf6af1e492625bc063a68f95aae0fdc686.
 - CI: no push workflow run was returned for the test commit at checkpoint; no execution pass is claimed.
+
+
+- CI checkpoint: Run #27078 (ID 50732107800) for source commit adb570dc and Run #27079 (ID 50732125797) for test commit afd056bf both completed as cancelled; neither exposed jobs. This is not a test failure or a pass. Windows native execution, Vet/checkptr, Linux suite, and cross-compilation remain pending.
