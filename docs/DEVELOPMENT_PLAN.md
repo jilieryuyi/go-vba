@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL lease platform deletion-path audit
+
+- [x] Re-audit the actual platform implementations instead of treating all non-Linux platforms alike.
+- [x] Confirm Linux lease-marker removal pins the directory, checks owner/non-writable permissions and single-link identity, quarantines with `renameat2(RENAME_NOREPLACE)`, reopens and verifies the quarantined inode, then removes it with directory-relative `unlinkat`.
+- [x] Confirm Windows lease-marker removal opens the marker relative to the retained directory and applies delete disposition to the verified open file handle; it also rejects reparse points and multi-link files.
+- [x] Isolate the remaining pathname check-then-`os.Remove` limitation to the portable `host_argument_transaction_registry_wal_fs_other.go` fallback (including platforms using that build variant). Parent-relative verification alone does not make its final unlink identity-conditional.
+- [ ] Decide whether the portable fallback's supported threat model can be explicitly constrained/documented, or whether a platform-specific handle-relative delete primitive is justified; do not claim the race is closed by another pre-unlink stat.
+- [ ] Runner-backed focused tests, full suite, race, vet, and Windows/macOS native validation remain pending.
+- Progress: Linux and Windows deletion paths have stronger handle/quarantine protections than the portable fallback. The outstanding TOCTOU item is now scoped to the fallback implementation; no unsupported security guarantee is claimed.
+
 ## 2026-12-22 — Verified stale WAL lease cleanup sync retry
 
 - [x] Fix the retry gap in `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease`: when a prior attempt removed the marker but directory sync failed, a later verified cleanup now retries the pinned-directory durability barrier even though the marker is absent.
