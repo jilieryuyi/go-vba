@@ -1,11 +1,11 @@
 ## 2026-12-22 — WAL lease escaped-alias validation follow-up
 
-- Status: **source audit complete; test expansion planned**.
-- Confirmed the validator reads JSON field names through `json.Decoder.Token`, which yields decoded names; the existing escaped `VERSION` regression exercises that behavior. Strict decoding also rejects unknown struct fields and trailing JSON values.
-- Remaining gap: escaped-alias coverage currently exercises one field directly, while the six-field table covers ordinary case variants; stale-cleanup byte-preservation integration currently uses an ordinary uppercase alias.
-- Next: expand the existing grouped test cases to all six escaped field aliases and add the escaped-alias stale-cleanup preservation case. Keep tests in `host_argument_test.go`; no new file.
-- CI: latest main push run #28310 (ID `50888964180`, HEAD before this documentation update `fb0ddb2`) has three jobs queued (Ubuntu, Windows, macOS), all with `runner_id=null`, no steps and no logs. This is runner allocation pending, not a test failure or a pass.
-- Validation: no local execution is available through the repository connector; keep runtime validation pending until runner-backed results exist.
+- Status: **expanded regression tests committed; runtime validation pending**.
+- Source audit confirmed `json.Decoder.Token` compares decoded field-name strings; strict struct decoding rejects unknown fields and the follow-up decode rejects trailing JSON values.
+- Commit `fdb5a20a`: expanded the existing `host_argument_test.go` validator regression to cover escaped aliases for all six recognized fields (`version`, `pid`, `hostname`, `token`, `wal_path`, `created_at`). The stale-cleanup integration fixture now uses an escaped alias and still asserts the marker bytes remain unchanged after rejection.
+- Documentation commit `c1c22e89` records the plan progress. No production code or extra test file was added.
+- CI: latest confirmed run #28310 (ID `50888964180`, HEAD `fb0ddb2`) and the subsequent documentation-triggered runs #28311/#28312 remain queued with no assigned runners, steps, or logs. The workflow run lookup for the test commit has not yet returned a run.
+- Validation: no local execution is available through the repository connector; no test, race, vet, or platform pass is claimed. Check Actions again and fix any actual failure while continuing the WAL audit.
 
 ## 2026-12-22 — WAL lease escaped field-name alias
 
