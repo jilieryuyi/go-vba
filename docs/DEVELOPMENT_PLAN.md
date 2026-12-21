@@ -17445,3 +17445,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Format the newly added Linux, Windows, and portable platform helper/test blocks with gofmt-compatible layout.
 - [ ] Execute the focused lease tests and full CI matrix. Latest commits are queued behind the Actions runner-allocation issue; formatting and runtime test outcomes remain unverified until jobs execute.
 - Progress: implementation and deterministic retry coverage are in place; actual test execution remains the outstanding acceptance gate.
+
+
+## 2026-12-22 — WAL retained-directory cleanup retry and path replacement semantics
+
+- [x] Correct the failed-acquisition cleanup regression for a replaced parent path: cleanup now deliberately operates on the original pinned directory and removes only the original marker, leaving a marker created in the replacement directory untouched.
+- [x] Keep the same-directory marker-substitution regression fail-closed; a replacement inode is never removed as though it were owned by the failed acquire.
+- [x] Add deterministic retry coverage: after a same-directory marker substitution causes cleanup to fail, restore the original inode and verify the next acquire completes cleanup before creating a new lease.
+- [x] Update explicit stale cleanup to close its pinned directory exactly once and to preserve close errors on the success path.
+- [ ] Validate actual Linux/Windows/macOS test execution, race, vet, and cross-compilation. Latest Actions run `50883983180` for main SHA `14ad115f3bcdd717020d7a6b13012119da393557` is queued; each job has `steps=null` and no logs. This is not a test pass.
+- Progress: source lifecycle, stale cleanup, platform replacement regressions, and deterministic retry test are implemented; CI execution remains the acceptance blocker.
