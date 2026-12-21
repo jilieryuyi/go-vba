@@ -28561,6 +28561,54 @@ func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsReplacedMarker(t *testing.
 	}
 }
 
+func TestWALWriterLeaseFailedCreateCleanupRetriesDirectorySyncAfterMarkerRemoval(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "retry-directory-sync.wal.writer-lock")
+	if err := os.WriteFile(path, []byte("created marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directoryHandle, err := os.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
+	createdInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	injected := errors.New("injected failed-create directory sync failure")
+	syncCalls := 0
+	syncDirectory := func(*os.File) error {
+		syncCalls++
+		if syncCalls == 1 {
+			return injected
+		}
+		return nil
+	}
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarkerWithSync(
+		directoryHandle, path, directoryInfo, createdInfo, syncDirectory,
+	); !errors.Is(err, injected) {
+		t.Fatalf("first failed-create cleanup = %v, want injected sync failure", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker after first cleanup = %v, want removed marker", err)
+	}
+
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarkerWithSync(
+		directoryHandle, path, directoryInfo, createdInfo, syncDirectory,
+	); err != nil {
+		t.Fatalf("retry cleanup after marker removal did not persist directory: %v", err)
+	}
+	if syncCalls != 2 {
+		t.Fatalf("directory sync calls = %d, want a retry despite missing marker", syncCalls)
+	}
+}
+
 func TestWALWriterLeaseFailedAcquireCleanupPreservesReplacedMarker(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "operations.wal.writer-lock")
