@@ -24,13 +24,19 @@ func TestWALSnapshotPortableRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 		t.Skipf("symlink unavailable: %v", err)
 	}
 
-	if _, err := statHostArgumentTransactionWALSnapshot(nil, walPath); err == nil {
+	directory, err := os.Open(filepath.Dir(walPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	if _, err := statHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
 		t.Fatal("snapshot stat accepted a symlink entry")
 	}
-	if _, err := openHostArgumentTransactionWALSnapshot(nil, walPath); err == nil {
+	if _, err := openHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
 		t.Fatal("snapshot open accepted a symlink entry")
 	}
-	if _, err := readHostArgumentTransactionWALSnapshot(nil, walPath); err == nil {
+	if _, err := readHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
 		t.Fatal("snapshot read accepted a symlink entry")
 	}
 	got, err := os.ReadFile(target)
