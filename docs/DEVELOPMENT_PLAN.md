@@ -16169,3 +16169,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_resources_test.go`; no additional test file.
 - [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and cross-compilation on actual CI runners.
 - Progress: regression `7f5beaf2510605c138a1e5dcd31a0b8cd3543607`; runtime fix `83906065c6e7a0121356f22fd2e9089f05224f75`; CI validation pending.
+
+## 2026-12-21 — Direct resource Close racing dependency-group transfer
+
+- [x] Add a 256-iteration concurrent regression where direct Close of a prerequisite races `TransferResourcesTo` for the complete dependency-connected group (transfer arguments intentionally reversed).
+- [x] Assert either outcome is ownership-consistent: transfer wins and both resources belong to target, or direct Close wins and transfer is rejected with both resources retained by source.
+- [x] Verify prerequisite and dependent cleanup each execute exactly once and remaining scope cleanup completes.
+- [x] Reuse `internal/runtime/automation_resources_test.go`; no production change or extra test file.
+- [ ] Execute Go test/race and Windows native Automation/checkptr on assigned CI runners.
+- Progress: test committed as `b5286b253b32e7527b41bccdf53cdd7bc589edc4`; CI validation pending.
