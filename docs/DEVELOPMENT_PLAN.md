@@ -1,3 +1,12 @@
+## 2026-12-21 — Preserve caller SAFEARRAY during ByRef replacement failure
+
+- [x] Audit the `SAFEARRAY(VARIANT)` ByRef write-back ordering and identify the destructive gap between releasing the caller's old array and transferring the replacement.
+- [x] Transfer the replacement descriptor before destroying the caller's current descriptor, so a transfer failure leaves the caller's original VARIANT untouched.
+- [x] If destruction of the old descriptor fails after transfer, register cleanup of the transferred replacement in the construction scope and retry cleanup through that scope; retain the obligation if native cleanup continues to fail.
+- [x] Add regression coverage to the existing `automation_event_sink_windows_test.go` for old-array destruction failure, replacement cleanup, and preservation/readability of the caller's original array.
+- [ ] Verify the Windows native test, full Windows/Vet/checkptr and Linux full/race/Vet jobs on actual runners.
+- Progress: commits `393d2f7f` (write-back ordering and rollback), `02cc9cb5` (regression), `15d50ca0` (retain cleanup even when the SafeArrayDestroy entry lookup fails), and `15789190` (assert the original caller pointer is unchanged). No local test execution is claimed; runner validation remains pending.
+
 ## 2026-12-21 — Owned Reference cleanup status audit
 
 - [x] Re-audit `AutomationOwnedReferenceCell.Write`, `Close`, `closeSnapshot`, and `RetryCleanupStatus` for close-vs-registration races, re-entrant Release callbacks, and cleanup queue restoration.
