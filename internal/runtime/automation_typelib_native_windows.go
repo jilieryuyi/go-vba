@@ -433,16 +433,16 @@ type nativeAutomationParamDescExLayout struct {
 // nativeAutomationReadParamDescEx validates the fixed-size header before
 // reading the complete descriptor. PARAMDESCEX is owned by the type library,
 // so its advertised size must be checked before touching the embedded VARIANT.
-func nativeAutomationReadParamDescEx(pointer uintptr) (nativeAutomationParamDescExLayout, error) {
-	if pointer == 0 {
+func nativeAutomationReadParamDescEx(pointer unsafe.Pointer) (nativeAutomationParamDescExLayout, error) {
+	if pointer == nil {
 		return nativeAutomationParamDescExLayout{}, errors.New("nil PARAMDESCEX")
 	}
-	size := *(*uint32)(unsafe.Pointer(pointer))
+	size := *(*uint32)(pointer)
 	minimum := uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{}))
 	if size < minimum {
 		return nativeAutomationParamDescExLayout{}, fmt.Errorf("truncated PARAMDESCEX (%d bytes; need at least %d)", size, minimum)
 	}
-	return *(*nativeAutomationParamDescExLayout)(unsafe.Pointer(pointer)), nil
+	return *(*nativeAutomationParamDescExLayout)(pointer), nil
 }
 
 func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
@@ -600,7 +600,7 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
 					return nil, fmt.Errorf("FUNCDESC %d parameter %d advertises a default but has nil PARAMDESCEX", index, paramIndex)
 				}
-				extra, extraErr := nativeAutomationReadParamDescEx(param.Param.Extra)
+				extra, extraErr := nativeAutomationReadParamDescEx(unsafe.Pointer(param.Param.Extra))
 				if extraErr != nil {
 					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
 					return nil, fmt.Errorf("FUNCDESC %d parameter %d: %w", index, paramIndex, extraErr)
