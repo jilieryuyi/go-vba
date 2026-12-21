@@ -21,7 +21,7 @@ func TestDetachWithEventsBoundsReentrantCleanupPublicationWaves(t *testing.T) {
 		nestedErr := instance.rollbackWithEventsSubscriptions("source", []func(){churn})
 		publishing = false
 		if !errors.Is(nestedErr, failure) {
-			panic(fmt.Errorf("nested rollback error = %v, want %v", nestedErr, failure))
+			panic(errors.New("nested rollback did not retain the injected failure"))
 		}
 	}
 	instance = &classInstance{
