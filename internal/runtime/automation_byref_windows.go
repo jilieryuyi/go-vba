@@ -224,8 +224,36 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 			return nil
 		}
-		if err := argument.clearVariantCell(); err != nil { return err }
-		return populateNativeAutomationVariantArg(value, layout)
+		// Marshal the replacement into independently owned temporary storage
+		// before clearing the caller's current VARIANT. A conversion/AddRef/BSTR
+		// failure must not destroy the original value.
+		releaseUse, err := argument.scope.BeginUse()
+		if err != nil {
+			return fmt.Errorf("begin ByRef VARIANT replacement scope use: %w", err)
+		}
+		defer releaseUse()
+
+		var replacement nativeVARIANTARGLayout
+		if err := populateNativeAutomationVariantArg(value, &replacement); err != nil {
+			return err
+		}
+		temporary, ownErr := argument.scope.Own(func() error {
+			return clearTemporaryNativeVariant(&replacement, "ByRef replacement VARIANT")
+		})
+		if ownErr != nil {
+			return ownErr
+		}
+		if err := argument.clearVariantCell(); err != nil {
+			// Keep the fully marshalled replacement scope-owned for retryable
+			// cleanup. The original cell remains available when VariantClear
+			// reports failure.
+			return err
+		}
+		*layout = replacement
+		replacement = nativeVARIANTARGLayout{}
+		// The scope lease prevents concurrent cleanup until the temporary has
+		// been zeroed and its now-empty cleanup obligation is discharged.
+		return temporary.Close()
 	}
 	if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects VARTYPE %#x, got %#x", argument.base, value.VARTYPE) }
 	bytes := unsafe.Slice((*byte)(argument.storage), 8)
