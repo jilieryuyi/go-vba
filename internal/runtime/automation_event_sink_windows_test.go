@@ -2745,6 +2745,8 @@ func TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose(t
 		_ = sink.Close()
 	}()
 	var calls atomic.Int32
+	entered, resume := make(chan struct{}), make(chan struct{})
+	var resumeOnce sync.Once
 	nativeEventSinkTemporaryReleaseCall = func(got uintptr) (uintptr, error) {
 		if got != pointer { return 0, errors.New("unexpected temporary sink pointer") }
 		if calls.Add(1) == 1 {
@@ -2939,8 +2941,6 @@ func TestNativeAutomationEventSinkCloseReservesSinkWhileRetryingPendingRelease(t
 			return nativeEventReleaseChecked(got)
 		}
 	}
-	entered, resume := make(chan struct{}), make(chan struct{})
-	var resumeOnce sync.Once
 	defer func() {
 		resumeOnce.Do(func() { close(resume) })
 		nativeEventSinkTemporaryReleaseCall = original
