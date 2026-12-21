@@ -25170,3 +25170,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Changed the test constraint to the explicit supported targets: `darwin || freebsd || openbsd || netbsd || dragonfly`. Tests remain grouped in the existing platform test file; no extra test file was created.
 - Commit: `62ec6f7906d90723f1501feac39a82e11dd755a1`.
 - CI checkpoint: the preceding code commit `c23dd28b` had push run #27893 (ID `50844487990`) queued. Its Linux, macOS, and Windows jobs were all queued with no step summaries; this is infrastructure queue state, not a test pass or a source failure. A push-run lookup for `62ec6f79` has not yet returned a run. Runner-backed validation remains outstanding.
+
+
+## 2026-12-22 — Correct Unix build-tag audit
+
+- Follow-up source verification against the Go 1.23 build-constraint documentation confirmed that `unix` is a predefined build tag for Unix and Unix-like GOOS targets (introduced in Go 1.19). The original test constraint was valid; the earlier concern that CI needed a custom tag was incorrect.
+- Reverted the unnecessary GOOS-specific narrowing immediately. Final test constraint remains `//go:build unix` in the existing `host_argument_platform_unix_test.go`.
+- Correction commit: `06f93c663aedf1d13200cf4e4609ea9a8352fa4e`. The transient edit commit was `62ec6f7906d90723f1501feac39a82e11dd755a1`.
+- No source/test coverage gap is claimed from this build tag. No local test execution is claimed. The preceding run #27894 had all Linux, macOS, and Windows jobs queued without runner execution; CI for the correction commit is being tracked separately.
