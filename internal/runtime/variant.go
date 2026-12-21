@@ -826,6 +826,10 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 	}
 	fail := func(cause error) (Variant, error) {
 		if closeErr := CloseOwnedObjectReferences(next); closeErr != nil {
+			// A failed leaf still owns its object-reference lease. The result
+			// cannot be returned on failure, so transfer the partially cleaned
+			// tree to the source array's durable cleanup queue for a later retry.
+			v.cleanupState().retain(next)
 			cause = errors.Join(cause, fmt.Errorf("release incomplete ReDim result: %w", closeErr))
 		}
 		return Variant{}, cause
