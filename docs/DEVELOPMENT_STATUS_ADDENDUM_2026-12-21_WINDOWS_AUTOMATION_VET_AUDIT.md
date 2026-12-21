@@ -118,3 +118,12 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [ ] Windows amd64 focused/native Automation/Vet and Linux full-suite validation remain pending.
 - Commit: `1e38488d443a37ef5abcc9fb360c99689a7902af`.
 - Latest push validation is tracked separately against the current main HEAD; queued jobs are not counted as passes.
+
+
+## 2026-12-21 — SAFEARRAY transfer rejects active scope leases
+
+- [x] Added `TestNativeAutomationSafeArrayTransferRejectsActiveScopeUse` to the existing `automation_safearray_windows_test.go`.
+- [x] Verified `TransferToVariant` is rejected while the owning scope has an active use lease, preserving the pointer, resource registration, and zero-destroy invariant.
+- [x] Verified the transfer succeeds after lease release and the subsequent scope close does not destroy the transferred SAFEARRAY.
+- [ ] Windows amd64 native Automation/Vet and Linux full-suite validation remain pending; latest Actions runs are queued.
+- Commit: `e0d0f51cd8385ebcf9289d770f2c94d18ad6cfa1`.
