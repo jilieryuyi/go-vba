@@ -3,12 +3,12 @@
 package runtime
 
 import (
-	"errors"
-	"strings"
 	"encoding/binary"
+	"errors"
 	"fmt"
-	"unsafe"
+	"strings"
 	"testing"
+	"unsafe"
 )
 
 func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(t *testing.T) {
