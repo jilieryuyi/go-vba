@@ -14505,3 +14505,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Extend the existing retval/PARAMFLAGS test in `internal/typelib/model_test.go` to reject a non-ByRef retval and accept the ByRef form.
 - [ ] Run focused `internal/typelib` tests, Linux full/race/Vet, Windows amd64 native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect the resulting Actions logs and fix any regression.
 - Progress: implementation and grouped regression committed; CI validation pending. Commits: `da34d0c1`, `5f968db7`.
+
+
+## 2026-12-21 — Reject unknown TypeLib PARAMFLAGS bits
+
+- [x] Define the complete supported OLE Automation PARAMFLAGS mask, including the valid FHASCUSTDATA bit.
+- [x] Reject reserved/unknown PARAMFLAGS bits during TypeLib model validation instead of silently accepting malformed raw metadata.
+- [x] Add table-driven coverage for the supported custom-data bit and unknown high/reserved bits in the existing `internal/typelib/model_test.go`.
+- [ ] Run focused `internal/typelib` tests, Linux full/race/Vet, Windows amd64 native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect Actions logs and repair any failures.
+- Progress: validation and grouped regression committed; CI remains pending and must not be reported as passed.
+- Commits: `2361ba87`, `a6d7d457`, `f99076a1`.
