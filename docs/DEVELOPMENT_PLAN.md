@@ -17204,3 +17204,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reconfirm the documented security boundary: owner-controlled directory excludes group/world writes, but same-effective-UID actors and ACL grants remain trusted; do not overstate final quarantine-name unlink protection.
 - [ ] Obtain runner-backed Linux/Windows/macOS results. Latest push run 50874395743 has all three jobs queued (no steps started); older runs are also queued, so this is an infrastructure wait rather than a test pass or a known test failure.
 - Progress: source and existing regression coverage audited; no additional test or production change justified without a new reproducible gap.
+
+
+## 2026-12-22 — Compact Snapshot v2 crash-window audit
+
+- [x] Trace compact replay for the three persisted crash windows: full sequence-one WAL overlap, prior compact-tail overlap, and WAL already truncated.
+- [x] Verify prior-tail overlap is checked against the previous baseline, prefix digest, and rebuilt current baseline before accepting post-baseline events.
+- [x] Verify post-baseline replay validates record transitions before repairing an incomplete final frame and only then publishes staged entries/current-record state.
+- [x] Verify sequence exhaustion and unrecognized snapshot boundaries fail closed as corruption; no concrete replay defect found in this pass.
+- [x] Cross-check platform cleanup contracts: Linux uses pinned dirfd quarantine; Windows opens enumerated entries relative to the pinned directory and deletes by handle; portable fallback explicitly documents its pathname race limitation.
+- [ ] Runner-backed CI remains blocked: run 50874596865 for current HEAD a7809e79 is queued and all three jobs are queued; no test execution or logs are available. Recheck after subsequent commits.
+- Progress: source-level compact replay and platform cleanup audit complete; no redundant tests or production changes added without a reproducible defect.
