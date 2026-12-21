@@ -13572,3 +13572,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - Follow-up hardening: ensure the blocked Unadvise test callback is always resumed during test cleanup, including assertion-failure paths. Commit: `ff2df35330307ccfa5a03a7e2b962c342cf1668f`.
+
+
+## 2026-12-21 — Event Sink Close reservation during pending temporary Release retry
+
+- [x] Extend the existing `internal/runtime/automation_event_sink_windows_test.go` module with a deterministic blocked-retry regression.
+- [x] Create a failed temporary Release and verify its reference obligation is retained in the sink retry queue.
+- [x] Block Close while it retries that pending Release; verify Pointer is hidden, AddRefPointer is rejected, and a concurrent Close reports in-progress.
+- [x] Resume cleanup and verify the pending reference is released exactly once before the owner's initial reference and native registry state are removed.
+- [x] Reuse the existing Event Sink Windows test module; no new test file.
+- [ ] Windows amd64 native execution/Vet and Linux full test/race/Vet remain pending Actions execution.
+- Status: regression authored and committed; runtime validation pending. No test pass is claimed.
+- Test commits: `df8b4bf8916d798a9e2702858be0e4328f3b3fff`, `fede17d79ca2e5bcd1c67dc020ab9a5069e525ff`, `c1706e2fb51916787fdc6cd0fae13962fce0f2ed`.
