@@ -237,3 +237,14 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - No additional source edit was made because the reviewed conversions represent native ABI addresses or synchronously borrowed call-frame addresses, not the Go-owned uintptr round trip fixed in Dispatch argument construction. Avoid blanket conversion changes that would misclassify COM pointers.
 - Latest main at audit time: `f7bba6ce2469aa864ec858b361faa6756c76a939`; run #26651 has both Linux and Windows jobs queued and no steps. No post-fix Windows Vet output or test result is available. Historical 417 diagnostics remain a pre-fix inventory only.
 - Status: this classification increment is recorded; A4 callback review and A5 validation remain open.
+
+
+## Event Sink final native allocation release retry (2026-12-21)
+
+- Found a cleanup durability gap in `nativeEventReleaseCore`: it removed the COM identity from the registry before calling `VirtualFree`, then ignored both free errors. A failed native free therefore leaked the allocation and made the Go-owned `NativeAutomationEventSink.Close` report success with no retry owner.
+- Final Release now changes the refcount to zero but retains the registry state until both vtable and object allocations are freed. Zero-ref entries cannot be resurrected by AddRef, QueryInterface, or callback-state acquisition.
+- A per-state free mutex and independent `vtableFreed`/`objectFreed` flags serialize cleanup and make partial success retry-safe. The checked Go owner Release surfaces a VirtualFree error; a subsequent Close retries only the unfinished free. The COM ABI Release wrapper still returns zero on callback failure.
+- Added an injectable native free seam and a regression in the existing `automation_event_sink_windows_test.go` that fails the first free, verifies the state remains registered and the first allocation is not freed twice, then retries Close successfully. No new test file.
+- Commits: `4af1a283f73314424f444414ec06d8698bf621cb`, `773aea1f17dfd9a9f4c4c5a87c050e473770d05f`, `5a803e5b1bb574feea435358841b85b6ed64f206`.
+- Validation: latest push run for test commit #26655 is queued; no Windows/Linux job execution or Vet result is available. This change is source-reviewed but not yet runtime-validated.
+- Status: one concrete A4 cleanup defect fixed; A4 remains in progress and A5 remains pending.
