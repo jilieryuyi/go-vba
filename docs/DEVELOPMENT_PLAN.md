@@ -18662,8 +18662,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a pure version-boundary regression test and a FreeBSD-native deterministic replacement test: replace the marker after identity capture, ensure the quarantined replacement is restored and the displaced original remains untouched.
 - [x] Keep BSD tests grouped in one FreeBSD-specific test file rather than scattering test files by individual behavior.
 - [ ] Run the new tests on native FreeBSD 15.1 and 16.x; cross-compilation alone cannot validate syscall behavior or filesystem support.
-- [ ] Check supported filesystems for `AT_RENAME_NOREPLACE` behavior; `EOPNOTSUPP` must remain a safe refusal rather than falling back to ordinary rename.
-- Progress: source gate and regression coverage updated; runtime validation pending native FreeBSD CI.
+- [x] Audit FreeBSD `AT_RENAME_NOREPLACE` filesystem behavior: base implementations cover UFS, tmpfs, and msdosfs; OpenZFS has a separate implementation. Filesystems/modules without support may return `EOPNOTSUPP` and must remain a safe refusal rather than falling back to ordinary rename.
+- [x] Add an invocation-scoped rename primitive seam and regression proving `EOPNOTSUPP` is propagated without changing or deleting the original marker.
+- Progress: source gate and regression coverage updated; unsupported-filesystem failure behavior has deterministic test coverage, while native FreeBSD/filesystem validation remains pending.
 
 
 ## CI matrix note — FreeBSD 15.1 gate correction
@@ -18671,3 +18672,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm `.github/workflows/ci.yml` cross-compiles FreeBSD amd64/arm64 test binaries on the macOS job, but does not run native FreeBSD tests.
 - [x] Keep native FreeBSD syscall and filesystem behavior explicitly pending; successful cross-compilation only validates build tags and Go ABI compilation, not syscall availability or filesystem semantics.
 - [ ] Inspect the next macOS CI artifact for FreeBSD cross-compilation errors after a runner starts.
+
+
+## 2026-12-22 — FreeBSD filesystem semantics and recovery-temp race follow-up
+
+- [x] Verify the FreeBSD 15.1 `renameat2(2)` manual: `AT_RENAME_NOREPLACE` fails with `EEXIST` when the destination exists and may fail with `EOPNOTSUPP` when the target filesystem does not implement the flag.
+- [x] Verify base FreeBSD implementation work covers UFS, tmpfs, and msdosfs; OpenZFS has a distinct `AT_RENAME_NOREPLACE` implementation. Do not assume every mounted filesystem or third-party module supports it.
+- [x] Preserve fail-closed behavior: the FreeBSD quarantine path propagates unsupported primitive errors and never substitutes ordinary rename/unlink of the original name.
+- [x] Add a deterministic FreeBSD test seam proving `EOPNOTSUPP` leaves the original marker identity and contents untouched.
+- [ ] Execute the FreeBSD version-boundary, replacement, and unsupported-filesystem tests on native 15.1/16.x with UFS and ZFS; macOS cross-compilation cannot validate these semantics.
+- [x] Re-audit generic non-Linux/non-Windows recovery-temp cleanup: it captures identities and rejects replacements detected before the final path check, but `os.Remove(path)` still has a final check-to-remove race. Existing tests cover replacement after enumeration, not the final race.
+- [ ] Design per-platform recovery-temp quarantine/unlink implementations (Darwin `RENAME_EXCL`, FreeBSD 15.1+ `renameat2`, and verified primitives or explicit safe refusal elsewhere) without using overwrite-capable `os.Rename` as a substitute.
+- [ ] Add deterministic recovery-temp tests for each implemented platform path in existing grouped test files; keep the portable fallback limitation explicit until it can be closed.
+- Progress: FreeBSD unsupported-filesystem behavior now has regression coverage; generic recovery-temp final-component race remains open and is the next implementation target.
