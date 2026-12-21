@@ -17528,3 +17528,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep duplicate-key, valid scalar JSON, and malformed-delimiter fixtures as literal JSON bytes; retain grouped tests in `host_argument_test.go`.
 - [ ] Run the strict-marker tests and cross-platform suite when Actions runners are available.
 - Progress: fixture correction committed; runtime verification remains pending. A case-insensitive field-alias duplicate case is not claimed covered pending a focused audit of the shared duplicate-key validator.
+
+
+## 2026-12-22 — Reject case-insensitive duplicate WAL lease marker fields
+
+- [x] Audit the strict stale-marker decoder against Go's encoding/json field matching: field names are matched case-insensitively, so exact duplicate-key validation alone does not reject aliases such as "version" plus "Version".
+- [x] Add a focused top-level lease-record field validator that rejects duplicate case-insensitive aliases for version, pid, hostname, token, wal_path, and created_at before strict struct decoding.
+- [x] Extend the existing consolidated TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers table with alias-duplicate cases for all six fields; rejected marker bytes must remain unchanged.
+- [x] Correct the file-scope placement of the new validator in a follow-up commit before treating the source change as ready for validation.
+- [ ] Run gofmt, focused strict-marker tests, full Go tests, race, vet, and native Linux/Windows/macOS CI. The prior queued workflow was created before the final file-scope correction; obtain a run for the corrected main HEAD and inspect actual jobs/logs.
+- Progress: source guard and six grouped regression cases are committed on main; runtime and formatting verification are not yet established. This is a narrow validation-hardening increment, not a claim that the entire WAL lease lifecycle is complete.
