@@ -1674,6 +1674,59 @@ func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t
 }
 
 
+func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *testing.T) {
+	originalRelease := nativeTypeLibAttrReleaseCall
+	defer func() { nativeTypeLibAttrReleaseCall = originalRelease }()
+
+	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const descriptorPointer = uintptr(0x23450)
+	const releaseFunction = uintptr(0x67890)
+	var attempts int
+	panicCause := errors.New("injected ReleaseTLibAttr panic")
+	nativeTypeLibAttrReleaseCall = func(function, gotLibrary, gotDescriptor uintptr) {
+		if function != releaseFunction || gotLibrary != libraryPointer || gotDescriptor != descriptorPointer {
+			t.Errorf("ReleaseTLibAttr args = (%#x, %#x, %#x), want (%#x, %#x, %#x)",
+				function, gotLibrary, gotDescriptor, releaseFunction, libraryPointer, descriptorPointer)
+		}
+		attempts++
+		if attempts == 1 {
+			panic(panicCause)
+		}
+	}
+
+	err := nativeAutomationReleaseTypeLibraryAttr(releaseFunction, libraryPointer, descriptorPointer)
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("first ReleaseTLibAttr error = %v, want injected panic", err)
+	}
+	var cleanupErr *NativeAutomationTypeLibraryAttrReleaseError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("first ReleaseTLibAttr error type = %T, want *NativeAutomationTypeLibraryAttrReleaseError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("failed ReleaseTLibAttr did not retain a cleanup scope")
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 1 || status.CleanupComplete {
+		t.Fatalf("pending TLIBATTR cleanup status = %#v, want one owned incomplete resource", status)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("ReleaseTLibAttr attempts after retry = %d, want 2", attempts)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed TLIBATTR cleanup status = %#v, want zero owned resources and complete", status)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after success: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("ReleaseTLibAttr attempts after idempotent retry = %d, want 2", attempts)
+	}
+}
+
+
 func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
 	vtable := []uintptr{0, 0, 0, 1}
 	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
