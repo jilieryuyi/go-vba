@@ -4737,3 +4737,62 @@ func TestAutomationResourceScopeWaiterCanRetryAfterFailedPass(t *testing.T) {
 		t.Fatalf("cleanup attempts = %d, want 2", attempts)
 	}
 }
+
+func TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup(t *testing.T) {
+	cleanupStarted := make(chan struct{})
+	finishCleanup := make(chan struct{})
+	var scope AutomationResourceScope
+	if _, err := scope.Own(func() error {
+		close(cleanupStarted)
+		<-finishCleanup
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		t.Fatalf("BeginUse: %v", err)
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	waitDone := make(chan error, 1)
+	go func() { waitDone <- scope.WaitForClose() }()
+
+	select {
+	case err := <-waitDone:
+		t.Fatalf("WaitForClose returned while a lease was active: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	if _, err := scope.BeginUse(); err == nil {
+		t.Fatal("BeginUse succeeded after Close was requested")
+	}
+
+	releaseUse()
+	select {
+	case <-cleanupStarted:
+	case <-time.After(time.Second):
+		t.Fatal("cleanup did not start after the final lease was released")
+	}
+	select {
+	case err := <-waitDone:
+		t.Fatalf("WaitForClose returned while cleanup was active: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	close(finishCleanup)
+	for name, result := range map[string]<-chan error{"Close": closeDone, "WaitForClose": waitDone} {
+		select {
+		case err := <-result:
+			if err != nil {
+				t.Fatalf("%s returned unexpected error: %v", name, err)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%s did not finish after cleanup completed", name)
+		}
+	}
+	status := scope.Status()
+	if !status.CleanupComplete || status.ActiveUses != 0 || status.OwnedResources != 0 {
+		t.Fatalf("scope status after close = %+v, want complete cleanup", status)
+	}
+}
