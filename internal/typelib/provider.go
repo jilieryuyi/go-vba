@@ -159,25 +159,25 @@ func (l *Library) ResolveInterfaceMembersWithProvider(ctx context.Context, provi
 		return nil, err
 	}
 	members := make([]InterfaceMember, 0)
+	// Reuse one validated snapshot per declaring library. A provider may return
+	// fresh snapshots on every call, so reloading for each inherited interface
+	// could otherwise mix metadata versions within one member-resolution pass.
+	owners := map[string]*Library{l.Identity.Key(): l}
 	for _, identity := range chain {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		owner := l
-		if identity.Library.Key() != l.Identity.Key() {
-			owner, err = provider.LoadTypeLibrary(ctx, identity.Library)
+		key := identity.Library.Key()
+		owner := owners[key]
+		if owner == nil {
+			if provider == nil {
+				return nil, fmt.Errorf("declaring type library %q requires a provider", key)
+			}
+			owner, err = loadReferencedLibrary(ctx, provider, l, identity.Library)
 			if err != nil {
-				return nil, fmt.Errorf("load declaring library %q for interface %q: %w", identity.Library.Key(), identity.Name, err)
+				return nil, fmt.Errorf("load declaring library %q for interface %q: %w", key, identity.Name, err)
 			}
-			if owner == nil {
-				return nil, fmt.Errorf("provider returned nil for declaring library %q", identity.Library.Key())
-			}
-			if owner.Identity.Key() != identity.Library.Key() {
-				return nil, fmt.Errorf("provider returned library %q, want %q", owner.Identity.Key(), identity.Library.Key())
-			}
-			if err := owner.Validate(); err != nil {
-				return nil, fmt.Errorf("declaring library %q is invalid: %w", identity.Library.Key(), err)
-			}
+			owners[key] = owner
 		}
 		typ, ok := owner.FindType(identity.Name)
 		if !ok {
