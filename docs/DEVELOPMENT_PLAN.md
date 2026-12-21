@@ -14188,5 +14188,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Defer freeing every BSTR returned by `GetNames` and `GetDocumentation`, including partially populated outputs on failed HRESULTs and panic paths.
 - [x] Keep the implementation in the existing Windows TypeLib source and retain the consolidated native TypeLib test module; no new test file was added.
 - [ ] Run Windows/amd64 native tests and Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. No executable validation pass is claimed yet.
+- CI checkpoint: source commit `6e1eb2d1` triggered Run #27103 (`50733955662`), cancelled before jobs were exposed; earlier Run #27099 (`50733844487`) was also cancelled with zero jobs. Run #27098 (`50733411525`) remained pending with zero jobs. These are not test passes or code failures; retry validation when Actions allocates runners.
 - Progress: descriptor and BSTR cleanup scopes are implemented and committed; CI/runtime validation remains open.
 - Commits: `a28337bf`, `7d277627`, `aefb5679`, `a96745fb`, `6e1eb2d1`.
