@@ -14101,3 +14101,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Resolve every required slot, including each descriptor release slot, before acquiring TYPEATTR/FUNCDESC/VARDESC allocations.
 - [ ] Inspect all descriptor error exits and run native Windows tests/Vet plus Linux and cross-architecture CI; no validation pass is claimed until Actions executes.
 - Progress: all audited ITypeInfo public call paths now use checked method lookup; actual runtime/CI validation remains pending.
+
+## 2026-12-21 — Native ITypeLib metadata vtable follow-through
+
+- [x] Apply the existing checked ITypeLib vtable accessor to GetLibAttr, ReleaseTLibAttr and GetDocumentation.
+- [x] Validate the release slot before acquiring TLIBATTR, preserving the invariant that every acquired descriptor has a callable release method.
+- [ ] Run Windows native tests/Vet and Linux/cross-architecture validation; Actions has repeatedly cancelled runs before job allocation.
+- Progress: TypeLib and TypeInfo metadata/descriptor vtable lookup is guarded; shared IUnknown Release and runtime validation remain separate audit items.
