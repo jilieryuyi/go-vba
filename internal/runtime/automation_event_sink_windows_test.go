@@ -789,6 +789,34 @@ func TestDispatchNativeAutomationEventReleasesByValueObjectClonesAfterCallback(t
 	}
 }
 
+func TestDispatchNativeAutomationEventReleasesByValueObjectClonesAfterCallbackPanic(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	member := NativeAutomationEventMember{
+		Name: "Changed", DISPID: 8,
+		Parameters: []NativeAutomationEventParameter{{Name: "Target", DISPID: 0, Direction: "in"}},
+	}
+	panicValue := "injected event callback panic"
+	func() {
+		defer func() {
+			if got := recover(); got != panicValue {
+				t.Fatalf("callback panic=%v; want %v", got, panicValue)
+			}
+		}()
+		_ = dispatchNativeAutomationEvent(member, NativeAutomationEventCall{
+			DISPID: 8,
+			Arguments: []NativeAutomationEventArgument{{Value: ObjectValue(object)}},
+		}, func([]AutomationEventArgument) error {
+			if object.lastClone == nil || object.lastClone.closeCalls != 0 {
+				t.Fatalf("by-value clone during callback=%+v; want live clone", object.lastClone)
+			}
+			panic(panicValue)
+		})
+	}()
+	if object.lastClone == nil || object.lastClone.closeCalls != 1 {
+		t.Fatalf("by-value clone after callback panic=%+v; want exactly one Close", object.lastClone)
+	}
+}
+
 func TestDispatchNativeAutomationEventIgnoresOtherMembers(t *testing.T) {
 	called := false
 	err := dispatchNativeAutomationEvent(NativeAutomationEventMember{Name: "Open", DISPID: 1}, NativeAutomationEventCall{DISPID: 2}, func([]AutomationEventArgument) error {
