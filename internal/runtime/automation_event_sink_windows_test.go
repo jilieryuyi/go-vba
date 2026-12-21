@@ -3059,3 +3059,47 @@ func TestNativeAutomationEventSinkCloseReservesSinkWhileRetryingPendingRelease(t
 		t.Fatal("native event sink remained registered after pending Release retry and Close")
 	}
 }
+
+
+func TestNativeAutomationEventSinkReferenceCountOverflowIsRejected(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+	state := nativeEventState(pointer)
+	if state == nil {
+		_ = sink.Close()
+		t.Fatal("new event sink is absent from native registry")
+	}
+	state.refs.Store(^uint32(0))
+	if got := nativeEventAddRefCore(pointer); got != 0 {
+		state.refs.Store(1)
+		_ = sink.Close()
+		t.Fatalf("AddRef at saturated reference count returned %d; want 0", got)
+	}
+	iid := nativeCOMIIDUnknown
+	var result uintptr = 0xfeed
+	if hr := nativeEventQueryInterfaceCore(pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result))); hr != nativeCOMEFail {
+		state.refs.Store(1)
+		_ = sink.Close()
+		t.Fatalf("QueryInterface at saturated reference count HRESULT=%#x; want E_FAIL", hr)
+	}
+	if result != 0 {
+		state.refs.Store(1)
+		_ = sink.Close()
+		t.Fatalf("QueryInterface left result pointer %#x nonzero after rejecting overflow", result)
+	}
+	if got := state.refs.Load(); got != ^uint32(0) {
+		state.refs.Store(1)
+		_ = sink.Close()
+		t.Fatalf("overflow rejection changed reference count to %d", got)
+	}
+	state.refs.Store(1)
+	if err := sink.Close(); err != nil {
+		t.Fatalf("Close after restoring test reference count: %v", err)
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("native event sink remained registered after cleanup")
+	}
+}

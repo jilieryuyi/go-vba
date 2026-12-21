@@ -14265,3 +14265,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing Connection Point Windows test file.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: malformed Advise entry and operation-reservation rollback regression committed; executable CI validation remains pending.
+
+
+## 2026-12-21 — Event Sink reference-count overflow regression
+
+- [x] Force the native COM reference count to its saturated uint32 value and verify AddRef rejects overflow.
+- [x] Verify QueryInterface rejects acquiring a reference at saturation and clears the output pointer.
+- [x] Verify rejected operations do not wrap or mutate the saturated count.
+- [x] Keep coverage in the existing Event Sink Windows test module.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: deterministic COM reference-count saturation regression committed; executable CI validation remains pending.
