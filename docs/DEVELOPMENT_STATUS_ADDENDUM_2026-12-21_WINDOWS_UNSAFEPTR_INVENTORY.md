@@ -266,3 +266,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Added `TestNativeAutomationEventSinkHidesPointerWhileCloseIsInProgress` to the existing Event Sink test file. It verifies visibility before Close, hidden access during a reserved Close transition, and restoration after the reservation is rolled back. No new test file.
 - Commits: `a70b2c609ff0dcba8a734c868f85d4f00993c727`, `20abd370f5188ae085e6de2285d821cbd03e9e69`.
 - Validation: latest Actions jobs are queued; no test/Vet result is claimed.
+
+
+## VT_BYREF IDispatch final cleanup retry seam (2026-12-21)
+
+- Found an inconsistency in `NativeAutomationByRefArgument.Close`: final cleanup of a non-NULL `VT_DISPATCH*` cell called `releaseNativeAutomationDispatch` directly, bypassing the existing `releaseNativeAutomationByRefDispatchCall` seam. This meant deterministic injected Release failures were honored by Sync compensation and InitializeOutput, but not by Close. The existing regression `TestNativeAutomationByRefCloseRetriesDispatchRelease` already injects the first failure and checks that the native cell remains intact for a later retry.
+- Changed Close to use the same seam. This preserves the cell pointer until Release succeeds and makes the existing retry regression exercise the real final cleanup path without adding a test file.
+- Commit: `0b7c1ecfe7aabd6e543afeb27082e96e043c3bbb`.
+- Validation: not yet executed; CI runs are queued.
