@@ -2861,6 +2861,54 @@ func TestNativeAutomationEventSinkConstructionRetainsPartialAllocationCleanup(t 
 	if frees.Load() != 3 { t.Fatalf("cleanup repeated completed VirtualFree: %d attempts", frees.Load()) }
 }
 
+func TestNativeAutomationEventSinkConstructionRetainsFirstPartialAllocation(t *testing.T) {
+	originalAlloc, originalFree := nativeEventAllocCall, nativeEventFreeCall
+	defer func() {
+		nativeEventAllocCall, nativeEventFreeCall = originalAlloc, originalFree
+	}()
+	allocationErr := errors.New("injected first event sink allocation failure")
+	cleanupErr := errors.New("injected first event sink allocation cleanup failure")
+	var allocations, frees atomic.Int32
+	var allocated unsafe.Pointer
+	nativeEventAllocCall = func(size uintptr) (unsafe.Pointer, error) {
+		allocations.Add(1)
+		pointer, err := originalAlloc(size)
+		allocated = pointer
+		if err != nil { return pointer, err }
+		return pointer, allocationErr
+	}
+	nativeEventFreeCall = func(pointer unsafe.Pointer) error {
+		frees.Add(1)
+		if pointer != allocated { t.Errorf("cleanup pointer=%p want first allocation %p", pointer, allocated) }
+		if frees.Load() == 1 { return cleanupErr }
+		return originalFree(pointer)
+	}
+
+	_, err := newNativeAutomationEventSink(
+		nativeCOMGUID{Data1: 0xA11CE005, Data2: 0x4322},
+		func(NativeAutomationEventCall) error { return nil },
+		nil,
+		nil,
+	)
+	if !errors.Is(err, allocationErr) || !errors.Is(err, cleanupErr) {
+		t.Fatalf("construction error=%v; want allocation and cleanup failures", err)
+	}
+	var retained *NativeAutomationEventSinkAllocationCleanupError
+	if !errors.As(err, &retained) || retained.Cleanup == nil {
+		t.Fatalf("construction error type=%T; want retained allocation cleanup error", err)
+	}
+	if allocations.Load() != 1 || frees.Load() != 1 {
+		t.Fatalf("initial allocation/free attempts=%d/%d; want 1/1", allocations.Load(), frees.Load())
+	}
+	if err := retained.RetryCleanup(); err != nil { t.Fatalf("retry first allocation cleanup: %v", err) }
+	if allocations.Load() != 1 || frees.Load() != 2 {
+		t.Fatalf("attempts after retry allocation/free=%d/%d; want 1/2", allocations.Load(), frees.Load())
+	}
+	if err := retained.RetryCleanup(); err != nil { t.Fatalf("idempotent cleanup retry: %v", err) }
+	if frees.Load() != 2 { t.Fatalf("cleanup repeated completed VirtualFree: %d attempts", frees.Load()) }
+}
+
+
 func TestNativeAutomationEventSinkCallbackFinalReleaseCanRetryAfterOwnerClosed(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
 	if err != nil { t.Fatal(err) }
