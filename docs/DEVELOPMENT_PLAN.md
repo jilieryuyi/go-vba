@@ -13946,3 +13946,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: flag gate 100%; native-to-portable independent flag projection regression 100%; fake COM integration 0%; CI acceptance 0%. This increment improves regression coverage but does not claim runtime test success.
 - Commit: `219d0d67`.
 - Next: review Windows importer error-path cleanup and add a testable extraction seam where it reduces risk; continue implementation independently of CI queue availability.
+
+## 2026-12-21 — Harden COM output cleanup on failed HRESULTs
+
+- [x] Review native acquisition calls for ITypeLib/ITypeInfo and descriptor allocations.
+- [x] On failed `LoadRegTypeLib`, release a non-nil returned ITypeLib pointer before returning the HRESULT error.
+- [x] On failed `ITypeLib.GetTypeInfo`, release a non-nil returned ITypeInfo pointer.
+- [x] On failed `ITypeInfo.GetTypeAttr`, `GetFuncDesc`, and `GetVarDesc`, release any non-nil output descriptor with the matching Release* method before returning.
+- [x] Preserve existing successful-path ownership and release behavior; no new test file or fake COM callback harness added.
+- [ ] Validate Windows amd64 native build/tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation using actual CI job results.
+- Progress: reviewed acquisition/error cleanup paths and added defensive non-nil output cleanup at five COM acquisition sites; executable validation remains pending.
+- Commit: `b10432f8`.
+- CI: run #27012 (`50725451036`) was created for the code commit and is pending with no jobs exposed at inspection. Earlier queued runs were cancelled before job creation; neither state is a passing test result.
+- Next: continue reviewing descriptor bounds/layout and determine a maintainable fake-ITypeInfo seam; do not introduce unsafe callback tricks merely to claim integration coverage.
