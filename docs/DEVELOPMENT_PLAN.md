@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL exclusive-create race
+
+- [x] Close the absent-entry adoption window in the portable WAL opener: when the pre-open `Lstat` reports not-exist, use `O_CREATE|O_EXCL|O_RDWR` so an entry created by a competing process is not adopted.
+- [x] Preserve the existing-file path: capture its identity and require the opened handle and post-open pathname to match that identity.
+- [x] Add deterministic regression coverage for both regular-file replacement and a competing entry appearing after the absent-path check. Both cases assert failure, no returned live handles, and unchanged competing/replacement file contents.
+- [x] Keep both tests together in the portable-only `host_argument_transaction_registry_wal_other_test.go` build-tagged file.
+- [x] Commits on `main`: `08ac8252b55a3654b0fb9af41b852e3f513681be` and `64edd239f1051c77a045a9d24fe910bdefb5efef`.
+- [ ] Native portable-platform test execution, gofmt, race, vet, and full CI remain pending. Latest observed workflow run #28501 (ID `50913434408`) still has Linux, Windows, and macOS jobs queued with no runner steps; no validation pass is claimed.
+- Progress: implementation and deterministic tests committed; execution validation pending.
+
 ## 2026-12-22 — Portable WAL regular-file replacement checks
 
 - [x] Fix the portable WAL open identity gap: when the WAL existed before open, compare the captured `Lstat` identity with the opened file handle as well as the post-open path identity.
