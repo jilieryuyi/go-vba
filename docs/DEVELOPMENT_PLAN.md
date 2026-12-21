@@ -6,6 +6,8 @@
 - [x] Keep coverage in the existing `internal/runtime/automation_value_test.go`; no new test file.
 - [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
 - Progress: repeated-alias conversion rollback and independent cleanup retry regression committed; execution validation pending.
+- Code commit: `56a8579ab8a37021cbeb583cba62ebdf890066ee`.
+- CI: latest workflow queue will be checked after this plan update; no local test execution is claimed.
 ## 2026-12-21 — Verify repeated owned VT_BYREF aliases retain independent snapshots
 
 - [x] Convert an array containing the same owned reference-cell descriptor twice.
