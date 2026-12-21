@@ -1574,3 +1574,50 @@ func TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget(t *testing.T)
 		runtime.KeepAlive(arrays)
 	})
 }
+
+
+func TestNativeAutomationReleaseCOMPointerRetainsFailedReleaseForRetry(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	var attempts int
+	panicCause := errors.New("injected unexpected COM pointer Release panic")
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if got != pointer { t.Errorf("Release pointer=%#x, want %#x", got, pointer) }
+		attempts++
+		if attempts == 1 { panic(panicCause) }
+	}
+
+	err := nativeAutomationReleaseCOMPointer(pointer)
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("first Release error = %v, want injected panic", err)
+	}
+	var cleanupErr *NativeAutomationCOMPointerReleaseError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("first Release error type = %T, want *NativeAutomationCOMPointerReleaseError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("failed Release did not retain a cleanup scope")
+	}
+	status := cleanupErr.Cleanup.Status()
+	if status.OwnedResources != 1 || status.CleanupComplete {
+		t.Fatalf("pending cleanup status = %#v, want one owned incomplete resource", status)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("Release attempts after retry = %d, want 2", attempts)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed cleanup status = %#v, want zero owned resources and complete", status)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after success: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("Release attempts after idempotent retry = %d, want 2", attempts)
+	}
+}
