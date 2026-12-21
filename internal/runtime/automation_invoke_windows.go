@@ -248,7 +248,7 @@ func automationValueFromNativeVariantWithScopeLease(layout *nativeVARIANTARGLayo
 	case AutomationVTError, AutomationVTI4:
 		value.Value = int32(binary.LittleEndian.Uint32(union[:4]))
 	case AutomationVTDecimal:
-		decimal, err := readNativeAutomationDecimal(uintptr(unsafe.Pointer(layout)))
+		decimal, err := readNativeAutomationDecimal(unsafe.Pointer(layout))
 		if err != nil { return AutomationValue{}, err }
 		value.Value = decimal
 	case AutomationVTBool:
@@ -461,8 +461,8 @@ func completeNativeEXCEPINFOForHRESULT(hr uint32, value *nativeEXCEPINFOLayout) 
 	return completeNativeEXCEPINFO(value)
 }
 
-var deferredEXCEPInfoFillCall = func(callback, value uintptr) uintptr {
-	hr, _, _ := syscall.SyscallN(callback, value)
+var deferredEXCEPInfoFillCall = func(callback uintptr, value unsafe.Pointer) uintptr {
+	hr, _, _ := syscall.SyscallN(callback, uintptr(value))
 	return hr
 }
 
@@ -475,7 +475,7 @@ func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 	// function pointer before calling it so even a failing callback cannot
 	// be invoked a second time by a later cleanup/retry path.
 	value.pfnDeferredFillIn = 0
-	hr := deferredEXCEPInfoFillCall(callback, uintptr(unsafe.Pointer(value)))
+	hr := deferredEXCEPInfoFillCall(callback, unsafe.Pointer(value))
 	runtime.KeepAlive(value)
 	if int32(uint32(hr)) < 0 {
 		return fmt.Errorf("EXCEPINFO deferred fill-in failed with HRESULT %#x", uint32(hr))
