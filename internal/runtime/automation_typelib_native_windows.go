@@ -987,6 +987,23 @@ type NativeAutomationImplementedTypeMetadata struct {
 
 // ImplementedTypes resolves ITypeInfo implemented-type references, including
 // their IMPLTYPEFLAGS and copied type-level metadata.
+// nativeAutomationReadImplementedType releases the child reference immediately
+// after metadata copying. Its deferred fallback exists only for panic unwinding,
+// avoiding a loop-scoped defer and a redundant Close after normal completion.
+func nativeAutomationReadImplementedType(
+	read func() (NativeAutomationTypeInfoMetadata, *typelib.Identity, error),
+	closeInfo func() error,
+) (metadata NativeAutomationTypeInfoMetadata, identity *typelib.Identity, readErr, closeErr error) {
+	completed := false
+	defer func() {
+		if !completed { _ = closeInfo() }
+	}()
+	metadata, identity, readErr = read()
+	closeErr = closeInfo()
+	completed = true
+	return metadata, identity, readErr, closeErr
+}
+
 func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImplementedTypeMetadata, error) {
 	if info == nil { return nil, errors.New("ITypeInfo is nil") }
 	info.mu.Lock()
@@ -1042,13 +1059,15 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		}
 		if childPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) returned nil", index) }
 		child := &NativeAutomationTypeInfo{pointer: childPointer}
-		// The returned ITypeInfo owns a COM reference. Keep a panic-safe
-		// fallback even though the normal path checks Close explicitly below.
-		defer child.Close()
-		metadata, metadataErr := child.Metadata()
-		var identity *typelib.Identity
-		if metadataErr == nil { identity, metadataErr = nativeAutomationContainingLibrary(child) }
-		closeErr := child.Close()
+		metadata, identity, metadataErr, closeErr := nativeAutomationReadImplementedType(
+			func() (NativeAutomationTypeInfoMetadata, *typelib.Identity, error) {
+				metadata, metadataErr := child.Metadata()
+				if metadataErr != nil { return NativeAutomationTypeInfoMetadata{}, nil, metadataErr }
+				identity, identityErr := nativeAutomationContainingLibrary(child)
+				return metadata, identity, identityErr
+			},
+			child.Close,
+		)
 		if metadataErr != nil {
 			failure := fmt.Errorf("implemented type %d metadata: %w", index, metadataErr)
 			if closeErr != nil { return nil, errors.Join(failure, fmt.Errorf("implemented type %d release: %w", index, closeErr)) }
