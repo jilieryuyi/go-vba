@@ -62,7 +62,7 @@ func TestBuildNativeAutomationVariantArgTransfersBSTRToVariantClear(t *testing.T
 		t.Fatal(err)
 	}
 	pointer := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes()[:]))
-	if pointer == 0 {
+	if pointer == nil {
 		t.Fatal("BSTR pointer is NULL")
 	}
 	length, _, _ := procSysStringLen.Call(pointer)
@@ -167,9 +167,9 @@ func TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear(t *testing.T) {
 	var calls []uintptr
 	failedOnce := false
 	base := uintptr(unsafe.Pointer(&buffer.layouts[0]))
-	variantClearCall = func(pointer uintptr) uintptr {
-		calls = append(calls, pointer-base)
-		if pointer-base == NativeAutomationVariantArgSize() && !failedOnce {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		calls = append(calls, uintptr(pointer)-base)
+		if uintptr(pointer)-base == NativeAutomationVariantArgSize() && !failedOnce {
 			failedOnce = true
 			return uintptr(uint32(0x80004005))
 		}
@@ -205,9 +205,9 @@ func TestNativeAutomationVariantArgClearCanRetryFailure(t *testing.T) {
 	defer func() { variantClearCall = original }()
 	calls := 0
 	variant := &NativeAutomationVariantArg{initialized: true}
-	variantClearCall = func(pointer uintptr) uintptr {
-		if pointer != uintptr(unsafe.Pointer(&variant.layout)) {
-			t.Fatalf("VariantClear pointer=%#x, want %#x", pointer, uintptr(unsafe.Pointer(&variant.layout)))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer != unsafe.Pointer(&variant.layout) {
+			t.Fatalf("VariantClear pointer=%#x, want %#x", pointer, unsafe.Pointer(&variant.layout))
 		}
 		calls++
 		if calls == 1 {
@@ -254,16 +254,16 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 	var bufferBase uintptr
 	var offsets []uintptr
 	failedArrayClear := false
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		if bufferBase == 0 {
 			// Buffer.Clear traverses from the last slot, so derive the
 			// contiguous buffer base from the first (highest) address.
-			bufferBase = pointer - 2*NativeAutomationVariantArgSize()
+			bufferBase = uintptr(pointer) - 2*NativeAutomationVariantArgSize()
 		}
-		offset := pointer - bufferBase
+		offset := uintptr(pointer) - bufferBase
 		offsets = append(offsets, offset)
 		if offset == 0 {
-			arraySlot = pointer
+			arraySlot = uintptr(pointer)
 			if !failedArrayClear {
 				failedArrayClear = true
 				return uintptr(uint32(0x80004005))
@@ -310,8 +310,8 @@ func TestNativeAutomationVariantArgBufferRetriesMultipleFailedSlotsOnly(t *testi
 		2 * NativeAutomationVariantArgSize(): false,
 	}
 	var offsets []uintptr
-	variantClearCall = func(pointer uintptr) uintptr {
-		offset := pointer - base
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		offset := uintptr(pointer) - base
 		offsets = append(offsets, offset)
 		if wasInjected, ok := failed[offset]; ok && !wasInjected {
 			failed[offset] = true
@@ -360,9 +360,9 @@ func TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanupOnce(t 
 		t.Fatalf("close scope before registration: %v", err)
 	}
 	calls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
-		if pointer == 0 {
+		if pointer == nil {
 			t.Fatal("VariantClear received a nil VARIANT pointer")
 		}
 		if calls == 1 {
@@ -432,7 +432,7 @@ func TestBuildNativeAutomationVariantArgRetainsDispatchAndUnknownReferences(t *t
 				closeOriginal = reference.Close
 			}
 			var value *NativeAutomationVariantArg
-			variantClearCall = func(address uintptr) uintptr {
+			variantClearCall = func(address unsafe.Pointer) uintptr {
 				if value == nil {
 					t.Fatal("VariantClear called before the native VARIANTARG was returned")
 				}
@@ -477,7 +477,7 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeClearsAfterMarshalling(
 		t.Fatalf("close scope before build: %v", err)
 	}
 	var calls int
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
 		return original(pointer)
 	}
@@ -515,7 +515,7 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeReleasesMarshalledCOMRe
 		if got != pointer { t.Fatalf("Release pointer=%#x want %#x", got, pointer) }
 		releases++
 	}
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		clears++
 		nativeCOMReleaseCall(3, pointer)
 		return 0
@@ -573,7 +573,7 @@ func TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip(t *testing.T)
 	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
 		t.Fatalf("argument VARTYPE=%#x, want VT_ARRAY|VT_VARIANT", layout.vt)
 	}
-	if pointer := binary.LittleEndian.Uint64(layout.unionBytes()); pointer == 0 {
+	if pointer := binary.LittleEndian.Uint64(layout.unionBytes()); pointer == nil {
 		t.Fatal("SAFEARRAY pointer is NULL")
 	}
 
@@ -636,7 +636,7 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyCalls++
 		if pointer != arrayPointer {
 			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", pointer, arrayPointer)
@@ -644,7 +644,7 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 		return 0
 	}
 	arrayClearCalls := 0
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		arrayClearCalls++
 		if arrayClearCalls == 1 {
 			return uintptr(uint32(0x80004005))
@@ -705,15 +705,15 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 		return 0
 	}
 	var destroyOrder []uintptr
-	safeArrayDestroyCall = func(pointer uintptr) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
 	var clearOrder []uintptr
 	failedSecondArrayClear := false
 	var bufferBase uintptr
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		if bufferBase == 0 {
-			bufferBase = address - NativeAutomationVariantArgSize()
+			bufferBase = uintptr(address) - NativeAutomationVariantArgSize()
 		}
-		offset := address - bufferBase
+		offset := uintptr(address) - bufferBase
 		var pointer uintptr
 		if offset == NativeAutomationVariantArgSize() {
 			pointer = pointers[1]
@@ -773,7 +773,7 @@ func TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose(t *testin
 	var clearCalls int
 	var clearCallsMu sync.Mutex
 	var buffer *NativeAutomationVariantArgBuffer
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		clearCallsMu.Lock()
 		clearCalls++
 		clearCallsMu.Unlock()
@@ -845,8 +845,8 @@ func TestNativeAutomationVariantArgBufferContinuesAfterVariantClearPanicAndRetri
 	base := uintptr(unsafe.Pointer(&buffer.layouts[0]))
 	var offsets []uintptr
 	panicked := false
-	variantClearCall = func(pointer uintptr) uintptr {
-		offset := pointer - base
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		offset := uintptr(pointer) - base
 		offsets = append(offsets, offset)
 		if offset == NativeAutomationVariantArgSize() && !panicked {
 			panicked = true
@@ -883,9 +883,9 @@ func TestNativeAutomationVariantArgClearRetainsPanicForRetry(t *testing.T) {
 	defer func() { variantClearCall = original }()
 	variant := &NativeAutomationVariantArg{initialized: true}
 	calls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
-		if pointer != uintptr(unsafe.Pointer(&variant.layout)) {
-			t.Fatalf("VariantClear pointer = %#x, want %#x", pointer, uintptr(unsafe.Pointer(&variant.layout)))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer != unsafe.Pointer(&variant.layout) {
+			t.Fatalf("VariantClear pointer = %#x, want %#x", pointer, unsafe.Pointer(&variant.layout))
 		}
 		calls++
 		if calls == 1 {
@@ -913,7 +913,7 @@ func TestNativeAutomationVariantArgClearAllowsReentrantCleanupWithoutDeadlock(t 
 	defer func() { variantClearCall = original }()
 	variant := &NativeAutomationVariantArg{initialized: true}
 	var reentrantErr error
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		reentrantErr = variant.Clear()
 		return 0
 	}
@@ -937,7 +937,7 @@ func TestNativeAutomationVariantArgBufferAllowsReentrantCleanupWithoutDeadlock(t
 		initialized:        true,
 	}
 	var reentrantErr error
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		reentrantErr = buffer.Clear()
 		return 0
 	}
