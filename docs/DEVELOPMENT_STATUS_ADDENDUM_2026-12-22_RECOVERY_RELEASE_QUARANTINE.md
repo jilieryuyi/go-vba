@@ -53,3 +53,15 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Push run #28542 (ID `50918462595`) is associated with the development-plan update `22cdd1bc`; all three jobs are likewise queued with no steps/logs.
 - Follow-up test cleanup commit `873251b8` removes a brittle exact directory-entry-count assertion; the test instead directly verifies both required marker contents. No workflow run was returned for that follow-up commit at inspection time.
 - Therefore no compile/test/race/vet/native-platform result is claimed. Continue development and revisit the queued runs; fix any concrete CI failure once logs exist.
+
+
+## 2026-12-22 continuation — Recovery temp cleanup identity remediation
+
+- Source audit found a concrete Linux cleanup gap: the routine opened and inspected a matching temp through the pinned directory, closed the descriptor, then performed name-only `Unlinkat`. A replacement between inspection and unlink could be removed.
+- Linux cleanup now captures the inspected `FileInfo` and delegates the actual removal to the shared atomic quarantine helper, which verifies the expected inode and restores rather than deleting a replacement. The directory identity comes from the pinned directory handle.
+- Added `TestRecoveryTempCleanupPreservesSameContentReplacement` to the existing Linux test group. It proves a same-content, distinct-inode replacement survives and the original inspected inode remains preserved.
+- Generic Unix fallback now opens candidates with `O_NONBLOCK`, checks opened-handle identity against the initial `Lstat`, revalidates the root and pathname identity, then removes. Its final pathname check-to-remove race remains and is explicitly documented; no race-free claim is made.
+- Added one build-tagged fallback test file (`!linux && !windows`) because the fallback implementation is excluded from Linux/Windows builds; it checks that a same-content replacement with a different inode is not removed.
+- Commits: `d0206ee8` (Linux cleanup identity binding), `78341a51` (Linux regression), `6c4ef439` and `b1a20b9b` (generic Unix best-effort identity/root revalidation), `9e7660b5` (fallback regression), `b98d9fc8` (plan update).
+- CI: run #28546 (ID `50918738600`) for the Linux cleanup change, #28548 (`50918850962`) for generic fallback changes, #28549 (`50918867335`) for error handling, and #28550 (`50918898080`) for the fallback test are queued. Jobs have no runner steps/logs yet. No runtime pass is claimed.
+- Progress: Linux marker and temp cleanup use identity-bound quarantine; Windows remains handle-bound; generic Unix is best-effort with an explicit residual pathname race. Runtime validation remains open.
