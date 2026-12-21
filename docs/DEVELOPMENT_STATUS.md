@@ -24774,3 +24774,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Strengthened the existing regression: `EventsAlias` and `EventsAliasAlternate` are distinct alias names resolving to the same external dispatch identity, and the result must contain one `DefaultSources` entry.
 - Test remains grouped in `internal/typelib/coclass_resolution_test.go`; no new test file.
 - Commit: `91df7c7c`. Actions run #27281 remains pending with zero jobs exposed at last inspection; validation is still unverified, not passed.
+
+
+### CI checkpoint — CoClass default-source alias identity deduplication
+
+- Actions Run #27281 (ID `50761888578`, initial implementation/test/docs HEAD) completed as `cancelled`; Jobs endpoint returned zero jobs.
+- Actions Run #27282 (ID `50762024205`, strengthened alias regression HEAD `91df7c7c`) completed as `cancelled`; Jobs endpoint returned zero jobs.
+- Actions Run #27283 (ID `50762057006`, plan update HEAD `6340a277`) completed as `cancelled`; Jobs endpoint returned zero jobs.
+- These runs provide no test evidence. Latest documentation-only status commit does not itself have a push run; the next source/test commit should be allowed to remain at HEAD long enough for Actions to allocate jobs.
+- Implementation and both regression variants remain committed on `main`; focused TypeLib and platform matrix validation remain pending.
