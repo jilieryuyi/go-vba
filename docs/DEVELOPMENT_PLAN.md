@@ -13910,3 +13910,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation 4/5 (80%); integration-level gating regression and runtime/CI validation remain open. No test pass claimed; workflow run for the latest commit has not yet appeared in the Actions query.
 - Commits: 994eef3d (pre-read validation), b19d767c (regression coverage), 4858a04c/00c44242 (typed pointer refinement).
 - Next: build a focused fake-ITypeInfo test seam if it can be kept within the existing test module; otherwise document the coverage boundary and proceed to cross-layer tests.
+
+## 2026-12-21 — PARAMFLAG default-access gate regression and metadata consistency review
+
+- [x] Re-inspect current Windows test module and correct two remaining uintptr round-trips in the PARAMDESCEX boundary cases; all helper calls now pass typed unsafe.Pointer values.
+- [x] Extract the native default-value gate into `nativeAutomationParameterDefault`: when FHASDEFAULT is absent, return without touching the Extra pointer; when present, require a non-nil, sufficiently sized PARAMDESCEX and decode its VARIANT.
+- [x] Route the native FUNCDESC importer through the tested gate while retaining FUNCDESC release on all error returns.
+- [x] Add same-file regressions for FOPT-only + nil Extra, no flags + nil Extra, FHASDEFAULT + nil Extra, FHASDEFAULT + valid descriptor, and FHASDEFAULT + truncated descriptor.
+- [x] Audit portable TypeLib propagation: ImportLibrary copies Optional/HasDefault/Default/raw ParamFlags; Clone copies parameter fields and deep-copies AutomationValue defaults; codec marshals and restores parameter defaults; existing tests already cover nil-default presence, typed defaults, clone independence, and raw flag propagation.
+- [ ] Run Windows amd64 native TypeLib tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; verify CI jobs/logs and fix concrete failures.
+- Progress: native access-gate implementation and unit regression complete; portable propagation audit complete. Overall 5/6 (about 83%); executable validation is the only remaining acceptance gate.
+- Commits: `ce3151d1` (extract and use tested FHASDEFAULT gate), `4293a206` (gate regression), `6f2f5dc5` (typed pointer cleanup).
+- CI: latest runs for earlier documentation-only updates were queued/pending and then cancelled before jobs became available. Do not treat those runs as passing or as source test failures. Check the newest code commit's run separately.
+- Next: inspect the active Windows/Linux workflow runs and their job logs; if the runner continues cancelling before job creation, use a single validation-triggering commit after the current code batch and continue implementation meanwhile.
