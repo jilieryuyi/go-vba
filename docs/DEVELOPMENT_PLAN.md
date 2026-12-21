@@ -15996,3 +15996,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] The test also verifies stream cursor, prior Random Loc, and `lastGetIncomplete` are restored/preserved on failure. Source inspection confirms recursive array decoding operates on a clone and returns no updated value when a later element fails; no runtime change indicated.
 - [ ] Execute focused/full Go tests and Windows native Automation/checkptr when Actions runners are assigned.
 - Progress: test commit `908ee30c8924f49dd25d6193a77b3b05cf6d1488`; grouped in `vba_udt_layout_test.go`.
+
+
+## 2026-12-21 — Multidimensional nested UDT array Get rollback
+
+- [x] Strengthened the existing `TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination` in place: the nested UDT array now has two dimensions and four elements; the first three decode successfully and the fourth fails ASCII decoding.
+- [x] Verify all four original destination elements remain unchanged, including elements whose temporary decoded values were processed before the failure. Also verify stream cursor, prior Random Loc, and `lastGetIncomplete` rollback/preservation.
+- [ ] Execute focused/full Go tests and Windows native Automation/checkptr once Actions runners are assigned.
+- Progress: test update commit `d23cc9a01fac47193eff067eb5d1f89e1fa0ae43`; reused existing test, no new file.
