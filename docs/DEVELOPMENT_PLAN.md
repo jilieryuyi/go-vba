@@ -18210,7 +18210,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Initial manual-only review incorrectly inferred the stable/15 syscall was absent because the HISTORY text names 16.0; this conclusion was superseded after checking the stable/15 MFC and 15.1 release evidence below. The HISTORY text alone does not capture the stable-branch backport.
 - [x] Inspect FreeBSD `sys/kern/syscalls.master`: `renameat2` is syscall number 602 with `(oldfd, old, newfd, new, flags)` arguments. The repository-pinned `golang.org/x/sys v0.28.0` has no generated wrapper or `SYS_RENAMEAT2` constant. A raw syscall implementation remains unmerged until the Go ABI, minimum runtime version, filesystem `EOPNOTSUPP` behavior, and native regression tests are verified.
 - [x] Keep filesystem support distinct from syscall support: FreeBSD documents `EOPNOTSUPP` for unsupported rename flags and a caveat that destination-creation races may produce either `EEXIST` or `EOPNOTSUPP`. Never fall back to ordinary `Renameat` after requesting no-replace semantics.
-- [ ] Prototype FreeBSD 15.1+ `renameat2(AT_RENAME_NOREPLACE)` behind an explicit runtime OS-release gate, with no-replace race regression and filesystem `EOPNOTSUPP` handling. FreeBSD 15.x must not be assumed to implement the syscall.
+- [ ] Prototype FreeBSD 15.1+ `renameat2(AT_RENAME_NOREPLACE)` behind an explicit runtime OS-release gate, with no-replace race regression and filesystem `EOPNOTSUPP` handling. FreeBSD releases before 15.1 must not be assumed to implement the syscall.
 - [x] Confirm NetBSD and DragonFly manuals reviewed here document ordinary `renameat` semantics, where an existing destination is replaced; no no-replace flag was found in those interfaces. See https://man.netbsd.org/renameat.2 and https://man.dragonflybsd.org/?command=rename&section=2. OpenBSD manual reviewed also documents ordinary `renameat` only: https://man.openbsd.org/rename.2.
 - [x] Refine ACL findings: FreeBSD and NetBSD expose libc `acl_get_fd` / `acl_get_fd_np` APIs; DragonFly exposes ACL libc APIs, but its shipped base filesystems do not provide ACL storage. These are not wrappers in the repository-pinned `x/sys/unix` package, and do not constitute one portable Go API. See https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+16.0-CURRENT&query=acl_get_file&sektion=3, https://man.netbsd.org/NetBSD-10.0/acl_get.3, and https://man.dragonflybsd.org/?command=acl&section=3.
 - [ ] Determine the OpenBSD filesystem ACL model separately; do not assume ACL support or absence from the lack of an `x/sys` wrapper.
@@ -18234,7 +18234,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — FreeBSD 15.1+ WAL lease marker exclusive quarantine implementation
 
-- [x] Add a FreeBSD-only runtime release gate using `kern.osreldate >= 1501000`; do not invoke syscall 602 on FreeBSD 15.x.
+- [x] Add a FreeBSD-only runtime release gate using `kern.osreldate >= 1501000`; do not invoke syscall 602 before FreeBSD 15.1.
 - [x] Implement FreeBSD 15.1+ `renameat2(AT_RENAME_NOREPLACE)` through the verified syscall number and flag, anchored to the retained directory descriptor.
 - [x] Use a bounded random quarantine basename, verify the quarantined inode/type/single-link property, and restore with no-replace semantics on verification or unlink failure.
 - [x] Treat unsupported filesystem flag errors as failures; never fall back to ordinary `Renameat` after the atomic operation reports an error.
@@ -18648,7 +18648,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm the BSD implementation refuses the deterministic pre-quarantine hook on targets/releases without the exclusive rename primitive rather than pretending the hook or check-then-unlink is atomic.
 - [x] Inspect AIX/Solaris writer-lease marker cleanup: it uses descriptor-relative `unlinkat`, validates the opened marker identity and single-link property, and explicitly rejects the pre-quarantine hook because atomic quarantine is not implemented there.
 - [x] Distinguish writer-lease marker cleanup from stale snapshot-temp cleanup: the latter still uses the shared pathname cleanup fallback on these Unix targets and must be audited separately; the marker helper's descriptor-relative unlink does not close that snapshot-temp race.
-- [ ] Validate the FreeBSD 15.1+ syscall number, ABI, flags, and release gate against native FreeBSD 16 headers/runtime before treating exclusive quarantine as CI-verified.
+- [ ] Validate the FreeBSD 15.1+ syscall number, ABI, flags, and release gate against native FreeBSD 15.1+ headers/runtime before treating exclusive quarantine as CI-verified.
 - [ ] Investigate whether supported no-replace rename primitives exist for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not replace `unlinkat` with ordinary rename.
 - [ ] Add/extend tests in existing grouped platform test files for the exact platform/release guarantees, and run native BSD/AIX/Solaris validation when runners are available.
 - Progress: source-level primitive inventory complete; FreeBSD 15.1+ has a guarded exclusive-quarantine path (native validation pending), while pre-15.1/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
