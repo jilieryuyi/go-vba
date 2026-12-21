@@ -15059,3 +15059,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: non-NULL descriptor/error combination is now retained and covered; runner-backed validation remains pending.
 - CI: Run #27423 (ID `50775467901`) was created for the regression; Linux Go 1.23 and Windows native Automation Go 1.23 jobs are both Queued with no steps. Runs #27410–#27423 still provide no executed-job evidence.
 - Commits: `500a29ea8684efb405a5a695067a10a5995c3bea`, `58f031ac455b8218e4fbe77a3dfae332aa4201c3`.
+
+
+## 2026-12-21 — Verify SAFEARRAY creation error ownership edge cases
+
+- [x] Confirm the creation callback can return a non-NULL descriptor together with an error; preserve that descriptor in the scope for exactly-once cleanup.
+- [x] Review resource-scope late registration behavior: successful immediate cleanup returns a registration error without retaining a completed resource; failed immediate cleanup remains retained for retry.
+- [x] Keep the regression in the existing SAFEARRAY test file and remove a speculative panic-after-return scenario that cannot occur with the callback's return-value API (a panic prevents the pointer result from being assigned).
+- [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect and repair any confirmed failures.
+- Progress: creation error ownership edge and its test committed; impossible panic scenario removed; CI still pending.
+- Commits: `44821e0470f29962569c8c825cb6084bfe27ac13`, `f023a199c3df92f2197752a1b005e828cc4e717f`.
