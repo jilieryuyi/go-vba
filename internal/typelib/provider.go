@@ -420,6 +420,7 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 
 	implementedSeen := make(map[string]bool)
 	sourceSeen := make(map[string]bool)
+	defaultSourceSeen := make(map[string]bool)
 	for _, implemented := range coclass.ImplementedInterfaces {
 		identity, err := resolve(implemented.Reference)
 		if err != nil { return result, fmt.Errorf("CoClass %q implemented interface %q: %w", coclass.Name, implemented.Reference.Name, err) }
@@ -437,8 +438,9 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 				result.Sources = append(result.Sources, identity)
 				sourceSeen[identity.Key()] = true
 			}
-			if implemented.Default {
+			if implemented.Default && !defaultSourceSeen[identity.Key()] {
 				result.DefaultSources = append(result.DefaultSources, identity)
+				defaultSourceSeen[identity.Key()] = true
 			}
 		}
 	}
