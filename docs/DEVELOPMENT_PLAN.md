@@ -13673,3 +13673,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression committed; CI/runtime validation pending.
 - Implementation commit: `2ad10ec498c575fa19ef3ceb36b95f99114a92fb`.
 - Test commit: `25d7932b86ad4be3bf934d25be31f3feead278ec`.
+
+
+## 2026-12-21 — Dependent cleanup retry failure coverage
+
+- [x] Extended the existing root `host_argument_test.go` with a dependent Stage snapshot whose first Release fails after Host Close has already succeeded.
+- [x] Asserted the obligation remains queued, the adapter remains retryable, and subsequent Close completes cleanup without repeating the successful Host Close callback.
+- [x] Kept the regression in the existing Host argument transaction test module; no new file.
+- [ ] CI run #26941 was pending with no jobs exposed at last check; this additional test commit supersedes that queued head and should receive a fresh push run. Focused/full/race/Vet/Windows validation remains pending.
+- Progress: implementation + primary barrier regression + failed-release retry regression committed; executable validation pending.
+- Test commit: `72b4d26afe9efcf66e6a6d84a42b304127dbdcea`.
