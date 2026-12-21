@@ -13662,3 +13662,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Next: inspect the concrete Host adapter cleanup ledger around failed Stage snapshot release, dependent cleanup, and transaction Close handoff; add only a distinct missing ownership regression to the existing interpreter Host transaction/array test modules.
 - [ ] Recheck Actions after runner allocation; execute focused interpreter tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation. Fix concrete CI failures without stopping unrelated plan work.
 - Progress: review/checkpoint 3/5 (60%); code change intentionally deferred until a distinct untested ownership transition is identified. No validation pass is claimed.
+
+
+## 2026-12-21 — Host Close dependent Stage cleanup barrier
+
+- [x] Fix `publicHostArgumentTransactionAdapter.Close` so post-Host-Close verification includes the dependent Stage cleanup queue as well as clone and ordinary Stage queues.
+- [x] Preserve retry semantics: successful underlying Host Close is remembered, the adapter remains open while dependent cleanup is pending, and the next Close drains the obligation without calling Host Close again.
+- [x] Add regression coverage to the existing root `host_argument_test.go`; no new test file.
+- [ ] Run focused Host transaction tests, Linux full/race/Vet, Windows native Automation/Vet, and cross-compilation via Actions; no local test execution is claimed.
+- Progress: implementation and regression committed; CI/runtime validation pending.
+- Implementation commit: `2ad10ec498c575fa19ef3ceb36b95f99114a92fb`.
+- Test commit: `25d7932b86ad4be3bf934d25be31f3feead278ec`.
