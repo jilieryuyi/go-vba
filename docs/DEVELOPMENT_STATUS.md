@@ -25360,3 +25360,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Latest plan/status documentation commit `0f5709d7ea7fb1f40f658fe0061e83a6df57b691` push run #28137 (ID `50871191977`).
 - Both runs currently report Linux Test, Windows native Automation, and macOS Unix validation as `queued`; Jobs API reports `steps: null`. No tests, Race, Vet, or native Automation pass/failure has been produced yet.
 - Continue source-level work while runners are queued; inspect actual logs when assigned and fix actionable failures. Do not treat queue state as a pass or as a source failure.
+
+
+### Cross-platform WAL snapshot-temp identity audit
+
+- Windows already had the corresponding identity snapshot before its post-enumeration hook and handle-relative deletion path, plus `TestWindowsWALSnapshotTempCleanupRejectsReplacementAfterEnumeration`; no duplicate Windows test was added.
+- Linux now follows the same identity-before-hook rule and has a matching replacement-preservation regression in the existing Linux test module.
+- The `!linux && !windows` fallback still performs pathname-based cleanup bracketed by pinned-directory checks. Its source comments correctly disclose that it cannot close each unlink's parent-path replacement window; this limitation is retained rather than overstating portable security.
+- Latest CI evidence available during this continuation: runs #28135 and #28137 still report all three jobs queued (Linux, Windows, macOS). No runner logs or test conclusions are available. Do not mark validation complete until jobs execute.
