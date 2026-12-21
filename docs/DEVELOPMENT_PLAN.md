@@ -14235,3 +14235,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: source validation and consolidated regression coverage committed; executable validation remains pending.
 - Commit: `4868b66dd3187bf3541eb96ed8dd7c50f3842f55`.
 - Next: continue auditing descriptor-derived COM output counts and HRESULT cleanup; preserve CI status honestly and proceed while runners queue.
+
+
+## 2026-12-21 — Connection Point Unadvise panic recovery regression
+
+- [x] Add a deterministic injected-panic test for the native Unadvise callback.
+- [x] Verify a recovered callback panic preserves the cookie and active-subscription reservation, preventing premature IConnectionPoint release.
+- [x] Verify the same subscription can retry Unadvise successfully and then release the connection point.
+- [x] Keep the regression in the existing Connection Point Windows test file; no additional test file.
+- [ ] Execute Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: focused panic-recovery regression committed; runner-backed validation remains pending.

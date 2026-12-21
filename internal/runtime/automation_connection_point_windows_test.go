@@ -1663,3 +1663,63 @@ func TestNativeAutomationCOMVTableMethodValidatesAddressAndEntry(t *testing.T) {
 	}
 	runtime.KeepAlive(vtable)
 }
+
+
+func TestNativeAutomationEventSubscriptionUnadvisePanicIsRetryable(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 41}
+
+	oldUnadvise, oldRelease := nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMUnadviseCall, nativeCOMReleaseCall = oldUnadvise, oldRelease
+	}()
+	var calls int
+	nativeCOMUnadviseCall = func(_, gotPoint, cookie uintptr) uintptr {
+		calls++
+		if gotPoint != pointPointer || cookie != 41 {
+			t.Errorf("Unadvise point=%#x cookie=%d; want point=%#x cookie=41", gotPoint, cookie, pointPointer)
+		}
+		if calls == 1 {
+			panic("injected Unadvise callback panic")
+		}
+		return 0
+	}
+	nativeCOMReleaseCall = func(_, _ uintptr) {}
+
+	if err := subscription.Unadvise(); err == nil || !strings.Contains(err.Error(), "panic") {
+		t.Fatalf("first Unadvise error=%v; want recovered callback panic", err)
+	}
+	if subscription.Cookie() != 41 {
+		t.Fatalf("cookie after callback panic=%d; want 41", subscription.Cookie())
+	}
+	point.mu.Lock()
+	active := point.activeSubscriptions
+	point.mu.Unlock()
+	if active != 1 {
+		t.Fatalf("active subscriptions after callback panic=%d; want 1", active)
+	}
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close after callback panic=%v; want active-subscription error", err)
+	}
+
+	if err := subscription.Unadvise(); err != nil {
+		t.Fatalf("retry Unadvise: %v", err)
+	}
+	if subscription.Cookie() != 0 {
+		t.Fatal("successful retry did not clear cookie")
+	}
+	point.mu.Lock()
+	active = point.activeSubscriptions
+	point.mu.Unlock()
+	if active != 0 {
+		t.Fatalf("active subscriptions after retry=%d; want 0", active)
+	}
+	if calls != 2 {
+		t.Fatalf("Unadvise calls=%d; want 2", calls)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("Close after successful retry: %v", err)
+	}
+}
