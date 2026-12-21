@@ -25137,3 +25137,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Regression is grouped in the existing `host_argument_platform_linux_test.go`; no new test file was added.
 - Commits: implementation `05dc732c9a323ff1b8eb4236ac9e110b4a88fea7`; regression `6f01fcf7c5a72e72b73df18aa4a0acbcfa42dc70`.
 - Validation status: no local test execution is claimed. Actions runner allocation remains blocked; Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation remain required.
+
+
+## 2026-12-22 — Cross-platform WAL hard-link alias guard
+
+- Continued the WAL identity audit after the Linux-only hard-link guard and confirmed the same inode-alias issue applies to Windows filesystems supporting hard links.
+- Added a Windows-specific helper using `GetFileInformationByHandle` and `NumberOfLinks`; WAL identity verification now rejects a file with more than one hard link on Windows as well as Linux. The generic non-Linux verifier remains shared; other non-Linux/non-Windows platforms retain the existing path checks pending a portable link-count implementation.
+- Refactored the Linux check into the same helper boundary and kept the platform-specific regressions in the existing consolidated files: `host_argument_platform_linux_test.go` and `host_argument_platform_windows_test.go`. No new test file was added.
+- Commits: Linux helper `7d1368b2`; fallback verifier `24cb39e0`; fallback helper `54a6958e`; Windows helper `99664e18`; Windows regression `6e39bc68`.
+- CI runs #27885–#27890 are queued with no runner execution at the latest check. Windows syscall compilation and all Linux/Windows runtime validation remain pending; queued status is not counted as pass.

@@ -16311,3 +16311,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to the existing `host_argument_platform_linux_test.go`: create a hard-link alias after opening the WAL, verify the original handle rejects identity, verify opening through the alias is rejected, then remove the alias and verify the original identity recovers.
 - [ ] Run focused WAL tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: implementation `05dc732c9a323ff1b8eb4236ac9e110b4a88fea7`; grouped Linux regression `6f01fcf7c5a72e72b73df18aa4a0acbcfa42dc70`. Source changes are committed; runner-backed validation remains pending.
+
+
+## 2026-12-22 — Extend WAL hard-link identity protection to Windows
+
+- [x] Re-audit the Linux-only hard-link guard and identify the same path-lock/writer-lease alias risk on Windows filesystems that support hard links.
+- [x] Extract the Linux link-count check into a platform helper and use Windows `GetFileInformationByHandle` metadata to require exactly one link.
+- [x] Preserve the generic path-identity verifier on Windows and retain a no-op helper only for other non-Linux/non-Windows platforms without a portable link-count API.
+- [x] Add the Windows hard-link alias regression to the existing `host_argument_platform_windows_test.go`; keep Linux regression grouped in `host_argument_platform_linux_test.go`.
+- [ ] Run Linux full/race/Vet and Windows native/full/Vet/checkptr plus amd64/arm64 cross-compilation on actual Actions runners; verify Windows SDK/Go syscall compatibility.
+- Progress: Linux helper refactor `7d1368b2`; fallback verifier/helper `24cb39e0`, `54a6958e`; Windows helper `99664e18`; grouped Windows regression `6e39bc68`. All changes are committed; CI runs are queued without runner execution, so validation remains pending.
