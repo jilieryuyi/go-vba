@@ -14017,3 +14017,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: pointer alignment checks now cover the primary TYPEATTR/TLIBATTR and per-member descriptor reads; descriptor counts are capped before bulk allocations. Existing per-call release paths remain responsible for returning COM-owned descriptors on every rejection.
 - Commits: `cabb7ce9` (pointer/count validation), `4720e330` (count boundary tests).
 - Next: review vtable slot assumptions and BSTR ownership contracts, then inspect CI jobs after pushes settle.
+
+
+## 2026-12-21 — Validate native FUNCDESC optional-parameter counts
+
+- [x] Add a focused validator for `FUNCDESC.cParamsOpt` against `FUNCDESC.cParams` before parameter metadata is materialized.
+- [x] Preserve the documented `-1` variable-argument sentinel; reject values below `-1` and ordinary optional counts greater than the declared parameter count.
+- [x] Reject negative or excessive parameter counts at the same validation boundary, before allocating parameter metadata.
+- [x] Add table-driven regression cases to the existing `internal/runtime/automation_typelib_native_windows_test.go`; no new test file.
+- [ ] Execute Windows/amd64 native TypeLib tests and Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; Actions queue has not yet provided runner evidence.
+- Progress: implementation and regression authoring complete; executable validation pending. Do not claim CI success from queued or cancelled runs.
+- Commits: `6f0549e3` (validator and importer guard), `500e3982` (consolidated regression coverage).
+- Next: continue the native TypeLib descriptor/BSTR ownership audit and inspect the first non-cancelled CI run; fix concrete failures without pausing the implementation queue.
