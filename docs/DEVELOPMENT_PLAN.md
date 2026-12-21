@@ -17061,3 +17061,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the case in the existing `host_argument_platform_linux_test.go` beside the other lease-marker transition tests.
 - [ ] Run focused Linux lease-marker tests, full Linux suite, race/Vet, and native Windows/macOS CI; inspect runner logs and repair actionable failures.
 - Progress: regression source committed as `50500a1a6c9bdaa46c923552fb0e848ae76d8696`; runtime validation pending.
+
+
+## 2026-12-22 — WAL lease-marker entry-race follow-up and CI checkpoint
+
+- [x] Re-read the latest Linux lease-marker restore-collision regression in the existing `host_argument_platform_linux_test.go`; confirm the test preserves both the replacement at the public marker path and the original owned marker under its quarantine name.
+- [x] Inspect the current push workflow for test commit `ef264f57ba0d0e31afacdd237cdb8e67324451ed`: run #28108 (ID `50867339962`) has Linux Test, Windows native Automation, and macOS Unix validation jobs all queued with `steps: null`; no runner-backed result is available and none is counted as passed.
+- [ ] Trace the exact Linux lease-marker removal implementation and close or explicitly bound the marker-entry TOCTOU between identity validation and unlink; retain the owner-controlled-directory/effective-UID trust boundary as an explicit security assumption.
+- [ ] Add deterministic coverage for the marker-entry replacement window only if an invocation-scoped seam can test the real unlink boundary without package-global hooks; keep cases in the existing Linux platform test file.
+- [ ] Run focused lease/WAL tests, full Linux tests, race, Vet, and native Windows/macOS validation when runners execute; inspect actual steps/logs and repair actionable failures without stopping other development.
+- Progress: latest restore-collision regression source is committed; this pass is an audit/CI checkpoint only. Marker-entry race follow-up and runner-backed validation remain open.
