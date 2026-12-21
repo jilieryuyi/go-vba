@@ -675,8 +675,11 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 		vtArray = 0x2000
 	)
 	vt := value.VARTYPE
-	if vt&(vtByRef|vtArray) != 0 {
-		return typelib.AutomationValue{}, fmt.Errorf("default VARIANT VARTYPE 0x%04X uses BYREF/ARRAY and is not a scalar default", vt)
+	// Scalar defaults cannot carry any VARIANT modifier. In addition to
+	// BYREF and ARRAY, VECTOR and RESERVED are invalid here; masking them
+	// away would otherwise mis-decode (for example) VT_VECTOR|VT_I4 as I4.
+	if vt&0xF000 != 0 {
+		return typelib.AutomationValue{}, fmt.Errorf("default VARIANT VARTYPE 0x%04X uses unsupported modifiers and is not a scalar default", vt)
 	}
 	data := value.Data[:]
 	switch vt {
