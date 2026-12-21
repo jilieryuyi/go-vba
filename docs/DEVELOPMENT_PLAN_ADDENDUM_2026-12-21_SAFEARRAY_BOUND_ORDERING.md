@@ -117,3 +117,11 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Verified Disown succeeds after lease release, detaches the resource, and prevents later scope cleanup.
 - [x] Reviewed recursive SAFEARRAY construction: each nested descriptor is temporarily owned by the VARIANT until VariantClear; failed VariantClear remains scope-owned and dependency ordering delays outer destruction.
 - [ ] CI pending for the lease regression commit; no local execution is available here.
+
+## Three-level nested SAFEARRAY ownership
+
+- [x] Added a three-level root/child/grandchild construction regression in the existing Windows SAFEARRAY test module.
+- [x] Asserted each nested descriptor is inserted into its immediate parent with the expected VARTYPE and pointer.
+- [x] Asserted temporary VARIANT cleanup destroys grandchild before child, then scope cleanup destroys root.
+- [x] Asserted repeated scope Close does not repeat successful destruction.
+- [ ] CI pending for the three-level regression commit; no local execution is available here.
