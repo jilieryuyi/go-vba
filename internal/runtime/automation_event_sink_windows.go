@@ -1289,6 +1289,7 @@ func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) uintptr {
 }
 
 func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr uintptr) {
+	_ = nativeEventRetryPendingExceptionBSTRCleanup()
 	if pointer == 0 {
 		return nativeCOMEInvalidArg
 	}
@@ -1343,7 +1344,7 @@ func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr ui
 	return nativeCOMSOK
 
 allocationFailed:
-	for _, bstr := range allocated { nativeEventFreeBSTRForException(bstr) }
+	_ = nativeEventReleaseExceptionBSTRs(allocated)
 	*info = nativeEventEXCEPINFO{Scode: nativeEventScode(nativeCOMEOutOfMemory)}
 	return nativeCOMEOutOfMemory
 }
@@ -1351,7 +1352,60 @@ allocationFailed:
 // nativeEventAllocateBSTR returns a COM-owned BSTR, or zero if allocation
 // fails. Empty strings are represented by a NULL BSTR.
 var nativeEventAllocateBSTRForException = nativeEventAllocateBSTR
-var nativeEventFreeBSTRForException = func(pointer uintptr) { nativeEventSysFreeString.Call(pointer) }
+var nativeEventFreeBSTRForException = func(pointer uintptr) error {
+	return nativeSysFreeStringCall(pointer)
+}
+
+var nativeEventPendingExceptionBSTRCleanup struct {
+	mu     sync.Mutex
+	scopes []*AutomationResourceScope
+}
+
+// nativeEventReleaseExceptionBSTRs frees a partial EXCEPINFO allocation set.
+// Failed frees remain owned by a retained scope and are retried by the next
+// event error conversion or an explicit retry.
+func nativeEventReleaseExceptionBSTRs(pointers []uintptr) error {
+	var cleanup AutomationResourceScope
+	for _, pointer := range pointers {
+		if pointer == 0 {
+			continue
+		}
+		current := pointer
+		if _, err := cleanup.Own(func() error {
+			return runNativeAutomationCallback("Event Sink SysFreeString", func() error {
+				return nativeEventFreeBSTRForException(current)
+			})
+		}); err != nil {
+			return err
+		}
+	}
+	if err := cleanup.Close(); err != nil {
+		nativeEventPendingExceptionBSTRCleanup.mu.Lock()
+		nativeEventPendingExceptionBSTRCleanup.scopes = append(nativeEventPendingExceptionBSTRCleanup.scopes, &cleanup)
+		nativeEventPendingExceptionBSTRCleanup.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+// nativeEventRetryPendingExceptionBSTRCleanup retries failed partial-output
+// frees while keeping any still-pending scope globally reachable.
+func nativeEventRetryPendingExceptionBSTRCleanup() error {
+	nativeEventPendingExceptionBSTRCleanup.mu.Lock()
+	defer nativeEventPendingExceptionBSTRCleanup.mu.Unlock()
+	var result error
+	pending := nativeEventPendingExceptionBSTRCleanup.scopes[:0]
+	for _, scope := range nativeEventPendingExceptionBSTRCleanup.scopes {
+		if err := scope.Close(); err != nil {
+			result = errors.Join(result, err)
+		}
+		if scope.Status().OwnedResources != 0 {
+			pending = append(pending, scope)
+		}
+	}
+	nativeEventPendingExceptionBSTRCleanup.scopes = pending
+	return result
+}
 
 func nativeEventAllocateBSTR(value string) uintptr {
 	if value == "" {
