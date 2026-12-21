@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/big"
 	"runtime"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -49,6 +50,8 @@ type NativeAutomationByRefArgument struct {
 	pendingCellWritten bool
 	scope *AutomationResourceScope
 	writeback func(Variant) error
+	operationMu sync.Mutex
+	operation bool
 }
 
 func validateNativeAutomationByRefDescriptor(value AutomationValue, scope *AutomationResourceScope) error {
@@ -454,7 +457,30 @@ func writeNativeAutomationByRefCallback(writeback func(Variant) error, value Var
 	return err
 }
 
+func (argument *NativeAutomationByRefArgument) beginOperation(name string) (func(), error) {
+	if argument == nil { return nil, fmt.Errorf("nil native ByRef argument") }
+	argument.operationMu.Lock()
+	if argument.operation {
+		argument.operationMu.Unlock()
+		return nil, ErrAutomationResourceCleanupInProgress
+	}
+	argument.operation = true
+	argument.operationMu.Unlock()
+	return func() {
+		argument.operationMu.Lock()
+		argument.operation = false
+		argument.operationMu.Unlock()
+	}, nil
+}
+
 func (argument *NativeAutomationByRefArgument) Sync() error {
+	release, err := argument.beginOperation("Sync")
+	if err != nil { return err }
+	defer release()
+	return argument.sync()
+}
+
+func (argument *NativeAutomationByRefArgument) sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
 	if argument.syncComplete { return nil }
 	releaseUse, err := argument.scope.BeginUse()
@@ -553,6 +579,16 @@ func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 }
 
 func (argument *NativeAutomationByRefArgument) Close() error {
+	release, err := argument.beginOperation("Close")
+	if err != nil {
+		if argument == nil { return nil }
+		return err
+	}
+	defer release()
+	return argument.close()
+}
+
+func (argument *NativeAutomationByRefArgument) close() error {
 	if argument == nil { return nil }
 	if argument.pointer == 0 {
 		if argument.ownedCell != nil {
@@ -640,6 +676,13 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 // pure [out] parameter. In particular, BSTR* and interface** cells must start
 // NULL rather than owning an allocated empty value that a callee may replace.
 func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
+	release, err := argument.beginOperation("InitializeOutput")
+	if err != nil { return err }
+	defer release()
+	return argument.initializeOutput()
+}
+
+func (argument *NativeAutomationByRefArgument) initializeOutput() error {
 	if argument == nil {
 		return fmt.Errorf("native ByRef storage is closed")
 	}
