@@ -1723,3 +1723,61 @@ func TestNativeAutomationEventSubscriptionUnadvisePanicIsRetryable(t *testing.T)
 		t.Fatalf("Close after successful retry: %v", err)
 	}
 }
+
+
+func TestNativeAutomationEventSubscriptionUnadviseInvalidVTableEntryIsRetryable(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 53}
+	vtable := (*[7]uintptr)(unsafe.Pointer(pointObject.object[0]))
+	originalUnadvise, originalRelease := nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMUnadviseCall, nativeCOMReleaseCall = originalUnadvise, originalRelease
+	}()
+	nativeCOMReleaseCall = func(_, _ uintptr) {}
+	vtable[6] = 0
+	if err := subscription.Unadvise(); err == nil || !strings.Contains(err.Error(), "vtable entry is NULL") {
+		t.Fatalf("Unadvise with NULL vtable entry error=%v; want validation error", err)
+	}
+	if subscription.Cookie() != 53 {
+		t.Fatalf("cookie after invalid vtable entry=%d; want 53", subscription.Cookie())
+	}
+	point.mu.Lock()
+	active := point.activeSubscriptions
+	point.mu.Unlock()
+	if active != 1 {
+		t.Fatalf("active subscriptions after invalid vtable entry=%d; want 1", active)
+	}
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close with retained subscription error=%v", err)
+	}
+
+	vtable[6] = 0x7654
+	var calls int
+	nativeCOMUnadviseCall = func(function, gotPoint, cookie uintptr) uintptr {
+		calls++
+		if function != 0x7654 || gotPoint != pointPointer || cookie != 53 {
+			t.Errorf("Unadvise function=%#x point=%#x cookie=%d", function, gotPoint, cookie)
+		}
+		return nativeCOMSOK
+	}
+	if err := subscription.Unadvise(); err != nil {
+		t.Fatalf("retry Unadvise after vtable repair: %v", err)
+	}
+	if subscription.Cookie() != 0 {
+		t.Fatal("successful retry did not clear cookie")
+	}
+	point.mu.Lock()
+	active = point.activeSubscriptions
+	point.mu.Unlock()
+	if active != 0 {
+		t.Fatalf("active subscriptions after retry=%d; want 0", active)
+	}
+	if calls != 1 {
+		t.Fatalf("Unadvise calls=%d; want 1 (invalid entry must not call COM)", calls)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("Close after successful retry: %v", err)
+	}
+}

@@ -14245,3 +14245,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing Connection Point Windows test file; no additional test file.
 - [ ] Execute Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: focused panic-recovery regression committed; runner-backed validation remains pending.
+
+
+## 2026-12-21 — Connection Point invalid Unadvise vtable retry regression
+
+- [x] Inject a NULL IConnectionPoint::Unadvise vtable entry and verify validation rejects the indirect call before invoking the COM seam.
+- [x] Verify the failed attempt retains the subscription cookie and active-subscription reservation, blocking premature point Close.
+- [x] Restore a valid entry and verify the same subscription retries successfully and releases the point.
+- [x] Keep coverage in the existing Connection Point Windows test module.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: deterministic malformed-vtable cleanup/retry regression committed; runner-backed validation remains pending.
