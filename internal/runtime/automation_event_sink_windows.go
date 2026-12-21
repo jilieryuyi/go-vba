@@ -117,9 +117,8 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 	parameterIndexes := make(map[int32]int, len(parameters))
 	ambiguous := make(map[int32]struct{}, len(parameters))
 	for index, parameter := range parameters {
-		if previous, exists := parameterIndexes[parameter.DISPID]; exists {
+		if _, exists := parameterIndexes[parameter.DISPID]; exists {
 			ambiguous[parameter.DISPID] = struct{}{}
-			_ = previous
 			continue
 		}
 		parameterIndexes[parameter.DISPID] = index
@@ -130,11 +129,8 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 		if _, exists := ambiguous[dispid]; exists {
 			return nil, fmt.Errorf("event DISPID %d metadata assigns parameter DISPID %d to more than one parameter, so it cannot be used as a named argument", call.DISPID, dispid)
 		}
-		parameterIndex := -1
-		for i := range parameters {
-			if parameters[i].DISPID == dispid { parameterIndex = i; break }
-		}
-		if parameterIndex < 0 {
+		parameterIndex, exists := parameterIndexes[dispid]
+		if !exists {
 			return nil, fmt.Errorf("event DISPID %d supplied unknown named parameter DISPID %d", call.DISPID, dispid)
 		}
 		if assigned[parameterIndex] >= 0 {
