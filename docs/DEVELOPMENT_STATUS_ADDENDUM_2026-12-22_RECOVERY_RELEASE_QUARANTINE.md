@@ -189,3 +189,15 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Earlier runs #28688 and #28689 were also queued when checked. This is consistent with the pre-existing runner-allocation blocker tracked by Issue #10; it is not evidence of a Go test failure or pass.
 - The expanded grouped test was normalized with gofmt-style formatting before commit. The implementation imports are sorted. Actual repository-wide `gofmt -l`, test, race, vet, Checkptr, and cross-target execution still require an assigned runner.
 - Latest test formatting commit: `c1ed9c26`. Keep the validation checklist open until a runner executes the checks and produces logs.
+
+
+## 2026-12-22 continuation — WAL/snapshot JSON case-alias hardening
+
+- [x] Extend the JSON ambiguity audit from Recovery Lease markers to the shared WAL event/snapshot decoder.
+- [x] Found the same parser differential in `validateUniqueWALSnapshotJSONKeys`: it rejected byte-identical duplicate object keys at every nesting level, but the following `encoding/json` struct decode treats field names case-insensitively. Aliases such as `version` / `VERSION` or `last_sequence` / `Last_Sequence` could pass the preflight duplicate scan and still target the same struct field.
+- [x] Change the recursive scanner to reject `strings.EqualFold` aliases at every object nesting level. This also catches escaped aliases after `json.Decoder.Token` has decoded their key text.
+- [x] Extend the existing grouped WAL duplicate-snapshot JSON test cases with top-level case aliases, nested mixed-case aliases, and escaped nested aliases. Keep tests in `host_argument_test.go`; no new files.
+- [ ] Run focused WAL decoder/replay/snapshot tests, `gofmt -l`, full Linux tests/race/vet, Windows Checkptr/native Automation, macOS validation, and JS/WASI cross-compiles on actual runners.
+- Source commits: `59da5863` (case-fold duplicate scanner), `e4467330` (alias regression cases), `b823892b` and `8a634d20` (escaped-key fixture corrections).
+- CI: Issue #10 remains open. The most recently observed prior run #28690 (ID `50929632092`) still had all three jobs queued with `steps=null` and no logs. New commits have not yet produced a visible workflow-run record at the time of this update; re-check Actions and do not treat the queue as a test result.
+- File organization: modified the existing WAL checkpoint decoder and grouped WAL tests only.
