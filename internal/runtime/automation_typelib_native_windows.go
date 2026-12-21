@@ -1284,9 +1284,10 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 	pointer, unlock, err := library.lockPointer()
 	if err != nil { return result, err }
 	defer unlock()
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 7*unsafe.Sizeof(uintptr(0))))
-	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	getAttr, err := nativeAutomationTypeLibMethod(pointer, 7, "GetLibAttr")
+	if err != nil { return result, err }
+	releaseAttr, err := nativeAutomationTypeLibMethod(pointer, 12, "ReleaseTLibAttr")
+	if err != nil { return result, err }
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	if int32(hr) < 0 {
@@ -1307,7 +1308,8 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 	result.Flags = attr.Flags
 	syscall.SyscallN(releaseAttr, pointer, attrPointer)
 
-	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 9*unsafe.Sizeof(uintptr(0))))
+	getDocumentation, err := nativeAutomationTypeLibMethod(pointer, 9, "GetDocumentation")
+	if err != nil { return result, err }
 	var name, documentation, helpFile uintptr
 	var helpContext uint32
 	hr, _, _ = syscall.SyscallN(getDocumentation, pointer, ^uintptr(0),
