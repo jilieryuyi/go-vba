@@ -506,6 +506,9 @@ func (l *Library) Validate() error {
 		seenMembers := make(map[string]struct{}, len(typ.Members))
 		defaultMemberName := ""
 		for _, member := range typ.Members {
+			if unknown := member.FunctionFlags &^ FuncFlagKnownMask; unknown != 0 {
+				return fmt.Errorf("type %q member %q has unsupported FUNCFLAGS bits 0x%x", name, member.Name, unknown)
+			}
 			retvalCount := 0
 			for _, parameter := range member.Parameters {
 				if !parameter.IsRetval { continue }
