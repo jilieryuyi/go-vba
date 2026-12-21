@@ -5,7 +5,7 @@
 - [x] Isolate child metadata/read/release sequencing so the fallback runs only during panic unwinding and normal release is attempted exactly once.
 - [x] Add regression tests to the existing Windows TypeLib test file for exactly-once normal release, read/release error preservation, and panic fallback cleanup.
 - [ ] Validate Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
-- Progress: implementation and focused regression coverage committed; CI validation pending.
+- Progress: implementation and focused regression coverage committed; CI validation pending. Actions runs #27137 (source) and #27138 (test) were cancelled before job creation; neither provides test evidence.
 
 ## 2026-12-21 — TypeInfo Snapshot cleanup regression coverage
 
