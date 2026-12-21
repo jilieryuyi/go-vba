@@ -25316,3 +25316,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push workflow #28108 (ID `50867339962`) currently has Linux Test, Windows native Automation, and macOS Unix validation all queued; Jobs API exposes `steps: null`. No runtime test, Vet, race, or native Automation pass is claimed.
 - Next source task: trace Linux lease-marker removal from identity capture through quarantine and final unlink; close or explicitly bound the marker-entry TOCTOU, with deterministic tests grouped in the existing Linux platform test file and no package-global hooks.
 - Continue implementation while CI is queued; inspect actual job logs as soon as runners execute and repair actionable failures.
+
+## 2026-12-22 — WAL lease-marker replacement boundary regression
+
+- Test commit: `2155d67c7e89a358cd9a60103da1ec9d21005db1`.
+- Added `TestWALWriterLeaseMarkerRemovalRestoresReplacementInstalledBeforeQuarantine` to `host_argument_platform_linux_test.go`, reusing the existing invocation-scoped hook helper.
+- The test replaces the marker after the original inode has been opened/validated but before quarantine rename. It asserts the replacement is restored to the public marker path and the originally observed inode/payload remains preserved at the hook's moved-aside path.
+- Audited production implementation in `host_argument_transaction_registry_wal_fs_linux.go`: pinned directory + owner/mode checks; atomic no-replace quarantine; inode verification after quarantine; final unlink is safe only under the stated owner-controlled-directory trust boundary. Same-UID processes and ACL-based grants remain trusted; no stronger adversarial claim is made.
+- No local test execution is claimed. Latest known workflow runs #28108 and #28121 were queued with no steps; inspect new run and repair actual failures.
