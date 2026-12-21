@@ -88,7 +88,7 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 				// correct ordinal after the exclusions above.
 				event.Parameters = append(event.Parameters, NativeAutomationEventParameter{
 					Name: parameter.Name, DISPID: int32(len(event.Parameters)), Direction: string(direction),
-					Optional: optional, ParameterType: parameter.Type,
+					ByReference: parameter.ByReference, Optional: optional, ParameterType: parameter.Type,
 					HasDefault: hasDefault, Default: defaultValue,
 				})
 			}
