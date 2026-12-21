@@ -12957,3 +12957,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows native tests/Vet and Linux suite; Actions currently queued.
 - Progress: A3 BYREF cleanup retry path corrected; continue auditing all interface-bearing BYREF/VARIANT and SAFEARRAY ownership paths.
 - Commit: `0b7c1ecfe7aabd6e543afeb27082e96e043c3bbb`.
+
+
+## 2026-12-21 — BYREF initial VARIANT marshal cleanup remains scope-owned
+
+- [x] Register the native BYREF owner with the resource scope immediately after allocation, before initial payload marshalling.
+- [x] On initial marshal failure, attempt immediate Close but join cleanup errors; if VariantClear fails, the already-registered owner remains available for scope.Close retry before CoTaskMemFree.
+- [x] Add `TestNativeAutomationByRefBuilderRetainsFailedInitialVariantClear` to the existing BYREF test file; inject one failed VariantClear and verify scope cleanup retries it.
+- [ ] Execute Windows native tests/Vet and Linux suite; Actions remain queued.
+- Progress: A3 now covers final Release and initial VARIANT marshal cleanup retry; continue ownership review for UNKNOWN/SAFEARRAY/VARIANT transitions.
+- Commits: `bfd10f9b7cbdf50b190aa49de41a935ad9329eef`, `c52b142e0ea182cc5cb6fe7f955cc351c2280efd`.
