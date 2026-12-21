@@ -67,6 +67,13 @@ func OpenFileHostArgumentTransactionOperationRegistry(path string) (*FileHostArg
 	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
 		return nil, fmt.Errorf("govba: create registry directory: %w", err)
 	}
+	// Resolve directory and file symlink aliases before selecting the shared
+	// in-process lock; otherwise two handles can mutate one snapshot under
+	// different mutexes and lose updates.
+	absolute, err = canonicalHostArgumentTransactionWALPath(absolute)
+	if err != nil {
+		return nil, fmt.Errorf("govba: canonicalize registry path: %w", err)
+	}
 	registry := &FileHostArgumentTransactionOperationRegistry{
 		lock:   hostArgumentTransactionFileLock(absolute),
 		path:   absolute,
