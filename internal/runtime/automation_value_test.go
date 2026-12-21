@@ -2643,3 +2643,46 @@ func TestAutomationValueByRefDepthLimitIsConsistentDuringConversion(t *testing.T
 	}
 }
 
+type growingAutomationValueReference struct {
+	reads int
+	identity string
+	next *growingAutomationValueReference
+}
+
+func (reference *growingAutomationValueReference) Identity() string { return reference.identity }
+
+func (reference *growingAutomationValueReference) Read() (AutomationValue, uint64, error) {
+	reference.reads++
+	if reference.reads == 1 {
+		return AutomationValue{VARTYPE: AutomationVTI4, Value: int32(9)}, 1, nil
+	}
+	if reference.next == nil {
+		reference.next = &growingAutomationValueReference{identity: reference.identity + "/next"}
+	}
+	return AutomationValue{
+		VARTYPE: AutomationVTVariant | AutomationVTByRef,
+		Reference: reference.next,
+	}, 1, nil
+}
+
+func (*growingAutomationValueReference) Write(AutomationValue) error { return nil }
+
+func TestAutomationValueConversionBoundsChangingByRefSnapshots(t *testing.T) {
+	progressive := &growingAutomationValueReference{identity: "changing/0"}
+	outer := &depthLimitedAutomationReference{
+		next: AutomationValue{
+			VARTYPE: AutomationVTVariant | AutomationVTByRef,
+			Reference: progressive,
+		},
+		identity: "changing/outer",
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTVariant | AutomationVTByRef,
+		Reference: outer,
+	}
+
+	if _, err := AutomationValueToVariant(value); err == nil || !strings.Contains(err.Error(), "nesting exceeds") {
+		t.Fatalf("conversion error = %v, want depth error for changing ByRef snapshots", err)
+	}
+}
+
