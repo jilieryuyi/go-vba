@@ -448,6 +448,58 @@ func TestAIXSolarisWALWriterLeaseRemovalRejectsUnverifiedQuarantineHook(t *testi
 	}
 }
 
+func TestAIXSolarisWALWriterLeaseRemovalRejectsHardLinkedMarker(t *testing.T) {
+	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
+		t.Skip("AIX/Solaris descriptor-relative implementation")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "wal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(directoryPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := marker.Write([]byte("hard-linked lease")); err != nil {
+		_ = marker.Close()
+		t.Fatal(err)
+	}
+	markerInfo, err := marker.Stat()
+	closeErr := marker.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("marker stat=%v close=%v", err, closeErr)
+	}
+	hardLinkPath := filepath.Join(directoryPath, "unexpected-hard-link")
+	if err := os.Link(markerPath, hardLinkPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("removal accepted a WAL writer lease marker with multiple hard links")
+	}
+	for _, path := range []string{markerPath, hardLinkPath} {
+		if _, err := os.Lstat(path); err != nil {
+			t.Fatalf("hard-linked marker entry %q was unexpectedly removed: %v", path, err)
+		}
+	}
+	if err := os.Remove(hardLinkPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err != nil {
+		t.Fatalf("removal failed after restoring single-link marker: %v", err)
+	}
+}
+
 func TestAIXSolarisWALFilesAndSnapshotsUsePinnedDirectory(t *testing.T) {
 	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
 		t.Skip("AIX/Solaris descriptor-relative implementation")

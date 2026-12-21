@@ -18201,3 +18201,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] This guard does not eliminate the check-to-Unlinkat final-name replacement race. Treat it as a fail-closed contract test, not as proof that AIX/Solaris marker deletion is identity-conditional.
 - [ ] Native AIX/Solaris execution and all queued CI validations remain pending.
 - Progress: improved regression coverage without changing the platform's cleanup security guarantee or adding another test file.
+
+
+## 2026-12-22 — AIX/Solaris hard-link rejection regression
+
+- [x] Add a grouped native-platform regression test that creates a second hard link to a WAL writer lease marker and verifies descriptor-relative cleanup rejects it without removing either directory entry.
+- [x] Remove the extra link and verify cleanup succeeds once the marker is again single-linked. This exercises the AIX/Solaris FileInfo.Sys().Nlink reflection path on native CI runners.
+- [ ] Native AIX/Solaris execution remains pending; the current Actions backlog is queued, so this test is not yet reported as passing.
+- Progress: regression coverage now directly exercises both the unsupported-quarantine fail-closed contract and the single-hard-link invariant without adding a new test file.
