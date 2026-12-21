@@ -16012,3 +16012,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Kept coverage grouped in the existing UDT test file; no new file or runtime change.
 - [ ] Execute focused/full Go tests and Windows native Automation/checkptr once Actions runners are assigned.
 - Progress: test commit `6888ff9a48b1f1ae807cdddee71a31d2e227eeb4`.
+
+
+## 2026-12-21 — Nested UDT fixed-array metadata mutation revalidation
+
+- [x] Extend the existing `internal/interpreter/vba_udt_layout_test.go` with a regression for mutation of an exported nested UDT layout after parent construction.
+- [x] Verify the public Encode and Decode boundaries both reject an out-of-range nested fixed-array bound after a valid layout has been encoded.
+- [x] Keep the regression in the existing UDT layout test module; no additional test file.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and Windows amd64/arm64 cross-compilation on assigned runners.
+- Progress: regression committed as `a66ecd9824dfdea319a8c2b9b37f71780d1590b4`; execution remains unverified until Actions exposes real runner steps and logs.
