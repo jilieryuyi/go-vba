@@ -9,3 +9,5 @@
 
 - [x] Strengthened the lease-marker regression from static FIFO rejection to deterministic Lstat-to-open replacement: a post-Lstat invocation hook swaps the inspected regular marker for a FIFO, then verifies the FIFO and displaced original inode are preserved.
 - [x] Updated `docs/DEVELOPMENT_PLAN.md` with this incremental plan item and its pending validation gate.
+
+- [x] Added a Linux test-only compile stub because the shared `unix` test file is also compiled on Linux even though the portable fallback helper is excluded there; Linux skips the fallback-specific test at runtime.
