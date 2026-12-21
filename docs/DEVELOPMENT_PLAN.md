@@ -14880,3 +14880,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect runner logs and fix confirmed failures.
 - Progress: semantic regression coverage committed; executable validation pending.
 - Commit: `6c5abc3a`.
+
+
+## 2026-12-21 — CoClass distinct-default conflict regression
+
+- [x] Add a negative regression with two different interface identities both marked as default.
+- [x] Assert resolution continues to reject ambiguous distinct defaults while identical repeated identities remain idempotent.
+- [x] Keep the case alongside the other CoClass provider-resolution tests.
+- [ ] Run focused TypeLib tests and the Linux/Windows CI matrix; inspect logs and repair confirmed failures.
+- Progress: regression committed; runner-backed validation pending.
+- Commit: `e6764c68`.
