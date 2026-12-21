@@ -190,6 +190,24 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 				return fmt.Errorf("%s: destination dimension %d bounds %d To %d do not match layout bounds %d To %d", field.Name, dimension+1, bounds[dimension].Lower, bounds[dimension].Upper, expected.Lower, expected.Upper)
 			}
 		}
+		defaultValue, defaultErr := current.ArrayElementDefault()
+		if defaultErr != nil {
+			return fmt.Errorf("%s default element: %w", field.Name, defaultErr)
+		}
+		if field.ArrayElementNested != nil {
+			if defaultErr := validateVBAUDTDestinationShapeSnapshot(*field.ArrayElementNested, defaultValue); defaultErr != nil {
+				return fmt.Errorf("%s default element: %w", field.Name, defaultErr)
+			}
+		} else {
+			if defaultValue.Kind() != field.ElementKind {
+				return fmt.Errorf("%s default element: destination has kind %s, want %s", field.Name, defaultValue.Kind(), field.ElementKind)
+			}
+			if field.ElementEnumTypeIdentity != "" {
+				if defaultErr := validateVBAUDTDestinationEnum(defaultValue, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); defaultErr != nil {
+					return fmt.Errorf("%s default element: %w", field.Name, defaultErr)
+				}
+			}
+		}
 		elements, elementsErr := current.Elements()
 		if elementsErr != nil {
 			return fmt.Errorf("%s: %w", field.Name, elementsErr)
