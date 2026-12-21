@@ -14890,3 +14890,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests and the Linux/Windows CI matrix; inspect logs and repair confirmed failures.
 - Progress: regression committed; runner-backed validation pending.
 - Commit: `e6764c68`.
+
+
+## 2026-12-21 — Validate independent CoClass default roles
+
+- [x] Add a model-validation regression for a CoClass with one ordinary default interface and a separate `Default + Source` event interface.
+- [x] Assert structural validation accepts the two independent IMPLTYPEFLAGS roles together.
+- [x] Keep the validation case in the existing `internal/typelib/model_test.go` rather than creating another test file.
+- [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect logs and fix confirmed failures.
+- Progress: regression committed; runner-backed validation pending.
+- Commit: `4e0d1c75`.
