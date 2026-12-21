@@ -425,7 +425,14 @@ func openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(path string, exp
 // function neither validates its truth nor persists it as an audit record.
 // Callers that need an audit trail must retain that record separately. This
 // function does not attempt PID-based liveness detection.
-func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) (retErr error) {
+func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) error {
+	return removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(walPath, verification, nil)
+}
+
+func removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(
+	walPath, verification string,
+	syncDirectory func(*os.File) error,
+) (retErr error) {
 	if strings.TrimSpace(verification) == "" {
 		return fmt.Errorf("%w: explicit verification record is required", ErrInvalidHostArgumentTransaction)
 	}
@@ -465,7 +472,23 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		}
 	}()
 	parentInfo = pinnedParentInfo
+	syncPinnedDirectory := func() error {
+		if syncDirectory != nil {
+			return syncDirectory(directory)
+		}
+		return syncHostArgumentTransactionWALWriterLeaseDirectory(&hostArgumentTransactionWALWriterLease{
+			path: lockPath, directoryInfo: parentInfo, directory: directory,
+		})
+	}
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, lockPath)
+	if errors.Is(err, os.ErrNotExist) {
+		// A previous verified cleanup may have removed the marker but failed
+		// to persist the directory mutation. Retry the durability barrier.
+		if syncErr := syncPinnedDirectory(); syncErr != nil {
+			return fmt.Errorf("govba: persist verified stale WAL writer lease absence: %w", syncErr)
+		}
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("govba: open stale WAL writer lease marker through pinned directory: %w", err)
 	}
@@ -547,9 +570,7 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, lockPath, parentInfo, markerInfo); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease through pinned directory: %w", err)
 	}
-	if err := syncHostArgumentTransactionWALWriterLeaseDirectory(&hostArgumentTransactionWALWriterLease{
-		path: lockPath, directoryInfo: parentInfo, directory: directory,
-	}); err != nil {
+	if err := syncPinnedDirectory(); err != nil {
 		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
 	closeErr := directory.Close()
