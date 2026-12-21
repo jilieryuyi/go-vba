@@ -1,3 +1,13 @@
+## 2026-12-21 — TypeInfo Snapshot cleanup regression coverage
+
+- [x] Extract the per-child snapshot/close lifecycle into `nativeAutomationSnapshotTypeInfo` so cleanup behavior can be tested deterministically without a live COM server.
+- [x] Keep a deferred Close fallback only until the normal path completes; successful normal Close is not redundantly invoked a second time.
+- [x] Add tests in the existing Windows TypeLib test file for panic cleanup, exactly-once normal release, release-error propagation, and preservation of snapshot/close errors.
+- [x] Keep tests grouped with existing TypeLib coverage; no additional test file.
+- [ ] Validate Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: implementation and regression cases committed; CI execution remains pending.
+- Commits: ed70886395e3d999da1af13bcd68be95bd96f236, 5bf51df187fa22ee999e1f2e59d74bb1671372f3, 1fa9b71b5a2fb1f68f7504a42a7b4817763b6803.
+
 ## 2026-12-21 — TypeLib Snapshot child-reference panic safety
 
 - [x] Add an immediate deferred ITypeInfo.Close fallback for each child acquired by ITypeLib.Snapshot, so a panic during SnapshotType cannot strand the COM reference.
