@@ -16632,3 +16632,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the focused test and the Linux race/Vet/full suite on a runner; source inspection is not a substitute for execution.
 - [ ] Follow the remaining same-directory quarantine-name replacement boundary and cross-platform CI coverage.
 - Progress: regression and correction commits are present on main; the latest observed workflow run #27959 (ID 50851807044) still has Linux, Windows, and macOS jobs queued with no executed steps. The current documentation/test commits have no associated push run returned by the workflow lookup. No pass is claimed.
+
+## 2026-12-22 — WAL checkpoint partial-truncate recovery
+
+- [x] Extend the checkpoint fault matrix beyond truncate failure-before-mutation and truncate-complete-then-error: inject a partial WAL truncation that leaves only the first frame before returning an error.
+- [x] Verify the active handle is poisoned after the ambiguous result and that reopening reconciles the complete published snapshot with the surviving WAL prefix without losing or duplicating either record.
+- [x] Keep the regression in the existing `host_argument_test.go` WAL test group; no additional test file.
+- [ ] Run the focused checkpoint recovery test, Linux full/race/Vet, Windows full/Vet/checkptr, macOS full/race/Vet, and BSD cross-compilation on assigned Actions runners.
+- Progress: grouped regression committed as `042804f9786155cee7a14f258003fcbb98a5bcb8`. Test execution is not claimed; current Actions jobs remain queued without runner assignment. Continue implementation and treat runner-backed validation as pending.
