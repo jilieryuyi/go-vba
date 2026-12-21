@@ -10,9 +10,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
-	"strings"
 )
 
 // ErrHostArgumentTransactionWALWriterOwned reports that another process
