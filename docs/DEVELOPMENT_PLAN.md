@@ -12948,3 +12948,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows native tests/Vet and Linux suite; latest Actions runs remain queued.
 - Progress: A4 Event Sink wrapper lifecycle guard strengthened; Connection Point and SAFEARRAY/BYREF review remains in progress. A5 cross-platform validation pending.
 - Commits: `a70b2c609ff0dcba8a734c868f85d4f00993c727`, `20abd370f5188ae085e6de2285d821cbd03e9e69`.
+
+
+## 2026-12-21 — VT_BYREF IDispatch cleanup uses the retry/test seam
+
+- [x] Route the final `IDispatch::Release` in `NativeAutomationByRefArgument.Close` through `releaseNativeAutomationByRefDispatchCall`, matching `InitializeOutput` and rejected-pointer compensation.
+- [x] Reuse existing `TestNativeAutomationByRefCloseRetriesDispatchRelease` regression, which injects a first Release failure and verifies the pointer remains in the native cell and a later scope Close retries successfully.
+- [ ] Execute Windows native tests/Vet and Linux suite; Actions currently queued.
+- Progress: A3 BYREF cleanup retry path corrected; continue auditing all interface-bearing BYREF/VARIANT and SAFEARRAY ownership paths.
+- Commit: `0b7c1ecfe7aabd6e543afeb27082e96e043c3bbb`.
