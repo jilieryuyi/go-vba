@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"encoding/binary"
 	"fmt"
 	"math"
