@@ -32596,3 +32596,51 @@ func TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWith
 		t.Fatalf("current records after snapshot generation refresh = %+v, want original record", current)
 	}
 }
+
+
+func TestWALWriterLeaseFailedCleanupRetainsDirectoryForRetry(t *testing.T) {
+	directory := t.TempDir()
+	walPath := filepath.Join(directory, "registry.wal")
+	markerPath := walPath + ".writer-lock"
+	displaced := markerPath + ".displaced"
+	injected := errors.New("injected post-create verification failure")
+	replacement := []byte("temporary replacement marker")
+
+	verifyAfterCreate := func(lease *hostArgumentTransactionWALWriterLease) error {
+		if lease == nil || lease.path != markerPath {
+			t.Fatalf("verification lease = %#v, want marker path %q", lease, markerPath)
+		}
+		if err := os.Rename(markerPath, displaced); err != nil { return err }
+		if err := os.WriteFile(markerPath, replacement, 0600); err != nil { return err }
+		return injected
+	}
+
+	lease, err := acquireHostArgumentTransactionWALWriterLeaseWithVerifier(walPath, verifyAfterCreate)
+	if lease != nil { t.Fatal("failed acquisition returned a lease") }
+	if !errors.Is(err, injected) || !strings.Contains(err.Error(), "marker changed") {
+		t.Fatalf("failed acquisition error = %v, want injected cause and guarded cleanup refusal", err)
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	pending := hostArgumentTransactionWALWriterLeases.byPath[walPath]
+	if pending == nil || pending.refs != 0 || pending.lease.directory == nil {
+		hostArgumentTransactionWALWriterLeases.Unlock()
+		t.Fatalf("failed cleanup did not retain a zero-reference pinned lease: %#v", pending)
+	}
+	hostArgumentTransactionWALWriterLeases.Unlock()
+
+	if err := os.Remove(markerPath); err != nil { t.Fatal(err) }
+	if err := os.Rename(displaced, markerPath); err != nil { t.Fatal(err) }
+	if got, err := os.ReadFile(markerPath); err != nil || len(got) == 0 {
+		t.Fatalf("restore original marker: bytes=%d err=%v", len(got), err)
+	}
+
+	recovered, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	if err != nil { t.Fatalf("reacquire after restoring original marker: %v", err) }
+	if recovered == nil { t.Fatal("reacquire returned a nil lease") }
+	if err := releaseHostArgumentTransactionWALWriterLease(walPath, recovered); err != nil {
+		t.Fatalf("release reacquired lease: %v", err)
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker remains after successful retry and release: %v", err)
+	}
+}
