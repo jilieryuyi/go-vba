@@ -1,3 +1,14 @@
+## 2026-12-22 — Follow-up CI queue and portable WAL audit
+
+- [x] Confirm the plan checkpoint commit is on `main`: `ff693778eb68ef610608c384f3d97e2a9e1b911a`.
+- [x] Inspect the next push workflow, run #28487 (ID `50912426431`), triggered by that plan commit. Linux Test, Windows native Automation, and macOS Unix validation are all still `queued`; each Jobs API record has no runner assignment and `steps=null`. No job logs or validation results exist.
+- [x] Re-read open infrastructure blocker [#10](https://github.com/jilieryuyi/go-vba/issues/10): its acceptance criteria require actual Linux and Windows runner execution; queued jobs cannot be treated as passes. The blocker is infrastructure-side and cannot be repaired by changing Go source or weakening CI.
+- [x] Audit the generic fallback contract: comments explicitly retain pathname check-to-open/create/remove windows where directory-relative APIs are unavailable; Darwin has descriptor-relative create and exclusive quarantine; BSD legacy releases still use descriptor-relative unlink with a final-component race, while FreeBSD 16 uses no-replace quarantine.
+- [ ] Continue implementation only where a concrete, testable correctness improvement is identified; do not claim portable pathname races are closed by additional pre/post checks.
+- [ ] Obtain authorized GitHub-hosted or self-hosted runner capacity, then rerun and inspect all Linux/Windows/macOS steps, logs, and artifacts. Keep issue #10 open until its acceptance criteria are met.
+- [ ] On real CI failures, fix the failing stage and preserve independent execution of formatting, unit, race, vet, Checkptr, and cross-compilation.
+- Progress: audit and plan reconciliation complete; implementation and native CI validation remain open. No test pass is claimed.
+
 ## 2026-12-22 — Main HEAD and runner checkpoint (#28486)
 
 - [x] Reconcile the current main HEAD: `d9c7160691d61dc372c5483c6e593bac3b810e02` (`docs: record non-Linux Unix WAL cleanup build coverage`).
