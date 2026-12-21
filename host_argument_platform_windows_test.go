@@ -1762,3 +1762,69 @@ func TestWindowsWALSnapshotTempCleanupRejectsReparseReplacementAfterEnumeration(
 	}
 }
 
+func TestWindowsWALSnapshotTempHandleDeleteFailureCanRetryWithDeleteAccess(t *testing.T) {
+	directoryPath := t.TempDir()
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	name := walSnapshotTempPatternPrefix(walPath+".snapshot") + "delete-retry.tmp"
+	path := filepath.Join(directoryPath, name)
+	payload := []byte("retryable stale snapshot temp")
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// A read-only handle deliberately lacks DELETE access. The first
+	// disposition request must fail without consuming or corrupting the file.
+	readOnly, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleteErr := unlinkHostArgumentTransactionStoreEntryAt(readOnly)
+	closeErr := readOnly.Close()
+	if deleteErr == nil {
+		t.Fatal("delete disposition unexpectedly succeeded through a read-only handle")
+	}
+	if closeErr != nil {
+		t.Fatalf("close read-only handle after rejected disposition: %v", closeErr)
+	}
+	if errors.Is(deleteErr, os.ErrNotExist) {
+		t.Fatalf("delete failure unexpectedly reported missing entry: %v", deleteErr)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("failed delete changed or removed snapshot temp: data=%q err=%v", got, err)
+	}
+
+	// Reopen the same object relative to the pinned directory with DELETE
+	// access, then retry. This exercises the production cleanup access mask.
+	retry, err := openHostArgumentTransactionStoreEntryForCleanupAt(directory, name)
+	if err != nil {
+		t.Fatalf("reopen snapshot temp with DELETE access: %v", err)
+	}
+	var native syscall.ByHandleFileInformation
+	if err := syscall.GetFileInformationByHandle(syscall.Handle(retry.Fd()), &native); err != nil {
+		_ = retry.Close()
+		t.Fatal(err)
+	}
+	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 || native.NumberOfLinks != 1 {
+		_ = retry.Close()
+		t.Fatalf("retry handle is not a single-link regular file: attributes=0x%x links=%d", native.FileAttributes, native.NumberOfLinks)
+	}
+	if err := unlinkHostArgumentTransactionStoreEntryAt(retry); err != nil {
+		_ = retry.Close()
+		t.Fatalf("retry delete disposition with DELETE access: %v", err)
+	}
+	if err := retry.Close(); err != nil {
+		t.Fatalf("close retry handle: %v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("snapshot temp remains after successful retry: %v", err)
+	}
+}
+
