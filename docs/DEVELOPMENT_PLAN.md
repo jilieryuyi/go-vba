@@ -1,3 +1,14 @@
+## 2026-12-22 — Main HEAD and runner checkpoint (#28486)
+
+- [x] Reconcile the current main HEAD: `d9c7160691d61dc372c5483c6e593bac3b810e02` (`docs: record non-Linux Unix WAL cleanup build coverage`).
+- [x] Inspect push workflow run [#28486](https://github.com/jilieryuyi/go-vba/actions/runs/50911799935): Linux Test, Windows native Automation, and macOS Unix validation jobs are all queued; Jobs API reports `steps=null` and no logs. This is not a source-level failure and provides no test evidence.
+- [x] Confirm CI workflow keeps every push run in a unique concurrency group with `cancel-in-progress: false`; do not change this to suppress or bypass queued validation.
+- [x] Reconcile the latest WAL platform work: Darwin now has descriptor-relative marker creation and quarantine-based removal; BSD has descriptor-relative marker operations (FreeBSD 16 uses no-replace quarantine); Linux and Windows retain their stronger platform implementations. Non-Linux Unix snapshot-temp cleanup build coverage is supplied by the new Unix fallback.
+- [ ] Obtain actual Linux, Windows, and macOS runner execution for HEAD; inspect formatting, full tests, race, vet, Windows Checkptr/native Automation, macOS native tests, and all configured cross-compilation stages. Do not count queued jobs as validation.
+- [ ] Continue the remaining WAL security audit: portable fallback marker creation and final-component deletion still have documented pathname TOCTOU windows; Darwin descriptor-relative unlink and BSD legacy unlink are not inode-conditional. Keep the trusted-directory boundary explicit and do not claim these races are closed.
+- [ ] Once runner execution is available, fix any confirmed build/test/vet failures and update this plan with exact run IDs and outcomes. Keep same-module tests in the existing platform/module test files; add no redundant test files.
+- Progress: platform implementation/build-coverage work is source-committed; runner-backed validation remains blocked by job scheduling. No Go test, race, vet, Checkptr, or native-platform pass is claimed.
+
 ## 2026-12-22 — Darwin WAL lease marker descriptor-relative removal
 
 - [x] Add a Darwin-specific `removeHostArgumentTransactionWALLeaseMarkerAtDirectory` implementation using the retained directory descriptor for marker open and `unix.Unlinkat` for removal.
