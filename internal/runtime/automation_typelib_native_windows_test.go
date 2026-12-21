@@ -851,6 +851,38 @@ func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.
 	}
 }
 
+func TestNativeAutomationValidateEnumVariables(t *testing.T) {
+	tests := []struct {
+		name string
+		variables []NativeAutomationVariableMetadata
+		wantError bool
+	}{
+		{
+			name: "signed 32-bit constants",
+			variables: []NativeAutomationVariableMetadata{
+				{Name: "First", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 1}},
+				{Name: "Second", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: -1}},
+			},
+		},
+		{name: "nonconstant member", variables: []NativeAutomationVariableMetadata{{Name: "Field", Kind: 0, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4}}}, wantError: true},
+		{name: "missing value", variables: []NativeAutomationVariableMetadata{{Name: "Missing", Kind: 2}}, wantError: true},
+		{name: "nil value", variables: []NativeAutomationVariableMetadata{{Name: "Nil", Kind: 2, HasValue: true}}, wantError: true},
+		{name: "unsigned value", variables: []NativeAutomationVariableMetadata{{Name: "Unsigned", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantUI4}}}, wantError: true},
+		{name: "string value", variables: []NativeAutomationVariableMetadata{{Name: "Text", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: "one"}}}, wantError: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := nativeAutomationValidateEnumVariables(test.variables)
+			if test.wantError && err == nil {
+				t.Fatal("invalid enum representation was accepted")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("valid enum representation rejected: %v", err)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationPortableTypePreservesAliasAndExternalReferences(t *testing.T) {
 	local := typelib.Identity{GUID: "{11111111-1111-1111-1111-111111111111}", Version: "1.0", LCID: "1033"}
 	external := typelib.Identity{GUID: "{22222222-2222-2222-2222-222222222222}", Version: "2.3", LCID: "1033"}
