@@ -173,3 +173,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] Windows CI validation pending for commit `9d25d7c3a8320f46de6cedc5b7f6bdb868e91177`; Linux CI does not compile this Windows-only test file.
 - Progress: failure/retry regression committed; native Windows execution pending.
 - Next: audit ownership transfer and child-scope retention when nested VariantClear fails after successful SafeArrayPutElement; then inspect current CI concurrency behavior and resume Host compensation semantics.
+
+## Follow-up — nested VariantClear failure after successful insertion
+
+- [x] Added a regression to the existing `automation_safearray_late_cleanup_windows_test.go` for a nested SAFEARRAY temporary VARIANT after `SafeArrayPutElement` succeeds.
+- [x] Injected a first-call VariantClear HRESULT failure and asserted the parent scope retains the temporary cleanup instead of losing the nested descriptor.
+- [x] Verified a subsequent parent-scope Close retries VariantClear, then cleans the outer descriptor, and repeated Close does not repeat successful cleanup.
+- [ ] Windows CI validation pending for regression commit `d725a7a9bb0de66ddb7a925a22595a8761377f47`; no local Windows execution is available in this workflow.
+- Progress: post-insertion cleanup retry regression committed; validation pending.
+- Audit note: the implementation's temporary resource is registered in the parent scope before SafeArrayPutElement. A failed temporary.Close therefore remains owned by that scope and is retried in reverse registration order before the outer descriptor cleanup.
+- Next: verify the fake native insertion semantics and run Windows CI without allowing repeated push cancellations to be mistaken for validation; then return to Host compensation recovery semantics.
