@@ -80,6 +80,30 @@ func (c *EvaluationContext) PutFileUDTRecord(number int, record int64, layout VB
 // and nested UDT identities are retained rather than replaced with anonymous
 // values produced by the byte decoder.
 func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VBAUDTLayout, destination runtime.Variant) (runtime.Variant, error) {
+	// Validate the destination and fixed record contract before seeking or
+	// reading. A malformed target must not consume a record or alter Get's
+	// last-read/EOF bookkeeping.
+	file := c.openFile(number, "Get")
+	if file == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number)
+	}
+	if err := validateVBAFileOperation(file, "Get"); err != nil {
+		return runtime.Variant{}, fmt.Errorf("Get file number %d: %w", number, err)
+	}
+	if file.mode != VBAFileRandom || file.recordLen < 1 {
+		return runtime.Variant{}, fmt.Errorf("%w: Get requires Random mode and a record length", ErrBadFileMode)
+	}
+	if layout.Size < 1 {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: invalid record size %d", layout.Name, layout.Size)
+	}
+	if file.recordLen != int64(layout.Size) {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: configured Random record length is %d bytes; layout requires exactly %d", layout.Name, file.recordLen, layout.Size)
+	}
+	codec := c.currentFileTextCodec()
+	if _, err := EncodeVBAUDTValueWithCodec(layout, destination, codec); err != nil {
+		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: invalid Get destination: %w", layout.Name, err)
+	}
+
 	data, err := c.GetFileRecord(number, record)
 	if err != nil {
 		return runtime.Variant{}, err
@@ -87,7 +111,7 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 	if len(data) != layout.Size {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: Random record has %d bytes; layout requires exactly %d", layout.Name, len(data), layout.Size)
 	}
-	return decodeVBAUDTIntoWithCodec(layout, destination, data, c.currentFileTextCodec())
+	return decodeVBAUDTIntoWithCodec(layout, destination, data, codec)
 }
 
 func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
