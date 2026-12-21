@@ -559,3 +559,88 @@ func TestCleanupDecodedNestedSafeArrayRetriesMultipleFailedCOMReleases(t *testin
 	}
 }
 
+func TestNativeAutomationNestedSafeArrayDecodeReusesOuterScopeLease(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+
+	const outerPointer, nestedPointer = uintptr(0xCAFE), uintptr(0xBEEF)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+
+	scope := &AutomationResourceScope{}
+	closeStarted := make(chan error, 1)
+	closeRequested := false
+	getCalls := 0
+	safeArrayGetElementCall = func(pointer uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		getCalls++
+		layout := (*nativeVARIANTARGLayout)(output)
+		switch pointer {
+		case outerPointer:
+			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(nestedPointer))
+			if !closeRequested {
+				closeRequested = true
+				go func() { closeStarted <- scope.Close() }()
+				for !scope.Status().CloseRequested {
+					runtime.Gosched()
+				}
+			}
+		case nestedPointer:
+			layout.vt = uint16(AutomationVTI4)
+			binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 42)
+		default:
+			t.Fatalf("unexpected SAFEARRAY pointer %#x", pointer)
+		}
+		return 0
+	}
+	clearCalls := 0
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		clearCalls++
+		*(*nativeVARIANTARGLayout)(pointer) = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	decoded, err := automationValueFromNativeSafeArray(outerPointer, scope)
+	if err != nil {
+		t.Fatalf("decode nested SAFEARRAY while outer scope lease is active: %v", err)
+	}
+	items, ok := decoded.Value.([]AutomationValue)
+	if !ok || len(items) != 1 {
+		t.Fatalf("outer decoded value=%#v, want one nested element", decoded)
+	}
+	nestedItems, ok := items[0].Value.([]AutomationValue)
+	if !ok || len(nestedItems) != 1 {
+		t.Fatalf("nested decoded value=%#v, want one scalar element", items[0])
+	}
+	if nestedItems[0].VARTYPE != AutomationVTI4 || nestedItems[0].Value != int32(42) {
+		t.Fatalf("nested scalar=%#v, want VT_I4(42)", nestedItems[0])
+	}
+	if getCalls != 2 {
+		t.Fatalf("SafeArrayGetElement calls=%d, want outer and nested reads", getCalls)
+	}
+
+	if err := <-closeStarted; err != nil {
+		t.Fatalf("scope Close after decode lease release: %v", err)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("temporary VARIANT clear calls=%d, want nested and outer temporaries", clearCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope Close: %v", err)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("idempotent Close repeated temporary cleanup: %d", clearCalls)
+	}
+}
+
