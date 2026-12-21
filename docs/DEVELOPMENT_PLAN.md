@@ -18077,3 +18077,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Evaluate atomic quarantine availability and correct build/version gating for each remaining BSD target before changing the fallback behavior.
 - [ ] Continue runner-backed focused/full/race/vet and native platform validation when Actions assigns runners; fix real failures without bypassing CI gates.
 - Progress: platform guarantee differences are now explicitly separated. No production change was justified without verified ACL and BSD syscall contracts; tests remain grouped in existing platform files.
+
+
+## 2026-12-22 — Actions runner allocation recheck and portable fallback scope
+
+- [x] Recheck push run #28459 (ID `50906723239`) for the current audited source lineage: Go 1.23 tests, Windows native Automation, and macOS Unix validation are all still `queued`; Jobs API reports `steps=null`, no log URL, and no runner execution evidence.
+- [x] Re-read open Issue #10 and its latest discussion. The blocker remains pre-runner Actions allocation; it is not evidence of a Go compile/test failure. Do not weaken workflow requirements or mark validation complete.
+- [x] Reconfirm the portable fallback build constraint excludes Linux, Windows, Darwin, FreeBSD, OpenBSD, NetBSD, and DragonFly; the unresolved pathname create/remove races therefore apply only to the remaining Go targets using `host_argument_transaction_registry_wal_fs_other.go`.
+- [ ] Build a target-by-target support matrix for the remaining Go OS targets, identifying which expose a documented, supported descriptor-relative exclusive-create and identity-safe delete API before splitting build tags.
+- [ ] For each proposed target-specific implementation, require compile-time cross-build coverage and deterministic tests in the existing grouped platform test file; retain the conservative fallback where no proven primitive exists.
+- [ ] Continue ACL investigation on Darwin and the remaining BSD deletion guarantees; do not infer ACL safety from traditional mode bits.
+- [ ] When Actions runners become available, execute focused WAL tests, full tests, race, vet, and native Windows/macOS jobs; repair real failures without skipping gates.
+- Progress: no production syscall changes made in this pass because the remaining fallback targets have not yet been mapped to verified API contracts. CI remains unexecuted, not failed at test-step level.
