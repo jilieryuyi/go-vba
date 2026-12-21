@@ -153,3 +153,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] CI validation not completed: push run `50717080672` for commit `d70eab135637187911ff09e1007251128a6d2f7a` was cancelled by Actions concurrency. This is not a test failure or a passing result; no local execution is available in this workflow.
 - Progress: regression committed; runtime validation outstanding because the associated Actions run was cancelled.
 - Next: audit Host array transaction compensation retry behavior, then continue SAFEARRAY nested VariantClear and ownership transfer failure-path coverage.
+
+## Follow-up — multi-target Host array compensation failures
+
+- [x] Expanded the existing Host array transaction fixture to cover three target properties without adding a test file.
+- [x] Added ReDim and Erase cases where the final commit fails and both earlier reverse-order compensation writes fail independently.
+- [x] Asserted the transaction error preserves the original commit error and both compensation errors.
+- [x] Asserted rollback still attempts every compensation in reverse commit order (`b` then `a`) after the first compensation failure.
+- [ ] CI validation pending for commit `5581dcf736a8a8e1631acc08c4059b02e4a8ad65`; no local test execution is available in this workflow.
+- Progress: regression committed; validation pending.
+- Next: investigate whether failed external Host compensation can be represented as durable retry work without violating Host write outcome semantics; then continue nested SAFEARRAY VariantClear failure tests.
