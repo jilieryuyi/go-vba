@@ -18595,3 +18595,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Verify the shared quarantine hook contract (`originalPath`, then `quarantinePath`) and correct the earlier recovery-temp rollback regression to assert the actual argument order.
 - [ ] Execute focused Linux test, full suite/race/vet and native platform CI. Actions jobs remain queued; runtime pass is not claimed.
 - Progress: Linux recovery-temp cleanup now attempts to persist directory mutations and can retry durability on an empty pass; portable fallback and Windows durability semantics remain separate platform work.
+
+
+## 2026-12-22 — Portable recovery-temp unlink race audit
+
+- [x] Re-audit the non-Linux/non-Windows fallback: it captures entry identity, opens without blocking where supported, compares the opened inode, revalidates the recovery root, and checks the final pathname immediately before `os.Remove`.
+- [x] Confirm the remaining limitation: `os.Remove(path)` is not an identity-conditional unlink, so a pathname replacement can still occur between the final `Lstat` and removal.
+- [ ] Do not claim this fallback is race-free. Investigate a portable quarantine/restore design and its directory-permission/trust assumptions before changing deletion semantics.
+- [ ] Add deterministic replacement coverage around any proposed final mutation seam; retain the existing fallback test grouping rather than creating another test file.
+- [ ] Execute platform-specific tests once CI runners are assigned.
+- Progress: The remaining portable fallback limitation is now explicitly isolated as an open security item; Linux uses descriptor-relative quarantine and Windows uses handle-based deletion.
