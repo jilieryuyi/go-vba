@@ -1,3 +1,12 @@
+## 2026-12-21 — Verify LoadRegTypeLib COM reference ownership
+
+- [x] Add an injectable LoadRegTypeLib call boundary without changing the production syscall ABI.
+- [x] Cover failed HRESULT with a non-null ITypeLib output and verify the unexpected reference is released.
+- [x] Cover successful output transfer and verify the wrapper owns exactly one reference until Close.
+- [x] Keep the cases in the existing native TypeLib test module.
+- [ ] Validate Windows native tests and CI when Actions executes.
+- Progress: both success and failure ownership branches now have focused regression coverage; execution remains pending.
+
 ## 2026-12-21 — Keep ITypeLib alive during TLIBATTR cleanup retries
 
 - [x] Retain an independent ITypeLib COM reference while a failed ReleaseTLibAttr obligation is pending.
