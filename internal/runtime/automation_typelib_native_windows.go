@@ -544,6 +544,21 @@ type nativeAutomationFuncDescLayout struct {
 	_2 [6]byte
 }
 
+// nativeAutomationValidateFunctionDescriptorCodes rejects unknown FUNCKIND and INVOKEKIND values.
+func nativeAutomationValidateFunctionDescriptorCodes(functionKind, invokeKind int32) error {
+	switch functionKind {
+	case 0, 1, 2, 3, 4: // virtual, pure-virtual, non-virtual, static, dispatch
+	default:
+		return fmt.Errorf("invalid FUNCKIND %d", functionKind)
+	}
+	switch invokeKind {
+	case 1, 2, 4, 8: // FUNC, PROPERTYGET, PROPERTYPUT, PROPERTYPUTREF
+	default:
+		return fmt.Errorf("invalid INVOKEKIND %d", invokeKind)
+	}
+	return nil
+}
+
 // nativeAutomationValidateOptionalParameterCount checks FUNCDESC.cParamsOpt.
 // -1 is the Automation sentinel for a variable-argument member; otherwise the
 // optional count must fit within the declared parameter list.
@@ -802,6 +817,9 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		entry, entryErr := func() (NativeAutomationFunctionMetadata, error) {
 			defer syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
 			desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
+			if err := nativeAutomationValidateFunctionDescriptorCodes(desc.FunctionKind, desc.InvokeKind); err != nil {
+				return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
+			}
 			if err := nativeAutomationValidateOptionalParameterCount(desc.OptionalParameterCount, desc.ParameterCount); err != nil {
 				return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
 			}
