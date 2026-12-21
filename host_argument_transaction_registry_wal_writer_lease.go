@@ -333,13 +333,13 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 	if err := removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease); err != nil {
 		return err
 	}
-	delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
 	if lease.directory != nil {
 		if err := lease.directory.Close(); err != nil {
 			return fmt.Errorf("govba: close pinned WAL writer lease directory after release: %w", err)
 		}
 		lease.directory = nil
 	}
+	delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
 	return nil
 }
 
