@@ -17,8 +17,8 @@ import (
 var (
 	oleaut32Variant  = syscall.NewLazyDLL("oleaut32.dll")
 	procVariantClear = oleaut32Variant.NewProc("VariantClear")
-	variantClearCall = func(pointer uintptr) uintptr {
-		hr, _, _ := procVariantClear.Call(pointer)
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		hr, _, _ := procVariantClear.Call(uintptr(pointer))
 		return hr
 	}
 )
@@ -189,7 +189,7 @@ func (value *NativeAutomationVariantArg) Clear() error {
 	} else {
 		var hr uintptr
 		clearErr = runNativeAutomationCallback("VariantClear", func() error {
-			hr = variantClearCall(uintptr(unsafe.Pointer(&value.layout)))
+			hr = variantClearCall(unsafe.Pointer(&value.layout))
 			if int32(uint32(hr)) < 0 {
 				return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr))
 			}
@@ -312,7 +312,7 @@ func (buffer *NativeAutomationVariantArgBuffer) Clear() error {
 			}
 			var hr uintptr
 			clearErr := runNativeAutomationCallback(fmt.Sprintf("VariantClear argument %d", i), func() error {
-				hr = variantClearCall(uintptr(unsafe.Pointer(&buffer.layouts[i])))
+				hr = variantClearCall(unsafe.Pointer(&buffer.layouts[i]))
 				if int32(uint32(hr)) < 0 {
 					return fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr))
 				}
