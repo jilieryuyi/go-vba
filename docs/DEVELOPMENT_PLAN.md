@@ -17585,4 +17585,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Change the pinned-directory cleanup helper to retry Sync when the marker is already absent; keep the operation anchored to the retained directory handle.
 - [x] Add deterministic fault-injection coverage in the existing host_argument_test.go: first cleanup removes the marker but its directory sync fails; the next cleanup sees no marker and must still execute the sync barrier.
 - [ ] Run focused WAL writer-lease tests, full go test ./..., race, vet, and native Linux/Windows/macOS CI. Do not claim validation until runner steps and logs exist.
-- Progress: implementation and grouped regression committed; runtime validation pending.
+- Progress: 3/4 items complete (75%); implementation and grouped regression are committed, with runner-backed runtime validation pending.
