@@ -88,3 +88,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Commits: `f5f34df823784e4d02ea4ee338ba0bdc82f493e9` and `b9c1eb9830c029b5352c6389ca2247da3cd0c699`.
 - Remaining test diagnostics include deliberate fake COM object/vtable pointers and callback seams whose signatures mirror native uintptr arguments. They are not mechanically rewritten: future changes must keep Go pointer owners typed and alive while preserving the exact native boundary.
 - CI: Runs #26558 (`50702776574`) and #26559 (`50702862406`) both remain queued for Windows native Automation and Linux tests. No test/Vet result is available; no pass is claimed.
+
+## VARIANT argument ownership review (2026-12-21)
+
+- Reviewed `automation_variant_windows.go` for the single-argument VARIANT owner and contiguous rgvarg buffer.
+- Both owners keep the Go backing allocation strongly reachable in their owning structs; native `VariantClear` is invoked while the owner remains live, and cleanup uses `runtime.KeepAlive` after the native callback. Buffer elements are cleared in reverse order and per-element completion state is retained across failures for retry.
+- `Pointer()` exposes an address only for the documented synchronous native call; it does not transfer ownership of the Go allocation. The callers must continue to retain the owner through the full Invoke call. No code change made because the current ownership/cleanup design is internally consistent; converting these owners to uintptr-backed storage would make lifetime guarantees weaker.
+- The DECIMAL helper now receives a typed pointer from the VARIANT layout.
+- A3 continues: review only; Windows vet/test execution is still blocked behind queued runners, so no validation pass is claimed.
