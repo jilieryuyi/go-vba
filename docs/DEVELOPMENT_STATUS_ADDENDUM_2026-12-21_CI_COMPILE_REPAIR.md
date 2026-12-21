@@ -41,3 +41,13 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] Windows formatting and Windows native Automation package tests passed on run #26538 for the above commit.
 - [ ] Windows Vet remains red. The run reported 417 `possible misuse of unsafe.Pointer` diagnostics across 29 Windows-specific source and test files (including byref, event sink, type library, SAFEARRAY, invoke, dispatch, and marshalled-interface paths). This is broader than the seven VARIANT test sites; audit the pointer/uintptr boundaries by subsystem and retain native ABI correctness. Do not disable the Vet analyzer as a workaround.
 - [ ] Linux test/race/vet and Windows cross-compile stages were still running when this update was written. Latest run: https://github.com/jilieryuyi/go-vba/actions/runs/50701340048.
+
+
+## Follow-up — UDT Random Put preflight and failure atomicity
+
+- [x] Resume LP-03 / LP-06 by auditing the typed UDT Random-record write path.
+- [x] Fix `PutFileUDTRecord` to validate the open file, allowed access/mode, configured record length, and 1-based record range before invoking the UDT encoder or host text codec.
+- [x] Enforce an exact match between the configured Random record length and the declared UDT layout size; a larger record length must not silently accept a shorter UDT payload.
+- [x] Extend the existing `TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType` in `internal/interpreter/vba_udt_layout_test.go` to assert a record-length mismatch leaves file bytes, stream cursor, and Random `Loc` unchanged. No new test file.
+- [ ] Validate the change on Linux and Windows Actions runners; inspect formatting, tests, race, Vet, Checkptr, and Windows amd64/arm64 cross-compilation outcomes and repair any confirmed failures.
+- Progress: implementation commit `0b4784997c6ba13a64c3c382a0686352878e9374`; grouped regression commit `63c03d1b8489c7cbb1ef750a6c08f4335a6cc5fc`. Main HEAD is the regression commit. Actions Run #27753 is queued with Linux and Windows jobs created but no runner steps yet; no executable validation is claimed.
