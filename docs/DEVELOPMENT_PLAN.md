@@ -1,3 +1,12 @@
+## 2026-12-21 — Make partial SAFEARRAY element rollback directly testable
+
+- [x] Extract current-element plus reverse-order prior-element rollback into `cleanupFailedNativeSafeArrayDecode`; keep the decode loop and regression on the same helper.
+- [x] Correct the Windows regression to exercise a local element cleanup scope, where a failed temporary `VariantClear` returns alongside an independently-owned decoded COM wrapper.
+- [x] Verify rollback releases the returned wrapper, SAFEARRAY Close retries the retained temporary cleanup, and descriptor destruction occurs exactly once.
+- [ ] Run focused Windows SAFEARRAY tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any failures.
+
+Validation note: regression setup was corrected after identifying that a caller-owned scope intentionally defers temporary cleanup until its Close. Executable validation remains pending CI.
+
 ## 2026-12-21 — Roll back partially decoded SAFEARRAY elements
 
 - [x] Trace native SAFEARRAY element decode through interface AddRef, temporary VARIANT cleanup, and parent read-pin release.
