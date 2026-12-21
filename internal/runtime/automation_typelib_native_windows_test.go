@@ -368,6 +368,16 @@ func TestNativeAutomationVariantDefaultSpecialScalarValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationVariantDefaultRejectsNoncanonicalBool(t *testing.T) {
+	for _, raw := range []uint16{1, 2, 0x7fff, 0x8000, 0xfffe} {
+		value := nativeAutomationVariantLayout{VARTYPE: 11}
+		binary.LittleEndian.PutUint16(value.Data[:2], raw)
+		if _, err := nativeAutomationVariantDefault(value); err == nil {
+			t.Errorf("noncanonical VARIANT_BOOL 0x%04X was accepted", raw)
+		}
+	}
+}
+
 func TestNativeAutomationVariantDefaultRejectsNonzeroReservedFields(t *testing.T) {
 	for index := range [3]uint16{} {
 		value := nativeAutomationVariantLayout{VARTYPE: 3}
