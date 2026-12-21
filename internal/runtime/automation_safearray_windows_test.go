@@ -32,12 +32,29 @@ func TestNativeSAFEARRAYBOUNDABISize(t *testing.T) {
 func TestSafeArrayIndicesUseRowMajorBounds(t *testing.T) {
 	bounds := []ArrayBound{{Lower: 2, Upper: 3}, {Lower: -1, Upper: 1}}
 	cases := [][]int32{
-		{2, -1}, {2, 0}, {2, 1},
-		{3, -1}, {3, 0}, {3, 1},
+		{-1, 2}, {0, 2}, {1, 2},
+		{-1, 3}, {0, 3}, {1, 3},
 	}
 	for i, want := range cases {
 		if got := safeArrayIndices(i, bounds); !reflect.DeepEqual(got, want) {
 			t.Fatalf("flat index %d = %v, want %v", i, got, want)
+		}
+	}
+
+	// Three unequal dimensions with distinct lower bounds make accidental
+	// dimension-order preservation observable at every coordinate.
+	threeDimensional := []ArrayBound{
+		{Lower: 4, Upper: 5},
+		{Lower: -2, Upper: 0},
+		{Lower: 7, Upper: 8},
+	}
+	threeDimensionalCases := [][]int32{
+		{7, -2, 4}, {8, -2, 4}, {7, -1, 4}, {8, -1, 4}, {7, 0, 4}, {8, 0, 4},
+		{7, -2, 5}, {8, -2, 5}, {7, -1, 5}, {8, -1, 5}, {7, 0, 5}, {8, 0, 5},
+	}
+	for i, want := range threeDimensionalCases {
+		if got := safeArrayIndices(i, threeDimensional); !reflect.DeepEqual(got, want) {
+			t.Fatalf("3D flat index %d = %v, want COM order %v", i, got, want)
 		}
 	}
 	if got := unsafe.Sizeof(nativeSAFEARRAYBOUND{}); got != 8 {
