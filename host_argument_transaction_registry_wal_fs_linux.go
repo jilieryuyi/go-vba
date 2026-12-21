@@ -318,6 +318,12 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 // not group/world-writable (checked by the caller); processes running as the
 // same effective user remain inside the directory's trust boundary.
 func quarantineAndRemoveWALSnapshotTemp(dirFD int, name, prefix string) (bool, error) {
+	return quarantineAndRemoveWALSnapshotTempWithHook(dirFD, name, prefix, nil)
+}
+
+// The hook is invocation-scoped and exists only to exercise rename/restore
+// races deterministically in tests; production callers pass nil.
+func quarantineAndRemoveWALSnapshotTempWithHook(dirFD int, name, prefix string, afterQuarantine func(string) error) (bool, error) {
 	token := make([]byte, 16)
 	if _, err := rand.Read(token); err != nil {
 		return false, fmt.Errorf("generate quarantine name: %w", err)
@@ -334,6 +340,11 @@ func quarantineAndRemoveWALSnapshotTemp(dirFD int, name, prefix string) (bool, e
 			return false, errors.Join(cause, fmt.Errorf("restore quarantined entry %s: %w", quarantineName, restoreErr))
 		}
 		return false, cause
+	}
+	if afterQuarantine != nil {
+		if err := afterQuarantine(quarantineName); err != nil {
+			return restore(fmt.Errorf("after-quarantine hook: %w", err))
+		}
 	}
 	fd, err := syscall.Openat(dirFD, quarantineName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
