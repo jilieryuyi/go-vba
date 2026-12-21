@@ -17233,3 +17233,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the existing final-release sync retry regression and the new overflow regression together in the WAL lease test section; no new test file.
 - [ ] Runtime validation pending; latest GitHub Actions runs have remained queued. Recheck Linux, Windows, and macOS runner results after this commit.
 - Progress: overflow guard and regression committed; runtime validation not yet available.
+
+ 
+## 2026-12-22 — WAL Close error aggregation
+
+- [x] Audit the close sequence: WAL file close, pinned directory close, and writer-lease release are all attempted even when an earlier step fails.
+- [x] Return `errors.Join(fileErr, directoryErr, leaseErr)` so callers can inspect every cleanup failure with `errors.Is`, instead of silently losing later errors.
+- [x] Preserve idempotent Close behavior and pending zero-reference lease cleanup on a later open.
+- [ ] Runtime validation pending; GitHub Actions remains queued.
+- Progress: cleanup error visibility fixed; platform runtime validation remains outstanding.
