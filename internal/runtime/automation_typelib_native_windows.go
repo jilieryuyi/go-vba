@@ -77,13 +77,36 @@ func (library *NativeAutomationTypeLibrary) lockPointer() (uintptr, func(), erro
 }
 
 // TypeInfoCount returns ITypeLib.GetTypeInfoCount.
+// nativeAutomationTypeLibMethod validates an ITypeLib object and one vtable
+// entry before invoking a method. A nil slot is a malformed COM implementation;
+// checking it avoids an indirect call through a null function pointer.
+func nativeAutomationTypeLibMethod(pointer uintptr, slot uintptr, label string) (uintptr, error) {
+	if pointer == 0 {
+		return 0, errors.New("ITypeLib pointer is nil")
+	}
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 {
+		return 0, errors.New("ITypeLib vtable is nil")
+	}
+	if slot > (^uintptr(0))/unsafe.Sizeof(uintptr(0)) {
+		return 0, fmt.Errorf("ITypeLib %s vtable slot overflows uintptr", label)
+	}
+	method := *(*uintptr)(unsafe.Pointer(vtable + slot*unsafe.Sizeof(uintptr(0))))
+	if method == 0 {
+		return 0, fmt.Errorf("ITypeLib %s vtable method is nil", label)
+	}
+	return method, nil
+}
+
 func (library *NativeAutomationTypeLibrary) TypeInfoCount() (uint32, error) {
 	pointer, unlock, err := library.lockPointer()
 	if err != nil { return 0, err }
 	defer unlock()
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	methods := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
-	count, _, _ := syscall.SyscallN(methods, pointer)
+	method, err := nativeAutomationTypeLibMethod(pointer, 3, "GetTypeInfoCount")
+	if err != nil {
+		return 0, err
+	}
+	count, _, _ := syscall.SyscallN(method, pointer)
 	runtime.KeepAlive(library)
 	return uint32(count), nil
 }
@@ -94,11 +117,16 @@ func (library *NativeAutomationTypeLibrary) TypeInfo(index uint32) (*NativeAutom
 	pointer, unlock, err := library.lockPointer()
 	if err != nil { return nil, err }
 	defer unlock()
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	countMethod := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
+	countMethod, err := nativeAutomationTypeLibMethod(pointer, 3, "GetTypeInfoCount")
+	if err != nil {
+		return nil, err
+	}
 	count, _, _ := syscall.SyscallN(countMethod, pointer)
 	if index >= uint32(count) { return nil, fmt.Errorf("ITypeInfo index %d is out of range (count %d)", index, uint32(count)) }
-	method := *(*uintptr)(unsafe.Pointer(vtable + 4*unsafe.Sizeof(uintptr(0))))
+	method, err := nativeAutomationTypeLibMethod(pointer, 4, "GetTypeInfo")
+	if err != nil {
+		return nil, err
+	}
 	var typeInfo uintptr
 	hr, _, _ := syscall.SyscallN(method, pointer, uintptr(index), uintptr(unsafe.Pointer(&typeInfo)))
 	runtime.KeepAlive(library)
