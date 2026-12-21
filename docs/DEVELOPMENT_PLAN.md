@@ -14937,3 +14937,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped coverage to the existing `internal/typelib/model_test.go`: reject a reserved bit and accept the full documented mask.
 - [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual job logs and repair confirmed failures.
 - Progress: implementation and regression committed; runner-backed validation pending.
+
+
+## 2026-12-21 — FUNCDESC optional parameter count boundaries
+
+- [x] Cover the documented cParamsOpt varargs sentinel (-1) and the valid inclusive range through the number of declared parameters.
+- [x] Add negative cases for values below -1 and values greater than the parameter count to the existing internal/typelib/model_test.go validation table.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual runner logs and fix confirmed failures.
+- Progress: boundary regression cases committed; runner-backed validation remains pending.
