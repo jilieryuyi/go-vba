@@ -25013,3 +25013,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - This specifically covers the `ArrayElementNested` recursive validation path, alongside the prior nested-field regression. No new test file or runtime-source change.
 - Test commit: `a25a01f79119bcd50d7c6378cfcba61db1245d61`.
 - Actions validation remains outstanding because recent runs are queued before runner steps; do not count this test as passing until an actual job executes.
+
+
+## 2026-12-21 — Resource-scope and owned-reference cleanup handoff audit
+
+- Audited resource-scope close admission and lock order across `OwnAfter`, `Close`, `Disown`, single/group transfer, dependency validation, deferred detach, and `WaitForClose` reconciliation.
+- Audited owned-reference Write/Close/retry interaction, including failed old-owner Release after concurrent Close, rejected candidate cleanup, re-entrant queue registration, and stable owner observation during lifecycle status calculation.
+- Confirmed the latest Replace cleanup handoff implementation and regression are grouped in the existing runtime owned-reference module; resource-scope tests remain in the existing resource test module. No extra test file was added.
+- No additional confirmed production defect was found in this pass; no speculative runtime change was made.
+- Latest main HEAD: `550f7fa2550b1a8add8310661b09af4ec3daabc8`. Actions runs #27838–#27841 are queued; Jobs API reports `runner_id=0`, empty steps. This is still runner-allocation state, not a Go test failure and not validation evidence. Issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) remains open.
+- Required Linux full/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain unverified. Continue development independently and fix source failures once actual runner logs are available.
