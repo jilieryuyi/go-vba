@@ -1,3 +1,12 @@
+## 2026-12-21 — Guard SAFEARRAY ownership transfer during active scope use
+
+- [x] Audit TransferToVariant against scope Close, active use leases, and resource Disown synchronization.
+- [x] Add a regression proving transfer is rejected while a scope lease is active without losing the descriptor.
+- [x] Verify transfer succeeds after lease release and the former scope cannot destroy the transferred SAFEARRAY.
+- [ ] Run focused Windows SAFEARRAY tests, Linux tests, race, vet, and Windows cross-compilation on an actual CI runner.
+- Progress: ownership-transfer regression committed; executable validation remains pending.
+- Commit: `6ecc25949b0722b0f37cab3bc7768668662aa3cc`.
+
 ## 2026-12-21 — Retain nested COM and temporary VARIANT cleanup independently
 
 - [x] Audit nested SAFEARRAY partial-decode rollback when a decoded COM reference and its temporary VARIANT both require cleanup.
