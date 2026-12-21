@@ -1,3 +1,13 @@
+## 2026-12-21 — Verify nested SAFEARRAY rollback cleanup and retry
+
+- [x] Add a nested AutomationValue graph regression to the existing SAFEARRAY partial-decode cleanup test file.
+- [x] Assert recursive cleanup visits deepest child first and then unwinds parent elements in reverse order.
+- [x] Inject a COM Release panic in a nested child and verify the caller scope retains and retries only the failed reference.
+- [x] Assert repeated scope Close does not release already-cleaned references again.
+- [ ] Execute focused Windows tests, Linux tests, race, vet, and Windows cross-compilation on CI; repair any confirmed failures.
+- Progress: nested ownership/retry regression committed; execution remains unverified while GitHub Actions is not creating runner jobs.
+- Test commit: `6b6916f6a1d2aee1bb1d55f43186e7147e48ae81`.
+
 ## 2026-12-21 — Normalize SAFEARRAY regression formatting
 
 - [x] Correct unindented native callback assignments in the existing SAFEARRAY regression file.
