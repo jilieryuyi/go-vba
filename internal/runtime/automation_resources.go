@@ -34,7 +34,7 @@ type AutomationResourceScopeStatus struct {
 	ActiveUses      int
 	OwnedResources  int
 	PendingResources int
-	CleanupComplete bool
+	CleanupComplete  bool
 	LastCloseError  error
 }
 
