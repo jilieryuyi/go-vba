@@ -17164,3 +17164,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add `TestWALWriterLeaseMarkerRemovalRestoresReplacementInstalledBeforeQuarantine` to the existing Linux platform test file. It swaps the marker after initial identity validation but before atomic quarantine, then verifies the replacement is restored and the originally observed inode is preserved at its moved-aside name.
 - [ ] Run focused Linux lease-marker tests, full Linux tests, race and Vet; inspect Windows/macOS workflow jobs where applicable.
 - Progress: source trust boundary audited and the missing pre-quarantine replacement regression committed; runner-backed validation remains pending.
+
+
+## 2026-12-22 — WAL disk-generation refresh atomicity audit
+
+- [x] Trace the public `Entries()` path through the shared path lock, lifecycle/poison checks, disk-generation detection, staged snapshot loading, WAL replay/tail repair, seek-to-end, and disk-state capture.
+- [x] Confirm refresh publishes staged entries, current-record projection, sequence, snapshot metadata, and history-availability state only after the complete staged recovery succeeds.
+- [x] Confirm generation detection checks WAL size/modification time plus Snapshot file identity, size, and modification time; WAL path identity is separately verified against the pinned open handle before refresh.
+- [x] Confirm the existing `TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState` exercises the public API, preserves prior in-memory entries on failed recovery, poisons the handle, and requires a fresh open for recovery; avoid duplicating it.
+- [ ] Add a focused regression for atomic Snapshot replacement that preserves byte length and modification time but changes file identity, proving an already-open handle still detects the new generation. Keep it in the consolidated `host_argument_test.go`.
+- [ ] Run focused WAL refresh/compaction tests, full Linux suite, race, Vet, and native Windows/macOS jobs; inspect actual runner steps/logs and repair actionable failures. Queued jobs are not passes.
+- Progress: source-level refresh atomicity audit complete; same-size/same-mtime Snapshot replacement regression and runner-backed validation remain open. No production behavior change was justified by this audit.
