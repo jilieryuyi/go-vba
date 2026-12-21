@@ -15515,3 +15515,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Review remaining ITypeLib TLIBATTR and BSTR ownership paths before declaring native TypeLib cleanup coverage complete.
 - [ ] Validate on Windows runners; current repeated queued runs were cancelled before job allocation and are not test results.
 - Commits: c4d3b64185de6c66cc08fa95f07ebbf8cc77b616, 314f51801a37721dae6981f281aaaf1af74d5532, 18addbb2109197897c9a191ab7a5fbbb50cf88ca.
+
+
+## 2026-12-21 — Retain TypeLib descriptor and BSTR cleanup obligations
+
+- [x] Route ITypeLib.ReleaseTLibAttr through a panic-contained AutomationResourceScope cleanup helper for normal completion, failed HRESULT with a non-NULL output, and TLIBATTR validation failure.
+- [x] Add NativeAutomationTypeLibraryAttrReleaseError with Unwrap and RetryCleanup, plus a regression that injects a ReleaseTLibAttr panic and verifies successful retry.
+- [x] Add scoped BSTR cleanup with NativeAutomationBSTRReleaseError; retain individual failed SysFreeString obligations while still attempting independent BSTR frees.
+- [x] Apply retryable BSTR cleanup to ITypeInfo.GetDocumentation, ITypeLib.GetDocumentation, ITypeInfo.GetNames in Functions/Variables, and per-member documentation BSTR outputs.
+- [x] Add a grouped regression verifying reverse-order BSTR cleanup, continued cleanup after one panic, and retry of only the pending BSTR.
+- [ ] Inspect other native Automation BSTR ownership call sites outside this TypeLib file and ensure no raw SysFreeString cleanup is left without surfaced failure handling.
+- [ ] Run focused Windows native TypeLib tests, full Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual runner logs and repair confirmed failures.
+- Progress: TLIBATTR and TypeInfo/TypeLib documentation/name BSTR cleanup now retain failed cleanup obligations and surface cleanup errors alongside primary operation errors. Regression tests are grouped in the existing native TypeLib test file. Runner-backed validation remains pending; queued runs have repeatedly been cancelled before job allocation.
+- Commits: f51ef7bedd2af580fbab32133c151f76ad72e421, 42116514742d8e8c3c512a759f5f90d4e2c3270c, 4ff248cef9c34e4108b0879b961943a40cfa7c83, 49d7a749f386a9a02f6e191a171376639922f4a3, f8296f045a28c73e294f7b644810289a0fabda41.
