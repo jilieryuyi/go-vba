@@ -14870,3 +14870,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect logs and repair confirmed failures.
 - Progress: regression and fix committed; runner-backed validation pending.
 - Commits: `14c64132` (regression), `c0f576f3` (fix).
+
+
+## 2026-12-21 — CoClass default source and explicit default consistency
+
+- [x] Add a regression proving a `Default + Source` implemented interface populates `Sources` and `DefaultSources`, but not the non-source `Default` slot.
+- [x] Add a regression proving an explicit `DefaultInterfaceRef` that resolves to a different identity than the implemented default is rejected.
+- [x] Keep both related CoClass interface-set cases in the existing `internal/typelib/provider_resolution_test.go`.
+- [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect runner logs and fix confirmed failures.
+- Progress: semantic regression coverage committed; executable validation pending.
+- Commit: `6c5abc3a`.
