@@ -13312,3 +13312,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Both jobs remain `queued`; no test, race, vet, formatting, or cross-compile result is available yet. Do not mark validation complete until the runner reports actual outcomes.
 - Status: code and plan commits are on main; CI execution is externally queued, so development proceeds with source review and targeted regression coverage.
 - Current main HEAD at this note: `b2269f1e55451528ef6c6cda686c192095c92fc4`.
+
+
+## 2026-12-21 — A2 SAFEARRAY cleanup/ownership and A4 STA shutdown review
+
+- [x] Re-reviewed SAFEARRAY construction, recursive nested-array ownership transfer, temporary VARIANT registration/clear, deferred reader-close, descriptor destruction retry, and cleanup retry serialization in `automation_safearray_windows.go`.
+- [x] Cross-checked the existing consolidated SAFEARRAY test module: it already covers nested arrays, multi-level ownership order, failed temporary clear retry, deferred destruction, panic recovery, concurrent Close, read/transfer serialization, and native bounds edge cases. No duplicate test or extra file was added.
+- [x] Re-reviewed STA task admission, shutdown-task ordering, active event-callback accounting, failed shutdown reopening, worker panic completion, and COM uninitialization error reporting in `automation_apartment_sta_windows.go`.
+- [x] Confirmed existing `automation_apartment_sta_windows_test.go` covers accepted-task draining, post failure rollback, concurrent Close, active callback shutdown refusal, queued/in-flight worker panic, and terminal COM teardown errors.
+- [ ] Runtime validation remains pending: GitHub Actions jobs for main are still queued; Windows native tests/Vet and Linux test/race/Vet plus Windows amd64/arm64 cross-compilation must be confirmed by actual runner results.
+- Status: A2 and STA shutdown source review complete with no new production defect established; do not claim runtime validation complete.
+- Review base: `main` HEAD `878a9c383d39d072140afad34601daa09c51b003`.
