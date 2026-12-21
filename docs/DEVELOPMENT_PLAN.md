@@ -1,3 +1,12 @@
+
+## 2026-12-21 — Implemented-type child ITypeInfo cleanup scope
+
+- [x] Remove the loop-scoped deferred child Close in ImplementedTypes; it retained one deferred closure per implemented interface and redundantly called Close after the explicit normal-path release.
+- [x] Isolate child metadata/read/release sequencing so the fallback runs only during panic unwinding and normal release is attempted exactly once.
+- [x] Add regression tests to the existing Windows TypeLib test file for exactly-once normal release, read/release error preservation, and panic fallback cleanup.
+- [ ] Validate Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: implementation and focused regression coverage committed; CI validation pending.
+
 ## 2026-12-21 — TypeInfo Snapshot cleanup regression coverage
 
 - [x] Extract the per-child snapshot/close lifecycle into `nativeAutomationSnapshotTypeInfo` so cleanup behavior can be tested deterministically without a live COM server.
