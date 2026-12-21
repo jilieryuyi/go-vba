@@ -47,3 +47,12 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Run Windows amd64 native TypeLib tests and the Linux/Vet/race/cross-compile matrix; the source is Windows amd64 build-tagged, so Linux cannot execute this test directly.
 - Commit: `759debc9380fea08477f890fe09434ac92c86a67`.
 - Progress: CY boundary regression authored; execution remains pending. No test pass is claimed.
+
+## Follow-up — VT_DECIMAL VARIANT overlay decoding
+
+- [x] Implemented DECIMAL overlay decoding before the generic VARIANT reserved-word checks. The DECIMAL header overlays the VARIANT header: scale/sign occupy the first reserved word, Hi32 occupies the next two words, and Lo64 occupies the first eight data bytes.
+- [x] Validate scale (0–28) and sign (0x00 or 0x80), reconstruct the unsigned 96-bit coefficient without floating-point conversion, and emit exact decimal text for the portable `VariantDecimal` model.
+- [x] Added grouped tests in the existing Windows amd64 TypeLib test file for integer, fractional, negative fractional, high-word, maximum 96-bit coefficient at scale 28, and invalid scale/sign metadata.
+- [ ] Run Windows amd64 native tests and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation. No execution result is available yet; no test pass is claimed.
+- Commits: `33845c4e376b9d179beaeedc21cb4c45791a9f56` (decoder), `a00eed9c301be70cfa0478701c8dcbd11bbbf58d` (tests), `7d65cb64dc38465d4065369d63bee4f07efe8d97` (maximum-scale expectation correction).
+- Progress: decoder and focused regression source are committed; runtime validation remains open.
