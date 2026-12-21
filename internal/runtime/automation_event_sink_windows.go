@@ -1531,10 +1531,10 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 		parameterIDs := make(map[int32]struct{})
 		for parameterIndex := range member.Parameters {
 			parameter := &member.Parameters[parameterIndex]
-			parameter.Default = parameter.Default.Clone()
 			if parameter.HasDefault && variantContainsObjectReference(parameter.Default) {
 				return nil, fmt.Errorf("event %q parameter %q has an unsupported object-reference default", name, parameter.Name)
 			}
+			parameter.Default = parameter.Default.Clone()
 			parameterName := strings.TrimSpace(parameter.Name)
 			if _, exists := parameterIDs[parameter.DISPID]; exists { return nil, fmt.Errorf("event %q has duplicate parameter DISPID %d", name, parameter.DISPID) }
 			parameterIDs[parameter.DISPID] = struct{}{}
