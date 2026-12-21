@@ -656,8 +656,10 @@ func (o *classInstance) detachWithEvents() error {
 	}
 
 	// A concurrent or re-entrant detach request cannot take a second snapshot
-	// while the current pass is executing adapter callbacks. Record the request
-	// and let the active pass retry any cleanup obligations it publishes.
+	// while the current pass is executing adapter callbacks. Record the request;
+	// the active pass consumes newly published obligations when its callbacks
+	// succeed. If a callback fails, retain all failed obligations for the next
+	// explicit detach instead of synchronously retrying the same failing callback.
 	o.withEventsMu.Lock()
 	if o.withEventsDetachActive {
 		o.withEventsDetachRetry = true
