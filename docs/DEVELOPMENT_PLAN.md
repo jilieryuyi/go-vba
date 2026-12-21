@@ -12897,3 +12897,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused and full Go tests; CI for the latest source commit is pending.
 - Progress: implementation and regression authoring complete; execution evidence pending.
 - Commit: `6075113451d82f79ef507e5973096641422570f4`.
+
+
+## 2026-12-21 — Dispatch argument storage owner follow-up
+
+- [x] In `BuildNativeAutomationDispatchParameters`, stop reconstructing a Go pointer from the ABI-facing `DISPPARAMS.rgvarg uintptr` to update ByRef VARIANTARG slots; index the already-owned `buffer.layouts[i]` directly.
+- [x] Preserve the public COM ABI field and contiguous argument ordering; retain existing ABI/ByRef regression coverage in `automation_dispatch_windows_test.go` without adding a test file.
+- [x] Record the ownership rationale and validation caveat in the Windows unsafe-pointer audit addendum.
+- [ ] Validate Windows amd64 compile/native tests/Vet and Linux suite. Latest run #26650 for HEAD `2338d2405cb94f73f14112ba62dd61b871771aa2` is queued; no jobs have started, so no test pass is claimed.
+- Progress: source fix and audit documentation committed; A4 and A5 validation remain open.
+- Commit: `fd72c01782c633a937644ffea98b02f9437fac04` (implementation), `2338d2405cb94f73f14112ba62dd61b871771aa2` (audit record).
