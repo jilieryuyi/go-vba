@@ -572,6 +572,16 @@ type nativeAutomationFuncDescLayout struct {
 }
 
 // nativeAutomationValidateFunctionDescriptorCodes rejects unknown FUNCKIND and INVOKEKIND values.
+// nativeAutomationValidateVariableFlags rejects reserved VARFLAGS bits while
+// preserving every flag defined by Automation, including FIMMEDIATEBIND.
+func nativeAutomationValidateVariableFlags(flags uint16) error {
+	const knownMask = uint16(0x1fff)
+	if unknown := flags &^ knownMask; unknown != 0 {
+		return fmt.Errorf("VARDESC contains unknown VARFLAGS bits 0x%04X", unknown)
+	}
+	return nil
+}
+
 func nativeAutomationValidateVariableValue(kind int32, hasValue bool) error {
 	if kind == 2 && !hasValue {
 		return errors.New("VAR_CONST is missing its constant value")
@@ -1288,6 +1298,9 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
 			if kindErr := nativeAutomationValidateVariableKind(desc.VariableKind); kindErr != nil {
 				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d: %w", index, kindErr)
+			}
+			if flagsErr := nativeAutomationValidateVariableFlags(desc.Flags); flagsErr != nil {
+				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d: %w", index, flagsErr)
 			}
 			entry := NativeAutomationVariableMetadata{
 				VARTYPE: desc.Element.Type.VARTYPE,
