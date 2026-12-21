@@ -1,3 +1,15 @@
+## 2026-12-22 — Recovery lease release marker identity revalidation
+
+- [x] Close the release gap identified in the prior audit: `Release` now passes the exact marker bytes captured when the lease was acquired into the removal helper, instead of asking the helper to unlink an unchecked name.
+- [x] Linux removal now opens the child relative to the pinned root with `O_NOFOLLOW|O_NONBLOCK`, checks the opened descriptor is regular, reads it with the 64 KiB bound, and rejects content that differs from the acquired lease record before `Unlinkat`.
+- [x] Windows removal now opens relative to the verified directory handle, rejects directory/reparse entries, reads and compares bounded content through the opened handle, and only then marks that same handle for deletion.
+- [x] Generic Unix fallback now validates root and entry name, compares `Lstat` and opened-file identity, compares bounded content, rechecks the pathname identity and root, then removes. This is best-effort only: portable pathname removal still has a final check-to-remove race and is documented as such.
+- [x] Added `TestRecoveryLeaseMarkerRootRemovalRejectsReplacedContents` to the existing `host_argument_test.go` recovery marker group; it verifies a replacement marker with different contents is preserved. Updated existing call sites to provide expected marker bytes. No new test file.
+- [ ] Further harden Linux name replacement between descriptor verification and `Unlinkat`; the current content check narrows the window but is not atomic identity-bound unlink. Keep recovery directories trusted until a tested quarantine/rename primitive is implemented.
+- [ ] Add deterministic injected interleaving tests for replacement after open/validation and before unlink on supported platforms; current regression covers a replacement already present before removal starts.
+- [ ] Run gofmt and focused/full Go tests, race, vet, Checkptr, native Windows/macOS and BSD/AIX/Solaris cross-builds. No local execution evidence is available in this GitHub-only workflow.
+- Progress: release now verifies the exact acquired marker contents on all platform paths; Windows deletion is handle-bound, Linux narrows but does not eliminate the final name race, and generic Unix retains a documented pathname race. Runtime validation pending (approximately 75%).
+
 ## 2026-12-22 — Recovery temp cleanup cross-platform identity audit
 
 - [x] Compare Linux, Windows, and generic Unix recovery-temp cleanup implementations and their shared caller contract. All paths restrict cleanup to supplied operation-specific prefixes and `.tmp` suffixes, validate entry names, and reject non-regular entries; Linux uses a pinned directory descriptor plus `openat(O_NOFOLLOW)`/`fstat`, Windows uses a pinned directory handle and handle-based deletion.
