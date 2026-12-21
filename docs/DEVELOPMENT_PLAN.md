@@ -1,3 +1,11 @@
+## 2026-12-21 — Validate implemented-interface flags
+
+- [x] Validate IMPLTYPEFLAGS against the four documented Automation bits before mapping interface relationships.
+- [x] Reject unknown and negative flag values rather than silently dropping them during portable conversion.
+- [x] Add table-driven boundary tests in the existing TypeLib native test file.
+- [ ] Verify Windows native tests and Linux CI/cross-compilation when the Actions runner starts.
+- Progress: implementation and regression tests committed; CI execution remains pending.
+
 ## 2026-12-21 — Reject unsupported declared VARDESC VARTYPEs
 
 - [x] Restrict permissive payload matching to the two intentional cases: VT_VARIANT and VT_USERDEFINED.

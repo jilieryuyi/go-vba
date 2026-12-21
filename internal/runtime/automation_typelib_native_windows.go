@@ -723,6 +723,14 @@ type nativeAutomationFuncDescLayout struct {
 }
 
 // nativeAutomationValidateFunctionFlags rejects reserved FUNCFLAGS bits at the native boundary.
+func nativeAutomationValidateImplTypeFlags(flags int32) error {
+	const knownMask uint32 = 0x000f // FDEFAULT, FSOURCE, FRESTRICTED, FDEFAULTVTABLE
+	if unknown := uint32(flags) &^ knownMask; unknown != 0 {
+		return fmt.Errorf("IMPLTYPEFLAGS contains unknown bits 0x%08X", unknown)
+	}
+	return nil
+}
+
 func nativeAutomationValidateFunctionFlags(flags uint16) error {
 	if unknown := flags &^ typelib.FuncFlagKnownMask; unknown != 0 {
 		return fmt.Errorf("FUNCDESC contains unknown FUNCFLAGS bits 0x%04X", unknown)
@@ -1466,6 +1474,9 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() (result []NativeAutomat
 		var flags int32
 		hr, _, _ = syscall.SyscallN(getImplTypeFlags, pointer, uintptr(index), uintptr(unsafe.Pointer(&flags)))
 		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetImplTypeFlags(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		if flagsErr := nativeAutomationValidateImplTypeFlags(flags); flagsErr != nil {
+			return nil, fmt.Errorf("ITypeInfo.GetImplTypeFlags(%d): %w", index, flagsErr)
+		}
 		var childPointer uintptr
 		hr, _, _ = syscall.SyscallN(getRefTypeInfo, pointer, reference, uintptr(unsafe.Pointer(&childPointer)))
 		if int32(hr) < 0 {

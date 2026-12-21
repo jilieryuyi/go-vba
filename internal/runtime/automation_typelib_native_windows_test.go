@@ -669,6 +669,30 @@ func TestNativeAutomationValidateVariableKind(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateImplTypeFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		flags int32
+		wantError bool
+	}{
+		{name: "no flags"},
+		{name: "default", flags: 0x1},
+		{name: "source", flags: 0x2},
+		{name: "restricted", flags: 0x4},
+		{name: "default vtable", flags: 0x8},
+		{name: "all documented flags", flags: 0x0f},
+		{name: "unknown low bit", flags: 0x10, wantError: true},
+		{name: "negative flags", flags: -1, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateImplTypeFlags(tc.flags)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("validation error = %v, wantError %v", err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateFunctionDescriptorCodes(t *testing.T) {
 	for _, tc := range []struct {
 		name string
