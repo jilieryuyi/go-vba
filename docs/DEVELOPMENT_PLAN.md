@@ -18039,3 +18039,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Record that the final unlink of the unpredictable quarantine name is not inode-conditional; the owner-only trusted-directory assumption remains necessary.
 - [x] Record that `EOPNOTSUPP` is propagated on FreeBSD 16 without a weaker rename/unlink fallback.
 - [ ] Consider an injectable syscall seam only if native FreeBSD testing identifies a concrete need; avoid adding mutable package globals.
+
+
+## 2026-12-22 — Extend BSD CI cross-compilation to FreeBSD arm64
+
+- [x] Add `freebsd/arm64` to the existing macOS-hosted BSD test-binary cross-compilation matrix; retain FreeBSD amd64, OpenBSD amd64, NetBSD amd64, and DragonFly amd64.
+- [x] Keep the existing validation stage and diagnostic artifact; no extra workflow or test file was created.
+- [x] Verify the workflow file on `main` contains the expanded target matrix.
+- [ ] Confirm the FreeBSD arm64 test binary build on an executing macOS runner; cross-compilation is not yet validated by CI.
+- [ ] Continue native FreeBSD 16 runtime verification of syscall 602 and its no-replace semantics; the standalone Go API probe is not kernel validation.
+- [ ] Continue ACL review per OS. The existing UID/mode-bit check remains partial and must not be represented as complete ACL enforcement.
+- Commit: `3e316503046fa4a9f53f63de3c443cc214d9cf8a`.
+- CI run #28455 (ID `50905832628`): Linux, Windows, and macOS jobs are queued with no steps or logs. This is the existing runner-allocation blocker tracked by Issue #10, not a test result.
+- Progress: FreeBSD arm64 CI coverage is configured; runner-backed validation remains pending.
