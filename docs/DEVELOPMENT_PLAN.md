@@ -14275,3 +14275,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing Event Sink Windows test module.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: deterministic COM reference-count saturation regression committed; executable CI validation remains pending.
+
+
+## 2026-12-21 — Event Sink concurrent final-cleanup retry regression
+
+- [x] Hold a callback reference through owner Close, then inject a failed final native free so zero-reference state remains retryable.
+- [x] Run two cleanup retries concurrently while the first retry is blocked in the native free seam.
+- [x] Verify the per-state free lock serializes cleanup and each native allocation is freed exactly once.
+- [x] Verify both retries complete successfully and the registry entry is removed.
+- [x] Keep the test in the existing Event Sink Windows test module.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: concurrent idempotent final-cleanup retry regression committed; executable CI validation remains pending.

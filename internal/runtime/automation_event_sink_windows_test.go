@@ -3103,3 +3103,62 @@ func TestNativeAutomationEventSinkReferenceCountOverflowIsRejected(t *testing.T)
 		t.Fatal("native event sink remained registered after cleanup")
 	}
 }
+
+
+func TestNativeAutomationEventSinkConcurrentCleanupRetriesSerializeFinalFree(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer := sink.Pointer()
+	state := nativeEventAcquireState(pointer)
+	if state == nil { _ = sink.Close(); t.Fatal("could not acquire callback state pin") }
+
+	originalFree := nativeEventFreeCall
+	var attempts atomic.Int32
+	entered, resume := make(chan struct{}), make(chan struct{})
+	var resumeOnce sync.Once
+	nativeEventFreeCall = func(storage unsafe.Pointer) error {
+		if attempts.Add(1) == 1 {
+			close(entered)
+			<-resume
+		}
+		return originalFree(storage)
+	}
+	defer func() {
+		resumeOnce.Do(func() { close(resume) })
+		nativeEventFreeCall = originalFree
+		if nativeEventState(pointer) == state && state.refs.Load() == 0 {
+			_ = RetryNativeAutomationEventSinkCleanup()
+		}
+	}()
+
+	if err := sink.Close(); err != nil { t.Fatalf("close owner with callback pin: %v", err) }
+	if count := nativeEventRelease(pointer); count != 0 { t.Fatalf("callback final Release count=%d; want 0", count) }
+	if nativeEventState(pointer) != state || state.refs.Load() != 0 {
+		t.Fatal("failed callback final Release did not retain zero-reference state")
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- RetryNativeAutomationEventSinkCleanup() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first cleanup retry did not enter native free")
+	}
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- RetryNativeAutomationEventSinkCleanup() }()
+	resumeOnce.Do(func() { close(resume) })
+	for name, done := range map[string]<-chan error{"first": firstDone, "second": secondDone} {
+		select {
+		case err := <-done:
+			if err != nil { t.Fatalf("%s cleanup retry: %v", name, err) }
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s cleanup retry did not finish", name)
+		}
+	}
+	if got := attempts.Load(); got != 2 {
+		t.Fatalf("native free attempts=%d; want exactly two frees with no duplicate free", got)
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("concurrent cleanup retries left native state registered")
+	}
+}
