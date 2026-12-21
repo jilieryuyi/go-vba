@@ -72,6 +72,31 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
+	if _, err := nativeAutomationReadParamDescEx(0); err == nil {
+		t.Fatal("nil PARAMDESCEX unexpectedly accepted")
+	}
+
+	descriptor := nativeAutomationParamDescExLayout{
+		Size: uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})),
+		Default: nativeAutomationVariantLayout{VARTYPE: 3},
+	}
+	if _, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err != nil {
+		t.Fatalf("valid PARAMDESCEX rejected: %v", err)
+	}
+
+	for _, size := range []uint32{0, 4, uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})) - 1} {
+		descriptor.Size = size
+		if _, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err == nil {
+			t.Errorf("PARAMDESCEX size %d unexpectedly accepted", size)
+		}
+	}
+	descriptor.Size = uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{}))
+	if got, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err != nil || got.Default.VARTYPE != 3 {
+		t.Fatalf("valid descriptor after truncated cases = %#v, %v", got, err)
+	}
+}
+
 func TestNativeAutomationVariantDefaultScalars(t *testing.T) {
 	var i4 nativeAutomationVariantLayout
 	i4.VARTYPE = 3
