@@ -17828,3 +17828,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Darwin-native focused/full tests, Linux and Windows regressions, race, and vet when Actions runners execute.
 - [ ] Keep the documented final-entry check-to-`Unlinkat` race open; these tests validate preconditions, not inode-conditional deletion.
 - Progress: the Darwin removal guard's directory-permission and single-link checks now have direct regression coverage. Source commit: `5b23612c`; runner-backed validation remains pending.
+
+## 2026-12-22 — Darwin WAL lease symlink-removal regression
+
+- [x] Extend the existing non-Linux platform test file; no new test file.
+- [x] Add a Darwin-only test that attempts to remove a writer-lease marker whose directory entry is a symlink.
+- [x] Verify removal rejects the symlink, leaves the symlink entry intact, and does not modify its external target.
+- [ ] Run focused Darwin tests and the Linux/Windows full, race, and vet suites once Actions runners are assigned.
+- [ ] Continue tracking Issue #10: all three latest workflow jobs remain queued with null runner IDs and no steps.
+- Progress: symlink rejection now has direct regression coverage alongside the directory-permission and hard-link checks. Test commit: `b83fed6a`. Runtime validation remains pending.
