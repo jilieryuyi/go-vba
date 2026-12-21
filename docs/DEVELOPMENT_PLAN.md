@@ -14191,3 +14191,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - CI checkpoint: source commit `6e1eb2d1` triggered Run #27103 (`50733955662`), cancelled before jobs were exposed; earlier Run #27099 (`50733844487`) was also cancelled with zero jobs. Run #27098 (`50733411525`) remained pending with zero jobs. These are not test passes or code failures; retry validation when Actions allocates runners.
 - Progress: descriptor and BSTR cleanup scopes are implemented and committed; CI/runtime validation remains open.
 - Commits: `a28337bf`, `7d277627`, `aefb5679`, `a96745fb`, `6e1eb2d1`.
+
+
+## 2026-12-21 — Implemented-type COM reference lifetime audit
+
+- [x] Add panic-safe deferred cleanup immediately after each successful `GetRefTypeInfo` child ITypeInfo acquisition; preserve the explicit normal-path Close and its error reporting.
+- [x] Preserve panic-safe cleanup for the containing ITypeLib and propagate its normal-path Close error instead of silently ignoring it.
+- [x] Keep changes in the existing Windows TypeLib implementation; no additional test file created.
+- [ ] Validate Windows/amd64 native TypeLib tests and Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. No runtime validation pass is claimed.
+- CI checkpoint: latest prior Run #27107 (`50734168704`) was cancelled before jobs were exposed; this source commit has no push run visible at inspection time.
+- Progress: child ITypeInfo and containing ITypeLib ownership paths hardened; further descriptor/HRESULT audit and executable CI validation remain open.
+- Commit: `96f9d6f4`.
