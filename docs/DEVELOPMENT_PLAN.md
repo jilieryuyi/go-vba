@@ -16735,4 +16735,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep test placement consolidated; no new test file or package-level mutable test hook was introduced.
 - [ ] Run the focused WAL writer-lease tests, full Linux/Windows/macOS suites, race tests, and Vet on assigned runners; inspect actual job logs and fix any executed failures.
 - [ ] Continue auditing other package-level mutable test seams and confirm whether any additional callbacks require per-call injection or serialization.
-- Progress: implementation committed as `d6f58bbdb0b75027cd102cc332687862fbaed343`; grouped regressions committed as `884c09f201c39d16a6d82ddb8189ada1690b187d`. The latest observed push run for the preceding HEAD was queued with all three jobs unassigned; this change has not yet been runtime-validated.
+- Progress: implementation committed as `d6f58bbdb0b75027cd102cc332687862fbaed343`; grouped regressions committed as `884c09f201c39d16a6d82ddb8189ada1690b187d`. Push runs #28015 (source commit) and #28016 (grouped test commit) are both queued with Windows, macOS, and Linux jobs unassigned; neither change has yet been runtime-validated.
