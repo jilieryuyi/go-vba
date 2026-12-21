@@ -1772,10 +1772,10 @@ func TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots(t *testin
 			t.Fatal(err)
 		}
 		secondReference := &panicOnReadAutomationReference{
-			identity: "convert/provider-panic-nil",
-			value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},
-			panicAt: 3,
-			panicNil: true,
+			identity:  "convert/provider-panic-nil",
+			value:     AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},
+			panicAt:   3,
+			panicNil:  true,
 		}
 		value := AutomationValue{
 			VARTYPE: AutomationVTArray | AutomationVTVariant,
