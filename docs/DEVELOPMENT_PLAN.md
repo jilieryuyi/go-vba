@@ -16747,3 +16747,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run macOS/BSD and Linux focused/full/race/Vet jobs; this change has not yet been runtime-validated.
 - [ ] Continue platform-specific audit of Snapshot publication/removal and stale temporary cleanup; preserve the distinction between pathname identity checks and handle-relative operations.
 - Progress: implementation committed as `dcba390904881388c406bf7769d37375bd0ed942`; grouped Unix regression committed as `7fc1dcb6a31bde666930a1cdcabfa830fb967893`.
+
+
+## 2026-12-22 — Continue WAL stale-temp cleanup after unsafe entries
+
+- [x] Aggregate stale-temp inspection, non-regular-entry, unlink, and directory-sync errors instead of returning at the first unsafe entry.
+- [x] Continue best-effort cleanup of later regular orphan temps while preserving symlinks/non-regular entries and reporting the failure.
+- [x] Mark the directory dirty only when a regular temp was actually removed; an already-absent entry no longer triggers an unnecessary directory sync.
+- [x] Add a regression to the existing Linux platform test group: a lexically earlier symlink is rejected and preserved, a later regular orphan is still removed, and the symlink target remains unchanged.
+- [ ] Run focused WAL temp-cleanup/checkpoint tests, full Linux/macOS/Windows suites, race tests, and Vet; verify actual CI logs.
+- Progress: implementation committed as `71fbbffef911ca8565ca475036509fb0d781e443`; regression committed as `8da173e65c2a896b427d708bd996acca151f7ab9`. The previous HEAD's run #28021 remains queued with no assigned runners; new commit validation is pending.
