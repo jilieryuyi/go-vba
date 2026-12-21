@@ -102,3 +102,14 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Runs #28560 (`50919541467`) for the fallback source change, #28561 (`50919561054`) for its regression test, and #28562 (`50919607782`) for the plan update are queued.
 - Run #28562's Linux Go test, Windows native Automation, and macOS Unix validation jobs are all queued with no steps/logs. The earlier #28560 and #28561 runs were likewise reported queued when created.
 - No validation result is claimed until runners execute and publish logs.
+
+
+## 2026-12-22 continuation — Windows pinned-directory enumeration identity
+
+- A deeper Windows source audit found that `DirEntry.Info` is not the strongest identity capture for a cleanup routine whose security boundary is a pinned directory handle. It can rely on path-based metadata lookup rather than the same relative-open primitive used by deletion.
+- The enumeration pass now opens each matching candidate relative to the pinned Windows directory handle using `openHostArgumentTransactionStoreEntryForCleanupAt`, which uses `NtCreateFile` with `RootDirectory` and `FILE_OPEN_REPARSE_POINT`. It captures handle-backed file identity, explicitly rejects directory/reparse attributes and non-regular entries, and propagates both inspection and close failures.
+- The later deletion pass still opens the name relative to the pinned directory, compares its file identity with the captured identity, and only then applies delete disposition through that verified handle.
+- This avoids trusting a path-based `DirEntry.Info` result as the identity anchor. Existing `TestWindowsRecoveryTempCleanupRejectsReplacementAfterEnumeration` exercises same-content replacement between the two relative opens.
+- Commit: `dd56c73c`; plan clarification: `ffad6094`.
+- CI run #28565 (`50919859408`) is queued for the Windows identity-capture change; run #28566 will cover the plan update. The previous #28564 jobs remain queued without runner steps/logs.
+- No runtime validation is claimed. The Generic Unix final pathname check-to-remove race remains explicitly open.
