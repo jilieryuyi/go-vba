@@ -33,3 +33,11 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] The second CI log exposed an alias-replacement overreach: standard-library `goruntime` had also been applied to internal array-argument types. Corrected those references to `runtimebridge` in commit `dc4fa48fbe66c4396d2476f557d42da0882f0d65`.
 - [ ] Windows Vet still reports unsafe.Pointer conversions in the Windows-only Automation VARIANT tests (seven sites); the same run's root test compilation had the internal type alias issue above. Review whether these conversions can be replaced with pointer values retained by the tests without weakening checks.
 - [ ] Linux test/race/vet/cross-compile stages and the latest HEAD CI run remain pending; no full validation pass is claimed.
+
+
+## Follow-up after run #26538
+
+- [x] Remove the seven `uintptr`-to-`unsafe.Pointer` conversions previously reported in `automation_variant_windows_test.go`; keep the same cleanup/retry assertions by using address offsets and retained test-owned layout references where available. Commit: `ca9e3aa3db971901383c88dac3b6eebc6a05b061`.
+- [x] Windows formatting and Windows native Automation package tests passed on run #26538 for the above commit.
+- [ ] Windows Vet remains red. The run reported 417 `possible misuse of unsafe.Pointer` diagnostics across 29 Windows-specific source and test files (including byref, event sink, type library, SAFEARRAY, invoke, dispatch, and marshalled-interface paths). This is broader than the seven VARIANT test sites; audit the pointer/uintptr boundaries by subsystem and retain native ABI correctness. Do not disable the Vet analyzer as a workaround.
+- [ ] Linux test/race/vet and Windows cross-compile stages were still running when this update was written. Latest run: https://github.com/jilieryuyi/go-vba/actions/runs/50701340048.
