@@ -1188,6 +1188,60 @@ func TestNativeAutomationEventByRefSafeArrayReadsAndWritesBack(t *testing.T) {
 	if got, _ := items[1].Int64(); got != 20 { t.Fatalf("updated array[1]=%d want=20", got) }
 }
 
+func TestNativeAutomationEventByRefSafeArrayPreservesOldValueWhenReplacementCleanupIsNeeded(t *testing.T) {
+	initialValue, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, String("still-valid"))
+	if err != nil { t.Fatal(err) }
+	initialEncoded, err := VariantToAutomationValue(initialValue)
+	if err != nil { t.Fatal(err) }
+	initialScope := &AutomationResourceScope{}
+	initial, err := BuildNativeAutomationSafeArray(initialEncoded, initialScope)
+	if err != nil { t.Fatal(err) }
+	initialPointer, err := initial.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	if err := initialScope.Close(); err != nil { t.Fatal(err) }
+
+	originalDestroy := safeArrayDestroyCall
+	var destroyCalls atomic.Int32
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if destroyCalls.Add(1) == 1 {
+			return uintptr(uint32(0x80004005)) // E_FAIL while destroying the caller's old array.
+		}
+		return originalDestroy(pointer)
+	}
+	defer func() { safeArrayDestroyCall = originalDestroy }()
+	defer func() {
+		if hr := originalDestroy(initialPointer); int32(uint32(hr)) < 0 {
+			t.Errorf("SafeArrayDestroy original caller array HRESULT=%#x", uint32(hr))
+		}
+	}()
+
+	reference, err := newNativeAutomationEventByRefReference(unsafe.Pointer(&initialPointer), AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	defer reference.close()
+
+	replacement, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, String("replacement"))
+	if err != nil { t.Fatal(err) }
+	if err := reference.Write(replacement); err == nil || !strings.Contains(err.Error(), "SafeArrayDestroy event ByRef target failed") {
+		t.Fatalf("ByRef SAFEARRAY write error=%v; want old-array destroy failure", err)
+	}
+	if got := destroyCalls.Load(); got != 2 {
+		t.Fatalf("SafeArrayDestroy calls=%d; want old-array failure plus replacement cleanup", got)
+	}
+	if current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(&initialPointer)), 8))); current != initialPointer {
+		t.Fatalf("caller SAFEARRAY pointer changed after failed write: got=%#x want=%#x", current, initialPointer)
+	}
+	read, err := reference.Read()
+	if err != nil { t.Fatalf("read original SAFEARRAY after failed write: %v", err) }
+	items, err := read.Elements()
+	if err != nil { t.Fatal(err) }
+	if len(items) != 1 {
+		t.Fatalf("original SAFEARRAY length=%d; want 1", len(items))
+	}
+	if got, err := items[0].Text(); err != nil || got != "still-valid" {
+		t.Fatalf("original SAFEARRAY value=%q, err=%v; want still-valid", got, err)
+	}
+}
+
 func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.T) {
 	caller := newNativeEventBSTRTarget()
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "variant-before"}, caller); err != nil { t.Fatal(err) }
