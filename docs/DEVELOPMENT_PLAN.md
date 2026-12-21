@@ -17597,3 +17597,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Place the unsupported-platform skip before acquiring the lease so a skipped Windows/generic test does not leak a live lease entry or retained directory handle.
 - [ ] Run gofmt, focused WAL lease tests, full go test ./..., race, vet, and native Linux/Windows/macOS CI; do not mark validation complete without runner logs.
 - Progress: 5/6 items complete (83%); implementation and grouped test updates committed. Runner-backed validation remains open. Windows directory-entry crash durability remains limited by the platform capability and is not claimed equivalent to Unix fsync.
+
+
+## 2026-12-22 — WAL lease marker replacement regression CI checkpoint
+
+- [x] Confirm the marker-replacement regression and platform audit are recorded in the current plan; production code is unchanged in this validation checkpoint.
+- [x] Trigger and inspect the push workflow for main HEAD `d8858ebb12bb31d1bd815a8bb6518302d5471428` (run `50891537363`, run number `28333`).
+- [ ] Obtain actual Linux, Windows native Automation, and macOS execution; all three jobs are currently queued with `steps=null`, so none is a test pass.
+- [ ] Once runners execute, repair any real focused/full/race/vet or platform failures and update this plan with logs-backed outcomes.
+- Progress: workflow dispatch confirmed; runtime validation remains blocked by the pre-runner allocation issue tracked in [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10). Development is not considered complete and queued jobs are not counted as passing.
