@@ -696,6 +696,22 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 		t.Fatalf("FHASDEFAULT-only parameter mapping = %#v; want default without Optional", member.Parameters[6])
 	}
 
+	for _, kind := range []int32{2, 3} {
+		function.FunctionKind = kind
+		function.InvokeKind = 1
+		member := nativeAutomationFunctionMember(function)
+		if member.HasVTableOffset {
+			t.Errorf("FUNCKIND %d incorrectly advertises vtable offset %d", kind, member.VTableOffset)
+		}
+	}
+
+	function.FunctionKind = 1
+	function.InvokeKind = 1
+	pureVirtualMember := nativeAutomationFunctionMember(function)
+	if !pureVirtualMember.HasVTableOffset || pureVirtualMember.VTableOffset != 24 {
+		t.Fatalf("pure virtual function lost vtable offset: %#v", pureVirtualMember)
+	}
+
 	function.FunctionKind = 4
 	function.InvokeKind = 2
 	dispatchMember := nativeAutomationFunctionMember(function)
