@@ -2048,3 +2048,43 @@ func TestPublicSessionCloseIsIdempotentAndRejectsFurtherExecution(t *testing.T) 
 		t.Fatal("nil Session Close unexpectedly succeeded")
 	}
 }
+
+func TestHostArgumentTransactionCallbacksConvertPanicsToErrors(t *testing.T) {
+	panicCause := errors.New("injected transaction callback panic")
+	stageCases := []struct {
+		name string
+		callback HostArgumentTransactionStageFunc
+	}{
+		{name: "error panic", callback: func(context.Context) (HostArgumentTransactionPublishFunc, error) { panic(panicCause) }},
+		{name: "nil panic", callback: func(context.Context) (HostArgumentTransactionPublishFunc, error) { panic(nil) }},
+	}
+	for _, tc := range stageCases {
+		t.Run("stage/"+tc.name, func(t *testing.T) {
+			publish, err := callHostArgumentTransactionStage(tc.callback, context.Background())
+			if err == nil || publish != nil {
+				t.Fatalf("stage panic result = (%v, %v), want nil publisher and error", publish, err)
+			}
+			if tc.name == "error panic" && !strings.Contains(err.Error(), panicCause.Error()) {
+				t.Fatalf("stage panic error = %v, want original panic payload", err)
+			}
+		})
+	}
+	publishCases := []struct {
+		name string
+		callback HostArgumentTransactionPublishFunc
+	}{
+		{name: "error panic", callback: func(context.Context) (string, error) { panic(panicCause) }},
+		{name: "nil panic", callback: func(context.Context) (string, error) { panic(nil) }},
+	}
+	for _, tc := range publishCases {
+		t.Run("publish/"+tc.name, func(t *testing.T) {
+			token, err := callHostArgumentTransactionPublish(tc.callback, context.Background())
+			if err == nil || token != "" {
+				t.Fatalf("publish panic result = (%q, %v), want empty token and error", token, err)
+			}
+			if tc.name == "error panic" && !strings.Contains(err.Error(), panicCause.Error()) {
+				t.Fatalf("publish panic error = %v, want original panic payload", err)
+			}
+		})
+	}
+}
