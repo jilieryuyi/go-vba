@@ -325,6 +325,10 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 	if err != nil || !openedMarkerInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedMarkerInfo) {
 		return fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal")
 	}
+	markerStat, ok := openedMarkerInfo.Sys().(*syscall.Stat_t)
+	if !ok || markerStat.Nlink != 1 {
+		return fmt.Errorf("govba: WAL writer lease marker must have exactly one hard link; refusing removal")
+	}
 	if beforeQuarantine != nil {
 		if err := beforeQuarantine(path); err != nil {
 			return fmt.Errorf("govba: prepare WAL writer lease marker quarantine: %w", err)
