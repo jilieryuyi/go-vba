@@ -49,3 +49,7 @@
 
 - [x] Added `TestBuildNativeAutomationSafeArrayCleansUpWhenNestedPutFails`: nested population failure leaves no child descriptor inserted into the parent; temporary scalar VARIANT is cleared once; scope cleanup destroys nested then outer descriptor; repeated Close does not repeat successful cleanup.
 - [ ] CI pending for latest test commit; no test pass is claimed.
+
+- [x] Fixed ownership race: `AutomationResource.Disown` now rejects while the owning scope is closed/closing or has active uses, matching transfer safety rules.
+- [x] Added `TestNativeAutomationSafeArrayTransferRejectedAfterScopeCloseStarts`; it verifies a transfer cannot steal the SAFEARRAY after scope teardown begins and that the scope destroys the descriptor exactly once.
+- [ ] CI pending for latest commits; no local or CI pass is claimed.
