@@ -1906,8 +1906,9 @@ func TestWALSnapshotPinnedTempCleanupDetectsWALReplacementDuringQuarantine(t *te
 	if syncCalls != 1 {
 		t.Fatalf("directory sync callback calls = %d, want 1", syncCalls)
 	}
-	if _, statErr := os.Lstat(temp); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("stale temp remains after quarantine cleanup: %v", statErr)
+	gotTemp, tempErr := os.ReadFile(temp)
+	if tempErr != nil || string(gotTemp) != "stale snapshot temp" {
+		t.Fatalf("stale temp was not restored after WAL replacement during quarantine: data=%q err=%v", gotTemp, tempErr)
 	}
 	got, readErr := os.ReadFile(walPath)
 	if readErr != nil || string(got) != replacementPayload {
@@ -1958,11 +1959,12 @@ func TestWALSnapshotPinnedTempCleanupDetectsWALReplacementAfterEnumeration(t *te
 	if enumerationCalls != 1 {
 		t.Fatalf("after-enumeration hook calls = %d, want 1", enumerationCalls)
 	}
-	if syncCalls != 1 {
-		t.Fatalf("directory sync callback calls = %d, want 1", syncCalls)
+	if syncCalls != 0 {
+		t.Fatalf("directory sync callback calls = %d, want 0 before any cleanup mutation", syncCalls)
 	}
-	if _, statErr := os.Lstat(temp); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("stale temp remains after pinned-directory cleanup: %v", statErr)
+	gotTemp, tempErr := os.ReadFile(temp)
+	if tempErr != nil || string(gotTemp) != "stale snapshot temp" {
+		t.Fatalf("stale temp changed after WAL replacement following enumeration: data=%q err=%v", gotTemp, tempErr)
 	}
 	got, readErr := os.ReadFile(walPath)
 	if readErr != nil || string(got) != replacementPayload {
