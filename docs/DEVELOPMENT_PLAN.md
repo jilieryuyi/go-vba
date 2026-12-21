@@ -16717,3 +16717,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Treat an already-absent temp entry as successfully cleaned; retain other unlink errors for diagnosis.
 - [ ] Run Linux checkpoint-focused/full/race/Vet tests and verify failure injection behavior on actual CI runners.
 - Progress: implementation committed as `a81b829bbc6760cdb778b83098d2ad6250ea256a`; runtime validation pending.
+
+## 2026-12-22 — Aggregate portable WAL snapshot temporary cleanup errors
+
+- [x] Change the shared snapshot publisher to preserve the primary chmod/write/sync/close/rename failure while aggregating temporary-file close and removal failures.
+- [x] Avoid a second close after an explicit close attempt; do not attempt temp cleanup after rename has published the new snapshot (including ambiguous directory-sync failure).
+- [x] Add a regression in the existing `host_argument_test.go` that injects primary, close, and remove errors and verifies all remain discoverable with `errors.Is`.
+- [ ] Run focused/full/race/Vet validation on Linux, macOS, and Windows; CI is still queued and runtime validation is pending.
+- Progress: implementation and regression committed as `55492adb93f1e6a8c6470687d1fa47d90f5d20a4` and `4c27c380fad8f4abaf2c06580427bae5cb5f57be`.
