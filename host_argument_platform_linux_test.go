@@ -1681,6 +1681,87 @@ func TestWALSnapshotPinnedCleanupPersistsRestoreCollisionQuarantine(t *testing.T
 	}
 }
 
+func TestWALSnapshotPinnedTempCleanupContinuesAfterRestoreCollision(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	firstName := prefix + "a-first.tmp"
+	secondName := prefix + "b-second.tmp"
+	firstPath := filepath.Join(root, firstName)
+	secondPath := filepath.Join(root, secondName)
+	target := filepath.Join(t.TempDir(), "outside-target")
+	if err := os.WriteFile(target, []byte("external data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, firstPath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := os.WriteFile(secondPath, []byte("remove second candidate"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	hookFailure := errors.New("injected first quarantine validation failure")
+	var quarantineName string
+	hookCalls := 0
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return got.Sync()
+	}, func(quarantine string) error {
+		hookCalls++
+		if hookCalls != 1 {
+			return nil
+		}
+		quarantineName = quarantine
+		// Occupy the original name so restoration must preserve the
+		// quarantined symlink under its diagnostic recovery name.
+		if err := os.WriteFile(firstPath, []byte("replacement must survive"), 0600); err != nil {
+			return err
+		}
+		return hookFailure
+	})
+	if !errors.Is(err, hookFailure) {
+		t.Fatalf("cleanup error = %v, want first quarantine validation failure", err)
+	}
+	if !errors.Is(err, os.ErrExist) {
+		t.Fatalf("cleanup error = %v, want restore-name collision", err)
+	}
+	if hookCalls != 2 {
+		t.Fatalf("after-quarantine hook calls = %d, want cleanup to continue to second candidate", hookCalls)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want one sync for both candidate transitions", syncCalls)
+	}
+	replacement, readErr := os.ReadFile(firstPath)
+	if readErr != nil || string(replacement) != "replacement must survive" {
+		t.Fatalf("replacement at original name changed: data=%q err=%v", replacement, readErr)
+	}
+	if quarantineName == "" {
+		t.Fatal("first quarantine name was not recorded")
+	}
+	quarantinedInfo, statErr := os.Lstat(filepath.Join(root, quarantineName))
+	if statErr != nil || quarantinedInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("first quarantined symlink was not preserved: info=%v err=%v", quarantinedInfo, statErr)
+	}
+	if _, statErr := os.Lstat(secondPath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("second candidate was not removed after first restore failure: %v", statErr)
+	}
+	external, readErr := os.ReadFile(target)
+	if readErr != nil || string(external) != "external data" {
+		t.Fatalf("external symlink target changed: data=%q err=%v", external, readErr)
+	}
+}
+
 func TestWALSnapshotPinnedTempCleanupPreservesInterruptedQuarantineDirectory(t *testing.T) {
 	root := t.TempDir()
 	walPath := filepath.Join(root, "registry.wal")
