@@ -1315,3 +1315,48 @@ func TestNativeAutomationConnectionPointCloseRejectsConcurrentRelease(t *testing
 		t.Fatalf("total Release calls=%d; want exactly 1", got)
 	}
 }
+
+func TestNativeAutomationConnectionPointCloseReleasePanicRetainsReferenceForRetry(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	calls := 0
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		calls++
+		if pointer != pointPointer {
+			t.Errorf("Release pointer=%#x want %#x", pointer, pointPointer)
+		}
+		if calls == 1 {
+			panic("simulated Release panic")
+		}
+	}
+
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	if err := point.Close(); err == nil || !strings.Contains(err.Error(), "panicked") {
+		t.Fatalf("first Close error=%v; want recovered Release panic", err)
+	}
+	point.mu.Lock()
+	firstPointer, firstClosed, firstClosing := point.pointer, point.closed, point.closing
+	point.mu.Unlock()
+	if firstPointer != pointPointer || firstClosed || firstClosing {
+		t.Fatalf("state after failed Release: pointer=%#x closed=%v closing=%v", firstPointer, firstClosed, firstClosing)
+	}
+
+	if err := point.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	point.mu.Lock()
+	retryPointer, retryClosed, retryClosing := point.pointer, point.closed, point.closing
+	point.mu.Unlock()
+	if retryPointer != 0 || !retryClosed || retryClosing || calls != 2 {
+		t.Fatalf("state after retry: pointer=%#x closed=%v closing=%v Release calls=%d", retryPointer, retryClosed, retryClosing, calls)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("Release calls after idempotent Close=%d; want 2", calls)
+	}
+}
