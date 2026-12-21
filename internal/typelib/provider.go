@@ -375,7 +375,6 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 	var result CoClassInterfaceSet
 	if l == nil { return result, fmt.Errorf("type library is nil") }
 	if ctx == nil { return result, fmt.Errorf("CoClass resolution: context is nil") }
-	if provider == nil { return result, fmt.Errorf("CoClass resolution: provider is nil") }
 	coclass, ok := l.FindType(name)
 	if !ok { return result, fmt.Errorf("CoClass %q does not exist in type library %q", name, l.Identity.Key()) }
 	if coclass.Kind != KindCoClass { return result, fmt.Errorf("type %q is %s, not a CoClass", coclass.Name, coclass.Kind) }
