@@ -39,3 +39,7 @@
 - [x] Added `TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder`: verifies native bound descriptor reversal and the actual index vectors passed to all 12 writes of an asymmetric 3-D array.
 - [x] Complements `TestNativeAutomationSafeArrayElementUsesCOMDimensionOrder`, which verifies the native read index vector.
 - [ ] CI pending for latest test commit `9ed4f502782ad164876e4fce4a58051aa38b1c73`; no test pass is claimed.
+
+- [x] Added `TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip`: verifies all 12 values across native PutElement/GetElement callbacks for an asymmetric 3-D array with non-zero lower bounds.
+- [x] Round-trip checks use the actual COM coordinate vectors, so a consistent but incorrectly ordered encoder/decoder cannot silently pass by comparing flat indices alone.
+- [ ] CI pending for the latest round-trip test commit; no pass is claimed.
