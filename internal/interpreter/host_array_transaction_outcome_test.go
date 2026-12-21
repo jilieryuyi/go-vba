@@ -15,6 +15,7 @@ type outcomeHostArrayProperties struct {
 	values map[string]runtime.Variant
 	writes map[string]int
 	events []string
+	compensationErr error
 }
 
 func (h *outcomeHostArrayProperties) ReadMember(name string) (runtime.Variant, error) {
@@ -37,6 +38,9 @@ func (h *outcomeHostArrayProperties) LetMemberWithOutcome(name string, value run
 	h.values[key] = next
 	if key == "b" && h.writes[key] == 1 {
 		return true, errors.New("Host setter reported failure after publishing B")
+	}
+	if key == "b" && h.writes[key] == 2 && h.compensationErr != nil {
+		return true, h.compensationErr
 	}
 	return true, nil
 }
@@ -394,3 +398,38 @@ func TestIndexedHostPropertySetOutcomeMatrix(t *testing.T) {
 		})
 	}
 }
+
+func TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue(t *testing.T) {
+	for _, statement := range []string{
+		"ReDim obj.A(0 To 2), obj.B(0 To 2)",
+		"Erase obj.A, obj.B",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			host := newOutcomeHostArrayProperties(t)
+			compensationErr := errors.New("Host reported error after publishing compensation for B")
+			host.compensationErr = compensationErr
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.Execute(parseStatementsForContext(statement))
+			if err == nil || !strings.Contains(err.Error(), "after publishing B") || !errors.Is(err, compensationErr) {
+				t.Fatalf("transaction error = %v, want commit and committed-compensation errors", err)
+			}
+			if got, want := strings.Join(host.events, ","), "a#1,b#1,b#2,a#2"; got != want {
+				t.Fatalf("Host write/compensation order = %q, want %q", got, want)
+			}
+			assertHostArrayPropertyRestored(t, host.values["a"], "a")
+			assertHostArrayPropertyRestored(t, host.values["b"], "b")
+			if err := ctx.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for _, value := range host.values {
+				if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
