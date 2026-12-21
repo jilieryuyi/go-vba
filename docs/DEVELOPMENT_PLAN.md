@@ -17515,7 +17515,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — Distinguish interrupted and malformed stale lease markers
 
-- [x] Tighten stale-marker parsing so only an empty marker or a JSON syntax error ending at the input boundary is treated as an interrupted write eligible for operator-verified cleanup.
+- [x] Tighten stale-marker parsing so only an empty marker or the standard-library `unexpected end of JSON input` syntax error at the input boundary is treated as an interrupted write eligible for operator-verified cleanup; malformed delimiters at the final byte remain rejected.
 - [x] Reject malformed JSON syntax occurring before the end of the marker, rather than treating arbitrary garbage as a partially written record.
 - [x] Extend the existing consolidated strict-marker regression table with malformed object syntax, invalid delimiters, and non-JSON text; assert rejected marker bytes remain unchanged.
 - [ ] Execute focused WAL lease tests and cross-platform validation; Actions runner allocation remains pending.
