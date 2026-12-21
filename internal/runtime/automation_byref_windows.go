@@ -476,6 +476,20 @@ func (argument *NativeAutomationByRefArgument) beginOperation(name string) (func
 func (argument *NativeAutomationByRefArgument) Sync() error {
 	release, err := argument.beginOperation("Sync")
 	if err != nil { return err }
+	if argument == nil || argument.scope == nil {
+		release()
+		return fmt.Errorf("native ByRef argument has no resource scope")
+	}
+	releaseUse, err := argument.scope.BeginUse()
+	if err != nil {
+		release()
+		return fmt.Errorf("begin ByRef sync scope use: %w", err)
+	}
+	// Release the operation gate before the scope lease. A concurrent
+	// scope.Close may be waiting for this lease and immediately invokes the
+	// argument cleanup callback when it is released; that callback must not
+	// observe this Sync operation as still busy.
+	defer releaseUse()
 	defer release()
 	return argument.sync()
 }
@@ -483,9 +497,6 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 func (argument *NativeAutomationByRefArgument) sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
 	if argument.syncComplete { return nil }
-	releaseUse, err := argument.scope.BeginUse()
-	if err != nil { return fmt.Errorf("begin ByRef sync scope use: %w", err) }
-	defer releaseUse()
 
 	// A successful readNative for VT_DISPATCH transfers the callee's owned
 	// interface pointer out of the native cell. Keep that reference in Go
