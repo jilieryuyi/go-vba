@@ -131,7 +131,7 @@ func removeDarwinRecoveryTempAtDirectoryWithRename(
 	name string,
 	expected os.FileInfo,
 	beforeQuarantine func() error,
-	renameEntry func(int, string, int, string, int) error,
+	renameEntry func(int, string, int, string, uint32) error,
 ) error {
 	if dir == nil || expected == nil || !expected.Mode().IsRegular() || renameEntry == nil {
 		return fmt.Errorf("govba: Darwin recovery temp identity or exclusive rename primitive is unavailable")
