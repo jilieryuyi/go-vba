@@ -25074,3 +25074,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Audited `MemoryHostArgumentTransactionOperationRegistry` reservation/fingerprint handling, compare-and-transition constraints, irreversible commit-decision preservation, recovery fencing epoch checks, and authoritative abort-evidence requirements. No further confirmed defect was found in this pass.
 - CI: latest observed run #27853 (ID `50838546032`) remains queued with Linux Go 1.23 and Windows native Automation jobs showing no steps/logs. No runner-backed validation is claimed. Run lookup for the later formatting-only commit returned no associated push run at inspection time.
 - Required Linux format/full/race/Vet and Windows format/full/native Automation/Vet/checkptr plus Windows amd64/arm64 cross-compilation remain pending. Continue source audits and resolve concrete runner diagnostics; do not weaken or skip validation.
+
+
+## 2026-12-21 — File-registry symlink alias serialization fix
+
+- Found a concrete lock-identity gap: file-registry paths were normalized with filepath.Abs but not symlink-resolved, so aliases to one snapshot could obtain distinct mutexes.
+- Canonicalized the path before selecting the shared in-process lock. This aligns file-registry coordination with the existing WAL path identity model.
+- Added a regression in existing govba_test.go that opens the same registry through a real directory and a symlink alias and asserts both handles share the same lock. Windows skips this symlink-specific case because symlink creation may require elevated privileges.
+- Implementation: 78adc15f1f536d2ae47e1afd262c40f37a1b6baf; test: e29fec47de98ffb9f833e978c6d7639c1793c727.
+- Validation remains pending until actual CI runners execute; no test pass is claimed.
