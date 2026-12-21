@@ -32803,3 +32803,41 @@ func TestVerifiedStaleWALWriterLeaseRejectsBlankVerification(t *testing.T) {
 		})
 	}
 }
+
+
+func TestValidateUniqueWALWriterLeaseJSONFieldsRejectsCaseInsensitiveAliases(t *testing.T) {
+	fields := []string{"version", "pid", "hostname", "token", "wal_path", "created_at"}
+	for _, field := range fields {
+		t.Run(field, func(t *testing.T) {
+			data := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"/tmp/registry.wal","created_at":"2026-12-22T00:00:00Z"}`)
+			alias := strings.ToUpper(field)
+			if alias == field {
+				t.Fatalf("test alias unexpectedly equals canonical field %q", field)
+			}
+			data = append(data[:len(data)-1], []byte(`,\"`+alias+`\":null}`)...)
+			if err := validateUniqueWALWriterLeaseJSONFields(data); err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
+				t.Fatalf("validator error=%v; want case-insensitive duplicate rejection for %q", err, alias)
+			}
+		})
+	}
+}
+
+func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *testing.T) {
+	walPath := filepath.Join(t.TempDir(), "duplicate-alias.wal")
+	markerPath := walPath + ".writer-lock"
+	marker := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"` + walPath + `","created_at":"2026-12-22T00:00:00Z","VERSION":null}`)
+	if err := os.WriteFile(markerPath, marker, 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "operator independently verified no writer can access this WAL")
+	if err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
+		t.Fatalf("stale cleanup error=%v; want case-insensitive duplicate rejection", err)
+	}
+	got, readErr := os.ReadFile(markerPath)
+	if readErr != nil {
+		t.Fatalf("read marker after rejected cleanup: %v", readErr)
+	}
+	if !bytes.Equal(got, marker) {
+		t.Fatalf("rejected cleanup changed marker: got %q, want %q", got, marker)
+	}
+}
