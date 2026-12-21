@@ -1,3 +1,11 @@
+
+## Windows CI parser-diagnostic follow-up
+
+The Windows native job logs from the in-progress older validation exposed repeated Go parser errors beginning at later test declarations in `internal/interpreter/get_put_file_test.go`. Inspection of the current `main` source traced the cascade to one earlier nested regression test: the malformed-element subtest and enclosing test were not closed after the Binary/Random subtest loop. The missing closures have now been restored, and the nearby comment marker was normalized. This consolidates the existing Binary/Random tests; no test file was added.
+
+- `e0dc1a1c162d79f06c750df788d70eb9f2ce8be2` — restore nested test scopes.
+- `290b57012017e3ca4bdd867cabaabe45fc44d5da` — normalize the following test comment.
+- CI Run #27306 is queued for the repaired source; syntax/format validation is not yet confirmed.
 # 2026-12-21 — Automation CI follow-up
 
 ## Plan
