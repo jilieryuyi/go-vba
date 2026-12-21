@@ -1,3 +1,12 @@
+## 2026-12-21 — Validate Event Sink parameter direction metadata before allocation
+
+- [x] Normalize caller-supplied parameter directions by trimming whitespace and folding case.
+- [x] Reject unsupported direction tokens before any native allocation occurs.
+- [x] Add grouped Windows Event Sink metadata tests for invalid tokens, zero-allocation rejection, and canonical storage.
+- [x] Keep coverage in the existing `automation_event_sink_windows_test.go`; no new test file.
+- [ ] Validate focused Windows Event Sink tests, Windows Vet/checkptr, Linux full/race/Vet, and amd64/arm64 cross-compilation on actual CI runners.
+- Progress: metadata input is now normalized and constrained to the documented empty/in/out/inout direction set; runner-backed validation remains pending.
+
 ## 2026-12-21 — Preserve SAFEARRAY partial-decode rollback order on retry
 
 - [x] Keep current-element and prior-element COM wrapper rollback in one cleanup obligation.
