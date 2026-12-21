@@ -126,14 +126,37 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: invalid Get destination: %w", layout.Name, err)
 	}
 
+	// A complete Random record may still fail UDT decoding (for example, an
+	// invalid fixed-string byte sequence). Treat that as a failed typed Get:
+	// restore the stream cursor and caller-visible Get bookkeeping rather than
+	// consuming a record whose value was never produced.
+	originalPosition, err := seekVBAStreamCurrent(file.stream)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Get UDT: save stream position: %w", err)
+	}
+	originalLastLoc := file.lastLoc
+	originalIncomplete := file.lastGetIncomplete
+	restoreFailedGet := func(cause error) error {
+		if restoreErr := seekVBAStreamStart(file.stream, originalPosition); restoreErr != nil {
+			return fmt.Errorf("%w (also failed to restore stream position %d: %v)", cause, originalPosition, restoreErr)
+		}
+		file.lastLoc = originalLastLoc
+		file.lastGetIncomplete = originalIncomplete
+		return cause
+	}
+
 	data, err := c.GetFileRecord(number, record)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
 	if len(data) != layout.Size {
-		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: Random record has %d bytes; layout requires exactly %d", layout.Name, len(data), layout.Size)
+		return runtime.Variant{}, restoreFailedGet(fmt.Errorf("VBA UDT %s: Random record has %d bytes; layout requires exactly %d", layout.Name, len(data), layout.Size))
 	}
-	return decodeVBAUDTIntoWithCodec(layout, destination, data, codec)
+	decoded, err := decodeVBAUDTIntoWithCodec(layout, destination, data, codec)
+	if err != nil {
+		return runtime.Variant{}, restoreFailedGet(err)
+	}
+	return decoded, nil
 }
 
 // validateVBAUDTDestinationShape checks only the writable destination
