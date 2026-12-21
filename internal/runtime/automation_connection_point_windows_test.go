@@ -192,6 +192,65 @@ func TestNativeAutomationFindConnectionPointPanicStillReleasesContainer(t *testi
 }
 
 
+func TestNativeAutomationFindConnectionPointFailedHRESULTRetainsUnexpectedOutputRelease(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer sta.Close()
+	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
+	containerObject, containerPointer := newFakeNativeCOMObject(5)
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(sourceObject)
+	defer runtime.KeepAlive(containerObject)
+	defer runtime.KeepAlive(pointObject)
+	source := &NativeAutomationInterfaceReference{pointer: sourcePointer}
+
+	originalQuery, originalFind, originalRelease := nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall = originalQuery, originalFind
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	nativeCOMQueryInterfaceCall = func(function, pointer, iid, result uintptr) uintptr {
+		*(*uintptr)(unsafe.Pointer(result)) = containerPointer
+		return 0
+	}
+	const failedHRESULT = uintptr(0x80004005)
+	nativeCOMFindConnectionPointCall = func(function, container, iid, result uintptr) uintptr {
+		if container != containerPointer { t.Errorf("container=%#x want=%#x", container, containerPointer) }
+		*(*uintptr)(unsafe.Pointer(result)) = pointPointer
+		return failedHRESULT
+	}
+	panicCause := errors.New("injected IConnectionPoint Release panic")
+	var containerReleases, pointReleases int
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		switch pointer {
+		case containerPointer:
+			containerReleases++
+		case pointPointer:
+			pointReleases++
+			if pointReleases == 1 { panic(panicCause) }
+		default:
+			t.Errorf("unexpected Release pointer %#x", pointer)
+		}
+	}
+
+	_, err = sta.FindConnectionPoint(source, NativeAutomationInterfaceID{Data1: 7})
+	if err == nil || !strings.Contains(err.Error(), "HRESULT 0x80004005") || !errors.Is(err, panicCause) {
+		t.Fatalf("FindConnectionPoint error=%v want failed HRESULT and retained output Release panic", err)
+	}
+	var cleanupErr *NativeAutomationReferenceCleanupError
+	if !errors.As(err, &cleanupErr) { t.Fatalf("error type=%T want *NativeAutomationReferenceCleanupError", err) }
+	if containerReleases != 1 || pointReleases != 1 {
+		t.Fatalf("initial Release attempts: container=%d point=%d want=1/1", containerReleases, pointReleases)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("retry unexpected IConnectionPoint Release: %v", err) }
+	if containerReleases != 1 || pointReleases != 2 {
+		t.Fatalf("Release attempts after retry: container=%d point=%d want=1/2", containerReleases, pointReleases)
+	}
+	if err := sta.Do(func() error { return source.Close() }); err != nil { t.Fatalf("close source reference: %v", err) }
+}
+
+
 func TestNativeAutomationEventSubscriptionRejectsConcurrentUnadviseAndRemainsRetryable(t *testing.T) {
 	pointObject, pointPointer := newFakeNativeCOMObject(7)
 	defer runtime.KeepAlive(pointObject)
