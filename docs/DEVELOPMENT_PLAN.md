@@ -16301,3 +16301,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression to the existing `host_argument_test.go` proving a renamed WAL directory replaced by a new directory at the same path is rejected, then restore the original directory for safe lease cleanup.
 - [ ] Run focused WAL identity tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: platform guards `f791753f`, `99715234`, cleanup `43e124d0`; regression `a1a67a2f`. Runner-backed validation pending.
+
+
+## 2026-12-22 — Reject hard-link aliases for WAL identity
+
+- [x] Audit whether symlink-aware canonical path identity also excludes hard-link aliases that name the same WAL inode under different process-local lock and writer-lease keys.
+- [x] Confirmed that hard links bypass pathname canonicalization: two paths can refer to one journal inode while selecting different mutexes and writer lease markers.
+- [x] On Linux, reject WAL directory entries whose inode link count is not exactly one during identity verification; return the existing fail-closed WAL path identity error.
+- [x] Add a regression to the existing `host_argument_platform_linux_test.go`: create a hard-link alias after opening the WAL, verify the original handle rejects identity, verify opening through the alias is rejected, then remove the alias and verify the original identity recovers.
+- [ ] Run focused WAL tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: implementation `05dc732c9a323ff1b8eb4236ac9e110b4a88fea7`; grouped Linux regression `6f01fcf7c5a72e72b73df18aa4a0acbcfa42dc70`. Source changes are committed; runner-backed validation remains pending.

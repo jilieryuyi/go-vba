@@ -25128,3 +25128,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Latest `main` HEAD: `baddd47e435d5bccbcc6d00d9e91a47c1a7a2de8`.
 - Latest push run #27880 (ID `50842516647`) contains Linux Go 1.23 and Windows native Automation jobs; both remain `queued` with no executed steps. Recent runs #27875–#27880 are also queued.
 - No runner-backed pass/failure has been reported. Parent-directory replacement regression and full Linux/Windows validation remain pending actual runner execution.
+
+
+## 2026-12-22 — WAL hard-link alias identity guard
+
+- Source audit found that `canonicalHostArgumentTransactionWALPath` resolves symlinks but cannot collapse hard-link aliases. Two paths to the same WAL inode could therefore use separate in-process mutexes and writer-lease marker names.
+- Linux WAL identity verification now requires the opened journal inode to have exactly one hard link. This is fail-closed: adding a hard link after open makes `VerifyPathIdentity` reject the handle; opening the alias is rejected too. Removing the alias restores verification of the original handle.
+- Regression is grouped in the existing `host_argument_platform_linux_test.go`; no new test file was added.
+- Commits: implementation `05dc732c9a323ff1b8eb4236ac9e110b4a88fea7`; regression `6f01fcf7c5a72e72b73df18aa4a0acbcfa42dc70`.
+- Validation status: no local test execution is claimed. Actions runner allocation remains blocked; Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation remain required.
