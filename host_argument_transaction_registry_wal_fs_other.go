@@ -16,7 +16,19 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	return directory, file, nil
 }
 
-func verifyHostArgumentTransactionWALAtDirectory(_ *os.File, walPath string, walFile *os.File, knownInfo os.FileInfo) error {
+func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath string, walFile *os.File, knownInfo os.FileInfo) error {
+	if directory == nil {
+		return fmt.Errorf("%w: WAL directory handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	pinnedDirectoryInfo, err := directory.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect pinned WAL directory: %w", err)
+	}
+	currentDirectoryInfo, err := os.Stat(filepath.Dir(walPath))
+	if err != nil || !currentDirectoryInfo.IsDir() || !os.SameFile(pinnedDirectoryInfo, currentDirectoryInfo) {
+		return fmt.Errorf("%w: WAL parent directory was replaced", ErrHostArgumentTransactionWALPathReplaced)
+	}
+
 	if walFile == nil { return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced) }
 	if knownInfo == nil {
 		var err error
