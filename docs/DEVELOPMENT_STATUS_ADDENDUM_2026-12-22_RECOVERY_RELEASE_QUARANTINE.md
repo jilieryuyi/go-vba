@@ -142,3 +142,10 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - The test specifically protects the native `syscall.O_NONBLOCK` selection from being accidentally removed: opening a FIFO read-only without that flag could otherwise block during identity inspection.
 - Source/test commit: `780e9e71`. Plan update: `2b9706f3`.
 - Runtime test and cross-platform compilation remain pending the queued GitHub Actions runners.
+
+
+## 2026-12-22 continuation — FIFO replacement race test tightened
+
+- Refined `TestRecoveryTempFallbackRejectsFIFOWithoutBlocking`: it now captures a regular file's identity, removes that name, publishes a FIFO at the same path, then calls `removeRecoveryTempPathWithIdentity` with the original regular-file identity. The test requires prompt rejection and verifies the replacement FIFO remains. This directly exercises the nonblocking open against a raced FIFO rather than passing a FIFO identity as the expected entry.
+- Test commit: `cf9c3ab9`; plan commit: `848e637b`.
+- CI run #28577 (`50920923949`) remained queued at the latest check; no test result or runner log is available yet.
