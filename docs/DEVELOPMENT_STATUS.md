@@ -25547,3 +25547,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Security boundary: the stable marker-name replacement window is now handled by atomic exclusive quarantine. The random quarantine entry still relies on the trusted owner-only directory because Darwin's final unlink is not inode-conditional; this is not described as full same-UID adversarial race elimination.
 - Validation: not yet run. Go 1.23.2 is installed in the tool container, but network DNS prevents cloning the repository for local execution. Latest source/test Actions runs #28399 (ID `50899494236`) and #28400 (ID `50899514122`) are queued; earlier runs #28397–#28398 are also queued. No runner IDs, steps, logs, formatting result, or test result are available.
 - Follow-up: inspect run #28400 and the run triggered by this status commit; when jobs execute, fix actual compiler/test/race/vet/checkptr failures and update the validation state from logs. Continue independent work while Issue #10's runner-allocation blocker persists.
+
+
+### Cross-platform compilation follow-up — Darwin quarantine test seam
+
+- A build-constraint audit found that `host_argument_platform_nonlinux_test.go` is compiled on Windows and generic non-Linux targets; a Darwin-only helper reference would therefore break those builds even though the test skips at runtime.
+- Added delegating compile-time counterparts for the hook helper to `host_argument_transaction_registry_wal_fs_windows.go` and `host_argument_transaction_registry_wal_fs_other.go`. The Darwin implementation retains the active deterministic hook; non-Darwin paths skip before invoking it.
+- Commits: Windows counterpart `c11fb642`, generic fallback counterpart `77425278`, plan update `71c84ec2`.
+- Validation remains pending. The latest available Actions run #28403 (ID `50899640385`) targets HEAD `fe700905` before these two platform-stub commits and is queued. A fresh run for the current docs-updated HEAD must be inspected; no CI result is yet available.
