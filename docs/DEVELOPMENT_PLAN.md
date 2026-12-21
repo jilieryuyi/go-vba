@@ -14199,6 +14199,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve panic-safe cleanup for the containing ITypeLib and propagate its normal-path Close error instead of silently ignoring it.
 - [x] Keep changes in the existing Windows TypeLib implementation; no additional test file created.
 - [ ] Validate Windows/amd64 native TypeLib tests and Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. No runtime validation pass is claimed.
-- CI checkpoint: latest prior Run #27107 (`50734168704`) was cancelled before jobs were exposed; this source commit has no push run visible at inspection time.
+- CI checkpoint: Run #27108 (`50734276894`) for source commit `96f9d6f4` completed as cancelled before jobs were exposed; prior Run #27107 (`50734168704`) was also cancelled with zero jobs. Neither is a test pass or a code failure.
 - Progress: child ITypeInfo and containing ITypeLib ownership paths hardened; further descriptor/HRESULT audit and executable CI validation remain open.
 - Commit: `96f9d6f4`.
