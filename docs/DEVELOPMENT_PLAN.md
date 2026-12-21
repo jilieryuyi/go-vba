@@ -14063,3 +14063,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression committed; Windows execution pending.
 - Commit: pending this commit.
 - Next: audit other callback-owned final-release paths for the same owner-closed retry gap; keep cleanup retry idempotent.
+
+
+## 2026-12-21 — Normalize native TypeLib test formatting
+
+- [x] Correct the over-indented local pointer declaration in the existing native TypeLib test file before CI formatting validation.
+- [x] Keep the correction in the consolidated TypeLib test module.
+- [ ] Re-run formatting and the full CI matrix when a runner becomes available.
+- Commit: pending this commit.

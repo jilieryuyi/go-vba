@@ -188,7 +188,7 @@ func TestNativeAutomationReadVariantPointerValidatesAlignment(t *testing.T) {
 		_ uintptr
 		value nativeAutomationVariantLayout
 	}{value: nativeAutomationVariantLayout{VARTYPE: 3}}
-		pointer := uintptr(unsafe.Pointer(&storage.value))
+	pointer := uintptr(unsafe.Pointer(&storage.value))
 	if pointer%unsafe.Alignof(uintptr(0)) != 0 {
 		t.Fatalf("test VARIANT storage is not naturally aligned: 0x%X", pointer)
 	}

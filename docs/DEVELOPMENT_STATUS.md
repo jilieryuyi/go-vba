@@ -24461,3 +24461,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Reused the existing `automation_event_sink_windows_test.go` test module.
 - [ ] Focused Windows Event Sink tests, native Automation/Vet, Linux full/race/Vet and amd64/arm64 cross-compilation remain pending Actions execution.
 - Commit: pending this commit.
+
+
+## 2026-12-21 — Native TypeLib regression formatting follow-up
+
+- [x] Corrected the pointer declaration indentation in the existing TypeLib Windows test file to satisfy gofmt.
+- [ ] Actual gofmt/CI execution remains pending runner allocation.
+- Commit: pending this commit.
