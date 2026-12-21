@@ -5,6 +5,8 @@
 - [x] Keep both regressions in the existing `internal/interpreter/builtin_functions_test.go`; no new test file.
 - [ ] Validate focused interpreter tests, Linux full/race/Vet, Windows native Automation/Vet, and Windows amd64/arm64 cross-compilation on Actions; inspect actual job logs and repair confirmed failures.
 - Progress: implementation and grouped regressions committed; runtime and CI validation pending.
+- Commit: `b7a40fb10be28cdcb835517c39b325bdd9dcfabc`.
+- CI: Actions run #27441 (ID `50781726911`) has Linux Go 1.23 and Windows native Automation jobs queued with no steps; run #27440 is also queued. No execution result or pass is claimed.
 
 ## 2026-12-21 — Cover CoClass alias cycles and cancellation
 
