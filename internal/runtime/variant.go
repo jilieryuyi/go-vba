@@ -898,9 +898,10 @@ func (v Variant) EraseArray(fixed bool) (Variant, error) {
 }
 
 const maxArrayElements = 1 << 24
+const maxArrayDimensions = 60
 
 func arrayElementCount(bounds []ArrayBound) (int, error) {
-	if len(bounds) == 0 || len(bounds) > 60 {
+	if len(bounds) == 0 || len(bounds) > maxArrayDimensions {
 		return 0, fmt.Errorf("VBA array must have between 1 and 60 dimensions")
 	}
 	total := uint64(1)
