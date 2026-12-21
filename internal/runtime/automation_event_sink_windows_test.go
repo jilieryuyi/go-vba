@@ -1198,7 +1198,7 @@ func TestNativeAutomationEventGetIDsOfNamesMarksUnknownEntries(t *testing.T) {
 
 	member := append(utf16.Encode([]rune("BeforeSave")), 0)
 	unknown := append(utf16.Encode([]rune("NotAParameter")), 0)
-	names := []uintptr{uintptr(unsafe.Pointer(&member[0])), uintptr(unsafe.Pointer(&unknown[0]))}
+	names := []unsafe.Pointer{unsafe.Pointer(&member[0]), unsafe.Pointer(&unknown[0])}
 	ids := []int32{12345, 67890}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)),
