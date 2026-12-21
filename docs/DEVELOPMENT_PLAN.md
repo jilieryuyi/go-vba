@@ -1,3 +1,11 @@
+## 2026-12-21 — Owned Reference cleanup status audit
+
+- [x] Re-audit `AutomationOwnedReferenceCell.Write`, `Close`, `closeSnapshot`, and `RetryCleanupStatus` for close-vs-registration races, re-entrant Release callbacks, and cleanup queue restoration.
+- [x] Confirm late failed owners/scopes are registered under the cell mutex and trigger an immediate retry when the cell is already closed; the retry mutex is non-blocking for re-entry.
+- [x] Confirm cleanup drains detached batches outside `cell.mu`, preserves reverse acquisition order, and restores failed work ahead of re-entrant registrations.
+- [ ] Continue audit of transaction-level cleanup ordering and run race/native suites on real runners.
+- Progress: no additional correctness defect was confirmed in this cell-level pass; no speculative source change made. Existing consolidated tests already exercise concurrent retry, re-entrant Close, late registration, transient Release failure, and cleanup status.
+
 ## 2026-12-21 — Roll back owned event argument clones on mapping failure
 
 - [x] Track every independent object-reference clone created for by-value event arguments during metadata adaptation.
