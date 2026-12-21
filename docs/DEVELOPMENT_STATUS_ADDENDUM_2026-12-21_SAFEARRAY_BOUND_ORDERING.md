@@ -19,3 +19,10 @@
 - [x] Added regression coverage to the existing SAFEARRAY Windows test file, including an assertion that no bound APIs execute for a 61-dimension descriptor.
 - [ ] CI run #26686 / ID `50707695482`: Linux Go tests and Windows native Automation are both queued; no pass/fail result or local execution is claimed.
 - Latest code HEAD: `86f331ef9e0e66f7d7cb7f1454494c0c26e8588a`.
+
+- [x] Hardened `nativeSafeArrayBounds` so rank and aggregate element limits are checked at the native construction boundary, not only by its current callers.
+- [x] Added grouped regression cases for rank 61 and aggregate element count above `maxArrayElements`.
+- [x] Preserved the existing zero-dimension diagnostic contract while keeping oversized rank diagnostics explicit.
+- [ ] CI run #26691 / ID `50707832158` is queued. Linux Go and Windows native Automation jobs have not produced results. No test pass is claimed.
+- Latest code commit: `c0df1c4af7e18eca2cbf68edc862e85d6de63bc2`.
+- Next: SAFEARRAY coordinate mapping audit for asymmetric dimensions and non-zero lower bounds, then nested ownership retry paths.
