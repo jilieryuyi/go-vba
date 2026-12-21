@@ -24817,3 +24817,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No new test file was created; the test remains with the Event Sink allocation/cleanup cases.
 - Actions run #27594 (ID `50802416675`) for the previous documentation HEAD `69fe3842` is pending and currently exposes zero jobs. The new test commit and this status update need runner-backed execution; no pass is claimed.
 - Status: implementation/test source committed; focused Windows tests, Linux full/race/Vet, Windows Automation/Vet/checkptr, and amd64/arm64 cross-compilation remain pending.
+
+## 2026-12-21 — Correct Event Sink allocator-panic regression expectations
+
+- Corrective test commit: `c0aa640f3c53a02e3169ca951fb09464882c5651`; plan correction commit: `16974d6e703b242fc6e0b58dab77616b5eaf7077`.
+- Review found the previous regression incorrectly assumed an allocator's local pointer remains available to the caller when the callback panics before returning. The allocator callback signature returns the pointer only on normal return; the caller cannot reclaim a value that never crossed that boundary.
+- Reworked the test in the existing `automation_event_sink_windows_test.go`: the second allocator panics before returning, and the test verifies the first allocation is rolled back, failed cleanup remains retryable, and cleanup is idempotent.
+- This corrects the test's claim; it does not claim the API can recover an unreturned allocation hidden inside a panicking callback.
+- Actions run #27597 (ID `50802743190`) for the prior status HEAD was pending; no runner-backed test result has been obtained. Corrective source and plan commits require fresh CI validation.
+- Status: source-level regression corrected; focused Windows tests, Linux full/race/Vet, Windows Automation/Vet/checkptr, and amd64/arm64 cross-compilation remain pending.
