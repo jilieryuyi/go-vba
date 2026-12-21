@@ -729,6 +729,66 @@ func TestDispatchNativeAutomationEventMapsDeclaredArguments(t *testing.T) {
 	if !called { t.Fatal("matching event did not invoke handler") }
 }
 
+func TestDispatchNativeAutomationEventReleasesByValueObjectClonesAfterCallback(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	value := ObjectValue(object)
+	member := NativeAutomationEventMember{
+		Name: "Changed", DISPID: 7,
+		Parameters: []NativeAutomationEventParameter{{Name: "Target", DISPID: 0, Direction: "in"}},
+	}
+	callbackErr := errors.New("injected event callback failure")
+	for _, test := range []struct {
+		name string
+		handlerErr error
+	}{
+		{name: "successful callback"},
+		{name: "callback error", handlerErr: callbackErr},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			object.clones = 0
+			object.lastClone = nil
+			err := dispatchNativeAutomationEvent(member, NativeAutomationEventCall{
+				DISPID: 7,
+				Arguments: []NativeAutomationEventArgument{{Value: value}},
+			}, func(arguments []AutomationEventArgument) error {
+				if len(arguments) != 1 {
+					t.Fatalf("callback arguments=%d; want 1", len(arguments))
+				}
+				if object.lastClone == nil || object.lastClone.closeCalls != 0 {
+					t.Fatalf("by-value clone during callback=%+v; want live clone", object.lastClone)
+				}
+				return test.handlerErr
+			})
+			if test.handlerErr != nil && !errors.Is(err, test.handlerErr) {
+				t.Fatalf("dispatch error=%v; want callback error %v", err, test.handlerErr)
+			}
+			if test.handlerErr == nil && err != nil {
+				t.Fatalf("dispatch: %v", err)
+			}
+			if object.lastClone == nil || object.lastClone.closeCalls != 1 {
+				t.Fatalf("by-value clone after callback=%+v; want exactly one Close", object.lastClone)
+			}
+		})
+	}
+
+	// ByRef arguments are borrowed from the caller and must remain untouched.
+	borrowed := &automationOwnedObjectFixture{}
+	if err := dispatchNativeAutomationEvent(member, NativeAutomationEventCall{
+		DISPID: 7,
+		Arguments: []NativeAutomationEventArgument{{Value: ObjectValue(borrowed), ByReference: true}},
+	}, func(arguments []AutomationEventArgument) error {
+		if len(arguments) != 1 || !arguments[0].ByReference {
+			t.Fatalf("ByRef callback arguments=%+v", arguments)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("dispatch borrowed ByRef argument: %v", err)
+	}
+	if borrowed.clones != 0 {
+		t.Fatalf("ByRef object clone count=%d; want 0", borrowed.clones)
+	}
+}
+
 func TestDispatchNativeAutomationEventIgnoresOtherMembers(t *testing.T) {
 	called := false
 	err := dispatchNativeAutomationEvent(NativeAutomationEventMember{Name: "Open", DISPID: 1}, NativeAutomationEventCall{DISPID: 2}, func([]AutomationEventArgument) error {
