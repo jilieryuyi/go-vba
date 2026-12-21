@@ -83,3 +83,10 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Asserted native `SAFEARRAYBOUND` descriptor ordering and first/last COM index vectors, complementing the earlier `Element`/GetElement regression.
 - [ ] CI pending for latest test commit `9ed4f502782ad164876e4fce4a58051aa38b1c73`; no local or CI pass is claimed.
 - [ ] Next: add a callback-backed Get/Put round-trip value test and continue nested ownership cleanup review.
+
+## Follow-up — multidimensional native round-trip
+
+- [x] Added a callback-backed 3-D Put/Get round-trip regression using asymmetric dimensions and non-zero lower bounds.
+- [x] The test stores values by the actual COM index vector passed to PutElement, then retrieves by the actual vector passed to GetElement and checks all 12 values.
+- [ ] CI pending; the test has been committed but is not yet confirmed by a CI result.
+- [ ] Continue audit of nested SAFEARRAY ownership transfer, failed VariantClear retention, and cleanup ordering.
