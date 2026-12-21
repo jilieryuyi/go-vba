@@ -361,3 +361,102 @@ func TestCleanupFailedNativeSafeArrayDecodeReleasesElementsInReverseOrder(t *tes
 	}
 }
 
+func TestCleanupDecodedNestedSafeArrayRetriesFailedCOMRelease(t *testing.T) {
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	var firstVTable, secondVTable, thirdVTable [3]uintptr
+	firstPointer := newNativeSafeArrayTestCOMObject(t, &firstVTable)
+	secondPointer := newNativeSafeArrayTestCOMObject(t, &secondVTable)
+	thirdPointer := newNativeSafeArrayTestCOMObject(t, &thirdVTable)
+	firstVTable[1], secondVTable[1], thirdVTable[1] = 1, 1, 1
+	firstVTable[2], secondVTable[2], thirdVTable[2] = 2, 2, 2
+
+	var released []uintptr
+	failedSecondRelease := false
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 {
+			t.Fatalf("unexpected AddRef function=%#x", function)
+		}
+		return 2
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 {
+			t.Fatalf("unexpected Release function=%#x", function)
+		}
+		released = append(released, pointer)
+		if pointer == secondPointer && !failedSecondRelease {
+			failedSecondRelease = true
+			panic("injected nested Release panic")
+		}
+	}
+
+	first, err := NewNativeAutomationDispatchReference(firstPointer)
+	if err != nil {
+		t.Fatalf("create first nested reference: %v", err)
+	}
+	second, err := NewNativeAutomationDispatchReference(secondPointer)
+	if err != nil {
+		t.Fatalf("create second nested reference: %v", err)
+	}
+	third, err := NewNativeAutomationDispatchReference(thirdPointer)
+	if err != nil {
+		t.Fatalf("create deepest nested reference: %v", err)
+	}
+
+	deepest := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value:   []AutomationValue{{VARTYPE: AutomationVTDispatch, Value: third}},
+	}
+	nested := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTDispatch, Value: second},
+			deepest,
+		},
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTDispatch, Value: first},
+			nested,
+		},
+	}
+
+	var scope AutomationResourceScope
+	err = cleanupDecodedAutomationValue(value, &scope)
+	if err == nil {
+		t.Fatal("nested cleanup succeeded, want the injected COM Release panic")
+	}
+	wantFirstPass := []uintptr{thirdPointer, secondPointer, firstPointer}
+	if len(released) != len(wantFirstPass) {
+		t.Fatalf("first cleanup Release order=%#v, want %#v", released, wantFirstPass)
+	}
+	for i, pointer := range wantFirstPass {
+		if released[i] != pointer {
+			t.Fatalf("first cleanup Release order=%#v, want %#v", released, wantFirstPass)
+		}
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry for nested COM Release: %v", err)
+	}
+	wantAll := []uintptr{thirdPointer, secondPointer, firstPointer, secondPointer}
+	if len(released) != len(wantAll) {
+		t.Fatalf("Release attempts after retry=%#v, want %#v", released, wantAll)
+	}
+	for i, pointer := range wantAll {
+		if released[i] != pointer {
+			t.Fatalf("Release attempts after retry=%#v, want %#v", released, wantAll)
+		}
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope Close: %v", err)
+	}
+	if len(released) != len(wantAll) {
+		t.Fatalf("idempotent scope Close repeated Release: %#v", released)
+	}
+}
+
