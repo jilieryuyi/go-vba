@@ -14435,3 +14435,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: metadata slice and composite-default snapshot isolation regression committed; runner-backed CI validation remains pending.
 - Commit: `0b2ff1b591a8`.
+
+
+## 2026-12-21 — Reject unsupported COM object event defaults
+
+- [x] Confirm Variant.Clone deliberately drops COM object-reference ownership and therefore cannot safely establish an independently owned lifetime for an event metadata default.
+- [x] Reject object-reference-containing Optional defaults during Event Sink metadata construction, before cloning or publishing metadata.
+- [x] Add a regression test in the existing consolidated Event Sink Windows test file; scalar and composite non-object defaults remain supported.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: unsafe object-reference defaults are rejected explicitly; runner-backed CI validation remains pending.
+- Commits: `dc8821cb006c`, `7845b6872d22`, `b0a71b998ddc`.
