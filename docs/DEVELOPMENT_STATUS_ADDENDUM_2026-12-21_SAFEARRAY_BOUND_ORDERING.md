@@ -26,3 +26,9 @@
 - [ ] CI run #26691 / ID `50707832158` is queued. Linux Go and Windows native Automation jobs have not produced results. No test pass is claimed.
 - Latest code commit: `c0df1c4af7e18eca2cbf68edc862e85d6de63bc2`.
 - Next: SAFEARRAY coordinate mapping audit for asymmetric dimensions and non-zero lower bounds, then nested ownership retry paths.
+
+- [x] Fixed COM index vector ordering: native index slot 0 now receives the right-most portable dimension, matching the documented SafeArrayGetElement/PutElement contract.
+- [x] Updated 2-D expected index order and added a 3-D asymmetric regression in the existing SAFEARRAY Windows test module.
+- [ ] Latest CI validation pending; latest observed earlier run #26693 jobs were queued, and new commits have triggered additional runs. No test pass is claimed.
+- Latest code/test commits: `1b6a4593ffbdfebfc3eaa1c33f70eedee98c40d5`, `4e4e9423a3b7144790069602f1838abc5c6b3add`.
+- [ ] Next: native Get/Put integration round-trip coverage and nested ownership cleanup audit.
