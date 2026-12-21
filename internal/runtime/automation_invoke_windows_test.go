@@ -95,7 +95,7 @@ func TestCopyAndClearNativeEXCEPINFO(t *testing.T) {
 	native := nativeEXCEPINFOLayout{
 		wCode:           91,
 		bstrSource:      unsafe.Pointer(allocate("Excel.Application")),
-		bstrDescription: allocate("failed\x00operation"),
+		bstrDescription: unsafe.Pointer(allocate("failed\x00operation")),
 		bstrHelpFile:    unsafe.Pointer(allocate("excel.chm")),
 		dwHelpContext:   77,
 		scode:           -2146828279,
