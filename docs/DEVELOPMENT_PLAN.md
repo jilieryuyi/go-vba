@@ -13695,3 +13695,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: regression authored and committed; CI validation pending.
 - Test commit: `ec7fbde609abba6e2cc5f44a01bf46e7a5651a03`.
 - Next: inspect Actions diagnostics; continue with any distinct Host cleanup ownership transition not already covered.
+
+
+## 2026-12-21 — Host Close independent dependent-Stage queue progress
+
+- [x] Extend the existing root `host_argument_test.go` to inject a transient Release failure in the ordinary Stage cleanup queue while an independent dependent-Stage cleanup is ready.
+- [x] Verify Close still drains the independent dependent-Stage queue in the same pass instead of starving it behind the ordinary Stage error.
+- [x] Verify Host Close remains blocked while the ordinary Stage obligation is retained, then succeeds after the next Close retry.
+- [x] Assert both queues converge exactly once and the cleanup dependency registry remains valid with no pending tokens.
+- [ ] Run focused Host transaction tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; execution remains pending.
+- Progress: regression authored and committed; CI validation pending.
+- Test commit: `7bedfe2ced83d1a3507c153dc482543a6e4f0da1`.
+- Next: inspect the CI queue and continue with another distinct cleanup ownership transition only after checking existing regression coverage.
