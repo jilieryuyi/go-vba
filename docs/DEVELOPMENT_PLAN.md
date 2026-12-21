@@ -17520,3 +17520,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Extend the existing consolidated strict-marker regression table with malformed object syntax, invalid delimiters, and non-JSON text; assert rejected marker bytes remain unchanged.
 - [ ] Execute focused WAL lease tests and cross-platform validation; Actions runner allocation remains pending.
 - Progress: parser guard and grouped regressions committed; runtime test execution is not yet verified.
+
+
+## 2026-12-22 — Repair strict-marker regression fixtures
+
+- [x] Correct raw JSON string literals in the consolidated stale-marker tests. The prior escaped-quote fixtures did not construct the intended JSON payloads, so duplicate-key coverage was ineffective and the JSON-string case was not actually a valid JSON string.
+- [x] Keep duplicate-key, valid scalar JSON, and malformed-delimiter fixtures as literal JSON bytes; retain grouped tests in `host_argument_test.go`.
+- [ ] Run the strict-marker tests and cross-platform suite when Actions runners are available.
+- Progress: fixture correction committed; runtime verification remains pending. A case-insensitive field-alias duplicate case is not claimed covered pending a focused audit of the shared duplicate-key validator.
