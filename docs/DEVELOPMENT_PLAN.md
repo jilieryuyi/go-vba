@@ -17005,3 +17005,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Update the existing Linux regression tests to assert stale temp preservation and the expected directory-sync behavior for both replacement windows; tests remain grouped in `host_argument_platform_linux_test.go`.
 - [ ] Run Linux/macOS/Windows CI and verify the new behavior on native runners; all observed runs remain queued, so runtime validation is pending.
 - Progress: implementation commit `537956c42d625b285001643af98c54b5ac0e7720`; regression commit `a6a8dcd0753de6a23b0d596ed46680dabd2dd9b6`.
+
+
+## 2026-12-22 — Verify Linux quarantine-restore and directory-sync error aggregation
+
+- [x] Extend the existing restore-collision regression so a failed quarantine restore and a subsequent directory-sync failure are both asserted with `errors.Is`; the cleanup error must preserve both causes.
+- [x] Keep the regression in `host_argument_platform_linux_test.go`, alongside related WAL quarantine and durability tests.
+- [x] Review existing coverage for mixed successful removal/rejected entries, rejected-quarantine sync failure, post-removal sync failure, restore collision persistence, and interrupted quarantine recovery; avoid duplicating those scenarios.
+- [ ] Execute Linux/macOS/Windows CI. Latest observed runs remain queued; no runtime pass is claimed.
+- Progress: regression commit `03aa0572aab785f1c856d6e1c21bf6f7a302e1fb`.
