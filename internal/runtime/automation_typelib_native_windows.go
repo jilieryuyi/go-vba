@@ -808,7 +808,7 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 				entry.HelpString = nativeAutomationCopyBSTR(help)
 			}
 			if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
-				return entry, nil
+			return entry, nil
 		}()
 		if entryErr != nil { return nil, entryErr }
 		result = append(result, entry)
