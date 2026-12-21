@@ -17819,3 +17819,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Assert `cleanupStaleWALSnapshotTempsAtDirectory` rejects the replaced public parent before mutating either the pinned original directory or the replacement directory.
 - [ ] Run the focused non-Linux regression, full suite, race, vet, and native macOS/Windows CI; source commit alone is not runtime validation.
 - Progress: deterministic pre-cleanup parent replacement coverage committed as `f3934337`; production code unchanged because the existing fail-closed path already behaves correctly. Runtime validation pending.
+
+## 2026-12-22 — Darwin WAL lease removal safety-gate regression
+
+- [x] Extend the existing `host_argument_platform_nonlinux_test.go`; do not create a separate test file.
+- [x] Add a Darwin-only regression proving marker removal rejects a group-writable pinned directory and a multiply-linked marker.
+- [x] Assert both rejection paths preserve the original marker; the hard-link case also preserves the external link.
+- [ ] Run Darwin-native focused/full tests, Linux and Windows regressions, race, and vet when Actions runners execute.
+- [ ] Keep the documented final-entry check-to-`Unlinkat` race open; these tests validate preconditions, not inode-conditional deletion.
+- Progress: the Darwin removal guard's directory-permission and single-link checks now have direct regression coverage. Source commit: `5b23612c`; runner-backed validation remains pending.
