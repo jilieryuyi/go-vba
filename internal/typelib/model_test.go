@@ -393,6 +393,28 @@ func TestLibraryValidateRequiresByRefForOutputDirections(t *testing.T) {
 }
 
 
+func TestLibraryValidateAllowsRetvalDirectionFromParamFlags(t *testing.T) {
+	library := sampleLibrary()
+	parameter := &library.Types[0].Members[0].Parameters[0]
+	parameter.Direction = ""
+	parameter.Optional = false
+	parameter.HasDefault = false
+	parameter.IsParamArray = false
+	parameter.IsRetval = true
+	parameter.IsLCID = false
+	parameter.ByReference = true
+	parameter.ParamFlags = ParamFlagOut | ParamFlagRetval
+	parameter.HasParamFlags = true
+	if err := library.Validate(); err != nil {
+		t.Fatalf("raw PARAMFLAGS retval should validate: %v", err)
+	}
+
+	parameter.ParamFlags = ParamFlagIn | ParamFlagRetval
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "required [out]") {
+		t.Fatalf("input retval validation error = %v, want required [out]", err)
+	}
+}
+
 func TestLibraryValidateRequiresByRefWhenParamFlagsDeclareOutput(t *testing.T) {
 	for _, flags := range []uint16{ParamFlagOut, ParamFlagIn | ParamFlagOut} {
 		library := sampleLibrary()
