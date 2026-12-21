@@ -24843,3 +24843,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Combined with commit `d83c459`, ten invalid `uintptr`/nil comparisons have now been corrected in `internal/runtime/automation_safearray_windows_test.go`.
 - No new test file was added. CI execution is still pending; source correction is not recorded as a test pass.
 - Commit: `2793b0fbec439c7a7a6639a48067774a944e6485`.
+
+
+## 2026-12-21 — Event Sink concurrency test compile correction
+
+- Removed duplicate same-scope declarations of the test's synchronization channels and `sync.Once` guard from `TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose`.
+- The original channel initialization and deferred cleanup remain intact; only the redundant redeclarations were removed.
+- Kept the test in the existing `automation_event_sink_windows_test.go`; no new files.
+- CI runner validation remains pending. The correction is not reported as a passing test.
+- Commit: `506b200656c379d216de1c1e38153305da61c164`.
