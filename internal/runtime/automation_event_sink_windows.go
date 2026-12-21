@@ -310,6 +310,8 @@ func nativeEventFree(pointer unsafe.Pointer) error {
 	return nil
 }
 
+var nativeEventFreeCall = nativeEventFree
+
 func nativeEventState(this uintptr) *nativeAutomationEventSinkState {
 	nativeAutomationEventSinks.RLock()
 	state := nativeAutomationEventSinks.items[this]
@@ -470,14 +472,14 @@ func nativeEventFreeSinkState(state *nativeAutomationEventSinkState) error {
 	state.freeMu.Lock()
 	defer state.freeMu.Unlock()
 	if !state.vtableFreed {
-		if err := nativeEventFree(state.vtableStorage); err != nil {
+		if err := nativeEventFreeCall(state.vtableStorage); err != nil {
 			return fmt.Errorf("free event sink vtable: %w", err)
 		}
 		state.vtableFreed = true
 		state.vtableStorage = nil
 	}
 	if !state.objectFreed {
-		if err := nativeEventFree(state.objectStorage); err != nil {
+		if err := nativeEventFreeCall(state.objectStorage); err != nil {
 			return fmt.Errorf("free event sink object: %w", err)
 		}
 		state.objectFreed = true
