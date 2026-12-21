@@ -26317,6 +26317,36 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailure
 	if _, err := reopened.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
 		t.Fatalf("reopened Entries = %v, want history unavailable after compact snapshot publication", err)
 	}
+
+	// The live handle must refresh the newly published V2 baseline before
+	// appending, then a successful compact retry must fold that tail into the
+	// baseline without resurrecting discarded event history.
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-directory-sync-failure-followup")
+	if sequence, err := wal.Append(second); err != nil || sequence != 2 {
+		t.Fatalf("append after compact snapshot publication error = (%d, %v), want sequence 2", sequence, err)
+	}
+	wal.publishSnapshot = nil
+	if sequence, err := wal.CompactCheckpoint(); err != nil || sequence != 2 {
+		t.Fatalf("retry CompactCheckpoint after publication error = (%d, %v), want sequence 2", sequence, err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Size() != 0 {
+		t.Fatalf("WAL after successful compact retry: info=%v err=%v, want empty WAL", info, err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
+	compacted, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after compact retry: %v", err)
+	}
+	defer compacted.Close()
+	current, err := compacted.CurrentRecords()
+	if err != nil || len(current) != 2 || current[0] != record || current[1] != second {
+		t.Fatalf("current records after compact retry = (%+v, %v), want both latest records", current, err)
+	}
+	if _, err := compacted.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
+		t.Fatalf("Entries after compact retry = %v, want history unavailable", err)
+	}
 }
 
 

@@ -1,3 +1,10 @@
+## 2026-12-22 — Compact checkpoint retry after visible V2 publication error
+- [x] Extend the existing compact-checkpoint directory-sync failure regression to append through the original handle after the V2 snapshot is visible.
+- [x] Verify a successful compact retry folds the post-publication tail into the V2 baseline, truncates the WAL, and preserves the latest operation projection after reopen.
+- [x] Assert compacted history remains intentionally unavailable through Entries while CurrentRecords remains available.
+- [ ] Execute focused/full/race and native Windows/macOS CI; Actions runners remain queued.
+- Progress: V2 publication failure, live-handle refresh/append, retry compaction, and reopen projection are covered together; runtime validation pending.
+
 ## 2026-12-22 — Retry checkpoint after post-publication failure
 - [x] Extend the existing checkpoint directory-sync failure regression to retry Checkpoint after a subsequent successful append.
 - [x] Verify the retry snapshots the complete two-record history, truncates the WAL, and a fresh handle recovers both records from the compacted snapshot.
