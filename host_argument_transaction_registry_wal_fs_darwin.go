@@ -67,9 +67,11 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 
 
 // removeHostArgumentTransactionWALLeaseMarkerAtDirectory quarantines the
-// directory entry with an exclusive rename, then verifies the moved inode
-// before unlinking it. This closes the check-to-unlink replacement window:
-// Darwin's Unlinkat itself has no inode-conditional form.
+// stable marker name with an exclusive rename, then verifies the moved inode
+// before unlinking it. A replacement at the original name is therefore not
+// mistaken for the verified marker. The random quarantine name remains inside
+// the trusted, owner-only directory because Darwin Unlinkat has no
+// inode-conditional form for the final unlink.
 func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) error {
 	return removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory, path, directoryInfo, markerInfo, nil)
 }
