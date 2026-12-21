@@ -16809,3 +16809,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a Linux hard-link-alias regression in the existing platform test file; verify the candidate and external alias survive and the rejected candidate is restored without a leaked quarantine entry.
 - [ ] Validate repeated cleanup of an interrupted quarantine entry, maximum filename-length behavior, and cross-platform CI. Focused tests/race/Vet have not yet been executed in this environment.
 - Progress: quarantine namespace adjustment committed as 0f52f57df47ff30fc3bc6a4a7c0ba31167b4ffee; hard-link regression and restoration assertion committed as d6652d50e17b5b72d4b601faf239d40679d34bf7 and 0451cd3a2a1a9464ecd69c3ebcf9ec72f980c29c.
+
+
+## 2026-12-22 — Verify interrupted quarantine recovery and filename limits
+
+- [x] Add a Linux regression that simulates a process interruption by leaving a quarantine-named Snapshot temp in place, then verifies the next cleanup removes it.
+- [x] Exercise a maximum 255-byte temp basename and verify the shorter quarantine name allows safe cleanup without `ENAMETOOLONG`.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, race tests, Vet, and cross-platform CI; queued workflow jobs are not validation.
+- Progress: regression committed as faa657b7823d29b37a4e2abae08c51cf9aed40df.
