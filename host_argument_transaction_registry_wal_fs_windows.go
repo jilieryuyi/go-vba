@@ -279,20 +279,12 @@ func verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory *os.File, w
 }
 
 func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (os.FileInfo, error) {
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
-		return nil, err
-	}
-	info, err := os.Lstat(walPath + ".snapshot")
+	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("govba: WAL snapshot is not a regular file")
-	}
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
-		return nil, err
-	}
-	return info, nil
+	defer file.Close()
+	return file.Stat()
 }
 
 func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (*os.File, error) {
