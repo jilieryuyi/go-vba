@@ -19,17 +19,17 @@ func TestNativeAutomationSafeArrayElementDefersCloseAcrossReentrantGetElement(t 
 
 	array := &NativeAutomationSafeArray{pointer: 0x4567}
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	var reentrantErr error
 	getCalls, destroyCalls := 0, 0
-	safeArrayGetElementCall = func(_ uintptr, _, _ uintptr) uintptr {
+safeArrayGetElementCall = func(_ uintptr, _, _ unsafe.Pointer) uintptr {
 		getCalls++
 		reentrantErr = array.Close()
 		return uintptr(uint32(0x80004005))
@@ -109,18 +109,18 @@ func TestNativeAutomationSafeArrayDeferredDestroyFailureRemainsRetryableInScope(
 	}
 
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 
 	var firstScopeCloseErr error
 	getCalls, destroyCalls := 0, 0
-	safeArrayGetElementCall = func(_ uintptr, _, _ uintptr) uintptr {
+safeArrayGetElementCall = func(_ uintptr, _, _ unsafe.Pointer) uintptr {
 		getCalls++
 		// Scope teardown re-enters array.Close while the native read is pinned.
 		firstScopeCloseErr = scope.Close()
