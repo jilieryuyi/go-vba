@@ -1,3 +1,11 @@
+## 2026-12-21 — Interface-inheritance alias-depth hardening
+
+- [x] Audit adjacent TypeLib resolution paths after bounding recursive type-reference resolution; identify the iterative alias traversal in `ResolveInterfaceInheritanceWithProvider`.
+- [x] Apply the same 128-hop limit to local and cross-library aliases in interface inheritance resolution.
+- [x] Add exact-limit and over-limit cross-library regression cases to the existing provider-resolution test module.
+- [ ] Validate focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation from Actions.
+- Progress: implementation and consolidated regression tests committed; CI execution remains pending.
+
 ## 2026-12-21 — Cross-library alias-depth regression follow-up
 
 - [x] Extend the existing consolidated TypeLib provider-resolution test to cover a chain crossing 128 explicitly referenced libraries at the exact limit and one hop beyond it.
