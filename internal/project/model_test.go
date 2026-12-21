@@ -1551,3 +1551,18 @@ func TestClassSemanticsDeriveDefaultInstanceAndGlobalAccess(t *testing.T) {
 	}
 }
 
+
+
+func TestLoadSourcesRejectsNonBooleanClassHeaderValues(t *testing.T) {
+	for _, value := range []string{"1", "\"True\"", "Enabled", "Not False"} {
+		t.Run(value, func(t *testing.T) {
+			sourceText := "Attribute VB_Name = \"Widget\"\\nAttribute VB_Creatable = " + value + "\\nPublic Sub Run()\\nEnd Sub"
+			loaded, _, err := LoadSources("Attributes", "", []ModuleSource{{
+				Name: "Widget", Kind: ast.ClassModule, Path: "Widget.cls", Text: sourceText,
+			}})
+			if err == nil || loaded != nil || !strings.Contains(err.Error(), "must have a Boolean value") {
+				t.Fatalf("project = %#v, err = %v; want malformed Boolean header value rejection", loaded, err)
+			}
+		})
+	}
+}
