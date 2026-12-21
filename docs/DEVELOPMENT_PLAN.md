@@ -16694,3 +16694,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Decide whether to accept a narrowly scoped `golang.org/x/sys/unix` dependency or maintain audited per-OS wrappers before implementing Darwin/BSD directory-relative removal. A dirfd-relative unlink narrows parent-path replacement but still is not inode-conditional; retain the trusted-directory boundary and marker identity checks.
 - [ ] Add platform-specific race/replacement regressions only alongside the chosen primitive, then run macOS and FreeBSD/NetBSD/OpenBSD/DragonFly compile/test coverage where supported.
 - Progress: source-level API audit completed; no unsafe or unverified platform syscall implementation added. Latest Actions runs through `be5169fd6733f50a8ce60f28dc0c6195602ac1ca` are queued with no runner steps, so native validation remains pending.
+
+## 2026-12-22 — Preserve Windows WAL cleanup directory-handle close errors
+
+- [x] Change Windows WAL lease-marker cleanup to join a pinned directory-handle close failure with any earlier validation/deletion error instead of silently discarding it.
+- [x] Keep marker-handle close error aggregation intact; both handles now report cleanup failures without masking the primary error.
+- [ ] Obtain Windows native and cross-platform CI execution; queued jobs have not started and this change is not runtime-validated.
+- Progress: implementation committed as `7d853877a8cf3a8d6473c5ade438afebaffccf9a`.
