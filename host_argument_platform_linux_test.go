@@ -2496,3 +2496,44 @@ func TestWALWriterLeaseRemovalUsesRetainedDirectoryAfterPathReplacement(t *testi
 	}
 }
 
+func TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := filepath.Join(dir, "registry.wal.snapshot")
+	tempName := walSnapshotTempPatternPrefix(snapshot) + "orphan.tmp"
+	tempPath := filepath.Join(dir, tempName)
+	const originalPayload = "original quarantined stale temp"
+	const replacementPayload = "new owner replacement at original path"
+	if err := os.WriteFile(tempPath, []byte(originalPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	injected := errors.New("injected post-quarantine validation failure")
+	quarantinePath := ""
+	removed, cleanupErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), tempName, walSnapshotTempPatternPrefix(snapshot), func(quarantineName string) error {
+		quarantinePath = filepath.Join(dir, quarantineName)
+		if err := os.WriteFile(tempPath, []byte(replacementPayload), 0600); err != nil {
+			return err
+		}
+		return injected
+	})
+	if removed {
+		t.Fatal("quarantine cleanup reported removal after restore was blocked")
+	}
+	if !errors.Is(cleanupErr, injected) || !strings.Contains(cleanupErr.Error(), "restore quarantined entry") {
+		t.Fatalf("cleanup error = %v; want injected validation and explicit restore failure", cleanupErr)
+	}
+	replacement, err := os.ReadFile(tempPath)
+	if err != nil || string(replacement) != replacementPayload {
+		t.Fatalf("replacement at original path changed: data=%q err=%v", replacement, err)
+	}
+	quarantined, err := os.ReadFile(quarantinePath)
+	if err != nil || string(quarantined) != originalPayload {
+		t.Fatalf("original quarantined entry is not recoverable at %q: data=%q err=%v", quarantinePath, quarantined, err)
+	}
+}
+
