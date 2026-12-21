@@ -399,7 +399,7 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 // marker relative to the retained directory handle without following reparse points.
 func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.File, path string) (*os.File, error) {
 	if directory == nil { return nil, fmt.Errorf("govba: WAL writer lease directory handle is unavailable") }
-	return openHostArgumentTransactionStoreEntryForCleanupAt(directory, filepath.Base(path))
+	return openHostArgumentTransactionStoreEntryAtWithAccess(directory, filepath.Base(path), transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize)
 }
 
 // removeHostArgumentTransactionWALLeaseMarkerAtDirectory deletes the verified
