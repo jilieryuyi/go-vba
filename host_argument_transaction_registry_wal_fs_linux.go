@@ -107,6 +107,11 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 			return fmt.Errorf("govba: after WAL snapshot-temp enumeration: %w", err)
 		}
 	}
+	// Do not mutate even the pinned directory if the public WAL path was
+	// replaced while enumeration was in progress.
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
+	}
 	directoryInfo, err := directory.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: inspect pinned WAL directory permissions: %w", err)
@@ -122,13 +127,24 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 	// resurrect an entry outside the recovery state we just reported.
 	directoryMutated := false
 	var cleanupErr error
+	// Revalidate after quarantine too. If the WAL path changed during the
+	// quarantine transition, return an error to the helper so it restores the
+	// quarantined temp instead of unlinking it.
+	verifyAfterQuarantine := func(name string) error {
+		if afterQuarantine != nil {
+			if err := afterQuarantine(name); err != nil {
+				return err
+			}
+		}
+		return verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil)
+	}
 	for _, entry := range entries {
 		name := entry.Name()
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
 		directoryMutated = true
-		_, removeErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), name, prefix, afterQuarantine)
+		_, removeErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), name, prefix, verifyAfterQuarantine)
 		if removeErr != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
