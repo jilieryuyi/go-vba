@@ -223,6 +223,18 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 // exact regular file created by this acquire attempt. It deliberately leaves
 // a replaced entry untouched rather than deleting an unrelated marker.
 func removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directory *os.File, path string, directoryInfo, createdInfo os.FileInfo) error {
+	return removeCreatedHostArgumentTransactionWALWriterLeaseMarkerWithSync(directory, path, directoryInfo, createdInfo, nil)
+}
+
+// The sync callback is invocation-scoped so cleanup retry behavior can be
+// tested deterministically. Production callers use the retained directory's
+// Sync method.
+func removeCreatedHostArgumentTransactionWALWriterLeaseMarkerWithSync(
+	directory *os.File,
+	path string,
+	directoryInfo, createdInfo os.FileInfo,
+	syncDirectory func(*os.File) error,
+) error {
 	if directory == nil || directoryInfo == nil || createdInfo == nil || !createdInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: cannot verify newly created WAL writer lease marker identity")
 	}
@@ -230,8 +242,20 @@ func removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directory *os.File
 	if err != nil || !pinnedInfo.IsDir() || !os.SameFile(directoryInfo, pinnedInfo) {
 		return fmt.Errorf("govba: pinned WAL writer lease directory changed; refusing failed-create cleanup")
 	}
+	syncPinnedDirectory := func() error {
+		if syncDirectory != nil {
+			return syncDirectory(directory)
+		}
+		return directory.Sync()
+	}
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, path)
 	if errors.Is(err, os.ErrNotExist) {
+		// A prior cleanup attempt may have removed the marker but failed to
+		// persist that directory mutation. Retry the durability barrier even
+		// when there is no marker left to inspect or remove.
+		if syncErr := syncPinnedDirectory(); syncErr != nil {
+			return fmt.Errorf("govba: persist failed WAL writer lease cleanup: %w", syncErr)
+		}
 		return nil
 	}
 	if err != nil {
@@ -248,7 +272,7 @@ func removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directory *os.File
 	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, createdInfo); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove failed WAL writer lease marker: %w", err)
 	}
-	if err := directory.Sync(); err != nil {
+	if err := syncPinnedDirectory(); err != nil {
 		return fmt.Errorf("govba: persist failed WAL writer lease cleanup: %w", err)
 	}
 	return nil
