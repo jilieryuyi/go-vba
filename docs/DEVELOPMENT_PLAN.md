@@ -15473,3 +15473,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: source-level transfer/cleanup audit reconciled; no speculative code change made. CI execution remains unverified.
 - CI: main HEAD `6e43fd2322293c752a761412fece7dbfd5295460`, Actions run #27539 (ID `50796911031`) is pending; Jobs API currently reports zero jobs. Pending/no jobs is neither a pass nor a test failure.
 - Commits reviewed: `1c0f95b073fbeef5446e500786266ef0072e927c`, `6ecc25949b0722b0f37cab3bc7768668662aa3cc`, `b57064ab4fa9a27d4f977ef63842ddf514953ec1`.
+
+
+### CI follow-up — run #27539
+
+- [x] Rechecked Actions after the SAFEARRAY audit checkpoint was committed.
+- [x] Run #27539 (ID `50796911031`) is now `cancelled`; its Jobs API reports zero jobs, so it was cancelled before runner execution and provides no Go test result.
+- [ ] Allow the next main-branch validation run to remain undisturbed long enough to create jobs; then inspect Linux and Windows logs and repair any actual compile/test/Vet failures.
+- Note: avoid rapid documentation-only pushes while a validation run is queued, because each new push can cancel the preceding run before runner allocation.
