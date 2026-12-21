@@ -1199,6 +1199,7 @@ func TestNativeAutomationEventByRefSafeArrayPreservesOldValueWhenReplacementClea
 	initialPointer, err := initial.TransferToVariant()
 	if err != nil { t.Fatal(err) }
 	if err := initialScope.Close(); err != nil { t.Fatal(err) }
+	originalPointer := initialPointer
 
 	originalDestroy := safeArrayDestroyCall
 	var destroyCalls atomic.Int32
@@ -1227,8 +1228,8 @@ func TestNativeAutomationEventByRefSafeArrayPreservesOldValueWhenReplacementClea
 	if got := destroyCalls.Load(); got != 2 {
 		t.Fatalf("SafeArrayDestroy calls=%d; want old-array failure plus replacement cleanup", got)
 	}
-	if current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(&initialPointer)), 8))); current != initialPointer {
-		t.Fatalf("caller SAFEARRAY pointer changed after failed write: got=%#x want=%#x", current, initialPointer)
+	if initialPointer != originalPointer {
+		t.Fatalf("caller SAFEARRAY pointer changed after failed write: got=%#x want=%#x", initialPointer, originalPointer)
 	}
 	read, err := reference.Read()
 	if err != nil { t.Fatalf("read original SAFEARRAY after failed write: %v", err) }
