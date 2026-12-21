@@ -6483,6 +6483,8 @@ func TestPutFileUDTRecordPropagatesPartialRecordWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := ctx.openFiles[36]
+	file.lastLoc = 9
+	file.lastGetIncomplete = true
 	file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
 	value := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
 		"Left": runtime.Long(0x01020304), "Right": runtime.Long(0x05060708),
@@ -6504,8 +6506,11 @@ func TestPutFileUDTRecordPropagatesPartialRecordWrite(t *testing.T) {
 	if position, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || position != 7 {
 		t.Fatalf("stream position after partial UDT Put = %d, %v; want 7", position, seekErr)
 	}
-	if got, locErr := ctx.Loc(36); locErr != nil || got != 0 {
-		t.Fatalf("Random Loc after partial UDT Put = %d, %v; want no completed record (0)", got, locErr)
+	if got, locErr := ctx.Loc(36); locErr != nil || got != 9 {
+		t.Fatalf("Random Loc after partial UDT Put = %d, %v; want prior record 9", got, locErr)
+	}
+	if !file.lastGetIncomplete {
+		t.Fatal("partial UDT Put cleared the prior incomplete-Get state")
 	}
 }
 
