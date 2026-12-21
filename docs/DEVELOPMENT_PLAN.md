@@ -14525,3 +14525,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect the CI job logs and repair failures.
 - Progress: descriptor validation and regression tests committed; runner-backed verification pending.
 - Commits: `af66613a`, `cb082cfc`.
+
+
+## 2026-12-21 — Validate Property Put value-parameter direction
+
+- [x] Audit the existing Property Get/Let/Set family validator and identify that it checked value-parameter presence/type but did not reject an output-only or metadata-only final setter parameter.
+- [x] Require the raw final Property Let/Set descriptor parameter to be input-only; reject explicit out/inout direction and PARAMFLAGS OUT, RETVAL, or LCID roles.
+- [x] Add grouped malformed-descriptor regression cases to the existing `internal/typelib/model_test.go`; no new test file.
+- [ ] Run focused TypeLib tests, Linux full/race/Vet, Windows amd64 native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: setter contract validation and regression cases committed; CI runner remains pending.
+- Commits: `4a7d30d3`, `5af202e9`, `335b5768`.
