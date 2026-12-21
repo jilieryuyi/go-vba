@@ -106,3 +106,13 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Commits: `7e5aafed6b67156a61e96bf215219f025d1059ea` and `8f56ffa464a6b4b21f1219730d5cb9bd7d829d3b`.
 - Remaining Invoke findings include COM-owned BSTR addresses returned in native VARIANT/EXCEPINFO fields and opaque native vtable/function pointers. These require a dedicated typed-layout/ABI review; they are not blindly rewritten.
 - Validation remains pending because the Windows/Linux Actions runners inspected in this continuation were queued. No test or vet pass is claimed.
+
+## COM BSTR typed ownership in Invoke decoding (2026-12-21)
+
+- Changed the three BSTR members in `nativeEXCEPINFOLayout` from `uintptr` to `unsafe.Pointer`. Their pointer-sized representation and offsets remain ABI-compatible; the existing Windows test continues to assert EXCEPINFO size 64 and `bstrSource` offset 8.
+- Changed `copyNativeBSTR` to accept a typed `unsafe.Pointer`, check nil, and read UTF-16 units directly from that pointer. Conversion to uintptr occurs only at the immediate `SysStringLen` syscall boundary.
+- VT_BSTR decoding now reads the union slot as a typed pointer instead of decoding it into uintptr and converting it back.
+- EXCEPINFO cleanup iterates typed pointer fields and converts to uintptr only at the immediate `SysFreeString` ABI boundary. Successful frees clear fields to nil; failed frees retain the typed pointer for scope retry.
+- Updated the existing `automation_invoke_windows_test.go` BSTR and cleanup tests; no new test file was created. Cleanup sentinel addresses now point to live test storage instead of fabricated integer addresses.
+- Commits: `56ca29dd7f92b128956bbe151c916c302ea9b842`, `56aac03a851ea9ad21ae14c85fbff21deaf8e829`, `325d6a52f3566d7fbdc4c33b368fcf84f446d6dd`, `976479c9f457a550d1f08be34c155927db28130e`, `5709ce7a8677afd3ffa88243df905fdd44b6f405`.
+- The EXCEPINFO layout remains 64 bytes on Windows/amd64; validation must be confirmed by the Windows runner. Existing runs #26558 and #26559 remain queued at the latest inspection; no test/vet pass is claimed.
