@@ -603,3 +603,31 @@ func TestNativeAutomationTypeLibMethodValidatesVTableEntry(t *testing.T) {
 		t.Fatal("overflowing ITypeLib vtable slot unexpectedly accepted")
 	}
 }
+
+func TestNativeAutomationTypeInfoMethodValidatesVTableEntry(t *testing.T) {
+	if _, err := nativeAutomationTypeInfoMethod(0, 3, "GetTypeAttr"); err == nil {
+		t.Fatal("nil ITypeInfo pointer unexpectedly accepted")
+	}
+	var nilVTable uintptr
+	object := uintptr(unsafe.Pointer(&nilVTable))
+	if _, err := nativeAutomationTypeInfoMethod(object, 3, "GetTypeAttr"); err == nil {
+		t.Fatal("nil ITypeInfo vtable unexpectedly accepted")
+	}
+	method := uintptr(1)
+	vtable := []uintptr{0, 0, 0, method, method}
+	objectPointer := uintptr(unsafe.Pointer(&vtable[0]))
+	if got, err := nativeAutomationTypeInfoMethod(objectPointer, 3, "GetTypeAttr"); err != nil || got != method {
+		t.Fatalf("valid ITypeInfo method = 0x%X, %v; want 0x%X", got, err, method)
+	}
+	if _, err := nativeAutomationTypeInfoMethod(objectPointer, 2, "Release"); err == nil {
+		t.Fatal("nil ITypeInfo vtable method unexpectedly accepted")
+	}
+	if _, err := nativeAutomationTypeInfoMethod(objectPointer, ^uintptr(0), "overflow"); err == nil {
+		t.Fatal("overflowing ITypeInfo vtable slot unexpectedly accepted")
+	}
+	maxVTable := ^uintptr(0) - 3
+	objectWithOverflowingVTable := []uintptr{maxVTable}
+	if _, err := nativeAutomationTypeInfoMethod(uintptr(unsafe.Pointer(&objectWithOverflowingVTable[0])), 1, "address overflow"); err == nil {
+		t.Fatal("overflowing ITypeInfo vtable address unexpectedly accepted")
+	}
+}
