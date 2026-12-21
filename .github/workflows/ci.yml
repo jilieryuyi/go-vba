@@ -93,6 +93,22 @@ jobs:
           set -o pipefail
           GOOS=solaris GOARCH=amd64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-solaris-amd64-compile.log
 
+      - name: Cross-compile JavaScript WebAssembly test binaries
+        id: cross_compile_js_wasm
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          GOOS=js GOARCH=wasm go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-js-wasm-compile.log
+
+      - name: Cross-compile WASI WebAssembly test binaries
+        id: cross_compile_wasip1_wasm
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          GOOS=wasip1 GOARCH=wasm go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-wasip1-wasm-compile.log
+
       - name: Record runner diagnostics
         if: always()
         shell: bash
@@ -111,6 +127,8 @@ jobs:
             echo "cross_compile_arm64.outcome=${{ steps.cross_compile_arm64.outcome }}"
             echo "cross_compile_aix.outcome=${{ steps.cross_compile_aix.outcome }}"
             echo "cross_compile_solaris.outcome=${{ steps.cross_compile_solaris.outcome }}"
+            echo "cross_compile_js_wasm.outcome=${{ steps.cross_compile_js_wasm.outcome }}"
+            echo "cross_compile_wasip1_wasm.outcome=${{ steps.cross_compile_wasip1_wasm.outcome }}"
           } > runner-diagnostics.log
 
       - name: Upload CI diagnostics
@@ -127,6 +145,8 @@ jobs:
             go-windows-arm64-compile.log
             go-aix-ppc64-compile.log
             go-solaris-amd64-compile.log
+            go-js-wasm-compile.log
+            go-wasip1-wasm-compile.log
             coverage.out
             runner-diagnostics.log
           if-no-files-found: warn
@@ -137,7 +157,7 @@ jobs:
         shell: bash
         run: |
           failed=0
-          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile_amd64.outcome }}" "${{ steps.cross_compile_arm64.outcome }}" "${{ steps.cross_compile_aix.outcome }}" "${{ steps.cross_compile_solaris.outcome }}"; do
+          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile_amd64.outcome }}" "${{ steps.cross_compile_arm64.outcome }}" "${{ steps.cross_compile_aix.outcome }}" "${{ steps.cross_compile_solaris.outcome }}" "${{ steps.cross_compile_js_wasm.outcome }}" "${{ steps.cross_compile_wasip1_wasm.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "Validation stage failed: $outcome"
               failed=1
