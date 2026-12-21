@@ -30910,7 +30910,7 @@ func TestPublicVersionedHostArrayAdapterValidatesAtomicSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("adapt versioned Host array: %v", err)
 	}
-	versioned, ok := adapted.(goruntime.VersionedArrayArgumentReference)
+	versioned, ok := adapted.(runtimebridge.VersionedArrayArgumentReference)
 	if !ok {
 		t.Fatalf("adapted reference type %T does not preserve versioned array capability", adapted)
 	}
@@ -30975,7 +30975,7 @@ func TestPublicVersionedHostArrayAdapterRejectsMismatchedAtomicSnapshot(t *testi
 			if err != nil {
 				t.Fatalf("adapt versioned Host array: %v", err)
 			}
-			versioned, ok := adapted.(goruntime.VersionedArrayArgumentReference)
+			versioned, ok := adapted.(runtimebridge.VersionedArrayArgumentReference)
 			if !ok {
 				t.Fatalf("adapted reference type %T lost versioned array capability", adapted)
 			}
@@ -31008,7 +31008,7 @@ func TestPublicVersionedHostArrayAdapterRejectsEmptyReadVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	versioned := adapted.(goruntime.VersionedArrayArgumentReference)
+	versioned := adapted.(runtimebridge.VersionedArrayArgumentReference)
 	if _, _, _, err := versioned.ReadArrayWithMetadataAndVersion(); !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
 		t.Fatalf("empty read version error = %v, want ErrHostArrayVersionTokenInvalid", err)
 	}
@@ -31032,7 +31032,7 @@ func TestPublicVersionedHostArrayAdapterReportsEmptyPostWriteVersion(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	versioned := adapted.(goruntime.VersionedArrayArgumentReference)
+	versioned := adapted.(runtimebridge.VersionedArrayArgumentReference)
 	_, metadata, _, err := versioned.ReadArrayWithMetadataAndVersion()
 	if err != nil {
 		t.Fatal(err)
@@ -31041,21 +31041,21 @@ func TestPublicVersionedHostArrayAdapterReportsEmptyPostWriteVersion(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = versioned.CompareAndWriteArray("v1", replacement.inner, goruntime.ArrayArgumentMetadata{
+	_, err = versioned.CompareAndWriteArray("v1", replacement.inner, runtimebridge.ArrayArgumentMetadata{
 		ElementDefault: metadata.ElementDefault,
-		Bounds: []goruntime.ArrayBound{{Lower: 1, Upper: 1}},
+		Bounds: []runtimebridge.ArrayBound{{Lower: 1, Upper: 1}},
 	})
 	if !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
 		t.Fatalf("empty post-write version error = %v, want ErrHostArrayVersionTokenInvalid", err)
 	}
-	if fixture.version != "v1-next" || fixture.value.inner.Kind() != goruntime.ArrayKind {
+	if fixture.version != "v1-next" || fixture.value.inner.Kind() != runtimebridge.ArrayKind {
 		t.Fatalf("fixture did not record the committed write before reporting invalid token: version=%q kind=%v", fixture.version, fixture.value.inner.Kind())
 	}
 	gotBounds, err := fixture.value.inner.ArrayBounds()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gotBounds) != 1 || gotBounds[0] != (goruntime.ArrayBound{Lower: 1, Upper: 1}) {
+	if len(gotBounds) != 1 || gotBounds[0] != (runtimebridge.ArrayBound{Lower: 1, Upper: 1}) {
 		t.Fatalf("post-write array bounds = %#v, want [1..1]", gotBounds)
 	}
 }
@@ -31079,7 +31079,7 @@ func TestPublicVersionedHostArrayAdapterConvertsSnapshotPanicToError(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	versioned := adapted.(goruntime.VersionedArrayArgumentReference)
+	versioned := adapted.(runtimebridge.VersionedArrayArgumentReference)
 	_, _, _, err = versioned.ReadArrayWithMetadataAndVersion()
 	if !errors.Is(err, panicCause) {
 		t.Fatalf("snapshot panic error = %v, want wrapped cause %v", err, panicCause)
@@ -31112,7 +31112,7 @@ func TestPublicHostArrayAdapterConvertsMetadataPanicToError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	array, ok := adapted.(goruntime.ArrayArgumentReference)
+	array, ok := adapted.(runtimebridge.ArrayArgumentReference)
 	if !ok {
 		t.Fatalf("adapter type %T does not expose ArrayArgumentReference", adapted)
 	}
