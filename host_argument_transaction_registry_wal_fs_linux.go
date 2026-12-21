@@ -44,8 +44,8 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 		return fmt.Errorf("%w: WAL parent directory was replaced", ErrHostArgumentTransactionWALPathReplaced)
 	}
 
-	if directory == nil || walFile == nil {
-		return fmt.Errorf("%w: WAL directory or file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	if walFile == nil {
+		return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
 	}
 	fd, err := syscall.Openat(int(directory.Fd()), filepath.Base(walPath), syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
