@@ -1,3 +1,10 @@
+## 2026-12-22 — Repeated multi-handle Append/Checkpoint interleavings
+- [x] Add a bounded repeated-concurrency regression using two already-open handles to the same WAL path.
+- [x] Race 24 serialized-by-path-lock Append/Checkpoint pairs and assert each append gets its unique monotonic sequence while checkpoints observe only valid pre/post-append prefixes.
+- [x] Verify the original checkpointer refreshes to the complete ordered history after all interleavings.
+- [ ] Execute focused/full/race and native Windows/macOS CI; Actions runs remain queued.
+- Progress: added repeated interleaving coverage alongside the existing single-race case, without creating another test file; runtime validation pending.
+
 ## 2026-12-22 — Standard Checkpoint post-truncate sync failure
 - [x] Add regression coverage for a standard Checkpoint whose Snapshot is published and WAL truncation succeeds, but WAL file Sync fails.
 - [x] Assert the failed handle is poisoned and reopening recovers the complete record from the already-published Snapshot despite an empty WAL.

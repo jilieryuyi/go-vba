@@ -32285,3 +32285,75 @@ func TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversPublishe
 		t.Fatalf("recovered checkpoint history=%+v; want original sequence-1 entry", entries)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALRepeatedConcurrentAppendAndCheckpointPreservesHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "repeated-concurrent-append-checkpoint.wal")
+	checkpointer, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer checkpointer.Close()
+	writer, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+
+	const rounds = 24
+	records := make([]HostArgumentTransactionRegistryRecord, 0, rounds+1)
+	initial := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "repeated-concurrent-checkpoint-0")
+	if sequence, err := writer.Append(initial); err != nil || sequence != 1 {
+		t.Fatalf("initial append sequence=%d err=%v; want 1", sequence, err)
+	}
+	records = append(records, initial)
+
+	for i := 1; i <= rounds; i++ {
+		record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, fmt.Sprintf("repeated-concurrent-checkpoint-%d", i))
+		start := make(chan struct{})
+		type appendResult struct {
+			sequence uint64
+			err      error
+		}
+		type checkpointResult struct {
+			sequence uint64
+			err      error
+		}
+		appendDone := make(chan appendResult, 1)
+		checkpointDone := make(chan checkpointResult, 1)
+		go func() {
+			<-start
+			sequence, appendErr := writer.Append(record)
+			appendDone <- appendResult{sequence: sequence, err: appendErr}
+		}()
+		go func() {
+			<-start
+			sequence, checkpointErr := checkpointer.Checkpoint()
+			checkpointDone <- checkpointResult{sequence: sequence, err: checkpointErr}
+		}()
+		close(start)
+
+		appended := <-appendDone
+		checkpoint := <-checkpointDone
+		if appended.err != nil || appended.sequence != uint64(i+1) {
+			t.Fatalf("round %d append sequence=%d err=%v; want %d", i, appended.sequence, appended.err, i+1)
+		}
+		if checkpoint.err != nil || checkpoint.sequence < uint64(i) || checkpoint.sequence > uint64(i+1) {
+			t.Fatalf("round %d checkpoint sequence=%d err=%v; want %d or %d", i, checkpoint.sequence, checkpoint.err, i, i+1)
+		}
+		records = append(records, record)
+	}
+
+	entries, err := checkpointer.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != len(records) {
+		t.Fatalf("recovered history length=%d; want %d", len(entries), len(records))
+	}
+	for i, record := range records {
+		if entries[i].Sequence != uint64(i+1) || entries[i].Record != record {
+			t.Fatalf("history[%d]=%+v; want sequence=%d record=%+v", i, entries[i], i+1, record)
+		}
+	}
+}
