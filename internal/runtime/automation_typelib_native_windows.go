@@ -1170,7 +1170,6 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 				entry.HelpString = nativeAutomationCopyBSTR(help)
 			}
 			if entry.Name == "" { entry.Name = fmt.Sprintf("variable_%d", desc.MemberID) }
-					result = append(result, entry)
 			return entry, nil
 		}()
 		if entryErr != nil { return nil, entryErr }
