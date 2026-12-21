@@ -379,12 +379,12 @@ func TestNativeAutomationEventSinkPopulatesEXCEPINFOForHandlerFailures(t *testin
 			hr := nativeEventInvoke(sink.Pointer(), 3, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(exception)), 0)
 			if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
 			if uint32(exception.Scode) != uint32(nativeCOMEFail) { t.Fatalf("EXCEPINFO scode=%#x want=%#x", uint32(exception.Scode), uint32(nativeCOMEFail)) }
-			if exception.Description == 0 { t.Fatal("EXCEPINFO description is NULL") }
-			length, _, _ := nativeEventSysStringLen.Call(exception.Description)
-			units := unsafe.Slice((*uint16)(unsafe.Pointer(exception.Description)), int(length))
+			if exception.Description == nil { t.Fatal("EXCEPINFO description is NULL") }
+			length, _, _ := nativeEventSysStringLen.Call(uintptr(exception.Description))
+			units := unsafe.Slice((*uint16)(exception.Description), int(length))
 			got := string(utf16.Decode(units))
 			if got != test.want { t.Fatalf("EXCEPINFO description=%q want=%q", got, test.want) }
-			nativeEventSysFreeString.Call(exception.Description)
+			nativeEventSysFreeString.Call(uintptr(exception.Description))
 		})
 	}
 }
@@ -588,10 +588,10 @@ func TestNativeAutomationEventSinkExportsStructuredErrThroughEXCEPINFO(t *testin
 	if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
 	if exception.WCode != 23 { t.Fatalf("EXCEPINFO wCode=%d want=23", exception.WCode) }
 	if exception.Scode != int32(-2147352571) { t.Fatalf("EXCEPINFO scode=%#x", uint32(exception.Scode)) }
-	readBSTR := func(pointer uintptr) string {
-		if pointer == 0 { return "" }
-		length, _, _ := nativeEventSysStringLen.Call(pointer)
-		return string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(pointer)), int(length))))
+	readBSTR := func(pointer unsafe.Pointer) string {
+		if pointer == nil { return "" }
+		length, _, _ := nativeEventSysStringLen.Call(uintptr(pointer))
+		return string(utf16.Decode(unsafe.Slice((*uint16)(pointer), int(length))))
 	}
 	if got := readBSTR(exception.Description); got != "Invalid event property value" {
 		t.Fatalf("EXCEPINFO description=%q", got)
@@ -603,8 +603,8 @@ func TestNativeAutomationEventSinkExportsStructuredErrThroughEXCEPINFO(t *testin
 		t.Fatalf("EXCEPINFO help file=%q", got)
 	}
 	if exception.HelpContext != 73 { t.Fatalf("EXCEPINFO help context=%d want=73", exception.HelpContext) }
-	for _, pointer := range []uintptr{exception.Description, exception.Source, exception.HelpFile} {
-		if pointer != 0 { nativeEventSysFreeString.Call(pointer) }
+	for _, pointer := range []unsafe.Pointer{exception.Description, exception.Source, exception.HelpFile} {
+		if pointer != nil { nativeEventSysFreeString.Call(uintptr(pointer)) }
 	}
 }
 
@@ -1242,19 +1242,19 @@ func TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR(t *testing.T) {
 	if uint32(info.Scode) != uint32(nativeCOMEFail) {
 		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(nativeCOMEFail))
 	}
-	if info.Description == 0 {
+	if info.Description == nil {
 		t.Fatal("EXCEPINFO.description was not allocated")
 	}
-	defer nativeEventSysFreeString.Call(info.Description)
-	length, _, _ := nativeEventSysStringLen.Call(info.Description)
+	defer nativeEventSysFreeString.Call(uintptr(info.Description))
+	length, _, _ := nativeEventSysStringLen.Call(uintptr(info.Description))
 	if length == 0 || length > 1<<16 {
 		t.Fatalf("EXCEPINFO.description length=%d", length)
 	}
-	description := string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(info.Description)), int(length))))
+	description := string(utf16.Decode(unsafe.Slice((*uint16)(info.Description), int(length))))
 	if !strings.Contains(description, cause.Error()) {
 		t.Fatalf("EXCEPINFO.description=%q does not preserve callback error %q", description, cause)
 	}
-	if info.Source != 0 || info.HelpFile != 0 || info.HelpContext != 0 {
+	if info.Source != nil || info.HelpFile != nil || info.HelpContext != 0 {
 		t.Fatalf("unexpected optional EXCEPINFO fields: %+v", info)
 	}
 }
@@ -1281,14 +1281,14 @@ func TestNativeAutomationEventExceptionInfoPreservesTypedMetadata(t *testing.T) 
 	if info.HelpContext != uint32(cause.Info.HelpContext) {
 		t.Fatalf("EXCEPINFO.dwHelpContext=%d want=%d", info.HelpContext, cause.Info.HelpContext)
 	}
-	readBSTR := func(pointer uintptr) string {
-		if pointer == 0 { return "" }
-		length, _, _ := nativeEventSysStringLen.Call(pointer)
+	readBSTR := func(pointer unsafe.Pointer) string {
+		if pointer == nil { return "" }
+		length, _, _ := nativeEventSysStringLen.Call(uintptr(pointer))
 		if length > 1<<16 { t.Fatalf("unexpected EXCEPINFO BSTR length %d", length) }
-		return string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(pointer)), int(length))))
+		return string(utf16.Decode(unsafe.Slice((*uint16)(pointer), int(length))))
 	}
-	for _, pointer := range []uintptr{info.Description, info.Source, info.HelpFile} {
-		if pointer != 0 { defer nativeEventSysFreeString.Call(pointer) }
+	for _, pointer := range []unsafe.Pointer{info.Description, info.Source, info.HelpFile} {
+		if pointer != nil { defer nativeEventSysFreeString.Call(uintptr(pointer)) }
 	}
 	if got := readBSTR(info.Description); got != cause.Info.Description {
 		t.Fatalf("EXCEPINFO.description=%q want=%q", got, cause.Info.Description)
@@ -1328,7 +1328,7 @@ func TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation(t *tes
 	if !reflect.DeepEqual(freed, []uintptr{0x1111}) {
 		t.Fatalf("freed BSTR pointers=%#v want [0x1111]", freed)
 	}
-	if info.Source != 0 || info.HelpFile != 0 || info.Description != 0 {
+	if info.Source != nil || info.HelpFile != nil || info.Description != nil {
 		t.Fatalf("partially initialized EXCEPINFO retained BSTRs: %+v", info)
 	}
 	if info.Scode != int32(-2147024882) {
@@ -1470,12 +1470,12 @@ func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClos
 		if result.hr != nativeCOMEFail {
 			t.Fatalf("Invoke HRESULT=%#x, want E_FAIL after handler panic", result.hr)
 		}
-		if result.exception.Description == 0 {
+		if result.exception.Description == nil {
 			t.Fatal("panic did not populate EXCEPINFO description")
 		}
-		length, _, _ := nativeEventSysStringLen.Call(result.exception.Description)
-		description := string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(result.exception.Description)), int(length))))
-		nativeEventSysFreeString.Call(result.exception.Description)
+		length, _, _ := nativeEventSysStringLen.Call(uintptr(result.exception.Description))
+		description := string(utf16.Decode(unsafe.Slice((*uint16)(result.exception.Description), int(length))))
+		nativeEventSysFreeString.Call(uintptr(result.exception.Description))
 		if !strings.Contains(description, "simulated in-flight event panic") {
 			t.Fatalf("panic EXCEPINFO description=%q", description)
 		}
@@ -1538,12 +1538,12 @@ func TestNativeAutomationEventSinkInvokeErrorReleasesTemporaryReferenceAfterClos
 		if result.hr != nativeCOMEFail {
 			t.Fatalf("Invoke HRESULT=%#x want E_FAIL", result.hr)
 		}
-		if result.exception.Description == 0 {
+		if result.exception.Description == nil {
 			t.Fatal("handler error did not populate EXCEPINFO description")
 		}
-		length, _, _ := nativeEventSysStringLen.Call(result.exception.Description)
-		description := string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(result.exception.Description)), int(length))))
-		nativeEventSysFreeString.Call(result.exception.Description)
+		length, _, _ := nativeEventSysStringLen.Call(uintptr(result.exception.Description))
+		description := string(utf16.Decode(unsafe.Slice((*uint16)(result.exception.Description), int(length))))
+		nativeEventSysFreeString.Call(uintptr(result.exception.Description))
 		if !strings.Contains(description, handlerErr.Error()) {
 			t.Fatalf("EXCEPINFO description=%q want handler error %q", description, handlerErr)
 		}
