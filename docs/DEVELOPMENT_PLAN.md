@@ -16906,3 +16906,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual execution logs before marking validation complete.
 - [ ] Review behavior when WAL replacement occurs before enumeration or during quarantine, and confirm callers do not proceed after the joined identity error.
 - Progress: WAL replacement during sync regression committed as f251f3a059a1b2218395402c67ed97a797bb8233.
+
+## 2026-12-22 — Detect WAL path replacement during quarantine
+
+- [x] Add a deterministic invocation-scoped after-quarantine test that replaces the WAL path after a stale Snapshot temp has been moved into quarantine.
+- [x] Verify cleanup still completes the quarantined-temp handling and directory sync, then rejects the replaced WAL path with ErrHostArgumentTransactionWALPathReplaced.
+- [x] Assert the replacement WAL contents and original pinned WAL inode are both preserved, and the stale temp is absent.
+- [x] Keep the regression beside the existing Linux WAL Snapshot cleanup tests.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual execution logs before marking validation complete.
+- [ ] Review replacement during enumeration and verify higher-level WAL callers abort before performing subsequent state changes.
+- Progress: replacement-during-quarantine regression committed as 6f75e3a65adddf3ccc2275b6690227377b8a78ae.
