@@ -29018,6 +29018,48 @@ func TestWALWriterLeaseFinalCloseErrorRetiresUnusableDirectoryHandle(t *testing.
 	}
 }
 
+func TestRemoveVerifiedStaleWALWriterLeaseRetriesDirectorySyncWhenMarkerAbsent(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	markerPath := walPath + ".writer-lock"
+	if err := os.WriteFile(markerPath, []byte("stale marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(markerPath); err != nil {
+		t.Fatal(err)
+	}
+
+	injected := errors.New("injected stale lease directory sync failure")
+	syncCalls := 0
+	syncDirectory := func(directory *os.File) error {
+		syncCalls++
+		info, err := directory.Stat()
+		if err != nil || !info.IsDir() {
+			t.Fatalf("sync callback did not receive pinned directory: info=%v err=%v", info, err)
+		}
+		if syncCalls == 1 {
+			return injected
+		}
+		return nil
+	}
+	const verification = "operator independently verified no writer can access this WAL"
+	if err := removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(walPath, verification, syncDirectory); !errors.Is(err, injected) {
+		t.Fatalf("first stale cleanup error = %v, want injected directory sync failure", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls after first cleanup = %d, want 1", syncCalls)
+	}
+	if err := removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(walPath, verification, syncDirectory); err != nil {
+		t.Fatalf("retry stale cleanup after marker removal: %v", err)
+	}
+	if syncCalls != 2 {
+		t.Fatalf("directory sync calls after retry = %d, want 2", syncCalls)
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale marker reappeared or remained after retry: %v", err)
+	}
+}
+
 func TestWALWriterLeaseProcessCrashPreservesAcknowledgedAppend(t *testing.T) {
 	if path := os.Getenv("GOVBA_WAL_LEASE_APPEND_CRASH_PATH"); path != "" {
 		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
