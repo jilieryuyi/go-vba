@@ -2818,3 +2818,71 @@ func TestTextUTF16ReturnsIndependentAllocatedEmptyPayload(t *testing.T) {
 	if err != nil { t.Fatalf("second TextUTF16() error = %v", err) }
 	if first == nil || second == nil { t.Fatal("TextUTF16 collapsed allocated empty payload to nil") }
 }
+
+type redimRetryReleaseState struct {
+	clones   int
+	releases int
+	failNext bool
+}
+
+type redimRetryReleaseObject struct {
+	state *redimRetryReleaseState
+}
+
+func (o *redimRetryReleaseObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones++
+	return &redimRetryReleaseObject{state: o.state}, nil
+}
+
+func (o *redimRetryReleaseObject) Close() error {
+	o.state.releases++
+	if o.state.failNext {
+		o.state.failNext = false
+		return errors.New("transient ReDim rollback Release failure")
+	}
+	return nil
+}
+
+func TestReDimPreserveRetainsFailedRollbackCleanupForRetry(t *testing.T) {
+	state := &redimRetryReleaseState{failNext: true}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Nothing())
+	if err != nil {
+		t.Fatalf("create source array: %v", err)
+	}
+	if err := array.SetElement(0, ObjectValue(&redimRetryReleaseObject{state: state})); err != nil {
+		t.Fatalf("set first source element: %v", err)
+	}
+	// Bypass assignment cloning so this element fails only when ReDim tries
+	// to retain it, after the first destination element has been acquired.
+	array.array[1] = ObjectValue(&failingCloneOwnedObject{
+		state: &ownedVariantObjectState{},
+		err:   errors.New("injected preserved-element AddRef failure"),
+	})
+
+	_, err = array.ReDim([]ArrayBound{{Lower: 0, Upper: 2}}, true)
+	if err == nil || !strings.Contains(err.Error(), "injected preserved-element AddRef failure") {
+		t.Fatalf("ReDim error = %v, want preserved-element retain failure", err)
+	}
+	if !strings.Contains(err.Error(), "transient ReDim rollback Release failure") {
+		t.Fatalf("ReDim error = %v, want rollback Release failure", err)
+	}
+	if state.clones != 2 || state.releases != 1 {
+		t.Fatalf("destination clone/release attempts = %d/%d, want 2/1", state.clones, state.releases)
+	}
+	if got := len(array.cleanup.pending); got != 1 {
+		t.Fatalf("retained rollback cleanup entries = %d, want 1", got)
+	}
+
+	if err := array.cleanupState().drain(); err != nil {
+		t.Fatalf("retry retained ReDim rollback cleanup: %v", err)
+	}
+	if got := len(array.cleanup.pending); got != 0 {
+		t.Fatalf("pending rollback cleanup after retry = %d, want 0", got)
+	}
+	if state.releases != 2 {
+		t.Fatalf("destination Release attempts after retry = %d, want 2", state.releases)
+	}
+	if err := CloseOwnedObjectReferences(array); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+}
