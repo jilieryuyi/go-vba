@@ -1420,3 +1420,44 @@ func TestWALSnapshotPinnedTempCleanupPreservesHardLinkAlias(t *testing.T) {
 		t.Fatalf("directory entries after rejected hard-link cleanup = %v, want only WAL and restored temp", entries)
 	}
 }
+
+
+func TestWALSnapshotPinnedTempCleanupRecoversQuarantineAndLongNames(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	interrupted := filepath.Join(root, prefix+"0123456789abcdef0123456789abcdef.tmp")
+	if err := os.WriteFile(interrupted, []byte("interrupted quarantine"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	longName := prefix + strings.Repeat("x", 255-len(prefix)-len(".tmp")) + ".tmp"
+	if len(filepath.Base(longName)) != 255 {
+		t.Fatalf("test name length = %d, want 255", len(filepath.Base(longName)))
+	}
+	if err := os.WriteFile(longName, []byte("maximum-length temp"), 0600); err != nil {
+		t.Skipf("filesystem does not support 255-byte names: %v", err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err != nil {
+		t.Fatalf("cleanup interrupted quarantine and maximum-length temp: %v", err)
+	}
+	for _, path := range []string{interrupted, longName} {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("stale temp %q remains after cleanup: %v", filepath.Base(path), err)
+		}
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != filepath.Base(walPath) {
+		t.Fatalf("unexpected entries after quarantine recovery: %v", entries)
+	}
+}
