@@ -81,6 +81,14 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory: %w", err)
 	}
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect pinned WAL directory permissions: %w", err)
+	}
+	directoryStat, ok := directoryInfo.Sys().(*syscall.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || directoryInfo.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL directory must be owned by the effective user and not group/world-writable before stale-temp cleanup")
+	}
 	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
 	removed := false
 	var cleanupErr error
@@ -89,36 +97,12 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
-		fd, openErr := syscall.Openat(int(directory.Fd()), name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-		if openErr != nil {
-			if errors.Is(openErr, syscall.ENOENT) { continue }
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: open stale WAL snapshot temp %s relative to pinned directory: %w", name, openErr))
+		deleted, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name)
+		if removeErr != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
 		}
-		file := os.NewFile(uintptr(fd), name)
-		info, statErr := file.Stat()
-		closeErr := file.Close()
-		if statErr != nil || closeErr != nil {
-			cleanupErr = errors.Join(cleanupErr, statErr, closeErr)
-			continue
-		}
-		if !info.Mode().IsRegular() {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", name))
-			continue
-		}
-		stat, ok := info.Sys().(*syscall.Stat_t)
-		if !ok || stat.Nlink != 1 {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing aliased WAL snapshot temp %s", name))
-			continue
-		}
-		if err := syscall.Unlinkat(int(directory.Fd()), name); err != nil {
-			if !errors.Is(err, syscall.ENOENT) {
-				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, err))
-				continue
-			}
-			continue
-		}
-		removed = true
+		removed = removed || deleted
 	}
 	if removed {
 		if err := directory.Sync(); err != nil {
@@ -313,6 +297,51 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 		return errors.Join(fmt.Errorf("govba: unlink quarantined WAL writer lease marker: %w", err), restoreErr)
 	}
 	return nil
+}
+
+// quarantineAndRemoveWALSnapshotTemp atomically detaches the current directory
+// entry before inspecting it. The WAL directory must be owner-controlled and
+// not group/world-writable (checked by the caller); processes running as the
+// same effective user remain inside the directory's trust boundary.
+func quarantineAndRemoveWALSnapshotTemp(dirFD int, name string) (bool, error) {
+	token := make([]byte, 16)
+	if _, err := rand.Read(token); err != nil {
+		return false, fmt.Errorf("generate quarantine name: %w", err)
+	}
+	quarantineName := "." + name + ".cleanup-" + hex.EncodeToString(token) + ".tmp"
+	if err := renameat2NoReplace(dirFD, name, quarantineName); err != nil {
+		if errors.Is(err, syscall.ENOENT) { return false, nil }
+		return false, fmt.Errorf("atomically quarantine entry: %w", err)
+	}
+
+	restore := func(cause error) (bool, error) {
+		restoreErr := renameat2NoReplace(dirFD, quarantineName, name)
+		if restoreErr != nil {
+			return false, errors.Join(cause, fmt.Errorf("restore quarantined entry %s: %w", quarantineName, restoreErr))
+		}
+		return false, cause
+	}
+	fd, err := syscall.Openat(dirFD, quarantineName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return restore(fmt.Errorf("open quarantined entry: %w", err))
+	}
+	file := os.NewFile(uintptr(fd), quarantineName)
+	info, statErr := file.Stat()
+	closeErr := file.Close()
+	if statErr != nil || closeErr != nil {
+		return restore(errors.Join(statErr, closeErr))
+	}
+	if !info.Mode().IsRegular() {
+		return restore(fmt.Errorf("refusing to remove non-regular entry"))
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Nlink != 1 {
+		return restore(fmt.Errorf("refusing to remove aliased entry"))
+	}
+	if err := syscall.Unlinkat(dirFD, quarantineName); err != nil {
+		return restore(fmt.Errorf("unlink quarantined entry: %w", err))
+	}
+	return true, nil
 }
 
 // verifyHostArgumentTransactionWALSingleLink prevents hard-link aliases from
