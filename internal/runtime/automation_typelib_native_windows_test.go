@@ -587,6 +587,33 @@ func TestNativeAutomationPortableLibraryIdentity(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationArrayBoundsValidatesFlexibleArrayRange(t *testing.T) {
+	type testArrayDesc struct {
+		Element nativeAutomationTypeDescLayout
+		Dimensions uint16
+		_ [2]byte
+		Bounds [2]nativeAutomationArrayBoundLayout
+	}
+	array := testArrayDesc{Dimensions: 2}
+	array.Bounds[0] = nativeAutomationArrayBoundLayout{Elements: 4, LowerBound: -1}
+	array.Bounds[1] = nativeAutomationArrayBoundLayout{Elements: 3, LowerBound: 2}
+	got, err := nativeAutomationArrayBounds(uintptr(unsafe.Pointer(&array)), 2)
+	if err != nil {
+		t.Fatalf("valid ARRAYDESC bounds rejected: %v", err)
+	}
+	if len(got) != 2 || got[0] != array.Bounds[0] || got[1] != array.Bounds[1] {
+		t.Fatalf("ARRAYDESC bounds = %#v", got)
+	}
+	if _, err := nativeAutomationArrayBounds(^uintptr(0)-uintptr(unsafe.Offsetof(nativeAutomationArrayDescLayout{}.Bounds))+1, 1); err == nil {
+		t.Fatal("overflowing ARRAYDESC bounds address accepted")
+	}
+	for _, dimensions := range []uint16{0, 33} {
+		if _, err := nativeAutomationArrayBounds(uintptr(unsafe.Pointer(&array)), dimensions); err == nil {
+			t.Errorf("invalid ARRAYDESC dimension count %d accepted", dimensions)
+		}
+	}
+}
+
 func TestNativeAutomationResolveNestedTypeDesc(t *testing.T) {
 	longDesc := nativeAutomationTypeDescLayout{VARTYPE: 3}
 	longPointer := uintptr(unsafe.Pointer(&longDesc))
