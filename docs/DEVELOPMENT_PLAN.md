@@ -1,3 +1,15 @@
+## 2026-12-21 — Main-branch CI compile repair
+
+- [x] Retrieve and diagnose Linux/Windows logs from Actions run #26530.
+- [x] Fix duplicate `runtime` imports and missing internal runtime alias in `host_argument_test.go`.
+- [x] Fix the malformed nested GetFile AST fixture in `internal/semantic/project_test.go`.
+- [x] Correct internal runtime type references after the initial alias rename in `host_argument_test.go`.
+- [ ] Validate the latest HEAD on Linux and Windows; inspect remaining failures rather than treating queued/running jobs as passes.
+- [ ] Resolve the seven Windows-only unsafe.Pointer vet findings in `internal/runtime/automation_variant_windows_test.go` without weakening test assertions.
+- [ ] Resume LP-03 / LP-06 Variant-array, UDT shape, Get/Put cursor, and failure-atomicity work after the build baseline is clean.
+- Progress: 4/7 tasks complete (57%); validation and follow-up work remain open.
+- Detailed evidence: [CI compile repair status addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_CI_COMPILE_REPAIR.md).
+
 ## 2026-12-21 — CI 编译阻塞修复与协议覆盖率续进
 
 - [x] 检查 main HEAD `2a8bd3ec1b846aaa7d3dd10a73835c8c75f14f40` 对应 Actions run #50576113943 的 Linux / Windows 任务日志，确认失败不是 Runner 无分配，而是源代码编译错误。
