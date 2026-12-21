@@ -25403,6 +25403,18 @@ func TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys(t *t
 			name: "duplicate object key inside array",
 			data: `{"records":[{"operation_id":"a","operation_id":"b"}]}`,
 		},
+		{
+			name: "case-insensitive top-level struct field alias",
+			data: `{"version":1,"VERSION":2}`,
+		},
+		{
+			name: "mixed-case nested struct field alias",
+			data: `{"payload":{"baseline":{"last_sequence":1,"Last_Sequence":2}}}`,
+		},
+		{
+			name: "escaped nested struct field alias",
+			data: `{"payload":{"baseline":{"last_sequence":1,"\\u006cast_sequence":2}}}`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
