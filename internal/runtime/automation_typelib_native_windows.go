@@ -1432,10 +1432,18 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 	for index := uint32(0); index < count; index++ {
 		info, acquireErr := library.TypeInfo(index)
 		if acquireErr != nil { return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d): %w", index, acquireErr) }
-		typeValue, snapshotErr := info.SnapshotType()
-		closeErr := info.Close()
-		if snapshotErr != nil { return nil, fmt.Errorf("type info %d snapshot: %w", index, snapshotErr) }
-		if closeErr != nil { return nil, fmt.Errorf("type info %d release: %w", index, closeErr) }
+		// Keep an immediate fallback for an unexpected panic while copying the
+		// type. The explicit Close below still reports ordinary release errors.
+		typeValue, snapshotErr, closeErr := func() (typelib.Type, error, error) {
+			defer info.Close()
+			value, snapshotErr := info.SnapshotType()
+			closeErr := info.Close()
+			return value, snapshotErr, closeErr
+		}()
+		var typeErrors []error
+		if snapshotErr != nil { typeErrors = append(typeErrors, fmt.Errorf("type info %d snapshot: %w", index, snapshotErr)) }
+		if closeErr != nil { typeErrors = append(typeErrors, fmt.Errorf("type info %d release: %w", index, closeErr)) }
+		if err := errors.Join(typeErrors...); err != nil { return nil, err }
 		nativeAutomationAppendType(result, typeValue)
 	}
 	// Collect every external type-library identity referenced by the copied
