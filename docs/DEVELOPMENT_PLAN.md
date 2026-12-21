@@ -16275,3 +16275,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Assert all three handles select the same in-process lock; no additional test file or production file added.
 - [ ] Run focused/full Go tests, race, Vet, Windows native/checkptr, and amd64/arm64 cross-compilation on actual CI runners.
 - Progress: regression committed as `f04964ebdc95c0df2aa6391682d8fec9235c5b9a`. Runtime validation remains pending; queued jobs are not counted as passes.
+
+
+## 2026-12-22 — WAL symlink alias and writer-lease identity regression
+
+- [x] Audit WAL open-path canonicalization against the file-backed snapshot registry and verify both directory and existing-file symlink cases use the canonical journal identity.
+- [x] Add a grouped regression in existing `govba_test.go` that opens one WAL through real-directory, directory-symlink, and file-symlink paths.
+- [x] Assert all handles share both the process-local mutex and reference-counted cross-process writer-lease object; no new test file or production file added.
+- [ ] Run focused/full Go tests, race, Vet, Windows native/checkptr, and amd64/arm64 cross-compilation on actual CI runners.
+- Progress: regression committed as `cc854b6d156f898b5b41d5072782fdd41fb44176`. Runtime validation pending.
