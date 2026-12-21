@@ -423,7 +423,7 @@ func (value AutomationValue) validateDepth(depth int) error {
 			return fmt.Errorf("VT_BYREF descriptor must store its payload only in the reference cell")
 		}
 		baseType := value.VARTYPE &^ AutomationVTByRef
-		current, _, err := readAutomationReference(value.Reference)
+		current, _, err := readAutomationReferenceSnapshot(value.Reference)
 		if err != nil {
 			return fmt.Errorf("VT_BYREF reference read: %w", err)
 		}
@@ -680,7 +680,7 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 		if value.Reference == nil || value.Value != nil || len(value.Bounds) != 0 {
 			return Variant{}, fmt.Errorf("invalid VT_BYREF descriptor")
 		}
-		current, _, err := readAutomationReference(value.Reference)
+		current, _, err := readAutomationReferenceSnapshot(value.Reference)
 		if err != nil {
 			return Variant{}, err
 		}
