@@ -25583,3 +25583,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Follow-up: evaluate whether ACL inspection can be added portably without cgo or fragile platform dependencies. Until then, do not claim the directory is fully owner-only based solely on mode bits.
 - CI: run #28412 (ID `50900993611`) and #28413 (ID `50901019847`) remain queued; Linux, Windows, and macOS jobs have no steps/logs. Neither run validates this change. Inspect the new push run for commit `65c8ba557a038860e2cf7166476116ec82f6ce4` when available.
 - Validation: no native Darwin, Linux, or Windows execution evidence yet; all related runtime checks remain pending.
+
+
+### CI follow-up after ACL boundary clarification
+
+- Plan update commit `43a8b0da1f62aa98162f15a0323c2310f67854a0` triggered push run #28415 (ID `50901246202`). Linux Test, Windows native Automation, and macOS Unix validation jobs are all queued with no steps or logs.
+- The implementation commit `65c8ba557a038860e2cf7166476116ec82f6ce4` and status commit `fd3458a01a83ccfa63214ae500da4c72973e965d` have no separately returned push runs from the workflow lookup; do not infer execution from that absence.
+- Issue #10 remains the active infrastructure blocker. All runtime validation for the ACL-comment change and prior WAL changes remains pending.
