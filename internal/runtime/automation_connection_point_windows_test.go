@@ -1271,3 +1271,47 @@ func TestNativeAutomationConnectionPointCloseWaitsForInFlightAdvise(t *testing.T
 	if err := point.Close(); err != nil { t.Fatalf("Close after Unadvise: %v", err) }
 	if releases != 1 { t.Fatalf("Release count=%d want 1", releases) }
 }
+
+func TestNativeAutomationConnectionPointCloseRejectsConcurrentRelease(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var calls atomic.Int32
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer {
+			t.Errorf("Release pointer=%#x want %#x", pointer, pointPointer)
+		}
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-resume
+		}
+	}
+
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- point.Close() }()
+	<-entered
+
+	if err := point.Close(); err == nil || !strings.Contains(err.Error(), "already in progress") {
+		t.Fatalf("concurrent Close error=%v; want in-progress error", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("Release calls while first Close is blocked=%d; want 1", got)
+	}
+
+	close(resume)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("idempotent Close after release: %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("total Release calls=%d; want exactly 1", got)
+	}
+}
