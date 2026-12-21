@@ -13174,3 +13174,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - 状态：实现和回归测试已提交，待 CI 验证。
 - 实现提交：`2bf112b6ae697ead12652359272af444241659bb`、`e50d60f927093c51cfdd4e2473b663837eb0b006`。
 - 测试提交：`c2b21b10cfa1abfacd96f5870257cd7eeb131903`。
+
+
+## 2026-12-21 增量计划：BYREF Sync 与 scope.Close 释放顺序
+
+- [x] 调整 `NativeAutomationByRefArgument.Sync()`，使实例操作门闩先于 scope 使用租约释放。
+- [x] 避免并发 `scope.Close()` 在租约释放后立即执行资源回调时，观察到仍忙碌的 BYREF 操作门闩。
+- [x] 在现有 `automation_byref_windows_test.go` 增加并发写回/关闭回归测试，验证 scope.Close 无需第二次重试即可完成。
+- [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 执行。
+- 状态：实现和回归测试已提交，待 CI 验证。
+- 实现提交：`80d9875b0efefc5926fd9780d6132beb6208ced1`。
+- 测试提交：`f0dbae5f87fd441576ed58aa765e9c2069db301d`。
