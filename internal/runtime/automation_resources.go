@@ -728,6 +728,11 @@ func (r *AutomationResource) Disown() error {
 	}
 	if owner != nil {
 		owner.mu.Lock()
+		if owner.closed || owner.closing || owner.activeUses > 0 {
+			owner.mu.Unlock()
+			r.mu.Unlock()
+			return errors.New("cannot disown Automation resource while its scope is closing or in use")
+		}
 		hasLinks := automationResourceHasDependencyLinksLocked(owner, r)
 		owner.mu.Unlock()
 		if hasLinks {
