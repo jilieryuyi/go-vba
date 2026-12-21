@@ -181,6 +181,8 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 			{Name: "result", VARTYPE: 26, Flags: typelib.ParamFlagOut | typelib.ParamFlagRetval},
 			{Name: "byrefInput", VARTYPE: 26, Flags: typelib.ParamFlagIn},
 			{Name: "output", VARTYPE: 3, Flags: typelib.ParamFlagOut},
+			{Name: "optionalOnly", VARTYPE: 3, Flags: typelib.ParamFlagIn | typelib.ParamFlagOptional},
+			{Name: "defaultOnly", VARTYPE: 3, Flags: typelib.ParamFlagIn | typelib.ParamFlagHasDefault, HasDefault: true, Default: &defaultValue},
 		},
 	}
 	member := nativeAutomationFunctionMember(function)
@@ -193,7 +195,7 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 	if !member.HasVTableOffset || member.VTableOffset != 24 || member.CallingConvention != typelib.CallConventionStdCall {
 		t.Fatalf("calling metadata = %#v", member)
 	}
-	if len(member.Parameters) != 5 { t.Fatalf("parameter count = %d", len(member.Parameters)) }
+	if len(member.Parameters) != 7 { t.Fatalf("parameter count = %d", len(member.Parameters)) }
 	if !member.Parameters[1].Optional || !member.Parameters[1].HasDefault || member.Parameters[1].Default.(typelib.AutomationValue).Int64 != 7 {
 		t.Fatalf("optional parameter = %#v", member.Parameters[1])
 	}
@@ -205,6 +207,13 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 	}
 	if member.Parameters[4].Direction != typelib.DirectionOut || !member.Parameters[4].ByReference {
 		t.Fatalf("non-pointer [out] parameter mapping = %#v; want DirectionOut and ByReference", member.Parameters[4])
+	}
+	if !member.Parameters[5].Optional || member.Parameters[5].HasDefault || member.Parameters[5].Default != nil {
+		t.Fatalf("FOPT-only parameter mapping = %#v; want Optional without HasDefault", member.Parameters[5])
+	}
+	if member.Parameters[6].Optional || !member.Parameters[6].HasDefault ||
+		member.Parameters[6].Default.(typelib.AutomationValue).Int64 != 7 {
+		t.Fatalf("FHASDEFAULT-only parameter mapping = %#v; want default without Optional", member.Parameters[6])
 	}
 
 	function.FunctionKind = 4
