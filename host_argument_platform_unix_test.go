@@ -201,3 +201,29 @@ func TestRecoveryTempFallbackRejectsFIFOWithoutBlocking(t *testing.T) {
 		t.Fatalf("FIFO recovery temp was removed or changed: %v", err)
 	}
 }
+
+
+func TestRecoveryTempFallbackRemovalDoesNotBlockOnFIFO(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("portable pathname fallback is not used on Linux")
+	}
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".recovery-lease-key-fifo.tmp")
+	if err := unix.Mkfifo(path, 0600); err != nil {
+		t.Skipf("create FIFO: %v", err)
+	}
+	fifoInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := removeRecoveryTempPathWithIdentity(root, rootInfo, path, fifoInfo); err == nil {
+		t.Fatal("portable cleanup accepted a FIFO")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("FIFO entry should remain untouched: %v", err)
+	}
+}
