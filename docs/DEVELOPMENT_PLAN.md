@@ -1,3 +1,9 @@
+## 2026-12-22 — Retry checkpoint after post-publication failure
+- [x] Extend the existing checkpoint directory-sync failure regression to retry Checkpoint after a subsequent successful append.
+- [x] Verify the retry snapshots the complete two-record history, truncates the WAL, and a fresh handle recovers both records from the compacted snapshot.
+- [ ] Execute focused/full/race and native Windows/macOS CI; Actions runners remain queued.
+- Progress: post-publication failure, continued append, successful checkpoint retry, and snapshot-only reopen are covered in one existing regression; runtime validation pending.
+
 ## 2026-12-22 — Append after visible Snapshot with checkpoint durability error
 - [x] Extend the existing post-publication checkpoint-error regression to append through the same live handle after the Snapshot is visible but checkpoint reports an error.
 - [x] Verify refresh reconciles the sequence-1 Snapshot/WAL overlap before assigning sequence 2, and a fresh open recovers both records in order.
