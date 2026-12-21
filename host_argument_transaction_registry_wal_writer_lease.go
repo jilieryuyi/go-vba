@@ -356,7 +356,7 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 // marker only after the caller has independently verified that the former
 // writer process is stopped and no other writer can access this WAL. This
 // function does not attempt PID-based liveness detection.
-func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) error {
+func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) (retErr error) {
 	if verification == "" {
 		return fmt.Errorf("%w: explicit verification record is required", ErrInvalidHostArgumentTransaction)
 	}
@@ -389,7 +389,10 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	directoryClosed := false
 	defer func() {
 		if !directoryClosed {
-			_ = directory.Close()
+			directoryClosed = true
+			if closeErr := directory.Close(); closeErr != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("govba: close pinned stale WAL writer lease directory: %w", closeErr))
+			}
 		}
 	}()
 	parentInfo, err = directory.Stat()
@@ -474,9 +477,10 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if err := directory.Sync(); err != nil {
 		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
-	if err := directory.Close(); err != nil {
-		return fmt.Errorf("govba: close pinned stale WAL writer lease directory: %w", err)
-	}
+	closeErr := directory.Close()
 	directoryClosed = true
+	if closeErr != nil {
+		return fmt.Errorf("govba: close pinned stale WAL writer lease directory: %w", closeErr)
+	}
 	return nil
 }
