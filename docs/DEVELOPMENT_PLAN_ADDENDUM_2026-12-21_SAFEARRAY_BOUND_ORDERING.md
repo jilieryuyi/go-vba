@@ -163,3 +163,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] CI validation pending for commit `5581dcf736a8a8e1631acc08c4059b02e4a8ad65`; no local test execution is available in this workflow.
 - Progress: regression committed; validation pending.
 - Next: investigate whether failed external Host compensation can be represented as durable retry work without violating Host write outcome semantics; then continue nested SAFEARRAY VariantClear failure tests.
+
+## Follow-up — nested SAFEARRAY VariantClear retry
+
+- [x] Added coverage in the existing `automation_safearray_nested_lifetime_windows_test.go` module for a nested SAFEARRAY descriptor whose first SafeArrayDestroy fails while clearing its temporary VARIANT.
+- [x] Verified the first scope Close reports the HRESULT failure and retains the still-owned temporary VARIANT cleanup.
+- [x] Verified a later scope Close retries VariantClear/SafeArrayDestroy successfully, does not double-destroy on repeated Close, and leaves the already-decoded Go value intact.
+- [x] Kept this regression alongside existing nested SAFEARRAY lifetime tests; no new test file.
+- [ ] Windows CI validation pending for commit `9d25d7c3a8320f46de6cedc5b7f6bdb868e91177`; Linux CI does not compile this Windows-only test file.
+- Progress: failure/retry regression committed; native Windows execution pending.
+- Next: audit ownership transfer and child-scope retention when nested VariantClear fails after successful SafeArrayPutElement; then inspect current CI concurrency behavior and resume Host compensation semantics.
