@@ -35,3 +35,7 @@
 
 - [x] Added an Element-level native callback regression that verifies the actual index vector passed to SafeArrayGetElement for an asymmetric 3-D descriptor and confirms the decoded value.
 - Additional test commit: `94ff12adc2d762f037222c8081d964f322f41bf5`.
+
+- [x] Added `TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder`: verifies native bound descriptor reversal and the actual index vectors passed to all 12 writes of an asymmetric 3-D array.
+- [x] Complements `TestNativeAutomationSafeArrayElementUsesCOMDimensionOrder`, which verifies the native read index vector.
+- [ ] CI pending for latest test commit `9ed4f502782ad164876e4fce4a58051aa38b1c73`; no test pass is claimed.
