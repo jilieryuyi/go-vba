@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // Source: host_argument_transaction_registry_wal_dirsync_unix_test.go
@@ -150,5 +153,45 @@ func TestPortableWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing
 	}
 	if string(got) != "replacement temp" {
 		t.Fatalf("replacement-directory temp changed: got %q", got)
+	}
+}
+
+
+// TestRecoveryTempFallbackRejectsFIFOWithoutBlocking protects the native Unix
+// fallback from hanging if an enumerated regular temp is replaced by a FIFO.
+// Linux uses its descriptor-relative cleanup implementation and is covered by
+// the Linux platform tests instead.
+func TestRecoveryTempFallbackRejectsFIFOWithoutBlocking(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux uses descriptor-relative recovery temp cleanup")
+	}
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".recovery-lease-key-fifo.tmp")
+	if err := unix.Mkfifo(path, 0600); err != nil {
+		t.Skipf("create FIFO for fallback regression: %v", err)
+	}
+	entryInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- removeRecoveryTempPathWithIdentity(root, rootInfo, path, entryInfo)
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("fallback cleanup accepted a FIFO recovery temp")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("fallback cleanup blocked while inspecting a FIFO replacement")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("FIFO recovery temp was removed or changed: %v", err)
 	}
 }
