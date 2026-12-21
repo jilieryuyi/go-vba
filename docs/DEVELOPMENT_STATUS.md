@@ -5,7 +5,7 @@
 - The regression verifies `errors.Is` preserves both injected causes and the restore collision sentinel; both replacement files and both quarantined symlinks survive; a third safe regular temp is still removed; and the pinned directory is synced exactly once for the batch.
 - No production code change was justified: the current cleanup loop already continues after each candidate failure and aggregates errors while syncing once after mutations.
 - No local Go test execution is claimed. Push workflow lookup for the test commit returned no run at inspection time; runner-backed validation remains pending. Existing main HEAD before this test commit had all three CI jobs queued, not passed.
-- Plan update records implementation/test complete and runner-backed validation open. Registered-plan checkbox count after this update: 0 / 0 = NaN% (registered task delivery ratio only, not VBA compatibility).
+- Plan update records implementation/test complete and runner-backed validation open. Registered-plan checkbox count after this update: 5405 / 8138 = 66.42% (registered task delivery ratio only, not VBA compatibility).
 
 ## 2026-12-22 — WAL acquire verification failure injection
 
