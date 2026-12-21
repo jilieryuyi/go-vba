@@ -92,7 +92,7 @@ func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
 		}
 	}
 	descriptor.Size = uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{}))
-	if got, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err != nil || got.Default.VARTYPE != 3 {
+	if got, err := nativeAutomationReadParamDescEx(unsafe.Pointer(&descriptor)); err != nil || got.Default.VARTYPE != 3 {
 		t.Fatalf("valid descriptor after truncated cases = %#v, %v", got, err)
 	}
 }
