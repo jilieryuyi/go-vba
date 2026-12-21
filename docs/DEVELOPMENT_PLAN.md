@@ -14355,3 +14355,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing Event Sink Windows test file.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: GetIDsOfNames output failure semantics regression committed; CI execution remains pending.
+
+
+## 2026-12-21 — Reject non-scalar VARIANT modifier combinations
+
+- [x] Reject every VARIANT modifier bit (BYREF, ARRAY, VECTOR, RESERVED) when decoding scalar type-library constants/defaults; do not mask unsupported modifiers and accidentally reinterpret them as scalar VARTYPEs.
+- [x] Extend the existing consolidated native TypeLib test to cover BYREF, ARRAY, VECTOR, RESERVED, and combined modifier flags.
+- [ ] Execute focused Windows/amd64 native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: decoder guard and consolidated regression committed; executable CI validation remains pending.
+- Commits: `2bbac9308a8e`, `420e5fea648f`.
