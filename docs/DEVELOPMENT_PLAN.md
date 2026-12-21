@@ -18644,14 +18644,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — BSD/AIX/Solaris writer-lease removal primitive audit
 
-- [x] Inspect BSD writer-lease marker cleanup: FreeBSD 16.0 is gated on `kern.osreldate` and uses syscall 602 (`renameat2` with `RENAME_NOREPLACE`) for exclusive quarantine; older FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative `unlinkat` after identity checks, but retain a final-component replacement race.
+- [x] Inspect BSD writer-lease marker cleanup: FreeBSD 15.1 and newer are gated on `kern.osreldate` and use syscall 602 (`renameat2` with `AT_RENAME_NOREPLACE`) for exclusive quarantine; pre-15.1 FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative `unlinkat` after identity checks, but retain a final-component replacement race.
 - [x] Confirm the BSD implementation refuses the deterministic pre-quarantine hook on targets/releases without the exclusive rename primitive rather than pretending the hook or check-then-unlink is atomic.
 - [x] Inspect AIX/Solaris writer-lease marker cleanup: it uses descriptor-relative `unlinkat`, validates the opened marker identity and single-link property, and explicitly rejects the pre-quarantine hook because atomic quarantine is not implemented there.
 - [x] Distinguish writer-lease marker cleanup from stale snapshot-temp cleanup: the latter still uses the shared pathname cleanup fallback on these Unix targets and must be audited separately; the marker helper's descriptor-relative unlink does not close that snapshot-temp race.
 - [ ] Validate the FreeBSD 16 syscall number, ABI, flags, and release gate against native FreeBSD 16 headers/runtime before treating exclusive quarantine as CI-verified.
 - [ ] Investigate whether supported no-replace rename primitives exist for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not replace `unlinkat` with ordinary rename.
 - [ ] Add/extend tests in existing grouped platform test files for the exact platform/release guarantees, and run native BSD/AIX/Solaris validation when runners are available.
-- Progress: source-level primitive inventory complete; FreeBSD 16 has a guarded exclusive-quarantine path, while older/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
+- Progress: source-level primitive inventory complete; FreeBSD 15.1+ has a guarded exclusive-quarantine path (native validation pending), while pre-15.1/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
 
 
 ## 2026-12-22 — Enable FreeBSD 15.1 atomic WAL lease quarantine
@@ -18664,3 +18664,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the new tests on native FreeBSD 15.1 and 16.x; cross-compilation alone cannot validate syscall behavior or filesystem support.
 - [ ] Check supported filesystems for `AT_RENAME_NOREPLACE` behavior; `EOPNOTSUPP` must remain a safe refusal rather than falling back to ordinary rename.
 - Progress: source gate and regression coverage updated; runtime validation pending native FreeBSD CI.
+
+
+## CI matrix note — FreeBSD 15.1 gate correction
+
+- [x] Confirm `.github/workflows/ci.yml` cross-compiles FreeBSD amd64/arm64 test binaries on the macOS job, but does not run native FreeBSD tests.
+- [x] Keep native FreeBSD syscall and filesystem behavior explicitly pending; successful cross-compilation only validates build tags and Go ABI compilation, not syscall availability or filesystem semantics.
+- [ ] Inspect the next macOS CI artifact for FreeBSD cross-compilation errors after a runner starts.
