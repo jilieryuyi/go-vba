@@ -643,7 +643,7 @@ func TestResolveCoClassInterfacesWithProviderReusesReferencedSnapshots(t *testin
 	if loads != 1 {
 		t.Fatalf("external snapshot loads = %d, want 1 across implemented/default/source references", loads)
 	}
-	if resolved.Default == nil || resolved.Default.Key() != TypeIdentity{Library: externalIdentity, Name: "IShared"}.Key() {
+	if resolved.Default == nil || resolved.Default.Key() != (TypeIdentity{Library: externalIdentity, Name: "IShared"}).Key() {
 		t.Fatalf("default interface = %#v, want external IShared", resolved.Default)
 	}
 	if len(resolved.Implemented) != 1 || len(resolved.Sources) != 1 {
