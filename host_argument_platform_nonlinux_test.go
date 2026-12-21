@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -787,5 +788,45 @@ func TestDarwinWALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine(
 	}
 	if len(entries) != 2 {
 		t.Fatalf("unexpected quarantine residue or lost marker: entries=%v", entries)
+	}
+}
+
+
+func TestDarwinWALWriterLeaseMarkerRemovalSupportsLongMarkerNames(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Darwin descriptor-relative quarantine implementation only")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	name := strings.Repeat("x", 220) + ".lease"
+	markerPath := filepath.Join(directoryPath, name)
+	if err := os.WriteFile(markerPath, []byte("long-name marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err != nil {
+		t.Fatalf("remove long-name marker: %v", err)
+	}
+	entries, err := os.ReadDir(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("quarantine entry remained after successful removal: %v", entries)
 	}
 }
