@@ -17871,3 +17871,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add matching no-op/delegating helper definitions to the Windows and generic fallback platform files so the shared non-Linux test source compiles on those targets; the Darwin-specific hook remains active only in the Darwin implementation.
 - [ ] Confirm Windows and generic cross-compilation in executed CI; current Actions runs remain queued and no compile result is available.
 - Progress: compile-time symbol coverage committed as `c11fb642` (Windows) and `77425278` (generic fallback); runtime validation remains pending.
+
+
+### Darwin quarantine filename-length hardening
+
+- [x] Audit quarantine naming against filesystem component limits: the prior name embedded the entire original marker basename, so a valid near-`NAME_MAX` marker could become undeletable because the quarantine name exceeded the component limit.
+- [x] Replace it with a fixed short prefix plus the existing 128-bit random token; retain descriptor-relative `RENAME_EXCL` collision protection.
+- [x] Add a Darwin-only long-marker-name regression to the existing `host_argument_platform_nonlinux_test.go`; it verifies successful removal and no quarantine residue without adding a test file.
+- [ ] Confirm formatting and Darwin/Linux/Windows test suites in runner-backed CI. Latest workflow #28408 is queued; no job output yet.
+- Progress: implementation and grouped regression committed (`2ce7a552`, `c6f6798d`); runtime validation pending.
