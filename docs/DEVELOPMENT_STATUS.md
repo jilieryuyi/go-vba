@@ -25226,3 +25226,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Commits: implementation `4d8be411`, import correction `f399a5ff`, grouped race regression `2e30f82c`, guarantee clarification `36719f53`.
 - CI for the implementation/test commits is queued without runner assignment or executed steps; no test pass is claimed. Local test execution was unavailable because the environment could not resolve github.com to clone the repository.
 
+
+
+## 2026-12-22 — WAL quarantine guarantee and CI runner checkpoint
+
+- Re-audited `host_argument_transaction_registry_wal_fs_linux.go` and the grouped race regression in `host_argument_platform_linux_test.go`.
+- The implementation atomically moves the original marker entry to a no-replace quarantine name and validates the moved inode before unlink. The test covers replacement at the original marker name and verifies the replacement is restored without overwriting it.
+- Residual limitation remains: an actor with write access to the same directory can race replacement of the random quarantine name after its identity check and before `unlinkat`. The code must not be described as providing inode-conditional unlink or absolute protection against a same-directory adversary.
+- Latest observed push Actions run #27954 (ID `50850965067`), for commit `40ed57e83070f581f57b676bac56b834f7215385`, is `queued`; no jobs have executed, so no runner-backed pass or failure is claimed.
+- Plan checkpoint: recorded in the immediately preceding plan update (commit `37da479ea0730039ecaa5c223b1bb2f1aef857c5`).
+- No Go tests were executed in this environment. Continue the quarantine-boundary review and monitor CI; queued CI does not block independent development.
