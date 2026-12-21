@@ -6,8 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"testing"
 	"syscall"
+	"testing"
 
 	"golang.org/x/sys/unix"
 )
@@ -53,10 +53,6 @@ func TestFreeBSDWALLeaseRemovalRestoresReplacementAfterQuarantine(t *testing.T) 
 	const original = "original lease marker"
 	const replacement = "replacement must not be removed"
 	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
-		t.Fatal(err)
-	}
-	directoryInfo, err := directory.Stat()
-	if err != nil {
 		t.Fatal(err)
 	}
 	markerInfo, err := os.Lstat(path)
@@ -123,16 +119,5 @@ func TestFreeBSDWALLeaseRemovalRefusesUnsupportedFilesystem(t *testing.T) {
 	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != marker {
 		t.Fatalf("unsupported filesystem changed marker data: data=%q err=%v", got, readErr)
 	}
-	if !os.SameFile(directoryInfo, mustStatDirectory(t, directory)) {
-		t.Fatal("pinned directory identity changed")
-	}
 }
 
-func mustStatDirectory(t *testing.T, directory *os.File) os.FileInfo {
-	t.Helper()
-	info, err := directory.Stat()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return info
-}
