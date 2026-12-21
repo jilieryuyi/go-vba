@@ -259,10 +259,12 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 				// Clear it before returning so ownership is not abandoned.
 				native.vt = uint16(item.VARTYPE)
 				binary.LittleEndian.PutUint64(native.unionBytes(), uint64(nestedPointer))
-				clearErr := clearTemporaryNativeVariant(&native, fmt.Sprintf("nested SAFEARRAY element %d", flatIndex))
+				_, retainErr := scope.Own(func() error {
+					return clearTemporaryNativeVariant(&native, fmt.Sprintf("nested SAFEARRAY element %d", flatIndex))
+				})
 				return nil, errors.Join(
 					fmt.Errorf("close nested SAFEARRAY construction scope: %w", err),
-					clearErr,
+					retainErr,
 				)
 			}
 			native.vt = uint16(item.VARTYPE)
