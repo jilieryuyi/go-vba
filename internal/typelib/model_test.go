@@ -420,6 +420,33 @@ func TestLibraryValidateAllowsRetvalDirectionFromParamFlags(t *testing.T) {
 	}
 }
 
+func TestLibraryValidateParamFlagsKnownBits(t *testing.T) {
+	tests := []struct {
+		name string
+		flags uint16
+		wantError string
+	}{
+		{name: "custom data flag is supported", flags: ParamFlagIn | ParamFlagHasCustData},
+		{name: "unknown high bit rejected", flags: ParamFlagIn | 0x0080, wantError: "unsupported PARAMFLAGS bits 0x80"},
+		{name: "unknown reserved bits rejected", flags: ParamFlagIn | 0x8000, wantError: "unsupported PARAMFLAGS bits 0x8000"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			library := sampleLibrary()
+			parameter := &library.Types[0].Members[0].Parameters[0]
+			parameter.Optional = false
+			parameter.Direction = DirectionIn
+			parameter.ParamFlags = tc.flags
+			parameter.HasParamFlags = true
+			if err := library.Validate(); tc.wantError == "" {
+				if err != nil { t.Fatalf("supported flags %#x rejected: %v", tc.flags, err) }
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("flags %#x error = %v, want %q", tc.flags, err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestLibraryValidateRequiresByRefWhenParamFlagsDeclareOutput(t *testing.T) {
 	for _, flags := range []uint16{ParamFlagOut, ParamFlagIn | ParamFlagOut} {
 		library := sampleLibrary()
