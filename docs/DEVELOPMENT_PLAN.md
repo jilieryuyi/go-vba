@@ -1,3 +1,11 @@
+## 2026-12-22 — Portable WAL unlink limitation made explicit
+
+- [x] Clarify the non-Linux fallback source comment: identity checks reject substitutions observed before unlink, but pathname-based `os.Remove` re-resolves the final component and cannot provide atomic identity-conditional deletion.
+- [x] Explicitly state that callers must not treat the fallback as an identity-conditional unlink primitive.
+- [x] Commit source documentation on `main` (`9cf91e08`).
+- [ ] Replace or constrain the pathname-only unlink design only if a platform primitive can provide the required atomic guarantee; parent-relative `unlinkat` alone is insufficient.
+- Progress: the security contract is now explicit in both the implementation comment and regression plan; no unsupported claim of race-free deletion.
+
 ## 2026-12-22 — Portable WAL lease-marker symlink replacement
 
 - [x] Extend the existing non-Linux platform test file; no new test file.
