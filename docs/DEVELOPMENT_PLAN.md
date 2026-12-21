@@ -16196,3 +16196,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add same-file regression tests for batch disown racing Scope.Close and opposite-order concurrent batch disown; no extra test file.
 - [ ] Execute focused/full Go tests, race detector, and Windows native Automation/checkptr on assigned CI runners.
 - Progress: production fix `681fa98fbc855d66fdebb9141b4d05bc208aceb0`; tests `f5198b7c4e4006134918db62941aea41cf5f2c03`; CI validation pending.
+
+- [x] Correct the existing scope-close regression expectation: once `Scope.Close` has started, single-resource `Disown` must be rejected and the scope must perform exactly one cleanup.
+- Progress update: batch implementation `681fa98fbc855d66fdebb9141b4d05bc208aceb0`; batch tests `f5198b7c4e4006134918db62941aea41cf5f2c03`; scope-close expectation correction `7d2768d7e8bd5d093e4cec924ffab03438a112c0`.
