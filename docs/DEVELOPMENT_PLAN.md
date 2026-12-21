@@ -15988,3 +15988,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] This exercises the recursive nested-UDT decode path separately from the existing scalar UDT decode-failure regression. No runtime change was indicated by source inspection.
 - [ ] Execute focused/full Go tests and Windows native Automation/checkptr on an assigned CI runner.
 - Progress: test commit `33cd29118a4adcfc857ace8e6cebc65a745a549a`; test remains grouped in `vba_udt_layout_test.go`.
+
+
+## 2026-12-21 — Nested UDT array Get decode failure atomicity
+
+- [x] Added `TestGetFileUDTRecordNestedUDTArrayDecodeFailurePreservesDestination` to the existing UDT layout test file. The first array element decodes successfully while the second contains invalid ASCII; the regression asserts no partially decoded element is published to the caller's destination.
+- [x] The test also verifies stream cursor, prior Random Loc, and `lastGetIncomplete` are restored/preserved on failure. Source inspection confirms recursive array decoding operates on a clone and returns no updated value when a later element fails; no runtime change indicated.
+- [ ] Execute focused/full Go tests and Windows native Automation/checkptr when Actions runners are assigned.
+- Progress: test commit `908ee30c8924f49dd25d6193a77b3b05cf6d1488`; grouped in `vba_udt_layout_test.go`.
