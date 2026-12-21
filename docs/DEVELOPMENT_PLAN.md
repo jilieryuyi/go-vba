@@ -13755,3 +13755,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression committed; CI validation pending.
 - Commits: `3b19c15d` (fix), `95d9f63f` (test), `20e509d8` (test import), `66a358e2` (clarify retry contract).
 - Next: audit other WithEvents rollback/detach reentrancy combinations and verify Actions runner allocation without allowing CI queueing to block implementation.
+
+
+## 2026-12-21 — Bound repeated reentrant WithEvents cleanup publication
+
+- [x] Identify a second retry-loop path: a cleanup callback can publish a new failed rollback obligation, ignore the nested error, and return successfully; this can request another pass without making the active pass's result non-nil.
+- [x] Bound each explicit detach to its initial snapshot plus one retry pass; preserve any further published cleanup obligations for a later explicit detach and return a visible pending-cleanup error.
+- [x] Add a timeout-guarded regression to the existing `internal/interpreter/events_detach_reentrant_test.go` that continuously publishes another failed obligation; verify bounded callback count, retained queue ownership, cleared active flag, and repeatable explicit retry.
+- [ ] Run focused interpreter event tests, full Linux/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; execution pending.
+- Progress: implementation and regression committed; CI validation pending.
+- Commits: `7ac110b7` (bounded retry implementation), `502e16fc` (regression), `8727a43b` (test cleanup).
+- Next: inspect Event Sink and Connection Point cleanup retry interactions, then continue other WithEvents bind/rollback ownership paths.
