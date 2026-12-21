@@ -645,3 +645,136 @@ func TestNativeAutomationNestedSafeArrayDecodeReusesOuterScopeLease(t *testing.T
 	}
 }
 
+func TestNativeAutomationNestedDecodeRetainsCOMAndVariantClearRetries(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	const outerPointer, nestedPointer = uintptr(0xCAFE), uintptr(0xBEEF)
+	var vtable [3]uintptr
+	interfacePointer := newNativeSafeArrayTestCOMObject(t, &vtable)
+	vtable[1], vtable[2] = 1, 2
+	refCount := 1 // source nested SAFEARRAY element reference
+	addRefCalls, releaseCalls := 0, 0
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 || pointer != interfacePointer {
+			t.Fatalf("unexpected AddRef function=%#x pointer=%#x", function, pointer)
+		}
+		addRefCalls++
+		refCount++
+		return uintptr(refCount)
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 || pointer != interfacePointer {
+			t.Fatalf("unexpected Release function=%#x pointer=%#x", function, pointer)
+		}
+		releaseCalls++
+		if releaseCalls == 1 {
+			panic(errors.New("injected nested COM Release failure"))
+		}
+		refCount--
+		if refCount < 0 {
+			t.Fatalf("COM reference count underflow: %d", refCount)
+		}
+	}
+
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(pointer uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		upper := int32(0)
+		if pointer == nestedPointer {
+			upper = 1
+		}
+		*(*int32)(output) = upper
+		return 0
+	}
+	safeArrayGetElementCall = func(pointer uintptr, indices, output unsafe.Pointer) uintptr {
+		index := *(*int32)(indices)
+		layout := (*nativeVARIANTARGLayout)(output)
+		switch pointer {
+		case outerPointer:
+			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(nestedPointer))
+		case nestedPointer:
+			if index == 0 {
+				refCount++ // independent VARIANT copy returned by SafeArrayGetElement
+				layout.vt = uint16(AutomationVTDispatch)
+				binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(interfacePointer))
+			} else {
+				layout.vt = 0x7fff // force nested partial-decode rollback
+			}
+		default:
+			t.Fatalf("unexpected SAFEARRAY pointer %#x", pointer)
+		}
+		return 0
+	}
+
+	clearCalls := 0
+	nestedDispatchClearFailures := 0
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		if AutomationVARTYPE(layout.vt) == AutomationVTDispatch {
+			if nestedDispatchClearFailures == 0 {
+				nestedDispatchClearFailures++
+				return uintptr(uint32(0x80004005))
+			}
+			refCount-- // release the temporary nested element VARIANT reference
+		}
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	scope := &AutomationResourceScope{}
+	_, decodeErr := automationValueFromNativeSafeArray(outerPointer, scope)
+	if decodeErr == nil {
+		t.Fatal("expected nested unsupported VARTYPE to fail decoding")
+	}
+	if addRefCalls != 1 {
+		t.Fatalf("decoded COM AddRef calls=%d, want one", addRefCalls)
+	}
+	if releaseCalls != 1 {
+		t.Fatalf("COM Release attempts before scope close=%d, want one failed rollback attempt", releaseCalls)
+	}
+	if clearCalls != 0 {
+		t.Fatalf("temporary VariantClear calls before scope close=%d, want cleanup deferred to caller scope", clearCalls)
+	}
+	if refCount != 3 {
+		t.Fatalf("reference count before scope close=%d, want source + copied VARIANT + decoded wrapper", refCount)
+	}
+
+	if err := scope.Close(); err == nil {
+		t.Fatal("first scope Close should report the injected nested VariantClear failure")
+	}
+	if releaseCalls != 2 {
+		t.Fatalf("COM Release attempts after first Close=%d, want failed attempt plus successful retry", releaseCalls)
+	}
+	if refCount != 2 {
+		t.Fatalf("reference count after first Close=%d, want source plus uncleared temporary VARIANT", refCount)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("second scope Close should retry only failed VariantClear: %v", err)
+	}
+	if clearCalls != 4 {
+		t.Fatalf("VariantClear attempts after retry=%d, want nested failed clear plus all three cleanup records", clearCalls)
+	}
+	if releaseCalls != 2 || refCount != 1 {
+		t.Fatalf("final ownership: Release attempts=%d refs=%d, want one wrapper release and only source reference", releaseCalls, refCount)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope Close: %v", err)
+	}
+	if clearCalls != 4 || releaseCalls != 2 || refCount != 1 {
+		t.Fatalf("idempotent Close changed ownership: clears=%d releases=%d refs=%d", clearCalls, releaseCalls, refCount)
+	}
+}
+
