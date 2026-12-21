@@ -255,6 +255,9 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 		if values[i].VARTYPE&AutomationVTArray != 0 {
 			nestedScope := &AutomationResourceScope{}
 			array, err := BuildNativeAutomationSafeArray(values[i], nestedScope)
+			if err != nil {
+				err = errors.Join(err, nestedScope.Close())
+			}
 			if err == nil {
 				var pointer uintptr
 				pointer, err = array.TransferToVariant()
