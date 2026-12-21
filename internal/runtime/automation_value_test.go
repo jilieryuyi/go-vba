@@ -1441,6 +1441,42 @@ func TestCloneOwnedAutomationValueAggregatesNestedAndOuterRollbackFailures(t *te
 }
 
 
+func TestAutomationResourceScopeReentrantCloseDoesNotDeadlock(t *testing.T) {
+	var scope AutomationResourceScope
+	calls := 0
+	if _, err := scope.Own(func() error {
+		calls++
+		// A cleanup callback may indirectly trigger cleanup of the same
+		// owner. Re-entrant Close must not wait on its own active pass.
+		return scope.Close()
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	closed := make(chan error, 1)
+	go func() { closed <- scope.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("outer Close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("re-entrant Close deadlocked")
+	}
+	if err := scope.WaitForClose(); err != nil {
+		t.Fatalf("WaitForClose: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("cleanup callback calls = %d, want exactly one", calls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("cleanup callback repeated after successful close: %d calls", calls)
+	}
+}
+
 func TestAutomationCloneErrorConcurrentRetryWaitsForActiveCleanup(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
