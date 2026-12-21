@@ -15045,4 +15045,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing `internal/runtime/automation_safearray_windows_test.go`; no new test file.
 - [ ] Run Windows amd64 SAFEARRAY focused tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual Actions logs and repair confirmed failures.
 - Progress: creation callback recovery and panic regression committed; runner-backed validation remains pending.
+- CI: Run #27419 (ID `50775253295`) was created for the regression test; both Linux Go 1.23 and Windows native Automation Go 1.23 jobs remain Queued with no steps. Earlier runs #27410–#27418 likewise have not provided execution evidence.
 - Commits: `d11f8cb8144bebbf132a2341108ac1a9cdc808e3`, `7616d192a2bce86514dd4bb21399406d1b9574a4`.
