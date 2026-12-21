@@ -1,3 +1,13 @@
+## 2026-12-21 — Share TypeLib snapshots across inheritance and member materialization
+
+- [x] Found that member resolution cached external libraries only after inheritance traversal; the traversal itself could reload the same library for sibling interfaces, and member materialization then loaded it again.
+- [x] Introduce a per-resolution identity cache shared by the iterative inheritance resolver and member materialization.
+- [x] Preserve declaring-library reference checks before cache reuse, and retain validation of newly loaded snapshots through the shared loader.
+- [x] Strengthen the existing regression to require exactly one Provider load for two sibling interfaces from the same external library across the complete member-resolution operation.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and fix failures.
+- Progress: implementation and strengthened regression committed; execution validation pending.
+- Commits: `dc026f77` (shared graph cache), `7c0f28e3` (one-load regression).
+
 ## 2026-12-21 — Stable declaring-library snapshots during member resolution
 
 - [x] Audit inherited member materialization: previously the same external declaring library was loaded once per inherited interface, potentially mixing provider snapshots within one resolution.
