@@ -1,3 +1,13 @@
+## 2026-12-21 — Guard Automation resource cleanup against re-entrant Close
+
+- [x] Add a regression where an owned cleanup callback calls `AutomationResourceScope.Close` on the same scope.
+- [x] Assert the nested close returns without deadlock, the outer close completes, and the cleanup callback is invoked exactly once.
+- [x] Verify `WaitForClose` observes completion and a later idempotent `Close` does not repeat a successful release.
+- [x] Keep the regression in the existing `internal/runtime/automation_value_test.go`; no new test file.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: re-entrant cleanup regression committed; execution validation pending.
+- Test commit: `7949c956760762fc72d4319ea665542c239f8dc1`.
+
 ## 2026-12-21 — Preserve panic(nil) during Automation conversion rollback
 
 - [x] Exercise `AutomationValueToVariant` with an Automation reference provider that executes `panic(nil)` under `GODEBUG=panicnil=1`.
