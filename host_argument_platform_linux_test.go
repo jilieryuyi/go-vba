@@ -2729,3 +2729,11 @@ func TestRecoveryLeaseMarkerQuarantinePreservesSameContentReplacement(t *testing
 		t.Fatalf("original marker content changed: data=%q err=%v", original, err)
 	}
 }
+
+
+// The portable fallback regression lives in the shared Unix test file, which
+// also builds on Linux. Linux skips that test at runtime, so provide a
+// compile-only stub for the fallback-only hook that is absent from Linux code.
+func removeRecoveryEntryAtRootWithOpenHook(root string, expected os.FileInfo, name string, expectedData []byte, afterLstat func() error) error {
+	panic("portable recovery marker fallback hook must not run on Linux")
+}
