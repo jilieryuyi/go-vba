@@ -16817,3 +16817,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Exercise a maximum 255-byte temp basename and verify the shorter quarantine name allows safe cleanup without `ENAMETOOLONG`.
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, race tests, Vet, and cross-platform CI; queued workflow jobs are not validation.
 - Progress: regression committed as faa657b7823d29b37a4e2abae08c51cf9aed40df.
+
+## 2026-12-22 — Preserve unsafe interrupted Snapshot quarantine entries
+
+- [x] Add a Linux regression in the existing host_argument_platform_linux_test.go module for a symlink already present under the recoverable Snapshot-temp quarantine namespace.
+- [x] Verify cleanup rejects and preserves the quarantined symlink, does not follow or modify its external target, and does not leak a second quarantine entry.
+- [x] Keep the regression beside the existing pinned Snapshot-temp cleanup cases; no new test file or package-level hook was added.
+- [ ] Run focused Linux WAL temp-cleanup/checkpoint tests, full Linux tests, race, Vet, and macOS/Windows CI; inspect executed job steps/logs before recording validation as complete.
+- [ ] Continue auditing crash-recovery handling for quarantined non-regular and hard-link entries, including restore collisions and directory-sync failure reporting.
+- Progress: regression committed as d46efd4dce8da59c50e29de44fa5cad9decbb6b5. The prior Actions run #28047 was queued with all three jobs unassigned; this commit's run must be checked independently. No runtime test pass is claimed.
