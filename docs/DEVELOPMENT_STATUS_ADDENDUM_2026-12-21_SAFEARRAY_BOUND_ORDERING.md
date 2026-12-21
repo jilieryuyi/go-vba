@@ -63,3 +63,14 @@
 - [x] Verified the root -> child -> grandchild insertion chain and expected clear/destroy sequence (grandchild, child, root).
 - [x] Verified repeated scope Close does not repeat cleanup.
 - [ ] CI pending for this test; no pass is claimed.
+
+
+## 2026-12-21 — VARIANT accessor/clear-retry checkpoint
+
+- [x] Guard `NativeAutomationVariantArg.VARTYPE()` while `VariantClear` is executing; the accessor returns unavailable (0) rather than exposing a native layout being mutated outside the mutex.
+- [x] Extend the existing `TestNativeAutomationVariantArgClearCanRetryFailure` to assert the accessor is hidden during both clear attempts, the original VARTYPE remains visible after a failed clear, and VT_EMPTY is visible after successful clear.
+- [x] Keep implementation and regression in the existing Windows VARIANT source/test modules; no new test file.
+- [ ] Validate Windows native Automation plus Linux full/race/Vet on Actions; no result is inferred from queued jobs.
+- Source commit: `4c1925545aedaacf288d118095c184b1e8995cf5`; regression commit: `3f7de8029a0b77bce9900f60e4fd2c07ea71504f`.
+- Latest documentation HEAD: `d52c099f6400f6104c03c4f505fd6fd5483732ac`; Actions run #27437 (ID `50776624300`) is queued with Linux Go 1.23 and Windows native Automation jobs queued and no execution steps. Runs #27430–#27436 are also queued at last inspection; none is a pass or a failure.
+- Progress: accessor guard and retry-state regression committed; runtime/CI validation pending.
