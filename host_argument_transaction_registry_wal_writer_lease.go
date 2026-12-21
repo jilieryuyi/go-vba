@@ -107,7 +107,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	if err != nil {
 		return nil, fmt.Errorf("govba: encode WAL writer lease: %w", err)
 	}
-	file, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := createHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, readErr := os.ReadFile(lockPath)
