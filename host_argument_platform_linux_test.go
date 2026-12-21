@@ -2277,3 +2277,56 @@ func TestWALWriterLeaseMarkerRemovalLeavesMarkerUntouchedWhenPreQuarantineFails(
 		t.Fatalf("directory entries after pre-quarantine failure = %v, want only original marker", entries)
 	}
 }
+
+
+func TestWALWriterLeaseMarkerRemovalRestoresReplacementInstalledBeforeQuarantine(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	originalPath := filepath.Join(directory, "operations.wal.writer-lock.original")
+	original := []byte("original marker moved aside by replacement")
+	replacement := []byte("replacement installed after identity validation")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = removeHostArgumentTransactionWALLeaseMarkerWithHooks(path, directoryInfo, markerInfo, func(gotPath string) error {
+		if gotPath != path {
+			t.Fatalf("pre-quarantine hook path = %q, want %q", gotPath, path)
+		}
+		if err := os.Rename(path, originalPath); err != nil {
+			return err
+		}
+		return os.WriteFile(path, replacement, 0600)
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "replacement restored") {
+		t.Fatalf("removal error = %v, want replacement-restored diagnostic", err)
+	}
+
+	got, readErr := os.ReadFile(path)
+	if readErr != nil || !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker was not restored: got=%q err=%v", got, readErr)
+	}
+	originalGot, readErr := os.ReadFile(originalPath)
+	if readErr != nil || !bytes.Equal(originalGot, original) {
+		t.Fatalf("original marker moved by the hook changed: got=%q err=%v", originalGot, readErr)
+	}
+	originalInfo, statErr := os.Lstat(originalPath)
+	if statErr != nil || !os.SameFile(markerInfo, originalInfo) {
+		t.Fatalf("original marker identity changed: info=%v err=%v", originalInfo, statErr)
+	}
+	entries, readErr := os.ReadDir(directory)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after replacement race = %v, want replacement and original marker", entries)
+	}
+}
