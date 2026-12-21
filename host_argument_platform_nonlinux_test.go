@@ -279,8 +279,8 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 
 
 func TestPortableWALWriterLeaseRemovalDoesNotFollowReplacedParent(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows uses handle-relative marker deletion")
+	if runtime.GOOS == "windows" || runtime.GOOS == "aix" || runtime.GOOS == "solaris" {
+		t.Skip("platform uses handle-relative marker deletion")
 	}
 	parent := t.TempDir()
 	root := filepath.Join(parent, "wal")
@@ -335,6 +335,39 @@ func TestPortableWALWriterLeaseRemovalDoesNotFollowReplacedParent(t *testing.T) 
 	}
 }
 
+
+
+
+func TestAIXSolarisWALWriterLeaseMarkerOperationsStayPinnedToDirectory(t *testing.T) {
+ if runtime.GOOS != "aix" && runtime.GOOS != "solaris" { t.Skip("AIX/Solaris descriptor-relative implementation") }
+ parent := t.TempDir()
+ root := filepath.Join(parent,"wal")
+ if err := os.Mkdir(root,0700); err != nil { t.Fatal(err) }
+ directory, err := openHostArgumentTransactionStoreDirectoryPlatform(root,nil)
+ if err != nil { t.Fatal(err) }
+ defer directory.Close()
+ directoryInfo, err := directory.Stat()
+ if err != nil { t.Fatal(err) }
+ markerPath := filepath.Join(root,"registry.wal.writer-lock")
+ marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory,markerPath,directoryInfo,0600)
+ if err != nil { t.Fatal(err) }
+ if _, err := marker.Write([]byte("pinned lease")); err != nil { _ = marker.Close(); t.Fatal(err) }
+ markerInfo, err := marker.Stat()
+ closeErr := marker.Close()
+ if err != nil || closeErr != nil { t.Fatalf("marker stat=%v close=%v",err,closeErr) }
+ displaced := root+".original"
+ if err := os.Rename(root,displaced); err != nil { t.Fatal(err) }
+ if err := os.Mkdir(root,0700); err != nil { t.Fatal(err) }
+ if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory,markerPath,directoryInfo,markerInfo); err != nil {
+  t.Fatalf("descriptor-relative removal failed after parent rename: %v",err)
+ }
+ if _, err := os.Lstat(filepath.Join(displaced,filepath.Base(markerPath))); !errors.Is(err,os.ErrNotExist) {
+  t.Fatalf("marker remains in pinned original directory: %v",err)
+ }
+ entries, err := os.ReadDir(root)
+ if err != nil { t.Fatal(err) }
+ if len(entries)!=0 { t.Fatalf("replacement directory was modified: %v",entries) }
+}
 
 func TestWALSnapshotPortablePinnedCleanupRejectsReplacedParentBeforeMutation(t *testing.T) {
 	if runtime.GOOS == "windows" {

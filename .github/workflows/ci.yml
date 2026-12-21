@@ -78,6 +78,21 @@ jobs:
           set -o pipefail
           GOOS=windows GOARCH=arm64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-windows-arm64-compile.log
 
+      - name: Cross-compile AIX ppc64 test binaries
+        id: cross_compile_aix
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          GOOS=aix GOARCH=ppc64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-aix-ppc64-compile.log
+      - name: Cross-compile Solaris amd64 test binaries
+        id: cross_compile_solaris
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          GOOS=solaris GOARCH=amd64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-solaris-amd64-compile.log
+
       - name: Record runner diagnostics
         if: always()
         shell: bash
@@ -94,6 +109,8 @@ jobs:
             echo "vet.outcome=${{ steps.vet.outcome }}"
             echo "cross_compile_amd64.outcome=${{ steps.cross_compile_amd64.outcome }}"
             echo "cross_compile_arm64.outcome=${{ steps.cross_compile_arm64.outcome }}"
+            echo "cross_compile_aix.outcome=${{ steps.cross_compile_aix.outcome }}"
+            echo "cross_compile_solaris.outcome=${{ steps.cross_compile_solaris.outcome }}"
           } > runner-diagnostics.log
 
       - name: Upload CI diagnostics
@@ -108,6 +125,8 @@ jobs:
             go-vet.log
             go-windows-amd64-compile.log
             go-windows-arm64-compile.log
+            go-aix-ppc64-compile.log
+            go-solaris-amd64-compile.log
             coverage.out
             runner-diagnostics.log
           if-no-files-found: warn
@@ -118,7 +137,7 @@ jobs:
         shell: bash
         run: |
           failed=0
-          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile_amd64.outcome }}" "${{ steps.cross_compile_arm64.outcome }}"; do
+          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile_amd64.outcome }}" "${{ steps.cross_compile_arm64.outcome }}" "${{ steps.cross_compile_aix.outcome }}" "${{ steps.cross_compile_solaris.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "Validation stage failed: $outcome"
               failed=1

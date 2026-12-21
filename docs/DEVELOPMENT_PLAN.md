@@ -18101,3 +18101,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add AIX/ppc64 and Solaris/amd64 cross-compile validation to CI after the implementation lands; add deterministic pinned-directory tests to the existing grouped non-Linux platform test file.
 - [ ] Native/runtime validation and full/race/vet remain pending actual Actions runner allocation.
 - Progress: AIX and Solaris are no longer an unknown API surface. Their descriptor-relative create/delete primitives are confirmed in the repository's pinned x/sys dependency; implementation and CI coverage remain open.
+
+
+## 2026-12-22 — AIX/Solaris WAL writer lease implementation
+
+- [x] Split the AIX/Solaris WAL writer-lease marker helpers out of the generic pathname fallback into build-tagged host_argument_transaction_registry_wal_fs_aix_solaris.go.
+- [x] Implement directory opening with O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC; marker creation uses Openat with O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC; marker inspection uses Openat with O_NOFOLLOW and verifies regular-file identity and single-link status; removal uses directory-relative Unlinkat after pinned-directory and marker identity checks.
+- [x] Keep the generic fallback build tag explicit for all remaining targets; do not claim AIX/Solaris Unlinkat is inode-conditional. A replacement of the final name between verification and Unlinkat remains a documented limitation.
+- [x] Add an AIX/Solaris-specific deterministic test to the existing grouped host_argument_platform_nonlinux_test.go. It verifies that removal after parent-path replacement remains anchored to the pinned directory and does not mutate the replacement directory. The generic fallback test now skips these targets because their expected behavior is intentionally stronger.
+- [x] Add Ubuntu CI cross-compilation stages for AIX/ppc64 and Solaris/amd64, including diagnostic artifacts and final outcome enforcement.
+- [ ] Await runner-backed formatting, unit, race, vet, AIX/Solaris cross-compilation, Windows, and macOS results; fix actual failures without bypassing gates.
+- [ ] Extend descriptor-relative WAL data-file and snapshot operations separately; this pass only specializes writer-lease marker operations.
+- Progress: implementation and deterministic regression coverage committed; execution evidence pending CI runner allocation.
