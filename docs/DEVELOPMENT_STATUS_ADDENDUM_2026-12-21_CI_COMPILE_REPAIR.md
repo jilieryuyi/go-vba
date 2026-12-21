@@ -68,3 +68,12 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] Extend the existing `vba_udt_layout_test.go` with a two-record regression: a successful first Get establishes `Loc`, a complete but invalid second record fails decode, and cursor plus prior `Loc` remain unchanged.
 - [ ] Run focused and full Go tests, race, Vet, Windows native Automation/checkptr, and cross-compilation on actual runners. Current Actions jobs remain queued with no runner steps; no execution pass is claimed.
 - Progress: implementation commits `65c6229996ae9d329f3560049b187c0dd5b89485` and `6d800a21553cda47ed1b5a0c7bef66e777d35975`; grouped regression commit `eeb337e8c25a8b06c08d32984b23de0a9ea12d1b`. No new test file.
+
+
+## 2026-12-21 — UDT Random Put rejected-value state preservation
+
+- [x] Extend the existing `TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType` instead of creating another test file.
+- [x] After establishing a pending incomplete-Get state, attempt a typed Random Put with a mismatched UDT declaration and assert it writes no bytes, does not move the stream cursor, does not change Random `Loc`, and does not clear the pending EOF state.
+- [x] Source audit confirmed typed UDT encoding happens before `PutFileRecord`; this commit closes a regression-coverage gap rather than changing runtime behavior.
+- [ ] Execute the focused test and full Linux/Windows validation on actual runners; current Actions runs remain queued before runner assignment.
+- Progress: grouped test commit `cfdc3b17424a02ab236d0528449fb4972089fca5`; no new test file and no runtime source change.
