@@ -49,6 +49,10 @@ func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.File
 		if !matched {
 			continue
 		}
+		if nameErr := validateHostArgumentTransactionStoreEntryName(name); nameErr != nil {
+			enumerationErrors[name] = nameErr
+			continue
+		}
 		file, openErr := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
 		if openErr != nil {
 			enumerationErrors[name] = openErr
