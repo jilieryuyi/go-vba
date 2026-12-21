@@ -31548,3 +31548,47 @@ func TestWALWriterLeaseRefusesDirectoryReplacement(t *testing.T) {
 		t.Fatalf("release after restoring original directory: %v", err)
 	}
 }
+
+func TestHostArgumentTransactionWALVerifyPathIdentityRejectsParentDirectoryReplacement(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("open directory replacement semantics differ on Windows")
+	}
+	parent := t.TempDir()
+	directory := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directory, displaced); err != nil {
+		_ = wal.Close()
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(directory, 0700); err != nil {
+		_ = os.Rename(displaced, directory)
+		_ = wal.Close()
+		t.Fatal(err)
+	}
+	if err := wal.VerifyPathIdentity(); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		_ = os.RemoveAll(directory)
+		_ = os.Rename(displaced, directory)
+		_ = wal.Close()
+		t.Fatalf("VerifyPathIdentity error = %v, want ErrHostArgumentTransactionWALPathReplaced", err)
+	}
+	if err := os.RemoveAll(directory); err != nil {
+		_ = wal.Close()
+		t.Fatal(err)
+	}
+	if err := os.Rename(displaced, directory); err != nil {
+		_ = wal.Close()
+		t.Fatal(err)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatalf("close WAL after restoring original directory: %v", err)
+	}
+}
