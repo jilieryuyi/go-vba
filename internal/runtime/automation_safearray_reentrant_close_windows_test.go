@@ -4,7 +4,6 @@ package runtime
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"unsafe"
 )
@@ -131,7 +130,7 @@ func TestNativeAutomationSafeArrayDeferredDestroyFailureRemainsRetryableInScope(
 			t.Fatalf("SafeArrayDestroy pointer = %#x, want %#x", pointer, uintptr(0x9876))
 		}
 		if destroyCalls == 1 {
-			return uintptr(uint32(0x80004005)) // fail once; scope must retain retry
+			panic("injected deferred SafeArrayDestroy panic")
 		}
 		return 0
 	}
@@ -140,8 +139,9 @@ func TestNativeAutomationSafeArrayDeferredDestroyFailureRemainsRetryableInScope(
 	if readErr == nil {
 		t.Fatal("ElementWithScope succeeded despite injected SafeArrayGetElement failure")
 	}
-	if !strings.Contains(readErr.Error(), "SafeArrayDestroy failed") {
-		t.Fatalf("ElementWithScope error = %v, want deferred SafeArrayDestroy failure", readErr)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(readErr, &panicErr) {
+		t.Fatalf("ElementWithScope error = %v, want deferred SafeArrayDestroy panic", readErr)
 	}
 	if !errors.Is(firstScopeCloseErr, ErrAutomationResourceCleanupInProgress) {
 		t.Fatalf("first scope Close error = %v, want cleanup-in-progress", firstScopeCloseErr)
