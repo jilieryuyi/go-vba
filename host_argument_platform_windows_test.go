@@ -1340,3 +1340,42 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsHardLinkAlias(t *tes
 		t.Fatalf("VerifyPathIdentity after alias removal: %v", err)
 	}
 }
+
+
+func TestWindowsWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing.T) {
+	parent := t.TempDir()
+	directoryPath := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directoryPath, displaced); err != nil {
+		t.Skipf("filesystem does not permit renaming an open WAL directory: %v", err)
+	}
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacementTemp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"replacement.tmp")
+	if err := os.WriteFile(replacementTemp, []byte("replacement temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("Windows cleanup accepted a replaced WAL parent directory")
+	}
+	got, err := os.ReadFile(replacementTemp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "replacement temp" {
+		t.Fatalf("replacement-directory temp changed: got %q", got)
+	}
+}
