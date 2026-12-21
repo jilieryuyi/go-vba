@@ -48,3 +48,11 @@ Commits:
 - `a68e1544af43f3809929d9491f8cab9e53b2f0e1` — development plan update.
 
 Current validation: Runs #27298–#27301 have independently allocated Linux/Windows jobs but remain queued. Run #27293 is still in progress on its earlier SHA; its Linux job log endpoint currently returns BlobNotFound, so no result is inferred from that missing log. No CI pass is claimed for the new tests yet.
+
+## Additional test-harness correction
+
+A final review of the cell-level concurrent retry test found that the first non-blocking assertion consumed the buffered `secondDone` result, while a later assertion attempted to receive from the same one-shot channel a second time. That would make the test wait until its timeout even though the implementation behaved correctly. The duplicate receive was removed, and the remaining assertions still verify the first retry completes, no overlapping callback occurs, pending cleanup is empty, and subsequent cleanup is idempotent.
+
+- `ec17e33add2306007991f31b189e9c9423356d44` — remove duplicate result-channel receive.
+- `411e04bdbbaf74b39fda9521616399cab42c23f7` — update the development plan.
+- Validation: Run #27303 (the fixed test commit) is queued. Runs #27293 and #27294 remain in progress on earlier commits; their tests have not yet produced a completed conclusion. No pass is claimed.
