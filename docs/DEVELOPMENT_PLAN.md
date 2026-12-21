@@ -13280,3 +13280,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Fresh Windows amd64 Vet/native Automation execution is still required to reconcile historical diagnostics and close A3; queued Actions are not validation.
 - Status: A3 ownership/lifetime source audit complete; executable Vet/native validation remains pending.
 - Review base: `main` HEAD `7e6e608e6054c03d4e4c8a57a9e336730a4d4543`.
+
+
+
+## 2026-12-21 — A4 Event Sink callback/reference lifetime audit
+
+- [x] Audited callback admission and state pinning: `nativeEventInvokeCore` acquires a registry reference before accessing sink state, releases it on every return path, and pairs apartment callback admission/release around the handler and ByRef cleanup.
+- [x] Audited `QueryInterface` and `AddRef` registry locking: reference increments occur under the same registry lock as lookup, rejecting zero/overflow counts so final Release cannot free the object during acquisition.
+- [x] Audited final Release retry semantics: zero-count state remains registered until both VirtualFree operations succeed; per-allocation flags preserve partial cleanup retry without double-free.
+- [x] Audited Go lease lifecycle: temporary references are tracked independently, duplicate/concurrent release is rejected or serialized, failed releases are retained for Close retry, and Close refuses to drop the owner reference while temporary leases/releases remain active.
+- [x] Confirmed existing `automation_event_sink_windows_test.go` already covers Invoke pinning, concurrent Close, panic/error paths, final-release retry, pending release draining, lease identity, and concurrent lease release; no extra test file or redundant case added.
+- [ ] Fresh Windows amd64 native Automation/Vet and Linux full/race/Vet execution remain required; current Actions queue has not yielded job execution evidence.
+- Status: A4 Event Sink source/lifetime review complete; executable validation remains pending.
+- Review base: `main` HEAD `86b68c736a0e47641ff225075881ab6224571759`.
