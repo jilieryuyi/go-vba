@@ -40,3 +40,11 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Correct all 11 stale test callback signatures in the existing `internal/runtime/automation_safearray_windows_test.go`; preserve uintptr identity comparisons and call forwarding.
 - [ ] Validate Windows native test compilation and execution in Actions; do not mark this compile repair validated until the job runs.
 - Commit: `1328610621fe4b73c654cd3f3ba34ad634f9401a`.
+
+## Follow-up — align native SAFEARRAY rank with portable runtime limit
+
+- [x] Introduce one shared `maxArrayDimensions` constant (60) alongside the portable array element limit.
+- [x] Apply the same rank limit in `arrayElementCount` and at the Windows `SafeArrayGetDim` boundary, before allocating the bounds slice or calling per-dimension APIs.
+- [x] Add a regression in the existing `automation_safearray_windows_test.go` module: a 61-dimension descriptor is rejected and neither LBound nor UBound is called.
+- [ ] Validate Linux tests and Windows native Automation tests in CI; run #26686 is queued.
+- Commits: `c9b450e2cd173a7fa1d172fff8909423ae2681e4`, `cef640b2ee0fe70a54dcaaa84f21c59e7a86551c`, `86f849829df055b8748c592e564bfe60e902a518`, `86f331ef9e0e66f7d7cb7f1454494c0c26e8588a`.
