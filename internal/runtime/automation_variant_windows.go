@@ -221,6 +221,15 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 	if scope == nil {
 		return nil, fmt.Errorf("nil Automation resource scope")
 	}
+	// Keep the complete multi-slot build transaction alive. Individual
+	// SAFEARRAYs use child scopes below so their ownership can be transferred
+	// while this parent lease prevents concurrent scope cleanup.
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		return nil, fmt.Errorf("begin VARIANTARG buffer construction scope use: %w", err)
+	}
+	defer releaseUse()
+
 	buffer := &NativeAutomationVariantArgBuffer{
 		layouts:            make([]nativeVARIANTARGLayout, len(values)),
 		elementInitialized: make([]bool, len(values)),
@@ -244,11 +253,23 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 	}
 	for i := range values {
 		if values[i].VARTYPE&AutomationVTArray != 0 {
-			array, err := BuildNativeAutomationSafeArray(values[i], scope)
+			nestedScope := &AutomationResourceScope{}
+			array, err := BuildNativeAutomationSafeArray(values[i], nestedScope)
 			if err == nil {
 				var pointer uintptr
 				pointer, err = array.TransferToVariant()
 				if err == nil {
+					err = nestedScope.Close()
+				} else {
+					err = errors.Join(err, nestedScope.Close())
+				}
+				if err == nil {
+					buffer.layouts[i].vt = uint16(values[i].VARTYPE)
+					binary.LittleEndian.PutUint64(buffer.layouts[i].unionBytes(), uint64(pointer))
+				} else if pointer != 0 {
+					// Transfer succeeded but the child scope did not finish
+					// cleanly. Retain the pointer as a temporary VARIANT so
+					// the common partial-build cleanup can retry VariantClear.
 					buffer.layouts[i].vt = uint16(values[i].VARTYPE)
 					binary.LittleEndian.PutUint64(buffer.layouts[i].unionBytes(), uint64(pointer))
 				}
