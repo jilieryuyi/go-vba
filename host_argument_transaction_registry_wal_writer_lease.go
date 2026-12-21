@@ -368,23 +368,30 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if err != nil {
 		return fmt.Errorf("govba: open pinned stale WAL writer lease directory: %w", err)
 	}
-	defer directory.Close()
+	directoryClosed := false
+	defer func() {
+		if !directoryClosed {
+			_ = directory.Close()
+		}
+	}()
 	parentInfo, err = directory.Stat()
 	if err != nil || !parentInfo.IsDir() {
-		closeErr := directory.Close()
-		if err != nil { return errors.Join(fmt.Errorf("govba: inspect pinned stale WAL writer lease directory: %w", err), closeErr) }
-		return errors.Join(fmt.Errorf("govba: stale WAL writer lease parent is not a directory"), closeErr)
+		if err != nil {
+			return fmt.Errorf("govba: inspect pinned stale WAL writer lease directory: %w", err)
+		}
+		return fmt.Errorf("govba: stale WAL writer lease parent is not a directory")
 	}
 	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, lockPath)
 	if err != nil {
-		return errors.Join(fmt.Errorf("govba: open stale WAL writer lease marker through pinned directory: %w", err), directory.Close())
+		return fmt.Errorf("govba: open stale WAL writer lease marker through pinned directory: %w", err)
 	}
 	markerInfo, err := marker.Stat()
 	if err != nil || !markerInfo.Mode().IsRegular() {
 		closeMarkerErr := marker.Close()
-		closeDirectoryErr := directory.Close()
-		if err != nil { return errors.Join(fmt.Errorf("govba: inspect stale WAL writer lease marker: %w", err), closeMarkerErr, closeDirectoryErr) }
-		return errors.Join(fmt.Errorf("govba: stale WAL writer lease marker is not a regular file"), closeMarkerErr, closeDirectoryErr)
+		if err != nil {
+			return errors.Join(fmt.Errorf("govba: inspect stale WAL writer lease marker: %w", err), closeMarkerErr)
+		}
+		return errors.Join(fmt.Errorf("govba: stale WAL writer lease marker is not a regular file"), closeMarkerErr)
 	}
 	const maxWALWriterLeaseMarkerSize = 64 << 10
 	data, readErr := io.ReadAll(io.LimitReader(marker, maxWALWriterLeaseMarkerSize+1))
@@ -392,7 +399,12 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	if readErr != nil {
 		return errors.Join(
 			fmt.Errorf("govba: read stale WAL writer lease marker: %w", readErr),
-			func() error { if closeErr != nil { return fmt.Errorf("govba: close stale WAL writer lease after read failure: %w", closeErr) }; return nil }(),
+			func() error {
+				if closeErr != nil {
+					return fmt.Errorf("govba: close stale WAL writer lease after read failure: %w", closeErr)
+				}
+				return nil
+			}(),
 		)
 	}
 	if closeErr != nil {
@@ -439,13 +451,14 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	// authority for removing such an incomplete marker. A syntactically
 	// complete marker, however, must pass the strict validation above.
 	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, lockPath, parentInfo, markerInfo); err != nil {
-		return errors.Join(fmt.Errorf("govba: remove verified stale WAL writer lease through pinned directory: %w", err), directory.Close())
+		return fmt.Errorf("govba: remove verified stale WAL writer lease through pinned directory: %w", err)
 	}
 	if err := directory.Sync(); err != nil {
-		return errors.Join(fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err), directory.Close())
+		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
 	if err := directory.Close(); err != nil {
 		return fmt.Errorf("govba: close pinned stale WAL writer lease directory: %w", err)
 	}
+	directoryClosed = true
 	return nil
 }
