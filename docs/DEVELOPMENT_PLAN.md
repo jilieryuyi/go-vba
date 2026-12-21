@@ -16046,3 +16046,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing UDT layout test file; no additional test module or production change.
 - [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on assigned CI runners.
 - Progress: test committed as `992a5c3f2b1b8f03ef894ca8bd31a3671eccd0bb`; runtime execution awaits Actions runners.
+
+## 2026-12-21 — Nested UDT fixed-array element tail-padding preservation
+
+- [x] Extend the existing UDT layout test module with a two-element fixed array of nested UDT records that each declare explicit tail padding.
+- [x] Verify each element retains its full declared width, each padding region is zero-filled, and Decode restores both indexed field values.
+- [x] Reuse `internal/interpreter/vba_udt_layout_test.go`; no extra test file and no production change.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation when Actions runners are assigned.
+- Progress: regression committed as `1902918dfac2d43ca3606118adbd3da2b6f44c65`; CI execution remains unverified pending runner availability.
