@@ -18627,3 +18627,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Revisit only if Microsoft publishes a compatible user-mode directory-flush contract or a supported Windows primitive is identified and validated on native Windows/filesystem configurations.
 - [ ] Run native Windows recovery-temp tests and crash/restart validation when a runner is available; run #28614 was queued without job steps or logs at the last inspection.
 - Progress: source/API-contract investigation complete; no safe implementation change is justified. Windows handle-bound deletion remains identity-safe, while power-loss durability of directory-entry removal remains explicitly best-effort.
+
+
+## 2026-12-22 — Portable recovery-temp quarantine feasibility audit
+
+- [x] Compare the existing Darwin fallback: it uses `renameatx_np(..., RENAME_EXCL)` to atomically move the verified marker name into a random quarantine name in the pinned directory, then reopens and verifies the quarantined inode before unlinking.
+- [x] Confirm the Darwin quarantine path explicitly requires an effective-user-owned directory without group/world write bits; its own comments correctly warn that macOS ACL entries are not inspected and must remain inside the trusted filesystem boundary.
+- [x] Inspect the remaining non-Linux/non-Windows fallback: cleanup still delegates to pathname-based `cleanupStaleWALSnapshotTemps`, and the portable standard-library `os.Remove` cannot condition unlink on the previously captured inode.
+- [x] Identify the portability blocker: the Go standard library does not expose a portable directory-relative no-replace rename equivalent to Darwin `RENAME_EXCL`; ordinary `os.Rename` may replace an existing destination and therefore cannot safely implement the same quarantine protocol under an untrusted directory.
+- [x] Decision: do not copy the Darwin algorithm using `os.Rename`, predictable names, or a check-then-rename sequence. Such a change would create a false atomicity guarantee or introduce a new overwrite race.
+- [ ] Investigate per-platform primitives for the remaining Unix targets (BSD, AIX, Solaris) and define an explicit trusted-directory/ACL contract before enabling quarantine there.
+- [ ] Add deterministic same-name replacement coverage for each selected platform-specific mutation seam, keeping tests grouped in `host_argument_transaction_registry_wal_other_test.go` or the existing platform test file.
+- [ ] Keep the generic fallback limitation documented until a verified identity-safe unlink primitive exists; run platform-native tests when CI runners are available.
+- Progress: feasibility audit complete; no unsafe generic mutation added. Darwin has a stronger exclusive-quarantine implementation, while other fallback targets retain a documented pathname replacement race.
