@@ -24752,3 +24752,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Run focused TypeLib tests and Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair any failures.
 - Progress: implementation and consolidated deep-graph regression committed; executable validation pending.
 - Commits: `8f773edb` (iterative traversal), `65e903c8` (provider argument correction), `017ddce5` (deep graph regression).
+
+
+### CI checkpoint — iterative interface-inheritance traversal
+
+- Actions Run #27274 (ID `50761183378`, test HEAD `017ddce5`) completed as `cancelled`; the Jobs endpoint exposes 0 jobs.
+- No executable test result is available. The 8,192-node regression, focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and amd64/arm64 cross-compilation remain unverified; cancellation is not counted as a failure or a pass.
