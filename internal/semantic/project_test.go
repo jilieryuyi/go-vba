@@ -4956,7 +4956,6 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 									},
 								},
 							},
-							},
 						},
 					},
 				},
