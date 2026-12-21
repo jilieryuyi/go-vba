@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -68,6 +69,65 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	}
 	if !os.SameFile(knownInfo, openedInfo) { return ErrHostArgumentTransactionWALPathReplaced }
 	return nil
+}
+
+// cleanupStaleWALSnapshotTempsAtDirectory enumerates and unlinks snapshot
+// temps relative to the directory handle already pinned by WAL open.
+func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
+	}
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
+		return fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory: %w", err)
+	}
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	removed := false
+	var cleanupErr error
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		fd, openErr := syscall.Openat(int(directory.Fd()), name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if openErr != nil {
+			if errors.Is(openErr, syscall.ENOENT) { continue }
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: open stale WAL snapshot temp %s relative to pinned directory: %w", name, openErr))
+			continue
+		}
+		file := os.NewFile(uintptr(fd), name)
+		info, statErr := file.Stat()
+		closeErr := file.Close()
+		if statErr != nil || closeErr != nil {
+			cleanupErr = errors.Join(cleanupErr, statErr, closeErr)
+			continue
+		}
+		if !info.Mode().IsRegular() {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", name))
+			continue
+		}
+		stat, ok := info.Sys().(*syscall.Stat_t)\n\t\tif !ok || stat.Nlink != 1 {\n\t\t\tcleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing aliased WAL snapshot temp %s", name))\n\t\t\tcontinue\n\t\t}\n\t\tif false {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing aliased WAL snapshot temp %s: %w", name, err))
+			continue
+		}
+		if err := syscall.Unlinkat(int(directory.Fd()), name); err != nil {
+			if !errors.Is(err, syscall.ENOENT) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, err))
+				continue
+			}
+			continue
+		}
+		removed = true
+	}
+	if removed {
+		if err := directory.Sync(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: %w", err))
+		}
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		cleanupErr = errors.Join(cleanupErr, err)
+	}
+	return cleanupErr
 }
 
 func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (*os.File, error) {
