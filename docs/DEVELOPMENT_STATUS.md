@@ -25681,3 +25681,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Extended TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues in the existing host_argument_platform_nonlinux_test.go to exercise a hard-linked temp and verify both the temp entry and external target are preserved. No additional test file was created.
 - The final pathname-based os.Remove remains vulnerable to a same-directory replacement between the final validation and unlink. The change narrows validation gaps; it does not make deletion inode-conditional.
 - Validation evidence: source changes and grouped regression are committed; no local runner execution was available in this session. Latest Actions run must be inspected for runner assignment and actual test logs before reporting a pass. Issue #10 remains the known runner-allocation blocker.
+
+
+## 2026-12-22 — Non-Linux Unix WAL cleanup build coverage
+
+- Cross-checked the unconditional WAL-open call to cleanupStaleWALSnapshotTempsAtDirectory against platform build tags. Linux and Windows supply platform implementations; the generic fallback excludes Darwin, BSD, AIX, and Solaris, and their existing filesystem files did not supply this cleanup entry point.
+- Added host_argument_transaction_registry_wal_fs_unix_fallback.go for Darwin, FreeBSD, OpenBSD, NetBSD, DragonFly, AIX, and Solaris. It performs the conservative portable cleanup between before/after checks that the pinned directory and WAL path still identify the opened objects, joining both cleanup and revalidation errors.
+- This is a compile-coverage repair, not a stronger deletion guarantee. The final pathname-based os.Remove retains its same-directory replacement race; no identity-conditional unlink claim is made.
+- The portable hard-link validation and grouped regression remain in the previously committed changes. Native and cross-platform builds have not yet executed because the latest Actions jobs remain queued; duplicate-symbol and target-specific compile validation are still pending runner execution.
