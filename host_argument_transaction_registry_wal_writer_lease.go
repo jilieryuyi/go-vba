@@ -261,7 +261,10 @@ func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgument
 	current, readErr := io.ReadAll(io.LimitReader(marker, int64(len(lease.data))+1))
 	closeErr := marker.Close()
 	if readErr != nil {
-		return fmt.Errorf("govba: read WAL writer lease before release: %w", readErr)
+		return errors.Join(
+			fmt.Errorf("govba: read WAL writer lease before release: %w", readErr),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease after read failure: %w", closeErr) }; return nil }(),
+		)
 	}
 	if closeErr != nil {
 		return fmt.Errorf("govba: close WAL writer lease before release: %w", closeErr)
@@ -370,7 +373,10 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	data, readErr := io.ReadAll(io.LimitReader(marker, maxWALWriterLeaseMarkerSize+1))
 	closeErr := marker.Close()
 	if readErr != nil {
-		return fmt.Errorf("govba: read stale WAL writer lease marker: %w", readErr)
+		return errors.Join(
+			fmt.Errorf("govba: read stale WAL writer lease marker: %w", readErr),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close stale WAL writer lease after read failure: %w", closeErr) }; return nil }(),
+		)
 	}
 	if closeErr != nil {
 		return fmt.Errorf("govba: close stale WAL writer lease marker: %w", closeErr)
