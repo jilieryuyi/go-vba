@@ -18485,3 +18485,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the security boundary explicit: this restores the missing platform implementation symbol but does not turn pathname removal into descriptor-relative or inode-conditional deletion. Per-entry hard-link checks added in the portable helper remain active where the platform exposes link counts.
 - [ ] Verify the new build-tag coverage with Darwin/BSD/AIX/Solaris cross-builds and native CI. Check for duplicate symbols or platform-specific compile errors once a runner executes; do not infer success from queued runs.
 - Progress: source-level build-boundary repair committed; runner-backed validation and the portable final-name race remain open (approximately 80%).
+
+
+## 2026-12-22 — Recovery temp fallback syscall portability
+
+- [x] Audit the `!linux && !windows` recovery-temp fallback build constraint against Go 1.23 syscall constants.
+- [x] Reproduce that `syscall.O_NONBLOCK` is undefined for `js/wasm` and `wasip1/wasm`, even though those GOOS values select the generic fallback file.
+- [x] Replace the direct syscall constant reference with a build-selected `recoveryTempOpenNonblockFlag`; native targets retain `syscall.O_NONBLOCK`, while js/wasip1 use a zero flag because their syscall packages do not expose the POSIX nonblocking flag.
+- [x] Compile a minimal package containing the exact build-selected flag definitions and their `os.O_RDONLY` use for linux/amd64, windows/amd64, darwin/arm64, freebsd/amd64, aix/ppc64, solaris/amd64, js/wasm, wasip1/wasm, and plan9/amd64. All nine isolated target builds succeeded. This is not a substitute for compiling the full repository.
+- [ ] Await full repository CI for the source change; inspect any target-specific compile failures and resolve them without claiming the full package has passed.
+- [ ] Review whether WASI/JS filesystem semantics can represent FIFO entries; the zero flag avoids a compile-time dependency but does not claim Unix-style nonblocking FIFO protection on those runtimes.
+- Progress: compile-time constant portability gap fixed and isolated target probe passed; full repository CI and WASI/JS filesystem behavior remain open.
+
