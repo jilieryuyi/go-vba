@@ -32814,7 +32814,7 @@ func TestValidateUniqueWALWriterLeaseJSONFieldsRejectsCaseInsensitiveAliases(t *
 			if alias == field {
 				t.Fatalf("test alias unexpectedly equals canonical field %q", field)
 			}
-			data = append(data[:len(data)-1], []byte(`,\"`+alias+`\":null}`)...)
+			data = append(data[:len(data)-1], []byte(`,"`+alias+`":null}`)...)
 			if err := validateUniqueWALWriterLeaseJSONFields(data); err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
 				t.Fatalf("validator error=%v; want case-insensitive duplicate rejection for %q", err, alias)
 			}
