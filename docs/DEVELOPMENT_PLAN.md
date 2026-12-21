@@ -13822,3 +13822,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commits: `0f201013` (argument contract validation), `b61acbd3` (regression).
 - Next: inspect native argument decoding and write-back boundaries for declared ByRef [in] parameters, optional ByRef omissions, and cleanup on adaptation errors.
+
+
+## 2026-12-21 — Optional ByRef omission and default boundary
+
+- [x] Extended the existing optional-parameter adaptation test so both an omitted Optional ByRef parameter and an Optional ByRef parameter with a declared default are exercised.
+- [x] Asserted that omission materializes Missing/default without fabricating a native ByRef reference; the contract guard applies only to present native arguments, not omitted placeholders.
+- [x] Kept coverage in `automation_event_sink_windows_test.go`; no new test file.
+- [ ] Await executable CI validation for the Windows amd64 event sink/type-library suite, Linux full/race/Vet, and amd64/arm64 cross-compilation. Earlier runs were cancelled by concurrency; the latest run was still pending at last inspection.
+- Progress: regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commit: `3cc8432a`.
+- Next: verify latest CI runner allocation and continue checking argument-snapshot cleanup when a later DISPPARAMS slot fails after earlier ByRef leases were acquired.
