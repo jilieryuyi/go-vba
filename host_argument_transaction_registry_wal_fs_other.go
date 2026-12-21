@@ -40,9 +40,12 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 }
 
 // removeHostArgumentTransactionWALLeaseMarker is the conservative
-// non-Linux fallback. Platforms without the Linux directory-relative
-// unlink primitive retain identity checks but cannot close the parent-path
-// replacement window.
+// non-Linux fallback. It rejects directory and marker substitutions visible
+// during the checks below, but os.Remove resolves the final pathname again.
+// The portable standard-library API cannot atomically unlink only when that
+// final directory entry still refers to markerInfo, so a check-to-unlink
+// replacement race remains. Callers must not treat this fallback as an
+// identity-conditional unlink primitive.
 func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
 	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
