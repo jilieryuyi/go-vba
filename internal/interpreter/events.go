@@ -724,6 +724,14 @@ func (o *classInstance) detachWithEvents() error {
 			// another cleanup obligation; otherwise consume the redundant request.
 			retry = false
 		}
+		if retry && result != nil {
+			// Do not immediately retry a callback that failed in this pass.
+			// In particular, an Unsubscribe callback may re-enter detachWithEvents
+			// and request another pass before returning an error. Retrying the same
+			// failed callback synchronously would repeat that request forever.
+			// Keep the failed obligations queued for the next explicit detach.
+			retry = false
+		}
 		if !retry {
 			o.withEventsDetachActive = false
 		}
