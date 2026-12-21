@@ -24727,3 +24727,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Quote the Windows PowerShell coverage-profile argument as one native-process argument (`"-coverprofile=coverage.out"`) to avoid PowerShell argument splitting observed in the previous Windows log (Go interpreted the trailing `.out` as a package path).
 - [ ] Re-run the full Linux and Windows validation matrix on the updated workflow. The latest source commit `365d9cb4` currently has no associated push run in the Actions lookup; earlier run #27189 was cancelled when superseded. Do not mark CI green until fresh jobs complete.
 - Progress: workflow-only hardening committed; source/test compile fixes remain pending CI confirmation.
+
+
+## 2026-12-21 — Local TypeLib alias-depth hardening
+
+- [x] Audit the remaining local-only alias loops in `Library.ResolveTypeReference` and `hasExternalAliasReference`; both were iterative but lacked the shared depth ceiling.
+- [x] Apply `maxTypeAliasResolutionDepth` to local alias resolution and stop external-alias classification once the same ceiling is exceeded, allowing the canonical resolver to report the bounded-depth error.
+- [x] Add exact-limit and over-limit regression cases to the existing `internal/typelib/model_test.go`; no new test file.
+- [ ] Validate focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation through Actions; inspect job logs once runners are allocated.
+- Progress: source and consolidated regression test committed; executable validation pending. Source: `8c309075`; test: `03b5fcbc`.
