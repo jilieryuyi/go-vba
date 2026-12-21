@@ -80,6 +80,9 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 			if err := verifyHostArgumentTransactionWALWriterDirectory(entry.lease); err != nil {
 				return nil, err
 			}
+			if entry.refs == int(^uint(0)>>1) {
+				return nil, fmt.Errorf("govba: WAL writer lease reference count exhausted")
+			}
 			entry.refs++
 			return entry.lease, nil
 		}
