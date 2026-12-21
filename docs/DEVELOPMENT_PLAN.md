@@ -13811,3 +13811,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commits: `1ff94bc5` (metadata field), `00173bd6` (projection), `bacf72f2` (regression).
 - Next: inspect downstream event argument adaptation and ensure the newly preserved ByRef contract is consumed where it affects argument validation and copy-back semantics, without overriding actual native VARIANT flags.
+
+
+## 2026-12-21 — Enforce TypeLib-declared ByRef at Invoke adaptation
+
+- [x] Followed the newly projected ByRef metadata into `NativeAutomationEventCall.AutomationArguments`; identified that the metadata was exposed but not enforced when the native `VARIANTARG` snapshot was adapted.
+- [x] Reject a present argument that violates an explicit TypeLib ByRef declaration instead of silently treating it as a by-value input; retain the native VARIANTARG's ByRef flag as the authority for actual reference handling.
+- [x] Add a regression to the existing `automation_event_sink_windows_test.go` for a declared ByRef parameter supplied as by-value; no new test file created.
+- [ ] Run focused Windows amd64 event-sink/type-library tests, Linux full/race/Vet, and amd64/arm64 cross-compilation. Actions runners are still queue-constrained; no test pass is claimed.
+- Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commits: `0f201013` (argument contract validation), `b61acbd3` (regression).
+- Next: inspect native argument decoding and write-back boundaries for declared ByRef [in] parameters, optional ByRef omissions, and cleanup on adaptation errors.
