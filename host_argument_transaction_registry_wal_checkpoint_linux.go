@@ -35,7 +35,7 @@ func writeAtomicWALSnapshotRelativeToWAL(directory *os.File, walPath string, wal
 		if _, err := rand.Read(nonce[:]); err != nil {
 			return fmt.Errorf("govba: generate WAL snapshot temp name: %w", err)
 		}
-		tempName = fmt.Sprintf(".wal-snapshot-%x.tmp", nonce[:])
+		tempName = walSnapshotTempPatternPrefix(snapshotPath) + hex.EncodeToString(nonce[:]) + ".tmp"
 		tempFD, openErr := syscall.Openat(dirFD, tempName, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
 		if errors.Is(openErr, syscall.EEXIST) {
 			continue
