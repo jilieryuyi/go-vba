@@ -13303,3 +13303,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Windows amd64 event-source tests, full native Automation suite, and Windows Vet; Actions runners are still queued and no local Windows runner is available in this session.
 - Status: regression cases committed; runtime validation pending.
 - Test commit: `6015247aee48939f5f8e6e6bf63681cae1b7b457`.
+
+
+## 2026-12-21 — CI follow-up after unsubscribe regression
+
+- [x] Verified the new regression commit triggered Actions run #26817 (ID `50713044457`) on main.
+- [x] Confirmed both independent jobs exist: Linux Go 1.23 validation and Windows native Automation Go 1.23 validation.
+- [ ] Both jobs remain `queued`; no test, race, vet, formatting, or cross-compile result is available yet. Do not mark validation complete until the runner reports actual outcomes.
+- Status: code and plan commits are on main; CI execution is externally queued, so development proceeds with source review and targeted regression coverage.
+- Current main HEAD at this note: `b2269f1e55451528ef6c6cda686c192095c92fc4`.
