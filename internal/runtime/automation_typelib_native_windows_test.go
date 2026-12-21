@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"errors"
 	"encoding/binary"
 	"math"
 	"runtime"
