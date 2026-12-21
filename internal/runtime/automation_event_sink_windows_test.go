@@ -668,6 +668,44 @@ func TestNativeAutomationEventSinkTemporaryReferenceSurvivesConcurrentClose(t *t
 	if nativeEventState(pointer) != nil { t.Fatal("final Close did not destroy native sink") }
 }
 
+func TestNativeAutomationEventSinkHidesPointerWhileCloseIsInProgress(t *testing.T) {
+	outgoing := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x1234, Data3: 0x5678,
+		Data4: [8]byte{0x90, 0xab, 0xcd, 0xef, 1, 2, 3, 4},
+	}
+	sink, err := NewNativeAutomationEventSinkForInterface(outgoing, func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+	if pointer == 0 {
+		t.Fatal("new sink returned a nil pointer")
+	}
+	if !sink.SupportsOutgoingInterface(outgoing) {
+		t.Fatal("new sink does not report its outgoing interface")
+	}
+
+	sink.mu.Lock()
+	sink.closing = true
+	sink.mu.Unlock()
+	if got := sink.Pointer(); got != 0 {
+		t.Fatalf("Pointer during Close = %#x, want 0", got)
+	}
+	if sink.SupportsOutgoingInterface(outgoing) {
+		t.Fatal("sink reports outgoing interface while Close is in progress")
+	}
+
+	sink.mu.Lock()
+	sink.closing = false
+	sink.mu.Unlock()
+	if got := sink.Pointer(); got != pointer {
+		t.Fatalf("Pointer after close reservation rollback = %#x, want %#x", got, pointer)
+	}
+	if err := sink.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+}
+
 func TestNativeAutomationEventSinkSupportsOutgoingDispinterfaceIID(t *testing.T) {
 	outgoing := NativeAutomationInterfaceID{
 		Data1: 0x12345678, Data2: 0x1234, Data3: 0x5678,
