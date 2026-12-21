@@ -2775,3 +2775,49 @@ func TestRecoveryTempCleanupPreservesSameContentReplacementAfterEnumeration(t *t
 		t.Fatalf("enumerated original temp identity changed: info=%v err=%v", movedInfo, err)
 	}
 }
+
+
+func TestRecoveryTempCleanupRejectsSymlinkReplacementAfterEnumeration(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = ".recovery-lease-key-symlink.tmp"
+	path := filepath.Join(root, name)
+	displaced := path + ".displaced"
+	target := filepath.Join(t.TempDir(), "outside")
+	foreign := []byte("external recovery temp target")
+	if err := os.WriteFile(path, []byte("owned orphan temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, foreign, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = cleanupRecoveryTempsAtRootWithEnumerationHook(root, rootInfo, []string{".recovery-lease-key-"}, func() error {
+		if err := os.Rename(path, displaced); err != nil {
+			return err
+		}
+		return os.Symlink(target, path)
+	})
+	if err == nil {
+		t.Fatal("cleanup accepted a symlink substituted after enumeration")
+	}
+	linkInfo, err := os.Lstat(path)
+	if err != nil || linkInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("replacement symlink was removed or changed: info=%v err=%v", linkInfo, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(got, foreign) {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, err)
+	}
+	movedInfo, err := os.Lstat(displaced)
+	if err != nil || !os.SameFile(originalInfo, movedInfo) {
+		t.Fatalf("enumerated original temp identity changed: info=%v err=%v", movedInfo, err)
+	}
+}
