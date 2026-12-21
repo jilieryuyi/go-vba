@@ -3550,7 +3550,14 @@ The declaration APIs mutate shared `values`/`order` maps or declaration metadata
 - [x] Assert the packed array observes the ordered values and the caller-side side-effect counter increments exactly once per expression.
 - [ ] Execute the focused test and complete Go 1.23 Linux/Windows suites on functioning runners.
 
-## 2026-12-08 — Host ByRef capture followed by Optional default failure\n\n- [x] Capture a Host Property ByRef argument, then force a later omitted Optional ByRef default expression to raise.\n- [x] Assert caller Resume Next handles the binding-time error, the callee body never starts, and the captured Host property is not written back.\n- [x] Assert the Host getter executes once, no setter executes, Err metadata remains visible, and execution frames unwind.\n- [ ] Run focused and full Linux/Windows Go suites on functioning runners; do not infer execution success from source review.\n\n## 2026-12-08 — Host ByRef capture failure under Resume Next
+## 2026-12-08 — Host ByRef capture followed by Optional default failure
+
+- [x] Capture a Host Property ByRef argument, then force a later omitted Optional ByRef default expression to raise.
+- [x] Assert caller Resume Next handles the binding-time error, the callee body never starts, and the captured Host property is not written back.
+- [x] Assert the Host getter executes once, no setter executes, Err metadata remains visible, and execution frames unwind.
+- [ ] Run focused and full Linux/Windows Go suites on functioning runners; do not infer execution success from source review.
+
+## 2026-12-08 — Host ByRef capture failure under Resume Next
 
 - [x] Cover a later Host Property Get failure after an earlier ByRef Host property has been captured.
 - [x] Verify caller `On Error Resume Next` receives the capture failure and continues at the following statement.
@@ -17383,7 +17390,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Next implementation increment: introduce descriptor-relative marker create/write/cleanup/release helpers that accept the already-retained directory handle; preserve existing owner-controlled-directory and inode/quarantine checks, and keep non-Linux fallback limitations explicit.
 - [ ] Add deterministic rename/replacement tests at marker-write, failed-create cleanup, and final-release boundaries to existing grouped Linux/non-Linux platform test files; do not add one-off test files.
 - [ ] Validate focused WAL lease tests, full Go suite, race, vet, and native Linux/Windows/macOS CI. Queued Actions jobs are not validation.
-- Progress: audit/checkpoint only; no source lifecycle completion is claimed. Current source still has pathname-based lifecycle phases listed above.\n## 2026-12-22 — WAL lease marker creation through retained directory handle\n\n- [x] Add platform-specific createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory helpers. Linux uses openat on the already-retained directory FD; Windows uses NtCreateFile with RootDirectory set to that retained handle; the portable fallback verifies the retained handle and current path before exclusive creation and documents its weaker guarantee.\n- [x] Change lease acquisition to create the marker through the same directory handle retained by the lease for directory sync and final release.\n- [x] Add TestWALWriterLeaseMarkerCreationUsesRetainedDirectoryAfterPathReplacement to the existing consolidated Linux platform test file; it proves a replacement parent path receives no marker and creation remains anchored to the retained directory.\n- [ ] Convert failed-create cleanup, marker inspection/removal, and stale-marker cleanup to the retained directory capability. Those phases still contain pathname-based operations.\n- [ ] Run focused/full/race/vet and native Linux/Windows/macOS validation; no runtime pass is claimed until Actions executes.\n- Progress: marker creation phase implemented; remaining cleanup/read/removal lifecycle phases remain open.
+- Progress: audit/checkpoint only; no source lifecycle completion is claimed. Current source still has pathname-based lifecycle phases listed above.
+
+## 2026-12-22 — WAL lease marker creation through retained directory handle
+
+- [x] Add platform-specific createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory helpers. Linux uses openat on the already-retained directory FD; Windows uses NtCreateFile with RootDirectory set to that retained handle; the portable fallback verifies the retained handle and current path before exclusive creation and documents its weaker guarantee.
+- [x] Change lease acquisition to create the marker through the same directory handle retained by the lease for directory sync and final release.
+- [x] Add TestWALWriterLeaseMarkerCreationUsesRetainedDirectoryAfterPathReplacement to the existing consolidated Linux platform test file; it proves a replacement parent path receives no marker and creation remains anchored to the retained directory.
+- [ ] Convert failed-create cleanup, marker inspection/removal, and stale-marker cleanup to the retained directory capability. Those phases still contain pathname-based operations.
+- [ ] Run focused/full/race/vet and native Linux/Windows/macOS validation; no runtime pass is claimed until Actions executes.
+- Progress: marker creation phase implemented; remaining cleanup/read/removal lifecycle phases remain open.
 
 ## 2026-12-22 — WAL writer-lease retained-directory lifecycle: next-step status
 
@@ -17409,3 +17425,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Current implementation commits: `6270ee3`, `a088e23`, `182279d`, `8d2ea3b`, `a1c99f7`, `bc2fb20`, `0d8214d`, `3ef730b`, `f87495a`, `8968306`.
 - Latest observed Actions run `50882893047` is queued for `f87495ae449da016ce57cb09ef45d164b1747959`; previous runs are also queued. Do not interpret queued jobs as successful validation. Continue implementation while Issue #10's runner-allocation problem is unresolved.
 - Progress for this increment: retained-directory read/remove integration and Linux/Windows replacement tests implemented; cross-platform validation and deterministic failure/retry tests remain outstanding.
+
+
+## 2026-12-22 — Stale WAL writer-lease cleanup and portable fallback regression
+
+- [x] Move explicit stale-marker inspection/read/removal onto a pinned parent-directory handle; marker open and removal now use the same platform-specific retained-directory helpers as acquire/release.
+- [x] Sync stale-marker removal through the pinned directory handle rather than reopening the parent pathname.
+- [x] Ensure the pinned directory handle is closed on all stale-cleanup error paths; explicit close failures are returned on the success path.
+- [x] Add a portable non-Windows/non-Linux regression in the existing consolidated non-Linux test file. It asserts that the pathname fallback refuses cleanup after parent replacement and does not alter either the pinned marker or replacement directory.
+- [ ] Add deterministic fault-injection coverage for cleanup failure followed by a later acquire retry; current retry state retention is implemented but lacks a deterministic regression.
+- [ ] Validate Go 1.23 Linux, Windows, macOS, race, and vet. GitHub Actions runs remain queued without runner steps/logs; do not mark validation passed.
+- Progress: acquire, normal release, failed-create cleanup, and explicit stale cleanup now all use the retained-directory abstraction. Portable fallback intentionally rejects unsafe replacement races rather than claiming descriptor-relative guarantees.
