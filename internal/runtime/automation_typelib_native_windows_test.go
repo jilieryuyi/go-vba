@@ -976,6 +976,42 @@ func TestNativeAutomationValidateTypeInfoDepth(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees(t *testing.T) {
+	var allowed [33]nativeAutomationTypeDescLayout
+	allowed[32] = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 31; i >= 0; i-- {
+		allowed[i] = nativeAutomationTypeDescLayout{
+			Union: uintptr(unsafe.Pointer(&allowed[i+1])), VARTYPE: 26,
+		}
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, allowed[0], 0); err != nil {
+		t.Fatalf("32 nested pointer descriptors rejected: %v", err)
+	}
+	runtime.KeepAlive(allowed)
+
+	var excessive [34]nativeAutomationTypeDescLayout
+	excessive[33] = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 32; i >= 0; i-- {
+		excessive[i] = nativeAutomationTypeDescLayout{
+			Union: uintptr(unsafe.Pointer(&excessive[i+1])), VARTYPE: 26,
+		}
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, excessive[0], 0); err == nil {
+		t.Fatal("33 nested pointer descriptors were accepted")
+	}
+	runtime.KeepAlive(excessive)
+
+	// Malformed self-referential descriptors must terminate at the same
+	// recursion limit instead of overflowing the Go stack.
+	var cyclic nativeAutomationTypeDescLayout
+	cyclic.VARTYPE = 26
+	cyclic.Union = uintptr(unsafe.Pointer(&cyclic))
+	if _, err := nativeAutomationResolveTypeDesc(0, cyclic, 0); err == nil {
+		t.Fatal("cyclic TYPEDESC was accepted")
+	}
+	runtime.KeepAlive(&cyclic)
+}
+
 func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.T) {
 	for _, vt := range []uint16{0x1003, 0x2003, 0x4003, 0x8003} {
 		if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: vt}, 0); err == nil {
