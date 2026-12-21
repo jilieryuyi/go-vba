@@ -14496,3 +14496,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Await Actions #27187 (run ID 50754901888) and inspect both jobs/logs. Earlier runs #27183–#27186 were cancelled while newer commits superseded them; do not treat cancellation or pending-without-jobs as validation.
 - [ ] Once CI reaches tests, investigate any actual remaining Project attribute / TypeLib metadata failures based on fresh logs, then run the full matrix to completion.
 - Progress: one additional syntax-fix commit `e989626a`; current validation is pending, not passed.
+
+
+## 2026-12-21 — TypeLib retval ByRef contract and Project attribute audit
+
+- [x] Re-audit the reported Project attribute effective-value path: `moduleHeaderName` rejects malformed Boolean values, and SourceProject policy is enforced against the last effective occurrence; existing grouped coverage in `internal/project/model_test.go` covers individual values, project-kind policy, last-occurrence behavior, and VBP loading. No duplicate implementation or test file was added.
+- [x] Tighten TypeLib validation: every effective [out]/[in,out] parameter, including [out, retval], must be ByRef; LCID remains the explicit metadata-only exception.
+- [x] Extend the existing retval/PARAMFLAGS test in `internal/typelib/model_test.go` to reject a non-ByRef retval and accept the ByRef form.
+- [ ] Run focused `internal/typelib` tests, Linux full/race/Vet, Windows amd64 native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect the resulting Actions logs and fix any regression.
+- Progress: implementation and grouped regression committed; CI validation pending. Commits: `da34d0c1`, `5f968db7`.
