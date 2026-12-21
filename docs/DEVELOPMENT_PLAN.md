@@ -1,3 +1,13 @@
+## 2026-12-21 — Release partial owned ByRef snapshots returned with read errors
+
+- [x] Audit Automation ByRef snapshot reads in validation, Variant conversion, and native ByRef argument construction.
+- [x] Add a shared read boundary that releases independently-owned partial snapshots when a provider returns both a value and an error.
+- [x] Apply the boundary consistently to portable validation/conversion and Windows native ByRef construction.
+- [x] Add regression coverage in the existing `internal/runtime/automation_value_test.go` for validation and conversion cleanup.
+- [ ] Run focused Runtime tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any failures.
+
+Validation note: source-level review and regression test added; executable Go/Windows validation remains pending CI.
+
 ## 2026-12-21 — Preserve caller ownership when partial clone returns the source wrapper
 
 - [x] Inspect the partial-clone-with-error rollback path in `cloneOwnedAutomationValue`.
