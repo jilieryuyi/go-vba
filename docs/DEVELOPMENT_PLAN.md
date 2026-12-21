@@ -13132,3 +13132,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 实际执行。
 - 状态：代码修复已提交，CI 待执行。
 - 提交：`de61b614f5c6e63cbc9c89175e92c62fa7b53451`。
+
+
+## 2026-12-21 增量计划：VARIANTARG 缓冲区构建租约
+
+- [x] 为多槽 VARIANTARG 缓冲区构建事务增加父资源作用域租约，防止并发 Close 在槽位构建/转移中途释放资源。
+- [x] 每个 SAFEARRAY 参数通过短生命周期子作用域构造并转移，避免父作用域租约与 Disown 冲突。
+- [x] 子作用域构建失败、转移失败及转移后关闭异常均保留清理路径；缓冲区部分构建统一由现有 Clear 重试机制处理。
+- [x] 复用现有 VARIANTARG buffer 部分构建、SAFEARRAY 转移及并发 Clear/Close 测试。
+- [ ] Windows amd64 原生 Automation/Vet 与 Linux 全量测试等待 CI 执行。
+- 状态：实现已提交，待 CI 验证。
+- 提交：`d32d73142476af6d329923e4ec3af5c858a464bd`、`1a606bec7ea9ce28e26544ed75fcdae46810b5a9`。
