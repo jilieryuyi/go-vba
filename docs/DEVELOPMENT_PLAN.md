@@ -13257,3 +13257,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Reconcile historical Vet diagnostic inventory against a fresh Windows amd64 `go vet` execution and native test run. The current Actions Windows runner has not started, so this source classification is not a Vet pass.
 - Status: A2 test-only pointer-site source classification complete; executable validation and remaining A2 production-site reconciliation remain open.
 - Review base: `main` HEAD `30b6e0527f04bebcfdc9e0d8702a07843785dd08`.
+
+
+
+## 2026-12-21 — A2 SAFEARRAY production pointer-site classification
+
+- [x] Classified all production `unsafe.Pointer` sites in `automation_safearray_windows.go`: native SAFEARRAY handles remain opaque `uintptr` values; all Go-owned bounds, index, element, and VARIANT storage is passed as a typed pointer for the duration of the synchronous OleAut32 call.
+- [x] Confirmed temporary VARIANT cleanup accepts a typed `*nativeVARIANTARGLayout` and passes `unsafe.Pointer(value)` without reconstructing a Go pointer from an integer.
+- [x] Confirmed no uintptr-to-pointer reconstruction or pointer arithmetic was found in the production SAFEARRAY file; no ABI or ownership representation change is needed from this source review.
+- [ ] Fresh Windows amd64 Vet/native test execution remains required to close A2; queued Actions do not provide execution evidence.
+- Status: A2 production and test-only source classification complete; fresh Vet reconciliation and runtime validation pending.
