@@ -16784,3 +16784,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Linux/macOS/Windows CI, focused WAL cleanup/checkpoint tests, race tests, and Vet; do not treat queued jobs as validation.
 - [ ] Resolve or explicitly bound the Linux leaf-name TOCTOU between candidate inode validation and unlinkat. The pinned parent prevents directory redirection, but unlinkat still removes by name; do not describe this path as race-free against a concurrent writer to the WAL directory.
 - Progress: Windows regression committed as 6d4d4d40ed5e4f398a889d816caa48c4aab6103a; portable Unix regression is 867fc5814a269fe6cc0f60bb2c1b32d57b343256.
+
+
+## 2026-12-22 — Exercise the pinned Linux stale-temp cleanup path
+
+- [x] Add a regression in the existing Linux platform test file that places a symlink and a later-sorting safe orphan in the pinned WAL directory; require cleanup to reject/preserve the symlink, continue removing the safe orphan, and leave the symlink target unchanged.
+- [ ] Close or formally constrain the leaf-name race between inode inspection and unlinkat. Current implementation pins the parent directory but still unlinks by name; safe against parent-path replacement, not proven safe against a concurrent writer able to mutate entries in the WAL directory. Do not claim race-free behavior until this is addressed.
+- [ ] Execute focused tests, Linux race/Vet, and macOS/Windows CI; current workflow jobs remain queued.
+- Progress: Linux production-path regression committed as e09678f471ca4616a3140f93a8905a58907c0ac8.
