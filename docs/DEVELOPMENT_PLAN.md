@@ -1,3 +1,13 @@
+## 2026-12-21 — Reuse provider snapshots during CoClass interface resolution
+
+- [x] Audit repeated external interface references across implemented, default, and source-interface declarations.
+- [x] Add a per-CoClass-resolution identity cache shared by initial references and cross-library alias traversal.
+- [x] Preserve the declaring library's References check before consulting the cache, so snapshot reuse cannot bypass dependency declarations.
+- [x] Add a grouped regression proving implemented/default/source references to one external interface cause only one Provider load.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual runner logs.
+- Progress: implementation and regression committed; execution validation pending.
+- Commits: `4ff53489` (CoClass snapshot cache), `997fc412` and `ae63ff61` (regression and syntax correction).
+
 ## 2026-12-21 — Share TypeLib snapshots across inheritance and member materialization
 
 - [x] Found that member resolution cached external libraries only after inheritance traversal; the traversal itself could reload the same library for sibling interfaces, and member materialization then loaded it again.
