@@ -18018,3 +18018,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Keep the existing owner/mode-bit gate explicitly scoped as a partial policy check until the filesystem ACL question is resolved. Do not add unverified cgo or raw syscall code.
 - References reviewed: https://man.openbsd.org/OpenBSD-8.0/intro.2 and https://man.openbsd.org/OpenBSD-current/intro.2.
 - Progress: generic OpenBSD permission semantics are grounded; filesystem-specific ACL coverage and native validation remain open.
+
+
+## 2026-12-22 — FreeBSD 16 WAL lease marker exclusive quarantine implementation
+
+- [x] Add a FreeBSD-only runtime release gate using `kern.osreldate >= 1600000`; do not invoke syscall 602 on FreeBSD 15.x.
+- [x] Implement FreeBSD 16 `renameat2(AT_RENAME_NOREPLACE)` through the verified syscall number and flag, anchored to the retained directory descriptor.
+- [x] Use a bounded random quarantine basename, verify the quarantined inode/type/single-link property, and restore with no-replace semantics on verification or unlink failure.
+- [x] Treat unsupported filesystem flag errors as failures; never fall back to ordinary `Renameat` after the atomic operation reports an error.
+- [x] Preserve the existing descriptor-relative unlink behavior for FreeBSD before 16.0 and for OpenBSD, NetBSD, and DragonFly; their final-component race limitation remains explicit.
+- [x] Add grouped FreeBSD regression coverage in `host_argument_platform_nonlinux_test.go` for successful atomic quarantine and a stable-name replacement injected after identity validation. The test skips on FreeBSD kernels before 16.0.
+- [ ] Run gofmt, focused WAL tests, full tests, race, vet, and FreeBSD cross-compilation/native tests on an assigned runner.
+- [ ] Inspect the new Actions runs and repair any actual compile/test failures. Current CI runner allocation issue #10 remains open.
+- Implementation commit: `fe048016`; grouped regression commits: `d9e235b9`, `90ec2f10`; comment clarification: recorded separately.
+- Progress: implementation and regression coverage committed; runner-backed validation pending.
