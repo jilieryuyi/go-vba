@@ -1311,3 +1311,47 @@ func TestWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing.T) {
 		t.Fatalf("pinned-directory temp was unexpectedly removed after parent replacement: %v", err)
 	}
 }
+
+
+func TestWALSnapshotPinnedTempCleanupContinuesAfterSymlink(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	link := filepath.Join(root, prefix+"a-linked.tmp")
+	orphan := filepath.Join(root, prefix+"z-orphan.tmp")
+	target := filepath.Join(t.TempDir(), "outside")
+	const sentinel = "pinned cleanup symlink target"
+	if err := os.WriteFile(target, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := os.WriteFile(orphan, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("pinned cleanup succeeded despite a symlink temp entry")
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("rejected symlink was removed: %v", err)
+	}
+	if _, err := os.Lstat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("safe orphan was not removed after symlink rejection: %v", err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != sentinel {
+		t.Fatalf("symlink target changed: got %q, want %q", got, sentinel)
+	}
+}
