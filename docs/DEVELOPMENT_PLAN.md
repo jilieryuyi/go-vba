@@ -14214,3 +14214,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - CI: push run #27113 (ID 50734864471) for source commit c661ce1c is pending with no completed result yet; do not count it as a pass.
 - Progress: failed-HRESULT output cleanup and nested-reference lifetime/error propagation hardened; focused regression seams and executable CI validation remain open.
 - Commit: c661ce1ce41eb72c4ca8cc2633b6fde07809c300.
+
+
+## 2026-12-21 — ImplementedTypes output-reference and dual-error preservation
+
+- [x] On failed GetRefTypeInfo HRESULT, inspect and safely release an unexpected non-nil child ITypeInfo output; retain both HRESULT and release error when cleanup validation fails.
+- [x] Preserve child ITypeInfo Close errors alongside metadata/containing-library failures with errors.Join.
+- [x] Keep panic-safe deferred Close and normal-path explicit Close; reuse the existing native TypeLib implementation and test module.
+- [ ] Validate Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; runner execution remains pending/cancelled.
+- Progress: ImplementedTypes now follows the same failed-output and dual-error ownership policy as the nested TYPEDESC path. Runtime validation and targeted fault-injection coverage remain open.
+- Commit: 4a2ee62d3e00245c7c64eff371393654f47067e8.
