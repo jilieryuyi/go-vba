@@ -883,11 +883,12 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 			if setter == nil {
 				continue
 			}
-			parameters := visibleAutomationPropertyParameters(setter)
-			if len(parameters) == 0 {
+			if len(setter.Parameters) == 0 {
 				return fmt.Errorf("property %q accessor %s must declare a final value parameter", family.name, setter.InvokeKind)
 			}
-			value := parameters[len(parameters)-1]
+			// The final descriptor parameter is the assigned value. Do not
+			// discard a trailing retval/LCID slot before validating its role.
+			value := setter.Parameters[len(setter.Parameters)-1]
 			direction := effectiveParameterDirection(value)
 			if direction == DirectionOut || direction == DirectionInOut ||
 				(value.HasParamFlags && value.ParamFlags&(ParamFlagOut|ParamFlagRetval|ParamFlagLCID) != 0) {
