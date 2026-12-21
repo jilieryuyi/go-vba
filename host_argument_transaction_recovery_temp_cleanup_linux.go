@@ -34,7 +34,13 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 	return cleanupRecoveryTempsAtRootWithEnumerationHook(root, expected, prefixes, nil)
 }
 
-func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.FileInfo, prefixes []string, afterEnumeration func() error) (retErr error) {
+func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.FileInfo, prefixes []string, afterEnumeration func() error) error {
+	return cleanupRecoveryTempsAtRootWithSyncHook(root, expected, prefixes, func(dir *os.File) error { return dir.Sync() }, afterEnumeration)
+}
+
+// The sync callback is invocation-scoped so directory durability failures can
+// be tested deterministically without process-wide hooks.
+func cleanupRecoveryTempsAtRootWithSyncHook(root string, expected os.FileInfo, prefixes []string, syncDirectory func(*os.File) error, afterEnumeration func() error) (retErr error) {
 	dir, err := openVerifiedRecoveryRoot(root, expected)
 	if err != nil {
 		return err
@@ -57,6 +63,7 @@ func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.File
 	// allowing concurrent activity after enumeration to replace its name.
 	enumeratedInfo := make(map[string]os.FileInfo)
 	enumerationErrors := make(map[string]error)
+	cleanupAttempted := false
 	for _, name := range names {
 		matched := false
 		for _, prefix := range prefixes {
@@ -144,8 +151,18 @@ func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.File
 			retErr = errors.Join(retErr, fmt.Errorf("govba: recovery temp %s changed after directory enumeration", name))
 			continue
 		}
+		cleanupAttempted = true
 		if err := cleanupRecoveryTempEntryAtRootWithHooks(root, directoryInfo, name, enumInfo, nil, nil); err != nil && !errors.Is(err, os.ErrNotExist) {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: remove orphan recovery temp %s: %w", name, err))
+		}
+	}
+	// Sync after any cleanup attempt (including quarantine/restore failures),
+	// and on a clean empty pass so a retry can persist an earlier failed sync.
+	if cleanupAttempted || retErr == nil {
+		if syncDirectory == nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: persist recovery temp cleanup: directory sync callback is unavailable"))
+		} else if syncErr := syncDirectory(dir); syncErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: persist recovery temp cleanup: %w", syncErr))
 		}
 	}
 	return retErr
