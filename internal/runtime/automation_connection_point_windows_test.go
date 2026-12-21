@@ -221,9 +221,11 @@ func TestNativeAutomationFindConnectionPointFailedHRESULTRetainsUnexpectedOutput
 		return failedHRESULT
 	}
 	panicCause := errors.New("injected IConnectionPoint Release panic")
-	var containerReleases, pointReleases int
+	var sourceReleases, containerReleases, pointReleases int
 	nativeCOMReleaseCall = func(function, pointer uintptr) {
 		switch pointer {
+		case sourcePointer:
+			sourceReleases++
 		case containerPointer:
 			containerReleases++
 		case pointPointer:
@@ -250,6 +252,7 @@ func TestNativeAutomationFindConnectionPointFailedHRESULTRetainsUnexpectedOutput
 		t.Fatalf("Release attempts after retry: container=%d point=%d want=1/2", containerReleases, pointReleases)
 	}
 	if err := sta.Do(func() error { return source.Close() }); err != nil { t.Fatalf("close source reference: %v", err) }
+	if sourceReleases != 1 { t.Fatalf("source Release count=%d want=1", sourceReleases) }
 }
 
 
