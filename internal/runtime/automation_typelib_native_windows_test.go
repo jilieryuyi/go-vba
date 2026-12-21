@@ -383,6 +383,9 @@ func TestNativeAutomationVariantDefaultDecimal(t *testing.T) {
 	}{
 		{name: "integer", lo: 12345, want: "12345"},
 		{name: "fraction", scale: 2, lo: 12345, want: "123.45"},
+		{name: "fraction preserves trailing zeroes", scale: 2, lo: 100, want: "1.00"},
+		{name: "zero preserves scale", scale: 2, lo: 0, want: "0.00"},
+		{name: "negative zero is normalized", scale: 2, sign: 0x80, lo: 0, want: "0.00"},
 		{name: "negative fraction", scale: 4, sign: 0x80, lo: 1, want: "-0.0001"},
 		{name: "high word", hi: 1, want: "18446744073709551616"},
 		{name: "maximum coefficient scale 28", scale: 28, hi: 0xffffffff, lo: 0xffffffffffffffff, want: "7.9228162514264337593543950335"},
