@@ -43,6 +43,12 @@ const (
 	FuncFlagImmediateBind uint16 = 0x1000
 )
 
+// FuncFlagKnownMask contains the documented FUNCFLAGS bits through FIMMEDIATEBIND.
+const FuncFlagKnownMask uint16 = FuncFlagRestricted | FuncFlagSource | FuncFlagBindable |
+	FuncFlagRequestEdit | FuncFlagDisplayBind | FuncFlagDefaultBind | FuncFlagHidden |
+	FuncFlagUsesGetLastError | FuncFlagDefaultCollelem | FuncFlagUIDefault |
+	FuncFlagNonBrowsable | FuncFlagReplaceable | FuncFlagImmediateBind
+
 // VARFLAGS values from OLE Automation. Raw bits are also retained on Variable.
 const (
 	VarFlagReadOnly        uint16 = 0x0001
