@@ -1919,3 +1919,58 @@ func TestWALSnapshotPinnedTempCleanupDetectsWALReplacementDuringQuarantine(t *te
 		t.Fatalf("original WAL inode was not preserved: original=%v pinned=%v errors=%v/%v", originalInfo, pinnedInfo, originalErr, pinnedErr)
 	}
 }
+
+
+func TestWALSnapshotPinnedTempCleanupDetectsWALReplacementAfterEnumeration(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"owned.tmp")
+	if err := os.WriteFile(temp, []byte("stale snapshot temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalWAL := walPath + ".original"
+	const replacementPayload = "replacement installed after enumeration"
+	enumerationCalls := 0
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return got.Sync()
+	}, func() error {
+		enumerationCalls++
+		if err := os.Rename(walPath, originalWAL); err != nil {
+			return err
+		}
+		return os.WriteFile(walPath, []byte(replacementPayload), 0600)
+	}, nil)
+	if !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("cleanup error = %v, want WAL path replacement error", err)
+	}
+	if enumerationCalls != 1 {
+		t.Fatalf("after-enumeration hook calls = %d, want 1", enumerationCalls)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync callback calls = %d, want 1", syncCalls)
+	}
+	if _, statErr := os.Lstat(temp); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("stale temp remains after pinned-directory cleanup: %v", statErr)
+	}
+	got, readErr := os.ReadFile(walPath)
+	if readErr != nil || string(got) != replacementPayload {
+		t.Fatalf("replacement WAL changed: data=%q err=%v", got, readErr)
+	}
+	originalInfo, originalErr := os.Stat(originalWAL)
+	pinnedInfo, pinnedErr := walFile.Stat()
+	if originalErr != nil || pinnedErr != nil || !os.SameFile(originalInfo, pinnedInfo) {
+		t.Fatalf("original WAL inode was not preserved: original=%v pinned=%v errors=%v/%v", originalInfo, pinnedInfo, originalErr, pinnedErr)
+	}
+}
