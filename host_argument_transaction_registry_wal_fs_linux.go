@@ -99,14 +99,6 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	return file.Stat()
 }
 
-// beforeWALLeaseMarkerQuarantine is a deterministic test seam for the
-// last-moment replacement race. Production leaves it as a no-op.
-var beforeWALLeaseMarkerQuarantine = func(string) error { return nil }
-
-// afterWALLeaseMarkerQuarantine injects a deterministic replacement after the
-// atomic rename and before the quarantined entry is opened and verified.
-var afterWALLeaseMarkerQuarantine = func(string, string) error { return nil }
-
 const (
 	linuxRenameAt2NoReplace = 1
 	linuxRenameAt2AMD64     = 316
@@ -161,6 +153,18 @@ func renameat2NoReplace(dirFD int, oldName, newName string) error {
 // quarantine-name unlink conditional on inode identity; callers must not
 // assume protection from an adversary that can mutate the same directory.
 func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
+	return removeHostArgumentTransactionWALLeaseMarkerWithHooks(path, directoryInfo, markerInfo, nil, nil)
+}
+
+// The optional callbacks are scoped to one invocation so tests can exercise
+// replacement races without mutating process-wide state or contaminating
+// concurrent WAL operations.
+func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
+	path string,
+	directoryInfo, markerInfo os.FileInfo,
+	beforeQuarantine func(string) error,
+	afterQuarantine func(string, string) error,
+) error {
 	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
 	}
@@ -186,8 +190,10 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	if err != nil || !openedMarkerInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedMarkerInfo) {
 		return fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal")
 	}
-	if err := beforeWALLeaseMarkerQuarantine(path); err != nil {
-		return fmt.Errorf("govba: prepare WAL writer lease marker quarantine: %w", err)
+	if beforeQuarantine != nil {
+		if err := beforeQuarantine(path); err != nil {
+			return fmt.Errorf("govba: prepare WAL writer lease marker quarantine: %w", err)
+		}
 	}
 
 	token := make([]byte, 16)
@@ -198,9 +204,11 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	if err := renameat2NoReplace(dirFD, markerName, quarantineName); err != nil {
 		return fmt.Errorf("govba: quarantine WAL writer lease marker atomically: %w", err)
 	}
-	if err := afterWALLeaseMarkerQuarantine(path, quarantineName); err != nil {
-		restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
-		return errors.Join(fmt.Errorf("govba: after WAL writer lease marker quarantine: %w", err), restoreErr)
+	if afterQuarantine != nil {
+		if err := afterQuarantine(path, quarantineName); err != nil {
+			restoreErr := renameat2NoReplace(dirFD, quarantineName, markerName)
+			return errors.Join(fmt.Errorf("govba: after WAL writer lease marker quarantine: %w", err), restoreErr)
+		}
 	}
 
 	quarantineFD, err := syscall.Openat(dirFD, quarantineName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
