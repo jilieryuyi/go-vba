@@ -13235,3 +13235,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Windows test, native Automation suite, Vet/checkptr, and Linux full suite when Actions runners start.
 - Commit: `9846cfd25acc6675a79870d3213d275d481dd894`.
 - Status: regression authored; execution evidence pending.
+
+
+
+## 2026-12-21 — A4 Connection Point Unadvise/Close lifetime audit
+
+- [x] Re-audited the current `NativeAutomationEventSubscription.Unadvise` and `NativeAutomationConnectionPoint.Close` concurrency boundary on main: the active-subscription reservation remains held throughout native Unadvise and is decremented only after successful completion.
+- [x] Confirmed existing tests already cover concurrent Unadvise exclusion, failed-HRESULT cookie retention and Close rejection, panic retry, Close during in-flight Advise, Close during in-flight Unadvise, and concurrent/failing final Release.
+- [x] Reused the existing `automation_connection_point_windows_test.go` coverage; no redundant test or new file was added.
+- [ ] Run focused Windows amd64 Connection Point/Event Sink tests, native Automation/Vet, and Linux full/race/Vet checks when Actions runners execute.
+- Status: A4 Unadvise/Close lifetime review complete by source and existing regression inspection; executable validation remains pending. Overall A4 and A5 remain open.
+- CI evidence at review: main HEAD `63302681b5ed59b6e6ac8cd73e27dbbc1e922e26`; Actions run #26811 (ID `50712227267`) and the immediately preceding main runs were queued, with no job execution evidence. Queued runs are not counted as passes.
