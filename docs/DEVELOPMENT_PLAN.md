@@ -17863,3 +17863,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Implementation commit: `4bbfc385`; grouped regression commit: `abf2f9f5`; trust-boundary comment: `1816b2be`.
 - Progress: implementation, regression, and boundary documentation committed; runtime and formatting verification remain pending.
 - CI checkpoint at the time of this plan update: run #28400 (ID `50899514122`) targets the grouped regression commit and is queued; run #28399 (ID `50899494236`) targets the implementation commit and is queued. Neither provides test execution evidence.
+
+
+### Cross-platform compilation follow-up — Darwin quarantine test seam
+
+- [x] Audit the build constraints: `host_argument_platform_nonlinux_test.go` is compiled on Windows and generic non-Linux targets as well as Darwin, even though the new regression skips at runtime off Darwin.
+- [x] Add matching no-op/delegating helper definitions to the Windows and generic fallback platform files so the shared non-Linux test source compiles on those targets; the Darwin-specific hook remains active only in the Darwin implementation.
+- [ ] Confirm Windows and generic cross-compilation in executed CI; current Actions runs remain queued and no compile result is available.
+- Progress: compile-time symbol coverage committed as `c11fb642` (Windows) and `77425278` (generic fallback); runtime validation remains pending.
