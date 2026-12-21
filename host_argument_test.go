@@ -31842,3 +31842,60 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsParentDirectoryRepla
 		t.Fatalf("close WAL after restoring original directory: %v", err)
 	}
 }
+
+
+// TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory verifies
+// that the rollback path used after post-create verification failure never
+// removes a marker from a replacement parent directory.
+func TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory(t *testing.T) {
+	parent := t.TempDir()
+	directory := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(directory, "registry.wal")
+	markerPath := walPath + ".writer-lock"
+	file, err := os.OpenFile(markerPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write([]byte("created marker")); err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	createdInfo, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directory, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("replacement marker")
+	if err := os.WriteFile(markerPath, replacement, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(markerPath, directoryInfo, createdInfo); err == nil {
+		t.Fatal("failed-acquire cleanup accepted a replaced parent directory")
+	}
+	got, err := os.ReadFile(markerPath)
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got %q, want %q", got, replacement)
+	}
+}
