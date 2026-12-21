@@ -566,6 +566,32 @@ func TestNativeAutomationValidateVariableMetadataValue(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateVariableVARTYPE(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		declared uint16
+		value typelib.AutomationValue
+		wantError bool
+	}{
+		{name: "matching signed long", declared: 3, value: typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}},
+		{name: "VT_INT uses signed long storage", declared: 22, value: typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}},
+		{name: "matching unsigned long", declared: 19, value: typelib.AutomationValue{Kind: typelib.VariantUI4, Uint64: 7}},
+		{name: "missing error sentinel", declared: 10, value: typelib.AutomationValue{Kind: typelib.VariantMissing}},
+		{name: "variant accepts scalar", declared: 12, value: typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: "value"}},
+		{name: "user-defined enum accepts integer payload", declared: 29, value: typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}},
+		{name: "mismatched signedness", declared: 3, value: typelib.AutomationValue{Kind: typelib.VariantUI4}, wantError: true},
+		{name: "mismatched string", declared: 8, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
+		{name: "unsupported modifier", declared: 0x2003, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateVariableVARTYPE(tc.declared, &tc.value)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("validation error = %v, wantError %v", err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateVariableValue(t *testing.T) {
 	for _, tc := range []struct {
 		name string
