@@ -186,7 +186,7 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 			if current.Kind() != field.Kind {
 				return fmt.Errorf("%s: destination has kind %s, want %s", field.Name, current.Kind(), field.Kind)
 			}
-			if field.EnumTypeIdentity != "" {
+			if field.Kind == runtime.LongKind {
 				if err := validateVBAUDTDestinationEnumShape(current, field.EnumTypeName, field.EnumTypeIdentity); err != nil {
 					return fmt.Errorf("%s: %w", field.Name, err)
 				}
@@ -220,7 +220,7 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 			if defaultValue.Kind() != field.ElementKind {
 				return fmt.Errorf("%s default element: destination has kind %s, want %s", field.Name, defaultValue.Kind(), field.ElementKind)
 			}
-			if field.ElementEnumTypeIdentity != "" {
+			if field.ElementKind == runtime.LongKind {
 				if defaultErr := validateVBAUDTDestinationEnumShape(defaultValue, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); defaultErr != nil {
 					return fmt.Errorf("%s default element: %w", field.Name, defaultErr)
 				}
@@ -240,7 +240,7 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 			if element.Kind() != field.ElementKind {
 				return fmt.Errorf("%s element %d: destination has kind %s, want %s", field.Name, index, element.Kind(), field.ElementKind)
 			}
-			if field.ElementEnumTypeIdentity != "" {
+			if field.ElementKind == runtime.LongKind {
 				if err := validateVBAUDTDestinationEnumShape(element, field.ElementEnumTypeName, field.ElementEnumTypeIdentity); err != nil {
 					return fmt.Errorf("%s element %d: %w", field.Name, index, err)
 				}
