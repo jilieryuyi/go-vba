@@ -68,3 +68,14 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Existing coverage already exercises dimension order and HRESULT errors, invalid/inverted bounds, element count and row-major indexing, temporary VARIANT cleanup retry, nested SAFEARRAY copy lifetime, read leases, partial decode rollback, reentrant close, and deferred destroy retry. No redundant test file was added.
 - No source-code change is justified by this audit alone. The next SAFEARRAY action is to classify the 65 test sites and determine whether the test seams can be made typed without changing the production ABI or weakening the fake-native boundary.
 - A2 remains in progress until test-site classification and the Windows CI run are complete.
+
+## BYREF native allocation ownership correction (2026-12-21)
+
+- Reviewed `automation_byref_windows.go` around allocation, scalar/DECIMAL/VARIANT reads and writes, [out] initialization, cleanup, and retryable close.
+- Confirmed `NativeAutomationByRefArgument.pointer` is the raw address returned by Windows `CoTaskMemAlloc`, not a Go heap pointer. The old implementation repeatedly converted this stored uintptr back into Go pointers for byte-slice and VARIANT access.
+- Added a typed `storage unsafe.Pointer` view at the allocation boundary and routed all Go-side access to the CoTaskMem block through that typed field. Kept the raw uintptr separately for Win32 ABI calls and the existing public `Pointer() uintptr` contract. The typed view is cleared when the native allocation is freed.
+- Changed the native DECIMAL codec helpers to accept `unsafe.Pointer`, updated the VARIANT writer and the existing ByRef decimal test in place. No new test file was created.
+- Commits: `f05cc90837459628c055984db54beeb66f49b380` (typed storage owner), `a193676e1993696033af8246dd7dc98874a846d7` (typed DECIMAL caller), `02c9573f6b101284d09d50c5c9178c19bcce1425` (test), `99dbc252a686f890fe257f5107a9d38fd20ace56` (initialize through typed view).
+- Static follow-up: the 26 source diagnostic lines in this file now use the typed owner for the allocation-backed memory accesses; one intentional conversion remains at the `CoTaskMemAlloc` boundary, where a Windows-native allocation address is first represented as `unsafe.Pointer`. The remaining conversion must be checked against the actual Windows Vet output before claiming the diagnostic is resolved.
+- Validation: GitHub Actions run #26558 (run ID `50702776574`) is queued for both Go 1.23 Linux tests and Windows native Automation. No test or Vet pass is claimed until those jobs execute.
+- A3 remains in progress: ByRef ownership correction is committed, but the 42 ByRef test diagnostics and remaining Variant/marshalling sites still need semantic classification and CI validation.
