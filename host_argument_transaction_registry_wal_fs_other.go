@@ -202,6 +202,12 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 }
 
 func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (*os.File, error) {
+	return openHostArgumentTransactionWALSnapshotWithHook(directory, walPath, nil)
+}
+
+// The hook makes the snapshot pathname replacement window deterministic in
+// portable regression tests; production callers always use the hook-free wrapper.
+func openHostArgumentTransactionWALSnapshotWithHook(directory *os.File, walPath string, beforeOpen func() error) (*os.File, error) {
 	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, walPath); err != nil {
 		return nil, err
 	}
@@ -212,6 +218,11 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	}
 	if !before.Mode().IsRegular() {
 		return nil, fmt.Errorf("govba: WAL snapshot is not a regular file")
+	}
+	if beforeOpen != nil {
+		if err := beforeOpen(); err != nil {
+			return nil, err
+		}
 	}
 	file, err := os.Open(path)
 	if err != nil {
