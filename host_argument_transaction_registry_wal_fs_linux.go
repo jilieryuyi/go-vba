@@ -16,6 +16,22 @@ import (
 	"unsafe"
 )
 
+// createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory creates the marker
+// relative to the directory handle retained by the lease for its entire lifetime.
+func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.File, path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
+	if directory == nil || expectedDirectory == nil || !expectedDirectory.IsDir() {
+		return nil, fmt.Errorf("govba: pinned WAL writer lease directory identity is unavailable")
+	}
+	pinnedInfo, err := directory.Stat()
+	if err != nil { return nil, fmt.Errorf("govba: inspect pinned WAL writer lease directory: %w", err) }
+	if !pinnedInfo.IsDir() || !os.SameFile(expectedDirectory, pinnedInfo) {
+		return nil, fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
+	fd, err := syscall.Openat(int(directory.Fd()), filepath.Base(path), syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, uint32(mode.Perm()))
+	if err != nil { return nil, err }
+	return os.NewFile(uintptr(fd), path), nil
+}
+
 // createHostArgumentTransactionWALWriterLeaseMarker pins the parent and
 // creates the marker relative to that directory, avoiding a pathname swap
 // between parent verification and O_EXCL creation.
