@@ -16709,3 +16709,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Linux focused/full/race/Vet and supported-architecture CI; no local execution is claimed.
 - [ ] Continue audit of WAL snapshot temp cleanup and checkpoint publication close/unlink error reporting.
 - Progress: implementation committed as `394cdacaa8c16dce1266a374a5fa041ae99e3512`; runtime validation pending queued Actions.
+
+## 2026-12-22 — Surface Linux WAL snapshot temporary cleanup failures
+
+- [x] Preserve the primary checkpoint publication/write error while joining failures to close an unpublished temporary snapshot and remove its directory entry.
+- [x] Track whether the temp handle has already been closed so cleanup does not double-close it after the explicit close attempt.
+- [x] Treat an already-absent temp entry as successfully cleaned; retain other unlink errors for diagnosis.
+- [ ] Run Linux checkpoint-focused/full/race/Vet tests and verify failure injection behavior on actual CI runners.
+- Progress: implementation committed as `a81b829bbc6760cdb778b83098d2ad6250ea256a`; runtime validation pending.
