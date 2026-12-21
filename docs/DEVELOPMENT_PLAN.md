@@ -13631,3 +13631,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and cross-compilation remain pending Actions execution.
 - Status: regression authored and committed; executable validation pending. No test pass is claimed.
 - Test commit: `80991837ec5e891b73296f3e0058ab585b2162b9`.
+
+
+## 2026-12-21 — Host ByRef concurrent Close retry serialization
+
+- [x] Extend `internal/interpreter/host_argument_transaction_concurrency_test.go` with a blocked transient Close retry and a concurrent second retry caller.
+- [x] Verify the first retry can fail while the waiting retry proceeds and succeeds without concurrent adapter Close calls.
+- [x] Verify successful completion clears the retained Close error and later callback calls are idempotent.
+- [x] Assert exactly one initial Close and two serialized retries; reuse the existing test module.
+- [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and cross-compilation remain pending Actions execution.
+- Status: regression authored and committed; executable validation pending. No test pass is claimed.
+- Test commit: `6759aa1344d303e56eae5f34c78ddb67ba5afe07`.
