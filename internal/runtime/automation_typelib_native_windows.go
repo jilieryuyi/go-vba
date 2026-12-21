@@ -178,15 +178,17 @@ func (library *NativeAutomationTypeLibrary) Close() error {
 	}
 	attempt := &nativeAutomationTypeLibraryCloseAttempt{done: make(chan struct{})}
 	library.closeAttempt = attempt
+	// Hide the pointer from other methods while Release runs outside the lock.
+	library.pointer = 0
 	library.mu.Unlock()
 
-	// Keep ownership until Release succeeds; failed callbacks remain retryable.
+	// A failed Release restores ownership so the caller can retry.
 	err := releaseNativeAutomationInterface(pointer)
 	runtime.KeepAlive(library)
 
 	library.mu.Lock()
-	if err == nil && library.pointer == pointer {
-		library.pointer = 0
+	if err != nil && library.pointer == 0 {
+		library.pointer = pointer
 	}
 	attempt.err = err
 	library.closeAttempt = nil
@@ -2177,16 +2179,17 @@ func (info *NativeAutomationTypeInfo) Close() error {
 	}
 	attempt := &nativeAutomationTypeInfoCloseAttempt{done: make(chan struct{})}
 	info.closeAttempt = attempt
+	// Hide the pointer from other methods while Release runs outside the lock.
+	info.pointer = 0
 	info.mu.Unlock()
 
-	// Release outside the wrapper lock. Keep the pointer owned until Release
-	// succeeds so a recovered callback panic or lookup error can be retried.
+	// A recovered callback panic or lookup error restores ownership for retry.
 	err := releaseNativeAutomationInterface(pointer)
 	runtime.KeepAlive(info)
 
 	info.mu.Lock()
-	if err == nil && info.pointer == pointer {
-		info.pointer = 0
+	if err != nil && info.pointer == 0 {
+		info.pointer = pointer
 	}
 	attempt.err = err
 	info.closeAttempt = nil
