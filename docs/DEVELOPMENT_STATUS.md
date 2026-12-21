@@ -25065,3 +25065,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push Actions Run #27853 (ID `50838546032`) is queued. The Jobs API exposes Linux Go 1.23 and Windows native Automation jobs, both still queued with no executed steps/logs.
 - Combined commit status has no completed status checks. No pass or source failure is inferred from this state.
 - Legacy `GODEBUG=panicnil=1` subprocess regression is now included in the existing `govba_test.go`; Windows and Linux runner validation remain required.
+
+
+## 2026-12-21 — Transaction recovery registry audit and formatting correction
+
+- Rechecked the subprocess regression that forces legacy `recover()==nil` behavior using `GODEBUG=panicnil=1`; it tests both Stage and Publish callback boundaries in the existing `govba_test.go`.
+- Corrected the Go import block ordering in `govba_test.go` after adding `os` and `os/exec`. This avoids a predictable `gofmt -l` failure; commit `c7a08c9de348a1b91703191a8bf46cf693e4e364`.
+- Audited `MemoryHostArgumentTransactionOperationRegistry` reservation/fingerprint handling, compare-and-transition constraints, irreversible commit-decision preservation, recovery fencing epoch checks, and authoritative abort-evidence requirements. No further confirmed defect was found in this pass.
+- CI: latest observed run #27853 (ID `50838546032`) remains queued with Linux Go 1.23 and Windows native Automation jobs showing no steps/logs. No runner-backed validation is claimed. Run lookup for the later formatting-only commit returned no associated push run at inspection time.
+- Required Linux format/full/race/Vet and Windows format/full/native Automation/Vet/checkptr plus Windows amd64/arm64 cross-compilation remain pending. Continue source audits and resolve concrete runner diagnostics; do not weaken or skip validation.
