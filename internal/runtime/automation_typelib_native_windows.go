@@ -329,21 +329,22 @@ func nativeAutomationReleaseTypeInfoDescriptor(function, infoPointer, descriptor
 		return errors.Join(retainErr, releaseErr)
 	}
 	var cleanup AutomationResourceScope
-	owner, err := cleanup.Own(func() error {
-		return releaseNativeAutomationInterface(infoPointer)
-	})
-	if err != nil {
-		_ = releaseNativeAutomationInterface(infoPointer)
-		return &NativeAutomationTypeInfoDescriptorReleaseError{
-			Cause: fmt.Errorf("register ITypeInfo owner cleanup: %w", err), Cleanup: &cleanup,
+	descriptorReleased := false
+	if _, err := cleanup.Own(func() error {
+		if !descriptorReleased {
+			if releaseErr := runNativeAutomationCallback("ITypeInfo."+method, func() error {
+				nativeTypeInfoDescriptorReleaseCall(function, infoPointer, descriptorPointer)
+				return nil
+			}); releaseErr != nil {
+				return releaseErr
+			}
+			descriptorReleased = true
 		}
-	}
-	if _, err := cleanup.OwnAfter(func() error {
-		return runNativeAutomationCallback("ITypeInfo."+method, func() error {
-			nativeTypeInfoDescriptorReleaseCall(function, infoPointer, descriptorPointer)
-			return nil
-		})
-	}, owner); err != nil {
+		// Release the extra ITypeInfo reference only after the descriptor is
+		// released. If this Release panics, retry skips the already-freed descriptor.
+		return releaseNativeAutomationInterface(infoPointer)
+	}); err != nil {
+		_ = releaseNativeAutomationInterface(infoPointer)
 		return &NativeAutomationTypeInfoDescriptorReleaseError{
 			Cause: fmt.Errorf("register ITypeInfo.%s cleanup: %w", method, err), Cleanup: &cleanup,
 		}
