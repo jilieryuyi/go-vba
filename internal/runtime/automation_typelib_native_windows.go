@@ -795,7 +795,7 @@ func nativeAutomationVARTYPEName(vt uint16) string {
 	case 10: return "Error"
 	case 11: return "Boolean"
 	case 12: return "Variant"
-	case 16: return "Byte"
+	case 16: return "SByte" // VT_I1 is signed; VT_UI1 is the VBA Byte type.
 	case 17: return "Byte"
 	case 18: return "Integer"
 	case 19: return "Long"

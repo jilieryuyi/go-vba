@@ -24444,3 +24444,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Windows native tests/Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified pending Actions runner execution.
 - Commits: `a8fbedd97a0afba0b9125c2a269b90b5165aafdd` (implementation), `60f377ca702c3ea8ae394923c8f847947184e780` (tests).
 - CI queue: inspect the newest run after these commits; earlier runs were repeatedly cancelled before jobs were exposed.
+
+
+## 2026-12-21 — Native VARTYPE signedness correction
+
+- [x] Corrected `VT_I1` from `Byte` to `SByte`; retained `VT_UI1` as `Byte`.
+- [x] Added regression assertions in the existing `automation_typelib_native_windows_test.go` file.
+- [ ] Windows native tests and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation await Actions execution.
+- Commit: pending this commit.

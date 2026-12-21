@@ -14041,3 +14041,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: source guard and focused regression authored/committed; runtime validation pending.
 - Commits: `a8fbedd9` (pointer validation), `60f377ca` (regression coverage).
 - Next: continue native TypeLib output-pointer ownership review and reconcile the queued Actions run; do not treat cancelled or queued jobs as passing.
+
+
+## 2026-12-21 — Preserve signedness in native VARTYPE names
+
+- [x] Distinguish `VT_I1` (signed 8-bit integer) from `VT_UI1` (unsigned 8-bit VBA Byte) in the portable type-name adapter.
+- [x] Add adjacent assertions to the existing VARTYPE/calling-convention test; no new test file.
+- [ ] Verify Windows native tests, Linux full/race/Vet and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: small semantic mapping correction and regression authored; runner verification pending.
+- Commit: pending this commit.
+- Next: continue checking native descriptor mappings and wait for an actual non-cancelled CI result.
