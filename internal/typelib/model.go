@@ -104,9 +104,13 @@ const (
 	CallConventionMacro     CallingConvention = "macro"
 	CallConventionStdCall   CallingConvention = "stdcall"
 	CallConventionSysCall   CallingConvention = "syscall"
+	// CallConventionMPW is retained for source compatibility; native CALLCONV
+	// value 7 is MPW C declaration, not this legacy generic label.
 	CallConventionMPW       CallingConvention = "mpw"
 	CallConventionMPWCDecl  CallingConvention = "mpw-cdecl"
+	CallConventionMPWPascal CallingConvention = "mpw-pascal"
 	CallConventionFPFastCall CallingConvention = "fpfastcall"
+	// CallConventionPPC is retained for source compatibility but is not a CALLCONV value.
 	CallConventionPPC     CallingConvention = "ppc"
 )
 
