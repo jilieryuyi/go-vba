@@ -24869,3 +24869,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Audited the consolidated SAFEARRAY partial-decode cleanup regressions and Event Sink lease/Close retry tests; retain current module grouping and avoid unnecessary new test files.
 - Pending: Windows amd64 SAFEARRAY/Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. Continue independent source/test work and inspect logs when Actions allocates runners.
 - Plan update: commit `13b4f48a78cdd99dd72b3484c3e1c7cb8772eb6d`.
+
+## 2026-12-21 — Event Sink parameter direction metadata validation
+
+- Normalized caller-supplied event parameter direction strings (trim + lowercase) and reject values outside the documented empty, `in`, `out`, and `inout` set.
+- Validation occurs while building the metadata snapshot, before native allocations; invalid metadata therefore cannot leave partial COM storage behind.
+- Added table-driven invalid-token coverage, asserted zero allocator calls on rejection, and verified canonical storage for mixed-case/whitespace input.
+- Tests remain grouped in `internal/runtime/automation_event_sink_windows_test.go`; no new test file.
+- Implementation and regression source committed on `main`; focused Windows tests and the Linux/Windows CI matrix remain pending until Actions exposes actual runner jobs.
