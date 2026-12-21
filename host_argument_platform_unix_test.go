@@ -1,4 +1,4 @@
-//go:build unix
+//go:build darwin || freebsd || openbsd || netbsd || dragonfly
 package govba
 
 import (
