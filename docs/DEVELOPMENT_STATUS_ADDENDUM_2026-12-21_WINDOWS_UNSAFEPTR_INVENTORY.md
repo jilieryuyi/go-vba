@@ -227,3 +227,13 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Remaining dispatch/event-sink uintptr values are being treated as ABI object/vtable/function addresses or callback arguments until each owner/lifetime relationship is proven; no blanket conversions are planned.
 - Validation: current main push run #26648 remains queued (Linux and Windows jobs have not started). This source change is committed but not yet Windows-compiled or Vet-validated.
 - A4 remains in progress; A5 remains pending. Do not claim the 417-site historical diagnostic baseline is resolved until a post-change Windows Vet log is available.
+
+
+## Dispatch/Invoke ABI pointer classification follow-up (2026-12-21)
+
+- Re-inspected remaining unsafe pointer operations in `automation_dispatch_reference_windows.go` and `automation_invoke_windows.go` after the dispatch argument-buffer typed-owner correction.
+- `automation_dispatch_reference_windows.go` reads the vtable address from an owned native COM interface pointer. This is a foreign COM object/vtable address, not Go-managed storage; keep its ABI representation and do not reinterpret it as a Go heap pointer.
+- `automation_invoke_windows.go` traverses the native IDispatch vtable and its Invoke function slot. These are native COM ABI addresses. IID, EXCEPINFO, and argument-error addresses are Go-owned call-frame values passed synchronously across the syscall boundary and remain rooted by the invoking frame; DECIMAL and BSTR data are accessed through typed pointers after the call boundary.
+- No additional source edit was made because the reviewed conversions represent native ABI addresses or synchronously borrowed call-frame addresses, not the Go-owned uintptr round trip fixed in Dispatch argument construction. Avoid blanket conversion changes that would misclassify COM pointers.
+- Latest main at audit time: `f7bba6ce2469aa864ec858b361faa6756c76a939`; run #26651 has both Linux and Windows jobs queued and no steps. No post-fix Windows Vet output or test result is available. Historical 417 diagnostics remain a pre-fix inventory only.
+- Status: this classification increment is recorded; A4 callback review and A5 validation remain open.
