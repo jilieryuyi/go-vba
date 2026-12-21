@@ -1041,3 +1041,50 @@ func TestBSDWALWriterLeaseMarkerRemovalRejectsWritableDirectory(t *testing.T) {
 		t.Fatalf("marker was removed from an unsafe directory: %v", err)
 	}
 }
+
+
+func TestBSDWALWriterLeaseRemovalRejectsDarwinOnlyHook(t *testing.T) {
+	switch runtime.GOOS {
+	case "freebsd", "openbsd", "netbsd", "dragonfly":
+	default:
+		t.Skip("BSD descriptor-relative WAL lease implementation only")
+	}
+	directoryPath := filepath.Join(t.TempDir(), "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	if err := os.WriteFile(markerPath, []byte("verified marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hookCalled := false
+	err = removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+		directory, markerPath, directoryInfo, markerInfo,
+		func() error {
+			hookCalled = true
+			return nil
+		},
+	)
+	if err == nil {
+		t.Fatal("BSD removal silently accepted a Darwin-only quarantine hook")
+	}
+	if hookCalled {
+		t.Fatal("unsupported hook was unexpectedly invoked")
+	}
+	if _, err := os.Lstat(markerPath); err != nil {
+		t.Fatalf("unsupported hook changed marker entry: %v", err)
+	}
+}
