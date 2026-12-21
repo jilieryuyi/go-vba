@@ -63,3 +63,16 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] Review SAFEARRAY coordinate conversion against COM's right-to-left dimension numbering, including asymmetric non-zero lower bounds.
 - [ ] Review native SAFEARRAY element count and index API behavior at zero/maximum limits.
 - [ ] Continue nested SAFEARRAY ownership and cleanup retry tests in the existing grouped test modules.
+
+## Follow-up — COM multidimensional element index order
+
+- [x] Corrected `safeArrayIndices`: portable bounds remain left-to-right, but native `SafeArrayGetElement` / `SafeArrayPutElement` index vectors are emitted right-most dimension first (`rgIndices[0]`).
+- [x] Updated the existing 2-D non-zero-bound regression and added an asymmetric 3-D regression with unequal extents and distinct lower bounds.
+- [ ] CI validation pending: Windows native Automation and Linux Go jobs for the latest code commit have not yet completed.
+- Evidence: Microsoft Learn documents the right-most/least-significant dimension at `rgIndices[0]` for both GetElement and PutElement.
+- Commits: `1b6a4593ffbdfebfc3eaa1c33f70eedee98c40d5`, `4e4e9423a3b7144790069602f1838abc5c6b3add`.
+
+## Remaining A2 work
+
+- [ ] Add/verify an integration-level native round-trip test that asserts actual SAFEARRAY Get/Put values, not only the index-vector helper.
+- [ ] Continue nested SAFEARRAY ownership, cleanup retry, and re-entrant Close audit.
