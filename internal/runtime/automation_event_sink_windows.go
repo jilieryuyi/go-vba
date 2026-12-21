@@ -103,6 +103,16 @@ type NativeAutomationEventParameter struct {
 // metadata-aware event contract. References remain borrowed and usable only
 // until the native Invoke handler returns.
 func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAutomationEventParameter) ([]AutomationEventArgument, error) {
+	defaults := make([]Variant, len(parameters))
+	for i, parameter := range parameters {
+		if !parameter.HasDefault {
+			continue
+		}
+		if variantContainsObjectReference(parameter.Default) {
+			return nil, fmt.Errorf("event DISPID %d parameter %q has an unsupported object-reference default", call.DISPID, parameter.Name)
+		}
+		defaults[i] = parameter.Default.Clone()
+	}
 	if len(call.Arguments) > len(parameters) {
 		return nil, fmt.Errorf("event DISPID %d supplied %d arguments, metadata declares %d", call.DISPID, len(call.Arguments), len(parameters))
 	}
@@ -168,7 +178,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 				value := Missing()
 				missing := true
 				if metadata.HasDefault {
-					value = metadata.Default.Clone()
+					value = defaults[i].Clone()
 					missing = false
 				}
 				result[i] = AutomationEventArgument{
@@ -179,7 +189,7 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 					Optional: true,
 					ParameterType: metadata.ParameterType,
 					HasDefault: metadata.HasDefault,
-					Default: metadata.Default.Clone(),
+					Default: defaults[i].Clone(),
 				}
 				continue
 			}
@@ -1534,7 +1544,13 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 			if parameter.HasDefault && variantContainsObjectReference(parameter.Default) {
 				return nil, fmt.Errorf("event %q parameter %q has an unsupported object-reference default", name, parameter.Name)
 			}
-			parameter.Default = parameter.Default.Clone()
+			if parameter.HasDefault {
+				parameter.Default = parameter.Default.Clone()
+			} else {
+				// An unset default is semantically absent; do not retain or
+				// clone an irrelevant borrowed object reference.
+				parameter.Default = Variant{}
+			}
 			parameterName := strings.TrimSpace(parameter.Name)
 			if _, exists := parameterIDs[parameter.DISPID]; exists { return nil, fmt.Errorf("event %q has duplicate parameter DISPID %d", name, parameter.DISPID) }
 			parameterIDs[parameter.DISPID] = struct{}{}
