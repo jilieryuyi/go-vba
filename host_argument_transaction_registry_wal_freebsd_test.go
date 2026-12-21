@@ -121,8 +121,6 @@ func TestFreeBSDWALLeaseRemovalRefusesUnsupportedFilesystem(t *testing.T) {
 	}
 }
 
-
-
 func TestFreeBSDRecoveryTempRemovalRefusesUnsupportedFilesystem(t *testing.T) {
 	directoryPath := t.TempDir()
 	if err := os.Chmod(directoryPath, 0700); err != nil {
