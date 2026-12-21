@@ -463,7 +463,14 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	var record hostArgumentTransactionWALWriterLeaseRecord
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	var firstValue json.RawMessage
-	if decodeErr := decoder.Decode(&firstValue); decodeErr == nil {
+	decodeErr := decoder.Decode(&firstValue)
+	if decodeErr != nil && decodeErr != io.EOF {
+		var syntaxErr *json.SyntaxError
+		if !errors.As(decodeErr, &syntaxErr) || syntaxErr.Offset < int64(len(data)) {
+			return fmt.Errorf("govba: malformed WAL writer lease marker; refusing stale cleanup: %w", decodeErr)
+		}
+	}
+	if decodeErr == nil {
 		if err := json.Unmarshal(firstValue, &record); err != nil {
 			return fmt.Errorf("govba: WAL writer lease marker is a complete but invalid JSON value; refusing stale cleanup: %w", err)
 		}
