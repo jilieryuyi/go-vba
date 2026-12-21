@@ -173,9 +173,18 @@ func (l *Library) ResolveInterfaceMembersWithProvider(ctx context.Context, provi
 			if provider == nil {
 				return nil, fmt.Errorf("declaring type library %q requires a provider", key)
 			}
-			owner, err = loadReferencedLibrary(ctx, provider, l, identity.Library)
+			owner, err = provider.LoadTypeLibrary(ctx, identity.Library)
 			if err != nil {
 				return nil, fmt.Errorf("load declaring library %q for interface %q: %w", key, identity.Name, err)
+			}
+			if owner == nil {
+				return nil, fmt.Errorf("provider returned nil for declaring library %q", key)
+			}
+			if owner.Identity.Key() != key {
+				return nil, fmt.Errorf("provider returned library %q, want %q", owner.Identity.Key(), key)
+			}
+			if err := owner.Validate(); err != nil {
+				return nil, fmt.Errorf("declaring library %q is invalid: %w", key, err)
 			}
 			owners[key] = owner
 		}
