@@ -714,12 +714,13 @@ func TestResolveCoClassInterfacesWithProviderChecksTransitiveDeclarationsBeforeC
 		if len(resolved.Implemented) != 2 {
 			t.Fatalf("implemented interfaces = %d, want 2", len(resolved.Implemented))
 		}
-		if loads[libraries[Identity{GUID: "{COCLASS-TRANSITIVE-B}", Version: "1.0", LCID: "0"}.Key()].Identity.Key()] != 1 {
+		identityB := Identity{GUID: "{COCLASS-TRANSITIVE-B}", Version: "1.0", LCID: "0"}
+		if loads[identityB.Key()] != 1 {
 			t.Fatalf("shared transitive library loads = %#v, want B loaded once", loads)
 		}
 	})
 
-	t.Run("cached dependency cannot bypass declaring library reference", func(t *testing.T) {
+	t.Run("invalid transitive dependency is rejected despite cached snapshot", func(t *testing.T) {
 		root, libraries := build(false)
 		loads := make(map[string]int)
 		provider := resolverProviderFunc(func(_ context.Context, identity Identity) (*Library, error) {
@@ -731,8 +732,8 @@ func TestResolveCoClassInterfacesWithProviderChecksTransitiveDeclarationsBeforeC
 			return library.Clone(), nil
 		})
 		_, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), provider, "TransitiveObject")
-		if err == nil || !strings.Contains(err.Error(), "not declared by") {
-			t.Fatalf("undeclared transitive dependency error = %v, want declaration error", err)
+		if err == nil || !strings.Contains(err.Error(), "undeclared base type library") {
+			t.Fatalf("invalid transitive dependency error = %v, want snapshot validation error", err)
 		}
 		identityB := Identity{GUID: "{COCLASS-TRANSITIVE-B}", Version: "1.0", LCID: "0"}
 		if loads[identityB.Key()] != 1 {
