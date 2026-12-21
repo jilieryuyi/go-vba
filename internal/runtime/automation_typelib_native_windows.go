@@ -743,7 +743,7 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			defer syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
 			desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
 			if err := nativeAutomationValidateOptionalParameterCount(desc.OptionalParameterCount, desc.ParameterCount); err != nil {
-							return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
+				return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
 			}
 			entry := NativeAutomationFunctionMetadata{
 				MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
@@ -755,20 +755,20 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			}
 			returnType, typeErr := info.resolveTypeDescLocked(desc.Return.Type)
 			if typeErr != nil {
-							return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d return type: %w", index, typeErr)
+				return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d return type: %w", index, typeErr)
 			}
 			entry.ReturnType = returnType.Type
 			entry.ReturnTypeLibrary = returnType.TypeLibrary
 			params, paramsErr := nativeAutomationParameterArray(desc.Parameters, desc.ParameterCount)
 			if paramsErr != nil {
-							return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter array: %w", index, paramsErr)
+				return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter array: %w", index, paramsErr)
 			}
 			entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
 			for paramIndex, param := range params {
 				p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
 				parameterType, typeErr := info.resolveTypeDescLocked(param.Type)
 				if typeErr != nil {
-									return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d type: %w", index, paramIndex, typeErr)
+					return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d type: %w", index, paramIndex, typeErr)
 				}
 				p.Type = parameterType.Type
 				p.TypeLibrary = parameterType.TypeLibrary
@@ -776,7 +776,7 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 					param.Param.Flags, unsafe.Pointer(param.Param.Extra),
 				)
 				if defaultErr != nil {
-									return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, defaultErr)
+					return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, defaultErr)
 				}
 				p.HasDefault = hasDefault
 				p.Default = defaultValue
@@ -1134,21 +1134,21 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			}
 			variableType, typeErr := info.resolveTypeDescLocked(desc.Element.Type)
 			if typeErr != nil {
-							return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d type: %w", index, typeErr)
+				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d type: %w", index, typeErr)
 			}
 			entry.Type = variableType.Type
 			entry.TypeLibrary = variableType.TypeLibrary
 			if desc.VariableKind == 2 {
 				if desc.Value == 0 {
-									return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d is constant but has nil VARIANT pointer", index)
+					return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d is constant but has nil VARIANT pointer", index)
 				}
 				raw, readErr := nativeAutomationReadVariantPointer(desc.Value)
 				if readErr != nil {
-									return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, readErr)
+					return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, readErr)
 				}
 				decoded, decodeErr := nativeAutomationVariantDefault(raw)
 				if decodeErr != nil {
-									return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, decodeErr)
+					return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, decodeErr)
 				}
 				entry.HasValue = true
 				entry.Value = &decoded
