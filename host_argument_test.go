@@ -28041,6 +28041,30 @@ func (w *walBufferWriter) Write(data []byte) (int, error) {
 }
 
 // Source: host_argument_transaction_registry_wal_writer_lease_test.go
+func TestWALRejectsHardLinkAliasAcrossPlatforms(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "aliased.wal")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	alias := path + ".alias"
+	if err := os.Link(path, alias); err != nil {
+		t.Skipf("hard links unavailable on this filesystem: %v", err)
+	}
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err == nil {
+		_ = wal.Close()
+		t.Fatal("WAL open accepted a file with a hard-link alias")
+	}
+	if !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("open error=%v, want ErrHostArgumentTransactionWALPathReplaced", err)
+	}
+	for _, candidate := range []string{path, alias} {
+		if _, statErr := os.Stat(candidate); statErr != nil {
+			t.Fatalf("rejected open changed hard-link entry %q: %v", candidate, statErr)
+		}
+	}
+}
+
 func TestWALWriterLeaseCompetingProcessFailsClosed(t *testing.T) {
 	if path := os.Getenv("GOVBA_WAL_LEASE_COMPETITION_PATH"); path != "" {
 		_, err := OpenHostArgumentTransactionRegistryWAL(path)
