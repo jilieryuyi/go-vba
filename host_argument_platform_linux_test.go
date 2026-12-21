@@ -1266,3 +1266,48 @@ func TestWALSnapshotTempCleanupContinuesAfterNonRegularEntry(t *testing.T) {
 		t.Fatalf("symlink target changed: got %q, want %q", got, sentinel)
 	}
 }
+
+
+func TestWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing.T) {
+	parent := t.TempDir()
+	dirPath := filepath.Join(parent, "wal")
+	if err := os.Mkdir(dirPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(dirPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	moved := filepath.Join(parent, "wal-original")
+	if err := os.Rename(dirPath, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dirPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacementTemp := filepath.Join(dirPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"replacement.tmp")
+	if err := os.WriteFile(replacementTemp, []byte("replacement temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("cleanup accepted a replaced WAL parent directory")
+	}
+	if got, err := os.ReadFile(replacementTemp); err != nil || string(got) != "replacement temp" {
+		t.Fatalf("replacement-directory temp changed: got=%q err=%v", got, err)
+	}
+	originalTemp := filepath.Join(moved, walSnapshotTempPatternPrefix(walPath+".snapshot")+"original.tmp")
+	if err := os.WriteFile(originalTemp, []byte("pinned temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("cleanup unexpectedly accepted the replaced parent on retry")
+	}
+	if _, err := os.Stat(originalTemp); err != nil {
+		t.Fatalf("pinned-directory temp was unexpectedly removed after parent replacement: %v", err)
+	}
+}
