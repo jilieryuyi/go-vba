@@ -28621,6 +28621,47 @@ func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
 }
 
 
+func TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "release-sync-retry.wal")
+	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected lease directory sync failure")
+	syncCalls := 0
+	lease.syncDirectory = func(directory string) error {
+		syncCalls++
+		if syncCalls == 1 {
+			if directory != filepath.Dir(lease.path) {
+				t.Fatalf("sync directory = %q, want %q", directory, filepath.Dir(lease.path))
+			}
+			return injected
+		}
+		return syncWALSnapshotDirectory(directory)
+	}
+
+	if err := releaseHostArgumentTransactionWALWriterLease(path, lease); !errors.Is(err, injected) {
+		t.Fatalf("final release error = %v, want injected directory sync failure", err)
+	}
+	if _, err := os.Lstat(lease.path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker after failed directory sync = %v, want removed marker", err)
+	}
+
+	replacement, err := acquireHostArgumentTransactionWALWriterLease(path)
+	if err != nil {
+		t.Fatalf("reacquire did not retry pending directory sync: %v", err)
+	}
+	if syncCalls != 2 {
+		t.Fatalf("lease directory sync calls = %d, want retry call", syncCalls)
+	}
+	if replacement == lease {
+		t.Fatal("reacquire reused zero-reference lease after completing cleanup")
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(path, replacement); err != nil {
+		t.Fatalf("release replacement lease: %v", err)
+	}
+}
+
 func TestWALWriterLeaseProcessCrashPreservesAcknowledgedAppend(t *testing.T) {
 	if path := os.Getenv("GOVBA_WAL_LEASE_APPEND_CRASH_PATH"); path != "" {
 		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
