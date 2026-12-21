@@ -1,0 +1,12 @@
+# 2026-12-21 — SAFEARRAY bound-ordering fix checkpoint
+
+- Branch: `main`
+- Inspected HEAD: `ad412a519d99a92e7979ae9765670b543558044a`
+- [x] SAFEARRAY native bounds reject reversed lower/upper endpoints before unsigned element-count subtraction.
+- [x] Regression covers the extreme reversed Windows LONG endpoints in the existing SAFEARRAY Windows test module.
+- [x] Existing test-file grouping preserved; no new test file was introduced.
+- [ ] Windows native Automation and Linux Go tests are not yet validated.
+- [ ] Current push Actions run #26677 / ID `50707350419` is queued. Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` have no steps/results. Queued is not passing.
+- [ ] Continue SAFEARRAY A2 lifecycle/count/index/cleanup audit, then reconcile remaining BYREF/VARIANT/Dispatch/Event Sink unsafe.Pointer findings.
+- Audit progress remains A1 complete (1/5 work packages, 20%); this isolated SAFEARRAY correction does not justify increasing the package percentage.
+- No local test execution is claimed.
