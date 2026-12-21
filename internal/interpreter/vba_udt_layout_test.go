@@ -6042,3 +6042,42 @@ func TestGetFileUDTRecordAllowsUnencodableDestinationStringValue(t *testing.T) {
 		t.Fatalf("decoded Label = %q, want fixed-width %q", text, "OK  ")
 	}
 }
+
+
+func TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata(t *testing.T) {
+	enumValue, err := runtime.Long(7).WithEnumType("Color", "project:module:Color")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scalarLayout, err := NewVBAUDTLayout("PlainScalar", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scalarDestination := runtime.UserDefinedValue("PlainScalar", map[string]runtime.Variant{
+		"Value": enumValue,
+	})
+	if err := validateVBAUDTDestinationShapeSnapshot(scalarLayout, scalarDestination); err == nil {
+		t.Fatal("expected Enum-tagged value to be rejected for plain Long field")
+	}
+
+	arrayLayout, err := NewVBAUDTLayout("PlainArray", []VBAUDTFieldLayout{
+		{Name: "Values", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.LongKind,
+			ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayDestination, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, enumValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrayValue := runtime.UserDefinedValue("PlainArray", map[string]runtime.Variant{
+		"Values": arrayDestination,
+	})
+	if err := validateVBAUDTDestinationShapeSnapshot(arrayLayout, arrayValue); err == nil {
+		t.Fatal("expected Enum-tagged array default to be rejected for plain Long elements")
+	}
+}
