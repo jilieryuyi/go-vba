@@ -10,17 +10,71 @@ import (
 	"syscall"
 )
 
-// cleanupStaleWALSnapshotTempsAtDirectory brackets the portable pathname
-// cleanup with checks that the parent path still identifies the pinned WAL
-// directory. Unlike the Linux implementation, this fallback cannot make each
-// unlink directory-relative.
-func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+// cleanupStaleWALSnapshotTempsAtDirectory enumerates through the pinned
+// directory handle and deletes each verified temp through its opened file
+// handle. Windows' transaction-store NtCreateFile helper resolves children
+// relative to RootDirectory; FILE_OPEN_REPARSE_POINT prevents following a
+// swapped final-component reparse point. The final disposition is applied to
+// the opened object, not a pathname that may now name a replacement.
+func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) (retErr error) {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
-	cleanupErr := cleanupStaleWALSnapshotTemps(walPath + ".snapshot")
-	verifyErr := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil)
-	return errors.Join(cleanupErr, verifyErr)
+	if directory == nil {
+		return fmt.Errorf("%w: WAL directory handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
+		return fmt.Errorf("govba: enumerate stale WAL snapshot temps through pinned Windows directory: %w", err)
+	}
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: reject unsafe stale WAL snapshot temp name %q: %w", name, err))
+			continue
+		}
+		file, openErr := openHostArgumentTransactionStoreEntryForCleanupAt(directory, name)
+		if errors.Is(openErr, os.ErrNotExist) {
+			continue
+		}
+		if openErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: open stale WAL snapshot temp %q relative to pinned directory: %w", name, openErr))
+			continue
+		}
+		var native syscall.ByHandleFileInformation
+		infoErr := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native)
+		if infoErr == nil && native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
+			infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not a regular non-reparse file", name)
+		}
+		if infoErr == nil {
+			var info os.FileInfo
+			info, infoErr = file.Stat()
+			if infoErr == nil && !info.Mode().IsRegular() {
+				infoErr = fmt.Errorf("govba: stale WAL snapshot temp %q is not regular", name)
+			}
+		}
+		if infoErr == nil {
+			infoErr = verifyHostArgumentTransactionWALSingleLink(file)
+		}
+		if infoErr != nil {
+			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject stale WAL snapshot temp", fmt.Errorf("govba: inspect stale WAL snapshot temp %q: %w", name, infoErr)))
+			continue
+		}
+		unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file)
+		closeErr := file.Close()
+		if unlinkErr != nil && !errors.Is(unlinkErr, os.ErrNotExist) {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: delete stale WAL snapshot temp %q by handle: %w", name, unlinkErr))
+		}
+		if closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close stale WAL snapshot temp %q: %w", name, closeErr))
+		}
+	}
+	retErr = errors.Join(retErr, verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil))
+	return retErr
 }
 
 // removeHostArgumentTransactionWALLeaseMarker deletes the verified marker
