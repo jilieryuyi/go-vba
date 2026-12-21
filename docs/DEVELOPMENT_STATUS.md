@@ -25205,3 +25205,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Push run for the stale-marker regression commit `04358c0b1ed4ca20831f520f1002c7be0bd42d0b`: run #27902 (ID `50845591483`). Linux Go 1.23, Windows native Automation, and macOS Unix validation are all queued; all three report no executed steps or logs.
 - This remains the documented runner-assignment blocker tracked by [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10), not a source-level CI failure. No test pass is claimed.
+
+
+## 2026-12-22 — WAL acquire rollback success-path coverage
+
+- Added `TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker` to the existing `host_argument_test.go`.
+- The regression injects a final directory-verification failure without replacing the directory, verifies the original error remains discoverable with `errors.Is`, verifies the marker created by the failed acquire is removed, then proves a subsequent acquire/release succeeds.
+- Existing `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker` continues to cover the contrasting case: when the parent directory is replaced and a decoy marker is installed, cleanup refuses to touch the replacement.
+- No new test file or production code was added. Test commit: `19f11f75`.
+- Focused and full Linux/macOS/Windows runner-backed validation remains pending; current Actions jobs have no runner assignment or executed steps. Do not treat queued jobs as test passes.
