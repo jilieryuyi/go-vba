@@ -24961,3 +24961,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Reviewed `automation_apartment_sta_windows.go`: STA shutdown retries retained callback ByRef cleanup on the owning apartment; a failed retry reopens admission rather than exiting with COM ownership stranded. Existing grouped STA tests cover cleanup retry, apartment isolation, and cleanup created by accepted tasks.
 - No concrete production defect was confirmed in this audit. Next: add a focused multi-argument decode-failure regression to the existing `automation_dispatch_windows_test.go` and verify cleanup/retry without creating another test file.
 - CI: latest observed Actions run #27687 (ID `50817604065`, HEAD `224ec957`) is Pending with zero jobs. This is runner allocation/queue state, not a test pass or source failure. Issue #10 remains open; Linux full/race/Vet, Windows native Automation/Vet/checkptr, and amd64/arm64 cross-compilation remain unverified.
+
+
+## 2026-12-21 — Multi-argument native ByRef decode-failure regression
+
+- Added `TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails` to the existing `internal/runtime/automation_dispatch_windows_test.go`.
+- The test constructs two ByRef arguments, installs an owned fake IDispatch pointer in the first native cell, then forces the later argument to return an unsupported VARTYPE. It verifies the first decoded dispatch remains pending and that a transient Release panic leaves it retained until a subsequent Scope.Close succeeds.
+- No extra test file was created. Test source is committed in `177a2af1613a8b28e9989b7e347811f44c2cba0a`.
+- Runner-backed Windows amd64 execution has not yet been observed; do not count this regression as passing until the workflow executes.
