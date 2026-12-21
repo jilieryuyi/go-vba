@@ -21318,7 +21318,7 @@ func TestRecoveryLeaseMarkerRootRejectsSymlinkAndReplacement(t *testing.T) {
 	if _, err := readRecoveryLeaseMarkerAtRoot(root, identity, "marker.json"); err == nil {
 		t.Fatal("marker reader accepted a replacement root")
 	}
-	if err := removeRecoveryEntryAtRoot(root, identity, "marker.json"); err == nil {
+	if err := removeRecoveryEntryAtRoot(root, identity, "marker.json", nil); err == nil {
 		t.Fatal("marker remover accepted a replacement root")
 	}
 	got, err := os.ReadFile(target)
