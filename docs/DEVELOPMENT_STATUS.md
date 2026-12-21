@@ -25564,3 +25564,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestDarwinWALWriterLeaseMarkerRemovalSupportsLongMarkerNames` in the existing shared non-Linux platform test file. It exercises a 226-byte marker basename and asserts successful removal leaves no quarantine residue. Added only a standard-library `strings` import; no new test file.
 - Commits: bounded quarantine name `2ce7a552`; regression `c6f6798d`; plan update `16efffbc`.
 - Validation: source and test reviewed from GitHub contents; gofmt and runtime tests have not been executed. Latest workflow #28408 (ID `50900078857`) targets the implementation commit and is queued with no runner execution evidence. Follow-up run for the test/docs commits must also be checked.
+
+
+## 2026-12-22 — Darwin WAL quarantine reconciliation and CI #28409
+
+- Reconciled the plan with the current Darwin implementation: stable marker removal uses descriptor-relative exclusive quarantine rename (`RENAME_EXCL`), reopens the quarantine entry, verifies the original inode/regular-file/single-link properties, then unlinks the quarantine name.
+- The stable-name replacement regression is grouped in `host_argument_platform_nonlinux_test.go` as `TestDarwinWALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine`; it verifies the displaced original and replacement payloads survive and no quarantine residue remains.
+- Security boundary: the final quarantine-name unlink is not inode-conditional. The directory ownership and non-group/world-writable checks enforce the documented trusted owner-only directory assumption; no stronger same-UID adversarial guarantee is claimed.
+- GitHub Actions push run #28409 (ID `50900103773`) for commit `c6f6798d4bd1bcc2f25ed60a671c8c80cd153b81`: Linux Test (Go 1.23), Windows native Automation, and macOS Unix validation are all queued; job IDs `157118089056`, `157118088712`, and `157118088449` respectively have no steps/logs. This is not a test pass or a source failure.
+- Validation remains **pending**: focused WAL tests, full suite, race, vet, Darwin native compilation/tests, Windows native tests, and cross-compilation must be confirmed from executed runner logs. Continue implementation while runners are queued; repair actionable failures when available.
