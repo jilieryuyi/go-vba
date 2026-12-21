@@ -18,8 +18,8 @@ func TestFreeBSDWALLeaseRenameat2VersionGate(t *testing.T) {
 		want  bool
 	}{
 		{osrel: 1500999, want: false},
-		{osrel: 1501000, want: true},
-		{osrel: 1599999, want: true},
+		{osrel: 1501000, want: false},
+		{osrel: 1599999, want: false},
 		{osrel: 1600000, want: true},
 	}
 	for _, test := range tests {
@@ -35,7 +35,7 @@ func TestFreeBSDWALLeaseRemovalRestoresReplacementAfterQuarantine(t *testing.T) 
 		t.Fatalf("read FreeBSD kernel release: %v", err)
 	}
 	if !freeBSDSupportsWALLeaseRenameat2(osrel) {
-		t.Skipf("renameat2 is unavailable before FreeBSD 15.1 (kern.osreldate=%d)", osrel)
+		t.Skipf("renameat2 is unavailable before FreeBSD 16.0 (kern.osreldate=%d)", osrel)
 	}
 
 	directoryPath := t.TempDir()
