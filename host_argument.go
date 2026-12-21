@@ -1074,13 +1074,14 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	}
 	pendingCloneCleanup = len(t.pendingCloneCleanup)
 	pendingStageCleanup = len(t.pendingStageCleanup)
-	if closeErr == nil && (pendingCloneCleanup != 0 || pendingStageCleanup != 0) {
+	pendingDependentStageCleanup := len(t.pendingDependentStageCleanup)
+	if closeErr == nil && (pendingCloneCleanup != 0 || pendingStageCleanup != 0 || pendingDependentStageCleanup != 0) {
 		// Host Close has completed, but its callbacks transferred new cleanup
 		// obligations. Keep the adapter retryable while remembering not to call
 		// the already-successful Host Close a second time.
 		t.closeInProgress = false
 		t.mu.Unlock()
-		return fmt.Errorf("%w: cleanup registered during Host Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup)
+		return fmt.Errorf("%w: cleanup registered during Host Close (clone=%d, stage=%d, dependent-stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup, pendingDependentStageCleanup)
 	}
 	t.closeInProgress = false
 	if closeErr == nil {
