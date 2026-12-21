@@ -13293,3 +13293,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Fresh Windows amd64 native Automation/Vet and Linux full/race/Vet execution remain required; current Actions queue has not yielded job execution evidence.
 - Status: A4 Event Sink source/lifetime review complete; executable validation remains pending.
 - Review base: `main` HEAD `86b68c736a0e47641ff225075881ab6224571759`.
+
+
+## 2026-12-21 — A4 Event unsubscribe closure state-machine regression tests
+
+- [x] Added a regression in the existing `automation_event_sources_windows_test.go` for cleanup failure followed by successful retry and idempotent repeated unsubscribe.
+- [x] Added a deterministic concurrent-unsubscribe regression: the first cleanup blocks, a concurrent invocation must be rejected while cleanup is in progress, and the successful first invocation leaves later calls as no-ops.
+- [x] Kept tests in the existing event-source test module; no new file or production change was introduced.
+- [ ] Execute focused Windows amd64 event-source tests, full native Automation suite, and Windows Vet; Actions runners are still queued and no local Windows runner is available in this session.
+- Status: regression cases committed; runtime validation pending.
+- Test commit: `6015247aee48939f5f8e6e6bf63681cae1b7b457`.
