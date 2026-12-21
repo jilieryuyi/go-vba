@@ -6143,7 +6143,6 @@ func TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata(t *testing.T) {
 		t.Fatal("expected Enum-tagged nested array element to be rejected")
 	}
 }
-}
 
 func TestGetFileUDTRecordTruncatedRecordPreservesDestination(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
