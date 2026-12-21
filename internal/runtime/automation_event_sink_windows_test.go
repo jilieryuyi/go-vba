@@ -292,6 +292,16 @@ func TestNativeAutomationEventSinkQueryInterfaceAndReferenceCount(t *testing.T) 
 	if err != nil { t.Fatal(err) }
 	pointer := sink.Pointer()
 	if pointer == 0 { t.Fatal("sink returned NULL pointer") }
+	state := nativeEventState(pointer)
+	if state == nil || state.objectStorage == nil || state.vtableStorage == nil {
+		t.Fatal("native event sink did not retain typed VirtualAlloc owners")
+	}
+	if uintptr(state.objectStorage) != pointer || uintptr(state.vtableStorage) != state.vtable {
+		t.Fatal("typed VirtualAlloc owners do not match the published COM addresses")
+	}
+	if got := *(*uintptr)(state.objectStorage); got != state.vtable {
+		t.Fatalf("native object vtable=%#x want=%#x", got, state.vtable)
+	}
 	unsupportedIID := nativeCOMGUID{Data1: 0xdeadbeef}
 	queried := ^uintptr(0)
 	if hr := nativeEventQueryInterface(pointer, uintptr(unsafe.Pointer(&unsupportedIID)), uintptr(unsafe.Pointer(&queried))); hr != nativeCOMENoInterface {
