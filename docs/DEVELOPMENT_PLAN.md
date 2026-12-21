@@ -18241,3 +18241,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Resolve the AIX/Solaris final-component replacement race only if a documented atomic primitive with verified semantics is available; current descriptor-relative Unlinkat is not inode-conditional.
 - [ ] Run AIX/ppc64 and Solaris/amd64 cross-builds, focused/full tests, race, vet, and native platform suites when Actions allocates runners; fix any actual failures without bypassing gates.
 - Progress: lease create/open/remove trust-gate parity and grouped regression are implemented. ACL completeness, inode-conditional deletion, and runner-backed validation remain open.
+
+
+
+## 2026-12-22 — WAL stale snapshot-temp cleanup cross-platform audit
+
+- [x] Trace the stale snapshot-temp cleanup call site: it runs after the WAL file and pinned parent directory are opened and before snapshot recovery, under the process-local path lock and writer lease.
+- [x] Audit Linux cleanup: enumerate and capture entry identities before mutation; revalidate the WAL path; enforce effective-user ownership and no group/world-write bits; quarantine with exclusive no-replace rename; verify regular-file identity and single-link count; restore on mismatch; sync directory metadata after mutation.
+- [x] Audit Windows cleanup: capture enumerated identities before the test seam, open children relative to the retained directory handle without following reparse points, compare handle identity/type/link count, and delete through the verified handle rather than a replaceable pathname.
+- [x] Confirm current Actions push run #28477 (ID 50910676533) for main commit 41a78d2be317e2bb1010e8331962484f3131572f has Linux Go 1.23, Windows native Automation, and macOS Unix validation all queued with steps=null and logs_url=null; no runtime result is available.
+- [ ] Complete the same stale-temp cleanup audit for Darwin, BSD, AIX/Solaris and generic fallback implementations; compare their identity, link-count, no-follow, durability, and failure-restore guarantees before changing code.
+- [ ] Add only missing regression cases to the existing WAL/platform test files; keep same-module tests grouped and avoid new test files unless platform build constraints require them.
+- [ ] Execute focused cleanup tests, platform cross-builds, full suite, race, and vet when runners execute. Treat queued jobs as pending, not passes; fix any actionable CI errors without stopping independent development.
+- Progress: Linux and Windows cleanup paths audited at source level; remaining platform implementations and runner-backed validation are open.
