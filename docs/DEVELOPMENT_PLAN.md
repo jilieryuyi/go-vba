@@ -15481,3 +15481,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Run #27539 (ID `50796911031`) is now `cancelled`; its Jobs API reports zero jobs, so it was cancelled before runner execution and provides no Go test result.
 - [ ] Allow the next main-branch validation run to remain undisturbed long enough to create jobs; then inspect Linux and Windows logs and repair any actual compile/test/Vet failures.
 - Note: avoid rapid documentation-only pushes while a validation run is queued, because each new push can cancel the preceding run before runner allocation.
+
+## 2026-12-21 — Preserve retry ownership for unexpected COM interface outputs
+
+- [x] Audit nativeAutomationReleaseCOMPointer, used when COM APIs return an unexpected non-NULL interface output on failure.
+- [x] Replace the direct, untracked IUnknown::Release call with an AutomationResourceScope-owned cleanup callback using the shared panic-contained Release path.
+- [x] Add NativeAutomationCOMPointerReleaseError with Unwrap and RetryCleanup, so a failed compensating Release remains reachable and retryable instead of losing the only pointer obligation when the helper returns.
+- [x] Add a regression in the existing internal/runtime/automation_typelib_native_windows_test.go: injected first-Release panic, retained scope status, successful retry, and idempotent repeated retry.
+- [x] Keep tests grouped in the existing TypeLib native Windows test file; no new test file.
+- [ ] Run focused Windows native TypeLib tests, full Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual runner logs and repair confirmed failures.
+- Progress: identified and closed a concrete COM output cleanup ownership gap; implementation and regression committed. Runner-backed validation pending.
+- Commits: e161bd5dd30b15218218e3f71b0a6d91132e1661, ce05ef089dd7f04fb29496cfd461b90defd7ace4.
