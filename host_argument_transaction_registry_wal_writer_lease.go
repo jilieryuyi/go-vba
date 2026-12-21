@@ -160,6 +160,9 @@ func removeCreatedHostArgumentTransactionWALWriterLeaseMarker(path string, direc
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove failed WAL writer lease marker: %w", err)
 	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil {
+		return fmt.Errorf("govba: persist failed WAL writer lease cleanup: %w", err)
+	}
 	return nil
 }
 
