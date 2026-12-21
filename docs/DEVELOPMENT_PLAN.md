@@ -18171,3 +18171,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Do not enable quarantine/unlink cleanup until the private directory's access isolation and post-rename identity checks are verified on both targets. Continue using the conservative existing cleanup path with parent identity checks.
 - [ ] Actions run #28468 remains queued (Windows native, macOS Unix, Go 1.23 test jobs); no steps or logs are available. The preceding runs #28462–#28467 are also queued. No CI success is claimed.
 - Progress: syscall availability is now established, but the required security property for a private quarantine namespace is not yet proven. The next implementation decision is gated on ACL and ownership semantics, not on syscall symbol availability.
+
+
+## 2026-12-22 — AIX/Solaris quarantine ACL inheritance findings
+
+- [x] Review IBM's AIX ACL documentation: traditional AIX ACLs do not support inheritance, but NFSv4 ACLs do on supported filesystems, including JFS2 with EAv2. Therefore the parent directory's ACL model/filesystem can change the security properties of a newly created quarantine directory.
+- [x] Review Oracle Solaris ZFS ACL documentation: inheritable ACEs can propagate to newly created subdirectories; Solaris 11.4 documentation includes an example where inherited ACEs override the requested mkdir creation mode and ignore umask. A subsequent chmod 0700 does not by itself prove that all inherited ACEs are removed.
+- [x] Search the pinned golang.org/x/sys package for portable AIX/Solaris ACL inspection/removal wrappers; no matching ACL helper surfaced in the searched API symbols.
+- [ ] Do not implement private-directory quarantine based only on Mkdirat(0700). Need a documented, tested way to inspect and sanitize inherited ACLs or a different isolation strategy before relying on private namespace secrecy.
+- [ ] Continue investigating native ACL APIs and filesystem-independent isolation alternatives without adding cgo or guessed ABI bindings.
+- Progress: private quarantine isolation is now a demonstrated platform/filesystem ACL concern, especially Solaris ZFS inheritable ACEs, not merely an untested theoretical possibility. Stale-temp cleanup remains on the conservative path-identity-checked fallback.
