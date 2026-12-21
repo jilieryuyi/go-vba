@@ -1,3 +1,11 @@
+## 2026-12-21 — TypeLib PARAMFLAGS output-direction fixture correction
+
+- [x] Inspect the exact #27177 Linux test failure: reused `sampleLibrary()` parameter state carried Optional/default flags that conflicted with PARAMFLAGS 0x2 and 0x3 before the ByRef assertions ran.
+- [x] Reset all normalized convenience fields in the existing output-direction test fixture before applying raw PARAMFLAGS; retain the assertion that [out]/[in,out] requires ByRef.
+- [x] Keep the regression in `internal/typelib/model_test.go`; do not add another test file.
+- [ ] Run the focused typelib test, Linux full/race/Vet, Windows native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation on Actions; inspect actual logs and repair any remaining failures.
+- Progress: fixture correction committed (1/2 implementation/validation stages); CI validation remains pending. Commit: `a208dac102c81ff5dc20d2bdb62dc43f3fa5fad5`.
+
 
 ## 2026-12-21 — Shared TypeLib temporary COM-reference cleanup
 
