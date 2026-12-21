@@ -13079,3 +13079,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows amd64 Automation tests/Vet and Linux full suite; Actions are queued.
 - Progress: A2/A3 failure-path coverage now includes both PutElement failure rollback and VariantClear retry for COM interface elements.
 - Commit: 67d52392b1ca37a4ab6bfdea30b6494ad74299e5.
+
+
+## 2026-12-21 — SAFEARRAY transfer ownership handoff verification
+
+- [x] Add a focused test proving TransferToVariant disowns the SAFEARRAY cleanup callback from its resource scope.
+- [x] Model VariantClear consuming the transferred VT_ARRAY|VT_VARIANT value and destroying the descriptor exactly once.
+- [x] Verify subsequent scope.Close and wrapper.Close do not double-destroy the transferred SAFEARRAY.
+- [ ] Execute Windows amd64 native Automation tests/Vet and Linux suite; CI remains queued.
+- Progress: A2 ownership transfer now has explicit positive handoff coverage complementing rejection during scope shutdown and active reads.
+- Commit: 2fae5850660450381618da0e83023094afc7686e.
