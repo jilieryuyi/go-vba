@@ -16088,3 +16088,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no extra test file or production change.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed as `c35b8b4ee74993c4c8728cbbf03f0600d5e70455`; runtime execution remains unverified pending CI.
+
+## 2026-12-21 — Random Put invalid provider write-count state preservation
+
+- [x] Extend the existing invalid-provider-count regression to cover both negative and over-length byte counts in Random mode.
+- [x] Seed prior Random `Loc` and incomplete-Get state; verify invalid counts do not publish a new record position, clear EOF state, or mutate file contents.
+- [x] Assert the stream remains at the requested record start after the provider's invalid count is rejected.
+- [x] Keep coverage in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file or production change.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed as `34e927f21d94f6e1c0c1e49cfdecec80899d5364`; runtime execution remains unverified pending CI.
