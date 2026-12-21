@@ -97,7 +97,7 @@ func TestAutomationArgumentErrorMapsPropertyPutValueSlot(t *testing.T) {
 		t.Fatalf("property value puArgErr mapping = %#v", info.ArgumentDetail)
 	}
 	formatted := FormatAutomationArgumentError(fmt.Errorf("IDispatch Invoke: %w", NewAutomationExceptionHostError(info)))
-	want := "raw rgvarg index 0 (property value)"
+	want := "raw rgvarg index 0 (parameter \"Value\", property value)"
 	if formatted != want {
 		t.Fatalf("formatted property-put diagnostic = %q, want %q", formatted, want)
 	}
