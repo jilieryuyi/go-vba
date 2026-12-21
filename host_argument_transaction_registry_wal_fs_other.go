@@ -45,7 +45,7 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	// The portable fallback cannot open the WAL relative to this descriptor.
 	// Check that the pathname still resolves to the directory we just pinned
 	// before any pathname-based creation can have side effects.
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, path); err != nil {
+	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, path); err != nil {
 		closeDirectory()
 		return nil, nil, err
 	}
@@ -90,7 +90,7 @@ func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error
 	// Revalidate the pinned parent after the pathname-based open. This does
 	// not make the portable fallback race-free, but prevents returning a WAL
 	// handle opened through a parent path that changed during the operation.
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, path); err != nil {
+	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, path); err != nil {
 		_ = file.Close()
 		closeDirectory()
 		return nil, nil, err
@@ -144,27 +144,27 @@ func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	return io.ReadAll(file)
 }
 
-// verifyHostArgumentTransactionWALSnapshotDirectoryPath ensures the
+// verifyHostArgumentTransactionWALDirectoryPath ensures the
 // replaceable parent pathname still identifies the directory pinned by the
 // WAL handle. Portable platforms cannot open the snapshot relative to that
 // handle, so callers check both before and after pathname-based operations.
-func verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory *os.File, walPath string) error {
+func verifyHostArgumentTransactionWALDirectoryPath(directory *os.File, walPath string) error {
 	if directory == nil {
-		return fmt.Errorf("govba: WAL snapshot directory handle is unavailable")
+		return fmt.Errorf("govba: WAL directory handle is unavailable")
 	}
 	pinnedInfo, err := directory.Stat()
 	if err != nil {
-		return fmt.Errorf("govba: inspect pinned WAL snapshot directory: %w", err)
+		return fmt.Errorf("govba: inspect pinned WAL directory: %w", err)
 	}
 	currentInfo, err := os.Stat(filepath.Dir(walPath))
 	if err != nil || !currentInfo.IsDir() || !os.SameFile(pinnedInfo, currentInfo) {
-		return fmt.Errorf("govba: WAL snapshot parent directory changed; refusing pathname access")
+		return fmt.Errorf("govba: WAL parent directory changed; refusing pathname access")
 	}
 	return nil
 }
 
 func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (os.FileInfo, error) {
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
+	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, walPath); err != nil {
 		return nil, err
 	}
 	info, err := os.Lstat(walPath + ".snapshot")
@@ -174,14 +174,14 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("govba: WAL snapshot is not a regular file")
 	}
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
+	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, walPath); err != nil {
 		return nil, err
 	}
 	return info, nil
 }
 
 func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (*os.File, error) {
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
+	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, walPath); err != nil {
 		return nil, err
 	}
 	path := walPath + ".snapshot"
@@ -212,7 +212,7 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
 		return nil, errors.Join(err, file.Close())
 	}
-	if err := verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory, walPath); err != nil {
+	if err := verifyHostArgumentTransactionWALDirectoryPath(directory, walPath); err != nil {
 		return nil, errors.Join(err, file.Close())
 	}
 	return file, nil
