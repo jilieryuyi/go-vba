@@ -10,6 +10,20 @@ import (
 	"path/filepath"
 )
 
+// createHostArgumentTransactionWALWriterLeaseMarker is the portable
+// fallback where directory-relative exclusive creation is unavailable.
+func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
+	if expectedDirectory == nil || !expectedDirectory.IsDir() {
+		return nil, fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
+	}
+	current, err := os.Stat(filepath.Dir(path))
+	if err != nil { return nil, err }
+	if !current.IsDir() || !os.SameFile(expectedDirectory, current) {
+		return nil, fmt.Errorf("govba: WAL writer lease directory changed before marker creation")
+	}
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+}
+
 // removeHostArgumentTransactionWALLeaseMarker is the conservative
 // non-Linux fallback. Platforms without the Linux directory-relative
 // unlink primitive retain identity checks but cannot close the parent-path
