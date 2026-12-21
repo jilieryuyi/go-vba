@@ -643,80 +643,47 @@ func TestNativeAutomationReferenceCloseWaitsForActiveAddRef(t *testing.T) {
 func TestNativeAutomationReferenceCloseWaitsForActiveQueryInterface(t *testing.T) {
 	originalQuery := nativeCOMQueryInterfaceCall
 	originalRelease := nativeCOMReleaseCall
-	defer func() {
-		nativeCOMQueryInterfaceCall = originalQuery
-		nativeCOMReleaseCall = originalRelease
-	}()
-
+	defer func() { nativeCOMQueryInterfaceCall = originalQuery; nativeCOMReleaseCall = originalRelease }()
 	type ownedReference interface { Close() error }
 	tests := []struct {
 		name string
-		query func(uintptr) (ownedReference, error)
+		newReference func(uintptr) (query func() (ownedReference, error), close func() error)
 	}{
-		{
-			name: "IUnknown",
-			query: func(pointer uintptr) (ownedReference, error) {
-				ref := &NativeAutomationUnknownReference{pointer: pointer}
-				return ref.QueryInterfaceUnknown()
-			},
-		},
-		{
-			name: "IDispatch",
-			query: func(pointer uintptr) (ownedReference, error) {
-				ref := &NativeAutomationDispatchReference{pointer: pointer}
-				return ref.QueryInterfaceUnknown()
-			},
-		},
-		{
-			name: "generic interface",
-			query: func(pointer uintptr) (ownedReference, error) {
-				ref := &NativeAutomationInterfaceReference{pointer: pointer}
-				result, err := ref.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678})
-				if err != nil { return nil, err }
-				return result, nil
-			},
-		},
+		{name: "IUnknown", newReference: func(pointer uintptr) (func() (ownedReference, error), func() error) {
+			ref := &NativeAutomationUnknownReference{pointer: pointer}
+			return func() (ownedReference, error) { return ref.QueryInterfaceUnknown() }, ref.Close
+		}},
+		{name: "IDispatch", newReference: func(pointer uintptr) (func() (ownedReference, error), func() error) {
+			ref := &NativeAutomationDispatchReference{pointer: pointer}
+			return func() (ownedReference, error) { return ref.QueryInterfaceUnknown() }, ref.Close
+		}},
+		{name: "generic interface", newReference: func(pointer uintptr) (func() (ownedReference, error), func() error) {
+			ref := &NativeAutomationInterfaceReference{pointer: pointer}
+			return func() (ownedReference, error) { return ref.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678}) }, ref.Close
+		}},
 	}
-
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
-			defer keepAlive()
-			output, keepOutputAlive := newFakeNativeAutomationReferencePointer()
-			defer keepOutputAlive()
-			queryStarted := make(chan struct{})
-			allowQuery := make(chan struct{})
-			var queryAttempts atomic.Int32
-			var releaseAttempts atomic.Int32
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer(); defer keepAlive()
+			output, keepOutputAlive := newFakeNativeAutomationReferencePointer(); defer keepOutputAlive()
+			query, closeSource := test.newReference(pointer)
+			queryStarted := make(chan struct{}); allowQuery := make(chan struct{})
+			var queryAttempts atomic.Int32; var releaseAttempts atomic.Int32
 			nativeCOMQueryInterfaceCall = func(function, got, iid, result uintptr) uintptr {
 				if got != pointer { t.Errorf("QueryInterface pointer = %#x, want %#x", got, pointer) }
 				*(*uintptr)(unsafe.Pointer(result)) = output
-				queryAttempts.Add(1)
-				close(queryStarted)
-				<-allowQuery
-				return 0
+				queryAttempts.Add(1); close(queryStarted); <-allowQuery; return 0
 			}
 			nativeCOMReleaseCall = func(function, got uintptr) {
 				if got != pointer && got != output { t.Errorf("Release pointer = %#x, want source %#x or result %#x", got, pointer, output) }
 				releaseAttempts.Add(1)
 			}
-
 			type queryResult struct { ref ownedReference; err error }
 			queryDone := make(chan queryResult, 1)
-			go func() { ref, err := test.query(pointer); queryDone <- queryResult{ref: ref, err: err} }()
+			go func() { ref, err := query(); queryDone <- queryResult{ref: ref, err: err} }()
 			<-queryStarted
-
-			var closeSource func() error
-			switch test.name {
-			case "IUnknown": closeSource = (&NativeAutomationUnknownReference{pointer: pointer}).Close
-			case "IDispatch": closeSource = (&NativeAutomationDispatchReference{pointer: pointer}).Close
-			default: closeSource = (&NativeAutomationInterfaceReference{pointer: pointer}).Close
-			}
-			if err := closeSource(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
-				t.Fatalf("Close during active QueryInterface = %v, want close-in-progress", err)
-			}
+			if err := closeSource(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Fatalf("Close during active QueryInterface = %v, want close-in-progress", err) }
 			if got := releaseAttempts.Load(); got != 0 { t.Fatalf("Release during active QueryInterface = %d, want 0", got) }
-
 			close(allowQuery)
 			result := <-queryDone
 			if result.err != nil { t.Fatalf("QueryInterface: %v", result.err) }
@@ -724,7 +691,7 @@ func TestNativeAutomationReferenceCloseWaitsForActiveQueryInterface(t *testing.T
 			if err := closeSource(); err != nil { t.Fatalf("Close source after QueryInterface: %v", err) }
 			if err := result.ref.Close(); err != nil { t.Fatalf("Close queried reference: %v", err) }
 			if got := queryAttempts.Load(); got != 1 { t.Fatalf("QueryInterface attempts = %d, want 1", got) }
-			if got := releaseAttempts.Load(); got != 2 { t.Fatalf("Release attempts = %d, want 2 (source and queried reference)", got) }
+			if got := releaseAttempts.Load(); got != 2 { t.Fatalf("Release attempts = %d, want 2", got) }
 		})
 	}
 }
