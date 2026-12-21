@@ -16888,3 +16888,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual job logs before marking validation complete.
 - [ ] Continue auditing durability around mixed batches containing both successful unlinks and rejected entries, plus WAL identity replacement during cleanup.
 - Progress: successful-unlink sync-failure regression committed as 149a8ef14cfc33598704065b9fa75fad58e38d91.
+
+## 2026-12-22 — Verify mixed WAL Snapshot-temp cleanup batch durability
+
+- [x] Add a regression case with both an owned regular stale temp and a rejected symlink in the same pinned-directory cleanup pass.
+- [x] Verify the regular temp is removed, the symlink is restored without following or modifying its external target, and the mixed batch performs exactly one directory sync while returning the rejection diagnostic.
+- [x] Keep coverage in the existing Linux WAL platform test file.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual job logs before marking validation complete.
+- [ ] Continue auditing concurrent WAL identity replacement and cleanup behavior when directory sync fails after a mixed batch.
+- Progress: mixed-batch regression committed as 18f8f9aad12851189a7ccf60140ff331e2a99332.
