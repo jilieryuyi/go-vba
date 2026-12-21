@@ -15560,3 +15560,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Ordered marshal-stream rollback commits: 0eaa721f604d05e490fc28ddb6b0d01e9c51fc20, 71d8aefbad3d66742ee72ebc8dd604a766e85d93.
 - Failed-marshal unexpected-stream handling commits: 7386a7d180a15c989585104693d22e728f8bdba5, ab64df92ddb0ed924f005820b45c3c1dd0e44691, 4678f748064fdcfc98f3f86b54f8b69d6e0a0002.
 - FindConnectionPoint unexpected-output cleanup regression: 995a9b6590765e20a94513b41240cbc8ee442824, 3cb963f18bea6ce11e12e94b8259fbc84dd34b0f, 24878e691d5e70263be80136f741942d43dc3f57 (retry executed on the owning STA; source-reference release is also asserted).
+
+
+## 2026-12-21 — Retain partial native Event Sink allocation cleanup
+
+- [x] Validate outgoing event name metadata before allocating native sink object/vtable memory, removing ignored cleanup calls from this validation path.
+- [x] Retain the first native allocation when the second allocation fails and VirtualFree also fails; expose a typed cleanup error with RetryCleanup.
+- [x] Preserve reverse-allocation cleanup order (vtable before object) and per-allocation completion state through AutomationResourceScope.
+- [x] Add a focused regression in the existing automation_event_sink_windows_test.go with injected second-allocation and first-free failures; verify retry does not repeat allocation or a completed free.
+- [ ] Run focused Windows Event Sink/Connection Point tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
+- Progress: Event Sink construction no longer discards VirtualFree failures when vtable allocation fails. Cleanup remains reachable through NativeAutomationEventSinkAllocationCleanupError and can be retried independently of construction. Metadata validation now occurs before native allocation, avoiding the prior ignored-free branch for invalid event names.
+- Commits: 4cc88536d65d7e1a2b1d8464f250ff86f73ac465, 3b18f79d5039f4d0ad78f83232d335036956514b, e1b436dcfbd7f325396ab978b1908174e11557ba.
