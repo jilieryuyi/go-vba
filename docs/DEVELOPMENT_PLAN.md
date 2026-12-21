@@ -1,3 +1,11 @@
+## 2026-12-21 — Preserve descriptor-before-owner cleanup ordering
+
+- [x] Retained ITypeInfo references now outlive pending descriptor cleanup.
+- [x] Make the cleanup callback stateful: a successfully released descriptor is not released a second time if the subsequent owner Release fails.
+- [x] Add regression coverage for both descriptor Release panic and retained-owner Release panic/retry.
+- [ ] Verify Windows native tests and Linux CI/cross-compilation when Actions executes.
+- Progress: cleanup ordering corrected and retry edge case covered; CI remains pending.
+
 ## 2026-12-21 — Keep ITypeInfo alive across descriptor cleanup retries
 
 - [x] Descriptor cleanup now takes an independent ITypeInfo AddRef before retaining a pending Release obligation.

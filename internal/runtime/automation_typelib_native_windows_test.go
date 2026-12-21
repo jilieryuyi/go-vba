@@ -1729,6 +1729,48 @@ func TestNativeAutomationDescriptorRetryRetainsITypeInfoAfterWrapperClose(t *tes
 	}
 }
 
+func TestNativeAutomationDescriptorRetryDoesNotReleaseDescriptorTwice(t *testing.T) {
+	originalDescriptorRelease := nativeTypeInfoDescriptorReleaseCall
+	originalAddRef := nativeCOMAddRefCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeTypeInfoDescriptorReleaseCall = originalDescriptorRelease
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const descriptorPointer = uintptr(0x45670)
+	const releaseFunction = uintptr(0x89AB0)
+	var descriptorAttempts, releaseAttempts int
+	panicCause := errors.New("injected retained ITypeInfo Release panic")
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr { return 2 }
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		releaseAttempts++
+		if releaseAttempts == 1 { panic(panicCause) }
+	}
+	nativeTypeInfoDescriptorReleaseCall = func(function, gotInfo, gotDescriptor uintptr) {
+		if function != releaseFunction || gotInfo != infoPointer || gotDescriptor != descriptorPointer {
+			t.Errorf("descriptor Release args = (%#x, %#x, %#x)", function, gotInfo, gotDescriptor)
+		}
+		descriptorAttempts++
+	}
+
+	err := nativeAutomationReleaseTypeInfoDescriptor(releaseFunction, infoPointer, descriptorPointer, "ReleaseFuncDesc")
+	var cleanupErr *NativeAutomationTypeInfoDescriptorReleaseError
+	if !errors.As(err, &cleanupErr) || !errors.Is(err, panicCause) {
+		t.Fatalf("first cleanup error = %v, want retained owner Release panic", err)
+	}
+	if descriptorAttempts != 1 || releaseAttempts != 1 {
+		t.Fatalf("first attempts: descriptor=%d owner=%d; want 1 each", descriptorAttempts, releaseAttempts)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if descriptorAttempts != 1 || releaseAttempts != 2 {
+		t.Fatalf("retry attempts: descriptor=%d owner=%d; want descriptor once and owner twice", descriptorAttempts, releaseAttempts)
+	}
+}
+
 func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t *testing.T) {
 	originalRelease := nativeTypeInfoDescriptorReleaseCall
 	defer func() { nativeTypeInfoDescriptorReleaseCall = originalRelease }()
