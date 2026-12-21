@@ -607,3 +607,46 @@ func TestResolveInterfaceMembersWithProviderReusesDeclaringLibrarySnapshot(t *te
 		t.Fatalf("resolved members = %d, want root plus two external declarations", len(members))
 	}
 }
+
+
+func TestResolveCoClassInterfacesWithProviderReusesReferencedSnapshots(t *testing.T) {
+	externalIdentity := Identity{GUID: "{COCLASS-SNAPSHOT-EXTERNAL}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalIdentity,
+		Name: "CoClassSnapshotExternal",
+		Types: []Type{{Name: "IShared", Kind: KindInterface}},
+	}
+	root := &Library{
+		Identity: Identity{GUID: "{COCLASS-SNAPSHOT-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "CoClassSnapshotRoot",
+		References: []Identity{externalIdentity},
+		Types: []Type{{
+			Name: "SnapshotObject",
+			Kind: KindCoClass,
+			ImplementedInterfaces: []ImplementedInterface{{
+				Reference: TypeReference{Name: "IShared", Library: &externalIdentity},
+				Default: true,
+			}},
+			DefaultInterfaceRef: &TypeReference{Name: "IShared", Library: &externalIdentity},
+			SourceInterfaceRefs: []TypeReference{{Name: "IShared", Library: &externalIdentity}},
+		}},
+	}
+	loads := 0
+	provider := resolverProviderFunc(func(context.Context, Identity) (*Library, error) {
+		loads++
+		return external.Clone(), nil
+	})
+	resolved, err := root.ResolveCoClassInterfacesWithProvider(context.Background(), provider, "SnapshotObject")
+	if err != nil {
+		t.Fatalf("resolve CoClass interfaces: %v", err)
+	}
+	if loads != 1 {
+		t.Fatalf("external snapshot loads = %d, want 1 across implemented/default/source references", loads)
+	}
+	if resolved.Default == nil || resolved.Default.Key() != TypeIdentity{Library: externalIdentity, Name: "IShared"}.Key() {
+		t.Fatalf("default interface = %#v, want external IShared", resolved.Default)
+	}
+	if len(resolved.Implemented) != 1 || len(resolved.Sources) != 1 {
+		t.Fatalf("resolved interfaces = implemented:%d sources:%d, want 1 each", len(resolved.Implemented), len(resolved.Sources))
+	}
+}
