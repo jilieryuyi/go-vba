@@ -185,7 +185,7 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		if pointer != outerPointer {
 			t.Fatalf("SafeArrayPutElement descriptor=%#x, want outer descriptor", pointer)
 		}
-		if value == 0 {
+		if value == nil {
 			t.Fatal("SafeArrayPutElement received nil VARIANT")
 		}
 		putCalls++
