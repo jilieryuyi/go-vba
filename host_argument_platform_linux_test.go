@@ -1548,3 +1548,58 @@ func TestWALSnapshotPinnedTempCleanupSyncsRejectedQuarantineAndReportsSyncFailur
 		t.Fatalf("external target changed: data=%q err=%v", got, readErr)
 	}
 }
+
+func TestWALSnapshotTempQuarantineRestoreCollisionPreservesBothEntries(t *testing.T) {
+	root := t.TempDir()
+	directory, err := os.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	target := filepath.Join(t.TempDir(), "outside-target")
+	if err := os.WriteFile(target, []byte("external data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	name := "registry.wal.snapshot.interrupted.tmp"
+	if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	var quarantineName string
+	removed, cleanupErr := quarantineAndRemoveWALSnapshotTempWithHook(int(directory.Fd()), name, "registry.wal.snapshot.quarantine.", func(quarantine string) error {
+		quarantineName = quarantine
+		// Simulate another creator winning the original name while the
+		// quarantined symlink is being validated.
+		return os.WriteFile(filepath.Join(root, name), []byte("replacement must survive"), 0600)
+	})
+	if cleanupErr == nil {
+		t.Fatal("cleanup unexpectedly succeeded despite an unsafe quarantined symlink and restore collision")
+	}
+	if removed {
+		t.Fatal("cleanup reported removal after restoration collided")
+	}
+	if quarantineName == "" || !strings.Contains(cleanupErr.Error(), quarantineName) {
+		t.Fatalf("cleanup error %q does not identify surviving quarantine entry %q", cleanupErr, quarantineName)
+	}
+
+	replacement, err := os.ReadFile(filepath.Join(root, name))
+	if err != nil || string(replacement) != "replacement must survive" {
+		t.Fatalf("restore collision destination was changed: data=%q err=%v", replacement, err)
+	}
+	quarantinedInfo, err := os.Lstat(filepath.Join(root, quarantineName))
+	if err != nil || quarantinedInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("quarantined symlink was not preserved for recovery: info=%v err=%v", quarantinedInfo, err)
+	}
+	external, err := os.ReadFile(target)
+	if err != nil || string(external) != "external data" {
+		t.Fatalf("external symlink target changed: data=%q err=%v", external, err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory has %d entries, want exactly replacement plus preserved quarantine: %v", len(entries), entries)
+	}
+}
