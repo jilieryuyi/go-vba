@@ -1562,3 +1562,42 @@ func TestWindowsWALSnapshotOpenRejectsHardLinkAlias(t *testing.T) {
 	}
 }
 
+func TestWindowsWALVerifyPathIdentityRejectsReplacedParentDirectory(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "store")
+	moved := filepath.Join(parent, "store-original")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := wal.Close(); err != nil {
+			t.Errorf("close WAL: %v", err)
+		}
+	}()
+
+	if err := os.Rename(root, moved); err != nil {
+		t.Fatalf("rename WAL parent directory: %v", err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatalf("create replacement WAL parent directory: %v", err)
+	}
+	if err := wal.VerifyPathIdentity(); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("VerifyPathIdentity error=%v, want replaced-parent rejection", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("replacement directory was modified by pinned WAL handle: entries=%v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(moved, "registry.wal")); err != nil {
+		t.Fatalf("original WAL disappeared after parent replacement: %v", err)
+	}
+}
+
