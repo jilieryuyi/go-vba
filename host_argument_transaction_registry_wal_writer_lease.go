@@ -244,13 +244,17 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		_ = marker.Close()
 		return fmt.Errorf("govba: stale WAL writer lease marker changed during inspection; refusing cleanup")
 	}
-	data, readErr := io.ReadAll(marker)
+	const maxWALWriterLeaseMarkerSize = 64 << 10
+	data, readErr := io.ReadAll(io.LimitReader(marker, maxWALWriterLeaseMarkerSize+1))
 	closeErr := marker.Close()
 	if readErr != nil {
 		return fmt.Errorf("govba: read stale WAL writer lease marker: %w", readErr)
 	}
 	if closeErr != nil {
 		return fmt.Errorf("govba: close stale WAL writer lease marker: %w", closeErr)
+	}
+	if len(data) > maxWALWriterLeaseMarkerSize {
+		return fmt.Errorf("govba: stale WAL writer lease marker exceeds %d bytes; refusing cleanup", maxWALWriterLeaseMarkerSize)
 	}
 	var record hostArgumentTransactionWALWriterLeaseRecord
 	decoder := json.NewDecoder(bytes.NewReader(data))
