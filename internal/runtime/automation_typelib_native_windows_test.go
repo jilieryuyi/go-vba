@@ -862,11 +862,15 @@ func TestNativeAutomationValidateEnumVariables(t *testing.T) {
 			variables: []NativeAutomationVariableMetadata{
 				{Name: "First", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 1}},
 				{Name: "Second", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: -1}},
+				{Name: "Minimum", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: -2147483648}},
+				{Name: "Maximum", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 2147483647}},
 			},
 		},
 		{name: "nonconstant member", variables: []NativeAutomationVariableMetadata{{Name: "Field", Kind: 0, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4}}}, wantError: true},
 		{name: "missing value", variables: []NativeAutomationVariableMetadata{{Name: "Missing", Kind: 2}}, wantError: true},
 		{name: "nil value", variables: []NativeAutomationVariableMetadata{{Name: "Nil", Kind: 2, HasValue: true}}, wantError: true},
+		{name: "below signed 32-bit range", variables: []NativeAutomationVariableMetadata{{Name: "TooSmall", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: -2147483649}}}, wantError: true},
+		{name: "above signed 32-bit range", variables: []NativeAutomationVariableMetadata{{Name: "TooLarge", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 2147483648}}}, wantError: true},
 		{name: "unsigned value", variables: []NativeAutomationVariableMetadata{{Name: "Unsigned", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantUI4}}}, wantError: true},
 		{name: "string value", variables: []NativeAutomationVariableMetadata{{Name: "Text", Kind: 2, HasValue: true, Value: &typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: "one"}}}, wantError: true},
 	}
