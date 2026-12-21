@@ -13926,3 +13926,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - Follow-up refinement: importer and tests now use the exported `typelib.ParamFlagHasDefault` / `typelib.ParamFlagOptional` constants rather than duplicated numeric flag literals; commits `abd2d813` and `b9a1e1c7`.
 - CI observation after the code/test batch: workflow `Go` remains active, but run `50724916971` for commit `df7cb299` is still pending with zero jobs exposed. Earlier runs for this ref were cancelled before job creation. This is an Actions scheduling/queue observation, not evidence of test success or a source failure.
+
+## 2026-12-21 — Strengthen FOPT/FHASDEFAULT pointer-independence regression
+
+- [x] Strengthen the existing native Windows regression so FOPT-only is tested with a non-nil but deliberately truncated PARAMDESCEX, not just nil. The helper must return without reading the descriptor at all.
+- [x] Retain the complementary FHASDEFAULT-only valid-descriptor case, proving FOPT is not required for default-value decoding.
+- [ ] Execute Windows amd64 native tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; CI run #27007 remains pending with no jobs exposed at last inspection.
+- Progress: flag-independence and pointer-gate regression coverage complete; executable validation remains outstanding.
+- Commit: `32c85961`.
