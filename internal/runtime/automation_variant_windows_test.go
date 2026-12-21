@@ -1068,6 +1068,12 @@ func TestNativeAutomationVariantArgBufferContinuesAfterVariantClearPanicAndRetri
 	if !reflect.DeepEqual(offsets, wantOffsets) {
 		t.Fatalf("VariantClear offsets = %v, want %v", offsets, wantOffsets)
 	}
+	if err := buffer.Clear(); err != nil {
+		t.Fatalf("Clear after completed retry: %v", err)
+	}
+	if !reflect.DeepEqual(offsets, wantOffsets) {
+		t.Fatalf("Clear after completion repeated VariantClear: offsets=%v, want unchanged %v", offsets, wantOffsets)
+	}
 }
 
 func TestNativeAutomationVariantArgClearRetainsPanicForRetry(t *testing.T) {
