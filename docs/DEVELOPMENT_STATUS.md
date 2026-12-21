@@ -24995,3 +24995,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Actions Run #27719 (ID `50821211282`) completed as `cancelled`; Jobs API returned zero jobs. Run #27718 (ID `50821000176`) likewise exposed zero jobs.
 - Open issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) documents the recurring failure/cancellation before runner assignment. No runner executed, so this is neither a Go test failure nor a pass.
 - The StageBatch terminal-race regression remains committed but unverified. Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain pending.
+
+
+## 2026-12-21 — Nested UDT fixed-array metadata mutation regression
+
+- Added `TestVBAUDTLayoutCodecRevalidatesMutatedNestedFixedArrayBounds` to the existing `internal/interpreter/vba_udt_layout_test.go`.
+- The regression builds a valid parent/child UDT layout containing a fixed Long array, encodes a valid value, mutates the exported nested array upper bound beyond VBA Long range, and verifies both Encode and Decode reject the mutated layout.
+- No runtime defect is asserted by this test; it closes the nested exported-metadata revalidation coverage gap. No new test file was added.
+- Test commit: `a66ecd9824dfdea319a8c2b9b37f71780d1590b4`; plan commit: `0fb39eb287e9df087835ec2aa2ea0da9c846269c`.
+- The latest observed Actions run before these commits was #27784 (ID `50829187603`) queued at the prior HEAD; the Jobs API showed both Linux and Windows jobs queued with no steps. New commit runs have not yet appeared in the run listing at inspection time. Do not claim focused or platform validation until runner steps and logs are available.
