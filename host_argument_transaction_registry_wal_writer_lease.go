@@ -213,7 +213,7 @@ func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgument
 	if errors.Is(err, os.ErrNotExist) {
 		// The previous attempt may have removed the marker but failed to
 		// sync its directory. Retry the sync before treating cleanup as durable.
-		if err := syncWALSnapshotDirectory(filepath.Dir(lease.path)); err != nil {
+		if err := syncHostArgumentTransactionWALWriterLeaseDirectory(lease); err != nil {
 			return fmt.Errorf("govba: persist WAL writer lease removal: %w", err)
 		}
 		return nil
@@ -261,7 +261,7 @@ func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgument
 	if err := removeHostArgumentTransactionWALLeaseMarker(lease.path, lease.directoryInfo, markerInfo); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove WAL writer lease marker: %w", err)
 	}
-	if err := syncWALSnapshotDirectory(filepath.Dir(lease.path)); err != nil {
+	if err := syncHostArgumentTransactionWALWriterLeaseDirectory(lease); err != nil {
 		return fmt.Errorf("govba: persist WAL writer lease removal: %w", err)
 	}
 	return nil
