@@ -574,7 +574,7 @@ func (l *Library) Validate() error {
 						case ParamFlagIn | ParamFlagOut:
 							expected = DirectionInOut
 						}
-						if parameter.Direction != expected {
+						if parameter.Direction != "" && parameter.Direction != expected {
 							return fmt.Errorf("member %q.%q parameter %q direction %q conflicts with PARAMFLAGS direction %q", name, memberName, parameter.Name, parameter.Direction, expected)
 						}
 					}
