@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL lease final directory-close error recovery
+
+- [x] Extend the existing `host_argument_test.go` release lifecycle tests; no new test file.
+- [x] Add `TestWALWriterLeaseFinalCloseErrorRetiresUnusableDirectoryHandle`: inject a close error after actually closing the pinned directory handle.
+- [x] Assert the lease marker is already removed, the unusable handle is cleared, zero-reference bookkeeping is retired, and a subsequent acquire creates a fresh lease successfully.
+- [x] Commit the regression directly to `main` (`d4b0ed52`).
+- [ ] Run focused WAL lease tests, full suite, race, vet, and native platform CI when Actions runners execute.
+- Progress: final-close failure behavior now has direct lifecycle regression coverage. The test is source-added but not claimed executed; Actions runner assignment remains the validation blocker.
+
 ## 2026-12-22 — WAL lease test formatting audit and CI queue checkpoint
 
 - [x] Review the shared stale-WAL-lease JSON field validator regressions, including case-insensitive aliases and escaped JSON field names.
