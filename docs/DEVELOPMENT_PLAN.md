@@ -14308,3 +14308,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing Event Sink Windows test module.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: same-STA concurrent retry serialization regression committed; executable CI validation remains pending.
+
+
+## 2026-12-21 — GetIDsOfNames failure output initialization
+
+- [x] Extend the existing case-insensitive name-resolution test to assert unknown names produce DISPID_UNKNOWN (-1), not stale caller data.
+- [x] Cover a NULL parameter name after a valid member name and verify every output slot is initialized to DISPID_UNKNOWN.
+- [x] Keep the regression in the existing Event Sink Windows test file.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: GetIDsOfNames output failure semantics regression committed; CI execution remains pending.

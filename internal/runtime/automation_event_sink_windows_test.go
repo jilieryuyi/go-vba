@@ -555,6 +555,16 @@ func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
 	unknownPointer := []unsafe.Pointer{unsafe.Pointer(&unknown[0])}
 	hr = nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)), uintptr(unsafe.Pointer(&unknownPointer[0])), 1, 0, uintptr(unsafe.Pointer(&ids[0])))
 	if hr != nativeCOMDispEUnknownName { t.Fatalf("unknown name HRESULT=%#x want=%#x", hr, nativeCOMDispEUnknownName) }
+	if ids[0] != -1 { t.Fatalf("unknown name DISPID=%d want DISPID_UNKNOWN (-1)", ids[0]) }
+
+	// A NULL name after a valid first name must not leave caller memory with
+	// stale IDs from a previous successful lookup.
+	ids = []int32{17, 1}
+	nullNamePointers := []unsafe.Pointer{unsafe.Pointer(&member[0]), nil}
+	hr = nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)),
+		uintptr(unsafe.Pointer(&nullNamePointers[0])), uintptr(len(nullNamePointers)), 0, uintptr(unsafe.Pointer(&ids[0])))
+	if hr != nativeCOMDispEUnknownName { t.Fatalf("NULL name HRESULT=%#x want=%#x", hr, nativeCOMDispEUnknownName) }
+	if ids[0] != -1 || ids[1] != -1 { t.Fatalf("NULL name output DISPIDs=%v want [-1 -1]", ids) }
 }
 
 func TestNativeAutomationEventSinkRejectsMissingArgumentStorage(t *testing.T) {
