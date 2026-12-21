@@ -2979,3 +2979,14 @@ func TestRecoveryTempCleanupRetriesDirectorySyncAfterFailure(t *testing.T) {
 		t.Fatalf("retry directory sync calls = %d, want 1 on empty cleanup pass", retrySyncCalls)
 	}
 }
+
+
+func TestRecoveryLeaseMarkerLinuxReadRejectsOversizedMarker(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".recovery-lease-marker-oversized")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), 64*1024+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(path); err == nil {
+		t.Fatal("Linux marker reader accepted a marker larger than 64 KiB")
+	}
+}
