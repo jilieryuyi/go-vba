@@ -231,7 +231,17 @@ func nativeAutomationFreeBSTR(pointer uintptr) {
 // The TYPEATTR allocation is always returned with ReleaseTypeAttr, including
 // when documentation retrieval fails.
 func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetadata, error) {
+	return info.metadataWithDepth(0)
+}
+
+// metadataWithDepth carries the reference depth across GetRefTypeInfo calls.
+// A new ITypeInfo wrapper is created for each COM reference, so pointer or
+// mutex identity alone cannot detect cyclic alias graphs.
+func (info *NativeAutomationTypeInfo) metadataWithDepth(depth int) (NativeAutomationTypeInfoMetadata, error) {
 	var result NativeAutomationTypeInfoMetadata
+	if err := nativeAutomationValidateTypeInfoDepth(depth); err != nil {
+		return result, err
+	}
 	if info == nil { return result, errors.New("ITypeInfo is nil") }
 	info.mu.Lock()
 	defer info.mu.Unlock()
@@ -267,7 +277,7 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 	result.MinorVersion = attr.MinorVersion
 	if attr.TypeKind == 6 {
 		aliasDesc := *(*nativeAutomationTypeDescLayout)(unsafe.Pointer(&attr.AliasTypeDesc[0]))
-		resolved, resolveErr := info.resolveTypeDescLocked(aliasDesc)
+		resolved, resolveErr := info.resolveTypeDescLockedAtDepth(aliasDesc, depth)
 		if resolveErr != nil { return result, fmt.Errorf("TYPEATTR alias target: %w", resolveErr) }
 		result.BaseType = resolved.Type
 		result.BaseTypeLibrary = resolved.TypeLibrary
@@ -443,6 +453,16 @@ func nativeAutomationValidateDescriptorPointer(pointer uintptr, alignment uintpt
 	return nil
 }
 
+func nativeAutomationValidateTypeInfoDepth(depth int) error {
+	if depth < 0 {
+		return fmt.Errorf("negative TypeInfo reference depth %d", depth)
+	}
+	if depth > 32 {
+		return errors.New("TypeInfo reference nesting exceeds 32 levels")
+	}
+	return nil
+}
+
 // nativeAutomationResolveTypeDesc resolves nested TYPEDESC forms. The caller
 // owns the source ITypeInfo and must hold its mutex for the duration.
 func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomationTypeDescLayout, depth int) (NativeAutomationTypeDescMetadata, error) {
@@ -452,7 +472,9 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		vtCArray = 28
 		vtUserDefined = 29
 	)
-	if depth > 32 { return NativeAutomationTypeDescMetadata{}, errors.New("TYPEDESC nesting exceeds 32 levels") }
+	if err := nativeAutomationValidateTypeInfoDepth(depth); err != nil {
+		return NativeAutomationTypeDescMetadata{}, fmt.Errorf("TYPEDESC: %w", err)
+	}
 	// TYPEDESC uses VT_PTR / VT_SAFEARRAY / VT_CARRAY for indirection and
 	// arrays. Modifier bits (VT_VECTOR, VT_ARRAY, VT_BYREF, VT_RESERVED)
 	// are not valid substitutes here; masking them would silently change
@@ -519,7 +541,7 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		child := &NativeAutomationTypeInfo{pointer: referenced}
 		resolved, metaErr, closeErr := nativeAutomationReadOwnedResource(
 			func() (struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }, error) {
-				metadata, readErr := child.Metadata()
+				metadata, readErr := child.metadataWithDepth(depth + 1)
 				if readErr != nil { return struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }{}, readErr }
 				identity, identityErr := nativeAutomationContainingLibrary(child)
 				return struct { metadata NativeAutomationTypeInfoMetadata; identity *typelib.Identity }{metadata: metadata, identity: identity}, identityErr
@@ -541,8 +563,15 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 }
 
 func (info *NativeAutomationTypeInfo) resolveTypeDescLocked(descriptor nativeAutomationTypeDescLayout) (NativeAutomationTypeDescMetadata, error) {
+	return info.resolveTypeDescLockedAtDepth(descriptor, 0)
+}
+
+func (info *NativeAutomationTypeInfo) resolveTypeDescLockedAtDepth(descriptor nativeAutomationTypeDescLayout, depth int) (NativeAutomationTypeDescMetadata, error) {
 	if info == nil || info.pointer == 0 { return NativeAutomationTypeDescMetadata{}, errors.New("ITypeInfo is closed") }
-	return nativeAutomationResolveTypeDesc(info.pointer, descriptor, 0)
+	if err := nativeAutomationValidateTypeInfoDepth(depth); err != nil {
+		return NativeAutomationTypeDescMetadata{}, err
+	}
+	return nativeAutomationResolveTypeDesc(info.pointer, descriptor, depth)
 }
 
 type nativeAutomationParamDescLayout struct {
