@@ -15460,3 +15460,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
 - Progress: covers accessor state transitions across in-progress, failed, retry, and completed cleanup; CI remains queued.
 - Test commit: `3f7de8029a0b77bce9900f60e4fd2c07ea71504f`.
+
+
+## 2026-12-21 — Reconcile SAFEARRAY transfer guards and runner queue
+
+- [x] Review the latest SAFEARRAY transfer implementation against scope lifecycle state: resource disown rejects closed/closing scopes, active scope leases, completed/in-flight resources, and dependency-linked ownership.
+- [x] Confirm the SAFEARRAY wrapper additionally rejects transfer while closing or while native reads are active; existing grouped regressions cover active lease, scope-close start, and active Element read.
+- [x] Review nested decode rollback coverage: independent COM Release and temporary VariantClear failures remain retryable through the caller-owned scope, with successful cleanup not repeated.
+- [x] Confirm the latest test compile repair changes malformed `nilx...` hexadecimal literals to valid `0x...` values in the existing `internal/runtime/automation_safearray_windows_test.go`; no new test file.
+- [ ] Execute focused Windows SAFEARRAY tests, Linux full/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual runners.
+- [ ] Continue the native Automation ownership audit at the next unverified boundary: COM interface acquisition/metadata failure paths and cleanup retry ordering; add regressions to existing subsystem test files only when a concrete gap is established.
+- Progress: source-level transfer/cleanup audit reconciled; no speculative code change made. CI execution remains unverified.
+- CI: main HEAD `6e43fd2322293c752a761412fece7dbfd5295460`, Actions run #27539 (ID `50796911031`) is pending; Jobs API currently reports zero jobs. Pending/no jobs is neither a pass nor a test failure.
+- Commits reviewed: `1c0f95b073fbeef5446e500786266ef0072e927c`, `6ecc25949b0722b0f37cab3bc7768668662aa3cc`, `b57064ab4fa9a27d4f977ef63842ddf514953ec1`.
