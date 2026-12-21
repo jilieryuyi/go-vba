@@ -24416,7 +24416,7 @@ func TestHostArgumentTransactionRegistryWALAppendPoisonsWhenDiskStateRecordingFa
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+	if len(entries) != 1 || entries[0].Sequence != 1 || !reflect.DeepEqual(entries[0].Record, record) {
 		t.Fatalf("recovered entries = %+v, want the one durably appended record", entries)
 	}
 
