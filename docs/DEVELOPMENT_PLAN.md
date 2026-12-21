@@ -13464,3 +13464,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused runtime tests, Linux race/Vet, and Windows SAFEARRAY tests remain pending Actions execution.
 - Status: regression coverage committed; source inspection confirms the bounds accessor is already defensive and index validation precedes mutation.
 - Test commit: `c9f8cc033f125552c42e2198e79a83332475819a`.
+
+
+## 2026-12-21 — LP-04 three-dimensional ReDim Preserve coordinate regression
+
+- [x] Extend the existing `internal/runtime/array_test.go` with a 3D array whose dimensions use distinct negative/non-zero lower bounds and unequal lengths.
+- [x] Verify growth of only the final dimension preserves every old coordinate/value in every preceding-dimension row.
+- [x] Verify newly exposed coordinates receive the declared element default.
+- [x] Verify shrinking the final dimension preserves the retained coordinate intersection and rejects removed coordinates.
+- [x] Reuse the existing consolidated runtime array test file; no new test file.
+- [ ] Focused runtime tests, Linux race/Vet, and Windows SAFEARRAY CI remain pending execution.
+- Status: 3D Preserve regression coverage committed; source implementation already copies contiguous final-dimension row prefixes. No implementation defect confirmed in this pass.
+- Test commit: `c0b890c67bf3e509570ea09c2c38d6dcf9716767`.
