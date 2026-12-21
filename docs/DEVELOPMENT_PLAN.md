@@ -15528,3 +15528,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows native TypeLib tests, full Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual runner logs and repair confirmed failures.
 - Progress: TLIBATTR and TypeInfo/TypeLib documentation/name BSTR cleanup now retain failed cleanup obligations and surface cleanup errors alongside primary operation errors. Regression tests are grouped in the existing native TypeLib test file. Runner-backed validation remains pending; queued runs have repeatedly been cancelled before job allocation.
 - Commits: f51ef7bedd2af580fbab32133c151f76ad72e421, 42116514742d8e8c3c512a759f5f90d4e2c3270c, 4ff248cef9c34e4108b0879b961943a40cfa7c83, 49d7a749f386a9a02f6e191a171376639922f4a3, f8296f045a28c73e294f7b644810289a0fabda41.
+
+
+### Follow-up audit — BSTR release sites outside TypeLib
+
+- [x] Confirm NativeAutomationBSTR.Close retains the BSTR pointer when the shared SysFreeString seam returns an error.
+- [x] Confirm ByRef BSTR cleanup keeps the pointer in its owner cell until SysFreeString succeeds, and Invoke EXCEPINFO cleanup joins SysFreeString errors.
+- [x] Replace TypeLib's private raw SysFreeString procedure call with the shared nativeSysFreeStringCall seam, so procedure lookup failures are retained and retryable.
+- [ ] Harden Event Sink EXCEPINFO allocation-failure rollback: nativeEventFreeBSTRForException currently has a void cleanup seam and does not retain a failed free obligation.
+- Progress: TypeLib BSTR cleanup now shares the repository-wide SysFreeString error seam and adds scope-level retry for each failed output. Remaining concrete BSTR follow-up is the Event Sink's partial-allocation rollback path.
