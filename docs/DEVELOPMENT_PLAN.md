@@ -15809,3 +15809,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing internal/runtime/automation_event_sink_windows_test.go; no new test file.
 - [ ] Execute focused Windows amd64 Event Sink tests and the full Linux/Windows CI matrix on actual runners; repair any confirmed failures.
 - Progress: metadata snapshot ownership regression is authored; runtime validation remains pending until Actions exposes actual runner jobs.
+
+
+## 2026-12-21 — Reject Event Sink apartment changes during teardown
+
+- [x] Audit the apartment-assignment lifecycle against the Event Sink Close state machine.
+- [x] Reject setApartment while the sink is closing, preventing teardown-time mutation of callback apartment state.
+- [x] Add a regression in the existing automation_event_sink_windows_test.go proving a closing sink rejects the change and preserves its current apartment.
+- [ ] Validate with Windows native Automation tests and the Linux full/race/Vet plus Windows cross-compilation CI matrix.
+- Progress: guard and grouped regression committed; runtime validation remains pending on actual runners.

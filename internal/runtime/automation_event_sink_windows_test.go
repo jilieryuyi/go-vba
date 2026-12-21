@@ -3745,3 +3745,26 @@ func TestNativeAutomationEventSinkMetadataOwnsCanonicalParameterSnapshot(t *test
 	if err != nil { t.Fatal(err) }
 	if len(arguments) != 1 || arguments[0].Direction != "out" || !arguments[0].ByReference { t.Fatalf("adapted arguments=%+v; want ByRef [out] metadata", arguments) }
 }
+
+
+func TestNativeAutomationEventSinkSetApartmentRejectsClosingSink(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	defer func() {
+		sink.mu.Lock()
+		sink.closing = false
+		sink.mu.Unlock()
+		if err := sink.Close(); err != nil { t.Errorf("close event sink: %v", err) }
+	}()
+	state := nativeEventState(sink.Pointer())
+	if state == nil { t.Fatal("new event sink has no native state") }
+	previousApartment := &NativeAutomationSTA{}
+	state.apartment = previousApartment
+	sink.mu.Lock()
+	sink.closing = true
+	sink.mu.Unlock()
+	if err := sink.setApartment(nil); err == nil || !strings.Contains(err.Error(), "closing") {
+		t.Fatalf("setApartment error=%v; want closing-state rejection", err)
+	}
+	if state.apartment != previousApartment { t.Fatal("setApartment mutated apartment while sink was closing") }
+}

@@ -24909,3 +24909,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Run focused Windows amd64 Event Sink tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual runners.
 - CI checkpoint before this change: Actions run #27675 (ID 50814408990) was Pending with zero jobs. This is queue state, not a test pass or source failure.
 - Progress: regression and plan entry authored; runner-backed validation remains pending.
+
+
+## 2026-12-21 — Event Sink apartment teardown guard
+
+- [x] Found that setApartment rejected closed sinks but did not reject the intermediate closing state.
+- [x] Updated the guard to reject both closed and closing sinks before touching the native registry.
+- [x] Added a regression that verifies closing-state rejection and confirms the existing apartment pointer is unchanged.
+- [x] Kept coverage in the existing Event Sink Windows test module; no new test file.
+- [ ] Run focused Windows Automation tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: source and regression committed; no CI pass is claimed until runner jobs execute.

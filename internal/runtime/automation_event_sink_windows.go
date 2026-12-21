@@ -1608,7 +1608,7 @@ func (sink *NativeAutomationEventSink) setApartment(apartment *NativeAutomationS
 	if sink == nil { return errors.New("nil COM event sink") }
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
-	if sink.closed || sink.pointer == 0 { return errors.New("COM event sink is closed") }
+	if sink.closed || sink.closing || sink.pointer == 0 { return errors.New("COM event sink is closed or closing") }
 	nativeAutomationEventSinks.Lock()
 	state := nativeAutomationEventSinks.items[sink.pointer]
 	if state == nil {
