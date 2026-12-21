@@ -20,7 +20,8 @@
 - [x] Rechecked Linux checkpoint ordering: snapshot temp is created with `openat(O_CREAT|O_EXCL|O_NOFOLLOW)`, file contents are synced before `renameat`, and the pinned directory is synced after publication; `Checkpoint` does not truncate the WAL if publication or directory sync fails.
 - [x] Add Linux regression coverage that stale-temp cleanup rejects a symlink and leaves its external target and link entry untouched.
 - [x] Replace the global Linux lease-marker quarantine callbacks with per-call callback parameters on the private helper; production entry points pass nil callbacks, and both race-boundary tests inject local callbacks. This removes cross-test save/restore state. (Completed 2026-12-22; Linux race/runtime validation remains pending.)
-- [ ] The portable stale-temp cleanup still uses path-based `ReadDir/Lstat/Remove`; it relies on the documented trusted-parent-directory contract and cannot guarantee inode-conditional unlink against a malicious concurrent writer in that directory.
+- [x] Add grouped non-Linux regression coverage in `host_argument_platform_nonlinux_test.go`: portable stale-temp cleanup rejects a symlink without touching its target and continues removing an independent regular orphan. (Test committed 2026-12-22.)
+- [ ] The portable stale-temp cleanup still uses path-based `ReadDir/Lstat/Remove`; it relies on the documented trusted-parent-directory contract and cannot guarantee inode-conditional unlink against a malicious concurrent writer in that directory. Keep this residual same-directory race explicit; do not claim inode-conditional deletion.
 - [ ] Windows/macOS/Linux CI and race tests remain pending; current Actions runners are queued and no runtime pass is claimed.
 - Progress: publication ordering is verified by source audit; symlink cleanup rejection is now covered in the existing Linux test module. No claim of closing hostile same-directory TOCTOU windows.
 
