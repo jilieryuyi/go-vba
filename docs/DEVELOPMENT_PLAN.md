@@ -15019,6 +15019,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression proving 32 mixed recursive descriptors are accepted and 33 are rejected under one shared depth budget.
 - [x] Keep the regression in the existing `internal/runtime/automation_typelib_native_windows_test.go`; no new test file.
 - [ ] Run Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair confirmed failures.
-- Progress: mixed-depth regression committed; executable validation remains pending.
-- CI: Run #27410 (ID `50774485846`) contains Linux Go 1.23 and Windows native Automation Go 1.23 jobs; both are queued with zero steps, so no pass/failure evidence exists yet.
-- Test commit: `b47934a95c862843e8940a0d13987bb6adc4eb17`.
+- [x] Assert the complete mixed-chain metadata composition (type suffix order, pointer marker, and array dimension count), not merely successful traversal.
+- Progress: mixed-depth boundary and metadata-composition regressions committed; executable validation remains pending.
+- CI: Runs #27410–#27412 (IDs `50774485846`, `50774513045`, `50774550318`) still have both Linux Go 1.23 and Windows native Automation Go 1.23 jobs queued with zero steps; no pass/failure evidence exists yet.
+- Test commits: `b47934a95c862843e8940a0d13987bb6adc4eb17`, `2c8d90bd473b1afe22f8498e55627ce4fa0f733b`.
