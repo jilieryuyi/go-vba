@@ -86,3 +86,12 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Runs #28553 (`50919277531`), #28554 (`50919298238`), #28555 (`50919329512`), and #28556 (`50919350595`) were rechecked; all Linux, Windows, and macOS jobs remain queued with `steps: null` and no logs.
 - The documentation update commit `923e041c` has run #28558 (`50919456128`), also queued at inspection time.
 - No job has started, so no formatting, test, race, vet, Checkptr, or cross-compile result can yet be reported. The queued workflow is retained rather than cancelled; continue source work while waiting for runners.
+
+
+## 2026-12-22 continuation — Generic Unix enumeration identity
+
+- The fallback path had the same earlier boundary: it enumerated names, then called `Lstat` while processing each entry. A replacement installed between enumeration and that later stat could be accepted as the enumerated orphan.
+- The fallback now captures `DirEntry.Info` immediately after enumeration, then compares that identity with a nonblocking opened handle and revalidates the root and final path before removal.
+- Added `TestRecoveryTempFallbackCleanupRejectsReplacementAfterEnumeration` to the existing `!linux && !windows` test file. It replaces a same-content entry after enumeration and verifies the replacement and original inode remain intact.
+- Commits: `7d71e0b6` (fallback enumeration identity), `4a8b2f66` (caller-level fallback regression), `ad59f5ab` (plan update).
+- This narrows the fallback's replacement window but does not eliminate the final pathname check-to-remove race; the portable fallback is still not race-free.
