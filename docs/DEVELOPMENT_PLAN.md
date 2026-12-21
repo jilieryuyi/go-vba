@@ -14029,3 +14029,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression authoring complete; executable validation pending. Do not claim CI success from queued or cancelled runs.
 - Commits: `6f0549e3` (validator and importer guard), `500e3982` (consolidated regression coverage).
 - Next: continue the native TypeLib descriptor/BSTR ownership audit and inspect the first non-cancelled CI run; fix concrete failures without pausing the implementation queue.
+
+
+## 2026-12-21 — Validate native VARDESC constant VARIANT alignment
+
+- [x] Replace the direct dereference of `VARDESC.lpvarValue` with a helper that validates native 64-bit VARIANT alignment before copying the descriptor payload.
+- [x] Preserve descriptor cleanup on malformed pointer rejection; the importer releases the current VARDESC before returning the validation error.
+- [x] Add nil, misaligned, and naturally aligned pointer regressions to the existing `internal/runtime/automation_typelib_native_windows_test.go`.
+- [x] Keep coverage in the existing native TypeLib test module; no new test file.
+- [ ] Execute Windows/amd64 native tests and Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; runner evidence remains pending.
+- Progress: source guard and focused regression authored/committed; runtime validation pending.
+- Commits: `a8fbedd9` (pointer validation), `60f377ca` (regression coverage).
+- Next: continue native TypeLib output-pointer ownership review and reconcile the queued Actions run; do not treat cancelled or queued jobs as passing.
