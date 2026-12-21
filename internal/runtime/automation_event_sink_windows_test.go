@@ -443,7 +443,7 @@ func TestNativeAutomationEventSinkUsesMemberScopedParameterNames(t *testing.T) {
 	defer sink.Close()
 	member := append(utf16.Encode([]rune("beforesave")), 0)
 	parameter := append(utf16.Encode([]rune("CANCEL")), 0)
-	names := []uintptr{uintptr(unsafe.Pointer(&member[0])), uintptr(unsafe.Pointer(&parameter[0]))}
+	names := []unsafe.Pointer{unsafe.Pointer(&member[0]), unsafe.Pointer(&parameter[0])}
 	ids := []int32{-1, -1}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)), uintptr(unsafe.Pointer(&names[0])), 2, 0, uintptr(unsafe.Pointer(&ids[0])))
@@ -504,7 +504,7 @@ func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
 	member = append(member, 0)
 	parameter := utf16.Encode([]rune("CANCEL"))
 	parameter = append(parameter, 0)
-	names := []uintptr{uintptr(unsafe.Pointer(&member[0])), uintptr(unsafe.Pointer(&parameter[0]))}
+	names := []unsafe.Pointer{unsafe.Pointer(&member[0]), unsafe.Pointer(&parameter[0])}
 	ids := []int32{-1, -1}
 	nullIID := nativeCOMGUID{}
 	hr := nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)),
@@ -513,8 +513,8 @@ func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
 	if ids[0] != 17 || ids[1] != 1 { t.Fatalf("DISPID mapping=%v want [17 1]", ids) }
 	unknown := utf16.Encode([]rune("Missing"))
 	unknown = append(unknown, 0)
-	unknownPointer := uintptr(unsafe.Pointer(&unknown[0]))
-	hr = nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)), uintptr(unsafe.Pointer(&unknownPointer)), 1, 0, uintptr(unsafe.Pointer(&ids[0])))
+	unknownPointer := []unsafe.Pointer{unsafe.Pointer(&unknown[0])}
+	hr = nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)), uintptr(unsafe.Pointer(&unknownPointer[0])), 1, 0, uintptr(unsafe.Pointer(&ids[0])))
 	if hr != nativeCOMDispEUnknownName { t.Fatalf("unknown name HRESULT=%#x want=%#x", hr, nativeCOMDispEUnknownName) }
 }
 
