@@ -15020,4 +15020,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing `internal/runtime/automation_typelib_native_windows_test.go`; no new test file.
 - [ ] Run Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair confirmed failures.
 - Progress: mixed-depth regression committed; executable validation remains pending.
+- CI: Run #27410 (ID `50774485846`) contains Linux Go 1.23 and Windows native Automation Go 1.23 jobs; both are queued with zero steps, so no pass/failure evidence exists yet.
 - Test commit: `b47934a95c862843e8940a0d13987bb6adc4eb17`.
