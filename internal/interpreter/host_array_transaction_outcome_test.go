@@ -433,10 +433,14 @@ func TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndCont
 	}
 }
 
+var errHostArrayObjectReleaseOnce = errors.New("Host array object Release failed once")
+
 type hostArrayObjectReferenceState struct {
-	active int
-	clones int
-	releases int
+	active            int
+	clones            int
+	releases          int
+	failReleaseOnce   bool
+	releaseAttempts   int
 }
 
 type hostArrayObjectReference struct {
@@ -453,6 +457,11 @@ func (o *hostArrayObjectReference) CloneAutomationObjectReference() (runtime.Obj
 func (o *hostArrayObjectReference) Close() error {
 	if o.closed {
 		return nil
+	}
+	o.state.releaseAttempts++
+	if o.state.failReleaseOnce {
+		o.state.failReleaseOnce = false
+		return errHostArrayObjectReleaseOnce
 	}
 	o.closed = true
 	o.state.active--
@@ -561,3 +570,43 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 	}
 }
 
+
+
+func TestHostArrayReplacementRetainsOldObjectGraphWhenReleaseFails(t *testing.T) {
+	host := newObjectBearingOutcomeHostArrays(t)
+	// Inject a transient Release failure while the Host is replacing property A.
+	host.state.failReleaseOnce = true
+	replacement, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.ObjectValue(&hostArrayObjectReference{state: host.state}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	committed, writeErr := host.LetMemberWithOutcome("A", replacement)
+	if committed || !errors.Is(writeErr, errHostArrayObjectReleaseOnce) {
+		t.Fatalf("first replacement outcome = (%v, %v), want not-committed Release error", committed, writeErr)
+	}
+	// The Host must retain the old property value and its failed leaf so a
+	// subsequent cleanup attempt can finish it; the rejected new snapshot is
+	// independently released by the setter.
+	if got := host.state.active; got == 0 {
+		t.Fatal("all object references were released; failed old property lease was lost")
+	}
+	committed, writeErr = host.LetMemberWithOutcome("A", replacement)
+	if writeErr != nil || !committed {
+		t.Fatalf("retry replacement outcome = (%v, %v), want committed", committed, writeErr)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.values["a"]); err != nil {
+		t.Fatalf("close replacement Host value: %v", err)
+	}
+	if got := host.state.active; got != 0 {
+		t.Fatalf("active object references after retry and teardown = %d, want 0", got)
+	}
+	if host.state.clones != host.state.releases {
+		t.Fatalf("object reference clone/release mismatch after retry: clones=%d releases=%d", host.state.clones, host.state.releases)
+	}
+	if host.state.releaseAttempts <= host.state.releases {
+		t.Fatalf("release attempts = %d, successful releases = %d; want a retried failed Release", host.state.releaseAttempts, host.state.releases)
+	}
+}
