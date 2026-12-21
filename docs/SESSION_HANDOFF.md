@@ -1,3 +1,14 @@
+## Continuation — 2026-12-22 WAL acquire verification injection
+
+- Latest source/test commits: `aa61eefe` (verification seam), `f04e2f72` (end-to-end regression).
+- Latest development plan records deterministic post-create verification failure coverage as complete.
+- `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker` remains grouped in `host_argument_test.go`; no new test file.
+- Test simulates parent-directory replacement after marker creation. It checks no lease is returned, the injected sentinel is preserved, cleanup refusal is surfaced, and the replacement marker is untouched.
+- No CI workflow run was returned for the test commit at the time of this checkpoint; no Go test result is claimed.
+- Remaining priority: review exact platform marker removal implementation and close or explicitly document the marker-entry unlink race; validate actual Linux/macOS/Windows jobs when runners execute.
+
+---
+
 ## Continuation — 2026-12-22 00:42 +08:00
 
 - Current main HEAD at handoff: `40ebb274823e81f731d731dd901b4f5303dc3e64` (plan documentation commit); latest source/test commit: `0da1a0bd511abe1d3d0935221c01a2714145ab0b`.
