@@ -14900,3 +14900,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests, Linux full/race/Vet, and Windows native Automation CI; inspect logs and fix confirmed failures.
 - Progress: regression committed; runner-backed validation pending.
 - Commit: `4e0d1c75`.
+
+
+## 2026-12-21 — Compare qualified CoClass default identities
+
+- [x] Track the implemented default interface as a qualified TypeReference during structural validation.
+- [x] Reject a DefaultInterfaceRef whose short name matches but whose declaring Type Library identity differs (including local-versus-external qualification).
+- [x] Add regression coverage to the existing `internal/typelib/model_test.go`.
+- [ ] Run focused TypeLib tests and Linux/Windows CI; inspect runner logs and repair confirmed failures.
+- Progress: regression and fix committed; runner-backed validation pending.
+- Test commit: `aadde94a`; fix commit: `3e9775cc`.
