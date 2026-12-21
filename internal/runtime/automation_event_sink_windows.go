@@ -1205,18 +1205,8 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		if err := errors.Join(clearErr, callbackErr); err != nil {
 			return errors.Join(err, cleanupNativeEventByRefVariantReplacement(reference, temporary))
 		}
-		// The caller now owns the replacement. Disown its cleanup obligation
-		// before publishing the bytes so an error path cannot clear caller data.
-		if temporary.initialized {
-			cleanupScope := &AutomationResourceScope{}
-			cleanupResource, ownErr := cleanupScope.Own(temporary.Clear)
-			if ownErr != nil {
-				return errors.Join(ownErr, temporary.Clear())
-			}
-			if disownErr := cleanupResource.Disown(); disownErr != nil {
-				return errors.Join(disownErr, cleanupScope.Close())
-			}
-		}
+		// Publish the fully initialized replacement only after the old value
+		// has been cleared; ownership transfers with this byte copy.
 		copy(unsafe.Slice((*byte)(reference.pointer), 24), unsafe.Slice((*byte)(unsafe.Pointer(&replacement)), 24))
 	case AutomationVTBSTR:
 		bstr, err := VariantToAutomationBSTR(value)
