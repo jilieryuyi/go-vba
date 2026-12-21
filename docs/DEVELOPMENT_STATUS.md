@@ -1,3 +1,11 @@
+## 2026-12-21 — Connection Point concurrent Close exclusion
+
+- [x] Added a regression to the existing connection-point Windows test module. The first native Release is held in flight while a second Close is attempted.
+- [x] Verified by test assertions that the second Close reports the in-progress state, no duplicate Release is issued, and Close remains idempotent after the first release completes.
+- [ ] Windows native execution, Vet/checkptr, and Linux full-suite validation remain pending; the current Actions queue has not supplied an execution result.
+- Source commit: `8a39b3ed05863a3e456ae1014d00b95c710726f6`.
+- Status: regression committed; runtime validation pending. No test pass is claimed.
+
 ## 2026-12-21 — Shared VariantClear typed-pointer migration
 
 - [x] Shared `variantClearCall` now accepts `unsafe.Pointer`; conversion to uintptr occurs only at the immediate OleAut32 syscall boundary.
