@@ -1,3 +1,12 @@
+## 2026-12-21 — Record CI cancellation after resource-scope formatting correction
+
+- [x] Inspect Actions run #27493 (ID `50791889754`) for commit `075533b4878ab5daf1c58d7268fe6669e544dea2`.
+- [x] Confirm the run concluded `cancelled` before any workflow job was created; the Jobs API returned an empty list.
+- [x] Keep the validation task open; cancellation is not treated as a passing or failing test result.
+- [ ] Obtain an Actions run that creates Linux and Windows jobs; inspect each stage and fix any actual failure.
+- Progress: CI execution remains blocked before runner startup. The code formatting correction is committed; no local clone/test execution was possible in this environment.
+- Run: [Actions #27493](https://github.com/jilieryuyi/go-vba/actions/runs/50791889754).
+
 ## 2026-12-21 — Complete formatting of resource-scope status snapshot
 
 - [x] Inspect the consolidated runtime resource-scope implementation after the prior formatting pass.
