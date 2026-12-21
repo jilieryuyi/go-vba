@@ -96,3 +96,13 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - `Pointer()` exposes an address only for the documented synchronous native call; it does not transfer ownership of the Go allocation. The callers must continue to retain the owner through the full Invoke call. No code change made because the current ownership/cleanup design is internally consistent; converting these owners to uintptr-backed storage would make lifetime guarantees weaker.
 - The DECIMAL helper now receives a typed pointer from the VARIANT layout.
 - A3 continues: review only; Windows vet/test execution is still blocked behind queued runners, so no validation pass is claimed.
+
+## Dispatch/Invoke typed-pointer boundary cleanup (2026-12-21)
+
+- Reviewed `automation_invoke_windows.go`: the IDispatch vtable and Invoke entry are opaque native ABI addresses; the native call is synchronous and the call frame, result VARIANT, EXCEPINFO, argument-error slot, parameter owner, and scope are explicitly kept alive across the call. Those ABI-facing uintptr values remain unchanged.
+- Removed an unnecessary uintptr round trip when decoding VT_DECIMAL: `readNativeAutomationDecimal` now receives the typed VARIANT layout pointer directly.
+- Changed the deferred EXCEPINFO fill seam to accept the EXCEPINFO address as `unsafe.Pointer`; conversion to uintptr occurs only at the immediate `syscall.SyscallN` ABI call. The production callback no longer converts a stored uintptr back to a Go pointer.
+- Updated the four existing deferred-fill tests in `automation_invoke_windows_test.go` to use the typed pointer callback signature and dereference it directly. No new test file was added.
+- Commits: `7e5aafed6b67156a61e96bf215219f025d1059ea` and `8f56ffa464a6b4b21f1219730d5cb9bd7d829d3b`.
+- Remaining Invoke findings include COM-owned BSTR addresses returned in native VARIANT/EXCEPINFO fields and opaque native vtable/function pointers. These require a dedicated typed-layout/ABI review; they are not blindly rewritten.
+- Validation remains pending because the Windows/Linux Actions runners inspected in this continuation were queued. No test or vet pass is claimed.
