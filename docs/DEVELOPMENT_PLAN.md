@@ -14822,3 +14822,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing `internal/runtime/automation_byref_windows_test.go` replacement/writeback coverage; no new test file.
 - [ ] Verify Windows amd64 focused BYREF tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation in an allocated Actions run.
 - Progress: one targeted unsafe-pointer provenance conversion removed; runtime and CI validation remain pending.
+
+
+## 2026-12-21 — TypeLib provider-resolution CI checkpoint (HEAD ae63ff61)
+
+- [x] Reconcile the latest main HEAD and confirm the follow-up commit only fixes Go parser ambiguity in the consolidated CoClass provider-resolution regression.
+- [x] Inspect Actions run #27333 (ID 50767490731): Linux Go 1.23 and Windows native Automation Go 1.23 jobs are both queued; neither has started and no test result is available.
+- [ ] Inspect both job logs after allocation; run focused `internal/typelib` validation plus Linux full/race/Vet and Windows native tests/Vet/checkptr; fix any confirmed failures and continue the plan.
+- Progress: source-level CoClass/provider snapshot reuse regressions are committed; runner-backed validation remains pending (queued is not passing).
+- Commit: `ae63ff6175fa18b90e0878ee4d6e288d2026fc86`.
