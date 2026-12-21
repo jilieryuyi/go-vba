@@ -25422,3 +25422,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The implementation's helper was corrected to file scope in commit 441136f; do not treat the earlier intermediate commit as the final source state.
 - CI: run #28297 (ID `50887442157`) for the regression commit is queued. The run was triggered before the final source correction; jobs must not be counted as validation for the corrected HEAD. The corrected source commit had no associated push run at lookup time. A fresh run for the current docs-updated HEAD is required.
 - Validation: no gofmt, local Go test, race, vet, or runner-backed result is claimed. Focused/full and native Linux/Windows/macOS validation remain open. Continue implementation while runners are queued and repair actual failures when jobs execute.
+
+
+## 2026-12-22 — WAL lease alias-duplicate fixture audit
+
+- Re-read the actual host_argument_test.go source around TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers. The raw-string literals contain ordinary JSON quotes; backslashes visible in the connector's serialized display were JSON escaping, not source characters. No source edit was warranted.
+- Confirmed the six alias fixtures are constructed by replacing exact keys emitted by json.Marshal for the lease record. If any replacement silently failed, that test case would contain a valid marker; cleanup would accept/remove it and the test's expected-error assertion would fail. The table also checks rejected bytes remain unchanged.
+- Confirmed the existing positive strict-marker test is retained.
+- CI remains unverified: workflow run #28297 (ID 50887442157) and prior run #28296 (ID 50887094567) still report Linux, Windows, and macOS jobs queued with no steps/logs. Current main docs commit 56c0b4bc has no combined status entries. No test pass/failure is claimed.
+- No additional test file or production-code change was necessary in this audit. Focused/full tests, race, vet, and native CI remain open.
