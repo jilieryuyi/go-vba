@@ -13421,3 +13421,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused interpreter test, Linux full/race/Vet, and Windows native/cross-compile checks remain pending Actions execution.
 - Status: regression and required imports committed; runtime validation pending.
 - Test commits: `87812b5536baa89dc62378f944feda413fb16ae6`, `62896700bbfae253ba46e4091e8cfb986422a76a`.
+
+
+## 2026-12-21 — LP-03 UDT truncated Random Get regression follow-up
+
+- [x] Corrected an extra closing brace introduced while extending the existing recursive Enum regression, keeping the test source syntactically balanced.
+- [x] Reviewed `GetFileUDTRecord` and `GetFileRecord`: truncated reads return an error and do not call the UDT decoder, so the caller's destination remains unchanged; the partial stream consumption is retained.
+- [x] Kept both UDT regressions in `vba_udt_layout_test.go`; no additional test file.
+- [ ] GitHub Actions run #26849 was still pending with no jobs created at last inspection; the follow-up commits will cause a newer run. Focused and full Linux/Windows validation remain unverified.
+- Status: test-source structural correction committed; runtime validation pending.
+- Correction commit: `07f374a60ce13218b8722c4c17055de40777b120`.
