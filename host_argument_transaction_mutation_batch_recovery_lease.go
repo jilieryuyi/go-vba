@@ -71,21 +71,21 @@ func decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data []byte) 
 	if delim, ok := token.(json.Delim); !ok || delim != '{' {
 		return record, fmt.Errorf("recovery lease marker must be a JSON object")
 	}
-	seen := make(map[string]string)
+	seen := make(map[string]struct{})
 	for decoder.More() {
 		keyToken, err := decoder.Token()
 		if err != nil { return record, err }
 		key, ok := keyToken.(string)
 		if !ok { return record, fmt.Errorf("recovery lease marker contains a non-string object key") }
-		// encoding/json matches struct field names case-insensitively. Track
-		// the same ASCII case-folded namespace here so aliases such as
-		// "epoch" and "EPOCH" cannot bypass duplicate-key rejection and
-		// silently override ownership fields during the strict decode.
-		foldedKey := strings.ToLower(key)
-		if previous, exists := seen[foldedKey]; exists {
-			return record, fmt.Errorf("recovery lease marker contains duplicate field %q (also %q)", key, previous)
+		// encoding/json matches struct field names using Unicode-aware
+		// case folding. Use EqualFold here too, so case aliases cannot bypass
+		// duplicate-key rejection and override ownership fields on decode.
+		for previous := range seen {
+			if strings.EqualFold(previous, key) {
+				return record, fmt.Errorf("recovery lease marker contains duplicate field %q (also %q)", key, previous)
+			}
 		}
-		seen[foldedKey] = key
+		seen[key] = struct{}{}
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil { return record, err }
 	}
