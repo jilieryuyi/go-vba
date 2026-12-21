@@ -94,3 +94,10 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Windows amd64 native execution and Linux/Vet/race plus Windows cross-compilation remain outstanding. No CI pass is claimed.
 - Commit: 9a07a54370bde77d2e0c9f1499d3a093993ab851.
 - Progress: enum kind, presence, payload type, and signed-width cases are now covered in source; runtime validation pending.
+## Follow-up — bounded alias resolution
+
+- [x] Added a 128-hop maximum to recursive alias resolution. This bounds stack growth for malicious or malformed acyclic alias chains while retaining existing visited-identity cycle detection.
+- [x] Added consolidated provider-resolution tests for a chain exactly at the limit and one exceeding it.
+- [ ] Execute Go tests, Linux race/Vet, and Windows native/cross-compilation validation; no CI pass is claimed.
+- Implementation commit: 7ebea9de8b72832c10bfecde83a5be943ce5f80e.
+- Test commit: 89a11a5dcb2f696f7738dec299e4fa216d4a22b2.
