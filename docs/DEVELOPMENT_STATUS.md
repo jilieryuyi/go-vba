@@ -25625,3 +25625,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - A standalone Go 1.23.2 compile probe for `syscall.BytePtrFromString`, `syscall.Syscall6`, and `runtime.KeepAlive` passed for `freebsd/amd64` and `freebsd/arm64`.
 - This checks only the Go standard-library syscall signature/ABI compilation. It is not a repository build, does not verify the kernel syscall behavior, and does not replace native FreeBSD 16 execution or CI.
+
+
+## 2026-12-22 — FreeBSD arm64 CI target and runner checkpoint
+
+- Extended the existing BSD cross-compilation loop in `.github/workflows/ci.yml` with `freebsd/arm64`; no separate workflow or test file was added.
+- Verified the committed workflow matrix contains FreeBSD amd64 and arm64 plus the existing OpenBSD, NetBSD, and DragonFly amd64 targets.
+- Workflow commit: `3e316503046fa4a9f53f63de3c443cc214d9cf8a`; plan tracking commit: `839654e7a78df9283fbaf95969db71b98ad46c87`.
+- Push run #28455 (ID `50905832628`) has Linux, Windows, and macOS jobs queued; latest jobs have no steps/logs and no runner execution evidence. No pass or source failure is inferred.
+- Issue #10 remains open and tracks the runner-allocation blocker. FreeBSD arm64 repository cross-compilation and FreeBSD 16 native syscall execution remain pending.
+- Security scope unchanged: FreeBSD 16 exclusive quarantine is version-gated; older BSD final-component unlink race remains documented. UID/mode checks do not inspect extended ACL grants.
