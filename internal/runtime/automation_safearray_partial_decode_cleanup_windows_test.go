@@ -48,18 +48,18 @@ func TestNativeAutomationSafeArrayPartialDecodeRetainsFailedCOMReleaseForScopeRe
 	}
 
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 1
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
-		index := *(*int32)(unsafe.Pointer(indices))
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
+		index := *(*int32)(indices)
+		layout := (*nativeVARIANTARGLayout)(output)
 		getCalls++
 		if index == 0 {
 			// First element decodes successfully and acquires a Go wrapper.
@@ -128,16 +128,16 @@ func TestNativeAutomationSafeArrayDecodeRetainsPanickedElementCleanupInCallerSco
 		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 99)
 		panic("injected element copy panic")
