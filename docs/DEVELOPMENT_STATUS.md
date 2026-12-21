@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL writer lease read/close error aggregation and CI checkpoint
+
+- Main HEAD: `fe64e78ed589f35c057d4cbd2b410ee72bee9137`.
+- Source fix: `15f43d02bdeb32d25c483453c566ceade3f097c6` now joins marker-read and marker-close failures in both final lease release and verified stale-marker removal. The immediately preceding fixes also preserve close errors after marker inspection, creation, and Linux parent-directory cleanup.
+- Plan: the corresponding implementation items are recorded complete in `docs/DEVELOPMENT_PLAN.md`; the next open design task is to retain a pinned parent-directory handle across marker creation, directory durability sync, failed-create cleanup, and final release. Current code still reopens the parent pathname in later phases, so this remains an explicit lifecycle gap.
+- CI: push run #28214 (ID `50879623887`) for the latest source commit is queued. Jobs API exposes macOS Unix validation, Windows native Automation, and Linux Test, all queued with `steps: null`; no runner has executed and no Go test/race/vet pass is claimed.
+- Next: continue the pinned-directory lifecycle audit across Linux, Windows, and portable implementations; preserve platform-specific safety guarantees and grouped WAL lease tests. Do not treat queued CI as validation; continue source work and repair any actual runner failures when they appear.
+
 ## 2026-12-22 — Portable WAL snapshot temp cleanup regression
 
 - Code/test commit: `ba2863d8f986c1fae187a70069b6a4885b3604a6`.
