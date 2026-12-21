@@ -1906,6 +1906,12 @@ func TestNativeAutomationDescriptorRetryDoesNotReleaseDescriptorTwice(t *testing
 	if descriptorAttempts != 1 || releaseAttempts != 2 {
 		t.Fatalf("retry attempts: descriptor=%d owner=%d; want descriptor once and owner twice", descriptorAttempts, releaseAttempts)
 	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after completion: %v", err)
+	}
+	if descriptorAttempts != 1 || releaseAttempts != 2 {
+		t.Fatalf("attempts after completed cleanup retry: descriptor=%d owner=%d; want no additional calls", descriptorAttempts, releaseAttempts)
+	}
 }
 
 func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t *testing.T) {
@@ -2115,6 +2121,12 @@ func TestNativeAutomationTypeLibraryAttrRetryDoesNotReleaseAttrTwice(t *testing.
 	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
 	if attrAttempts != 1 || releaseAttempts != 2 {
 		t.Fatalf("retry attempts: attr=%d owner=%d; want attr once and owner twice", attrAttempts, releaseAttempts)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after completion: %v", err)
+	}
+	if attrAttempts != 1 || releaseAttempts != 2 {
+		t.Fatalf("attempts after completed cleanup retry: attr=%d owner=%d; want no additional calls", attrAttempts, releaseAttempts)
 	}
 }
 
