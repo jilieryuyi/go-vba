@@ -283,10 +283,19 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 			clone, err := owned.CloneAutomationObjectReference()
 			if err != nil {
 				// A provider may have acquired a native reference before it
-				// discovered an error. A non-nil owned clone is therefore part of
-				// this operation's rollback set even when the provider also
-				// returns an error.
+				// discovered an error. A distinct owned wrapper is therefore part
+				// of this operation's rollback set even when the provider also
+				// returns an error. Never treat the source wrapper as a partial
+				// clone: closing it would release ownership held by the caller.
 				if partial, ok := clone.(AutomationOwnedObjectReference); ok && !isNilAutomationReference(partial) {
+					if sourceKey, sourceIdentifiable := automationOwnedReferenceKey(owned); sourceIdentifiable {
+						if partialKey, partialIdentifiable := automationOwnedReferenceKey(partial); partialIdentifiable && partialKey == sourceKey {
+							return AutomationValue{}, errors.Join(
+								fmt.Errorf("clone COM object reference: provider returned the source wrapper instead of an independent partial clone"),
+							fmt.Errorf("clone COM object reference: %w", err),
+							)
+						}
+					}
 					*acquired = append(*acquired, partial)
 				} else if closer, canClose := clone.(interface{ Close() error }); canClose && !isNilAutomationReference(closer) {
 					// A malformed partial clone cannot participate in the normal
