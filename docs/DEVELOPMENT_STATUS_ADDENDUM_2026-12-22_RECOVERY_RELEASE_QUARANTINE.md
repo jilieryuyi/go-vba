@@ -134,3 +134,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Commits: `364d4861` (fallback uses build-selected flag), `1bd8afc7` (native flag), `6b1867f9` (wasm flag), `fc28498c` (clarified wasm scope), `9edb1e53` (plan).
 - CI runs #28571 (`50920492659`), #28572 (`50920500490`), #28573 (`50920507055`), and #28574 (`50920525017`) were queued at inspection time. Full repository CI is still required.
 - Remaining question: verify whether WASI/JS filesystem adapters can represent FIFO entries. The zero flag fixes compilation but does not claim Unix-style nonblocking FIFO protection on those runtimes.
+
+
+## 2026-12-22 continuation — Native Unix FIFO nonblocking regression
+
+- Added `TestRecoveryTempFallbackRejectsFIFOWithoutBlocking` to the existing `host_argument_platform_unix_test.go` (no new test file). On non-Linux Unix, it creates a FIFO at a recovery-temp candidate path, calls the generic fallback removal helper, requires a prompt rejection, and verifies the FIFO remains present. Linux is skipped because it uses its separate descriptor-relative cleanup path.
+- The test specifically protects the native `syscall.O_NONBLOCK` selection from being accidentally removed: opening a FIFO read-only without that flag could otherwise block during identity inspection.
+- Source/test commit: `780e9e71`. Plan update: `2b9706f3`.
+- Runtime test and cross-platform compilation remain pending the queued GitHub Actions runners.
