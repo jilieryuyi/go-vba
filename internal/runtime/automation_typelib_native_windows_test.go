@@ -112,6 +112,10 @@ func TestNativeAutomationParameterArrayValidation(t *testing.T) {
 	if _, err := nativeAutomationParameterArray(unsafe.Alignof(nativeAutomationElemDescLayout{}), 4097); err == nil {
 		t.Fatal("excessive parameter count was accepted")
 	}
+	nearAddressLimit := ^uintptr(0) - (unsafe.Alignof(nativeAutomationElemDescLayout{}) - 1)
+	if _, err := nativeAutomationParameterArray(nearAddressLimit, 1); err == nil {
+		t.Fatal("parameter array address overflow was accepted")
+	}
 	values := [2]nativeAutomationElemDescLayout{
 		{Type: nativeAutomationTypeDescLayout{VARTYPE: 3}},
 		{Type: nativeAutomationTypeDescLayout{VARTYPE: 8}},
