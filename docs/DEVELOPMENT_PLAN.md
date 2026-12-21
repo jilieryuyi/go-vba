@@ -14849,3 +14849,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Inspect actual runner steps/logs after jobs start; run focused TypeLib tests and broader race/Vet/native checks, then repair any confirmed failures.
 - Progress: regression and plan entry committed; both jobs are queued, not yet validated.
 - Related plan-update run: #27343.
+
+
+## 2026-12-21 — CoClass cancellation with no interface references
+
+- [x] Identify an uncovered edge case: CoClass resolution only checked `ctx.Err()` while resolving an interface reference, so a canceled context could incorrectly succeed for a valid CoClass with no implemented/default/source interfaces.
+- [x] Check cancellation immediately after validating the requested CoClass and before constructing/resolving its interface set.
+- [x] Add the regression to the existing `internal/typelib/provider_resolution_test.go`; assert `context.Canceled` and an empty result.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect logs and repair confirmed failures.
+- Progress: implementation and regression committed; runner-backed execution remains pending.
+- Commits: `96283bdc` (regression), `1dd7dd86` (fix).
+- CI queue follow-up: Runs #27342 and #27343 were still queued at the latest inspection; no passing/failing conclusion or logs were available.
