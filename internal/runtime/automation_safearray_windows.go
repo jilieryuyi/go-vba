@@ -228,7 +228,18 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	})
 	runtime.KeepAlive(bounds)
 	if callbackErr != nil {
-		return nil, callbackErr
+		if pointer == 0 {
+			return nil, callbackErr
+		}
+		// A provider may return both a descriptor and an error. Once a
+		// non-NULL descriptor is returned, ownership must still be recorded
+		// so the caller's scope can destroy it even though construction failed.
+		orphan := &NativeAutomationSafeArray{pointer: pointer}
+		resource, ownErr := scope.Own(orphan.Close)
+		if ownErr == nil {
+			orphan.resource = resource
+		}
+		return nil, errors.Join(callbackErr, ownErr)
 	}
 	if pointer == 0 {
 		return nil, fmt.Errorf("SafeArrayCreate returned NULL")
