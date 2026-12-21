@@ -4802,16 +4802,16 @@ func TestAutomationResourceScopeCloseReconcilesConcurrentDirectClose(t *testing.
 		started := make(chan struct{})
 		release := make(chan struct{})
 		var scope AutomationResourceScope
-		if _, err := scope.Own(func() error {
+		resource, err := scope.Own(func() error {
 			close(started)
 			<-release
 			return nil
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatalf("iteration %d Own: %v", iteration, err)
 		}
 
 		directDone := make(chan error, 1)
-		resource := scope.resources[0]
 		go func() { directDone <- resource.Close() }()
 		select {
 		case <-started:
@@ -4821,6 +4821,7 @@ func TestAutomationResourceScopeCloseReconcilesConcurrentDirectClose(t *testing.
 
 		var startRace sync.WaitGroup
 		startRace.Add(2)
+		raceStart := make(chan struct{})
 		scopeDone := make(chan error, 1)
 		go func() {
 			defer startRace.Done()
@@ -4832,7 +4833,6 @@ func TestAutomationResourceScopeCloseReconcilesConcurrentDirectClose(t *testing.
 			<-raceStart
 			close(release)
 		}()
-		raceStart := make(chan struct{})
 		close(raceStart)
 		startRace.Wait()
 
