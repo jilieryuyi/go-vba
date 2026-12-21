@@ -25,3 +25,11 @@
 ## File and test organization
 
 Both fixes extend existing module-level test files. No new test file was added.
+
+## Follow-up after run #26532
+
+- [x] Linux and Windows formatting completed successfully after the first two source repairs.
+- [x] Windows package tests passed after the AST fixture correction.
+- [x] The second CI log exposed an alias-replacement overreach: standard-library `goruntime` had also been applied to internal array-argument types. Corrected those references to `runtimebridge` in commit `dc4fa48fbe66c4396d2476f557d42da0882f0d65`.
+- [ ] Windows Vet still reports unsafe.Pointer conversions in the Windows-only Automation VARIANT tests (seven sites); the same run's root test compilation had the internal type alias issue above. Review whether these conversions can be replaced with pointer values retained by the tests without weakening checks.
+- [ ] Linux test/race/vet/cross-compile stages and the latest HEAD CI run remain pending; no full validation pass is claimed.
