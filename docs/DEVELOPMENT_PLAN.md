@@ -17215,3 +17215,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Cross-check platform cleanup contracts: Linux uses pinned dirfd quarantine; Windows opens enumerated entries relative to the pinned directory and deletes by handle; portable fallback explicitly documents its pathname race limitation.
 - [ ] Runner-backed CI remains blocked: run 50874596865 for current HEAD a7809e79 is queued and all three jobs are queued; no test execution or logs are available. Recheck after subsequent commits.
 - Progress: source-level compact replay and platform cleanup audit complete; no redundant tests or production changes added without a reproducible defect.
+
+ 
+## 2026-12-22 — WAL writer lease final-release sync retry regression
+
+- [x] Add an instance-scoped directory-sync seam to the internal writer lease; production leases continue to use the platform directory-sync implementation, with no public API change.
+- [x] Route both final marker removal and the marker-already-absent retry path through the lease-scoped sync function.
+- [x] Add `TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire` to the existing `host_argument_test.go`: inject a one-shot sync failure after marker removal, assert the marker is absent and zero-reference ownership is retained, then reacquire and assert cleanup sync is retried before a new lease is published.
+- [ ] Run the focused writer-lease tests, full Linux suite, race, Vet, and native Windows/macOS jobs; latest workflow runs remain queued, so source changes are not yet runtime-validated.
+- Progress: regression and deterministic fault-injection seam committed; runner-backed validation pending.
