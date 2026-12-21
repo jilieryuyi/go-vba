@@ -17184,3 +17184,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate focused and full test suites, race, Vet, and native Windows/macOS CI once GitHub runners execute; queued workflow runs remain unverified.
 - [ ] Continue the next audit through Checkpoint/CompactCheckpoint publication and post-rename durability-failure recovery, especially retry idempotence and WAL-tail reconciliation.
 - Progress: regression source committed as 47485feb3a018f6c476c7a8c13fb52a7331b168c, with projection assertion follow-up 726067b290fd96881d5ee055f9bfbccce40c805e; execution evidence pending.
+
+
+## 2026-12-22 — Checkpoint publication/retry audit
+
+- [x] Trace Checkpoint ordering: publish and file-sync the complete snapshot, rename, sync directory, then truncate and sync WAL; a publication/directory-sync error returns before WAL truncation.
+- [x] Trace CompactCheckpoint's equivalent ordering and confirm in-memory compact baseline/history state is published only after WAL truncation and sync complete.
+- [x] Confirm the existing combined checkpoint/compact retry regression covers a one-shot post-rename directory-sync error, verifies the handle is not poisoned, retries successfully, and validates compact CurrentRecords/history semantics.
+- [x] Confirm recovery refresh reconciles the published snapshot with the still-complete WAL overlap before retry, preventing duplicate event application; no duplicate test or production change justified by this audit.
+- [ ] Await runner-backed execution for focused/full tests, Race, Vet, and native Windows/macOS; queued GitHub Actions are not validation results.
+- Progress: source audit complete; runtime CI evidence remains outstanding.
