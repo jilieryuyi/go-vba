@@ -14667,3 +14667,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests and Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair any failures.
 - Progress: implementation and consolidated deep-graph regression committed; executable validation pending.
 - Commits: `8f773edb` (iterative traversal), `65e903c8` (provider argument correction), `017ddce5` (deep graph regression).
+
+## 2026-12-21 — Windows ByRef BSTR pointer provenance audit
+
+- [x] Audit the native `VT_BSTR|VT_BYREF` read path: its storage is a typed `BSTR*` slot, so load the pointer directly through `*unsafe.Pointer` rather than decoding bytes to `uintptr` and converting back.
+- [x] Reuse the existing `internal/runtime/automation_byref_windows_test.go` replacement/writeback coverage; no new test file.
+- [ ] Verify Windows amd64 focused BYREF tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation in an allocated Actions run.
+- Progress: one targeted unsafe-pointer provenance conversion removed; runtime and CI validation remain pending.

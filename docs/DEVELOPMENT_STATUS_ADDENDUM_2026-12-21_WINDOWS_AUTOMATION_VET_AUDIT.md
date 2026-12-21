@@ -194,3 +194,10 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
 - Implementation: `80d9875b0efefc5926fd9780d6132beb6208ced1`.
 - Regression test: `f0dbae5f87fd441576ed58aa765e9c2069db301d`.
+
+## 2026-12-21 — ByRef BSTR typed-pointer provenance
+
+- [x] Replaced the `uintptr` decode followed by `unsafe.Pointer(pointer)` in `NativeAutomationByRefArgument.readNative` with a typed load from the native BSTR pointer slot.
+- [x] The slot is allocated and owned as native `BSTR*` storage; reading it as `*unsafe.Pointer` preserves pointer provenance and keeps the pointer live while `copyNativeBSTR` reads the counted payload.
+- [x] Existing `TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack` continues to cover a COM replacement BSTR, embedded NUL, Unicode, caller writeback, and cleanup in the same test file.
+- [ ] Windows amd64 focused BYREF tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified until Actions allocates jobs.

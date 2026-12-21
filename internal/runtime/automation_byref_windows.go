@@ -401,8 +401,11 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		return AutomationValue{VARTYPE:AutomationVTDecimal, Value:decimal}, nil
 	}
 	if argument.base == AutomationVTBSTR {
-		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)))
-		text, err := copyNativeBSTR(unsafe.Pointer(pointer))
+		// Load the native BSTR pointer through its typed pointer slot. The
+		// storage is a BSTR* allocated for this argument, so retaining the
+		// pointer type avoids an unsafe uintptr-to-pointer round trip.
+		bstr := *(*unsafe.Pointer)(argument.storage)
+		text, err := copyNativeBSTR(bstr)
 		if err != nil { return AutomationValue{}, err }
 		value := AutomationValue{VARTYPE: AutomationVTBSTR, Value: text}
 		if err := value.Validate(); err != nil { return AutomationValue{}, err }
