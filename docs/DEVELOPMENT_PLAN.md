@@ -13392,3 +13392,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused tests and full Linux/Windows CI remain pending; no local execution is claimed.
 - Status: guard-condition correction committed; runtime validation pending.
 - Implementation commit: `9b561607fa260c6a539e11d53da9f396d7df38ea`.
+
+
+## 2026-12-21 — LP-03 cover mutated Long array elements
+
+- [x] Extended the existing unexpected-Enum regression to cover an actual array element tagged with Enum metadata while the array default remains an ordinary Long.
+- [x] Kept the case in `vba_udt_layout_test.go`; no new test file added.
+- [ ] Focused tests and full CI remain pending; no local execution is claimed.
+- Status: regression coverage committed; runtime validation pending.
+- Test commits: `6dd8b1114db3a4cbc6020807966e375d367d279b`, `3d4fcc4220208bf4604a01bf8e201b297415d15a`.
