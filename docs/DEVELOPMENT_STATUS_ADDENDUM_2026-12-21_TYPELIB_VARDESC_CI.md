@@ -64,3 +64,10 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Windows amd64 execution and the Linux/Vet/race plus Windows cross-compilation matrix remain outstanding; no CI run is currently associated with the latest push and no test pass is claimed.
 - Commit: `5b08104e86f53da4f636d32dece94c7ffde1859c`.
 - Progress: scale-preservation and signed-zero regression cases authored; runtime validation pending.
+
+## Follow-up — native VARIANT decoder compile hygiene
+
+- [x] Removed two unused local VARTYPE modifier constants (`vtByRef`, `vtArray`) from `nativeAutomationVariantDefault`. The decoder already rejects all modifier bits via its `0xF000` mask, so these declarations were redundant and would fail Go's unused-local-declaration check.
+- [ ] Windows amd64 native compilation/tests and the Linux/Vet/race plus Windows cross-compilation matrix remain outstanding; this change has not yet been validated by CI.
+- Commit: `88690b1017b59c41a9d60f8b1a8add0c35569012`.
+- Progress: compile-hygiene issue corrected; execution validation pending.
