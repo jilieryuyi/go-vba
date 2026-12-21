@@ -16862,3 +16862,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full tests, race, Vet, and cross-platform CI; inspect job logs before marking validation complete.
 - [ ] Audit other recovery transitions (hard-link rejection, non-regular entries, rename failures) for equivalent durability and useful diagnostics.
 - Progress: cleanup hook committed as fca350096e45bff4cd610bed0a63855d45b6d975; end-to-end regression committed as 8e0b0484f1c1136aabd060020b117bf58f685221.
+
+## 2026-12-22 — Verify hard-link rejection is durably reported
+
+- [x] Extend the existing pinned Snapshot-temp hard-link alias regression rather than creating another test file.
+- [x] Inject a directory-sync failure while cleanup rejects and restores a temp with an external hard-link alias; assert both the alias rejection and sync failure are preserved in the joined error.
+- [x] Assert the pinned directory sync callback runs exactly once and both hard-link paths retain their original contents.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual job logs before marking validation complete.
+- [ ] Continue auditing recovery behavior for interrupted non-regular quarantine entries and concurrent path identity replacement.
+- Progress: regression update committed as 80e84116b5e0801c3962edab09354a591a94f8ce.
