@@ -16070,3 +16070,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing `internal/interpreter/vba_udt_layout_test.go`; no additional test file or production change.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed as `2a9a4628cf6069fd4345eda74ab217545af7e041`; runtime execution remains unverified pending CI.
+
+## 2026-12-21 — Random Put full-count provider-error semantics
+
+- [x] Add a focused regression for a Random record writer that accepts the complete payload but also returns an ancillary provider error.
+- [x] Verify the caller receives the provider error, the full payload is present, and Random `Loc` records the fully accepted record.
+- [x] Assert the stream cursor remains at the payload end on this error path; do not silently claim the next-record seek completed.
+- [x] Reuse the existing `internal/interpreter/builtin_file_io_test.go` and its shared test helpers.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed as `aed848b9a01d6189c887a6e3412557e1f7fe25ce`; runtime execution remains unverified pending CI.
