@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -220,14 +221,38 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		return err
 	}
 	var record hostArgumentTransactionWALWriterLeaseRecord
-	if decodeErr := json.Unmarshal(data, &record); decodeErr == nil {
-		if record.Version != 1 || record.WALPath != absolute || record.Token == "" {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if decodeErr := decoder.Decode(&record); decodeErr == nil {
+		// A complete JSON object must have one unambiguous, fully supported
+		// representation before it can authorize stale-marker removal.
+		if err := validateUniqueWALSnapshotJSONKeys(data); err != nil {
+			return fmt.Errorf("govba: invalid WAL writer lease marker; refusing stale cleanup: %w", err)
+		}
+		strictDecoder := json.NewDecoder(bytes.NewReader(data))
+		strictDecoder.DisallowUnknownFields()
+		if err := strictDecoder.Decode(&record); err != nil {
+			return fmt.Errorf("govba: decode WAL writer lease marker: %w", err)
+		}
+		var trailing any
+		if err := strictDecoder.Decode(&trailing); err != io.EOF {
+			if err == nil {
+				return fmt.Errorf("govba: WAL writer lease marker contains trailing JSON; refusing stale cleanup")
+			}
+			return fmt.Errorf("govba: WAL writer lease marker has trailing data; refusing stale cleanup: %w", err)
+		}
+		token, tokenErr := hex.DecodeString(record.Token)
+		if record.Version != 1 || record.WALPath != absolute ||
+			record.PID <= 0 || tokenErr != nil || len(token) != 16 {
 			return fmt.Errorf("govba: WAL writer lease marker belongs to a different or unsupported lease; refusing stale cleanup")
+		}
+		if _, err := time.Parse(time.RFC3339Nano, record.CreatedAt); err != nil {
+			return fmt.Errorf("govba: WAL writer lease marker has an invalid creation time; refusing stale cleanup: %w", err)
 		}
 	}
 	// A process may die while initially writing the marker, leaving truncated
 	// JSON. The explicit operator verification above the API boundary is the
-	// authority for removing such an incomplete marker.
+	// authority for removing such an incomplete marker. A syntactically
+	// complete marker, however, must pass the strict validation above.
 	if err := os.Remove(lockPath); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease: %w", err)
 	}
