@@ -135,3 +135,11 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - Progress: regression authored; runtime validation pending.
 - Evidence: implementation fix `c4af772ff90f5a091164b721fb8dce188a8494cf`; regression and plan update are tracked in the current continuation.
 - Next: extend ReDim Preserve rollback coverage to multiple destination leases with mixed successful and failed Release callbacks, then audit cleanup-queue drain ordering/reentrancy and continue SAFEARRAY multidimensional index/ownership coverage.
+
+## Follow-up — mixed ReDim rollback lease outcomes
+
+- [x] Extend the existing runtime regression module with a multi-element ReDim Preserve failure: one destination lease releases successfully while another fails transiently.
+- [x] Verify the successful sibling is not released again, only the failed lease remains queued, and a subsequent drain completes that lease.
+- [x] Keep both ReDim rollback cases in `internal/runtime/variant_test.go`; no additional test file.
+- [ ] CI validation remains pending for main HEAD `43b57bb15c451dbe5b09368d460575e670031e55`; new commits may cancel older push runs by workflow concurrency. Check the latest run rather than treating cancellation as a test failure.
+- Progress: mixed-outcome regression authored; validation pending.
