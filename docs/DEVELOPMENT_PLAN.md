@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL writer-marker validation runner checkpoint
+
+- [x] Confirm the latest `main` head is `2e7ce628b05356a12c0998429966235e20d24676`; the strict stale writer-marker validation and ambiguous-marker regression commits are present.
+- [x] Re-check the newest Actions run for that head: run #27905 (ID `50845831044`) now has three allocated jobs (macOS Unix validation, Linux Go 1.23, and Windows native Automation), correcting the earlier zero-job/queued observation.
+- [ ] Wait for all three runner jobs to finish; inspect any failed job logs and repair failures without stopping implementation work.
+- [ ] Complete cross-platform WAL writer-marker review, including symlink/path replacement and cleanup durability edges; add regressions to the existing WAL/transaction test module rather than creating another test file.
+- Progress: CI jobs are allocated but still queued; no runner-backed pass is claimed yet. Latest branch head at this checkpoint: `2e7ce628b05356a12c0998429966235e20d24676`.
+
 ## 2026-12-21 — Retain failed cleanup for ByRef VARIANT replacements
 
 - [x] Audit `VT_VARIANT | VT_BYREF` replacement cleanup on marshal failure, `VariantClear` lookup failure, and caller-value clear failure.
