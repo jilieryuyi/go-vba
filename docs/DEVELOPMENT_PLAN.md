@@ -16826,3 +16826,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL temp-cleanup/checkpoint tests, full Linux tests, race, Vet, and macOS/Windows CI; inspect executed job steps/logs before recording validation as complete.
 - [ ] Continue auditing crash-recovery handling for quarantined non-regular and hard-link entries, including restore collisions and directory-sync failure reporting.
 - Progress: regression committed as d46efd4dce8da59c50e29de44fa5cad9decbb6b5. The prior Actions run #28047 was queued with all three jobs unassigned; this commit's run must be checked independently. No runtime test pass is claimed.
+
+## 2026-12-22 — Persist rejected WAL Snapshot quarantine recovery
+
+- [x] Audit Linux pinned-directory Snapshot temp cleanup and identify that directory fsync was gated only on successful unlink, although rejected entries also pass through quarantine rename and restoration.
+- [x] Sync the pinned directory after every matching temp entry is processed, including unsafe entries that are restored or left quarantined after a restoration failure; retain error aggregation and final WAL identity verification.
+- [x] Keep the change in the existing Linux WAL filesystem implementation; no new helper or test file introduced.
+- [ ] Run focused Linux cleanup/checkpoint tests, full Go tests, race, Vet, and macOS/Windows CI; inspect actual executed steps/logs before marking validation complete.
+- [ ] Add deterministic fault-injection coverage for directory-sync failure and review whether quarantine restoration errors should expose the surviving quarantine name in all failure paths.
+- Progress: implementation committed as 56c3b22220483214949e3c2603f23da01b20af42; follow-up cleanup committed as 6896c2a0e466eb25c3f2423dcc2a6e137478e298. No runtime test pass is claimed.
