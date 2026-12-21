@@ -29,13 +29,13 @@ type AutomationResourceScope struct {
 // ownership and the most recent cleanup pass. OwnedResources are not leaks:
 // they remain the caller's responsibility until Close is requested.
 type AutomationResourceScopeStatus struct {
-	CloseRequested  bool
-	Closing         bool
-	ActiveUses      int
-	OwnedResources  int
+	CloseRequested   bool
+	Closing          bool
+	ActiveUses       int
+	OwnedResources   int
 	PendingResources int
 	CleanupComplete  bool
-	LastCloseError  error
+	LastCloseError   error
 }
 
 // Status snapshots scope state without holding the scope lock while inspecting
