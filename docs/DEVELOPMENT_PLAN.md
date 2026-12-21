@@ -1,3 +1,12 @@
+## 2026-12-22 — Portable WAL snapshot symlink regression test correction
+
+- [x] Fix a vacuous regression in `TestWALSnapshotPortableRejectsSymlinkWithoutTouchingTarget`: it previously passed a nil directory handle, so the helpers rejected the call before reaching snapshot path/symlink validation.
+- [x] Open and pass the actual parent directory handle to stat/open/read, allowing the test to exercise the intended portable snapshot validation path on non-Linux targets.
+- [x] Keep the correction in the existing grouped `host_argument_platform_nonlinux_test.go`; no new test file.
+- [x] Commit directly to `main`: `3db9c36e1ec9cbe19fcc0f1aa1ad825d0d96003e`.
+- [ ] Confirm the workflow executes on a real runner and the corrected regression passes on native non-Linux platforms. No test pass is claimed before execution.
+- Progress: test setup now reaches the code under test; native execution remains pending.
+
 ## 2026-12-22 — Portable WAL source formatting follow-up
 
 - [x] Normalize the visibly non-gofmt inline conditionals and return statements in `host_argument_transaction_registry_wal_fs_other.go`; retain the existing error wrapping and validation order.
