@@ -6,7 +6,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
+	"testing"
+	"time"
 	"testing"
 	"unsafe"
 )
@@ -1408,5 +1411,32 @@ func TestBuildNativeDISPPARAMSByRefWritebackUsesScopedLease(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+
+func TestBuildNativeDISPPARAMSRejectsClosingScope(t *testing.T) {
+	var scope AutomationResourceScope
+	releaseUse, err := scope.BeginUse()
+	if err != nil { t.Fatal(err) }
+	closed := make(chan error, 1)
+	go func() { closed <- scope.Close() }()
+	deadline := time.Now().Add(2 * time.Second)
+	for !scope.Status().CloseRequested {
+		if time.Now().After(deadline) {
+			releaseUse()
+			t.Fatal("scope Close did not request closure")
+		}
+		runtime.Gosched()
+	}
+	if parameters, err := BuildNativeAutomationDispatchParameters(AutomationInvokeCall{}, &scope); err == nil {
+		if parameters != nil { t.Fatal("builder returned parameters for a closing scope") }
+		releaseUse()
+		t.Fatal("DISPPARAMS builder accepted a scope after Close was requested")
+	}
+	releaseUse()
+	if err := <-closed; err != nil { t.Fatalf("scope Close: %v", err) }
+	if status := scope.Status(); !status.CleanupComplete {
+		t.Fatalf("scope not clean after rejected build: %#v", status)
 	}
 }
