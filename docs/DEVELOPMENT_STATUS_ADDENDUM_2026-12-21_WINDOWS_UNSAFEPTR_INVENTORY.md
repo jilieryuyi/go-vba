@@ -79,3 +79,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Static follow-up: the 26 source diagnostic lines in this file now use the typed owner for the allocation-backed memory accesses; one intentional conversion remains at the `CoTaskMemAlloc` boundary, where a Windows-native allocation address is first represented as `unsafe.Pointer`. The remaining conversion must be checked against the actual Windows Vet output before claiming the diagnostic is resolved.
 - Validation: GitHub Actions run #26558 (run ID `50702776574`) is queued for both Go 1.23 Linux tests and Windows native Automation. No test or Vet pass is claimed until those jobs execute.
 - A3 remains in progress: ByRef ownership correction is committed, but the 42 ByRef test diagnostics and remaining Variant/marshalling sites still need semantic classification and CI validation.
+
+## BYREF test fixture pointer cleanup (2026-12-21)
+
+- Updated the existing `automation_byref_windows_test.go`; no additional test file was created.
+- Replaced 27 direct `unsafe.Pointer(argument.Pointer())` conversions with the internal typed `argument.storage` owner. Replaced two additional conversions where a local `cellPointer` had been copied from the same `Pointer()` result.
+- Changed the scalar round-trip fixture writer callbacks from `func(uintptr, any)` to `func(unsafe.Pointer, any)`, and passed the typed BYREF storage directly. This removes the test's uintptr-to-pointer round trip without changing the production native-call ABI.
+- Commits: `f5f34df823784e4d02ea4ee338ba0bdc82f493e9` and `b9c1eb9830c029b5352c6389ca2247da3cd0c699`.
+- Remaining test diagnostics include deliberate fake COM object/vtable pointers and callback seams whose signatures mirror native uintptr arguments. They are not mechanically rewritten: future changes must keep Go pointer owners typed and alive while preserving the exact native boundary.
+- CI: Runs #26558 (`50702776574`) and #26559 (`50702862406`) both remain queued for Windows native Automation and Linux tests. No test/Vet result is available; no pass is claimed.
