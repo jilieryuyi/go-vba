@@ -129,6 +129,83 @@ func TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease(t *test
 	}
 }
 
+func TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease(t *testing.T) {
+	target, err := NewNativeAutomationMTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+	result, keepResult := newMarshaledTestCOMPointer()
+	defer keepResult()
+
+	oldUnmarshal, oldRelease := nativeCOMUnmarshalCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMUnmarshalCall = oldUnmarshal
+		nativeCOMReleaseCall = oldRelease
+	}()
+
+	streamReleases := 0
+	resultReleases := 0
+	panicCause := errors.New("injected unexpected output Release panic")
+	nativeCOMUnmarshalCall = func(received, iid, resultOut uintptr) uintptr {
+		if received != stream {
+			t.Errorf("unmarshal stream=%#x want=%#x", received, stream)
+		}
+		streamReleases++
+		*(*uintptr)(unsafe.Pointer(resultOut)) = result
+		return 0x80004005
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer == stream {
+			t.Errorf("unexpected second stream Release")
+			return
+		}
+		if pointer != result {
+			t.Errorf("Release pointer=%#x want result=%#x", pointer, result)
+			return
+		}
+		resultReleases++
+		if resultReleases == 1 {
+			panic(panicCause)
+		}
+	}
+
+	lease := &NativeAutomationMarshaledInterface{stream: stream}
+	_, err = target.UnmarshalInterfaceReference(lease)
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("unmarshal error=%v want retained output Release panic", err)
+	}
+	var cleanupErr *NativeAutomationReferenceCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("unmarshal error type=%T want *NativeAutomationReferenceCleanupError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("failed unexpected output Release did not retain cleanup scope")
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 1 || status.CleanupComplete {
+		t.Fatalf("pending output cleanup status=%#v want one owned incomplete resource", status)
+	}
+	if streamReleases != 1 || resultReleases != 1 {
+		t.Fatalf("initial releases: stream=%d result=%d want 1/1", streamReleases, resultReleases)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("retry unexpected output Release: %v", err)
+	}
+	if resultReleases != 2 {
+		t.Fatalf("result Release attempts=%d want=2", resultReleases)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed output cleanup status=%#v want zero owned complete scope", status)
+	}
+	if !lease.Consumed() {
+		t.Fatal("failed unmarshal must leave one-shot stream consumed")
+	}
+}
+
+
 func TestNativeAutomationMarshaledInterfaceCloseIsIdempotent(t *testing.T) {
 	stream, keepStream := newMarshaledTestCOMPointer()
 	defer keepStream()
