@@ -12929,3 +12929,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 compile/native tests/Vet and Linux suite. Latest run #26656 is queued; no job has started and no test result is claimed.
 - Progress: A4 Event Sink cleanup fix and regression committed; A4 broader Connection Point review and A5 cross-platform validation remain open.
 - Commits: `4af1a283f73314424f444414ec06d8698bf621cb` (retryable final release), `773aea1f17dfd9a9f4c4c5a87c050e473770d05f` (free seam), `5a803e5b1bb574feea435358841b85b6ed64f206` (regression test).
+
+
+## 2026-12-21 — Hide Event Sink pointer during failed final-release cleanup
+
+- [x] Prevent `Pointer()` from exposing a COM address when its registry state is absent or its reference count has reached zero, including partial `VirtualFree` failure windows.
+- [x] Make `SupportsOutgoingInterface` reject zero-ref cleanup-pending entries so callers cannot treat a partially freed COM object as usable.
+- [x] Extend the existing final-release failure-injection test to assert the pointer is hidden and outgoing-interface support is false while the internal registry state remains available for `Close()` retry.
+- [ ] Run Windows native tests/Vet and Linux suite; latest Actions runs remain queued.
+- Progress: A4 Event Sink final-release lifecycle hardening now includes retryable cleanup and non-exposure of dead COM pointers. A4 Connection Point review and A5 validation remain open.
+- Commits: `9e4ee2b8ca0921793f2e0f566174fc244cb71e0d`, `ffd775f7b736f6ae755c4a521b37041531a53e8f`.
