@@ -218,9 +218,10 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 	defer info.mu.Unlock()
 	if info.pointer == 0 { return result, errors.New("ITypeInfo is closed") }
 	pointer := info.pointer
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
-	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	getAttr, err := nativeAutomationTypeInfoMethod(pointer, 3, "GetTypeAttr")
+	if err != nil { return result, err }
+	releaseAttr, err := nativeAutomationTypeInfoMethod(pointer, 19, "ReleaseTypeAttr")
+	if err != nil { return result, err }
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	runtime.KeepAlive(info)
@@ -253,7 +254,8 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 		result.BaseTypeLibrary = resolved.TypeLibrary
 	}
 
-	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	getDocumentation, err := nativeAutomationTypeInfoMethod(pointer, 12, "GetDocumentation")
+	if err != nil { return result, err }
 	var name, documentation, helpFile uintptr
 	var helpContext uint32
 	hr, _, _ = syscall.SyscallN(getDocumentation, pointer, ^uintptr(0),
@@ -340,8 +342,8 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 	defer info.mu.Unlock()
 	if info.pointer == 0 { return nil, errors.New("referenced ITypeInfo is closed") }
 	pointer := info.pointer
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	method := *(*uintptr)(unsafe.Pointer(vtable + 18*unsafe.Sizeof(uintptr(0))))
+	method, err := nativeAutomationTypeInfoMethod(pointer, 18, "GetContainingTypeLib")
+	if err != nil { return nil, err }
 	var libraryPointer uintptr
 	var index uint32
 	hr, _, _ := syscall.SyscallN(method, pointer,
@@ -430,8 +432,8 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 	case vtUserDefined:
 		// HREFTYPE is an opaque 32-bit token, not a pointer; zero is not
 		// interpreted as a null pointer here.
-		vtable := *(*uintptr)(unsafe.Pointer(pointer))
-		getRefTypeInfo := *(*uintptr)(unsafe.Pointer(vtable + 14*unsafe.Sizeof(uintptr(0))))
+		getRefTypeInfo, methodErr := nativeAutomationTypeInfoMethod(pointer, 14, "GetRefTypeInfo")
+		if methodErr != nil { return result, methodErr }
 		var referenced uintptr
 		hr, _, _ := syscall.SyscallN(getRefTypeInfo, pointer, descriptor.Union, uintptr(unsafe.Pointer(&referenced)))
 		if int32(hr) < 0 {
@@ -1389,6 +1391,32 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
 	pointer uintptr
+}
+
+// nativeAutomationTypeInfoMethod validates an ITypeInfo object and one vtable
+// entry before an indirect call. Descriptor release slots are checked before
+// acquiring descriptors so every successful acquisition has a callable release.
+func nativeAutomationTypeInfoMethod(pointer, slot uintptr, label string) (uintptr, error) {
+	if pointer == 0 {
+		return 0, errors.New("ITypeInfo pointer is nil")
+	}
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 {
+		return 0, errors.New("ITypeInfo vtable is nil")
+	}
+	entrySize := unsafe.Sizeof(uintptr(0))
+	if slot > (^uintptr(0))/entrySize {
+		return 0, fmt.Errorf("ITypeInfo %s vtable slot overflows uintptr", label)
+	}
+	offset := slot * entrySize
+	if offset > (^uintptr(0))-vtable {
+		return 0, fmt.Errorf("ITypeInfo %s vtable address overflows uintptr", label)
+	}
+	method := *(*uintptr)(unsafe.Pointer(vtable + offset))
+	if method == 0 {
+		return 0, fmt.Errorf("ITypeInfo %s vtable method is nil", label)
+	}
+	return method, nil
 }
 
 func (info *NativeAutomationTypeInfo) Close() error {
