@@ -25509,3 +25509,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Next incremental work: inspect the Darwin-specific marker replacement window for an OS-supported atomic strategy; if none exists, retain the explicit limitation and add a deterministic test only for a safely injectable boundary. Continue Linux/Windows handle-relative removal audit and stale-marker cleanup review.
 - CI checkpoint: latest push run #28389 (ID `50898005075`) targets HEAD `da103c2b387ac9f07b88817427b45ac16dcb59cb`; Linux, Windows, and macOS jobs are all queued with `runner_id=null` and no steps/logs. This is runner allocation delay, not a source failure or validation pass. Continue independent source work and recheck Actions; repair any actionable job failure when logs become available.
 - Progress: retained-directory lifecycle implementation and pre-existing-replacement regression are committed; Darwin final-component race analysis and actual runner-backed validation remain open.
+
+## 2026-12-22 — Darwin WAL lease removal safety-gate regression
+
+- Status: **test committed; runtime validation pending**.
+- Commit `5b23612cef7d932922e3952d607512ab1986c201` adds `TestDarwinWALWriterLeaseMarkerRemovalRejectsUnsafeDirectoryAndHardLinks` to the existing `host_argument_platform_nonlinux_test.go`.
+- The Darwin-only test verifies a group-writable pinned directory is rejected without removing the marker, then verifies a multiply-linked marker is rejected without changing either link.
+- This supplements the existing parent-path replacement test; it does not close the documented same-directory final-name race between marker identity validation and `unix.Unlinkat`.
+- CI baseline before this commit: main HEAD `950712dda271961c2ea8e139ac212f0626ad6e8b`, push run #28390 (ID `50898219634`) remained queued with no job execution evidence. Check the new commit's run; do not claim tests passed until runner logs show execution.
