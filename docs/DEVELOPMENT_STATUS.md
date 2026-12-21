@@ -25091,3 +25091,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - This covers both branches of `canonicalHostArgumentTransactionWALPath`: resolving an existing path and resolving a not-yet-created file through its parent directory.
 - No new test file or production change was introduced. Commit: `f04964ebdc95c0df2aa6391682d8fec9235c5b9a`.
 - CI run for the latest documentation HEAD is still queued with no runner steps at the previous check. Linux full/race/Vet and Windows native/full/Vet/checkptr plus amd64/arm64 cross-compilation remain unverified; do not classify queued jobs as pass or source failure.
+
+
+## 2026-12-22 — WAL symlink alias and writer-lease identity coverage
+
+- Audited `OpenHostArgumentTransactionRegistryWAL`: it canonicalizes the journal path before acquiring the process-local path mutex and reference-counted writer lease.
+- Added `TestHostArgumentTransactionWALCanonicalizesSymlinkedPaths` to the existing `govba_test.go`. It verifies directory symlink and existing WAL-file symlink aliases reuse both the same mutex and the same writer-lease object.
+- This is a regression-only change; no additional test file or production code was added. Commit: `cc854b6d156f898b5b41d5072782fdd41fb44176`.
+- Linux and Windows runner-backed validation remains pending; queued jobs are not treated as test passes. Continue WAL recovery and path-replacement audits independently.
