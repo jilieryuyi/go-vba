@@ -204,3 +204,13 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] CI validation pending; check current Actions run and do not infer success from pending/cancelled runs.
 - Progress: outcome-aware compensation regression committed; runtime validation outstanding.
 - Next: continue auditing cleanup ownership when compensation reports committed-with-error for nested object-bearing arrays, then add a focused regression only if the current Host adapter ownership contract leaves a gap.
+
+## Follow-up — object-bearing Host array compensation ownership
+
+- [x] Added an object-reference-aware Host array fixture in the existing `host_array_transaction_outcome_test.go`; Host getters and setters use `CloneOwnedObjectReferences` and release replaced values according to the adapter ownership contract.
+- [x] Added ReDim and Erase regressions where both the original Host write and the compensation publish object-bearing arrays before reporting errors.
+- [x] Asserted context teardown plus Host-value teardown releases every cloned object-reference lease exactly once (active lease count returns to zero and clone/release counts match).
+- [x] Kept tests in the existing Host array outcome test module; no new test file.
+- [ ] CI validation pending; this regression has not yet been confirmed by Actions.
+- Progress: object-bearing snapshot/compensation cleanup regression committed; runtime validation outstanding.
+- Next: inspect any test failures and continue with release-failure injection during replacement of object-bearing Host values, ensuring the adapter's failed-release ownership contract is explicit.
