@@ -16079,3 +16079,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing `internal/interpreter/builtin_file_io_test.go` and its shared test helpers.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed as `aed848b9a01d6189c887a6e3412557e1f7fe25ce`; runtime execution remains unverified pending CI.
+
+## 2026-12-21 — Random Put record-extension failure semantics
+
+- [x] Add a regression where Random Put accepts a short payload but the provider rejects the subsequent record-extent resize.
+- [x] Verify the accepted payload remains in the file, `Loc` reflects the fully accepted record, and the stream cursor/LOF reflect the actual payload end rather than a fabricated record boundary.
+- [x] Verify the preceding incomplete-Get/EOF state is preserved by Put, including this post-write failure path.
+- [x] Reuse `internal/interpreter/builtin_file_io_test.go`; no extra test file or production change.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed as `c35b8b4ee74993c4c8728cbbf03f0600d5e70455`; runtime execution remains unverified pending CI.
