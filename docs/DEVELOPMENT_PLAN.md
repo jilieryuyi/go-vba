@@ -13039,3 +13039,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 Dispatch/BYREF tests, Windows native Automation/Vet, and Linux full suite.
 - Progress: A3/A4 boundary audit now covers DISPPARAMS construction and batch ByRef synchronization; runtime validation pending.
 - Commits: ee3ac47a518ec16f9cb6c11f0e23cc0c61cbde2d, 2f7e6fc6153b159e0fd12a90716185433f28575f.
+
+
+## 2026-12-21 — Serialize DISPPARAMS transaction state
+
+- [x] Add a per-DISPPARAMS transaction mutex to serialize `SyncByReferences` against `CloseTransactions`; the resource-scope lease continues to protect native storage while sync is active.
+- [x] Protect `ByRefStatus` snapshots with the same mutex so status readers cannot observe partially updated transaction state.
+- [x] Add `TestNativeDISPPARAMSTransactionOperationsSerialize` in the existing Dispatch Windows test file.
+- [ ] Execute Windows amd64 Dispatch/BYREF tests, Windows native Automation/Vet, and Linux full suite.
+- Progress: A3/A4 transaction lifecycle now has scope lifetime protection plus object-level serialization for sync/rollback/status; runtime validation pending.
+- Commits: a1fcf796693efaa0d3f9ead78fb3accb96eb46bc, c289d881a8c030a9bbd8948e6cf1be0601f152da.
