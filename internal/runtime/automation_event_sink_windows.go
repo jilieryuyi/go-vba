@@ -1690,11 +1690,23 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 		}
 		parameterNameIDs[memberID] = parameterIDs
 	}
-	objectStorage, err := nativeEventAllocCall(24)
-	if err != nil { return nil, err }
-	vtableStorage, err := nativeEventAllocCall(7 * unsafe.Sizeof(uintptr(0)))
-	if err != nil {
-		return nil, cleanupNativeAutomationEventSinkAllocations(objectStorage, nil, err)
+	var objectStorage unsafe.Pointer
+	objectAllocErr := runNativeAutomationCallback("allocate native event sink object", func() error {
+		var err error
+		objectStorage, err = nativeEventAllocCall(24)
+		return err
+	})
+	if objectAllocErr != nil {
+		return nil, cleanupNativeAutomationEventSinkAllocations(objectStorage, nil, objectAllocErr)
+	}
+	var vtableStorage unsafe.Pointer
+	vtableAllocErr := runNativeAutomationCallback("allocate native event sink vtable", func() error {
+		var err error
+		vtableStorage, err = nativeEventAllocCall(7 * unsafe.Sizeof(uintptr(0)))
+		return err
+	})
+	if vtableAllocErr != nil {
+		return nil, cleanupNativeAutomationEventSinkAllocations(objectStorage, vtableStorage, vtableAllocErr)
 	}
 	object := uintptr(objectStorage)
 	vtable := uintptr(vtableStorage)
