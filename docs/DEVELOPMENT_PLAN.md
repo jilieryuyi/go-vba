@@ -1,3 +1,14 @@
+## 2026-12-22 — Linux WAL lease marker quarantine before removal
+
+- [x] Replace direct `unlinkat(markerName)` after a separate identity check with directory-relative `renameat2(RENAME_NOREPLACE)` into a cryptographically random quarantine name.
+- [x] Verify the quarantined entry against the expected regular-file identity before deletion.
+- [x] If the original marker entry was replaced at the atomic rename boundary, restore that replacement with no-replace semantics and refuse cleanup.
+- [x] Add deterministic race-boundary coverage to the existing `host_argument_platform_linux_test.go`; no new test file was created.
+- [x] Keep unsupported Linux architectures and kernels without `renameat2` fail-closed; do not fall back to check-then-unlink.
+- [ ] Run Linux Go 1.23 focused/full/race/Vet and Windows/macOS CI on assigned runners; latest Actions jobs remain queued.
+- [ ] Further assess the residual race on the random quarantine name itself: Linux does not provide inode-conditional unlink, so a process able to mutate the same directory can still replace that name between its final identity check and `unlinkat`. The implementation narrows and documents this boundary; it does not claim absolute protection against a same-directory adversary.
+- Progress: original-name replacement at the atomic quarantine boundary is now detected and restored without deleting the replacement. Runner-backed validation and the residual same-directory mutation boundary remain open.
+
 ## 2026-12-22 — WAL acquire rollback success-path regression
 
 - [x] Add a grouped regression for the final directory-verification failure when the parent directory and marker remain unchanged.
