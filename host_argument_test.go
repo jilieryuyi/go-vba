@@ -32657,15 +32657,49 @@ func TestWALWriterLeaseFailedCleanupRetainsDirectoryForRetry(t *testing.T) {
 		t.Fatalf("restore original marker: bytes=%d err=%v", len(got), err)
 	}
 
+	injectedCloseErr := errors.New("injected pinned-directory close failure")
+	pending.lease.closeDirectory = func() error {
+		closeErr := pending.lease.directory.Close()
+		return errors.Join(closeErr, injectedCloseErr)
+	}
+	if retried, retryErr := acquireHostArgumentTransactionWALWriterLease(walPath); retried != nil || !errors.Is(retryErr, injectedCloseErr) {
+		t.Fatalf("reacquire after cleanup/close failure = (%v, %v), want nil lease and injected close error", retried, retryErr)
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	remaining := hostArgumentTransactionWALWriterLeases.byPath[walPath]
+	hostArgumentTransactionWALWriterLeases.Unlock()
+	if remaining != nil {
+		t.Fatalf("completed cleanup left stale bookkeeping after close failure: %#v", remaining)
+	}
+
 	recovered, err := acquireHostArgumentTransactionWALWriterLease(walPath)
 	if err != nil {
-		t.Fatalf("reacquire after restoring original marker: %v", err)
+		t.Fatalf("reacquire after retired close-failed entry: %v", err)
 	}
 	if recovered == nil {
 		t.Fatal("reacquire returned a nil lease")
 	}
-	if err := releaseHostArgumentTransactionWALWriterLease(walPath, recovered); err != nil {
-		t.Fatalf("release reacquired lease: %v", err)
+	injectedReleaseCloseErr := errors.New("injected release directory close failure")
+	recovered.closeDirectory = func() error {
+		closeErr := recovered.directory.Close()
+		return errors.Join(closeErr, injectedReleaseCloseErr)
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(walPath, recovered); !errors.Is(err, injectedReleaseCloseErr) {
+		t.Fatalf("release with injected directory close failure = %v, want injected error", err)
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	remaining = hostArgumentTransactionWALWriterLeases.byPath[walPath]
+	hostArgumentTransactionWALWriterLeases.Unlock()
+	if remaining != nil {
+		t.Fatalf("release close failure left unusable lease bookkeeping: %#v", remaining)
+	}
+
+	finalLease, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	if err != nil {
+		t.Fatalf("acquire after release close failure: %v", err)
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(walPath, finalLease); err != nil {
+		t.Fatalf("final lease release: %v", err)
 	}
 	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("marker remains after successful retry and release: %v", err)
