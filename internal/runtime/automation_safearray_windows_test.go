@@ -1695,11 +1695,19 @@ func TestBuildNativeAutomationSafeArrayCreateErrorRetainsReturnedDescriptor(t *t
 	if destroyCalls != 1 {
 		t.Fatalf("SafeArrayDestroy calls after first Close=%d, want 1", destroyCalls)
 	}
+	status := scope.Status()
+	if status.OwnedResources != 1 || status.PendingResources != 1 || status.CleanupComplete {
+		t.Fatalf("scope status after failed destroy=%+v, want one pending owned resource", status)
+	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("second scope Close should retry descriptor destruction: %v", err)
 	}
 	if destroyCalls != 2 {
 		t.Fatalf("SafeArrayDestroy calls after retry=%d, want exactly 2", destroyCalls)
+	}
+	status = scope.Status()
+	if status.OwnedResources != 0 || status.PendingResources != 0 || !status.CleanupComplete {
+		t.Fatalf("scope status after successful retry=%+v, want complete cleanup", status)
 	}
 }
 func TestBuildNativeAutomationSafeArrayCreatePanicIsRecovered(t *testing.T) {
