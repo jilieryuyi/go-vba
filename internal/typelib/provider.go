@@ -26,9 +26,6 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 	if ctx == nil {
 		return nil, fmt.Errorf("interface inheritance resolution: context is nil")
 	}
-	if provider == nil {
-		return nil, fmt.Errorf("interface inheritance resolution: provider is nil")
-	}
 	if strings.TrimSpace(reference.Name) == "" {
 		return nil, fmt.Errorf("interface reference is empty")
 	}
@@ -341,6 +338,9 @@ func loadReferencedLibrary(ctx context.Context, provider Provider, owner *Librar
 	}
 	if !declared {
 		return nil, fmt.Errorf("referenced type library %q is not declared by %q", identity.Key(), owner.Identity.Key())
+	}
+	if provider == nil {
+		return nil, fmt.Errorf("referenced type library %q requires a provider", identity.Key())
 	}
 	loaded, err := provider.LoadTypeLibrary(ctx, identity)
 	if err != nil {
