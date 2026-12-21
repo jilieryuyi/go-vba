@@ -13855,3 +13855,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: mapping regression coverage 1/1 (100%); direction/writeback audit 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commit: `10eea0de`.
 - Next: inspect metadata consumers outside native dispatch for direction loss and verify the Windows CI job actually executes this test.
+
+## 2026-12-21 — Validate output ByRef requirements from raw PARAMFLAGS
+
+- [x] Fixed `Library.Validate` to derive the effective direction from `PARAMFLAGS` when normalized `Parameter.Direction` is absent.
+- [x] Enforced the ByRef requirement for both `PARAMFLAG_FOUT` and `PARAMFLAG_FIN | PARAMFLAG_FOUT`, preventing metadata that event projection would interpret as output from passing validation without a ByRef contract.
+- [x] Added table-driven regression coverage for both flag combinations, including acceptance when ByReference is present.
+- [x] Kept coverage in the existing `internal/typelib/model_test.go`; no new test file.
+- [ ] CI validation pending; no executable test result claimed yet.
+- Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commits: `6a97a7a6`, `7e134e1a`.
+- Next: inspect equivalent normalization gaps for optional/default/retval/LCID flags and ensure metadata projection does not silently accept inconsistent normalized fields.
