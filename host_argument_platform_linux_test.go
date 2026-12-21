@@ -466,6 +466,27 @@ func TestWALSnapshotTempCleanupRemovesOwnedPattern(t *testing.T) {
 	}
 }
 
+func TestWALSnapshotTempCleanupRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
+	root := t.TempDir()
+	snapshotPath := filepath.Join(root, "registry.wal.snapshot")
+	target := filepath.Join(t.TempDir(), "outside.tmp")
+	const sentinel = "outside temp target"
+	if err := os.WriteFile(target, []byte(sentinel), 0600); err != nil { t.Fatal(err) }
+	link := filepath.Join(root, walSnapshotTempPatternPrefix(snapshotPath)+"linked.tmp")
+	if err := os.Symlink(target, link); err != nil { t.Skipf("symlink unavailable: %v", err) }
+
+	if err := cleanupStaleWALSnapshotTemps(snapshotPath); err == nil {
+		t.Fatal("cleanup accepted a symlink temp entry")
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("rejected symlink entry was removed: %v", err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, err)
+	}
+}
+
 // Source: host_argument_transaction_staging_fifo_linux_test.go
 
 // A FIFO at a payload path must be rejected without blocking the recovery
