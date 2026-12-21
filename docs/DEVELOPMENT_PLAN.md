@@ -16097,3 +16097,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file or production change.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed as `34e927f21d94f6e1c0c1e49cfdecec80899d5364`; runtime execution remains unverified pending CI.
+
+## 2026-12-21 — Native COM Release re-entrancy
+
+- [x] Extend the existing Windows/amd64 native-reference release retry test suite with re-entrant Close coverage for IUnknown, IDispatch, and generic interface wrappers.
+- [x] Verify a Close callback re-entering the same wrapper receives the close-in-progress error instead of deadlocking or issuing a second native Release.
+- [x] Verify the outer Release completes exactly once, clears the owned pointer, and subsequent Close remains idempotent.
+- [x] Reuse `internal/runtime/automation_native_reference_release_retry_windows_test.go`; no additional test file or production change.
+- [ ] Execute Windows native Automation/checkptr and full Go CI on actual Actions runners; current workflow remains queued.
+- Progress: regression committed as `8dc6fab13d5ba05c4849a6d4bf2760600368a1da`; runtime execution remains unverified pending CI.
