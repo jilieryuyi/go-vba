@@ -27,7 +27,7 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string, e
 	before, err := os.Lstat(path)
 	if err != nil { return err }
 	if !before.Mode().IsRegular() { return fmt.Errorf("govba: recovery entry is not a regular file") }
-	file, err := os.Open(path)
+	file, err := os.OpenFile(path, os.O_RDONLY|recoveryTempOpenNonblockFlag, 0)
 	if err != nil { return err }
 	opened, statErr := file.Stat()
 	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
