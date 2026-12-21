@@ -1,3 +1,10 @@
+## CI checkpoint — SAFEARRAY/CARRAY recursion-depth expansion
+
+- Source/test commit: `6c38166f39eadbd04ce7405fa3d7e1485143fe64`.
+- Actions Run #27404 (ID `50773686757`) is Queued. Linux Go 1.23 and Windows native Automation jobs are both queued; no steps/logs are exposed.
+- Commit combined status currently exposes no status checks. This is pending evidence, not a pass.
+- Plan checkbox count remains 4,672 / 7,124 = 65.58%; no plan task was marked complete based solely on unexecuted CI.
+
 ## 2026-12-21 — SAFEARRAY and CARRAY recursion depth boundaries
 
 - [x] Extended the existing `TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees` with real 32-level accepted and 33-level rejected SAFEARRAY chains.
