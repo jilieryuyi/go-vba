@@ -181,7 +181,7 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		}
 		return 0, fmt.Errorf("unexpected SafeArrayCreate call %d", createCalls)
 	}
-	safeArrayPutElementCall = func(pointer uintptr, _ unsafe.Pointer, value uintptr) uintptr {
+	safeArrayPutElementCall = func(pointer uintptr, _ unsafe.Pointer, value unsafe.Pointer) uintptr {
 		if pointer != outerPointer {
 			t.Fatalf("SafeArrayPutElement descriptor=%#x, want outer descriptor", pointer)
 		}
