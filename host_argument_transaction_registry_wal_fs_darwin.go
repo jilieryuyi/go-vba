@@ -3,6 +3,8 @@
 package govba
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -64,13 +66,21 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 }
 
 
-// removeHostArgumentTransactionWALLeaseMarkerAtDirectory removes a verified
-// marker relative to the retained directory descriptor. This prevents parent
-// pathname replacement from redirecting the unlink. The final entry name can
-// still be replaced between identity verification and Unlinkat; Darwin has no
-// general inode-conditional unlink primitive, so callers must retain the
-// documented trusted-directory boundary.
-func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) (result error) {
+// removeHostArgumentTransactionWALLeaseMarkerAtDirectory quarantines the
+// directory entry with an exclusive rename, then verifies the moved inode
+// before unlinking it. This closes the check-to-unlink replacement window:
+// Darwin's Unlinkat itself has no inode-conditional form.
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) error {
+	return removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory, path, directoryInfo, markerInfo, nil)
+}
+
+// The callback is scoped to one removal attempt and permits deterministic
+// testing of a final-name replacement after identity validation but before
+// the atomic quarantine rename.
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+	directory *os.File, path string, directoryInfo, markerInfo os.FileInfo,
+	beforeQuarantine func() error,
+) error {
 	if directory == nil || directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
 	}
@@ -88,21 +98,59 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
 	}
 	marker := os.NewFile(uintptr(fd), name)
-	defer func() {
-		if closeErr := marker.Close(); closeErr != nil {
-			result = errors.Join(result, fmt.Errorf("govba: close opened WAL writer lease marker: %w", closeErr))
-		}
-	}()
-	openedInfo, err := marker.Stat()
-	if err != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
-		return errors.Join(fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal"), err)
+	openedInfo, statErr := marker.Stat()
+	closeErr := marker.Close()
+	if statErr != nil || closeErr != nil {
+		return errors.Join(fmt.Errorf("govba: inspect WAL writer lease marker before removal"), statErr, closeErr)
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
+		return fmt.Errorf("govba: WAL writer lease marker changed; refusing removal")
 	}
 	markerStat, ok := openedInfo.Sys().(*unix.Stat_t)
 	if !ok || markerStat.Nlink != 1 {
 		return fmt.Errorf("govba: WAL writer lease marker must have exactly one hard link; refusing removal")
 	}
-	if err := unix.Unlinkat(int(directory.Fd()), name, 0); err != nil {
-		return fmt.Errorf("govba: unlink WAL writer lease marker relative to pinned directory: %w", err)
+	if beforeQuarantine != nil {
+		if err := beforeQuarantine(); err != nil {
+			return fmt.Errorf("govba: prepare WAL writer lease marker removal: %w", err)
+		}
+	}
+	token := make([]byte, 16)
+	if _, err := rand.Read(token); err != nil {
+		return fmt.Errorf("govba: generate WAL writer lease quarantine name: %w", err)
+	}
+	quarantine := "." + name + ".remove-" + hex.EncodeToString(token)
+	dirFD := int(directory.Fd())
+	if err := unix.RenameatxNp(dirFD, name, dirFD, quarantine, unix.RENAME_EXCL); err != nil {
+		return fmt.Errorf("govba: quarantine WAL writer lease marker relative to pinned directory: %w", err)
+	}
+	restore := func(cause error) error {
+		restoreErr := unix.RenameatxNp(dirFD, quarantine, dirFD, name, unix.RENAME_EXCL)
+		if restoreErr != nil {
+			return errors.Join(cause, fmt.Errorf("govba: restore quarantined WAL writer lease marker without replacement: %w", restoreErr))
+		}
+		return cause
+	}
+	fd, err = unix.Openat(dirFD, quarantine, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return restore(fmt.Errorf("govba: inspect quarantined WAL writer lease marker: %w", err))
+	}
+	quarantined := os.NewFile(uintptr(fd), quarantine)
+	quarantineInfo, statErr := quarantined.Stat()
+	quarantineStat, quarantineStatOK := func() (*unix.Stat_t, bool) {
+		if statErr != nil || quarantineInfo == nil {
+			return nil, false
+		}
+		value, ok := quarantineInfo.Sys().(*unix.Stat_t)
+		return value, ok
+	}()
+	closeErr = quarantined.Close()
+	if statErr != nil || closeErr != nil || !quarantineInfo.Mode().IsRegular() ||
+		!os.SameFile(markerInfo, quarantineInfo) || !quarantineStatOK || quarantineStat.Nlink != 1 {
+		return restore(errors.Join(fmt.Errorf("govba: WAL writer lease marker changed during quarantine; refusing removal"), statErr, closeErr))
+	}
+	if err := unix.Unlinkat(dirFD, quarantine, 0); err != nil {
+		return restore(fmt.Errorf("govba: unlink quarantined WAL writer lease marker: %w", err))
 	}
 	return nil
 }
