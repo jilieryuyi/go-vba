@@ -270,6 +270,9 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 }
 
 func safeArrayIndices(flat int, bounds []ArrayBound) []int32 {
+	// Portable bounds are ordered left-to-right (most significant first),
+	// while SafeArrayGetElement/PutElement require rgIndices[0] to contain
+	// the right-most (least significant) dimension.
 	indices := make([]int32, len(bounds))
 	remaining := flat
 	for dimension := len(bounds) - 1; dimension >= 0; dimension-- {
@@ -279,7 +282,7 @@ func safeArrayIndices(flat int, bounds []ArrayBound) []int32 {
 			offset = remaining % width
 			remaining /= width
 		}
-		indices[dimension] = int32(bounds[dimension].Lower + int64(offset))
+		indices[len(bounds)-1-dimension] = int32(bounds[dimension].Lower + int64(offset))
 	}
 	return indices
 }
