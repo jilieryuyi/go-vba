@@ -24,6 +24,21 @@ func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDire
 	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 }
 
+// createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory is a
+// conservative portable fallback; it verifies the retained handle and path
+// immediately before exclusive creation, but cannot provide descriptor-relative
+// creation on platforms without a supported primitive.
+func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.File, path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
+	if directory == nil || expectedDirectory == nil { return nil, fmt.Errorf("govba: pinned WAL writer lease directory identity is unavailable") }
+	info, err := directory.Stat()
+	if err != nil { return nil, err }
+	current, err := os.Stat(filepath.Dir(path))
+	if err != nil || !current.IsDir() || !os.SameFile(info, current) || !os.SameFile(info, expectedDirectory) {
+		return nil, fmt.Errorf("govba: WAL writer lease directory changed before marker creation")
+	}
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+}
+
 // removeHostArgumentTransactionWALLeaseMarker is the conservative
 // non-Linux fallback. Platforms without the Linux directory-relative
 // unlink primitive retain identity checks but cannot close the parent-path
