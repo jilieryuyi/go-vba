@@ -1286,6 +1286,29 @@ func TestReadNativeSafeArrayBoundsRejectsDimensionCountBeyondUSHORT(t *testing.T
 	}
 }
 
+func TestReadNativeSafeArrayBoundsRejectsDimensionCountBeyondPortableLimit(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+	boundCalls := 0
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return maxArrayDimensions + 1, 0 }
+	safeArrayGetLBoundCall = func(uintptr, uintptr, unsafe.Pointer) uintptr {
+		boundCalls++
+		return 0
+	}
+	safeArrayGetUBoundCall = func(uintptr, uintptr, unsafe.Pointer) uintptr {
+		boundCalls++
+		return 0
+	}
+	if _, err := readNativeSafeArrayBounds(0x77); err == nil || !strings.Contains(err.Error(), "invalid dimension count") {
+		t.Fatalf("bounds error=%v, want portable dimension limit error", err)
+	}
+	if boundCalls != 0 {
+		t.Fatalf("bound API calls=%d, want no calls for rejected descriptor", boundCalls)
+	}
+}
+
 
 func TestReadNativeSafeArrayBoundsRecoversDimensionCallbackPanics(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
