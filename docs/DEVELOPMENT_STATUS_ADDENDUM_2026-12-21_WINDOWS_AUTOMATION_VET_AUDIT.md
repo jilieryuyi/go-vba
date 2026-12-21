@@ -66,3 +66,12 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Added TestNativeDISPPARAMSByRefSyncRejectsClosingScope in the existing automation_dispatch_windows_test.go.
 - [ ] Windows amd64 focused tests/native Automation/Vet and Linux full suite remain unverified; check Actions against the latest main HEAD.
 - Commits: ee3ac47a518ec16f9cb6c11f0e23cc0c61cbde2d, 2f7e6fc6153b159e0fd12a90716185433f28575f.
+
+
+## 2026-12-21 — DISPPARAMS transaction serialization
+
+- [x] Serialize SyncByReferences and CloseTransactions using a per-instance mutex to prevent concurrent transaction commit/rollback from mutating shared transaction state simultaneously.
+- [x] Protect ByRefStatus snapshots with the same mutex.
+- [x] Add TestNativeDISPPARAMSTransactionOperationsSerialize in the existing Dispatch test file.
+- [ ] Windows amd64 focused tests/native Automation/Vet and Linux full suite remain unverified.
+- Commits: a1fcf796693efaa0d3f9ead78fb3accb96eb46bc, c289d881a8c030a9bbd8948e6cf1be0601f152da.
