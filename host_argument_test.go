@@ -24939,6 +24939,41 @@ func TestHostArgumentTransactionRegistryWALCheckpointTruncateErrorAfterMutationR
 	}
 }
 
+func TestHostArgumentTransactionRegistryWALCheckpointPartialTruncateErrorRecoversSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-partial-truncate.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-partial-truncate-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-partial-truncate-b")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	originalWAL, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+
+	injected := errors.New("injected partial checkpoint truncate failure")
+	wal.truncateFile = func(int64) error {
+		if err := wal.file.Truncate(int64(firstWALFrameSize(t, originalWAL))); err != nil { return err }
+		return injected
+	}
+	if _, err := wal.Checkpoint(); !errors.Is(err, injected) {
+		t.Fatalf("Checkpoint error = %v, want partial truncate failure", err)
+	}
+	if state := wal.State(); !state.Poisoned {
+		t.Fatalf("WAL state after partial truncate = %+v, want poisoned", state)
+	}
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("reopen after partial checkpoint truncate: %v", err) }
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil { t.Fatalf("read recovered checkpoint history: %v", err) }
+	if len(entries) != 2 || entries[0].Sequence != 1 || entries[0].Record != first ||
+		entries[1].Sequence != 2 || entries[1].Record != second {
+		t.Fatalf("recovered entries = (%+v, %v), want both snapshot-backed records", entries, err)
+	}
+}
+
 func TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
