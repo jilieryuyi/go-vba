@@ -14,3 +14,8 @@
 - [x] Corrected 11 stale `safeArrayDestroyCall` fake callback signatures to the production opaque-`uintptr` handle ABI in the existing SAFEARRAY test file.
 - [ ] Windows native test compilation/execution remains unverified; Actions has not returned a run for the callback-alignment commit yet.
 - Callback fix commit: `1328610621fe4b73c654cd3f3ba34ad634f9401a`.
+
+- [x] Unified portable/native SAFEARRAY rank validation at 60 dimensions; native descriptors above the limit are rejected before bounds allocation and before LBound/UBound calls.
+- [x] Added regression coverage to the existing SAFEARRAY Windows test file, including an assertion that no bound APIs execute for a 61-dimension descriptor.
+- [ ] CI run #26686 / ID `50707695482`: Linux Go tests and Windows native Automation are both queued; no pass/fail result or local execution is claimed.
+- Latest code HEAD: `86f331ef9e0e66f7d7cb7f1454494c0c26e8588a`.
