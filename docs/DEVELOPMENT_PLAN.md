@@ -13788,3 +13788,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] After runner allocation, inspect the actual Linux, race, Vet, Windows native Automation, and cross-compile job results; fix concrete failures and continue implementation independently of queue delays.
 - Progress: source/test audit 4/4 (100%); validation 0/1 (0%), overall checkpoint 80%. No runtime execution is claimed.
 - Next: continue the COM event-source metadata/routing audit at the boundary between type-info-derived parameter metadata and native Invoke dispatch; add only a distinct failing regression in the existing event-sink test module if a real gap is found.
+
+
+## 2026-12-21 — Strict native event interface GUID parsing
+
+- [x] Tighten native outgoing-interface IID parsing to accept only balanced optional braces and either canonical 8-4-4-4-12 separators or the compact 32-hex-digit form.
+- [x] Reject partially braced GUIDs, misplaced/missing separators, and repeated separators instead of silently normalizing malformed metadata.
+- [x] Extend the existing `automation_event_typelib_windows_test.go` parser test with malformed-format cases and compact-form compatibility; no new test file added.
+- [ ] Inspect Windows amd64 CI and run the focused native type-library tests plus Linux full/race/Vet and amd64/arm64 cross-compilation. CI has not yet exposed an allocated runner; no test pass is claimed.
+- Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Implementation commit: `0617325c40d57ee20ec78b570a69b2bf88c576f3`.
+- Test commit: `01cd8d604e03493c3203c88f0950c5868e554b1b`.
+- Next: inspect CI results and continue auditing type-library metadata projection for parameter flags and dispatch argument ABI edge cases.
