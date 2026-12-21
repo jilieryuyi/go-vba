@@ -1727,6 +1727,50 @@ func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *t
 }
 
 
+func TestNativeAutomationReleaseBSTRsRetainsFailedFreeForRetry(t *testing.T) {
+	originalFree := nativeBSTRFreeCall
+	defer func() { nativeBSTRFreeCall = originalFree }()
+
+	const first = uintptr(0x34560)
+	const second = uintptr(0x45670)
+	var attempts []uintptr
+	panicCause := errors.New("injected SysFreeString panic")
+	nativeBSTRFreeCall = func(pointer uintptr) {
+		attempts = append(attempts, pointer)
+		if pointer == second && len(attempts) == 1 {
+			panic(panicCause)
+		}
+	}
+
+	err := nativeAutomationReleaseBSTRs(first, 0, second)
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("first BSTR cleanup error = %v, want injected panic", err)
+	}
+	var cleanupErr *NativeAutomationBSTRReleaseError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("first BSTR cleanup error type = %T, want *NativeAutomationBSTRReleaseError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("failed BSTR cleanup did not retain a cleanup scope")
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 1 || status.CleanupComplete {
+		t.Fatalf("pending BSTR cleanup status = %#v, want one owned incomplete resource", status)
+	}
+	if len(attempts) != 2 || attempts[0] != second || attempts[1] != first {
+		t.Fatalf("first cleanup attempts = %#v, want reverse-order attempts [%#x %#x]", attempts, second, first)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if len(attempts) != 3 || attempts[2] != second {
+		t.Fatalf("attempts after retry = %#v, want only pending pointer %#x retried", attempts, second)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed BSTR cleanup status = %#v, want zero owned resources and complete", status)
+	}
+}
+
+
 func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
 	vtable := []uintptr{0, 0, 0, 1}
 	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
