@@ -1007,9 +1007,32 @@ func TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees(t *testing.T)
 	cyclic.VARTYPE = 26
 	cyclic.Union = uintptr(unsafe.Pointer(&cyclic))
 	if _, err := nativeAutomationResolveTypeDesc(0, cyclic, 0); err == nil {
-		t.Fatal("cyclic TYPEDESC was accepted")
+		t.Fatal("cyclic pointer TYPEDESC was accepted")
 	}
 	runtime.KeepAlive(&cyclic)
+
+	var cyclicSafeArray nativeAutomationTypeDescLayout
+	cyclicSafeArray.VARTYPE = 27
+	cyclicSafeArray.Union = uintptr(unsafe.Pointer(&cyclicSafeArray))
+	if _, err := nativeAutomationResolveTypeDesc(0, cyclicSafeArray, 0); err == nil {
+		t.Fatal("cyclic SAFEARRAY TYPEDESC was accepted")
+	}
+	runtime.KeepAlive(&cyclicSafeArray)
+
+	// CARRAY recursion follows ARRAYDESC.Element rather than the nested
+	// TYPEDESC pointer path; exercise its independent cycle edge as well.
+	var cyclicArray nativeAutomationArrayDescLayout
+	cyclicArray.Dimensions = 1
+	cyclicArray.Element = nativeAutomationTypeDescLayout{
+		VARTYPE: 28, Union: uintptr(unsafe.Pointer(&cyclicArray)),
+	}
+	cyclicCArray := nativeAutomationTypeDescLayout{
+		VARTYPE: 28, Union: uintptr(unsafe.Pointer(&cyclicArray)),
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, cyclicCArray, 0); err == nil {
+		t.Fatal("cyclic CARRAY TYPEDESC was accepted")
+	}
+	runtime.KeepAlive(&cyclicArray)
 }
 
 func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.T) {
