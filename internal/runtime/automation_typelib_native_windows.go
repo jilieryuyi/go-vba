@@ -774,8 +774,6 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 		vtUI8 = 21
 		vtInt = 22
 		vtUInt = 23
-		vtByRef = 0x4000
-		vtArray = 0x2000
 	)
 	vt := value.VARTYPE
 	// VT_DECIMAL is the one scalar VARIANT whose DECIMAL payload overlays
