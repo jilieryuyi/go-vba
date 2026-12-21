@@ -525,7 +525,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		bytes := unsafe.Slice((*byte)(argument.storage), 8)
 		dispatch := uintptr(binary.LittleEndian.Uint64(bytes))
 		if dispatch != 0 {
-			if err := runNativeAutomationCallback("IDispatch::Release ByRef", func() error { return releaseNativeAutomationDispatch(dispatch) }); err != nil { return err }
+			if err := runNativeAutomationCallback("IDispatch::Release ByRef", func() error { return releaseNativeAutomationByRefDispatchCall(dispatch) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	}
