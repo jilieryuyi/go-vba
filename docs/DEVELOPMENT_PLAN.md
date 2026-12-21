@@ -14071,3 +14071,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the correction in the consolidated TypeLib test module.
 - [ ] Re-run formatting and the full CI matrix when a runner becomes available.
 - Commit: pending this commit.
+
+
+## 2026-12-21 — Validate native ITypeLib vtable method slots
+
+- [x] Add a focused ITypeLib method lookup helper that rejects nil interface pointers, nil vtables, nil method slots, and overflowing slot offsets before an indirect call.
+- [x] Apply the helper to the native ITypeLib `GetTypeInfoCount` and `GetTypeInfo` calls.
+- [x] Add table-style regression coverage beside the existing native TypeLib ABI tests; no new test file.
+- [ ] Execute Windows amd64 native tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; Actions has not yet exposed a runner for the current push.
+- Progress: defensive vtable validation and focused regression are committed; runtime validation remains pending. The check does not attempt to validate arbitrary foreign COM memory addresses or replace COM provider trust.
+- Commits: `66ca659b` (implementation), `c43bdde2` (tests).
+- CI: previous HEAD run #270? was Pending with zero jobs; inspect the newest run after this batch. Queued/cancelled runs are not passes.
+- Next: extend the same audit to ITypeInfo/ITypeLib descriptor-method call sites, preserving descriptor release obligations when a required method slot is absent; then inspect BSTR and descriptor cleanup consistency.
