@@ -13344,3 +13344,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: implementation and regression committed; runtime validation pending.
 - Implementation commit: `fb32b4072d5f7830d947254929ba76995ba03d87`.
 - Test commit: `06eb76ecfcc249f6d639d56937ad25c452b936d5`.
+
+
+## 2026-12-21 — LP-03 UDT Get destination shape validation
+
+- [x] Follow-up review found the prior preflight encoded the current destination values. That was too strict for output-only fields: a valid default Long backing an Enum field need not already carry the Enum declaration identity, because Get restores that identity from the record.
+- [x] Replaced value-encoding preflight with recursive structural validation: UDT kind/name/declaration identity, required fields, fixed-array allocation/bounds, and nested UDT element structure are checked without requiring current scalar or Enum values to be serializable.
+- [x] Added a regression test that reads a typed Enum field into a fresh destination containing an ordinary Long and verifies the decoded value and Enum declaration identity.
+- [x] Retained the previous cursor-atomicity regression for wrong UDT type and mismatched record length.
+- [ ] Run focused interpreter tests and full Linux/Windows CI; Actions status remains pending/queued and no local test execution is claimed.
+- Status: follow-up correctness fix and regression committed; runtime validation pending.
+- Implementation commit: `6a6172c228ba19fc27578503710d206ed3924526`.
+- Regression commit: `33356b52f81c6e771351a860b9e0ecb5d64422d9`.
