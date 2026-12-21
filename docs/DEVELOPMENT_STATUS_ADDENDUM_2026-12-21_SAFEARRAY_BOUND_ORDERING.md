@@ -43,3 +43,6 @@
 - [x] Added `TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip`: verifies all 12 values across native PutElement/GetElement callbacks for an asymmetric 3-D array with non-zero lower bounds.
 - [x] Round-trip checks use the actual COM coordinate vectors, so a consistent but incorrectly ordered encoder/decoder cannot silently pass by comparing flat indices alone.
 - [ ] CI pending for the latest round-trip test commit; no pass is claimed.
+
+- [x] Strengthened the 3-D Put/Get round-trip test to independently verify every expected COM coordinate vector for the 2×3×2 asymmetric shape.
+- [ ] CI pending for latest test commit `6030942a7ed57b0aa7f5ea4cb819dbd7ced50484`; no pass/failure result has been reported.
