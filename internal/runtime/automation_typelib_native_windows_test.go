@@ -56,9 +56,9 @@ func TestNativeAutomationTypeInfoMetadataRejectsClosedHandle(t *testing.T) {
 
 func TestNativeAutomationTypeLibDescriptorABIFieldOffsets(t *testing.T) {
 	checks := []struct { name string; got, want uintptr }{
-		{"TYPEATTR.TypeKind", unsafe.Offsetof(nativeAutomationTypeAttrLayout{}.TypeKind), 32},
-		{"TYPEATTR.FunctionCount", unsafe.Offsetof(nativeAutomationTypeAttrLayout{}.FunctionCount), 36},
-		{"TYPEATTR.AliasTypeDesc", unsafe.Offsetof(nativeAutomationTypeAttrLayout{}.AliasTypeDesc), 80},
+		{"TYPEATTR.TypeKind", unsafe.Offsetof(nativeAutomationTypeAttrLayout{}.TypeKind), 44},
+		{"TYPEATTR.FunctionCount", unsafe.Offsetof(nativeAutomationTypeAttrLayout{}.FunctionCount), 48},
+		{"TYPEATTR.AliasTypeDesc", unsafe.Offsetof(nativeAutomationTypeAttrLayout{}.AliasTypeDesc), 64},
 		{"TYPEDESC.VARTYPE", unsafe.Offsetof(nativeAutomationTypeDescLayout{}.VARTYPE), 8},
 		{"PARAMDESC.Flags", unsafe.Offsetof(nativeAutomationParamDescLayout{}.Flags), 8},
 		{"ELEMDESC.Param", unsafe.Offsetof(nativeAutomationElemDescLayout{}.Param), 16},
@@ -66,8 +66,8 @@ func TestNativeAutomationTypeLibDescriptorABIFieldOffsets(t *testing.T) {
 		{"FUNCDESC.ParameterCount", unsafe.Offsetof(nativeAutomationFuncDescLayout{}.ParameterCount), 48},
 		{"FUNCDESC.Parameters", unsafe.Offsetof(nativeAutomationFuncDescLayout{}.Parameters), 72},
 		{"FUNCDESC.FunctionFlags", unsafe.Offsetof(nativeAutomationFuncDescLayout{}.FunctionFlags), 80},
-		{"VARDESC.Value", unsafe.Offsetof(nativeAutomationVarDescLayout{}.Value), 24},
-		{"VARDESC.Element", unsafe.Offsetof(nativeAutomationVarDescLayout{}.Element), 32},
+		{"VARDESC.Value", unsafe.Offsetof(nativeAutomationVarDescLayout{}.Value), 16},
+		{"VARDESC.Element", unsafe.Offsetof(nativeAutomationVarDescLayout{}.Element), 24},
 		{"VARDESC.VariableKind", unsafe.Offsetof(nativeAutomationVarDescLayout{}.VariableKind), 60},
 		{"PARAMDESCEX.Default", unsafe.Offsetof(nativeAutomationParamDescExLayout{}.Default), 8},
 	}
