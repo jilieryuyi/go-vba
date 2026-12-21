@@ -2409,3 +2409,31 @@ func TestWALWriterLeaseMarkerRemovalRejectsHardLinkAlias(t *testing.T) {
 		}
 	}
 }
+
+
+func TestWALWriterLeaseMarkerCreationUsesRetainedDirectoryAfterPathReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "wal")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	directory := openTestDirectory(t, root)
+	directoryInfo, err := directory.Stat()
+	if err != nil { t.Fatal(err) }
+
+	displaced := root + ".original"
+	if err := os.Rename(root, displaced); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+
+	markerPath := filepath.Join(root, "registry.wal.writer-lock")
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
+	if err != nil { t.Fatalf("create marker through retained directory: %v", err) }
+	if err := marker.Close(); err != nil { t.Fatal(err) }
+
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement directory received marker: %v", err)
+	}
+	pinnedMarker := filepath.Join(displaced, "registry.wal.writer-lock")
+	info, err := os.Lstat(pinnedMarker)
+	if err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("pinned directory marker missing or invalid: info=%v err=%v", info, err)
+	}
+}
