@@ -24758,3 +24758,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 - Actions Run #27274 (ID `50761183378`, test HEAD `017ddce5`) completed as `cancelled`; the Jobs endpoint exposes 0 jobs.
 - No executable test result is available. The 8,192-node regression, focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and amd64/arm64 cross-compilation remain unverified; cancellation is not counted as a failure or a pass.
+
+
+## 2026-12-21 — CoClass default-source identity deduplication
+
+- Fixed `ResolveCoClassInterfacesWithProvider` so `DefaultSources` is identity-deduplicated, matching the existing deduplication behavior for `Implemented` and `Sources`.
+- Extended the existing CoClass provider-resolution fixture with a duplicate cross-library `EventsAlias` entry; the existing assertion requires exactly one resolved default-source identity.
+- No new test file was added.
+- Commits: `aeca62f0`, `8fc723d7`, plan record `034e23d9`.
+- Validation: not yet executed. Actions run #27277 (ID `50761288550`) for the prior HEAD was pending with zero jobs exposed; this is not test evidence. The new commits require their own executable CI jobs before any pass is recorded.
