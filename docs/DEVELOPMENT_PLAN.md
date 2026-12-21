@@ -17302,3 +17302,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Follow-up cleanup: propagate close failures from Windows WAL identity re-open and Snapshot read/stat handles instead of silently discarding them.
 - Progress update: directory-relative verification and snapshot paths now preserve close errors after commit `cc3ab6a7`.
 - [x] Validate the WAL basename against transaction-store entry-name rules before issuing the Windows native open-or-create call; preserve directory-handle cleanup on invalid names.
+- [x] Least-privilege review: limit the Windows WAL open-or-create access mask to read/write data, read attributes, and synchronize; do not require DELETE or write-attributes permissions for routine WAL open.
