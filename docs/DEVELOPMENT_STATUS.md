@@ -24826,3 +24826,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - This corrects the test's claim; it does not claim the API can recover an unreturned allocation hidden inside a panicking callback.
 - Actions run #27597 (ID `50802743190`) for the prior status HEAD was pending; no runner-backed test result has been obtained. Corrective source and plan commits require fresh CI validation.
 - Status: source-level regression corrected; focused Windows tests, Linux full/race/Vet, Windows Automation/Vet/checkptr, and amd64/arm64 cross-compilation remain pending.
+
+
+## 2026-12-21 — SAFEARRAY Windows test compile audit
+
+- Fixed nine `uintptr` null checks in the existing `internal/runtime/automation_safearray_windows_test.go`: comparisons against `nil` are now comparisons against `0`.
+- No test files were added or split; the regressions remain grouped with the SAFEARRAY module.
+- Source-level validation confirms all nine invalid comparisons were corrected. No local Go runner is available in this workflow, so executable tests are not claimed.
+- Pending: focused Windows SAFEARRAY tests, full Linux tests/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation.
+- Test commit: `d83c45946b10d9023f9b4c3501deae38c7fe1ef0`.
