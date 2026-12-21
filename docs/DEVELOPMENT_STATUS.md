@@ -24852,3 +24852,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Kept the test in the existing `automation_event_sink_windows_test.go`; no new files.
 - CI runner validation remains pending. The correction is not reported as a passing test.
 - Commit: `506b200656c379d216de1c1e38153305da61c164`.
+
+
+## 2026-12-21 — CI checkpoint: SAFEARRAY ordered rollback retry
+
+- Latest implementation/test commit: `5ec9eead5181c22da7e98099d9ca4f8bd9a72602` (`fix(safearray): preserve partial decode rollback order`).
+- Actions push run #27660 (ID `50812638934`) is pending; the Jobs API currently returns zero jobs.
+- Pending/zero-job is neither a test failure nor a passing validation result. Do not mark focused Windows SAFEARRAY tests, Linux full/race/Vet, Windows native/Vet/checkptr, or amd64/arm64 cross-compilation as passed.
+- Continue development while waiting for runner allocation; inspect actual job logs and repair confirmed failures when jobs appear.
