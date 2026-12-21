@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL lease creation race boundary
+
+- [x] Audit both portable lease-marker creation entry points and the existing replaced-parent regression in `host_argument_platform_nonlinux_test.go`.
+- [x] Confirm the regression covers a parent already replaced before the call; it does not exercise a swap between the identity check and `os.OpenFile(O_EXCL)`.
+- [x] Record the creation-side limitation alongside the already documented unlink limitation: the fallback checks the retained directory and current parent path, but then `os.OpenFile(path)` resolves the pathname again. A parent swap in that interval can redirect marker creation; the standard-library pathname API does not bind this create atomically to the retained directory handle.
+- [x] Keep the existing test grouped in `host_argument_platform_nonlinux_test.go`; no new test file or timing-dependent race test was added.
+- [ ] Decide whether to split platforms with supported descriptor-relative exclusive creation into a dedicated implementation, while preserving a genuinely portable fallback and accurate build tags.
+- [ ] Do not treat the existing pre-call replacement test as proof that the check-to-create race is closed. Runner-backed focused/full/race/vet and native platform validation remain pending.
+- Progress: both creation and deletion pathname boundaries are now explicit. No speculative syscall substitution or nondeterministic race test was introduced without a proven cross-platform contract.
+
 ## 2026-12-22 — WAL lease platform deletion-path audit
 
 - [x] Re-audit the actual platform implementations instead of treating all non-Linux platforms alike.
