@@ -332,6 +332,9 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	removalPending bool
 	syncDir func(string) error
 	closeGate func(*os.File) error // injectable in package tests
+	// removeMarker is an invocation-scoped fault-injection seam. Production
+	// leases leave it nil and use the platform's identity-bound remover.
+	removeMarker func(string, os.FileInfo, string, []byte) error
 }
 
 // OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore opens a
@@ -517,7 +520,11 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 	if !bytes.Equal(current, l.data) {
 		return fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path)
 	}
-	if err := removeRecoveryEntryAtRoot(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path), l.data); err != nil {
+	removeMarker := l.removeMarker
+	if removeMarker == nil {
+		removeMarker = removeRecoveryEntryAtRoot
+	}
+	if err := removeMarker(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path), l.data); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("%w: recovery lease marker disappeared during release", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
 		}
