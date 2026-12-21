@@ -12997,3 +12997,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows native tests/Vet and Linux suite; queued Actions are not validation.
 - Progress: additional A3 race-hardening fix committed; A3 implementation continues, validation pending.
 - Commit: b10d344b7990a985d49bcaa53a38eda1b844d30f.
+
+
+## 2026-12-21 — Lease scope during native BYREF cell construction
+
+- [x] Close the race between registering a newly allocated native BYREF cell and initializing its initial value: the scope could previously close/free the cell after Own but before writeNative completed.
+- [x] Acquire AutomationResourceScope.BeginUse after descriptor preflight and hold it across allocation, cleanup registration, initial marshal, and failure cleanup.
+- [x] Add TestNativeAutomationByRefBuilderRejectsScopeClosingBeforeAllocation to the existing automation_byref_windows_test.go; it holds a lease, starts Close, and verifies a concurrent builder is rejected before allocating into a closing scope.
+- [ ] Execute focused Windows BYREF tests, Windows native Automation/Vet, and Linux full suite.
+- Progress: A3 construction race hardening committed; runtime validation pending. Test remains in the existing module file.
+- Commits: c4550852fbedc63ae7bbd6b386969775a42d7719, 20d8d594d428df76eef907b6b287355722a7c419.
