@@ -350,6 +350,26 @@ type nativeAutomationArrayDescLayout struct {
 	Bounds [1]nativeAutomationArrayBoundLayout
 }
 
+ // nativeAutomationArrayBounds validates flexible-array address arithmetic
+ // before exposing the ARRAYDESC bounds stored after its fixed header.
+ func nativeAutomationArrayBounds(pointer uintptr, dimensions uint16) ([]nativeAutomationArrayBoundLayout, error) {
+ 	if dimensions == 0 || dimensions > 32 {
+ 		return nil, fmt.Errorf("CARRAY has invalid dimension count %d", dimensions)
+ 	}
+ 	headerSize := uintptr(unsafe.Offsetof(nativeAutomationArrayDescLayout{}.Bounds))
+ 	boundSize := unsafe.Sizeof(nativeAutomationArrayBoundLayout{})
+ 	maximum := ^uintptr(0)
+ 	if pointer == 0 || pointer > maximum-headerSize {
+ 		return nil, errors.New("ARRAYDESC bounds address overflows uintptr")
+ 	}
+ 	boundsPointer := pointer + headerSize
+ 	count := uintptr(dimensions)
+ 	if count > (maximum-boundsPointer)/boundSize {
+ 		return nil, errors.New("ARRAYDESC bounds range overflows uintptr")
+ 	}
+ 	return unsafe.Slice((*nativeAutomationArrayBoundLayout)(unsafe.Pointer(boundsPointer)), int(dimensions)), nil
+ }
+
 // nativeAutomationContainingLibrary copies the containing TypeLib identity
 // from an independently owned ITypeInfo reference.
 // nativeAutomationReadOwnedResource scopes a temporary native reference. A
@@ -467,8 +487,8 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 			return result, fmt.Errorf("CARRAY TYPEDESC: %w", err)
 		}
 		array := *(*nativeAutomationArrayDescLayout)(unsafe.Pointer(descriptor.Union))
-		if array.Dimensions == 0 || array.Dimensions > 32 {
-			return result, fmt.Errorf("CARRAY has invalid dimension count %d", array.Dimensions)
+		if _, boundsErr := nativeAutomationArrayBounds(descriptor.Union, array.Dimensions); boundsErr != nil {
+			return result, boundsErr
 		}
 		resolved, err := nativeAutomationResolveTypeDesc(pointer, array.Element, depth+1)
 		if err != nil { return result, err }
