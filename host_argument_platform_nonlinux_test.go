@@ -383,6 +383,9 @@ func TestWALSnapshotPortablePinnedCleanupRejectsReplacedParentBeforeMutation(t *
 
 
 func TestPortableWALWriterLeaseRemovalRejectsMarkerReplacementBeforeUnlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses handle-relative marker deletion")
+	}
 	root := t.TempDir()
 	directory, err := os.Open(root)
 	if err != nil {
