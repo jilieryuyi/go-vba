@@ -17175,3 +17175,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add `TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWithSameSizeAndModTime` to the consolidated `host_argument_test.go`; replace the Snapshot inode while preserving bytes, size, and modification time, then assert public `Entries()` refreshes the cached identity.
 - [ ] Run focused WAL refresh/compaction tests, full Linux suite, race, Vet, and native Windows/macOS jobs; inspect actual runner steps/logs and repair actionable failures. Queued jobs are not passes.
 - Progress: source-level refresh atomicity audit complete; same-size/same-mtime Snapshot replacement regression is committed as `47485feb3a018f6c476c7a8c13fb52a7331b168c`; runner-backed validation remains open. No production behavior change was justified by this audit.
+
+
+## 2026-12-22 — WAL snapshot refresh projection follow-up
+
+- [x] Extend the same-metadata Snapshot replacement regression to assert both public history (Entries) and the indexed current-state projection (CurrentRecords) after refresh.
+- [x] Assert the refreshed cached Snapshot identity matches the replacement inode; keep all cases in the existing consolidated host_argument_test.go.
+- [ ] Validate focused and full test suites, race, Vet, and native Windows/macOS CI once GitHub runners execute; queued workflow runs remain unverified.
+- [ ] Continue the next audit through Checkpoint/CompactCheckpoint publication and post-rename durability-failure recovery, especially retry idempotence and WAL-tail reconciliation.
+- Progress: regression source committed as 47485feb3a018f6c476c7a8c13fb52a7331b168c, with projection assertion follow-up 726067b290fd96881d5ee055f9bfbccce40c805e; execution evidence pending.
