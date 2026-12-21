@@ -536,6 +536,25 @@ func TestNativeAutomationEventSinkCopiesMemberMetadataAndDefaultValues(t *testin
 	}
 }
 
+
+func TestNativeAutomationEventSinkRejectsObjectReferenceDefaults(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0x10203043, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
+	_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{{
+		Name: "BeforeSave",
+		DISPID: 14,
+		Parameters: []NativeAutomationEventParameter{{
+			Name: "Target",
+			DISPID: 0,
+			Optional: true,
+			HasDefault: true,
+			Default: ObjectValue(&struct{}{}),
+		}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "object-reference default") {
+		t.Fatalf("object-reference default error=%v, want explicit rejection", err)
+	}
+}
+
 func TestNativeAutomationEventSinkMetadataRejectsDuplicateMembers(t *testing.T) {
 	iid := NativeAutomationInterfaceID{Data1: 0x10203041, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
 	_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
