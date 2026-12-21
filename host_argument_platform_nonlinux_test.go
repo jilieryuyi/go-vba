@@ -242,3 +242,35 @@ func TestWALSnapshotPortableTempCleanupPreservesReplacementAfterEnumeration(t *t
 		t.Fatalf("cleanup did not continue removing independent orphan: %v", statErr)
 	}
 }
+
+func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T) {
+	root := t.TempDir()
+	parent := filepath.Join(root, "wal-dir")
+	if err := os.Mkdir(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	expectedDirectory, err := os.Stat(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	displaced := filepath.Join(root, "wal-dir-displaced")
+	if err := os.Rename(parent, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	markerPath := filepath.Join(parent, "journal.wal.writer-lock")
+	if file, createErr := createHostArgumentTransactionWALWriterLeaseMarker(markerPath, expectedDirectory, 0600); createErr == nil {
+		_ = file.Close()
+		t.Fatal("lease marker creation accepted a replaced parent directory")
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement directory received a lease marker: %v", err)
+	}
+	if _, err := os.Stat(displaced); err != nil {
+		t.Fatalf("original directory was not preserved at its displaced path: %v", err)
+	}
+}
