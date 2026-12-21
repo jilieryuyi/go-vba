@@ -1,3 +1,12 @@
+## 2026-12-21 — Roll back owned event argument clones on mapping failure
+
+- [x] Track every independent object-reference clone created for by-value event arguments during metadata adaptation.
+- [x] If a later argument fails validation/mapping, close earlier clones in reverse acquisition order and join cleanup errors with the original failure.
+- [x] Transfer clone ownership to the returned argument slice only after the full mapping succeeds.
+- [x] Add regression coverage in the existing `automation_event_sink_windows_test.go`; no new test file.
+- [ ] Verify Windows native test/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual runners.
+- Progress: implementation commit `f4f0397a9b32f31f06faa6c7d700a6e09670487e`; regression commit `e6288ce38624053329d73872b69cc898e0a5868c`. CI evidence is tracked separately; queued/empty jobs are not passes.
+
 ## 2026-12-21 — Event Sink public argument adapter and CI checkpoint
 
 - [x] Share the parameter-direction normalizer between metadata construction and the public `NativeAutomationEventCall.AutomationArguments` adapter.
