@@ -127,3 +127,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Connection Point review: the returned IConnectionPoint pointer is a separately owned COM reference; the container reference is closed after lookup, active subscriptions prevent connection-point Close, and Unadvise only discharges the cookie/reference edge after successful HRESULT. The vtable/function addresses remain native ABI values.
 - Marshaled-interface review: the IStream marshal packet remains a COM-owned interface pointer; CoGetInterfaceAndReleaseStream consumes it on unmarshal, while abandoned leases use CoReleaseMarshalData before releasing the stream. Retry flags preserve incomplete cleanup. No unsafe layout change was made without evidence of a Go-owned pointer round trip.
 - Windows execution is still required to validate the changed build and native lifecycle tests; no pass is claimed.
+
+## Event callback borrowed ByRef pointer lifetime (2026-12-21)
+
+- Changed `nativeAutomationEventByRefReference.pointer` from uintptr to `unsafe.Pointer`. These addresses are borrowed caller-owned VARIANT/ByRef storage and remain valid only for the synchronous Invoke callback; retaining them as uintptr discarded Go pointer liveness information.
+- Changed the VARIANT union helper and event argument snapshot helpers to accept typed pointers. The Invoke argument walk now converts the ABI `rgvarg` base once and uses `unsafe.Add` for typed per-argument addresses.
+- ByRef reads/writes, DECIMAL helpers, VariantClear, and SysReAllocStringLen now operate on the typed pointer; uintptr conversion remains only at immediate native ABI calls and for the existing public identity value.
+- Updated existing ByRef tests to pass typed pointers directly, including aliased target synchronization coverage. No new test file was added.
+- Commits: `99aa26880b1fb089cedbd51f0d3d5c6f8bb6239f`, `130b938a94d744a8fd646ef9eb32db46a89b3714`, `128d113cd5678c9aed77234417fbf8ad2268e2a5`, `9d4a5d19f8bd97e1b9b3d5616a65581e2cc72e89`.
+- Windows native execution is pending; no Vet/test pass is claimed.
