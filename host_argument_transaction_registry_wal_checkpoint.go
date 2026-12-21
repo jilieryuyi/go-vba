@@ -131,36 +131,47 @@ func writeAtomicWALSnapshot(path string, data []byte) error {
 // injectable: the old snapshot remains authoritative until rename; after
 // rename, a directory-sync error is reported without attempting rollback,
 // because the new name may already be visible and WAL truncation is forbidden.
-func writeAtomicWALSnapshotWithOps(path string, data []byte, ops hostArgumentTransactionWALSnapshotFileOps) error {
+func writeAtomicWALSnapshotWithOps(path string, data []byte, ops hostArgumentTransactionWALSnapshotFileOps) (result error) {
 	file, err := os.CreateTemp(filepath.Dir(path), walSnapshotTempPatternPrefix(path)+"*.tmp")
 	if err != nil {
 		return fmt.Errorf("govba: create WAL snapshot temp: %w", err)
 	}
 	tempPath := file.Name()
+	tempClosed := false
+	published := false
 	cleanup := func() {
-		_ = ops.close(file)
-		_ = ops.remove(tempPath)
+		if published {
+			return
+		}
+		if !tempClosed {
+			if closeErr := ops.close(file); closeErr != nil {
+				result = errors.Join(result, fmt.Errorf("govba: close unpublished WAL snapshot temp: %w", closeErr))
+			}
+			tempClosed = true
+		}
+		if removeErr := ops.remove(tempPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			result = errors.Join(result, fmt.Errorf("govba: remove unpublished WAL snapshot temp: %w", removeErr))
+		}
 	}
+	defer cleanup()
 	if err := ops.chmod(file, 0600); err != nil {
-		cleanup()
 		return err
 	}
 	if err := ops.write(file, data); err != nil {
-		cleanup()
 		return err
 	}
 	if err := ops.syncFile(file); err != nil {
-		cleanup()
 		return err
 	}
-	if err := ops.close(file); err != nil {
-		cleanup()
-		return err
+	closeErr := ops.close(file)
+	tempClosed = true
+	if closeErr != nil {
+		return closeErr
 	}
 	if err := ops.rename(tempPath, path); err != nil {
-		cleanup()
 		return fmt.Errorf("govba: publish WAL snapshot: %w", err)
 	}
+	published = true
 	if err := ops.syncDir(filepath.Dir(path)); err != nil {
 		return err
 	}
