@@ -1,3 +1,11 @@
+## 2026-12-22 — Portable WAL snapshot-temp cleanup identity parity
+- [x] Capture matching temp-entry identities during enumeration, before the scoped post-enumeration test boundary.
+- [x] Recheck regular-file type and identity immediately before pathname removal; reject entries replaced after enumeration and continue cleaning independent regular orphans.
+- [x] Add `TestWALSnapshotPortableTempCleanupPreservesReplacementAfterEnumeration` to the existing `host_argument_platform_nonlinux_test.go`; no new test file or package-global hook.
+- [ ] Keep the final path-check-to-`os.Remove` interval documented: portable pathname removal is not inode-conditional and does not defend against a malicious same-directory writer in that final interval.
+- [ ] Validate the focused test, full suite, race, vet, and native Windows/macOS CI when runners execute.
+- Progress: portable fallback now detects deterministic post-enumeration replacement and preserves the replacement; final same-directory TOCTOU remains an explicit limitation. Runtime validation pending.
+
 ## 2026-12-22 — Cross-platform stale WAL-temp identity parity audit
 
 - [x] Confirm Windows already captures each matching directory entry identity before its post-enumeration hook, opens children relative to the pinned directory, and compares the opened handle with the captured identity before handle-based deletion.

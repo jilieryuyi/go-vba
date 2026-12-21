@@ -200,3 +200,38 @@ func TestRecoveryLeaseOrphanTempCleanupPortableRejectsSymlink(t *testing.T) {
 	got, err := os.ReadFile(target)
 	if err != nil || string(got) != "outside data" { t.Fatalf("symlink target changed: %q err=%v", got, err) }
 }
+
+
+func TestWALSnapshotPortableTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
+	root := t.TempDir()
+	snapshotPath := filepath.Join(root, "journal.wal.snapshot")
+	prefix := walSnapshotTempPatternPrefix(snapshotPath)
+	replacedPath := filepath.Join(root, prefix+"replaced.tmp")
+	displacedPath := replacedPath + ".displaced"
+	regularPath := filepath.Join(root, prefix+"regular.tmp")
+	if err := os.WriteFile(replacedPath, []byte("enumerated original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(regularPath, []byte("independent orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := cleanupStaleWALSnapshotTempsWithEnumerationHook(snapshotPath, func() error {
+		if err := os.Rename(replacedPath, displacedPath); err != nil {
+			return err
+		}
+		return os.WriteFile(replacedPath, []byte("replacement must survive"), 0600)
+	})
+	if err == nil {
+		t.Fatal("cleanup succeeded after an enumerated temp was replaced")
+	}
+	if got, readErr := os.ReadFile(replacedPath); readErr != nil || string(got) != "replacement must survive" {
+		t.Fatalf("replacement entry changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(displacedPath); readErr != nil || string(got) != "enumerated original" {
+		t.Fatalf("displaced original changed: data=%q err=%v", got, readErr)
+	}
+	if _, statErr := os.Lstat(regularPath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("cleanup did not continue removing independent orphan: %v", statErr)
+	}
+}

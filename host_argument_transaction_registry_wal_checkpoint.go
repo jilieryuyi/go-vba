@@ -360,12 +360,40 @@ func walSnapshotTempPatternPrefix(snapshotPath string) string {
 // cleanupStaleWALSnapshotTemps requires the exclusive writer lease and path
 // lock. It only removes regular temp files belonging to this snapshot.
 func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
+	return cleanupStaleWALSnapshotTempsWithEnumerationHook(snapshotPath, nil)
+}
+
+// cleanupStaleWALSnapshotTempsWithEnumerationHook keeps the portable fallback's
+// identity snapshot ahead of the post-enumeration boundary. Path-based removal
+// still has a final same-directory replacement window; this check detects
+// replacements installed after enumeration but before the removal check.
+func cleanupStaleWALSnapshotTempsWithEnumerationHook(snapshotPath string, afterEnumeration func() error) error {
 	dir := filepath.Dir(snapshotPath)
 	prefix := walSnapshotTempPatternPrefix(snapshotPath)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps: %w", err)
 	}
+	enumeratedInfos := make(map[string]os.FileInfo, len(entries))
+	enumerationInfoErrors := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			enumerationInfoErrors[name] = infoErr
+			continue
+		}
+		enumeratedInfos[name] = info
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after portable WAL snapshot-temp enumeration: %w", err)
+		}
+	}
+
 	removed := false
 	var cleanupErr error
 	for _, entry := range entries {
@@ -374,7 +402,15 @@ func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
 			continue
 		}
 		candidate := filepath.Join(dir, name)
-		info, err := os.Lstat(candidate)
+		enumeratedInfo, infoErr := enumeratedInfos[name], enumerationInfoErrors[name]
+		if infoErr != nil || enumeratedInfo == nil {
+			if infoErr == nil {
+				infoErr = fmt.Errorf("enumerated entry identity is unavailable")
+			}
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect enumerated stale WAL snapshot temp %s: %w", candidate, infoErr))
+			continue
+		}
+		currentInfo, err := os.Lstat(candidate)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue
@@ -382,8 +418,8 @@ func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect stale WAL snapshot temp %s: %w", candidate, err))
 			continue
 		}
-		if !info.Mode().IsRegular() {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", candidate))
+		if !currentInfo.Mode().IsRegular() || !enumeratedInfo.Mode().IsRegular() || !os.SameFile(enumeratedInfo, currentInfo) {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: stale WAL snapshot temp %s changed after enumeration; refusing removal", candidate))
 			continue
 		}
 		if err := os.Remove(candidate); err != nil {
