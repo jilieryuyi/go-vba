@@ -57,12 +57,12 @@ safeArrayGetElementCall = func(pointer uintptr, _ unsafe.Pointer, output unsafe.
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyed[pointer]++
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if AutomationVARTYPE(layout.vt) == AutomationVTArray|AutomationVTVariant {
 			nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 			if nested != 0 {
