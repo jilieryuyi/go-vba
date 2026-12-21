@@ -18097,10 +18097,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Verify both unix.Openat and unix.Unlinkat are declared for Solaris and AIX and have generated platform implementations (zsyscall_solaris_amd64.go, zsyscall_aix_ppc64.go).
 - [x] Verify the same pinned release exports O_DIRECTORY, O_NOFOLLOW, O_CLOEXEC, O_CREAT, and O_EXCL for Solaris/amd64 and AIX/ppc64. This is sufficient API evidence for descriptor-relative exclusive marker creation and directory-relative unlink, but not for inode-conditional unlink.
 - [x] Record the remaining limitation: neither verified Unlinkat signature accepts an expected inode, so the final-component replacement race remains unless a separately verified atomic quarantine primitive is added.
-- [ ] Refactor the portable WAL lease marker helpers out of host_argument_transaction_registry_wal_fs_other.go and add a shared AIX/Solaris implementation using Openat/Unlinkat; keep the portable fallback for targets without verified primitives.
-- [ ] Add AIX/ppc64 and Solaris/amd64 cross-compile validation to CI after the implementation lands; add deterministic pinned-directory tests to the existing grouped non-Linux platform test file.
-- [ ] Native/runtime validation and full/race/vet remain pending actual Actions runner allocation.
-- Progress: AIX and Solaris are no longer an unknown API surface. Their descriptor-relative create/delete primitives are confirmed in the repository's pinned x/sys dependency; implementation and CI coverage remain open.
+- [x] Refactor the portable WAL lease marker helpers out of host_argument_transaction_registry_wal_fs_other.go and add the shared AIX/Solaris implementation using Openat/Unlinkat; retain the portable fallback for other targets.
+- [x] Add AIX/ppc64 and Solaris/amd64 cross-compile validation to CI and deterministic pinned-directory tests in the existing grouped non-Linux platform test file.
+- [x] Verify O_NONBLOCK, O_RDONLY, O_WRONLY, and O_RDWR constants in the pinned x/sys v0.28.0 AIX/Solaris generated platform files.
+- [ ] Native/runtime validation and full/race/vet remain pending actual Actions runner allocation; current runs #28462–#28467 are queued with no executed steps or logs.
+- Progress: AIX/Solaris now have descriptor-relative WAL marker, WAL-file, and snapshot open/read/stat paths. Stale snapshot-temp cleanup remains on the conservative pathname fallback until a safe atomic quarantine primitive is verified.
 
 
 ## 2026-12-22 — AIX/Solaris WAL writer lease implementation
@@ -18150,3 +18151,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep snapshot reading descriptor-relative even after the public parent pathname changes, while rejecting cleanup that would fall back to a replaced pathname.
 - [x] Keep cross-platform tests free of unix-only imports because the grouped !linux test file also compiles on Windows.
 - [ ] Verify these changes on actual AIX/Solaris cross-compile runners; current Actions runs remain queued.
+
+
+## 2026-12-22 — AIX/Solaris implementation checkpoint (HEAD e06f1b0)
+
+- [x] WAL marker creation/open/removal uses a pinned directory descriptor and validates marker identity and single-link status.
+- [x] WAL data-file creation/open and directory-entry verification use Openat relative to the pinned directory.
+- [x] Snapshot open/read/stat uses Openat relative to the pinned directory; stale-temp cleanup retains path-identity checks and the conservative fallback.
+- [x] Add grouped tests for marker removal after parent replacement and WAL/snapshot access through the pinned directory after parent rename.
+- [ ] Native AIX/Solaris runtime, cross-compilation, Go 1.23 test, race, vet, macOS, and Windows CI validation. Runs #28462–#28467 are all queued; no CI result is yet available.
+- [ ] Research a verified atomic quarantine strategy for AIX/Solaris stale snapshot-temp cleanup; do not substitute check-then-rename or claim Unlinkat is inode-conditional.
