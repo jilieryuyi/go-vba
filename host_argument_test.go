@@ -28561,6 +28561,42 @@ func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsReplacedMarker(t *testing.
 	}
 }
 
+func TestWALWriterLeaseMarkerOpenAtDirectoryRejectsSymlink(t *testing.T) {
+	directory := t.TempDir()
+	walPath := filepath.Join(directory, "operations.wal")
+	directoryHandle, _, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
+
+	target := filepath.Join(t.TempDir(), "external-marker-target")
+	const targetPayload = "external target must not be opened as a lease marker"
+	if err := os.WriteFile(target, []byte(targetPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := walPath + ".writer-lock"
+	if err := os.Symlink(target, markerPath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directoryHandle, markerPath)
+	if err == nil {
+		if marker != nil {
+			_ = marker.Close()
+		}
+		t.Fatal("pinned-directory marker open followed a symlink")
+	}
+	info, err := os.Lstat(markerPath)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("lease marker symlink changed: info=%v err=%v", info, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != targetPayload {
+		t.Fatalf("external symlink target changed: data=%q err=%v", got, err)
+	}
+}
+
 func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsSymlinkReplacement(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "operations.wal.writer-lock")
