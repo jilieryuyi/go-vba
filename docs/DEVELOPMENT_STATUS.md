@@ -1,3 +1,11 @@
+## 2026-12-22 — pinned-directory WAL marker replacement regression
+
+- Status: **shared regression committed; runtime validation pending**.
+- Commit `c4a554bb` adds `TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsReplacedMarker` to the existing `host_argument_test.go`. It captures the parent directory and original marker identities, renames the original marker, creates a replacement at the same pathname, then verifies pinned-directory removal rejects the replacement and preserves both files byte-for-byte.
+- The test exercises the common `removeHostArgumentTransactionWALLeaseMarkerAtDirectory` contract implemented separately by Linux, Windows, and portable fallback; no production code or new test file was added.
+- Latest Actions observations before this test commit: run 50889715587 queued; run 50889479682 queued; run 50889446177 queued; run 50889397307 queued; run 50889355558 queued; run 50889305894 queued. No conclusion is available yet; check the run associated with commit `c4a554bb`.
+- Validation: repository connector does not provide a local Go execution environment. No test pass is claimed until runner logs complete.
+
 ## 2026-12-22 — WAL lease escaped-alias validation follow-up
 
 - Status: **expanded regression tests committed; runtime validation pending**.
