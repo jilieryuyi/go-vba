@@ -1274,9 +1274,10 @@ func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr ui
 		return pointer, true
 	}
 	var ok bool
-	sourcePointer, ok := allocate(source); if !ok { goto allocationFailed }; info.Source = unsafe.Pointer(sourcePointer)
-	helpFilePointer, ok := allocate(helpFile); if !ok { goto allocationFailed }; info.HelpFile = unsafe.Pointer(helpFilePointer)
-	descriptionPointer, ok := allocate(description); if !ok { goto allocationFailed }; info.Description = unsafe.Pointer(descriptionPointer)
+	var sourcePointer, helpFilePointer, descriptionPointer uintptr
+	sourcePointer, ok = allocate(source); if !ok { goto allocationFailed }; info.Source = unsafe.Pointer(sourcePointer)
+	helpFilePointer, ok = allocate(helpFile); if !ok { goto allocationFailed }; info.HelpFile = unsafe.Pointer(helpFilePointer)
+	descriptionPointer, ok = allocate(description); if !ok { goto allocationFailed }; info.Description = unsafe.Pointer(descriptionPointer)
 	return nativeCOMSOK
 
 allocationFailed:
