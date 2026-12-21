@@ -9213,3 +9213,45 @@ Lock #58, 6`); err != nil {
 		t.Fatal(err)
 	}
 }
+
+type fullWriteErrorVBAStream struct {
+	VBAFileStream
+	writeErr error
+}
+
+func (s fullWriteErrorVBAStream) Write(data []byte) (int, error) {
+	n, err := s.VBAFileStream.Write(data)
+	if err != nil {
+		return n, err
+	}
+	return n, s.writeErr
+}
+
+func TestRandomPutFullWriteWithProviderErrorPublishesRecordLoc(t *testing.T) {
+	providerErr := errors.New("record accepted with provider warning")
+	ctx, fs := newFileIOContext()
+	path := "full-write-error-record.bin"
+	fs.files[path] = &memoryVBAStream{data: []byte{0, 0, 0, 0, 0, 0}}
+	if err := ctx.OpenFileNumber(52, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(52, 3); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[52]
+	file.stream = fullWriteErrorVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+
+	err := ctx.PutFileRecord(52, 2, []byte{7, 8, 9})
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileRecord error = %v, want provider error", err)
+	}
+	if got, want := fs.files[path].data, []byte{0, 0, 0, 7, 8, 9}; !bytes.Equal(got, want) {
+		t.Fatalf("record bytes = %v, want %v", got, want)
+	}
+	if got, locErr := ctx.Loc(52); locErr != nil || got != 2 {
+		t.Fatalf("Random Loc after fully accepted Put = %d, %v; want 2", got, locErr)
+	}
+	if position, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || position != 6 {
+		t.Fatalf("stream position after full write with error = %d, %v; want payload end 6", position, seekErr)
+	}
+}
