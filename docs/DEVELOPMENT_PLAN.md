@@ -13453,3 +13453,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused runtime/interpreter tests, Linux race/Vet, and Windows CI remain pending execution.
 - Status: boundary regression coverage committed; no implementation defect confirmed by source review. Actions #26853 was pending with `0` jobs at last inspection.
 - Test commit: `1dc5b1b38e767ef48ceb538f668ff7bcffcdca73`.
+
+
+## 2026-12-21 — LP-04 maximum-rank SAFEARRAY storage invariants
+
+- [x] Extend existing `internal/runtime/array_test.go` to allocate and access a maximum-rank (60-dimensional) singleton array with distinct non-zero/negative lower bounds.
+- [x] Verify wrong-rank and out-of-range writes return their typed errors and do not mutate the previously stored element.
+- [x] Verify `ArrayBounds` returns a defensive copy rather than exposing mutable internal dimension metadata.
+- [x] Reuse the consolidated runtime array test file; no new test file.
+- [ ] Focused runtime tests, Linux race/Vet, and Windows SAFEARRAY tests remain pending Actions execution.
+- Status: regression coverage committed; source inspection confirms the bounds accessor is already defensive and index validation precedes mutation.
+- Test commit: `c9f8cc033f125552c42e2198e79a83332475819a`.
