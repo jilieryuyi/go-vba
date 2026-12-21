@@ -6840,3 +6840,76 @@ func TestVBAUDTLayoutCodecPreservesNestedArrayElementTailPadding(t *testing.T) {
 		}
 	}
 }
+
+func TestVBAUDTLayoutCodecPreservesMultidimensionalNestedArrayElementLayout(t *testing.T) {
+	child, err := NewVBAUDTLayout("MatrixCell", []VBAUDTFieldLayout{{
+		Name: "Value", Kind: runtime.LongKind, Offset: 0,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.Size = 8 // Each nested record includes four bytes of tail padding.
+
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	defaultCell := runtime.UserDefinedValue("MatrixCell", map[string]runtime.Variant{
+		"Value": runtime.Long(0),
+	})
+	matrix, err := runtime.ArrayWithBounds(bounds, defaultCell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[[2]int64]int64{
+		{-1, 2}: 101, {-1, 3}: 102,
+		{0, 2}: 201, {0, 3}: 202,
+	}
+	for indices, number := range want {
+		cell := runtime.UserDefinedValue("MatrixCell", map[string]runtime.Variant{
+			"Value": runtime.Long(number),
+		})
+		if err := matrix.SetArrayAt([]int64{indices[0], indices[1]}, cell); err != nil {
+			t.Fatalf("set matrix cell %v: %v", indices, err)
+		}
+	}
+	layout, err := NewVBAUDTLayout("MatrixContainer", []VBAUDTFieldLayout{{
+		Name: "Cells", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind,
+		ArrayElementNested: &child,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Cells": matrix})
+	if err != nil {
+		t.Fatalf("encode multidimensional nested UDT array: %v", err)
+	}
+	if len(encoded) != 32 {
+		t.Fatalf("encoded matrix size = %d, want 32", len(encoded))
+	}
+	for element := 0; element < 4; element++ {
+		start := element * 8
+		if !bytes.Equal(encoded[start+4:start+8], []byte{0, 0, 0, 0}) {
+			t.Fatalf("matrix element %d padding = %v, want four zero bytes", element, encoded[start+4:start+8])
+		}
+	}
+
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatalf("decode multidimensional nested UDT array: %v", err)
+	}
+	decodedMatrix := decoded["Cells"]
+	for indices, expected := range want {
+		cell, cellErr := decodedMatrix.ArrayAt([]int64{indices[0], indices[1]})
+		if cellErr != nil {
+			t.Fatalf("read matrix cell %v: %v", indices, cellErr)
+		}
+		value, fieldErr := cell.Field("Value")
+		if fieldErr != nil {
+			t.Fatalf("read matrix cell %v Value: %v", indices, fieldErr)
+		}
+		got, valueErr := value.Int64()
+		if valueErr != nil || got != expected {
+			t.Fatalf("matrix cell %v Value = %d, %v; want %d", indices, got, valueErr, expected)
+		}
+	}
+}
