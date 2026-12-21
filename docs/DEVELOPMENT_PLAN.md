@@ -1,3 +1,14 @@
+## 2026-12-21 — Verify dependency retry after direct prerequisite cleanup failure
+
+- [x] Add coverage where a prerequisite is closed directly and its first cleanup attempt fails.
+- [x] Assert middle and leaf dependents remain untouched and all three resources remain pending under the original scope.
+- [x] Retry through the owning scope and assert prerequisite, middle, and leaf clean up in dependency order.
+- [x] Assert the prerequisite is attempted exactly twice and the final scope registry is empty.
+- [x] Keep the test with the existing dependency/resource-scope cases in `internal/runtime/automation_resources_test.go`.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: added direct-failure-to-scope-retry dependency regression; executable validation pending.
+- Test commit: `0df2e3c844cd4e5517b7bf5ca71ae5b413d28ae9`.
+
 ## 2026-12-21 — Verify retry after an independent resource cleanup failure
 
 - [x] Extend the existing independent-cleanup-in-progress regression so the in-flight direct cleanup fails once.
