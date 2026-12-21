@@ -15604,3 +15604,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain runner-backed Windows amd64 SAFEARRAY tests and full Linux/race/vet/Windows cross-compilation results; repair any confirmed failures.
 - Progress: source audit and test formatting correction committed; no new ownership defect established in this pass. Executable validation remains pending.
 - Commit: `3f97b9e148e69fb12a4fff6e87cf077d54e18ad0`.
+
+## 2026-12-21 — Preserve recursion limits across Automation ByRef references
+
+- [x] Identify that `AutomationValue.validateDepth` restarted validation at depth zero when following a `VT_BYREF` reference snapshot.
+- [x] Propagate the current nesting depth into the referenced snapshot so custom/cyclic reference chains are bounded by `maxAutomationVariantDepth`.
+- [x] Add a regression test in the existing `automation_value_test.go` covering a self-referential custom `AutomationReference` through both `Validate` and `AutomationValueToVariant`.
+- [ ] Obtain runner-backed Go tests, race/vet, and Windows build/test results; fix any confirmed failures.
+- Progress: implementation and focused regression coverage committed; runner-backed execution remains pending.
+- Commits: `01d27238c5257e4d71bd5e82e8ceed145b667213`, `d8ad95ef8098feb385e6b595ae5af8904e5ecd50`.
+
