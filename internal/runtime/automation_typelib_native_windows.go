@@ -460,6 +460,22 @@ type nativeAutomationFuncDescLayout struct {
 	_2 [6]byte
 }
 
+// nativeAutomationValidateOptionalParameterCount checks FUNCDESC.cParamsOpt.
+// -1 is the Automation sentinel for a variable-argument member; otherwise the
+// optional count must fit within the declared parameter list.
+func nativeAutomationValidateOptionalParameterCount(optionalCount, parameterCount int16) error {
+	if parameterCount < 0 || parameterCount > 4096 {
+		return fmt.Errorf("invalid parameter count %d", parameterCount)
+	}
+	if optionalCount == -1 {
+		return nil
+	}
+	if optionalCount < 0 || optionalCount > parameterCount {
+		return fmt.Errorf("invalid optional parameter count %d for %d parameters", optionalCount, parameterCount)
+	}
+	return nil
+}
+
 // nativeAutomationParameterArray validates the count and address arithmetic before
 // constructing a slice over the COM-owned ELEMDESC array. The COM descriptor's
 // allocation extent itself is owned by the provider and cannot be proven from
@@ -672,6 +688,10 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
 		}
 		desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
+		if err := nativeAutomationValidateOptionalParameterCount(desc.OptionalParameterCount, desc.ParameterCount); err != nil {
+			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
+		}
 		entry := NativeAutomationFunctionMetadata{
 			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
 			InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
