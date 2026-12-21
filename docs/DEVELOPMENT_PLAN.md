@@ -13642,3 +13642,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and cross-compilation remain pending Actions execution.
 - Status: regression authored and committed; executable validation pending. No test pass is claimed.
 - Test commit: `6759aa1344d303e56eae5f34c78ddb67ba5afe07`.
+
+
+## 2026-12-21 — Host ByRef terminal outcome and cleanup error preservation
+
+- [x] Add a regression for Commit returning `ErrHostArgumentCommitOutcomeUnknown`: verify Rollback is never attempted, Close is still attempted, and structured outcome plus error unwrapping preserve the unknown Commit cause and Close failure.
+- [x] Add a regression for Rollback panicking while Close also fails: verify the primary invocation error, recovered Rollback panic, and Close error all remain discoverable through `errors.Is` and the structured outcome.
+- [x] Reuse `internal/interpreter/host_argument_transaction_concurrency_test.go`; no new test file.
+- [ ] Focused interpreter tests, Linux full test/race/Vet, Windows native Automation tests/Vet, and cross-compilation remain pending Actions execution.
+- Status: regression tests authored and committed; executable validation pending. No test pass is claimed.
+- Test commit: `05205d38d9db26ea7e26d95d65b6f3e1b63aab8a`.
