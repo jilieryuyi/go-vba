@@ -25083,3 +25083,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added a regression in existing govba_test.go that opens the same registry through a real directory and a symlink alias and asserts both handles share the same lock. Windows skips this symlink-specific case because symlink creation may require elevated privileges.
 - Implementation: 78adc15f1f536d2ae47e1afd262c40f37a1b6baf; test: e29fec47de98ffb9f833e978c6d7639c1793c727.
 - Validation remains pending until actual CI runners execute; no test pass is claimed.
+
+
+## 2026-12-21 — File-registry symlink alias coverage expansion
+
+- Extended the existing `TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedPaths` in `govba_test.go` to verify both a symlinked parent directory and a symlinked existing registry file resolve to the same process-local mutex.
+- This covers both branches of `canonicalHostArgumentTransactionWALPath`: resolving an existing path and resolving a not-yet-created file through its parent directory.
+- No new test file or production change was introduced. Commit: `f04964ebdc95c0df2aa6391682d8fec9235c5b9a`.
+- CI run for the latest documentation HEAD is still queued with no runner steps at the previous check. Linux full/race/Vet and Windows native/full/Vet/checkptr plus amd64/arm64 cross-compilation remain unverified; do not classify queued jobs as pass or source failure.
