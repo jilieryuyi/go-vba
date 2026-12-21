@@ -13866,3 +13866,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commits: `6a97a7a6`, `7e134e1a`.
 - Next: inspect equivalent normalization gaps for optional/default/retval/LCID flags and ensure metadata projection does not silently accept inconsistent normalized fields.
+
+### Follow-up correction — allow raw PARAMFLAGS as the direction source
+
+- [x] Corrected the consistency check to accept an omitted normalized `Direction` when `HasParamFlags` supplies the direction; explicit conflicting directions remain rejected.
+- [x] The same validation now enforces ByRef for raw OUT / IN|OUT flags and accepts those declarations when ByReference is set, matching the event projection's existing fallback behavior.
+- [x] Regression test covers both raw flag combinations with and without ByReference in the existing model test file.
+- Commits: `2bc24891` (direction fallback consistency), following `6a97a7a6` and `7e134e1a`.
