@@ -49,3 +49,11 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Added regression coverage in the existing automation_byref_windows_test.go proving Sync and InitializeOutput reject a scope after Close is requested.
 - [ ] Windows amd64 BYREF tests, Windows native Automation/Vet, and Linux full suite remain unverified; Actions are queued.
 - Commits: de9e366e82f21be373d9940cf1383c4a986bed0b, 5fcdac6b5a826a1a4c375a3aa8f265d94d091bac, 6cf65dfe6bd0e23fc704fb1f22e5023e73527b71.
+
+
+## 2026-12-21 — Native DISPPARAMS construction lease
+
+- [x] BuildNativeAutomationDispatchParameters now holds a resource-scope use lease across all BYREF cell and VARIANTARG buffer construction and transaction registration.
+- [x] Added TestBuildNativeDISPPARAMSRejectsClosingScope to the existing Windows Dispatch test file.
+- [ ] Windows amd64 focused tests/native Automation/Vet and Linux full suite are not yet validated; Actions status is checked against the latest main HEAD.
+- Commits: d148d8c8dc05ac2986bfc996a3f183eabce6dffc, 7280dc1e0b0a08062bb273b8a551e43b6ccb2ada, fe2970d22e36a054a72122d25c0b4aa54daa8818.
