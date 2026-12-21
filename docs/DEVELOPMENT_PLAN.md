@@ -14963,3 +14963,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped model regression cases for empty, complete documented, immediate-bind, reserved, and mixed flag sets across both scopes in the existing `internal/typelib/model_test.go`.
 - [ ] Run focused TypeLib tests, Linux full/race/Vet, Windows native Automation tests and cross-compilation; inspect Actions logs and fix confirmed failures.
 - Progress: portable validation gap closed and native mask deduplicated; runner-backed validation pending.
+
+
+## 2026-12-21 — Correct native FUNCDESC CALLCONV mapping
+
+- [x] Correct the Automation `CALLCONV` ordinal mapping: 7 is `CC_MPWCDECL`, 8 is `CC_MPWPASCAL`, and 9 is the `CC_MAX` sentinel rather than a valid PPC convention.
+- [x] Add the missing portable `mpw-pascal` convention while retaining legacy exported labels for source compatibility; stop mapping invalid/sentinel ordinals to fabricated conventions.
+- [x] Expand the existing native TypeLib test to cover every valid ordinal (0–8) and reject 9, negative, and out-of-range values.
+- [ ] Run focused Windows TypeLib tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows cross-compilation; inspect Actions logs and fix confirmed failures.
+- Progress: mapping correction and consolidated regression committed; runner-backed validation pending.
