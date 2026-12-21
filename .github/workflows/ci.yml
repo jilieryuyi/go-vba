@@ -150,7 +150,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          go test -count=1 -coverprofile=coverage.out ./... 2>&1 | Tee-Object -FilePath go-test.log
+          go test -count=1 "-coverprofile=coverage.out" ./... 2>&1 | Tee-Object -FilePath go-test.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run vet
         id: vet
