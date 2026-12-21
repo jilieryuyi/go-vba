@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL snapshot-temp post-enumeration replacement regression
+
+- [x] Add `TestCleanupStaleWALSnapshotTempsWithEnumerationHookPreservesReplacement` beside the existing stale snapshot-temp cleanup tests in `host_argument_test.go`.
+- [x] Deterministically move the enumerated temp aside and install a new regular file at the same pathname after enumeration; assert cleanup fails closed and preserves both the replacement and displaced original bytes.
+- [x] Keep the regression in the existing cross-platform test file; no new test file.
+- [x] Commit regression on `main` as `5b964a7f`.
+- [ ] Run focused/full/race/vet and native Linux/Windows/macOS CI. Runtime validation remains pending until runners execute.
+- Progress: portable post-enumeration identity-change case now has direct regression coverage; final path-based remove race remains an explicitly documented limitation of the portable fallback.
+
 ## 2026-12-22 — WAL stale snapshot-temp symlink cleanup regression
 
 - [x] Add `TestCleanupStaleWALSnapshotTempsAtDirectoryRejectsSymlink` beside the existing stale snapshot-temp cleanup tests in `host_argument_test.go`.
