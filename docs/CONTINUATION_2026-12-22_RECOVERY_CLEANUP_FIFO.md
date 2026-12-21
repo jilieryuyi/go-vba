@@ -6,3 +6,6 @@
 - [ ] Run gofmt, focused/full Go tests, race, vet, Checkptr, and cross-builds on a functioning CI runner. No local execution evidence is claimed.
 - CI observation: recent main-branch Actions runs were queued, not failed in executed test steps. Keep implementation work moving; distinguish queue/runner infrastructure from code failures.
 - Progress: fallback marker open is now nonblocking against FIFO replacement; final portable pathname check-to-remove race remains documented and unchanged.
+
+- [x] Strengthened the lease-marker regression from static FIFO rejection to deterministic Lstat-to-open replacement: a post-Lstat invocation hook swaps the inspected regular marker for a FIFO, then verifies the FIFO and displaced original inode are preserved.
+- [x] Updated `docs/DEVELOPMENT_PLAN.md` with this incremental plan item and its pending validation gate.
