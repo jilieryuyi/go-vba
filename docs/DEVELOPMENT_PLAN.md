@@ -15079,3 +15079,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
 - Progress: create-error descriptor cleanup now has explicit failed-destroy/retry coverage; CI validation pending.
 - Test commit: `3f1d958e497cdc52ee823e2dfd40526df3f1bc03`.
+
+
+## 2026-12-21 — Assert SAFEARRAY cleanup retry ownership state
+
+- [x] Extend the create-error descriptor retry regression to inspect `AutomationResourceScope.Status()` after a failed destroy.
+- [x] Assert the failed cleanup remains one owned/pending resource and is not marked complete.
+- [x] Assert a successful retry clears owned/pending resource counts and marks cleanup complete.
+- [x] Reuse the existing SAFEARRAY test file; no new test file.
+- [ ] Await Windows native Automation and Linux Go 1.23 CI execution; inspect runner logs and repair confirmed failures.
+- Progress: retry behavior now verifies both native destroy call counts and externally observable scope ownership state; CI pending.
+- Test commit: `b72aaaa3ce33cb5166d1a73e8f2d867773914dd2`.
+- CI: newest visible run #27431 is expected for this test commit; prior runs #27419–#27430 remain queued with no completed jobs.
