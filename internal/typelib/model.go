@@ -555,6 +555,9 @@ func (l *Library) Validate() error {
 				}
 				if parameter.HasParamFlags {
 					flags := parameter.ParamFlags
+					if unknown := flags &^ ParamFlagKnownMask; unknown != 0 {
+						return fmt.Errorf("member %q.%q parameter %q has unsupported PARAMFLAGS bits 0x%x", name, memberName, parameter.Name, unknown)
+					}
 					directionFlags := flags & (ParamFlagIn | ParamFlagOut)
 					if directionFlags != 0 {
 						expected := DirectionIn
