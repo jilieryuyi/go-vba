@@ -25672,3 +25672,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push run #28477 (ID 50910676533), for prior main HEAD 41a78d2be317e2bb1010e8331962484f3131572f, has Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs queued; the Jobs API reports steps=null and logs_url=null. No runner executed, and no pass/failure is inferred.
 - Issue #10 remains open as the runner-allocation blocker. Focused cleanup tests, platform cross-builds, full suite, race, and vet remain pending actual execution.
 - Plan checkpoint: 60e77e6e5fcd5a6320946fcf041ad088f75bc414.
+
+
+## 2026-12-22 — Portable WAL snapshot-temp hard-link validation
+
+- Audited the remaining stale snapshot-temp cleanup targets: Darwin, BSD, AIX/Solaris, and generic fallback use the portable pathname cleanup path, with before/after WAL-directory identity checks but no per-entry directory-relative deletion primitive.
+- Updated the portable cleanup to open each candidate after the enumeration/path identity checks, verify that the opened handle still identifies the observed regular file, enforce verifyHostArgumentTransactionWALSingleLink, and retain the handle through the os.Remove attempt.
+- Extended TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues in the existing host_argument_platform_nonlinux_test.go to exercise a hard-linked temp and verify both the temp entry and external target are preserved. No additional test file was created.
+- The final pathname-based os.Remove remains vulnerable to a same-directory replacement between the final validation and unlink. The change narrows validation gaps; it does not make deletion inode-conditional.
+- Validation evidence: source changes and grouped regression are committed; no local runner execution was available in this session. Latest Actions run must be inspected for runner assignment and actual test logs before reporting a pass. Issue #10 remains the known runner-allocation blocker.
