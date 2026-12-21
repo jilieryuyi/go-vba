@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL writer lease JSON alias validation regression
+
+- Status: **implemented; execution pending**.
+- Tests: added six table-driven alias cases plus a stale-cleanup non-mutation integration case in `host_argument_test.go`.
+- Safety assertion: case-insensitive duplicate JSON fields must be rejected before stale marker deletion; original marker bytes must remain intact.
+- Validation: not yet claimed. The latest Actions run will be checked for runner allocation and actual test execution.
+- Next: run focused/full/race/vet checks when an Actions runner is available; continue adjacent WAL lease lifecycle review meanwhile.
+
 ## 2026-12-22 — WAL writer lease retained-handle follow-up
 
 - Additional source fix `1ccb3465de1533c3d4f3a4a3ac0a7d4a48e7c232`: initial directory-entry durability sync now calls `Sync` on the retained directory handle, and failed-acquisition cleanup aggregates errors from closing that handle instead of discarding them.
