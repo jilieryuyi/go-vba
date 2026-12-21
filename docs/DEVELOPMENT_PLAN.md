@@ -15632,3 +15632,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: explicit conversion-depth propagation and changing-snapshot regression committed; runner-backed execution remains pending.
 - Commits: `cd8f74b127341a424889977344f9a59f59e14d1d`, `d04acd1406a6d42e0438e4e0751b7181c581fd91`.
 
+## 2026-12-21 — Retain failed nested SAFEARRAY build cleanup from VARIANTARG buffers
+
+- [x] Identify that a failed nested SAFEARRAY build could leave retryable resources in its child scope; if the immediate child-scope Close also failed, the buffer builder discarded the only remaining reference to that scope.
+- [x] Transfer failed child-scope cleanup responsibility to the caller's durable VARIANTARG resource scope before returning the construction error.
+- [x] Add a regression to the existing `automation_variant_windows_test.go`: fail nested `SafeArrayPutElement`, fail the first temporary `VariantClear`, and verify the outer scope retries the retained child cleanup and releases the COM reference exactly once.
+- [ ] Run focused Windows amd64 Automation tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual runners; repair any confirmed failures.
+- Progress: implementation and grouped regression committed; runner-backed execution remains pending.
+- Commits: `8251dbed08e2bed17672f24435899bd4792b79d6`, `886435705b71d1eba9b1afc7af8914fd5c6bff52`.
+
