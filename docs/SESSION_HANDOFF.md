@@ -1,3 +1,14 @@
+## Continuation — 2026-12-22 repeated WAL restore-collision aggregation
+
+- Main-branch test commit: `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`.
+- Extended the existing Linux Snapshot-temp cleanup batch regression in `host_argument_platform_linux_test.go`: two unsafe symlink candidates each encounter an injected validation error plus a restore-name collision; both error causes remain discoverable, both replacements and quarantine entries are preserved, and a third regular candidate is still removed.
+- Asserted exactly one pinned-directory sync for the whole multi-failure batch. No new test file and no production behavior change were needed.
+- Plan/status were updated; registered plan count is 0/0 (NaN%).
+- No local Go test execution is claimed. Push workflow lookup for this test commit returned no run at inspection time. Previous main HEAD `768300a0b017cd2eea0680deef32227dd0b208ab` had run `50866426461` with Linux, Windows, and macOS jobs all queued and no executed steps; do not count them as passes.
+- Next: inspect latest push run/checks for the test and docs commits; execute focused Linux cleanup/checkpoint tests, full Linux tests, race/Vet, and Windows/macOS CI when runners allocate. Continue platform cleanup audit only where a concrete untested guarantee or code defect is identified.
+
+---
+
 ## Continuation — 2026-12-22 WAL acquire verification injection
 
 - Latest source/test commits: `aa61eefe` (verification seam), `f04e2f72` (end-to-end regression).
