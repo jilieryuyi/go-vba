@@ -1949,6 +1949,100 @@ func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *t
 }
 
 
+func TestNativeAutomationTypeLibraryAttrRetryRetainsOwnerAfterWrapperClose(t *testing.T) {
+	originalAttrRelease := nativeTypeLibAttrReleaseCall
+	originalAddRef := nativeCOMAddRefCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeTypeLibAttrReleaseCall = originalAttrRelease
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const descriptorPointer = uintptr(0x56780)
+	const releaseFunction = uintptr(0x9ABCD)
+	refs, attrAttempts, releaseAttempts := 1, 0, 0
+	panicCause := errors.New("injected TLIBATTR release panic")
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if pointer != libraryPointer { t.Errorf("AddRef pointer = %#x, want %#x", pointer, libraryPointer) }
+		refs++
+		return uintptr(refs)
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != libraryPointer { t.Errorf("Release pointer = %#x, want %#x", pointer, libraryPointer) }
+		releaseAttempts++
+		refs--
+	}
+	nativeTypeLibAttrReleaseCall = func(function, gotLibrary, gotDescriptor uintptr) {
+		if function != releaseFunction || gotLibrary != libraryPointer || gotDescriptor != descriptorPointer {
+			t.Errorf("ReleaseTLibAttr args = (%#x, %#x, %#x)", function, gotLibrary, gotDescriptor)
+		}
+		attrAttempts++
+		if attrAttempts == 1 { panic(panicCause) }
+	}
+
+	err := nativeAutomationReleaseTypeLibraryAttr(releaseFunction, libraryPointer, descriptorPointer)
+	var cleanupErr *NativeAutomationTypeLibraryAttrReleaseError
+	if !errors.As(err, &cleanupErr) || !errors.Is(err, panicCause) {
+		t.Fatalf("ReleaseTLibAttr error = %v, want retained cleanup and panic cause", err)
+	}
+	if refs != 2 || releaseAttempts != 0 {
+		t.Fatalf("refs after pending cleanup = %d, owner Release calls = %d; want wrapper plus retained reference", refs, releaseAttempts)
+	}
+	if err := releaseNativeAutomationInterface(libraryPointer); err != nil { t.Fatalf("close wrapper reference: %v", err) }
+	if refs != 1 || releaseAttempts != 1 {
+		t.Fatalf("refs after wrapper close = %d, owner Release calls = %d; want retained reference only", refs, releaseAttempts)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if attrAttempts != 2 || releaseAttempts != 2 || refs != 0 {
+		t.Fatalf("attr attempts=%d owner Release calls=%d refs=%d; want 2, 2, 0", attrAttempts, releaseAttempts, refs)
+	}
+}
+
+func TestNativeAutomationTypeLibraryAttrRetryDoesNotReleaseAttrTwice(t *testing.T) {
+	originalAttrRelease := nativeTypeLibAttrReleaseCall
+	originalAddRef := nativeCOMAddRefCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeTypeLibAttrReleaseCall = originalAttrRelease
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const descriptorPointer = uintptr(0x67890)
+	const releaseFunction = uintptr(0xABCDE)
+	var attrAttempts, releaseAttempts int
+	panicCause := errors.New("injected retained ITypeLib Release panic")
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr { return 2 }
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		releaseAttempts++
+		if releaseAttempts == 1 { panic(panicCause) }
+	}
+	nativeTypeLibAttrReleaseCall = func(function, gotLibrary, gotDescriptor uintptr) {
+		if function != releaseFunction || gotLibrary != libraryPointer || gotDescriptor != descriptorPointer {
+			t.Errorf("ReleaseTLibAttr args = (%#x, %#x, %#x)", function, gotLibrary, gotDescriptor)
+		}
+		attrAttempts++
+	}
+
+	err := nativeAutomationReleaseTypeLibraryAttr(releaseFunction, libraryPointer, descriptorPointer)
+	var cleanupErr *NativeAutomationTypeLibraryAttrReleaseError
+	if !errors.As(err, &cleanupErr) || !errors.Is(err, panicCause) {
+		t.Fatalf("first cleanup error = %v, want retained owner Release panic", err)
+	}
+	if attrAttempts != 1 || releaseAttempts != 1 {
+		t.Fatalf("first attempts: attr=%d owner=%d; want 1 each", attrAttempts, releaseAttempts)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if attrAttempts != 1 || releaseAttempts != 2 {
+		t.Fatalf("retry attempts: attr=%d owner=%d; want attr once and owner twice", attrAttempts, releaseAttempts)
+	}
+}
+
 func TestNativeAutomationReleaseBSTRsRetainsFailedFreeForRetry(t *testing.T) {
 	originalFree := nativeSysFreeStringCall
 	defer func() { nativeSysFreeStringCall = originalFree }()

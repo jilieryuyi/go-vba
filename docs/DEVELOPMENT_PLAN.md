@@ -1,3 +1,11 @@
+## 2026-12-21 — Keep ITypeLib alive during TLIBATTR cleanup retries
+
+- [x] Retain an independent ITypeLib COM reference while a failed ReleaseTLibAttr obligation is pending.
+- [x] Release TLIBATTR before releasing the retained owner; retry skips TLIBATTR after it has already been freed.
+- [x] Cover wrapper-close-before-retry and retained-owner Release failure.
+- [ ] Validate Windows native tests and CI when Actions executes.
+- Progress: TypeLib descriptor retry lifetime now matches the ITypeInfo descriptor safety model.
+
 ## 2026-12-21 — Make ITypeLib.Close retry-safe
 
 - [x] Apply the same panic-safe Release lifecycle to NativeAutomationTypeLibrary.

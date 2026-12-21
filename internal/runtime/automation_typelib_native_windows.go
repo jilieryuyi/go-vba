@@ -1931,15 +1931,36 @@ func nativeAutomationReleaseTypeLibraryAttr(function, libraryPointer, descriptor
 	if descriptorPointer == 0 {
 		return nil
 	}
-	var cleanup AutomationResourceScope
-	if _, err := cleanup.Own(func() error {
-		return runNativeAutomationCallback("ITypeLib.ReleaseTLibAttr", func() error {
+	// A pending TLIBATTR release may be retried after the caller closes its
+	// ITypeLib wrapper. Retain an independent reference until the descriptor
+	// is released, just as for ITypeInfo descriptors.
+	if err := addRefNativeAutomationInterface(libraryPointer); err != nil {
+		retainErr := fmt.Errorf("retain ITypeLib for TLIBATTR cleanup: %w", err)
+		releaseErr := runNativeAutomationCallback("ITypeLib.ReleaseTLibAttr", func() error {
 			nativeTypeLibAttrReleaseCall(function, libraryPointer, descriptorPointer)
 			return nil
 		})
+		runtime.KeepAlive(libraryPointer)
+		return errors.Join(retainErr, releaseErr)
+	}
+	var cleanup AutomationResourceScope
+	descriptorReleased := false
+	if _, err := cleanup.Own(func() error {
+		if !descriptorReleased {
+			if releaseErr := runNativeAutomationCallback("ITypeLib.ReleaseTLibAttr", func() error {
+				nativeTypeLibAttrReleaseCall(function, libraryPointer, descriptorPointer)
+				return nil
+			}); releaseErr != nil {
+				return releaseErr
+			}
+			descriptorReleased = true
+		}
+		// If releasing the retained owner fails, retry only that Release.
+		return releaseNativeAutomationInterface(libraryPointer)
 	}); err != nil {
+		_ = releaseNativeAutomationInterface(libraryPointer)
 		return &NativeAutomationTypeLibraryAttrReleaseError{
-			Cause: fmt.Errorf("register ITypeLib.ReleaseTLibAttr cleanup: %w", err), Cleanup: &cleanup,
+			Cause: fmt.Errorf("register ITypeLib TLIBATTR cleanup: %w", err), Cleanup: &cleanup,
 		}
 	}
 	if err := cleanup.Close(); err != nil {
