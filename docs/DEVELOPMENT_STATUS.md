@@ -24414,3 +24414,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Added a regression in the existing `host_argument_test.go`: Host Close registers a dependent Stage cleanup token; the first adapter Close must remain retryable, and the second drains cleanup without repeating successful Host Close.
 - [ ] Focused/full/race/Vet and Windows native/cross-compile validation pending GitHub Actions; no test pass is claimed.
 - Commits: `2ad10ec498c575fa19ef3ceb36b95f99114a92fb` (fix), `25d7932b86ad4be3bf934d25be31f3feead278ec` (regression).
+
+
+## 2026-12-21 — Dependent cleanup retry failure coverage
+
+- [x] Added coverage for a dependent Stage cleanup Release failing once after Host Close completed.
+- [x] Verified failed cleanup stays queued and does not mark the adapter closed; the next Close retries the cleanup while not repeating Host Close.
+- [x] Reused `host_argument_test.go`; no additional test file.
+- [ ] New push CI run and focused/full/race/Vet/Windows checks pending; no test pass is claimed.
+- Test commit: `72b4d26afe9efcf66e6a6d84a42b304127dbdcea`.
