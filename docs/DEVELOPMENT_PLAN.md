@@ -18705,7 +18705,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-22 — FreeBSD recovery-temp atomic quarantine
 
 - [x] Split FreeBSD recovery-temp cleanup from the portable fallback; the generic fallback and its tests now exclude both Darwin and FreeBSD.
-- [x] Gate cleanup on kern.osreldate >= 1501000; older FreeBSD releases fail closed instead of using pathname deletion or ordinary rename.
+- [x] Gate cleanup on kern.osreldate >= 1600000; FreeBSD 15.x fails closed instead of invoking the unavailable renameat2 syscall.
 - [x] Pin the recovery directory, verify directory identity/owner/mode, enumerate through the descriptor, and capture each candidate identity with openat(O_NOFOLLOW|O_NONBLOCK).
 - [x] Quarantine with FreeBSD 16.0+ renameat2(AT_RENAME_NOREPLACE) syscall 602, verify the quarantined inode, and unlink only the private quarantine name. Propagate EOPNOTSUPP without fallback.
 - [x] Add FreeBSD grouped regressions for unsupported filesystem behavior, replacement after enumeration, and successful removal of a verified orphan. Reuse the existing FreeBSD WAL test file.
@@ -18736,3 +18736,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Correct boundary tests: 15.0.999, 15.1.0 and 15.999.999 are unsupported; 16.0.0 is supported.
 - [ ] Validate on native FreeBSD 16.x and supported filesystems; 15.x must use the legacy path and must never issue syscall 602.
 - Progress: release-gate correction committed; native FreeBSD validation remains pending.
+
+- [x] Reconcile earlier plan entries that incorrectly used the FreeBSD 15.1 runtime boundary; the only supported syscall gate is now 16.0 (`kern.osreldate >= 1600000`).
