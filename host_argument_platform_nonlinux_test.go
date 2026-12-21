@@ -730,3 +730,62 @@ func TestDarwinWALWriterLeaseMarkerRemovalRejectsSymlink(t *testing.T) {
 		t.Fatalf("external symlink target changed: data=%q err=%v", got, err)
 	}
 }
+
+
+func TestDarwinWALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Darwin exclusive descriptor-relative quarantine implementation only")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	const original = "original verified marker"
+	const replacement = "unverified replacement marker"
+	if err := os.WriteFile(markerPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displacedPath := filepath.Join(directoryPath, "displaced-original")
+	err = removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+		directory, markerPath, directoryInfo, markerInfo,
+		func() error {
+			if err := os.Rename(markerPath, displacedPath); err != nil {
+				return err
+			}
+			return os.WriteFile(markerPath, []byte(replacement), 0600)
+		},
+	)
+	if err == nil {
+		t.Fatal("removal accepted a final-name replacement made after identity validation")
+	}
+	gotOriginal, err := os.ReadFile(displacedPath)
+	if err != nil || string(gotOriginal) != original {
+		t.Fatalf("displaced original marker = %q, %v", gotOriginal, err)
+	}
+	gotReplacement, err := os.ReadFile(markerPath)
+	if err != nil || string(gotReplacement) != replacement {
+		t.Fatalf("replacement marker was not restored intact: got=%q err=%v", gotReplacement, err)
+	}
+	entries, err := os.ReadDir(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("unexpected quarantine residue or lost marker: entries=%v", entries)
+	}
+}
