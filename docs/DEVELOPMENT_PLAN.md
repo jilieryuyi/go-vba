@@ -1,3 +1,11 @@
+## 2026-12-21 — Repair malformed SAFEARRAY test pointer literals
+
+- [x] Review nested SAFEARRAY cleanup regressions after CI runs remained cancelled without jobs.
+- [x] Correct eight malformed hexadecimal pointer literals (`nilx...` to `0x...`) in the existing SAFEARRAY Windows test file; these were compile-time blockers.
+- [ ] Run the focused Windows test package and full CI matrix on a runner.
+- Progress: static source audit found and fixed test-source compile errors; runtime validation is still pending.
+- Commit: `1c0f95b073fbeef5446e500786266ef0072e927c`.
+
 ## 2026-12-21 — Guard SAFEARRAY ownership transfer during active scope use
 
 - [x] Audit TransferToVariant against scope Close, active use leases, and resource Disown synchronization.
