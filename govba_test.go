@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -2125,5 +2127,35 @@ func TestHostArgumentTransactionCallbacksRecoverLegacyNilPanics(t *testing.T) {
 	cmd.Env = append(env, "GODEBUG=panicnil=1", "GOVBA_LEGACY_PANICNIL_HELPER=1")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("legacy panicnil subprocess failed: %v\n%s", err, output)
+	}
+}
+
+
+// TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedDirectories
+// ensures path aliases share one process-local lock, preventing concurrent
+// snapshot writers from bypassing each other's serialization.
+func TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedDirectories(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("directory symlink creation requires platform privileges on Windows")
+	}
+	root := t.TempDir()
+	realDir := filepath.Join(root, "real")
+	aliasDir := filepath.Join(root, "alias")
+	if err := os.Mkdir(realDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realDir, aliasDir); err != nil {
+		t.Fatal(err)
+	}
+	first, err := OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(realDir, "registry.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(aliasDir, "registry.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.lock != second.lock {
+		t.Fatal("symlink aliases selected different registry locks")
 	}
 }
