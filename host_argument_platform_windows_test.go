@@ -1490,3 +1490,38 @@ func TestWindowsWALWriterLeaseMarkerRemovalRejectsHardLinkAlias(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsWALSnapshotTempCleanupRejectsHardLinkAlias(t *testing.T) {
+	directoryPath := t.TempDir()
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"hardlink.tmp")
+	alias := temp + ".alias"
+	payload := []byte("snapshot temp with external hard-link alias")
+	if err := os.WriteFile(temp, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(temp, alias); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("Windows WAL snapshot cleanup accepted a hard-linked temp")
+	}
+	for _, path := range []string{temp, alias} {
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("hard-linked snapshot temp %s was removed: %v", path, err)
+		}
+		if !bytes.Equal(got, payload) {
+			t.Fatalf("hard-linked snapshot temp %s changed: got %q", path, got)
+		}
+	}
+}
+
