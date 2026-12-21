@@ -4965,3 +4965,37 @@ func TestAutomationResourceTransfersRejectClosedSourceWithPendingCleanup(t *test
 		if len(source.resources) != 0 || len(target.resources) != 0 { t.Fatal("scope registries not empty after successful retry") }
 	})
 }
+
+
+func TestAutomationResourceDirectCloseRacingGroupTransferHasSingleOwner(t *testing.T) {
+	for iteration := 0; iteration < 256; iteration++ {
+		var source, target AutomationResourceScope
+		var rootCalls, dependentCalls atomic.Int32
+		root, err := source.Own(func() error { rootCalls.Add(1); return nil })
+		if err != nil { t.Fatalf("iteration %d Own root: %v", iteration, err) }
+		dependent, err := source.OwnAfter(func() error { dependentCalls.Add(1); return nil }, root)
+		if err != nil { t.Fatalf("iteration %d Own dependent: %v", iteration, err) }
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(2)
+		var closeErr, transferErr error
+		go func() { defer wg.Done(); <-start; closeErr = root.Close() }()
+		go func() { defer wg.Done(); <-start; transferErr = source.TransferResourcesTo(&target, dependent, root) }()
+		close(start)
+		wg.Wait()
+		if closeErr != nil { t.Fatalf("iteration %d direct root Close: %v", iteration, closeErr) }
+		if transferErr == nil {
+			if root.owner != &target || dependent.owner != &target || len(source.resources) != 0 || len(target.resources) != 2 {
+				t.Fatalf("iteration %d successful transfer has inconsistent ownership: source=%d target=%d rootOwner=%p dependentOwner=%p", iteration, len(source.resources), len(target.resources), root.owner, dependent.owner)
+			}
+			if err := target.Close(); err != nil { t.Fatalf("iteration %d target Close: %v", iteration, err) }
+		} else {
+			if root.owner != &source || dependent.owner != &source || len(source.resources) != 2 || len(target.resources) != 0 {
+				t.Fatalf("iteration %d rejected transfer changed ownership: source=%d target=%d rootOwner=%p dependentOwner=%p", iteration, len(source.resources), len(target.resources), root.owner, dependent.owner)
+			}
+			if err := source.Close(); err != nil { t.Fatalf("iteration %d source Close: %v", iteration, err) }
+		}
+		if got := rootCalls.Load(); got != 1 { t.Fatalf("iteration %d root cleanup calls = %d, want 1", iteration, got) }
+		if got := dependentCalls.Load(); got != 1 { t.Fatalf("iteration %d dependent cleanup calls = %d, want 1", iteration, got) }
+	}
+}
