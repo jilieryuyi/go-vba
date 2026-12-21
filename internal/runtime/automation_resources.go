@@ -335,10 +335,20 @@ func (s *AutomationResourceScope) Close() error {
 
 	s.mu.Lock()
 	s.closeErr = result
-	attempt.err = result
 	s.closing = false
-	close(attempt.done)
 	s.mu.Unlock()
+
+	// Recheck after opening the scope: a direct resource Close may have
+	// completed just after the first reconciliation observed it as pending.
+	// Its detach may have been deferred by the closing state, so retry it now.
+	for _, resource := range pending {
+		if resource.isDone() {
+			detachAutomationResource(s, resource)
+		}
+	}
+
+	attempt.err = result
+	close(attempt.done)
 	return result
 }
 
