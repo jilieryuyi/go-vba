@@ -17023,3 +17023,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Assert the directory is synchronized once after both candidates, retaining the regression in the existing Linux platform test file.
 - [ ] Execute Linux/macOS/Windows CI; latest observed workflow runs remain queued, so runtime validation is pending.
 - Progress: regression commit `881c6444f05c91fafb7c61fb4333a8e217e95323`.
+
+
+## 2026-12-22 — Aggregate repeated WAL quarantine restore collisions
+
+- [x] Extend the existing Linux pinned Snapshot-temp cleanup regression to inject two independent quarantine validation failures, each racing with a replacement at its original name.
+- [x] Assert both injected causes and both restore-name collisions remain discoverable through the aggregated error; both replacements and both quarantined symlinks survive unchanged.
+- [x] Verify cleanup still proceeds to remove a third safe regular candidate and performs exactly one pinned-directory sync for the whole batch.
+- [x] Keep the regression in `host_argument_platform_linux_test.go`; no new test file or package-global hook.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Linux tests, race, Vet, and native macOS/Windows CI; inspect actual job steps/logs and repair any actionable failures.
+- Progress: grouped regression committed as `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`; runtime validation remains pending.
