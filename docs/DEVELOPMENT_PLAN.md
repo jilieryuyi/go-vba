@@ -18547,3 +18547,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep both cases in the existing `host_argument_platform_unix_test.go`; no additional test file.
 - [ ] Run native macOS/BSD validation and full cross-platform CI. GitHub Actions is still queued before runner assignment; no runtime pass is claimed.
 - Progress: source-level rejection/preservation cases added; runtime validation and the documented portable final unlink race remain open.
+
+
+## 2026-12-22 — Linux recovery-temp replacement after enumeration
+
+- [x] Add a deterministic Linux regression using the existing enumeration hook: replace an enumerated regular recovery temp with a new file carrying identical bytes before cleanup reopens the candidate.
+- [x] Assert cleanup rejects the replacement by file identity, leaves the replacement path and payload untouched, and preserves the original inode at its displaced name.
+- [x] Keep the case in the existing `host_argument_platform_linux_test.go`; no new test file.
+- [ ] Run the focused Linux test, race/full suite, and cross-platform CI. The current GitHub Actions backlog is still queued; no runtime pass is claimed.
+- Progress: deterministic Linux same-content replacement coverage committed; broader quarantine failure/retry and runner validation remain open.
