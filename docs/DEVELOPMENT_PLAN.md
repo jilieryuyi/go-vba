@@ -1,3 +1,13 @@
+## 2026-12-21 — OwnedReference concurrent retry contract regression sweep
+
+- [x] Audit existing cell/transaction tests that assumed concurrent RetryCleanup waits or runs a second Release callback while another pass owns the cleanup lease.
+- [x] Align the cell retry serialization test with the documented TryLock contract: concurrent retry returns promptly and never invokes Release on an in-flight owner.
+- [x] Align the transaction re-entrant pending test: a concurrent retry reports no error without draining while the active pass is in an external callback; after that pass finishes, the queued re-entrant owner and failed detached owner are both retained and drained in LIFO acquisition order.
+- [x] Keep all regressions in the existing `internal/runtime/automation_owned_reference_test.go` module.
+- [ ] Run focused OwnedReference tests, Linux package/full/race/Vet, and Windows native Automation/Vet/checkptr on current HEAD.
+- Progress: three stale concurrency expectations corrected across the existing test module; execution validation pending.
+- Commit: `3b5fec5ee67286d497d940f933094d52b9100716`.
+
 ## 2026-12-21 — OwnedReference re-entrant retry regression correction
 
 - [x] Trace the 10-minute Linux timeout stack to the re-entrant transaction cleanup regression test and the transaction-wide cleanup lease.
