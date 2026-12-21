@@ -24506,3 +24506,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - TypeLib.Close and TypeInfo.Close now propagate release dispatch errors; failure cleanup callers retain safe best-effort semantics.
 - Added tests for nil COM pointer, nil vtable and nil IUnknown.Release method using the existing consolidated test file.
 - Windows execution and full Linux/cross-architecture validation remain pending; prior Actions runs were cancelled before jobs were allocated.
+
+## 2026-12-21 — IUnknown nil-release compatibility follow-up
+
+- Preserved the established nil-pointer cleanup behavior as a successful no-op; malformed non-nil COM objects still return validation errors instead of dereferencing invalid vtable entries.
+- Regression test now verifies nil is a no-op plus nil vtable and nil Release-slot rejection.
+- CI run #27059 (ID `50731103293`) for the source change is pending; no jobs/results are available yet. Continue monitoring rather than treating pending as success.
