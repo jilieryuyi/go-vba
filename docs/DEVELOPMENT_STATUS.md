@@ -24877,3 +24877,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added table-driven invalid-token coverage, asserted zero allocator calls on rejection, and verified canonical storage for mixed-case/whitespace input.
 - Tests remain grouped in `internal/runtime/automation_event_sink_windows_test.go`; no new test file.
 - Implementation and regression source committed on `main`; focused Windows tests and the Linux/Windows CI matrix remain pending until Actions exposes actual runner jobs.
+
+## 2026-12-21 — Event Sink direction metadata CI checkpoint
+
+- Implementation commit: `724c5d0acceeb3e5b41c21a82d6ce04f673ba0cc`; grouped regression commit: `c99b849db06755cd060c398478b9d640d1d38808`; plan commit: `1e4dd745a4252a461742ab4959a5822e76e65a75`.
+- Actions runs #27664 (ID `50813817109`) and #27665 (ID `50813826741`) were cancelled before runner job creation; both Jobs API responses are empty and neither has status checks.
+- The cancellation is a queue/ref concurrency outcome, not a test failure with source diagnostics and not a validation pass. The final documentation checkpoint is `f5d5d1e5c8de4fbb72e0af4f5f4ba3a0691a494c`; no push run or checks are exposed for that final HEAD at this inspection.
+- Plan status: implementation and grouped tests complete; Windows native execution, Linux full/race/Vet, Windows Vet/checkptr, and amd64/arm64 cross-compilation remain pending. Do not claim test success until actual runner steps and logs are available.
