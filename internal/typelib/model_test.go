@@ -420,6 +420,13 @@ func TestLibraryValidateRequiresByRefWhenParamFlagsDeclareOutput(t *testing.T) {
 		library := sampleLibrary()
 		parameter := &library.Types[0].Members[0].Parameters[0]
 		parameter.Direction = ""
+		// Keep the convenience fields consistent with the raw flags so this
+		// regression isolates the output-direction/ByRef invariant.
+		parameter.Optional = false
+		parameter.HasDefault = false
+		parameter.IsRetval = false
+		parameter.IsLCID = false
+		parameter.IsParamArray = false
 		parameter.ParamFlags = flags
 		parameter.HasParamFlags = true
 		parameter.ByReference = false
