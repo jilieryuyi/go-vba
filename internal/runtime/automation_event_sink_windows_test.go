@@ -135,6 +135,19 @@ func TestNativeAutomationEventSinkMapsNativeNamedAndPositionalSlots(t *testing.T
 	}
 }
 
+func TestNativeAutomationEventCallRejectsMissingDeclaredByRefArgument(t *testing.T) {
+	call := NativeAutomationEventCall{
+		DISPID: 93,
+		Arguments: []NativeAutomationEventArgument{{Value: Boolean(true)}},
+	}
+	_, err := call.AutomationArguments([]NativeAutomationEventParameter{
+		{Name: "Cancel", DISPID: 0, Direction: "inout", ByReference: true},
+	})
+	if err == nil || !strings.Contains(err.Error(), "requires a ByRef VARIANTARG") {
+		t.Fatalf("AutomationArguments error=%v; want declared ByRef contract violation", err)
+	}
+}
+
 func TestNativeAutomationEventCallKeepsBorrowedByRefObjectUncloned(t *testing.T) {
 	object := &automationOwnedObjectFixture{}
 	value := ObjectValue(object)
