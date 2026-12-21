@@ -1826,6 +1826,14 @@ func (sink *NativeAutomationEventSink) Close() error {
 		sink.mu.Unlock()
 	}
 
+	if err := nativeEventRetryPendingExceptionBSTRCleanup(); err != nil {
+		sink.mu.Lock()
+		sink.closing = false
+		sink.mu.Unlock()
+		runtime.KeepAlive(sink)
+		return fmt.Errorf("retry pending EXCEPINFO BSTR cleanup: %w", err)
+	}
+
 	_, releaseErr := nativeEventSinkOwnerReleaseCall(pointer)
 	sink.mu.Lock()
 	if releaseErr == nil {
