@@ -1912,8 +1912,7 @@ type NativeAutomationTypeLibraryMetadata struct {
 	HelpFile string
 }
 
-func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibraryMetadata, error) {
-	var result NativeAutomationTypeLibraryMetadata
+func (library *NativeAutomationTypeLibrary) Metadata() (result NativeAutomationTypeLibraryMetadata, retErr error) {
 	pointer, unlock, err := library.lockPointer()
 	if err != nil { return result, err }
 	defer unlock()
