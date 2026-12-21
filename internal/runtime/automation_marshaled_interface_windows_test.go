@@ -5,9 +5,9 @@ package runtime
 import (
 	"errors"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
-	"strings"
 	"unsafe"
 )
 
@@ -147,10 +147,8 @@ func TestNativeAutomationMarshalFailedHRESULTReleasesUnexpectedStreamForRetry(t 
 	}
 
 	_, err := marshalNativeAutomationPointer(unknown, NativeAutomationInterfaceID(nativeCOMIIDDispatch))
-	if !errors.Is(err, panicCause) || !errors.Is(err, errors.New("CoMarshalInterThreadInterfaceInStream failed")) {
-		if err == nil || !strings.Contains(err.Error(), "CoMarshalInterThreadInterfaceInStream failed") || !errors.Is(err, panicCause) {
-			t.Fatalf("marshal error=%v want failed HRESULT and retained stream Release panic", err)
-		}
+	if err == nil || !strings.Contains(err.Error(), "CoMarshalInterThreadInterfaceInStream failed") || !errors.Is(err, panicCause) {
+		t.Fatalf("marshal error=%v want failed HRESULT and retained stream Release panic", err)
 	}
 	var cleanupErr *NativeAutomationReferenceCleanupError
 	if !errors.As(err, &cleanupErr) {
