@@ -1,3 +1,12 @@
+## 2026-12-22 — Verified stale WAL lease cleanup sync retry
+
+- [x] Fix the retry gap in `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease`: when a prior attempt removed the marker but directory sync failed, a later verified cleanup now retries the pinned-directory durability barrier even though the marker is absent.
+- [x] Keep the production API unchanged; add an invocation-scoped internal sync seam for deterministic regression coverage.
+- [x] Add `TestRemoveVerifiedStaleWALWriterLeaseRetriesDirectorySyncWhenMarkerAbsent` to the existing `host_argument_test.go`; inject one sync failure, retry successfully, and assert the marker remains absent.
+- [x] Commit implementation and regression directly to `main` (`5a3916ba`, `58161459`).
+- [ ] Run focused WAL lease tests, full suite, race, vet, and native platform CI.
+- Progress: stale-marker cleanup now has the same retryable durability-barrier behavior as failed-create and in-process release cleanup. Regression is committed but not yet runner-verified.
+
 ## 2026-12-22 — WAL lease final directory-close error recovery
 
 - [x] Extend the existing `host_argument_test.go` release lifecycle tests; no new test file.
