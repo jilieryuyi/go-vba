@@ -20,24 +20,24 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 	}()
 
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 1
 		return 0
 	}
 	firstElementEntered := make(chan struct{})
 	continueFirstElement := make(chan struct{})
 	var getCalls atomic.Int32
-	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
-		index := *(*int32)(unsafe.Pointer(indices))
+safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
+		index := *(*int32)(indices)
 		if index == 0 {
 			close(firstElementEntered)
 			<-continueFirstElement
 		}
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], uint32(10+index))
 		getCalls.Add(1)
