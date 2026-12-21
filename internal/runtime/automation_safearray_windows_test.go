@@ -106,7 +106,7 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	if received != 0x1234 || calls != 2 {
 		t.Fatalf("destroy pointer=%#x calls=%d, want %#x and 2", received, calls, 0x1234)
 	}
-	if array.pointer != nil || !array.closed {
+	if array.pointer != 0 || !array.closed {
 		t.Fatalf("successful retry did not clear ownership: pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 	if err := array.Close(); err != nil || calls != 2 {
@@ -535,7 +535,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if clearedPointer == 0 {
 		t.Fatal("VariantClear received a nil temporary VARIANT address")
 	}
-	if len(array.pendingScopes) != 0 || array.pointer != nil || !array.closed {
+	if len(array.pendingScopes) != 0 || array.pointer != 0 || !array.closed {
 		t.Fatalf("cleanup state pending=%d pointer=%#x closed=%v", len(array.pendingScopes), array.pointer, array.closed)
 	}
 }
@@ -708,14 +708,14 @@ func TestBuildNativeAutomationSafeArrayKeepsUnallocatedArrayAsNullPointer(t *tes
 	if array == nil {
 		t.Fatal("builder returned a nil owner; want an explicit unallocated-array wrapper")
 	}
-	if pointer := array.Pointer(); pointer != nil {
+	if pointer := array.Pointer(); pointer != 0 {
 		t.Fatalf("unallocated array pointer=%#x, want NULL", pointer)
 	}
 	pointer, err := array.TransferToVariant()
 	if err != nil {
 		t.Fatalf("TransferToVariant: %v", err)
 	}
-	if pointer != nil {
+	if pointer != 0 {
 		t.Fatalf("transferred pointer=%#x, want NULL for unallocated array", pointer)
 	}
 	if !array.closed {
@@ -954,7 +954,7 @@ func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
 	if got != 1 {
 		t.Fatalf("SafeArrayDestroy calls=%d, want exactly 1", got)
 	}
-	if array.pointer != nil || !array.closed {
+	if array.pointer != 0 || !array.closed {
 		t.Fatalf("final state pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 }
@@ -1648,7 +1648,7 @@ func TestNativeAutomationSafeArrayCloseRetainsOwnershipAfterDestroyPanic(t *test
 	if err := array.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if calls != 2 || array.pointer != nil || !array.closed {
+	if calls != 2 || array.pointer != 0 || !array.closed {
 		t.Fatalf("after retry: calls=%d pointer=%#x closed=%v", calls, array.pointer, array.closed)
 	}
 	if err := array.Close(); err != nil || calls != 2 {
@@ -1888,7 +1888,7 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 	if got := array.Len(); got != 2 {
 		t.Fatalf("Len=%d, want 2", got)
 	}
-	if destroyCalls != 1 || array.pointer != nil || !array.closed {
+	if destroyCalls != 1 || array.pointer != 0 || !array.closed {
 		t.Fatalf("after reentrant Close: destroyCalls=%d pointer=%#x closed=%v", destroyCalls, array.pointer, array.closed)
 	}
 }
@@ -2027,7 +2027,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if clearCalls != 2 || destroyCalls != 1 {
 		t.Fatalf("cleanup ordering counts: VariantClear=%d SafeArrayDestroy=%d, want 2 and 1", clearCalls, destroyCalls)
 	}
-	if array.pointer != nil || !array.closed || array.activeReads != 0 {
+	if array.pointer != 0 || !array.closed || array.activeReads != 0 {
 		t.Fatalf("final array state: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
 	}
 	if len(array.pendingScopes) != 0 {
@@ -2096,7 +2096,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if err := array.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if clearCalls != 1 || destroyCalls != 2 || array.pointer != nil || !array.closed {
+	if clearCalls != 1 || destroyCalls != 2 || array.pointer != 0 || !array.closed {
 		t.Fatalf("final cleanup counts/state: clear=%d destroy=%d pointer=%#x closed=%v", clearCalls, destroyCalls, array.pointer, array.closed)
 	}
 }
