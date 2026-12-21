@@ -1,3 +1,11 @@
+## 2026-12-22 — Checkpoint recovery after ambiguous truncate errors
+
+- [x] Audited existing checkpoint fault tests: they already cover pre-truncate failure, post-truncate sync failure, directory-sync failure after snapshot publication, and process exits immediately before/after truncation.
+- [x] Add the missing returned-error boundary: the truncate callback first changes the WAL length to zero and then reports an error, modeling an operation whose side effect occurred despite an error result.
+- [x] Verify the live handle becomes poisoned, close/reopen succeeds, and the published snapshot restores the original sequence and record without duplication or loss.
+- [ ] Cross-platform CI and race validation remain pending; this new test uses the shared checkpoint path and should be exercised on Windows/macOS/Linux.
+- Progress: ambiguous truncate mutation/error recovery is now explicitly covered alongside existing crash and sync-failure tests.
+
 ## 2026-12-22 — Scoped Linux WAL lease quarantine test seams
 
 - [x] Remove process-wide mutable `beforeWALLeaseMarkerQuarantine` and `afterWALLeaseMarkerQuarantine` callbacks.
