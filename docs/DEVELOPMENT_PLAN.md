@@ -6,6 +6,8 @@
 - [x] Extend the existing object fixture and keep the regression in `internal/runtime/automation_value_test.go`; no new test file.
 - [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
 - Progress: repeated-alias snapshot ownership regression committed; execution validation pending.
+- Commit: `ed6ff8bcfd4e6fb36c2052126aad675c95aad408`.
+- CI: pending Actions queue inspection; test execution has not been claimed.
 ## 2026-12-21 — Retain and retry deeply nested VT_BYREF rollback failures
 
 - [x] Inject a transient Release failure for a VT_BYREF snapshot nested inside a SAFEARRAY.
