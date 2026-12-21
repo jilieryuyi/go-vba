@@ -1403,8 +1403,23 @@ func TestWALSnapshotPinnedTempCleanupPreservesHardLinkAlias(t *testing.T) {
 		t.Skipf("hard links unavailable: %v", err)
 	}
 
-	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
-		t.Fatal("cleanup accepted a temp with an external hard-link alias")
+	syncFailure := errors.New("injected hard-link quarantine directory sync failure")
+	syncCalls := 0
+	cleanupErr := cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return syncFailure
+	})
+	if cleanupErr == nil || !strings.Contains(cleanupErr.Error(), "refusing to remove aliased entry") {
+		t.Fatalf("cleanup error = %v, want hard-link alias rejection", cleanupErr)
+	}
+	if !errors.Is(cleanupErr, syncFailure) {
+		t.Fatalf("cleanup error = %v, want injected directory sync failure too", cleanupErr)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want 1 after hard-link rejection", syncCalls)
 	}
 	for _, path := range []string{temp, alias} {
 		got, err := os.ReadFile(path)
