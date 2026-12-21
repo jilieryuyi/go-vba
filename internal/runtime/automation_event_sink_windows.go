@@ -44,7 +44,6 @@ var (
 	nativeEventSOKernel32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeEventSysStringLen = nativeEventSOKernel32.NewProc("SysStringLen")
 	nativeEventSysAllocStringLen = nativeEventSOKernel32.NewProc("SysAllocStringLen")
-	nativeEventSysFreeString = nativeEventSOKernel32.NewProc("SysFreeString")
 	nativeEventSysReAllocStringLen = nativeEventSOKernel32.NewProc("SysReAllocStringLen")
 )
 
