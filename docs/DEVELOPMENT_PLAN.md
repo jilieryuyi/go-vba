@@ -1,3 +1,13 @@
+## 2026-12-21 — SAFEARRAY test callback pointer classification follow-up
+
+- [x] Re-inspect all six existing SAFEARRAY Windows test modules after the typed bounds/index/value callback migration.
+- [x] Confirm the test fake COM object/vtable storage is now rooted through a typed `unsafe.Pointer` owner; the exposed SAFEARRAY handle remains an opaque native identity (`uintptr`), not Go memory.
+- [x] Confirm bounds, indices, element-output, and creation-bound callback parameters are typed pointers in the current production seams and existing tests.
+- [ ] Finish the remaining test-only VariantClear callback audit: the shared `variantClearCall` still accepts `uintptr`, so several SAFEARRAY test callbacks convert its argument back to `unsafe.Pointer`. Decide whether to introduce a narrowly scoped typed SAFEARRAY cleanup seam or safely migrate the shared seam with all consumers.
+- [ ] Reconcile the post-change Windows Vet diagnostic baseline; the original 65 SAFEARRAY test reports are historical and must not be treated as current unresolved count without a new run.
+- [ ] Run Windows native tests/Vet and Linux CI when runners execute; latest run #26625 is queued with no steps.
+- Progress: SAFEARRAY callback memory arguments are typed; remaining callback and diagnostic reconciliation are open. A2 is still in progress; overall audit work-package completion remains 1/5 (20%).
+
 ## 2026-12-21 — Windows unsafe.Pointer diagnostic inventory
 
 - [x] Extract all 417 Windows Vet diagnostics from run #26538 and group by file/subsystem (155 production, 262 test reports).
