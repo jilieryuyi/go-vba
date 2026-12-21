@@ -18113,3 +18113,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Await runner-backed formatting, unit, race, vet, AIX/Solaris cross-compilation, Windows, and macOS results; fix actual failures without bypassing gates.
 - [ ] Extend descriptor-relative WAL data-file and snapshot operations separately; this pass only specializes writer-lease marker operations.
 - Progress: implementation and deterministic regression coverage committed; execution evidence pending CI runner allocation.
+
+
+## 2026-12-22 — AIX/Solaris implementation hardening and CI follow-up
+
+- [x] Apply gofmt to the AIX/Solaris build-tagged WAL lease implementation.
+- [x] Keep the verified marker descriptor open through the directory-relative Unlinkat call; close errors are joined with unlink errors instead of being silently discarded.
+- [x] Preserve the explicit security boundary: pinned-directory operations prevent parent-path redirection, while the final marker-name replacement race remains because Unlinkat is not inode-conditional.
+- [x] Add deterministic coverage for removing the marker from the original pinned directory after its parent pathname is replaced; keep the test in host_argument_platform_nonlinux_test.go and skip the weaker portable-fallback expectation on AIX/Solaris.
+- [x] Add CI stages for AIX/ppc64 and Solaris/amd64 cross-compilation and include their outcomes in diagnostics and final gate enforcement.
+- [ ] Verify the new AIX/Solaris cross-compilation and all existing tests once Actions runners are allocated; current push event query has not yet exposed a run for the implementation commit.
+- [ ] Extend descriptor-relative handling to WAL data and snapshot entries in a separate change; this commit only specializes writer-lease marker operations.
