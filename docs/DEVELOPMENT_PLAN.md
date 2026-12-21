@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL lease-marker symlink replacement
+
+- [x] Extend the existing non-Linux platform test file; no new test file.
+- [x] Capture a regular lease-marker identity, move the original entry, and replace its pathname with a symlink.
+- [x] Verify portable removal rejects the symlink replacement, preserves the symlink itself, leaves the external target payload unchanged, and preserves the displaced original marker.
+- [x] Commit the regression on `main` (`d4b0d380`).
+- [ ] Run non-Linux CI and focused tests; Actions runners remain queued.
+- [ ] Final-component TOCTOU remains open: pathname checks plus `unlinkat` would still not provide atomic compare-and-unlink. Do not introduce a syscall/dependency change that only pins the parent directory and then claim the entry-identity race is solved.
+- Progress: regular-file and symlink replacements observable before unlink are both covered. The check-to-unlink race remains explicitly unresolved.
+
 ## 2026-12-22 — Portable WAL lease-marker replacement guard
 
 - [x] Extend the existing non-Linux platform test file; no new test file.
