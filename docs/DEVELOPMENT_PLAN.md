@@ -15937,3 +15937,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Test commit `a3f621634d0f2ce8a16fc06c67cd31d64dcf9f92` triggered Actions Run #27719 (ID `50821211282`), which completed as `cancelled`; Jobs API returned zero jobs.
 - Previous Run #27718 (ID `50821000176`) also exposed zero jobs. Open issue #10 documents the recurring pre-runner CI blocker; the latest cancellation is consistent with that infrastructure issue and provides no Go test diagnostics.
 - Do not mark the new 64-iteration StageBatch/Commit/Rollback regression or any platform matrix validation as passed. Keep Linux full/race/Vet, Windows native/Vet/checkptr, and amd64/arm64 cross-compilation open.
+
+
+## 2026-12-21 — UDT Random Get record-range preflight
+
+- [x] Extend the typed UDT Random Get preflight to validate the 1-based record number and VBA Long range before destination traversal or stream access.
+- [x] Add a regression to the existing `TestGetFileUDTRecordPreflightsRecordLengthAndDestination` in `internal/interpreter/vba_udt_layout_test.go`: an out-of-range record is rejected even with an invalid destination, and the stream cursor plus prior Random `Loc` remain unchanged.
+- [ ] Validate on actual Linux and Windows runners; retain CI acceptance as pending until jobs have nonzero runner IDs and real test steps.
+- Progress: source commit `9d141ee014b00c646d7af46c817f15f3f89e3b6d`; grouped regression commit `4057ae58a448c8ed574dfd721b4104aaa68bb41a`. No new test file.
