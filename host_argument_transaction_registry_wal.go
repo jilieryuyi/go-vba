@@ -112,12 +112,14 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 	lock := hostArgumentTransactionFileLock(absolute)
 	lock.Lock()
 	defer lock.Unlock()
-	if err := cleanupStaleWALSnapshotTemps(absolute + ".snapshot"); err != nil {
-		return nil, err
-	}
 	directory, file, err := openHostArgumentTransactionWALFiles(absolute)
 	if err != nil {
 		return nil, fmt.Errorf("govba: open transaction WAL: %w", err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, absolute, file); err != nil {
+		_ = file.Close()
+		_ = directory.Close()
+		return nil, err
 	}
 	if err := file.Chmod(0600); err != nil {
 		_ = file.Close()
