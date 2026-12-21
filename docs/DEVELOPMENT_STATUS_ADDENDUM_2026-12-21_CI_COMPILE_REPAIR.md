@@ -118,3 +118,11 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] Verify all four original destination elements remain unchanged, including elements whose temporary decoded values were processed before the failure. Also verify stream cursor, prior Random Loc, and `lastGetIncomplete` rollback/preservation.
 - [ ] Execute focused/full Go tests and Windows native Automation/checkptr once Actions runners are assigned.
 - Progress: test update commit `d23cc9a01fac47193eff067eb5d1f89e1fa0ae43`; reused existing test, no new file.
+
+
+## 2026-12-21 — Fixed UDT array declaration mutation revalidation
+
+- [x] Added `TestVBAUDTLayoutCodecRevalidatesMutatedFixedArrayBounds` to the existing `vba_udt_layout_test.go`: encode a valid fixed Long array, mutate its exported upper bound beyond VBA Long range, and assert both Encode and Decode reject the modified declaration.
+- [x] Kept coverage grouped in the existing UDT test file; no new file or runtime change.
+- [ ] Execute focused/full Go tests and Windows native Automation/checkptr once Actions runners are assigned.
+- Progress: test commit `6888ff9a48b1f1ae807cdddee71a31d2e227eeb4`.
