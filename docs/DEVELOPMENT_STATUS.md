@@ -24375,3 +24375,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Verified expected reservation contract in the test: Close cannot release the connection point while Advise is executing; successful Unadvise permits one final Release.
 - [ ] Windows test execution/Vet and Linux full suite remain pending CI; no pass is claimed.
 - Commit: `9846cfd25acc6675a79870d3213d275d481dd894`.
+
+
+## 2026-12-21 — Host replacement nested UDT/array object Release retries
+
+- [x] Added `TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves` to the existing Host array transaction outcome test module.
+- [x] The fixture covers a UDT scalar object field plus a nested array containing object references, and injects independent first-release failures at two different ownership depths.
+- [x] Asserted that failed replacement does not publish the new value, both failed leaves are retained for retry, the next replacement succeeds, and all cloned leases balance after teardown.
+- [x] No additional test file created.
+- [ ] Focused interpreter execution and complete Linux/Windows CI validation pending; latest Actions results must be inspected before claiming a pass.
+- Test commit: `f37a6fff82adce38ea34b6b38d46433fb64beb85`.
+- Status: regression authored and committed; runtime validation pending.
