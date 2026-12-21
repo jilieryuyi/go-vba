@@ -1,3 +1,17 @@
+## 2026-12-22 — WAL snapshot-temp cleanup failure-path review and runner status
+
+- [x] Reconcile the current `main` tip: `d3ee852126ed206d0caae2db0ecdaab33272dff5`; no source commits followed the previous cross-platform audit checkpoint.
+- [x] Review Linux stale-temp cleanup state transitions: enumerate and capture entry identities, revalidate the WAL path before mutation, quarantine with no-replace rename, verify the quarantined inode and single-link property, restore on verification/unlink failure, and sync the directory after attempted mutation. Existing invocation-scoped hooks cover enumeration and post-quarantine replacement/failure boundaries.
+- [x] Review Windows stale-temp cleanup: enumerate through the pinned directory, capture metadata before the race hook, open child handles with reparse-point protection and DELETE access, compare the opened file identity with the enumerated identity, reject directory/reparse/hard-link entries, and apply deletion to the opened handle. Existing grouped Windows tests cover replacement after enumeration, reparse replacement, parent replacement, hard-link aliases, and a denied-delete then successful retry using DELETE access.
+- [x] Review portable fallback: pathname cleanup is bracketed by pinned-parent verification and the remaining check-to-unlink race is explicitly documented; do not claim it is eliminated by the checks.
+- [x] Review Darwin/BSD filesystem files: their lease-marker removal implementations are platform-specific; stale snapshot-temp cleanup remains routed through the shared platform-specific WAL cleanup implementations, so no duplicate per-platform cleanup implementation or test file is needed.
+- [x] No new source change was justified by this pass: the examined failure/retry transitions already have deterministic coverage in the existing platform-grouped test files. Avoid adding redundant tests or weakening the identity checks.
+- [x] Inspect latest push workflow run [#28513](https://github.com/jilieryuyi/go-vba/actions/runs/50914879143), triggered by checkpoint `d3ee852126ed206d0caae2db0ecdaab33272dff5`: Linux Go 1.23, Windows native Automation, and macOS Unix jobs remain `queued`; Jobs API exposes no runner assignment, steps, or logs.
+- [x] Confirm infrastructure issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) remains open with acceptance criteria requiring real Linux and Windows runner execution; no code-side change can manufacture runner capacity.
+- [ ] Continue with WAL checkpoint publication/truncation ordering and reopen/replay edge cases; add a regression only for a demonstrable uncovered state transition, keeping related cases in existing grouped test files.
+- [ ] When Actions assigns runners, inspect all three jobs and their steps/logs/artifacts; fix actual source failures and keep all validation stages enforced.
+- Progress: stale snapshot-temp cleanup audit completed; existing platform-specific race and retry coverage confirmed; runtime, gofmt, race, vet, Checkptr, and native-platform results remain unverified because Actions jobs have not started.
+
 ## 2026-12-22 — WAL lease removal cross-platform audit and CI follow-up
 
 - [x] Recheck current main tip before continuing: `ccaabbec2b40ca1438c33fc4c7e30d5737a4f4c6`; recent commit history shows no intervening source changes.
