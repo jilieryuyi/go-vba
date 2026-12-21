@@ -18515,3 +18515,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Assert that the raced FIFO replacement is rejected promptly and remains present. This now exercises the exact nonblocking-open race rather than merely inspecting an already-enumerated FIFO.
 - [ ] Await macOS/Unix CI execution and confirm the test compiles/runs on supported Unix targets.
 - Progress: deterministic replacement-race coverage strengthened; runtime validation pending.
+
+
+## 2026-12-22 — Windows delete-disposition and Linux lease quarantine follow-up
+
+- [x] Audit Windows `unlinkHostArgumentTransactionStoreEntryAt`: it uses handle-based `FileDispositionInformation`; production cleanup opens children relative to the pinned directory with DELETE access, rejects directories/reparse points, and always reports handle-close failures.
+- [x] Review the Windows delete-access retry regression: a read-only handle must fail without deleting the entry; reopening the same relative entry with the production cleanup access mask must allow deletion. Existing test remains grouped in `host_argument_platform_windows_test.go`.
+- [x] Audit Linux WAL/recovery lease marker removal: pinned-directory identity, owner-only directory policy, regular-file and single-link checks, atomic `RENAME_NOREPLACE` quarantine, post-quarantine inode verification, restore-on-mismatch, and directory-sync retry paths are present.
+- [x] Confirm the remaining trust boundary is explicit: same-effective-UID processes (and ACL grants) able to mutate the owner-controlled directory are not treated as hostile; the final quarantine-name unlink is not an inode-conditional kernel operation.
+- [ ] Obtain Windows and Linux runtime CI evidence for the reviewed paths; current relevant workflow jobs remain queued.
+- Progress: source-level audit completed without an evidence-backed implementation defect; runtime validation remains open.
