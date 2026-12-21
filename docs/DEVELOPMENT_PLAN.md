@@ -16284,3 +16284,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Assert all handles share both the process-local mutex and reference-counted cross-process writer-lease object; no new test file or production file added.
 - [ ] Run focused/full Go tests, race, Vet, Windows native/checkptr, and amd64/arm64 cross-compilation on actual CI runners.
 - Progress: regression committed as `cc854b6d156f898b5b41d5072782fdd41fb44176`. Runtime validation pending.
+
+## 2026-12-22 — WAL writer-lease directory replacement identity
+
+- [x] Audit WAL writer-lease reuse and final-release paths against the staging writer-lease directory-generation protections.
+- [x] Bind each in-process WAL lease to the identity of its parent directory; reject reuse when the same pathname now names a replacement directory.
+- [x] Verify directory identity before reading/removing the lease marker, preserving a replacement directory's marker and retaining the old zero-reference lease for retry after restoration.
+- [x] Add a regression to the existing `host_argument_test.go` module that replaces the WAL directory, copies the marker bytes into the replacement, and verifies acquire/release fail closed without deleting the replacement marker.
+- [ ] Run focused WAL writer-lease tests, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: implementation commit `509ed26d5bc314ac5957d723799444f2c8c0b72e`; regression commit `48936f16685b0eb0e661832a53d88488fa836925`. Runner-backed validation pending.
