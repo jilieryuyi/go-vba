@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL lease marker symlink-open regression
+
+- [x] Add `TestWALWriterLeaseMarkerOpenAtDirectoryRejectsSymlink` to the existing shared `host_argument_test.go` group.
+- [x] Create an external sentinel target and replace the expected marker entry with a symlink; assert pinned-directory open rejects it, leaves the symlink intact, and does not alter the target bytes.
+- [x] Keep the test portable: skip only when the host cannot create symlinks; no new test file.
+- [x] Commit on `main` as `aefa60a8`.
+- [ ] Run focused/full/race/vet and native Linux/Windows/macOS CI. Commit workflow lookup returned no run; do not infer execution from the commit.
+- Progress: source regression complete; runtime validation remains pending due the Actions runner blocker tracked in Issue #10.
+
 ## 2026-12-22 — WAL lease marker symlink-replacement regression
 
 - [x] Extend the existing shared pinned-directory marker-removal regression group in `host_argument_test.go`; no new test file.
