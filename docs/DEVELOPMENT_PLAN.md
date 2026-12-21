@@ -16897,3 +16897,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual job logs before marking validation complete.
 - [ ] Continue auditing concurrent WAL identity replacement and cleanup behavior when directory sync fails after a mixed batch.
 - Progress: mixed-batch regression committed as 18f8f9aad12851189a7ccf60140ff331e2a99332.
+
+## 2026-12-22 — Detect WAL path replacement during Snapshot-temp cleanup sync
+
+- [x] Add a deterministic Linux regression case that replaces the WAL directory entry from the invocation-scoped directory-sync callback, after stale-temp cleanup has mutated the pinned directory.
+- [x] Assert the final pinned-directory identity check returns ErrHostArgumentTransactionWALPathReplaced, the replacement WAL contents survive, the original pinned inode remains intact, and the stale temp was removed.
+- [x] Keep the case beside existing Linux WAL Snapshot cleanup tests.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual execution logs before marking validation complete.
+- [ ] Review behavior when WAL replacement occurs before enumeration or during quarantine, and confirm callers do not proceed after the joined identity error.
+- Progress: WAL replacement during sync regression committed as f251f3a059a1b2218395402c67ed97a797bb8233.
