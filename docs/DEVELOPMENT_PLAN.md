@@ -18004,4 +18004,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Determine the OpenBSD filesystem ACL model separately; do not assume ACL support or absence from the lack of an `x/sys` wrapper.
 - [ ] Prototype FreeBSD-only `renameat2(AT_RENAME_NOREPLACE)` behind an explicit minimum OS version/runtime capability gate, with a no-replace race regression and filesystem `EOPNOTSUPP` handling. Do not alter OpenBSD, NetBSD, or DragonFly behavior based on this finding.
 - [ ] Consider ACL retrieval per OS only after verifying ABI, ownership of allocated `acl_t`, `acl_free` behavior, access/default/NFSv4 ACL coverage, and native tests. Until then, UID/mode checks remain a partial policy gate, not a complete ACL audit.
-- Progress: prior cross-BSD conclusion narrowed; FreeBSD has a promising version-gated primitive, while ACL handling remains platform-specific and unimplemented.
+- Progress: prior cross-BSD conclusion narrowed; FreeBSD 16.0 has a promising version-gated primitive (not FreeBSD 15.1); ACL handling remains platform-specific and unimplemented.
+
+- [x] Corrected the release boundary after reading the FreeBSD 15.1 manual's HISTORY section: `renameat2` first appeared in FreeBSD 16.0. The 15.1 manual synopsis alone was insufficient evidence of 15.1 kernel support.
+- [ ] OpenBSD ACL model remains unconfirmed from primary documentation; keep the ACL policy marked unresolved rather than inferring support or absence from the Go dependency surface.
