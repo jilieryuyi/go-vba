@@ -17252,3 +17252,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Audit platform marker deletion: Linux uses pinned-directory quarantine and inode verification; Windows deletes through a verified handle; portable fallback explicitly documents its remaining pathname race boundary. No unsupported claim of equivalent race resistance across platforms.
 - [ ] Runtime validation pending; current Linux, Windows, and macOS Actions jobs remain queued.
 - Progress: Close lifecycle regression added; platform trust boundaries documented by existing implementation comments; execution validation pending.
+
+ 
+## 2026-12-22 — WAL writer lease marker hard-link identity
+
+- [x] Audit marker removal against the WAL's single-link identity policy; Linux previously verified marker inode/type but did not reject a hard-link alias before quarantine.
+- [x] Reject Linux writer-lease marker removal unless the opened marker has exactly one hard link.
+- [x] Add a regression to the existing `host_argument_platform_linux_test.go`: create a hard-link alias, attempt marker removal, and verify both names and payload remain intact.
+- [x] Keep the platform regression in the existing Linux test file; no new test file.
+- [ ] Runtime validation pending; Actions jobs have remained queued. Verify current Linux/Windows/macOS runs when runners execute.
+- Progress: Linux enforcement and regression committed; execution validation pending. Windows and portable implementations remain separately bounded by their platform APIs/trust assumptions.
