@@ -329,14 +329,15 @@ func (err *NativeAutomationEventSinkAllocationCleanupError) RetryCleanup() error
 func cleanupNativeAutomationEventSinkAllocations(objectStorage, vtableStorage unsafe.Pointer, cause error) error {
 	var cleanup AutomationResourceScope
 	var retainErr error
-	// Reverse construction order: vtable before object.
-	if vtableStorage != nil {
-		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(vtableStorage) }); err != nil {
+	// Register in allocation order. AutomationResourceScope closes in
+	// reverse registration order, so the vtable is freed before its object.
+	if objectStorage != nil {
+		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(objectStorage) }); err != nil {
 			retainErr = errors.Join(retainErr, err)
 		}
 	}
-	if objectStorage != nil {
-		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(objectStorage) }); err != nil {
+	if vtableStorage != nil {
+		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(vtableStorage) }); err != nil {
 			retainErr = errors.Join(retainErr, err)
 		}
 	}
