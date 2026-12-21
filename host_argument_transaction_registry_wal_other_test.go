@@ -42,3 +42,27 @@ func TestPortableWALOpenRejectsRegularFileReplacementBeforeOpen(t *testing.T) {
 		t.Fatalf("displaced original WAL changed: data=%q err=%v", got, readErr)
 	}
 }
+
+func TestPortableWALCreateRejectsEntryAppearingBeforeExclusiveOpen(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	const competing = "file created by competing process"
+	directory, wal, err := openHostArgumentTransactionWALFilesWithHook(walPath, func() error {
+		return os.WriteFile(walPath, []byte(competing), 0600)
+	})
+	if err == nil {
+		if wal != nil {
+			_ = wal.Close()
+		}
+		if directory != nil {
+			_ = directory.Close()
+		}
+		t.Fatal("portable WAL creation adopted an entry that appeared after the absent-path check")
+	}
+	if wal != nil || directory != nil {
+		t.Fatal("failed portable WAL creation returned live handles")
+	}
+	if got, readErr := os.ReadFile(walPath); readErr != nil || string(got) != competing {
+		t.Fatalf("competing entry changed: data=%q err=%v", got, readErr)
+	}
+}
