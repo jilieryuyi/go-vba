@@ -285,6 +285,48 @@ func TestNativeAutomationVariantDefaultScalars(t *testing.T) {
 	if got.Kind != typelib.VariantDate || got.Float64 != 45292.5 { t.Fatalf("DATE default = %#v", got) }
 }
 
+func TestNativeAutomationVariantDefaultScalarBoundaries(t *testing.T) {
+	tests := []struct {
+		name string
+		vt uint16
+		write func([]byte)
+		kind typelib.VariantKind
+		int64 int64
+		uint64 uint64
+		float64 float64
+		boolean bool
+		text string
+	}{
+		{name: "I1 minimum", vt: 16, write: func(b []byte) { b[0] = 0x80 }, kind: typelib.VariantI1, int64: -128},
+		{name: "UI1 maximum", vt: 17, write: func(b []byte) { b[0] = 0xff }, kind: typelib.VariantUI1, uint64: 255},
+		{name: "I2 minimum", vt: 2, write: func(b []byte) { binary.LittleEndian.PutUint16(b, 0x8000) }, kind: typelib.VariantI2, int64: -32768},
+		{name: "UI2 maximum", vt: 18, write: func(b []byte) { binary.LittleEndian.PutUint16(b, 0xffff) }, kind: typelib.VariantUI2, uint64: 65535},
+		{name: "I4 minimum", vt: 3, write: func(b []byte) { binary.LittleEndian.PutUint32(b, 0x80000000) }, kind: typelib.VariantI4, int64: -2147483648},
+		{name: "UI4 maximum", vt: 19, write: func(b []byte) { binary.LittleEndian.PutUint32(b, 0xffffffff) }, kind: typelib.VariantUI4, uint64: 4294967295},
+		{name: "I8 minimum", vt: 20, write: func(b []byte) { binary.LittleEndian.PutUint64(b, 0x8000000000000000) }, kind: typelib.VariantI8, int64: -9223372036854775807 - 1},
+		{name: "UI8 maximum", vt: 21, write: func(b []byte) { binary.LittleEndian.PutUint64(b, 0xffffffffffffffff) }, kind: typelib.VariantUI8, uint64: 18446744073709551615},
+		{name: "R4", vt: 4, write: func(b []byte) { binary.LittleEndian.PutUint32(b, math.Float32bits(-1.25)) }, kind: typelib.VariantR4, float64: -1.25},
+		{name: "R8", vt: 5, write: func(b []byte) { binary.LittleEndian.PutUint64(b, math.Float64bits(1.125)) }, kind: typelib.VariantR8, float64: 1.125},
+		{name: "BOOL true", vt: 11, write: func(b []byte) { binary.LittleEndian.PutUint16(b, 0xffff) }, kind: typelib.VariantBool, boolean: true},
+		{name: "BOOL false", vt: 11, write: func(b []byte) { binary.LittleEndian.PutUint16(b, 0) }, kind: typelib.VariantBool, boolean: false},
+		{name: "CY negative fraction", vt: 6, write: func(b []byte) { binary.LittleEndian.PutUint64(b, uint64(int64(-1))) }, kind: typelib.VariantCurrency, text: "-0.0001"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var raw nativeAutomationVariantLayout
+			raw.VARTYPE = test.vt
+			test.write(raw.Data[:])
+			got, err := nativeAutomationVariantDefault(raw)
+			if err != nil { t.Fatal(err) }
+			if got.Kind != test.kind || got.Int64 != test.int64 || got.Uint64 != test.uint64 ||
+				got.Float64 != test.float64 || got.Bool != test.boolean || got.Text != test.text {
+				t.Fatalf("decoded value = %#v, want kind=%v int=%d uint=%d float=%v bool=%v text=%q",
+					got, test.kind, test.int64, test.uint64, test.float64, test.boolean, test.text)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	for _, vt := range []uint16{
 		0x4003, // VT_BYREF | VT_I4
