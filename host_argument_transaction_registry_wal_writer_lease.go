@@ -101,23 +101,32 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 		}
 		return nil, fmt.Errorf("govba: create WAL writer lease marker: %w", err)
 	}
+	createdInfo, statErr := file.Stat()
+	if statErr != nil {
+		_ = file.Close()
+		return nil, fmt.Errorf("govba: inspect newly created WAL writer lease marker: %w", statErr)
+	}
+	if !createdInfo.Mode().IsRegular() {
+		_ = file.Close()
+		return nil, fmt.Errorf("govba: newly created WAL writer lease marker is not a regular file")
+	}
 	if err := writeAll(file, data); err != nil {
 		_ = file.Close()
-		_ = os.Remove(lockPath)
-		return nil, fmt.Errorf("govba: write WAL writer lease marker: %w", err)
+		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
+		return nil, errors.Join(fmt.Errorf("govba: write WAL writer lease marker: %w", err), cleanupErr)
 	}
 	if err := file.Sync(); err != nil {
 		_ = file.Close()
-		_ = os.Remove(lockPath)
-		return nil, fmt.Errorf("govba: sync WAL writer lease marker: %w", err)
+		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
+		return nil, errors.Join(fmt.Errorf("govba: sync WAL writer lease marker: %w", err), cleanupErr)
 	}
 	if err := file.Close(); err != nil {
-		_ = os.Remove(lockPath)
-		return nil, fmt.Errorf("govba: close WAL writer lease marker: %w", err)
+		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
+		return nil, errors.Join(fmt.Errorf("govba: close WAL writer lease marker: %w", err), cleanupErr)
 	}
 	if err := syncWALSnapshotDirectory(filepath.Dir(lockPath)); err != nil {
-		_ = os.Remove(lockPath)
-		return nil, fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err)
+		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
+		return nil, errors.Join(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err), cleanupErr)
 	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo}
 	if err := verifyHostArgumentTransactionWALWriterDirectory(lease); err != nil {
@@ -125,6 +134,33 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 	}
 	hostArgumentTransactionWALWriterLeases.byPath[walPath] = &hostArgumentTransactionWALWriterLeaseEntry{lease: lease, refs: 1}
 	return lease, nil
+}
+
+// removeCreatedHostArgumentTransactionWALWriterLeaseMarker removes only the
+// exact regular file created by this acquire attempt. It deliberately leaves
+// a replaced entry untouched rather than deleting an unrelated marker.
+func removeCreatedHostArgumentTransactionWALWriterLeaseMarker(path string, directoryInfo, createdInfo os.FileInfo) error {
+	if directoryInfo == nil || createdInfo == nil || !createdInfo.Mode().IsRegular() {
+		return fmt.Errorf("govba: cannot verify newly created WAL writer lease marker identity")
+	}
+	currentDirectory, err := os.Stat(filepath.Dir(path))
+	if err != nil || !currentDirectory.IsDir() || !os.SameFile(directoryInfo, currentDirectory) {
+		return fmt.Errorf("govba: WAL writer lease directory changed; refusing failed-create cleanup")
+	}
+	currentMarker, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("govba: inspect WAL writer lease during failed-create cleanup: %w", err)
+	}
+	if !currentMarker.Mode().IsRegular() || !os.SameFile(createdInfo, currentMarker) {
+		return fmt.Errorf("govba: WAL writer lease marker changed; refusing failed-create cleanup")
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("govba: remove failed WAL writer lease marker: %w", err)
+	}
+	return nil
 }
 
 func verifyHostArgumentTransactionWALWriterDirectory(lease *hostArgumentTransactionWALWriterLease) error {
