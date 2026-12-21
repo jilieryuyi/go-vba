@@ -120,22 +120,36 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	}
 	createdInfo, statErr := file.Stat()
 	if statErr != nil {
-		_ = file.Close()
-		return nil, fmt.Errorf("govba: inspect newly created WAL writer lease marker: %w", statErr)
+		closeErr := file.Close()
+		return nil, errors.Join(
+			fmt.Errorf("govba: inspect newly created WAL writer lease marker: %w", statErr),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after inspection failure: %w", closeErr) }; return nil }(),
+		)
 	}
 	if !createdInfo.Mode().IsRegular() {
-		_ = file.Close()
-		return nil, fmt.Errorf("govba: newly created WAL writer lease marker is not a regular file")
+		closeErr := file.Close()
+		return nil, errors.Join(
+			fmt.Errorf("govba: newly created WAL writer lease marker is not a regular file"),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close non-regular WAL writer lease marker: %w", closeErr) }; return nil }(),
+		)
 	}
 	if err := writeAll(file, data); err != nil {
-		_ = file.Close()
+		closeErr := file.Close()
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(fmt.Errorf("govba: write WAL writer lease marker: %w", err), cleanupErr)
+		return nil, errors.Join(
+			fmt.Errorf("govba: write WAL writer lease marker: %w", err),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after write failure: %w", closeErr) }; return nil }(),
+			cleanupErr,
+		)
 	}
 	if err := file.Sync(); err != nil {
-		_ = file.Close()
+		closeErr := file.Close()
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(fmt.Errorf("govba: sync WAL writer lease marker: %w", err), cleanupErr)
+		return nil, errors.Join(
+			fmt.Errorf("govba: sync WAL writer lease marker: %w", err),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after sync failure: %w", closeErr) }; return nil }(),
+			cleanupErr,
+		)
 	}
 	if err := file.Close(); err != nil {
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
