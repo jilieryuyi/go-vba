@@ -1460,8 +1460,12 @@ func nativeAutomationSnapshotTypeInfo(
 		}
 	}()
 	value, snapshotErr = snapshot()
-	closeErr = closeInfo()
+	// The snapshot callback has returned, so ownership cleanup is now the
+	// normal path. Mark it complete before invoking Close: if Close itself
+	// panics, the fallback must not issue a second Release against the same
+	// COM reference.
 	completed = true
+	closeErr = closeInfo()
 	return value, snapshotErr, closeErr
 }
 
