@@ -16238,3 +16238,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped regression cases for error-valued and nil panics in both staging and publication wrappers in existing `govba_test.go`; no new test file.
 - [ ] Run focused/full Go tests, race, Vet, Windows native/checkptr, and Windows amd64/arm64 cross-compilation on actual CI runners.
 - Progress: implementation `d476464a4e9f90e07dfbbd1f4ccb428fe1624fce`; regression tests `e1a202b5804e2552a2e8931cb80456d70e8faa9f`. Runner-backed validation pending.
+
+
+## 2026-12-21 — Exercise legacy panic(nil) recovery mode
+
+- [x] Extend the existing public API test module with a subprocess regression launched under `GODEBUG=panicnil=1`, where `recover()` returns nil for `panic(nil)`.
+- [x] Verify both Host Argument Transaction staging and publication callbacks still convert nil panics into errors under that legacy runtime mode.
+- [x] Keep helper and parent tests in the existing `govba_test.go`; do not add a test file.
+- [ ] Validate formatting, Linux full/race/Vet, Windows full/Vet/checkptr, and Windows amd64/arm64 cross-compilation on actual CI runners.
+- Progress: regression committed as `9d600b4fd5122ba7576ff94f9cdd1b96eae20ecd`. No local test execution is claimed; runner validation is pending.
