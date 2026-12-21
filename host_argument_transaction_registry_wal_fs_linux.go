@@ -90,21 +90,26 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 		return fmt.Errorf("govba: WAL directory must be owned by the effective user and not group/world-writable before stale-temp cleanup")
 	}
 	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
-	removed := false
+	// Quarantine rename/restore operations mutate directory metadata even
+	// when an unsafe entry is rejected and restored. Persist those transitions
+	// too: otherwise a crash can replay an older directory state and strand or
+	// resurrect an entry outside the recovery state we just reported.
+	directoryMutated := false
 	var cleanupErr error
 	for _, entry := range entries {
 		name := entry.Name()
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
+		directoryMutated = true
 		deleted, removeErr := quarantineAndRemoveWALSnapshotTemp(int(directory.Fd()), name, prefix)
 		if removeErr != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", name, removeErr))
 			continue
 		}
-		removed = removed || deleted
+		_ = deleted // directory metadata still needs syncing after rejected/restored entries.
 	}
-	if removed {
+	if directoryMutated {
 		if err := directory.Sync(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: %w", err))
 		}
