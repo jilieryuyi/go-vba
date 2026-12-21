@@ -51,9 +51,9 @@ var (
 type nativeEventEXCEPINFO struct {
 	WCode uint16
 	Reserved uint16
-	Source uintptr
-	Description uintptr
-	HelpFile uintptr
+	Source unsafe.Pointer
+	Description unsafe.Pointer
+	HelpFile unsafe.Pointer
 	HelpContext uint32
 	ReservedPointer uintptr
 	DeferredFillIn uintptr
@@ -1204,7 +1204,7 @@ func nativeEventSetExceptionInfo(pointer uintptr, description string) {
 	units := utf16.Encode([]rune(description))
 	if len(units) == 0 { return }
 	bstr, _, _ := nativeEventSysAllocStringLen.Call(uintptr(unsafe.Pointer(&units[0])), uintptr(len(units)))
-	if bstr != 0 { info.Description = bstr }
+	if bstr != 0 { info.Description = unsafe.Pointer(bstr) }
 	runtime.KeepAlive(units)
 }
 
@@ -1274,9 +1274,9 @@ func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr ui
 		return pointer, true
 	}
 	var ok bool
-	if info.Source, ok = allocate(source); !ok { goto allocationFailed }
-	if info.HelpFile, ok = allocate(helpFile); !ok { goto allocationFailed }
-	if info.Description, ok = allocate(description); !ok { goto allocationFailed }
+	sourcePointer, ok := allocate(source); if !ok { goto allocationFailed }; info.Source = unsafe.Pointer(sourcePointer)
+	helpFilePointer, ok := allocate(helpFile); if !ok { goto allocationFailed }; info.HelpFile = unsafe.Pointer(helpFilePointer)
+	descriptionPointer, ok := allocate(description); if !ok { goto allocationFailed }; info.Description = unsafe.Pointer(descriptionPointer)
 	return nativeCOMSOK
 
 allocationFailed:
