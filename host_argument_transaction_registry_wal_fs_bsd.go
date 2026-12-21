@@ -222,7 +222,7 @@ func removeFreeBSDWALWriterLeaseMarkerAtDirectoryWithRename(directory *os.File, 
 	return fmt.Errorf("govba: could not allocate an exclusive FreeBSD WAL writer lease quarantine name")
 }
 
-// Keep one grouped platform-test seam: FreeBSD 16 exercises its exclusive
+// Keep one grouped platform-test seam: FreeBSD 15.1+ exercises its exclusive
 // quarantine path; other BSD releases reject the Darwin/FreeBSD-only hook.
 func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo, beforeQuarantine func() error) error {
 	return removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHookBSD(directory, path, directoryInfo, markerInfo, beforeQuarantine)
