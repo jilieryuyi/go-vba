@@ -2,10 +2,10 @@ package govba
 
 import (
 	"context"
-	"os"
-	"os/exec"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
