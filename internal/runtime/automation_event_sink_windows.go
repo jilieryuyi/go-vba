@@ -407,8 +407,9 @@ func nativeEventAddRefCore(this uintptr) uintptr {
 func nativeEventRelease(this uintptr) uintptr {
 	var count uintptr
 	if err := runNativeAutomationCallback("IUnknown::Release (event sink)", func() error {
-		count = nativeEventReleaseCore(this)
-		return nil
+		var err error
+		count, err = nativeEventReleaseCore(this)
+		return err
 	}); err != nil {
 		return 0
 	}
@@ -429,43 +430,65 @@ var nativeEventSinkTemporaryReleaseCall = nativeEventReleaseChecked
 
 func nativeEventReleaseChecked(this uintptr) (count uintptr, err error) {
 	err = runNativeAutomationCallback("IUnknown::Release (event sink)", func() error {
-		count = nativeEventReleaseCore(this)
-		return nil
+		var releaseErr error
+		count, releaseErr = nativeEventReleaseCore(this)
+		return releaseErr
 	})
 	return count, err
 }
 
-func nativeEventReleaseCore(this uintptr) uintptr {
-	var state *nativeAutomationEventSinkState
-	var remaining uint32
-	shouldFree := false
-	func() {
-		nativeAutomationEventSinks.Lock()
-		defer nativeAutomationEventSinks.Unlock()
-		state = nativeAutomationEventSinks.items[this]
-		if state == nil {
-			return
-		}
-		count := state.refs.Load()
-		if count == 0 {
-			state = nil
-			return
-		}
-		remaining = state.refs.Add(^uint32(0))
-		if remaining == 0 {
-			delete(nativeAutomationEventSinks.items, this)
-			shouldFree = true
-		}
-	}()
+func nativeEventReleaseCore(this uintptr) (uintptr, error) {
+	nativeAutomationEventSinks.Lock()
+	state := nativeAutomationEventSinks.items[this]
 	if state == nil {
-		return 0
+		nativeAutomationEventSinks.Unlock()
+		return 0, nil
 	}
-	if !shouldFree {
-		return uintptr(remaining)
+	count := state.refs.Load()
+	if count > 1 {
+		remaining := state.refs.Add(^uint32(0))
+		nativeAutomationEventSinks.Unlock()
+		return uintptr(remaining), nil
 	}
-	_ = nativeEventFree(state.vtableStorage)
-	_ = nativeEventFree(state.objectStorage)
-	return 0
+	if count == 1 {
+		state.refs.Store(0)
+	}
+	// A zero reference count means the COM identity is dead. Keep its state
+	// registered until both VirtualFree calls succeed so the Go owner can
+	// retry a partial final-release cleanup without double-freeing memory.
+	nativeAutomationEventSinks.Unlock()
+	if err := nativeEventFreeSinkState(state); err != nil {
+		return 0, err
+	}
+	return 0, nil
+}
+
+func nativeEventFreeSinkState(state *nativeAutomationEventSinkState) error {
+	if state == nil {
+		return nil
+	}
+	state.freeMu.Lock()
+	defer state.freeMu.Unlock()
+	if !state.vtableFreed {
+		if err := nativeEventFree(state.vtableStorage); err != nil {
+			return fmt.Errorf("free event sink vtable: %w", err)
+		}
+		state.vtableFreed = true
+		state.vtableStorage = nil
+	}
+	if !state.objectFreed {
+		if err := nativeEventFree(state.objectStorage); err != nil {
+			return fmt.Errorf("free event sink object: %w", err)
+		}
+		state.objectFreed = true
+		state.objectStorage = nil
+	}
+	nativeAutomationEventSinks.Lock()
+	if nativeAutomationEventSinks.items[state.pointer] == state {
+		delete(nativeAutomationEventSinks.items, state.pointer)
+	}
+	nativeAutomationEventSinks.Unlock()
+	return nil
 }
 
 func nativeEventGetTypeInfoCount(this, count uintptr) uintptr {
