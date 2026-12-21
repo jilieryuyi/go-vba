@@ -156,3 +156,11 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Reused the existing VARIANTARG buffer partial-build, SAFEARRAY cleanup, and concurrent Clear/Close tests; no test file added.
 - [ ] Windows amd64 native Automation/Vet and Linux full-suite checks remain pending until Actions runners execute.
 - Commits: `d32d73142476af6d329923e4ec3af5c858a464bd`, `1a606bec7ea9ce28e26544ed75fcdae46810b5a9`.
+
+
+## 2026-12-21 — VARIANTARG build/close concurrency regression
+
+- [x] Audited VT_DISPATCH and VT_UNKNOWN marshalling: the VARIANTARG owns one AddRef'd copy, VariantClear releases that copy, and the source reference remains independently owned; existing tests assert the expected reference counts.
+- [x] Added `TestNativeAutomationVariantArgBufferBuildLeaseBlocksConcurrentScopeClose` to the existing Windows VARIANT test file. It blocks AddRef mid-build, races scope Close, then verifies Close waits for the lease and performs exactly one VariantClear/Release after registration.
+- [ ] Windows amd64 native tests/Vet and Linux full-suite validation remain pending CI execution.
+- Commit: `5f9f4d0e82d9f4a0d04d360ad04aa395f1727a87`.
