@@ -152,3 +152,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Updated existing Event Sink test call sites to pass typed pointers to the ByRef argument snapshot and DECIMAL helpers after their signatures changed. No new test file was created.
 - Commits: `6f10617f987fc176108076363b24a6609b3627d2`, `e2247620350a665b37deb1f16669231e0c177330`, `0588955e199130464a66a25bee702ac0a18f1865`.
 - Latest Actions run #26597 is queued; Windows compilation, native tests, and Vet remain unverified.
+
+## Event Sink name-pointer fixtures and typed-helper call-site audit (2026-12-21)
+
+- Existing GetIDsOfNames tests now keep their UTF-16 name pointers in `[]unsafe.Pointer` rather than integer arrays, so the Go collector can see the pointed-to name buffers while the native callback reads the ABI-compatible pointer array.
+- Updated the partial unknown-name test fixture in the same existing test file.
+- Audited changed Event Sink helper call sites across production and tests: `copyNativeAutomationEventArgument`, `copyNativeAutomationEventByRefArgument`, `readNativeAutomationDecimal`, and `writeNativeAutomationDecimal` now receive typed pointers consistently; stale uintptr call sites were corrected.
+- Commits: `83880410b38c2c7a6b3a16a7760b834ccc9b226b`, `6bd31bed295a1456e3d22d5ad4d9fbf9ef954a96`.
+- Latest observed Windows native Automation and Go Test jobs are still queued; source compilation and execution remain unverified.
