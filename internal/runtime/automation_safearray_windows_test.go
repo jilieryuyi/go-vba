@@ -309,6 +309,85 @@ func TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder(t *testin
 	if array.Pointer() != 0 { t.Fatal("array pointer remains non-zero after scope cleanup") }
 }
 
+func TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip(t *testing.T) {
+	oldCreate, oldPut := safeArrayCreateCall, safeArrayPutElementCall
+	oldDim, oldLower, oldUpper, oldGet := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayGetElementCall
+	oldClear, oldDestroy := variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall = oldCreate, oldPut
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayGetElementCall = oldDim, oldLower, oldUpper, oldGet
+		variantClearCall, safeArrayDestroyCall = oldClear, oldDestroy
+	}()
+
+	const arrayPointer = uintptr(0x667788)
+	lowers := []int32{7, -2, 4}
+	uppers := []int32{8, 0, 5}
+	stored := make(map[[3]int32]int32, 12)
+	safeArrayCreateCall = func(_, dimensions uintptr, _ unsafe.Pointer) (uintptr, error) {
+		if dimensions != 3 { t.Fatalf("SafeArrayCreate dimensions=%d, want 3", dimensions) }
+		return arrayPointer, nil
+	}
+	safeArrayPutElementCall = func(got uintptr, indices, element unsafe.Pointer) uintptr {
+		if got != arrayPointer { t.Fatalf("PutElement array=%#x", got) }
+		var key [3]int32
+		copy(key[:], unsafe.Slice((*int32)(indices), 3))
+		layout := (*nativeVARIANTARGLayout)(element)
+		if AutomationVARTYPE(layout.vt) != AutomationVTI4 { t.Fatalf("PutElement VARTYPE=%#x", layout.vt) }
+		stored[key] = int32(binary.LittleEndian.Uint32(layout.unionBytes()[:4]))
+		return 0
+	}
+	safeArrayGetDimCall = func(got uintptr) (uintptr, uintptr) {
+		if got != arrayPointer { t.Fatalf("GetDim array=%#x", got) }
+		return 3, 0
+	}
+	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = lowers[int(dimension)-1]
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, dimension uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = uppers[int(dimension)-1]
+		return 0
+	}
+	safeArrayGetElementCall = func(got uintptr, indices, output unsafe.Pointer) uintptr {
+		if got != arrayPointer { t.Fatalf("GetElement array=%#x", got) }
+		var key [3]int32
+		copy(key[:], unsafe.Slice((*int32)(indices), 3))
+		value, ok := stored[key]
+		if !ok { t.Fatalf("GetElement missing stored coordinate %v", key) }
+		layout := (*nativeVARIANTARGLayout)(output)
+		layout.vt = uint16(AutomationVTI4)
+		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], uint32(value))
+		return 0
+	}
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != arrayPointer { t.Fatalf("SafeArrayDestroy array=%#x", got) }
+		return 0
+	}
+
+	items := make([]AutomationValue, 12)
+	for i := range items { items[i] = AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1000+i*17)} }
+	input := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 4, Upper: 5}, {Lower: -2, Upper: 0}, {Lower: 7, Upper: 8}},
+		Value: items,
+	}
+	var scope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(input, &scope)
+	if err != nil { t.Fatalf("BuildNativeAutomationSafeArray: %v", err) }
+	if len(stored) != len(items) { t.Fatalf("stored coordinates=%d, want %d", len(stored), len(items)) }
+
+	for flat, want := range items {
+		got, err := array.Element(flat)
+		if err != nil { t.Fatalf("Element(%d): %v", flat, err) }
+		if got.VARTYPE != AutomationVTI4 || got.Value != want.Value {
+			t.Fatalf("Element(%d)=%#v, want %#v", flat, got, want)
+		}
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close: %v", err) }
+	if array.Pointer() != 0 { t.Fatal("SAFEARRAY pointer remains non-zero after cleanup") }
+}
+
 func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
 	portable := []ArrayBound{{Lower: 2, Upper: 3}, {Lower: -1, Upper: 1}}
 	got, err := nativeSafeArrayBounds(portable)
