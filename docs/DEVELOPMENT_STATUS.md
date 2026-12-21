@@ -25600,3 +25600,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - References: https://man.openbsd.org/OpenBSD-8.0/intro.2 and https://man.openbsd.org/OpenBSD-current/intro.2.
 - CI checkpoint: main push run #28443 (ID 50904272402), commit 8e0cae2fbbb078a45a9e77c97816340b7f781fb5, has Linux, Windows, and macOS jobs queued with no runner IDs, steps, or logs. This is runner-allocation blockage tracked by Issue #10, not a source failure and not a passing validation.
 - Runtime validation remains pending; continue independent WAL work and inspect/fix actual runner-reported failures when jobs execute.
+
+
+## 2026-12-22 — FreeBSD 16 WAL lease marker exclusive quarantine
+
+- Implemented FreeBSD 16-only descriptor-relative atomic marker quarantine using syscall 602 (`renameat2`) with `AT_RENAME_NOREPLACE=1`. The runtime gate checks `kern.osreldate >= 1600000`, so FreeBSD 15.x does not invoke the new syscall.
+- Quarantine names use 128 bits of randomness and exclusive rename. The moved entry is reopened with `O_NOFOLLOW`, checked against the original inode/type/single-link identity, and removed only after verification. Failure paths restore with no-replace semantics and preserve any conflicting replacement.
+- Unsupported filesystem semantics (including `EOPNOTSUPP`) fail closed; no ordinary `Renameat` fallback is attempted. FreeBSD pre-16 and the other BSDs retain their prior descriptor-relative unlink path and its documented final-component race limitation.
+- Added grouped tests in `host_argument_platform_nonlinux_test.go`: a no-op hook asserts the FreeBSD 16 atomic success path actually executes; a replacement hook verifies the unverified replacement is restored and both payloads survive. The test skips on pre-16 FreeBSD.
+- Commits: implementation `fe048016`; initial regression `d9e235b9`; success-path assertion `90ec2f10`; source comment clarification recorded in the subsequent documentation sequence.
+- Validation: not executed locally. Native FreeBSD 16 execution is required to validate syscall ABI/flag behavior; FreeBSD 15 and BSD cross-compilation, full suite, race, and vet remain pending runner execution. Do not treat a queued job as a pass.
+- CI remains tracked by Issue #10; inspect the latest workflow jobs and fix any actionable runner-reported failures.
