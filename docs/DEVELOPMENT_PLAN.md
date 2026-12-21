@@ -18640,3 +18640,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add deterministic same-name replacement coverage for each selected platform-specific mutation seam, keeping tests grouped in `host_argument_transaction_registry_wal_other_test.go` or the existing platform test file.
 - [ ] Keep the generic fallback limitation documented until a verified identity-safe unlink primitive exists; run platform-native tests when CI runners are available.
 - Progress: feasibility audit complete; no unsafe generic mutation added. Darwin has a stronger exclusive-quarantine implementation, while other fallback targets retain a documented pathname replacement race.
+
+
+## 2026-12-22 — BSD/AIX/Solaris writer-lease removal primitive audit
+
+- [x] Inspect BSD writer-lease marker cleanup: FreeBSD 16.0 is gated on `kern.osreldate` and uses syscall 602 (`renameat2` with `RENAME_NOREPLACE`) for exclusive quarantine; older FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative `unlinkat` after identity checks, but retain a final-component replacement race.
+- [x] Confirm the BSD implementation refuses the deterministic pre-quarantine hook on targets/releases without the exclusive rename primitive rather than pretending the hook or check-then-unlink is atomic.
+- [x] Inspect AIX/Solaris writer-lease marker cleanup: it uses descriptor-relative `unlinkat`, validates the opened marker identity and single-link property, and explicitly rejects the pre-quarantine hook because atomic quarantine is not implemented there.
+- [x] Distinguish writer-lease marker cleanup from stale snapshot-temp cleanup: the latter still uses the shared pathname cleanup fallback on these Unix targets and must be audited separately; the marker helper's descriptor-relative unlink does not close that snapshot-temp race.
+- [ ] Validate the FreeBSD 16 syscall number, ABI, flags, and release gate against native FreeBSD 16 headers/runtime before treating exclusive quarantine as CI-verified.
+- [ ] Investigate whether supported no-replace rename primitives exist for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not replace `unlinkat` with ordinary rename.
+- [ ] Add/extend tests in existing grouped platform test files for the exact platform/release guarantees, and run native BSD/AIX/Solaris validation when runners are available.
+- Progress: source-level primitive inventory complete; FreeBSD 16 has a guarded exclusive-quarantine path, while older/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
