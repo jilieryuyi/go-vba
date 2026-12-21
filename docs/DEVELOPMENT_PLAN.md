@@ -13557,3 +13557,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Status: regression authored and committed; runtime validation pending. No test pass is claimed.
 - Test commit: `f752e8d13a3c2b27f342dd7e3aa7d2049c47b734`.
 - Next: inspect the latest Actions run; then continue auditing Event Sink lifetime and SAFEARRAY/UDT cleanup boundaries without duplicating existing test modules.
+
+
+## 2026-12-21 — Connection Point failed-Advise cleanup in-flight Close guard
+
+- [x] Extend the existing `internal/runtime/automation_connection_point_windows_test.go` with a concurrency regression for `NativeAutomationAdviseError.RetryCleanup`.
+- [x] Block native Unadvise after a failed Advise returned a cleanup cookie; verify the cookie remains visible while cleanup is in flight.
+- [x] Verify concurrent Connection Point Close is rejected and native Release is not called until Unadvise completes.
+- [x] Verify successful cleanup clears the cookie/reservation and permits exactly one final Release.
+- [x] Reuse the existing Connection Point Windows test module; no new test file.
+- [ ] Windows amd64 native execution/Vet and Linux full test/race/Vet remain pending GitHub Actions.
+- Status: concurrency regression authored and committed; runtime validation pending. No test pass is claimed.
+- Test commit: `6786fbd9585ffb7810f1b2232a68d24d931425d3`.
