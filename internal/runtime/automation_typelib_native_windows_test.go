@@ -627,6 +627,11 @@ func TestNativeAutomationResolveNestedTypeDesc(t *testing.T) {
 }
 
 func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.T) {
+	for _, vt := range []uint16{0x1003, 0x2003, 0x4003, 0x8003} {
+		if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: vt}, 0); err == nil {
+			t.Errorf("TYPEDESC VARTYPE 0x%04X with modifier bits was accepted", vt)
+		}
+	}
 	if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: 26}, 0); err == nil {
 		t.Fatal("nil pointer TYPEDESC was accepted")
 	}
