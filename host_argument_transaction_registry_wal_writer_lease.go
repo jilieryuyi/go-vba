@@ -130,7 +130,8 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo}
 	if err := verifyHostArgumentTransactionWALWriterDirectory(lease); err != nil {
-		return nil, err
+		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
+		return nil, errors.Join(err, cleanupErr)
 	}
 	hostArgumentTransactionWALWriterLeases.byPath[walPath] = &hostArgumentTransactionWALWriterLeaseEntry{lease: lease, refs: 1}
 	return lease, nil
