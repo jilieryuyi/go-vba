@@ -2559,3 +2559,36 @@ func TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries(t *testing.
 	}
 }
 
+func TestRecoveryLeaseMarkerQuarantinePreservesSameContentReplacement(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	const name = "marker.json"
+	path := filepath.Join(root, name)
+	originalPath := path + ".original"
+	payload := []byte(`{"version":2,"token":"same-content"}`)
+	if err := os.WriteFile(path, payload, 0600); err != nil { t.Fatal(err) }
+	originalInfo, err := os.Lstat(path)
+	if err != nil { t.Fatal(err) }
+
+	err = removeRecoveryEntryAtRootWithHooks(root, identity, name, payload, func(gotPath string) error {
+		if gotPath != path { t.Fatalf("pre-quarantine path=%q want=%q", gotPath, path) }
+		if err := os.Rename(path, originalPath); err != nil { return err }
+		return os.WriteFile(path, payload, 0600)
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "replacement restored") {
+		t.Fatalf("removal error=%v, want same-content replacement rejection", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("replacement marker changed: data=%q err=%v", got, err)
+	}
+	movedInfo, err := os.Lstat(originalPath)
+	if err != nil || !os.SameFile(originalInfo, movedInfo) {
+		t.Fatalf("original marker identity was not preserved: info=%v err=%v", movedInfo, err)
+	}
+	original, err := os.ReadFile(originalPath)
+	if err != nil || !bytes.Equal(original, payload) {
+		t.Fatalf("original marker content changed: data=%q err=%v", original, err)
+	}
+}
