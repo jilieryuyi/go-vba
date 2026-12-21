@@ -21272,9 +21272,29 @@ func TestRecoveryLeaseMarkerRootReadAndRemove(t *testing.T) {
 	got, err := readRecoveryLeaseMarkerAtRoot(root, identity, name)
 	if err != nil { t.Fatal(err) }
 	if string(got) != string(want) { t.Fatalf("marker=%q want=%q", got, want) }
-	if err := removeRecoveryEntryAtRoot(root, identity, name); err != nil { t.Fatal(err) }
+	if err := removeRecoveryEntryAtRoot(root, identity, name, want); err != nil { t.Fatal(err) }
 	if _, err := os.Lstat(filepath.Join(root, name)); !os.IsNotExist(err) {
 		t.Fatalf("marker remains after relative unlink: %v", err)
+	}
+}
+
+func TestRecoveryLeaseMarkerRootRemovalRejectsReplacedContents(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	const name = "marker.json"
+	original := []byte(`{"version":2,"token":"original"}`)
+	replacement := []byte(`{"version":2,"token":"replacement"}`)
+	path := filepath.Join(root, name)
+	if err := os.WriteFile(path, original, 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path+".new", replacement, 0600); err != nil { t.Fatal(err) }
+	if err := os.Rename(path+".new", path); err != nil { t.Fatal(err) }
+	if err := removeRecoveryEntryAtRoot(root, identity, name, original); err == nil {
+		t.Fatal("removal accepted a replacement marker with different contents")
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != string(replacement) {
+		t.Fatalf("replacement marker changed: got=%q err=%v", got, err)
 	}
 }
 
