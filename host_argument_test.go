@@ -31954,3 +31954,47 @@ func TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker(t *testin
 		t.Fatal("original marker is empty")
 	}
 }
+
+
+// TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker verifies
+// that a failed final directory verification cleans up the marker when the
+// parent directory and marker still belong to the acquire attempt.
+func TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker(t *testing.T) {
+	parent := t.TempDir()
+	directory := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(directory, "registry.wal")
+	markerPath := walPath + ".writer-lock"
+	injected := errors.New("injected final directory verification failure")
+
+	originalVerify := verifyHostArgumentTransactionWALWriterDirectoryAfterCreate
+	t.Cleanup(func() { verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = originalVerify })
+	verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = func(*hostArgumentTransactionWALWriterLease) error {
+		return injected
+	}
+
+	lease, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	if lease != nil {
+		t.Fatal("acquire returned a lease after injected final verification failure")
+	}
+	if !errors.Is(err, injected) {
+		t.Fatalf("acquire error = %v, want injected verification cause", err)
+	}
+	if strings.Contains(err.Error(), "refusing") {
+		t.Fatalf("acquire unexpectedly reported a cleanup refusal: %v", err)
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("owned marker after successful rollback: stat error = %v, want not-exist", err)
+	}
+
+	verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = originalVerify
+	lease, err = acquireHostArgumentTransactionWALWriterLease(walPath)
+	if err != nil {
+		t.Fatalf("acquire after successful rollback: %v", err)
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(walPath, lease); err != nil {
+		t.Fatalf("release lease after rollback regression: %v", err)
+	}
+}
