@@ -1,3 +1,13 @@
+## 2026-12-22 — Linux WAL snapshot hard-link and orphan-temp cleanup
+
+- [x] Close a platform gap found during cross-platform audit: Linux snapshot opens used `O_NOFOLLOW` and regular-file checks but did not enforce the same single-hard-link invariant as WAL opens.
+- [x] Apply `verifyHostArgumentTransactionWALSingleLink` to the descriptor opened relative to the pinned WAL directory; stat and read paths share this checked opener.
+- [x] Align Linux checkpoint temporary names with `walSnapshotTempPatternPrefix(snapshotPath)`, allowing startup stale-temp cleanup to recognize only the current WAL's owned naming namespace. Previously Linux used a global `.wal-snapshot-` prefix that the cleanup routine never matched.
+- [x] Add Linux regression coverage for hard-linked snapshot rejection and stale-temp cleanup in the existing `host_argument_platform_linux_test.go`.
+- [ ] Run Linux focused/full/race/vet suites and Windows/macOS CI; no runner result is claimed until queued workflows execute.
+- [ ] Continue reviewing portable publication and cleanup path-replacement windows under the documented trusted-parent-directory precondition.
+- Progress: Linux snapshot hard-link aliases now fail closed; Linux-generated orphan temp files now use the exact per-snapshot namespace scanned at startup.
+
 ## 2026-12-22 — Portable WAL snapshot symlink hardening
 
 - [x] Audit the shared non-Linux snapshot read/stat/open helpers; the previous implementation followed symlinks through `os.ReadFile`, `os.Stat`, and `os.Open`.
