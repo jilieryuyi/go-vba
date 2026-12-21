@@ -1625,3 +1625,15 @@ func TestNativeAutomationReleaseCOMPointerRetainsFailedReleaseForRetry(t *testin
 		t.Fatalf("Release attempts after idempotent retry = %d, want 2", attempts)
 	}
 }
+
+
+func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
+	vtable := []uintptr{0, 0, 0, 1}
+	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	keepAlive := func() {
+		runtime.KeepAlive(object)
+		runtime.KeepAlive(vtable)
+	}
+	return pointer, keepAlive
+}
