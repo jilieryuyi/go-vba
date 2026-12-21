@@ -2,7 +2,8 @@
 
 - [x] Fix the retry gap in `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease`: when a prior attempt removed the marker but directory sync failed, a later verified cleanup now retries the pinned-directory durability barrier even though the marker is absent.
 - [x] Keep the production API unchanged; add an invocation-scoped internal sync seam for deterministic regression coverage.
-- [x] Add `TestRemoveVerifiedStaleWALWriterLeaseRetriesDirectorySyncWhenMarkerAbsent` to the existing `host_argument_test.go`; inject one sync failure, retry successfully, and assert the marker remains absent.
+- [x] Add `TestRemoveVerifiedStaleWALWriterLeaseRetriesDirectorySyncWhenMarkerAbsent` to the existing `host_argument_test.go`; create a valid stale marker, inject a sync failure after the production cleanup path unlinks it, then retry with the marker absent and assert the durability callback runs again.
+- [x] Strengthen the regression to exercise the actual marker-validation and unlink path rather than starting with an already-absent marker (follow-up test commit `b5f29e34`).
 - [x] Commit implementation and regression directly to `main` (`5a3916ba`, `58161459`).
 - [ ] Run focused WAL lease tests, full suite, race, vet, and native platform CI.
 - Progress: stale-marker cleanup now has the same retryable durability-barrier behavior as failed-create and in-process release cleanup. Regression is committed but not yet runner-verified.
