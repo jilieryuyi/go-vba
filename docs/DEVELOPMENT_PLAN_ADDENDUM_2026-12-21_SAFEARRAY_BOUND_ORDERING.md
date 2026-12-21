@@ -109,3 +109,11 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [x] Made disown atomic with the owning-scope state check: reject after close is requested, during cleanup, or while a scope lease is active.
 - [x] Added a Windows SAFEARRAY regression that blocks an in-flight scope close, attempts `TransferToVariant`, and verifies transfer is rejected and the scope remains the sole cleanup owner.
 - [ ] CI pending for the code and regression commits; local test execution is not available here.
+
+## Active-use lease ownership regression
+
+- [x] Added a focused resource-scope test proving Disown is rejected while an active-use lease exists.
+- [x] Verified rejected Disown leaves the resource registered and does not run cleanup.
+- [x] Verified Disown succeeds after lease release, detaches the resource, and prevents later scope cleanup.
+- [x] Reviewed recursive SAFEARRAY construction: each nested descriptor is temporarily owned by the VARIANT until VariantClear; failed VariantClear remains scope-owned and dependency ordering delays outer destruction.
+- [ ] CI pending for the lease regression commit; no local execution is available here.
