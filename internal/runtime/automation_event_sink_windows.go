@@ -304,6 +304,51 @@ var nativeAutomationEventSinks = struct {
 	items map[uintptr]*nativeAutomationEventSinkState
 }{items: make(map[uintptr]*nativeAutomationEventSinkState)}
 
+
+// NativeAutomationEventSinkAllocationCleanupError retains native allocations
+// when construction fails and VirtualFree cannot complete. RetryCleanup may be
+// called after the original allocation failure without repeating allocation.
+type NativeAutomationEventSinkAllocationCleanupError struct {
+	Cause error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *NativeAutomationEventSinkAllocationCleanupError) Error() string {
+	if err == nil { return "<nil>" }
+	return fmt.Sprintf("%v (event sink allocation cleanup remains pending)", err.Cause)
+}
+func (err *NativeAutomationEventSinkAllocationCleanupError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Cause
+}
+func (err *NativeAutomationEventSinkAllocationCleanupError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil { return nil }
+	return err.Cleanup.Close()
+}
+
+func cleanupNativeAutomationEventSinkAllocations(objectStorage, vtableStorage unsafe.Pointer, cause error) error {
+	var cleanup AutomationResourceScope
+	var retainErr error
+	// Reverse construction order: vtable before object.
+	if vtableStorage != nil {
+		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(vtableStorage) }); err != nil {
+			retainErr = errors.Join(retainErr, err)
+		}
+	}
+	if objectStorage != nil {
+		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(objectStorage) }); err != nil {
+			retainErr = errors.Join(retainErr, err)
+		}
+	}
+	cleanupErr := cleanup.Close()
+	if joined := errors.Join(retainErr, cleanupErr); joined != nil {
+		return &NativeAutomationEventSinkAllocationCleanupError{
+			Cause: errors.Join(cause, joined), Cleanup: &cleanup,
+		}
+	}
+	return cause
+}
+
 func nativeEventAlloc(size uintptr) (unsafe.Pointer, error) {
 	address, _, callErr := nativeEventVirtualAlloc.Call(0, size, nativeCOMMemCommitReserve, nativeCOMPageReadWrite)
 	if address == 0 {
@@ -325,6 +370,10 @@ func nativeEventFree(pointer unsafe.Pointer) error {
 }
 
 var nativeEventFreeCall = nativeEventFree
+
+// Keep allocation injectable so partial-construction cleanup can be tested
+// without depending on operating-system allocation failures.
+var nativeEventAllocCall = nativeEventAlloc
 
 func nativeEventState(this uintptr) *nativeAutomationEventSinkState {
 	nativeAutomationEventSinks.RLock()
@@ -1626,10 +1675,26 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler, nameIDs map[string]int32, members map[int32]NativeAutomationEventMember) (*NativeAutomationEventSink, error) {
 	if handler == nil { return nil, errors.New("nil COM event handler") }
 	if outgoingIID == nativeCOMIIDUnknown || outgoingIID == nativeCOMIIDDispatch { return nil, errors.New("outgoing event IID must be a custom interface IID") }
-	objectStorage, err := nativeEventAlloc(24)
+	// Validate all fallible metadata before allocating native memory.
+	normalizedNames := make(map[string]int32, len(nameIDs))
+	for name, id := range nameIDs {
+		if strings.TrimSpace(name) == "" { return nil, errors.New("event name cannot be empty") }
+		normalizedNames[strings.ToLower(name)] = id
+	}
+	parameterNameIDs := make(map[int32]map[string]int32, len(members))
+	for memberID, member := range members {
+		parameterIDs := make(map[string]int32, len(member.Parameters))
+		for _, parameter := range member.Parameters {
+			parameterIDs[strings.ToLower(parameter.Name)] = parameter.DISPID
+		}
+		parameterNameIDs[memberID] = parameterIDs
+	}
+	objectStorage, err := nativeEventAllocCall(24)
 	if err != nil { return nil, err }
-	vtableStorage, err := nativeEventAlloc(7 * unsafe.Sizeof(uintptr(0)))
-	if err != nil { _ = nativeEventFree(objectStorage); return nil, err }
+	vtableStorage, err := nativeEventAllocCall(7 * unsafe.Sizeof(uintptr(0)))
+	if err != nil {
+		return nil, cleanupNativeAutomationEventSinkAllocations(objectStorage, nil, err)
+	}
 	object := uintptr(objectStorage)
 	vtable := uintptr(vtableStorage)
 	slots := unsafe.Slice((*uintptr)(vtableStorage), 7)
@@ -1641,16 +1706,6 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 	slots[5] = nativeEventGetIDsOfNamesCallback
 	slots[6] = nativeEventInvokeCallback
 	*(*uintptr)(objectStorage) = vtable
-	normalizedNames := make(map[string]int32, len(nameIDs))
-	for name, id := range nameIDs { if strings.TrimSpace(name) == "" { _ = nativeEventFree(vtableStorage); _ = nativeEventFree(objectStorage); return nil, errors.New("event name cannot be empty") }; normalizedNames[strings.ToLower(name)] = id }
-	parameterNameIDs := make(map[int32]map[string]int32, len(members))
-	for memberID, member := range members {
-		parameterIDs := make(map[string]int32, len(member.Parameters))
-		for _, parameter := range member.Parameters {
-			parameterIDs[strings.ToLower(parameter.Name)] = parameter.DISPID
-		}
-		parameterNameIDs[memberID] = parameterIDs
-	}
 	state := &nativeAutomationEventSinkState{
 		pointer: object, objectStorage: objectStorage, vtable: vtable, vtableStorage: vtableStorage,
 		handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames,
