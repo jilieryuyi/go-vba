@@ -17338,3 +17338,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Refactor lease ownership to retain the pinned directory handle through marker write, directory durability sync, and cleanup; current path-based post-create sync/cleanup remains a separately tracked race window.
 - [ ] Runtime validation and CI remain pending runner assignment.
 - Progress: Linux early-cleanup hardening committed as 98e2c1fb; pinned-handle lifecycle refactor remains open.
+## WAL writer lease read/close error aggregation
+
+- [x] Preserve marker close errors when release-time marker reads fail.
+- [x] Preserve marker close errors when verified-stale marker reads fail.
+- [x] Keep read and close failures independently discoverable through `errors.Join`.
+- [ ] Retain one pinned parent-directory handle across marker creation, directory durability sync, failed-create cleanup, and final release; current implementation still reopens the parent path in later phases.
+- [ ] Runtime validation and CI remain pending runner assignment.
+- Progress: read/close error aggregation committed as 15f43d02; pinned-directory lifecycle work remains open.
