@@ -28,3 +28,15 @@ Progress: 1/5 audit/remediation work packages complete (20%); diagnostic extract
 ## Validation rule
 
 A queued or in-progress run is not a pass. A job-level green result is not a full workflow pass if the final enforcement step fails. Record Linux and Windows results independently, including formatting, tests, race, vet, and cross-compilation stages where applicable.
+
+
+## A3 continuation — transactional ByRef VARIANT replacement
+
+- Checkpoint HEAD: 6d02f7c2cc78b34110b057f727c2af20e0a0dbd6.
+- [x] Found a failure-atomicity gap in non-array VT_BYREF|VT_VARIANT replacement: the existing cell was cleared before the replacement had been marshalled.
+- [x] Stage the replacement in a temporary native VARIANT and register its cleanup in the existing call resource scope before touching the original cell.
+- [x] Hold a scope-use lease through staging, original-cell clear, transfer into the caller cell, and temporary cleanup; failed original VariantClear leaves the old cell intact and the staged replacement scope-owned.
+- [x] Add two regressions in the existing automation_byref_windows_test.go for marshal failure and failed original-cell clear/retained cleanup; no new test file.
+- [ ] Verify Windows amd64 compile/native tests/Vet and Linux suite. Latest run [#50708849102](https://github.com/jilieryuyi/go-vba/actions/runs/50708849102) for the checkpoint HEAD is queued; no job steps have started and no pass is claimed.
+- Commits: d652a404e12a5737699fe0ef8acf96bb5b8aefd6, b65ac57e84091d56621e7cd16c271e8b540fc142, 80d05574cd66353ea817100832c834b592995a78, 6d02f7c2cc78b34110b057f727c2af20e0a0dbd6.
+- Status: A3 implementation/regression authoring increment complete; validation remains pending. A2/A3/A4 remain in progress and A5 remains pending.
