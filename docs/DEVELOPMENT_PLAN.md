@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL unlink audit and CI execution checkpoint
+
+- [x] Reconcile the latest main-branch source/documentation state: portable marker cleanup rejects parent-directory substitution and marker regular-file/symlink substitutions observable before unlink; Linux quarantine recovery and Windows handle-relative retry/reparse regressions remain grouped in their existing platform test files.
+- [x] Confirm the portable fallback limitation is explicit: it validates the pinned parent and rechecks the final entry, but the final pathname-based `os.Remove` resolves the name again and cannot atomically condition deletion on the previously inspected inode.
+- [x] Confirm no new test file is needed for this checkpoint; retain related cases in `host_argument_test.go`, `host_argument_platform_nonlinux_test.go`, `host_argument_platform_linux_test.go`, and `host_argument_platform_windows_test.go`.
+- [x] Inspect latest push workflow for main HEAD `0368815854a80d0820005b201ff4f129b35ec35d`: run `50895301857` (#28366); Linux, Windows, and macOS jobs are all queued with `steps=null`, no logs, and no runner execution evidence.
+- [ ] Keep Issue #10 open; obtain actual runner assignment and inspect real focused/full/race/vet/native-platform results. Queued jobs are not validation, and no test pass is claimed.
+- [ ] Resolve the portable final-component unlink boundary only with a genuinely atomic entry-identity deletion primitive, or explicitly constrain the threat model/API contract. Parent-relative `unlinkat` alone does not solve compare-and-unlink. Do not add a syscall/dependency or claim race-free deletion without proof.
+- Progress: pre-unlink parent/marker substitution regressions and security documentation are complete; runner-backed validation and atomic portable final-component deletion remain open. Continue source-level WAL review while CI is queued.
+
 ## 2026-12-22 — Portable WAL unlink limitation made explicit
 
 - [x] Clarify the non-Linux fallback source comment: identity checks reject substitutions observed before unlink, but pathname-based `os.Remove` re-resolves the final component and cannot provide atomic identity-conditional deletion.
