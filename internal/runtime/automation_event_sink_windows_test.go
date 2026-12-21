@@ -148,6 +148,26 @@ func TestNativeAutomationEventCallRejectsMissingDeclaredByRefArgument(t *testing
 	}
 }
 
+func TestNativeAutomationEventCallPreservesDeclaredByRefInputDirection(t *testing.T) {
+	call := NativeAutomationEventCall{
+		DISPID: 94,
+		Arguments: []NativeAutomationEventArgument{{
+			Value: Long(42), VARTYPE: AutomationVTI4, ByReference: true,
+		}},
+	}
+	arguments, err := call.AutomationArguments([]NativeAutomationEventParameter{{
+		Name: "InputValue", DISPID: 0, Direction: "in", ByReference: true,
+	}})
+	if err != nil { t.Fatal(err) }
+	if len(arguments) != 1 { t.Fatalf("argument count=%d want=1", len(arguments)) }
+	if !arguments[0].ByReference || arguments[0].Direction != "in" {
+		t.Fatalf("ByRef [in] metadata=%+v; want ByReference=true and Direction=in", arguments[0])
+	}
+	if got, err := arguments[0].Value.Int64(); err != nil || got != 42 {
+		t.Fatalf("ByRef [in] snapshot=%v, err=%v; want 42", got, err)
+	}
+}
+
 func TestNativeAutomationEventCallKeepsBorrowedByRefObjectUncloned(t *testing.T) {
 	object := &automationOwnedObjectFixture{}
 	value := ObjectValue(object)
