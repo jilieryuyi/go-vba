@@ -24676,3 +24676,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Await Actions #27187 (run ID 50754901888) and inspect both jobs/logs. Earlier runs #27183–#27186 were cancelled while newer commits superseded them; do not treat cancellation or pending-without-jobs as validation.
 - [ ] Once CI reaches tests, investigate any actual remaining Project attribute / TypeLib metadata failures based on fresh logs, then run the full matrix to completion.
 - Progress: one additional syntax-fix commit `e989626a`; current validation is pending, not passed.
+
+
+## 2026-12-21 — CI workflow hardening follow-up
+
+- [x] Quote the Windows PowerShell coverage-profile argument as one native-process argument (`"-coverprofile=coverage.out"`) to avoid PowerShell argument splitting observed in the previous Windows log (Go interpreted the trailing `.out` as a package path).
+- [ ] Re-run the full Linux and Windows validation matrix on the updated workflow. The latest source commit `365d9cb4` currently has no associated push run in the Actions lookup; earlier run #27189 was cancelled when superseded. Do not mark CI green until fresh jobs complete.
+- Progress: workflow-only hardening committed; source/test compile fixes remain pending CI confirmation.
