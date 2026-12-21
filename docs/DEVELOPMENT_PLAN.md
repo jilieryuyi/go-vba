@@ -14255,3 +14255,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing Connection Point Windows test module.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: deterministic malformed-vtable cleanup/retry regression committed; runner-backed validation remains pending.
+
+
+## 2026-12-21 — Connection Point invalid Advise vtable rollback regression
+
+- [x] Inject a NULL IConnectionPoint::Advise vtable entry and verify no indirect COM call is attempted.
+- [x] Verify the operation reservation is rolled back, leaving no phantom active subscription.
+- [x] Verify Connection Point Close succeeds after the rejected Advise attempt.
+- [x] Keep the regression in the existing Connection Point Windows test file.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: malformed Advise entry and operation-reservation rollback regression committed; executable CI validation remains pending.

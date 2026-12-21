@@ -1781,3 +1781,31 @@ func TestNativeAutomationEventSubscriptionUnadviseInvalidVTableEntryIsRetryable(
 		t.Fatalf("Close after successful retry: %v", err)
 	}
 }
+
+
+func TestNativeAutomationConnectionPointAdviseRejectsNullVTableEntryAndRollsBack(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	vtable := (*[7]uintptr)(unsafe.Pointer(pointObject.object[0]))
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	nativeCOMReleaseCall = func(_, _ uintptr) {}
+
+	vtable[5] = 0
+	if subscription, err := point.Advise(0x1234); err == nil || subscription != nil || !strings.Contains(err.Error(), "vtable entry is NULL") {
+		t.Fatalf("Advise with NULL vtable entry subscription=%v error=%v; want validation error and no subscription", subscription, err)
+	}
+	point.mu.Lock()
+	active := point.activeSubscriptions
+	point.mu.Unlock()
+	if active != 0 {
+		t.Fatalf("active subscriptions after rejected Advise=%d; want reservation rolled back to zero", active)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("Close after rejected Advise: %v", err)
+	}
+	if !point.closed || point.pointer != 0 {
+		t.Fatalf("point state after Close: closed=%v pointer=%#x; want closed/zero", point.closed, point.pointer)
+	}
+}
