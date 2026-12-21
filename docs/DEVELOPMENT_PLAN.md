@@ -16725,3 +16725,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression in the existing `host_argument_test.go` that injects primary, close, and remove errors and verifies all remain discoverable with `errors.Is`.
 - [ ] Run focused/full/race/Vet validation on Linux, macOS, and Windows; CI is still queued and runtime validation is pending.
 - Progress: implementation and regression committed as `55492adb93f1e6a8c6470687d1fa47d90f5d20a4` and `4c27c380fad8f4abaf2c06580427bae5cb5f57be`.
+
+
+## 2026-12-22 — Scope WAL writer-lease verification fault injection
+
+- [x] Remove the mutable package-level `verifyHostArgumentTransactionWALWriterDirectoryAfterCreate` callback; tests no longer replace process-wide state.
+- [x] Preserve `acquireHostArgumentTransactionWALWriterLease` as the production entry point and route it through a private per-call verifier helper. A nil verifier uses the unchanged production directory-identity check.
+- [x] Convert both post-create rollback regressions in the existing `host_argument_test.go` WAL group to inject local callbacks; retain coverage for replacement-directory refusal and successful owned-marker rollback.
+- [x] Keep test placement consolidated; no new test file or package-level mutable test hook was introduced.
+- [ ] Run the focused WAL writer-lease tests, full Linux/Windows/macOS suites, race tests, and Vet on assigned runners; inspect actual job logs and fix any executed failures.
+- [ ] Continue auditing other package-level mutable test seams and confirm whether any additional callbacks require per-call injection or serialization.
+- Progress: implementation committed as `d6f58bbdb0b75027cd102cc332687862fbaed343`; grouped regressions committed as `884c09f201c39d16a6d82ddb8189ada1690b187d`. The latest observed push run for the preceding HEAD was queued with all three jobs unassigned; this change has not yet been runtime-validated.
