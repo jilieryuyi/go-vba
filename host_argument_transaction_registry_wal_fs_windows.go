@@ -10,6 +10,19 @@ import (
 	"syscall"
 )
 
+// cleanupStaleWALSnapshotTempsAtDirectory brackets the portable pathname
+// cleanup with checks that the parent path still identifies the pinned WAL
+// directory. Unlike the Linux implementation, this fallback cannot make each
+// unlink directory-relative.
+func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
+	}
+	cleanupErr := cleanupStaleWALSnapshotTemps(walPath + ".snapshot")
+	verifyErr := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil)
+	return errors.Join(cleanupErr, verifyErr)
+}
+
 // removeHostArgumentTransactionWALLeaseMarker deletes the verified marker
 // through a handle opened relative to the expected directory handle. Unlike
 // os.Remove(path), the final disposition applies to the opened file object,
