@@ -26295,6 +26295,59 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailure
 }
 
 
+func TestHostArgumentTransactionRegistryWALCheckpointRetriesAfterSnapshotDirectorySyncFailure(t *testing.T) {
+	for _, compact := range []bool{false, true} {
+		name := "checkpoint"
+		if compact { name = "compact-checkpoint" }
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name+".wal")
+			wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+			if err != nil { t.Fatal(err) }
+			defer wal.Close()
+			record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, name+"-retry")
+			if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+			if compact { wal.compactCheckpointEnabled = true }
+
+			injected := errors.New("injected one-shot snapshot directory sync failure")
+			failed := false
+			wal.publishSnapshot = func(snapshotPath string, data []byte) error {
+				if err := writeAtomicWALSnapshot(snapshotPath, data); err != nil { return err }
+				if !failed {
+					failed = true
+					return injected
+				}
+				return nil
+			}
+			checkpoint := wal.Checkpoint
+			if compact { checkpoint = wal.CompactCheckpoint }
+			if _, err := checkpoint(); !errors.Is(err, injected) {
+				t.Fatalf("first checkpoint error=%v, want injected directory sync failure", err)
+			}
+			if state := wal.State(); state.Poisoned {
+				t.Fatalf("WAL poisoned after snapshot publication failure: %+v", state)
+			}
+			wal.publishSnapshot = nil
+			if _, err := checkpoint(); err != nil {
+				t.Fatalf("retry checkpoint after durable publication: %v", err)
+			}
+			if compact {
+				if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
+					t.Fatalf("compact history after successful retry=%v, want history unavailable", err)
+				}
+				current, err := wal.CurrentRecords()
+				if err != nil || len(current) != 1 || current[0] != record {
+					t.Fatalf("compact current records=(%+v,%v), want original record", current, err)
+				}
+			} else {
+				entries, err := wal.Entries()
+				if err != nil || len(entries) != 1 || entries[0].Record != record {
+					t.Fatalf("checkpoint entries=(%+v,%v), want original record", entries, err)
+				}
+			}
+		})
+	}
+}
+
 func TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "compact-append-mixed-concurrency.wal")
 	first, err := OpenHostArgumentTransactionRegistryWAL(path)
