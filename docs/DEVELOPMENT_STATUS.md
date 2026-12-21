@@ -25254,3 +25254,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Commits: test `a09e4e7980bdfec5201e09d5404d86b93f7b5c68`; follow-up correction `38a1e6333e520810ce4e210075ff6dbaaed3ac83`.
 - Validation: no local Go test execution is claimed. Latest observed Actions run #27959 remains queued with all three jobs queued; runner-backed validation remains pending.
 - Plan update: `6d154a06b4851c546bf3cad15abd90693be3fe1f`.
+
+
+## 2026-12-22 — Linux no-replace regression checkpoint
+
+- Inspected the committed test source for TestLinuxRenameAt2NoReplacePreservesExistingDestination; it opens the temporary directory, passes its FD to renameat2NoReplace, expects EEXIST, and verifies both payloads remain intact.
+- The test is grouped in host_argument_platform_linux_test.go; no new test file was added.
+- Latest inspected Actions run #27959 (ID 50851807044) still reports Linux, Windows, and macOS jobs queued with no executed steps. A push-run lookup for the new test/docs commits returned no associated run. No runner-backed pass or source failure is claimed.
+- No local Go test execution is claimed.
+- Plan update: 9eb588be6156b678312ee565c7cbb3db1e507306.
