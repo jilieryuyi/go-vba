@@ -4999,3 +4999,48 @@ func TestAutomationResourceDirectCloseRacingGroupTransferHasSingleOwner(t *testi
 		if got := dependentCalls.Load(); got != 1 { t.Fatalf("iteration %d dependent cleanup calls = %d, want 1", iteration, got) }
 	}
 }
+
+
+func TestDisownAutomationResourcesRacingScopeCloseHasSingleOwner(t *testing.T) {
+	for iteration := 0; iteration < 128; iteration++ {
+		var scope AutomationResourceScope
+		var cleanupCalls atomic.Int32
+		first, err := scope.Own(func() error { cleanupCalls.Add(1); return nil })
+		if err != nil { t.Fatal(err) }
+		second, err := scope.Own(func() error { cleanupCalls.Add(1); return nil })
+		if err != nil { t.Fatal(err) }
+		start := make(chan struct{})
+		var disownErr, closeErr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); <-start; disownErr = disownAutomationResources([]*AutomationResource{second, first}) }()
+		go func() { defer wg.Done(); <-start; closeErr = scope.Close() }()
+		close(start)
+		wg.Wait()
+		if closeErr != nil { t.Fatalf("iteration %d scope Close: %v", iteration, closeErr) }
+		calls := cleanupCalls.Load()
+		if disownErr == nil && calls != 0 { t.Fatalf("iteration %d batch disown won but cleanup ran %d times", iteration, calls) }
+		if disownErr != nil && calls != 2 { t.Fatalf("iteration %d scope close won but cleanup calls=%d, want 2 (error %v)", iteration, calls, disownErr) }
+		if len(scope.resources) != 0 { t.Fatalf("iteration %d retained %d scope resources", iteration, len(scope.resources)) }
+	}
+}
+
+func TestDisownAutomationResourcesReverseOrderDoesNotDeadlock(t *testing.T) {
+	var scope AutomationResourceScope
+	first, err := scope.Own(func() error { return nil })
+	if err != nil { t.Fatal(err) }
+	second, err := scope.Own(func() error { return nil })
+	if err != nil { t.Fatal(err) }
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	go func() { <-start; results <- disownAutomationResources([]*AutomationResource{first, second}) }()
+	go func() { <-start; results <- disownAutomationResources([]*AutomationResource{second, first}) }()
+	close(start)
+	for i := 0; i < 2; i++ {
+		select {
+		case <-results:
+		case <-time.After(2 * time.Second): t.Fatal("opposite-order batch disown deadlocked")
+		}
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
