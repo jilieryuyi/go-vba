@@ -1,3 +1,11 @@
+## 2026-12-22 — Portable WAL source formatting follow-up
+
+- [x] Normalize the visibly non-gofmt inline conditionals and return statements in `host_argument_transaction_registry_wal_fs_other.go`; retain the existing error wrapping and validation order.
+- [x] Keep the change confined to the existing portable WAL implementation; no extra test file or behavior change.
+- [x] Commit directly to `main`: `1af4bed8558e1574a044fe7a0cc8bf3cf5aea842`.
+- [ ] Confirm the pushed workflow starts and obtain runner-backed formatting, unit, race, vet, and platform cross-compilation results. No local execution or CI pass is claimed.
+- Progress: source formatting cleanup committed; runtime and CI validation remain open.
+
 ## 2026-12-22 — Follow-up CI queue and portable WAL audit
 
 - [x] Confirm the plan checkpoint commit is on `main`: `ff693778eb68ef610608c384f3d97e2a9e1b911a`.
