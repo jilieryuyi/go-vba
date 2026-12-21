@@ -5935,3 +5935,59 @@ func TestVBAUDTFixedStringCurrentlyRejectsMultibyteANSIWidth(t *testing.T) {
 		t.Fatal("expected current fixed String decoder to reject two bytes for one UTF-16 code unit")
 	}
 }
+
+
+func TestGetFileUDTRecordPreflightsRecordLengthAndDestination(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Right", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, fs := newFileIOContext()
+	stream := &memoryVBAStream{}
+	fs.files["udt-get-preflight.dat"] = stream
+	if err := ctx.OpenFileNumber(33, "udt-get-preflight.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(33, layout.Size); err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
+		"Left": runtime.Long(11), "Right": runtime.Long(22),
+	})
+	if err := ctx.PutFileUDTRecord(33, 1, layout, value); err != nil {
+		t.Fatal(err)
+	}
+
+	wrongDestination := runtime.UserDefinedValue("Other", map[string]runtime.Variant{
+		"Left": runtime.Long(0), "Right": runtime.Long(0),
+	})
+	if _, err := stream.Seek(3, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileUDTRecord(33, 1, layout, wrongDestination); err == nil {
+		t.Fatal("expected destination type mismatch")
+	}
+	if position, err := stream.Seek(0, 1); err != nil || position != 3 {
+		t.Fatalf("stream position after invalid destination = %d, %v; want 3", position, err)
+	}
+
+	destination := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
+		"Left": runtime.Long(0), "Right": runtime.Long(0),
+	})
+	if err := ctx.SetRandomRecordLength(33, layout.Size+4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Seek(2, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.GetFileUDTRecord(33, 1, layout, destination); err == nil {
+		t.Fatal("expected configured record length mismatch")
+	}
+	if position, err := stream.Seek(0, 1); err != nil || position != 2 {
+		t.Fatalf("stream position after record length mismatch = %d, %v; want 2", position, err)
+	}
+}
