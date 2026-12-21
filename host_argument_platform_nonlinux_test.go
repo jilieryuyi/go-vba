@@ -1514,3 +1514,54 @@ func TestWALSnapshotPublishSyncFailurePreservesPreviousSnapshotAndCleansTemp(t *
 		t.Fatalf("unpublished snapshot temp remains after cleanup: %v", err)
 	}
 }
+
+func TestWALCheckpointDirectorySyncFailureKeepsWALForRecovery(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-directory-sync-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-directory-sync-failure")
+	if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+		t.Fatalf("append sequence=%d err=%v; want 1", sequence, err)
+	}
+
+	injectedFailure := errors.New("injected snapshot directory sync failure")
+	wal.publishSnapshot = func(snapshotPath string, data []byte) error {
+		ops := defaultHostArgumentTransactionWALSnapshotFileOps()
+		ops.syncDir = func(string) error { return injectedFailure }
+		return writeAtomicWALSnapshotWithOps(snapshotPath, data, ops)
+	}
+	if _, err := wal.Checkpoint(); !errors.Is(err, injectedFailure) {
+		t.Fatalf("Checkpoint error=%v; want directory sync failure", err)
+	}
+	if state := wal.State(); state.Poisoned {
+		t.Fatalf("WAL poisoned although the original journal was not truncated: %+v", state)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() == 0 {
+		t.Fatal("WAL was truncated after snapshot directory sync failed")
+	}
+	if _, err := os.Stat(path + ".snapshot"); err != nil {
+		t.Fatalf("published snapshot is not visible after injected directory sync failure: %v", err)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after snapshot directory sync failure: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+		t.Fatalf("recovered entries=%+v; want exactly the original sequence-1 record", entries)
+	}
+}
