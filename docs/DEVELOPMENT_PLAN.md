@@ -14545,3 +14545,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: TYPEDESC lossy-modifier rejection and regression tests committed; latest CI remains pending with no runner jobs.
 - Commits: `85115e2b`, `9f7b9a83`.
+
+
+## 2026-12-21 — Validate CARRAY flexible-bound address ranges
+
+- [x] Audit native CARRAY decoding: the fixed ARRAYDESC header is followed by a dimension-sized flexible bound array, so validating only the header pointer and dimension count leaves address arithmetic unchecked.
+- [x] Add a bounded-dimension helper that checks header-offset and flexible-array range arithmetic for uintptr overflow before exposing the bounds.
+- [x] Reuse the helper in native TYPEDESC decoding and add grouped Windows-native coverage for valid multi-dimensional bounds, invalid dimensions, and address overflow.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: CARRAY flexible-bound arithmetic validation and regression tests committed; runner-backed verification remains pending.
+- Commits: `731eec7f`, `55c2b165`.
