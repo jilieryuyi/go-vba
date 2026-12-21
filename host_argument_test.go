@@ -25413,7 +25413,7 @@ func TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys(t *t
 		},
 		{
 			name: "escaped nested struct field alias",
-			data: `{"payload":{"baseline":{"last_sequence":1,"\\u006cast_sequence":2}}}`,
+			data: `{"payload":{"baseline":{"last_sequence":1,"\\u004cast_sequence":2}}}`,
 		},
 	}
 	for _, test := range tests {
