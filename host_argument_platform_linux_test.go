@@ -1641,12 +1641,13 @@ func TestWALSnapshotPinnedCleanupPersistsRestoreCollisionQuarantine(t *testing.T
 
 	var quarantineName string
 	syncCalls := 0
+	syncFailure := errors.New("injected directory sync failure after restore collision")
 	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(got *os.File) error {
 		syncCalls++
 		if got != directory {
 			t.Fatal("directory sync callback received a different directory handle")
 		}
-		return got.Sync()
+		return syncFailure
 	}, func(quarantine string) error {
 		quarantineName = quarantine
 		return os.WriteFile(filepath.Join(root, name), []byte("replacement must survive"), 0600)
@@ -1659,6 +1660,12 @@ func TestWALSnapshotPinnedCleanupPersistsRestoreCollisionQuarantine(t *testing.T
 	}
 	if syncCalls != 1 {
 		t.Fatalf("directory sync calls = %d, want 1 after quarantine/restore collision", syncCalls)
+	}
+	if !errors.Is(err, os.ErrExist) {
+		t.Fatalf("cleanup error = %v, want restore-name collision", err)
+	}
+	if !errors.Is(err, syncFailure) {
+		t.Fatalf("cleanup error = %v, want joined directory sync failure", err)
 	}
 	replacement, readErr := os.ReadFile(filepath.Join(root, name))
 	if readErr != nil || string(replacement) != "replacement must survive" {
