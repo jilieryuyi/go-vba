@@ -17433,6 +17433,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Sync stale-marker removal through the pinned directory handle rather than reopening the parent pathname.
 - [x] Ensure the pinned directory handle is closed on all stale-cleanup error paths; explicit close failures are returned on the success path.
 - [x] Add a portable non-Windows/non-Linux regression in the existing consolidated non-Linux test file. It asserts that the pathname fallback refuses cleanup after parent replacement and does not alter either the pinned marker or replacement directory.
-- [ ] Add deterministic fault-injection coverage for cleanup failure followed by a later acquire retry; current retry state retention is implemented but lacks a deterministic regression.
+- [x] Add deterministic fault-injection coverage for cleanup failure followed by a later acquire retry; the regression restores the original marker and proves a subsequent acquire safely completes cleanup.
 - [ ] Validate Go 1.23 Linux, Windows, macOS, race, and vet. GitHub Actions runs remain queued without runner steps/logs; do not mark validation passed.
 - Progress: acquire, normal release, failed-create cleanup, and explicit stale cleanup now all use the retained-directory abstraction. Portable fallback intentionally rejects unsafe replacement races rather than claiming descriptor-relative guarantees.
+
+
+## 2026-12-22 — Failed-acquisition cleanup retry regression and formatting pass
+
+- [x] Add deterministic fault injection in the existing WAL lease test group: replace the just-created marker during post-create verification, assert cleanup refuses the replacement and retains the pinned directory handle, restore the original marker, then assert the next acquire completes cleanup and normal release.
+- [x] Update earlier direct cleanup tests to pass the retained directory handle, including parent-replacement refusal coverage.
+- [x] Format the newly added Linux, Windows, and portable platform helper/test blocks with gofmt-compatible layout.
+- [ ] Execute the focused lease tests and full CI matrix. Latest commits are queued behind the Actions runner-allocation issue; formatting and runtime test outcomes remain unverified until jobs execute.
+- Progress: implementation and deterministic retry coverage are in place; actual test execution remains the outstanding acceptance gate.
