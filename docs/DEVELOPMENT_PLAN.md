@@ -16339,3 +16339,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add FreeBSD, OpenBSD, NetBSD, and DragonFly amd64 test-binary cross-compilation from the macOS runner; retain all failures as required gates and upload diagnostics.
 - [ ] Confirm the workflow reaches an actual macOS runner, validate all native tests and BSD cross-compiles, and fix any source or workflow failures revealed by executed logs.
 - Progress: workflow configuration committed; actual runner validation remains blocked by the repository's previously documented GitHub Actions runner-assignment issue (Issue #10). No CI pass is claimed.
+
+
+## 2026-12-22 — Activate Unix WAL identity regression tests
+
+- [x] Audit the new macOS/BSD validation job against the platform-specific WAL hard-link regression file.
+- [x] Replace the unprovided `unix` build tag with explicit supported GOOS constraints: Darwin, FreeBSD, OpenBSD, NetBSD, and DragonFly. The CI workflow does not pass custom build tags, so the previous constraint could leave the regression file out of native macOS and BSD cross-compilation.
+- [x] Keep the tests in the existing `host_argument_platform_unix_test.go`; no new test file.
+- [ ] Confirm the macOS job compiles and executes the Unix regression file; fix any runner-reported compile/test failures.
+- Progress: build-constraint correction committed directly to `main` as `62ec6f7906d90723f1501feac39a82e11dd755a1`. No local test execution is claimed. CI run lookup for this commit has not yet returned a push run; the prior run remains queued without runner execution.
+
+## Next WAL validation items
+
+- [ ] Verify the new Unix test file is selected by Go's build constraints on Darwin and all four BSD targets (including the configured BSD test-binary cross-compiles).
+- [ ] Obtain runner-backed Linux full/race/Vet, Windows native/full/Vet/checkptr and amd64/arm64 cross-compilation, plus macOS full/race/Vet and BSD cross-compilation.
+- [ ] Continue adversarial WAL path/lease lifecycle audit; do not mark queued or zero-step jobs as validation passes.
