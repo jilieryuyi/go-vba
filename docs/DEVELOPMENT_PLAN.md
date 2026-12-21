@@ -1,3 +1,11 @@
+## 2026-12-21 — Retry failed cleanup for nested repeated ByRef aliases
+
+- [x] Force rollback after two repeated owned ByRef snapshots in separate nested SAFEARRAY branches.
+- [x] Inject transient Release failures for both snapshots and verify each cleanup obligation remains retryable.
+- [x] Verify retry releases both snapshots once successfully, subsequent retry is idempotent, and source ownership remains intact.
+- [x] Keep the case in the existing Automation value conversion test file.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: nested repeated-alias rollback failure and independent retry regression committed; execution validation pending.
 ## 2026-12-21 — Roll back repeated aliases across nested SAFEARRAY branches
 
 - [x] Place two occurrences of one owned VT_BYREF cell in separate nested SAFEARRAY branches.

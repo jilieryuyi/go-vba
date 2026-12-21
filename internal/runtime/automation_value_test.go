@@ -2259,3 +2259,75 @@ func TestAutomationValueToVariantRollsBackRepeatedAliasesAcrossNestedArrays(t *t
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+
+func TestAutomationValueToVariantRetriesFailedNestedRepeatedAliasRollbackIndependently(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/nested-repeated-byref-aliases-retry",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byRef := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell}
+	inner := func() AutomationValue {
+		return AutomationValue{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds:  []ArrayBound{{Lower: 1, Upper: 1}},
+			Value:   []AutomationValue{byRef},
+		}
+	}
+	outer := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 2}},
+		Value: []AutomationValue{
+			inner(),
+			inner(),
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+
+	if _, err := AutomationValueToVariant(outer); err == nil {
+		t.Fatal("expected outer sibling conversion to fail")
+	}
+	if object.clones != 2 || len(object.cloneValues) != 2 {
+		t.Fatalf("nested snapshot clones = %d (%d recorded), want two", object.clones, len(object.cloneValues))
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 1 {
+			t.Fatalf("nested snapshot %d initial Release attempts = %d, want one failed attempt", i, clone.closed)
+		}
+	}
+	if object.closed != 0 {
+		t.Fatal("nested rollback released the source reference-cell object")
+	}
+
+	for _, clone := range object.cloneValues {
+		clone.failClose = false
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry both nested snapshot cleanup obligations: %v", err)
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 2 {
+			t.Fatalf("nested snapshot %d Release attempts after retry = %d, want 2", i, clone.closed)
+		}
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent nested cleanup retry: %v", err)
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 2 {
+			t.Fatalf("nested snapshot %d Release repeated after success: %d", i, clone.closed)
+		}
+	}
+
+	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
