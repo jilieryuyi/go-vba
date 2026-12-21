@@ -1,3 +1,12 @@
+## 2026-12-21 — Retry independent TypeLib BSTR output cleanup failures
+
+- [x] Extend the existing Windows native TypeLib test module with two independently failing BSTR frees in one cleanup pass.
+- [x] Verify a successful sibling output is not freed again and both failed output obligations remain owned for retry.
+- [x] Verify one retry completes both failed frees exactly once and leaves no retained cleanup resources.
+- [x] Keep the regression in `internal/runtime/automation_typelib_native_windows_test.go`; no new test file.
+- [ ] Validate focused Windows TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation when Actions creates runner jobs.
+- Progress: regression authored and committed; execution remains unverified until the corresponding Actions jobs run.
+
 ## 2026-12-21 — Repair malformed SAFEARRAY test pointer literals
 
 - [x] Review nested SAFEARRAY cleanup regressions after CI runs remained cancelled without jobs.

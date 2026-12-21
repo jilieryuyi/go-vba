@@ -1772,6 +1772,53 @@ func TestNativeAutomationReleaseBSTRsRetainsFailedFreeForRetry(t *testing.T) {
 }
 
 
+func TestNativeAutomationReleaseBSTRsRetriesEveryFailedOutputIndependently(t *testing.T) {
+	originalFree := nativeSysFreeStringCall
+	defer func() { nativeSysFreeStringCall = originalFree }()
+
+	const first = uintptr(0x56780)
+	const second = uintptr(0x67890)
+	const third = uintptr(0x789a0)
+	firstFailure := errors.New("injected first BSTR free panic")
+	thirdFailure := errors.New("injected third BSTR free panic")
+	failures := map[uintptr]error{first: firstFailure, third: thirdFailure}
+	attempts := make(map[uintptr]int)
+	nativeSysFreeStringCall = func(pointer uintptr) error {
+		attempts[pointer]++
+		if cause := failures[pointer]; cause != nil {
+			delete(failures, pointer)
+			panic(cause)
+		}
+		return nil
+	}
+
+	err := nativeAutomationReleaseBSTRs(first, second, third)
+	if !errors.Is(err, firstFailure) || !errors.Is(err, thirdFailure) {
+		t.Fatalf("initial BSTR cleanup error = %v; want both independent failures", err)
+	}
+	var cleanupErr *NativeAutomationBSTRReleaseError
+	if !errors.As(err, &cleanupErr) || cleanupErr.Cleanup == nil {
+		t.Fatalf("initial cleanup error = %T; want retained BSTR cleanup scope", err)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 2 || status.CleanupComplete {
+		t.Fatalf("pending BSTR cleanup status = %#v; want two failed resources retained", status)
+	}
+	if attempts[first] != 1 || attempts[second] != 1 || attempts[third] != 1 {
+		t.Fatalf("initial free attempts = %#v; want one attempt per output", attempts)
+	}
+
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if attempts[first] != 2 || attempts[second] != 1 || attempts[third] != 2 {
+		t.Fatalf("free attempts after retry = %#v; want only the two failed outputs retried", attempts)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed BSTR cleanup status = %#v; want no retained outputs", status)
+	}
+}
+
+
 func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
 	vtable := []uintptr{0, 0, 0, 1}
 	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
