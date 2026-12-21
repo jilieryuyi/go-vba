@@ -1,3 +1,12 @@
+## 2026-12-21 — Make ITypeInfo.Close retry-safe
+
+- [x] Route ITypeInfo Release through the shared panic-safe COM release helper.
+- [x] Preserve the owned pointer when Release fails; clear it only after successful Release.
+- [x] Keep native Release outside the wrapper mutex and share an in-flight close result with concurrent callers.
+- [x] Add regression coverage for Release panic, retry, and idempotent subsequent Close.
+- [ ] Validate Windows native tests and CI when Actions executes.
+- Progress: implementation and regression test committed; CI verification pending.
+
 ## 2026-12-21 — Preserve descriptor-before-owner cleanup ordering
 
 - [x] Retained ITypeInfo references now outlive pending descriptor cleanup.

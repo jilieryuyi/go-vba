@@ -2097,9 +2097,15 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 }
 
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
+type nativeAutomationTypeInfoCloseAttempt struct {
+	done chan struct{}
+	err  error
+}
+
 type NativeAutomationTypeInfo struct {
-	mu sync.Mutex
-	pointer uintptr
+	mu           sync.Mutex
+	pointer      uintptr
+	closeAttempt *nativeAutomationTypeInfoCloseAttempt
 }
 
 // nativeAutomationTypeInfoMethod validates an ITypeInfo object and one vtable
@@ -2129,17 +2135,38 @@ func nativeAutomationTypeInfoMethod(pointer, slot uintptr, label string) (uintpt
 }
 
 func (info *NativeAutomationTypeInfo) Close() error {
-	if info == nil { return nil }
+	if info == nil {
+		return nil
+	}
 	info.mu.Lock()
+	if attempt := info.closeAttempt; attempt != nil {
+		info.mu.Unlock()
+		<-attempt.done
+		return attempt.err
+	}
 	pointer := info.pointer
-	if pointer == 0 { info.mu.Unlock(); return nil }
-	release, err := nativeAutomationIUnknownReleaseMethod(pointer)
-	if err != nil { info.mu.Unlock(); return err }
-	info.pointer = 0
+	if pointer == 0 {
+		info.mu.Unlock()
+		return nil
+	}
+	attempt := &nativeAutomationTypeInfoCloseAttempt{done: make(chan struct{})}
+	info.closeAttempt = attempt
 	info.mu.Unlock()
-	_, _, _ = syscall.SyscallN(release, pointer)
+
+	// Release outside the wrapper lock. Keep the pointer owned until Release
+	// succeeds so a recovered callback panic or lookup error can be retried.
+	err := releaseNativeAutomationInterface(pointer)
 	runtime.KeepAlive(info)
-	return nil
+
+	info.mu.Lock()
+	if err == nil && info.pointer == pointer {
+		info.pointer = 0
+	}
+	attempt.err = err
+	info.closeAttempt = nil
+	close(attempt.done)
+	info.mu.Unlock()
+	return err
 }
 
 func nativeAutomationIUnknownReleaseMethod(pointer uintptr) (uintptr, error) {
