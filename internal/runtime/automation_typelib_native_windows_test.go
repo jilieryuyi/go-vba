@@ -73,7 +73,7 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 }
 
 func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
-	if _, err := nativeAutomationReadParamDescEx(0); err == nil {
+	if _, err := nativeAutomationReadParamDescEx(nil); err == nil {
 		t.Fatal("nil PARAMDESCEX unexpectedly accepted")
 	}
 
@@ -81,7 +81,7 @@ func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
 		Size: uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})),
 		Default: nativeAutomationVariantLayout{VARTYPE: 3},
 	}
-	if _, err := nativeAutomationReadParamDescEx(uintptr(unsafe.Pointer(&descriptor))); err != nil {
+	if _, err := nativeAutomationReadParamDescEx(unsafe.Pointer(&descriptor)); err != nil {
 		t.Fatalf("valid PARAMDESCEX rejected: %v", err)
 	}
 
