@@ -28508,6 +28508,11 @@ func TestWALWriterLeaseFailedAcquireCleanupPreservesReplacedMarker(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	directoryHandle, err := os.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
 	createdInfo, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
@@ -28521,7 +28526,7 @@ func TestWALWriterLeaseFailedAcquireCleanupPreservesReplacedMarker(t *testing.T)
 		t.Fatal(err)
 	}
 
-	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(path, directoryInfo, createdInfo); err == nil || !strings.Contains(err.Error(), "marker changed") {
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, path, directoryInfo, createdInfo); err == nil || !strings.Contains(err.Error(), "marker changed") {
 		t.Fatalf("cleanup of replaced marker = %v, want identity mismatch", err)
 	}
 	got, err := os.ReadFile(path)
@@ -32230,6 +32235,11 @@ func TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	directoryHandle, err := os.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
 
 	displaced := filepath.Join(parent, "journal-original")
 	if err := os.Rename(directory, displaced); err != nil {
@@ -32243,7 +32253,7 @@ func TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory(t *testing.T
 		t.Fatal(err)
 	}
 
-	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(markerPath, directoryInfo, createdInfo); err == nil {
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, markerPath, directoryInfo, createdInfo); err == nil {
 		t.Fatal("failed-acquire cleanup accepted a replaced parent directory")
 	}
 	got, err := os.ReadFile(markerPath)
