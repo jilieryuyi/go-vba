@@ -1,3 +1,12 @@
+## 2026-12-21 — Follow-up CI queue checkpoint and native TypeLib ownership audit
+
+- [x] Confirm the PARAMFLAGS fixture fix commit `a208dac1` received Actions run #27192 (ID 50755671353), but GitHub reports it as cancelled.
+- [x] Confirm the subsequent plan-documentation HEAD `6b651fb4` has Actions run #27194 (ID 50755724946) pending; the Jobs endpoint currently exposes an empty list. This is queue/runner state, not test evidence.
+- [x] Re-audit native TypeLib temporary ITypeInfo/ITypeLib ownership paths: referenced types, containing-library reads, implemented-type reads, descriptor reads, and Snapshot child handles all have an explicit normal release path plus panic fallback where required.
+- [x] Verify grouped Windows tests cover exactly-once normal Close, preservation of read/release errors, panic fallback, and no duplicate release after a release panic.
+- [ ] Await an Actions run that actually creates jobs; then inspect Linux full/race/Vet and Windows native/Vet/checkptr plus cross-architecture results. No CI pass is claimed.
+- Progress: source-level ownership review complete for the inspected paths; execution validation remains blocked by cancelled/queued runs with no jobs.
+
 ## 2026-12-21 — TypeLib PARAMFLAGS output-direction fixture correction
 
 - [x] Re-read Actions run #27177 Linux test output: the remaining typelib failures were in `TestLibraryValidateRequiresByRefWhenParamFlagsDeclareOutput`; the assertions reached normalized-metadata validation first because the reused sample parameter retained Optional/default metadata inconsistent with raw PARAMFLAGS 0x2/0x3.
