@@ -753,7 +753,7 @@ func nativeAutomationDecimalDefault(value nativeAutomationVariantLayout) (typeli
 	return typelib.AutomationValue{Kind: typelib.VariantDecimal, Text: digits}, nil
 }
 
-func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
+func nativeAutomationVariantDefaultRaw(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
 	const (
 		vtEmpty = 0
 		vtNull = 1
@@ -851,6 +851,18 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 	default:
 		return typelib.AutomationValue{}, fmt.Errorf("unsupported default VARIANT VARTYPE 0x%04X", vt)
 	}
+}
+
+// nativeAutomationVariantDefault validates the decoded scalar before exposing it to metadata callers.
+func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
+	decoded, err := nativeAutomationVariantDefaultRaw(value)
+	if err != nil {
+		return typelib.AutomationValue{}, err
+	}
+	if err := decoded.Validate(); err != nil {
+		return typelib.AutomationValue{}, fmt.Errorf("invalid default VARIANT value: %w", err)
+	}
+	return decoded, nil
 }
 
 // nativeAutomationValidateReturnedNameCount rejects a COM provider that reports
