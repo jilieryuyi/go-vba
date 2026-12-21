@@ -1410,7 +1410,8 @@ func TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFai
 func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) {
 	original := nativeSysFreeStringCall
 	defer func() { nativeSysFreeStringCall = original }()
-	failedPointer := unsafe.Pointer(uintptr(0x222))
+	var fakeBSTRStorage [3]byte
+	failedPointer := unsafe.Pointer(&fakeBSTRStorage[1])
 	failedOnce := false
 	freed := make([]uintptr, 0, 3)
 	nativeSysFreeStringCall = func(pointer uintptr) error {
@@ -1422,9 +1423,9 @@ func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) 
 		return nil
 	}
 	info := nativeEXCEPINFOLayout{
-		bstrHelpFile: unsafe.Pointer(uintptr(0x111)),
-		bstrDescription: unsafe.Pointer(uintptr(0x222)),
-		bstrSource: unsafe.Pointer(uintptr(0x333)),
+		bstrHelpFile: unsafe.Pointer(&fakeBSTRStorage[0]),
+		bstrDescription: failedPointer,
+		bstrSource: unsafe.Pointer(&fakeBSTRStorage[2]),
 	}
 	var scope AutomationResourceScope
 	if _, err := scope.Own(func() error { return clearNativeEXCEPINFO(&info) }); err != nil {
@@ -1436,7 +1437,7 @@ func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) 
 	if info.bstrHelpFile != nil || info.bstrDescription != failedPointer || info.bstrSource != nil {
 		t.Fatalf("first cleanup pointers help=%p description=%p source=%p", info.bstrHelpFile, info.bstrDescription, info.bstrSource)
 	}
-	if len(freed) != 2 || freed[0] != 0x111 || freed[1] != 0x333 {
+	if len(freed) != 2 || freed[0] != uintptr(unsafe.Pointer(&fakeBSTRStorage[0])) || freed[1] != uintptr(unsafe.Pointer(&fakeBSTRStorage[2])) {
 		t.Fatalf("successful frees=%#v want help and source", freed)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("scope cleanup retry: %v", err) }
