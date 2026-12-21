@@ -75,3 +75,11 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] Add TestNativeDISPPARAMSTransactionOperationsSerialize in the existing Dispatch test file.
 - [ ] Windows amd64 focused tests/native Automation/Vet and Linux full suite remain unverified.
 - Commits: a1fcf796693efaa0d3f9ead78fb3accb96eb46bc, c289d881a8c030a9bbd8948e6cf1be0601f152da.
+
+
+## 2026-12-21 — SAFEARRAY construction scope lease
+
+- [x] BuildNativeAutomationSafeArray holds a scope-use lease over native descriptor allocation, recursive nested array creation, temporary VARIANT ownership registration/cleanup, and completion.
+- [x] Added TestBuildNativeAutomationSafeArrayRejectsClosingScopeBeforeAllocation to the existing SAFEARRAY test file; verifies no SafeArrayCreate call occurs after Close starts.
+- [ ] Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite remain unverified.
+- Commits: 6cc80f632abb3d3fcdea3baede182d426b713862, 555997f56a6ed9880ab6731111da5c140a326b21.
