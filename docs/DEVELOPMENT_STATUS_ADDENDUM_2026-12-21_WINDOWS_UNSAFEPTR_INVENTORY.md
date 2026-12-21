@@ -248,3 +248,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Commits: `4af1a283f73314424f444414ec06d8698bf621cb`, `773aea1f17dfd9a9f4c4c5a87c050e473770d05f`, `5a803e5b1bb574feea435358841b85b6ed64f206`.
 - Validation: latest push run for test commit #26655 is queued; no Windows/Linux job execution or Vet result is available. This change is source-reviewed but not yet runtime-validated.
 - Status: one concrete A4 cleanup defect fixed; A4 remains in progress and A5 remains pending.
+
+
+## Event Sink zero-ref pointer visibility (2026-12-21)
+
+- Follow-up review found that retaining registry state after a failed final `VirtualFree` is necessary for retry, but the wrapper's `Pointer()` previously still returned the raw address. In a partial-free state the vtable may already have been freed, so exposing that address could let callers attempt a call through invalid native memory.
+- `Pointer()` now requires a live registry entry with non-zero COM refs; `SupportsOutgoingInterface` applies the same non-zero-ref condition. The internal `sink.pointer` and registry state remain intact so `Close()` can retry remaining frees, while public access reports the sink as unavailable.
+- Extended the existing `TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree` regression to assert pointer hiding and interface rejection during partial cleanup. No new test file.
+- Commits: `9e4ee2b8ca0921793f2e0f566174fc244cb71e0d`, `ffd775f7b736f6ae755c4a521b37041531a53e8f`.
+- Validation remains pending; Actions runners are queued, not passed.
