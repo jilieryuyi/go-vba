@@ -1119,7 +1119,7 @@ func (info *NativeAutomationTypeInfo) Functions() (result []NativeAutomationFunc
 			}
 			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
 		}
-		entry, entryErr := func() (entry NativeAutomationFunctionMetadata, entryErr error) {
+		entry, entryErr := func() (returnValue NativeAutomationFunctionMetadata, entryErr error) {
 			defer func() {
 				if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseFuncDesc, pointer, descPointer, "ReleaseFuncDesc"); releaseErr != nil {
 					entryErr = errors.Join(entryErr, releaseErr)
@@ -1568,7 +1568,7 @@ func (info *NativeAutomationTypeInfo) Variables() (result []NativeAutomationVari
 			}
 			return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d): %w", index, err)
 		}
-		entry, entryErr := func() (entry NativeAutomationVariableMetadata, entryErr error) {
+		entry, entryErr := func() (returnValue NativeAutomationVariableMetadata, entryErr error) {
 			defer func() {
 				if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseVarDesc, pointer, descPointer, "ReleaseVarDesc"); releaseErr != nil {
 					entryErr = errors.Join(entryErr, releaseErr)
