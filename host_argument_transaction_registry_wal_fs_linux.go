@@ -92,6 +92,40 @@ func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 
 // verifyHostArgumentTransactionWALSingleLink prevents hard-link aliases from
 // selecting independent path locks and writer leases for the same inode.
+// removeHostArgumentTransactionWALLeaseMarker removes a verified marker
+// relative to a pinned parent directory. This prevents a parent-path swap
+// from redirecting the unlink to a different directory.
+func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
+	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
+		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
+	}
+	dirPath := filepath.Dir(path)
+	dirFD, err := syscall.Open(dirPath, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return fmt.Errorf("govba: open pinned WAL writer lease directory: %w", err)
+	}
+	directory := os.NewFile(uintptr(dirFD), dirPath)
+	defer directory.Close()
+	openedDirectoryInfo, err := directory.Stat()
+	if err != nil || !openedDirectoryInfo.IsDir() || !os.SameFile(directoryInfo, openedDirectoryInfo) {
+		return fmt.Errorf("govba: WAL writer lease directory changed; refusing anchored removal")
+	}
+	markerFD, err := syscall.Openat(dirFD, filepath.Base(path), syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
+	}
+	marker := os.NewFile(uintptr(markerFD), path)
+	defer marker.Close()
+	openedMarkerInfo, err := marker.Stat()
+	if err != nil || !openedMarkerInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedMarkerInfo) {
+		return fmt.Errorf("govba: WAL writer lease marker changed; refusing anchored removal")
+	}
+	if err := syscall.Unlinkat(dirFD, filepath.Base(path)); err != nil {
+		return fmt.Errorf("govba: unlink WAL writer lease marker relative to pinned directory: %w", err)
+	}
+	return nil
+}
+
 func verifyHostArgumentTransactionWALSingleLink(file *os.File) error {
 	info, err := file.Stat()
 	if err != nil { return fmt.Errorf("govba: inspect WAL link count: %w", err) }
