@@ -216,6 +216,12 @@ func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
 			t.Fatalf("accepted out-of-range Windows LONG bound %+v", bound)
 		}
 	}
+	if _, err := nativeSafeArrayBounds(make([]ArrayBound, maxArrayDimensions+1)); err == nil {
+		t.Fatalf("accepted SAFEARRAY rank above portable limit %d", maxArrayDimensions)
+	}
+	if _, err := nativeSafeArrayBounds([]ArrayBound{{Lower: 0, Upper: maxArrayElements}}); err == nil {
+		t.Fatal("accepted SAFEARRAY exceeding total runtime element limit")
+	}
 }
 
 
