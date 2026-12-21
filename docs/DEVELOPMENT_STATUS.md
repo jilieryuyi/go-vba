@@ -24512,3 +24512,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Preserved the established nil-pointer cleanup behavior as a successful no-op; malformed non-nil COM objects still return validation errors instead of dereferencing invalid vtable entries.
 - Regression test now verifies nil is a no-op plus nil vtable and nil Release-slot rejection.
 - CI run #27059 (ID `50731103293`) for the source change is pending; no jobs/results are available yet. Continue monitoring rather than treating pending as success.
+
+## 2026-12-21 — Preserve COM handles on failed Close validation
+
+- TypeLib.Close and TypeInfo.Close now validate IUnknown.Release while holding the wrapper lock and clear the owned pointer only after validation succeeds.
+- If validation fails, the pointer remains owned and a subsequent Close can be retried; after dispatch, the pointer is cleared before releasing to preserve idempotency.
+- COM Release's return value is a reference count, not an HRESULT; syscall last-error is therefore not misinterpreted as a COM failure.
+- Added regression coverage proving both wrappers retain their pointer after nil-vtable validation failure.
