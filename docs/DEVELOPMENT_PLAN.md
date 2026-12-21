@@ -1,3 +1,12 @@
+## 2026-12-22 — Preserve WAL snapshot-temp replacements across enumeration/cleanup
+
+- [x] Capture each matching stale-temp entry's file identity during the pinned-directory enumeration, before invoking the scoped post-enumeration test seam.
+- [x] Carry the captured identity through atomic quarantine and compare it with the quarantined inode before unlink; restore and reject an entry replaced between enumeration and quarantine.
+- [x] Add `TestWALSnapshotPinnedTempCleanupPreservesEntryReplacedAfterEnumeration` to the existing `host_argument_platform_linux_test.go`; verify both the displaced original inode and the replacement payload survive.
+- [x] Keep the existing invocation-scoped hooks and grouped platform test layout; no new test file or package-global mutable state.
+- [ ] Run focused Linux test, full Linux suite, Race, Vet, and Windows/macOS CI; no runner-backed pass is claimed until Actions executes the jobs.
+- Progress: Linux stale-temp cleanup now checks enumerated inode identity after quarantine, preventing deletion of a regular replacement installed after directory enumeration. Same-UID processes remain within the documented trusted-directory boundary; this is not an inode-conditional unlink guarantee.
+
 ## 2026-12-22 — Checkpoint recovery after ambiguous truncate errors
 
 - [x] Audited existing checkpoint fault tests: they already cover pre-truncate failure, post-truncate sync failure, directory-sync failure after snapshot publication, and process exits immediately before/after truncation.
