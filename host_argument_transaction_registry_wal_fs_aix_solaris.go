@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 
 	"golang.org/x/sys/unix"
 )
@@ -138,4 +139,35 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory *o
 		return errors.Join(fmt.Errorf("govba: unlink WAL writer lease marker relative to pinned directory: %w", unlinkErr), closeErr)
 	}
 	return closeErr
+}
+
+func verifyHostArgumentTransactionWALSingleLink(file *os.File) error {
+	if file == nil {
+		return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect WAL file link count: %w", err)
+	}
+	stat := reflect.ValueOf(info.Sys())
+	if !stat.IsValid() || stat.Kind() != reflect.Ptr || stat.IsNil() {
+		return fmt.Errorf("%w: WAL file link count is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	nlink := stat.Elem().FieldByName("Nlink")
+	if !nlink.IsValid() {
+		return fmt.Errorf("%w: WAL file link count is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	switch nlink.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		if nlink.Int() != 1 {
+			return fmt.Errorf("%w: WAL file must have exactly one hard link", ErrHostArgumentTransactionWALPathReplaced)
+		}
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		if nlink.Uint() != 1 {
+			return fmt.Errorf("%w: WAL file must have exactly one hard link", ErrHostArgumentTransactionWALPathReplaced)
+		}
+	default:
+		return fmt.Errorf("%w: WAL file link count has an unsupported representation", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	return nil
 }

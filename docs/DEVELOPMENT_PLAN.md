@@ -18124,3 +18124,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add CI stages for AIX/ppc64 and Solaris/amd64 cross-compilation and include their outcomes in diagnostics and final gate enforcement.
 - [ ] Verify the new AIX/Solaris cross-compilation and all existing tests once Actions runners are allocated; current push event query has not yet exposed a run for the implementation commit.
 - [ ] Extend descriptor-relative handling to WAL data and snapshot entries in a separate change; this commit only specializes writer-lease marker operations.
+
+
+## 2026-12-22 — AIX/Solaris link-count helper portability correction
+
+- [x] Audit all symbols referenced by the new AIX/Solaris file against build-tagged platform sources; the Linux-only helper was not available on AIX/Solaris.
+- [x] Add a local single-link validator using the exported Nlink field from os.FileInfo.Sys() via reflection, avoiding unsafe ABI assumptions and accommodating the verified Solaris uint32 and AIX int16 field representations.
+- [ ] Validate both target builds in CI; the workflow now has dedicated cross-compilation stages, but no run has been allocated for the current HEAD yet.
