@@ -25517,3 +25517,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The Darwin-only test verifies a group-writable pinned directory is rejected without removing the marker, then verifies a multiply-linked marker is rejected without changing either link.
 - This supplements the existing parent-path replacement test; it does not close the documented same-directory final-name race between marker identity validation and `unix.Unlinkat`.
 - CI baseline before this commit: main HEAD `950712dda271961c2ea8e139ac212f0626ad6e8b`, push run #28390 (ID `50898219634`) remained queued with no job execution evidence. Check the new commit's run; do not claim tests passed until runner logs show execution.
+
+## 2026-12-22 — Darwin WAL lease symlink-removal regression
+
+- Status: **test committed; runtime validation pending**.
+- Commit `b83fed6aeeeb85f8e07a5d08c29530774c49cf17` adds `TestDarwinWALWriterLeaseMarkerRemovalRejectsSymlink` to the existing `host_argument_platform_nonlinux_test.go`.
+- The test ensures the Darwin descriptor-relative removal helper rejects a symlink marker and preserves both the symlink entry and its external target.
+- This complements the same-file replacement, unsafe-directory-permission, and multi-hard-link regression cases.
+- Latest workflow run #28393 (ID `50898504197`) still has three queued jobs (Linux, Windows, macOS), each with `runner_id=null` and `steps=[]`. No runtime pass or source failure can be inferred. Continue Issue #10 investigation and source development independently.
