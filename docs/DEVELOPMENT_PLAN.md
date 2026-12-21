@@ -1,4 +1,12 @@
 
+## 2026-12-21 — CoClass validation queue checkpoint
+
+- [x] Inspect Actions runs #27281, #27282, and #27283 for the default-source identity deduplication changes.
+- [x] Confirm all three runs were cancelled before any jobs were exposed; do not classify cancellation as a code/test failure or pass.
+- [ ] Allow the next source/test HEAD to remain stable and inspect allocated Linux/Windows job logs; execute targeted TypeLib validation and repair real failures.
+- Progress: CI state diagnosed; runtime validation remains pending.
+
+
 ## 2026-12-21 — CoClass default-source alias identity regression strengthening
 
 - [x] Strengthen the existing CoClass fixture so two differently named aliases in the external library both resolve to the same dispatch IID.
