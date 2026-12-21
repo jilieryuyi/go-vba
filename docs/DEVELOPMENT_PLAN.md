@@ -1,3 +1,10 @@
+## 2026-12-22 — Public WAL refresh failure remains fail-closed
+- [x] Strengthen the existing atomic-refresh regression to exercise the public `Entries()` path rather than only calling the internal refresh helper.
+- [x] Assert a corrupt later frame leaves the previously committed in-memory history intact, poisons the handle, and prevents subsequent reads from using stale state.
+- [x] Restore the original disk generation and verify recovery succeeds only through a fresh reopen.
+- [ ] Execute focused/full/race and native Windows/macOS CI; Actions runners remain queued.
+- Progress: public API poisoning and reopen-only recovery are now explicitly covered in the existing consolidated WAL test; execution validation pending.
+
 ## 2026-12-22 — Repeated multi-handle Append/Checkpoint interleavings
 - [x] Add a bounded repeated-concurrency regression using two already-open handles to the same WAL path.
 - [x] Race 24 serialized-by-path-lock Append/Checkpoint pairs and assert each append gets its unique monotonic sequence while checkpoints observe only valid pre/post-append prefixes.

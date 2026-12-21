@@ -26891,31 +26891,42 @@ func TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(
 	if err := os.Chtimes(path, originalModTime, originalModTime); err != nil {
 		t.Fatal(err)
 	}
-	refresh := func() error {
-		wal.lock.Lock()
-		defer wal.lock.Unlock()
-		wal.mu.Lock()
-		defer wal.mu.Unlock()
-		return wal.refreshFromDiskIfChanged()
+	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("Entries with corrupt later frame error = %v, want WAL corruption", err)
 	}
-	if err := refresh(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
-		t.Fatalf("refresh with corrupt later frame error = %v, want WAL corruption", err)
+	if state := wal.State(); !state.Poisoned || !state.Open {
+		t.Fatalf("state after failed public refresh = %+v, want open poisoned handle", state)
+	}
+	if len(wal.entries) != 1 || wal.entries[0].Sequence != 1 || !reflect.DeepEqual(wal.entries[0].Record, first) {
+		t.Fatalf("live entries after failed public refresh = %+v, want only original sequence 1", wal.entries)
+	}
+	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("Entries after failed refresh = %v, want poisoned handle", err)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatal(err)
 	}
 
-	// Restore the exact prior disk generation and its cached timestamp. If a
-	// failed refresh left loaded=true, the next read could incorrectly skip
-	// replay and expose the partially applied sequence-2 projection.
+	// Restore the exact prior disk generation and its cached timestamp. The
+	// poisoned handle must not resume using its previous in-memory projection;
+	// a fresh open must validate the restored generation from disk.
 	if err := os.WriteFile(path, original, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chtimes(path, originalModTime, originalModTime); err != nil {
 		t.Fatal(err)
 	}
-	if err := refresh(); err != nil {
-		t.Fatalf("refresh after restoring prior disk generation: %v", err)
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after restoring prior disk generation: %v", err)
 	}
-	if len(wal.entries) != 1 || wal.entries[0].Sequence != 1 || !reflect.DeepEqual(wal.entries[0].Record, first) {
-		t.Fatalf("entries after failed refresh = %+v, want only original sequence 1", wal.entries)
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatalf("read restored generation after reopen: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || !reflect.DeepEqual(entries[0].Record, first) {
+		t.Fatalf("entries after failed refresh/reopen = %+v, want only original sequence 1", entries)
 	}
 }
 
