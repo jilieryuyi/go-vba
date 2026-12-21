@@ -1,3 +1,12 @@
+## 2026-12-21 — Cover CoClass alias cycles and cancellation
+
+- [x] Add a cross-library alias-cycle regression for CoClass interface resolution.
+- [x] Add a canceled-context regression asserting the Provider is not invoked.
+- [x] Keep both cases in the existing CoClass resolution test file.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual runner logs.
+- Progress: cycle and cancellation regression committed; execution validation pending.
+- Commit: `b8e206ea`.
+
 ## 2026-12-21 — Verify CoClass cache reuse across transitive dependencies
 
 - [x] Add a regression with two external alias libraries sharing one transitive declaring library; assert the shared library is loaded once during the CoClass resolution.
