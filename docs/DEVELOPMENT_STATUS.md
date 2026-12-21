@@ -25343,3 +25343,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The test replaces the marker after the original inode has been opened/validated but before quarantine rename. It asserts the replacement is restored to the public marker path and the originally observed inode/payload remains preserved at the hook's moved-aside path.
 - Audited production implementation in `host_argument_transaction_registry_wal_fs_linux.go`: pinned directory + owner/mode checks; atomic no-replace quarantine; inode verification after quarantine; final unlink is safe only under the stated owner-controlled-directory trust boundary. Same-UID processes and ACL-based grants remain trusted; no stronger adversarial claim is made.
 - No local test execution is claimed. Latest known workflow runs #28108 and #28121 were queued with no steps; inspect new run and repair actual failures.
+
+
+## 2026-12-22 — WAL snapshot-temp replacement protection
+
+- Implementation commits: `bf4a74a0` (compare quarantined temp against its enumerated inode) and `02909061` (capture matching entry identities before the post-enumeration hook).
+- Regression commit: `4b982a16`; added `TestWALSnapshotPinnedTempCleanupPreservesEntryReplacedAfterEnumeration` to the existing Linux platform test module.
+- The test replaces a stale-temp pathname after directory enumeration but before cleanup mutation. Cleanup now quarantines the replacement, detects that its inode differs from the enumerated entry, restores it without overwriting, and reports the rejection. The displaced original entry and replacement bytes are both verified intact.
+- No additional test file or package-global hook was introduced.
+- Validation: local Go execution is unavailable in this session; inspect the push Actions run for the final documentation commit and obtain Linux focused/full/Race/Vet plus Windows/macOS results. Queued jobs are not passes. Repair any actionable runner failures without stopping independent work.
