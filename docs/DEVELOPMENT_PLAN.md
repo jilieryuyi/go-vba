@@ -15011,3 +15011,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Exercise real 32/33-level nested pointer, SAFEARRAY, and CARRAY descriptor trees, plus self-referential pointer/SAFEARRAY/CARRAY descriptors, to verify every recursive TYPEDESC path terminates at the shared depth boundary.
 - [ ] Run Windows native Automation and Linux Go/race/Vet CI; inspect logs and repair confirmed failures.
 - Progress: all three recursive TYPEDESC forms now have independent 32/33-depth boundary trees and cycle regressions; CI pending.
+
+
+## 2026-12-21 — Mixed TYPEDESC recursion depth budget
+
+- [x] Extend the native TypeLib recursion audit from isolated pointer/SAFEARRAY/CARRAY chains to mixed descriptor trees that alternate all three recursive edges.
+- [x] Add a regression proving 32 mixed recursive descriptors are accepted and 33 are rejected under one shared depth budget.
+- [x] Keep the regression in the existing `internal/runtime/automation_typelib_native_windows_test.go`; no new test file.
+- [ ] Run Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual Actions job logs and repair confirmed failures.
+- Progress: mixed-depth regression committed; executable validation remains pending.
+- Test commit: `b47934a95c862843e8940a0d13987bb6adc4eb17`.
