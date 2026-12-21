@@ -41,19 +41,23 @@ type AutomationResourceScopeStatus struct {
 // Status snapshots scope state without holding the scope lock while inspecting
 // individual resources, avoiding lock-order inversion with resource detach.
 func (s *AutomationResourceScope) Status() AutomationResourceScopeStatus {
-	if s == nil { return AutomationResourceScopeStatus{CleanupComplete: true} }
+	if s == nil {
+		return AutomationResourceScopeStatus{CleanupComplete: true}
+	}
 	s.mu.Lock()
 	resources := append([]*AutomationResource(nil), s.resources...)
 	status := AutomationResourceScopeStatus{
 		CloseRequested: s.closed,
-		Closing: s.closing,
-		ActiveUses: s.activeUses,
+		Closing:        s.closing,
+		ActiveUses:     s.activeUses,
 		OwnedResources: len(resources),
 		LastCloseError: s.closeErr,
 	}
 	s.mu.Unlock()
 	for _, resource := range resources {
-		if !resource.isDone() { status.PendingResources++ }
+		if !resource.isDone() {
+			status.PendingResources++
+		}
 	}
 	status.CleanupComplete = status.CloseRequested && !status.Closing && status.ActiveUses == 0 && status.OwnedResources == 0 && status.PendingResources == 0
 	return status
