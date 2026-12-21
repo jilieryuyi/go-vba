@@ -18771,3 +18771,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate durability behavior on APFS, FreeBSD UFS and ZFS; do not infer crash-durability solely from successful unit tests.
 - Evidence: FreeBSD renameat2(2) documents EOPNOTSUPP when the filesystem does not implement the requested flag and warns about nondeterministic EEXIST/EOPNOTSUPP under target-creation races: https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-STABLE&query=rename&sektion=2 . Upstream ZFS FreeBSD test notes AT_RENAME_NOREPLACE support while AT_RENAME_EXCHANGE is not supported by ZFS: https://cgit.freebsd.org/src/commit/?id=425faccc5756acd8b94fa1cf6b13241913a5277d .
 - Progress: implementation and injected-failure regressions committed; native filesystem durability verification remains open.
+
+
+## 2026-12-22 — Darwin recovery directory ACL trust-boundary audit
+
+- [x] Verify the Darwin cleanup pins the directory with `O_DIRECTORY|O_NOFOLLOW`, rechecks its identity, and requires effective-user ownership with no group/world write bits before enumerating or mutating entries.
+- [x] Inspect the repository's pinned `golang.org/x/sys v0.28.0` Darwin syscall surface: it exposes xattr calls but no `acl_get_fd_np` / `acl_free` wrapper for reading the extended ACL attached to the pinned directory descriptor.
+- [x] Confirm macOS extended ACL inspection is a distinct native API surface (`ACL_TYPE_EXTENDED` and descriptor-based `acl_get_fd_np`); ordinary POSIX access/default ACL queries are not a valid substitute on macOS.
+- [x] Make the limitation explicit beside the Darwin cleanup trust check: owner/mode validation is not an ACL audit and does not protect against another principal granted ACL access.
+- [ ] Decide whether a future optional cgo/native helper is acceptable for descriptor-bound ACL inspection. Do not add cgo or a pathname-based ACL check without an explicit build/TOCTOU design; current implementation requires the recovery directory to remain within a filesystem boundary trusted by the effective user.
+- [ ] Add native macOS tests with an ACL granting another principal directory mutation rights if descriptor-bound ACL inspection is implemented.
+- Evidence: macOS ACL API documents `acl_get_fd_np` and `ACL_TYPE_EXTENDED` (https://keith.github.io/xcode-man-pages/acl_get.3.html); GNU portability notes explain that macOS access/default ACL queries are not the extended ACL interface (https://fossies.org/linux/gettext/gettext-tools/lib/acl-internal.c is not relied upon; see https://fossies.org/linux/gettext/gettext-tools/lib/get-permissions.c); x/sys v0.28.0 Darwin source (https://raw.githubusercontent.com/golang/sys/v0.28.0/unix/syscall_darwin.go) has xattr wrappers but no ACL wrapper.
+- Progress: audit and explicit trust-boundary documentation complete; ACL enforcement remains intentionally open rather than overstated.
