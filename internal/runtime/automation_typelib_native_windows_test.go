@@ -327,6 +327,47 @@ func TestNativeAutomationVariantDefaultScalarBoundaries(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationVariantDefaultSpecialScalarValues(t *testing.T) {
+	tests := []struct {
+		name string
+		value nativeAutomationVariantLayout
+		kind typelib.VariantKind
+		float64 float64
+		errorCode int32
+	}{
+		{name: "empty", value: nativeAutomationVariantLayout{VARTYPE: 0}, kind: typelib.VariantEmpty},
+		{name: "null", value: nativeAutomationVariantLayout{VARTYPE: 1}, kind: typelib.VariantNull},
+		{name: "date", value: func() nativeAutomationVariantLayout {
+			var value nativeAutomationVariantLayout
+			value.VARTYPE = 7
+			binary.LittleEndian.PutUint64(value.Data[:], math.Float64bits(45292.5))
+			return value
+		}(), kind: typelib.VariantDate, float64: 45292.5},
+		{name: "error", value: func() nativeAutomationVariantLayout {
+			var value nativeAutomationVariantLayout
+			value.VARTYPE = 10
+			binary.LittleEndian.PutUint32(value.Data[:], 0x80004005)
+			return value
+		}(), kind: typelib.VariantError, errorCode: -2147467259},
+		{name: "missing optional argument", value: func() nativeAutomationVariantLayout {
+			var value nativeAutomationVariantLayout
+			value.VARTYPE = 10
+			binary.LittleEndian.PutUint32(value.Data[:], 0x80020004)
+			return value
+		}(), kind: typelib.VariantMissing},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := nativeAutomationVariantDefault(test.value)
+			if err != nil { t.Fatal(err) }
+			if got.Kind != test.kind || got.Float64 != test.float64 || got.ErrorCode != test.errorCode {
+				t.Fatalf("decoded value = %#v, want kind=%q float=%v error=%d",
+					got, test.kind, test.float64, test.errorCode)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	for _, vt := range []uint16{
 		0x4003, // VT_BYREF | VT_I4
