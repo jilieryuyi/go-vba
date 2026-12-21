@@ -33203,3 +33203,79 @@ func TestValidateUniqueWALWriterLeaseJSONFieldsDecodesEscapedFieldNames(t *testi
 		})
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALTailRepairFailureAfterTruncateRequiresReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tail-repair-sync-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "tail-repair-sync-failure")
+	if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+		t.Fatalf("append sequence=%d err=%v; want sequence 1", sequence, err)
+	}
+	validInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validSize := validInfo.Size()
+
+	// Simulate a crash residue appended after this handle loaded its last
+	// generation. The repair callback truncates the incomplete suffix, then
+	// reports the injected post-mutation sync failure.
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write([]byte{0, 0}); err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected incomplete-tail repair sync failure")
+	wal.truncateTailFn = func(offset int64) error {
+		if offset != validSize {
+			t.Fatalf("repair offset=%d; want valid prefix size %d", offset, validSize)
+		}
+		if err := wal.file.Truncate(offset); err != nil {
+			return err
+		}
+		return injected
+	}
+
+	if _, err := wal.Entries(); !errors.Is(err, injected) {
+		t.Fatalf("Entries after tail repair sync failure = %v; want injected failure", err)
+	}
+	if state := wal.State(); !state.Open || !state.Poisoned {
+		t.Fatalf("state after uncertain tail repair = %+v; want open poisoned handle", state)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != validSize {
+		t.Fatalf("WAL size after injected post-truncate failure=%d; want valid prefix size %d", info.Size(), validSize)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatalf("close after uncertain tail repair: %v", err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after uncertain tail repair: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+		t.Fatalf("recovered entries=%+v; want original sequence-1 record", entries)
+	}
+	if state := reopened.State(); !state.Open || state.Poisoned {
+		t.Fatalf("reopened WAL state=%+v; want healthy open handle", state)
+	}
+}
