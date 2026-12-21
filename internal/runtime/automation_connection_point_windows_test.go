@@ -1215,3 +1215,59 @@ func TestNativeAutomationMTAAdviseEventSinkFailurePreservesApartmentCleanup(t *t
 	defer mta.Close()
 	verifyNativeAutomationAdviseFailurePreservesCleanup(t, mta.AdviseEventSink, mta.RetryAdviseCleanup, mta.CloseConnectionPoint)
 }
+
+
+func TestNativeAutomationConnectionPointCloseWaitsForInFlightAdvise(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+
+	originalAdvise, originalUnadvise, originalRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall = originalAdvise, originalUnadvise, originalRelease
+	}()
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	nativeCOMAdviseCall = func(function, point, sink, cookieOut uintptr) uintptr {
+		if point != pointPointer { t.Errorf("Advise point=%#x want %#x", point, pointPointer) }
+		close(entered)
+		<-resume
+		*(*uint32)(unsafe.Pointer(cookieOut)) = 41
+		return 0
+	}
+	nativeCOMUnadviseCall = func(function, point, cookie uintptr) uintptr {
+		if point != pointPointer || cookie != 41 { t.Errorf("Unadvise point=%#x cookie=%d", point, cookie) }
+		return 0
+	}
+	releases := 0
+	nativeCOMReleaseCall = func(function, pointer uintptr) uintptr {
+		if pointer != pointPointer { t.Errorf("Release pointer=%#x want %#x", pointer, pointPointer) }
+		releases++
+		return 0
+	}
+
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	type adviseResult struct {
+		subscription *NativeAutomationEventSubscription
+		err error
+	}
+	result := make(chan adviseResult, 1)
+	go func() {
+		subscription, err := point.Advise(0x1234)
+		result <- adviseResult{subscription: subscription, err: err}
+	}()
+	<-entered
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close during Advise error=%v", err)
+	}
+	if releases != 0 { t.Fatalf("Release count during Advise=%d want 0", releases) }
+	close(resume)
+	got := <-result
+	if got.err != nil { t.Fatalf("Advise: %v", got.err) }
+	if got.subscription == nil || got.subscription.Cookie() != 41 {
+		t.Fatalf("Advise subscription=%v", got.subscription)
+	}
+	if err := got.subscription.Unadvise(); err != nil { t.Fatalf("Unadvise: %v", err) }
+	if err := point.Close(); err != nil { t.Fatalf("Close after Unadvise: %v", err) }
+	if releases != 1 { t.Fatalf("Release count=%d want 1", releases) }
+}
