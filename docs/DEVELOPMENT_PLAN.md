@@ -1,3 +1,10 @@
+## 2026-12-22 — pinned-directory WAL marker replacement regression
+
+- [x] Audit platform implementations of `removeHostArgumentTransactionWALLeaseMarkerAtDirectory` (Linux, Windows, portable fallback).
+- [x] Add a shared regression in the existing `host_argument_test.go`: replace the marker pathname after capturing the original marker identity, invoke removal through an already-open parent-directory handle, and assert both replacement and displaced original bytes survive rejection.
+- [ ] Run focused/full/race/vet and native Windows/macOS/Linux CI; inspect logs and repair any real failures.
+- Progress: cross-platform regression committed; production code unchanged pending execution evidence.
+
 ## 2026-12-22 — WAL lease escaped-alias validation follow-up
 
 - [x] Audit the current validator: `json.Decoder.Token` returns decoded field-name strings, so escaped spellings are compared after JSON unescaping; strict struct decoding rejects unknown fields and a second decode rejects trailing values.
