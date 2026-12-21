@@ -1,3 +1,10 @@
+## 2026-12-21 — Cross-library alias-depth regression follow-up
+
+- [x] Extend the existing consolidated TypeLib provider-resolution test to cover a chain crossing 128 explicitly referenced libraries at the exact limit and one hop beyond it.
+- [x] Keep the new cases in `internal/typelib/provider_resolution_test.go`; no additional test file.
+- [ ] Validate focused TypeLib tests, Linux full/race/Vet, Windows native/Vet/checkptr, and Windows amd64/arm64 cross-compilation from Actions; distinguish runner queue/cancellation from actual test results.
+- Progress: cross-library boundary regression authored and committed; execution validation pending.
+
 ## 2026-12-21 — CI queue follow-up and TypeLib ownership audit
 
 - [x] Check Actions for the corrected PARAMFLAGS fixture: run #27192 (commit `a208dac1`) was cancelled.
