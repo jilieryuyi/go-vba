@@ -13873,3 +13873,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] The same validation now enforces ByRef for raw OUT / IN|OUT flags and accepts those declarations when ByReference is set, matching the event projection's existing fallback behavior.
 - [x] Regression test covers both raw flag combinations with and without ByReference in the existing model test file.
 - Commits: `2bc24891` (direction fallback consistency), following `6a97a7a6` and `7e134e1a`.
+
+## 2026-12-21 — Raw PARAMFLAGS direction projection regression
+
+- [x] Audited TypeLib import normalization for Optional, HasDefault, Retval and LCID: imported descriptors normalize these fields before validation; inconsistent normalized flags remain rejected.
+- [x] Verified clone and serialization paths preserve the parameter record fields (including ByReference and raw PARAMFLAGS) without a separate projection layer.
+- [x] Extended the existing event TypeLib projection fixture with a ByRef output whose Direction is intentionally omitted and supplied only by PARAMFLAG_FOUT.
+- [x] Asserted the projected event parameter receives Direction=out, ByReference=true, and the correct visible argument ordinal.
+- [x] Kept the regression in `internal/runtime/automation_event_typelib_windows_test.go`; no new test file.
+- [ ] CI validation remains pending/queue-constrained; no test pass is claimed.
+- Progress: metadata consumer audit 1/1 (100%); cross-layer regression 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commit: `1ef7e7ad`.
+- Next: inspect native TypeInfo extraction for consistency between PARAMFLAG_FHASDEFAULT, PARAMDESCEX presence, and optional flag handling; continue regardless of queued/cancelled CI runs.
