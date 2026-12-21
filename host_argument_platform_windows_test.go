@@ -1707,3 +1707,51 @@ func TestWindowsWALWriterLeaseRemovalUsesRetainedDirectoryAfterPathReplacement(t
 	}
 }
 
+func TestWindowsWALSnapshotTempCleanupRejectsReparseReplacementAfterEnumeration(t *testing.T) {
+	directoryPath := t.TempDir()
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(directoryPath, walSnapshotTempPatternPrefix(walPath+".snapshot")+"reparse-race.tmp")
+	displaced := temp + ".displaced"
+	target := filepath.Join(t.TempDir(), "external-sentinel")
+	originalPayload := []byte("enumerated original temp")
+	targetPayload := []byte("external target must remain untouched")
+	if err := os.WriteFile(temp, originalPayload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, targetPayload, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func() error {
+		if err := os.Rename(temp, displaced); err != nil {
+			return err
+		}
+		if err := os.Symlink(target, temp); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err == nil {
+		t.Fatal("Windows cleanup accepted a reparse-point replacement installed after enumeration")
+	}
+	linkInfo, statErr := os.Lstat(temp)
+	if statErr != nil || linkInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("replacement reparse point was not preserved: info=%v err=%v", linkInfo, statErr)
+	}
+	displacedBytes, readErr := os.ReadFile(displaced)
+	if readErr != nil || !bytes.Equal(displacedBytes, originalPayload) {
+		t.Fatalf("enumerated original temp changed: data=%q err=%v", displacedBytes, readErr)
+	}
+	targetBytes, readErr := os.ReadFile(target)
+	if readErr != nil || !bytes.Equal(targetBytes, targetPayload) {
+		t.Fatalf("external symlink target changed: data=%q err=%v", targetBytes, readErr)
+	}
+}
+
