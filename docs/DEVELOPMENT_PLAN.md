@@ -1,3 +1,13 @@
+## 2026-12-22 — Snapshot temp cleanup and platform identity audit
+
+- [x] Rechecked Windows link-count validation: snapshot opens on the shared non-Linux path use the Windows handle-based `NumberOfLinks` verifier after descriptor/path identity checks; reparse-point rejection is based on the non-regular `Lstat` entry check.
+- [x] Rechecked Linux checkpoint ordering: snapshot temp is created with `openat(O_CREAT|O_EXCL|O_NOFOLLOW)`, file contents are synced before `renameat`, and the pinned directory is synced after publication; `Checkpoint` does not truncate the WAL if publication or directory sync fails.
+- [x] Add Linux regression coverage that stale-temp cleanup rejects a symlink and leaves its external target and link entry untouched.
+- [ ] Review global Linux lease-marker test hooks (`beforeWALLeaseMarkerQuarantine`, `afterWALLeaseMarkerQuarantine`): they are mutable package globals and should be replaced by scoped injection or otherwise serialized before enabling parallel tests.
+- [ ] The portable stale-temp cleanup still uses path-based `ReadDir/Lstat/Remove`; it relies on the documented trusted-parent-directory contract and cannot guarantee inode-conditional unlink against a malicious concurrent writer in that directory.
+- [ ] Windows/macOS/Linux CI and race tests remain pending; current Actions runners are queued and no runtime pass is claimed.
+- Progress: publication ordering is verified by source audit; symlink cleanup rejection is now covered in the existing Linux test module. No claim of closing hostile same-directory TOCTOU windows.
+
 ## 2026-12-22 — Linux WAL snapshot hard-link and orphan-temp cleanup
 
 - [x] Close a platform gap found during cross-platform audit: Linux snapshot opens used `O_NOFOLLOW` and regular-file checks but did not enforce the same single-hard-link invariant as WAL opens.
