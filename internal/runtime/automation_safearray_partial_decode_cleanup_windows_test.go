@@ -238,7 +238,8 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 			t.Fatalf("temporary VARTYPE=%#x, want VT_DISPATCH", layout.vt)
 		}
 		if clearCalls == 1 {
-			// Leave the temporary copy intact so the caller scope can retry.
+			// Leave the temporary copy intact; the array retains its local
+			// cleanup scope and retries this obligation during Close.
 			return uintptr(uint32(0x80004005))
 		}
 		refCount--
@@ -246,37 +247,44 @@ func TestNativeAutomationSafeArrayDecodeCleansCurrentElementWhenTemporaryClearFa
 		return 0
 	}
 
-	scope := &AutomationResourceScope{}
-	_, decodeErr := automationValueFromNativeSafeArray(0xCAFE, scope)
+	array := &NativeAutomationSafeArray{pointer: 0xCAFE}
+	current, decodeErr := array.elementWithScope(0, nil, false)
 	if decodeErr == nil {
-		t.Fatal("expected temporary element VariantClear failure")
+		t.Fatal("expected local temporary element VariantClear failure")
+	}
+	if current.VARTYPE != AutomationVTDispatch {
+		t.Fatalf("partially decoded current VARTYPE=%#x, want VT_DISPATCH", current.VARTYPE)
 	}
 	if addRefCalls != 1 {
 		t.Fatalf("decoded wrapper AddRef calls=%d, want 1", addRefCalls)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("temporary VariantClear calls before rollback=%d, want 1", clearCalls)
+	}
+
+	if err := cleanupFailedNativeSafeArrayDecode(current, nil, nil); err != nil {
+		t.Fatalf("rollback partially decoded current element: %v", err)
 	}
 	if releaseCalls != 1 {
 		t.Fatalf("current decoded element Release calls=%d, want 1 during rollback", releaseCalls)
 	}
 	if refCount != 2 {
-		t.Fatalf("reference count before scope retry=%d, want source plus temporary VARIANT copy", refCount)
-	}
-	if clearCalls != 1 {
-		t.Fatalf("temporary VariantClear calls before scope retry=%d, want 1", clearCalls)
+		t.Fatalf("reference count before array Close=%d, want source plus temporary VARIANT copy", refCount)
 	}
 
-	if err := scope.Close(); err != nil {
-		t.Fatalf("caller scope Close retry: %v", err)
+	if err := array.Close(); err != nil {
+		t.Fatalf("array Close retry: %v", err)
 	}
 	if clearCalls != 2 {
-		t.Fatalf("temporary VariantClear calls after scope retry=%d, want 2", clearCalls)
+		t.Fatalf("temporary VariantClear calls after retry=%d, want 2", clearCalls)
 	}
 	if releaseCalls != 1 || refCount != 1 {
-		t.Fatalf("ownership after scope retry: Releases=%d refs=%d, want one wrapper Release and only source reference", releaseCalls, refCount)
+		t.Fatalf("ownership after retry: Releases=%d refs=%d, want one wrapper Release and only source reference", releaseCalls, refCount)
 	}
-	if err := scope.Close(); err != nil {
-		t.Fatalf("idempotent caller scope Close: %v", err)
+	if err := array.Close(); err != nil {
+		t.Fatalf("idempotent array Close: %v", err)
 	}
-	if releaseCalls != 1 || refCount != 1 {
-		t.Fatalf("idempotent Close changed ownership: Releases=%d refs=%d", releaseCalls, refCount)
+	if releaseCalls != 1 || refCount != 1 || clearCalls != 2 {
+		t.Fatalf("idempotent Close changed ownership: Releases=%d refs=%d clears=%d", releaseCalls, refCount, clearCalls)
 	}
 }
