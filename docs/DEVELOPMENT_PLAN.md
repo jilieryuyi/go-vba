@@ -17968,3 +17968,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] ACL entries remain outside this traditional owner/mode-bit gate and must remain an explicit trusted-filesystem limitation.
 - Regression commit: `a7895626`.
 - Progress: both marker creation and removal now have focused regression coverage for writable-directory rejection; native runtime verification remains pending.
+
+
+## 2026-12-22 — Make platform-specific WAL removal hook behavior explicit
+
+- [x] Audit call sites for `removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook`; the replacement-injection regression is explicitly Darwin-only.
+- [x] Change BSD and portable fallback implementations to reject a non-nil pre-quarantine hook instead of silently ignoring it. Only Darwin implements the quarantine hook semantics.
+- [x] Add `TestBSDWALWriterLeaseRemovalRejectsDarwinOnlyHook` in the existing grouped non-Linux platform test file; assert the callback is not invoked and the marker remains intact.
+- [ ] Run BSD native tests and cross-compilation after a runner is assigned; no runtime result is claimed.
+- [ ] The BSD implementation still uses descriptor-relative `Unlinkat` after an identity check and does not gain Darwin's exclusive quarantine behavior. The final same-directory entry race remains a separate unresolved limitation.
+- Implementation commits: `975725b9` (BSD explicit rejection), `839e2e33` (portable fallback explicit rejection), `da4d5a30` (grouped regression).
+- Progress: unsupported test-hook behavior is now fail-closed and observable; native execution pending.
