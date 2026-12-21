@@ -122,6 +122,31 @@ func TestNativeAutomationDescriptorPointerAlignment(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationOptionalParameterCountValidation(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		optional int16
+		parameters int16
+		wantErr bool
+	}{
+		{name: "none", optional: 0, parameters: 0},
+		{name: "all optional", optional: 3, parameters: 3},
+		{name: "some optional", optional: 1, parameters: 3},
+		{name: "variable arguments sentinel", optional: -1, parameters: 0},
+		{name: "negative below sentinel", optional: -2, parameters: 3, wantErr: true},
+		{name: "greater than parameter count", optional: 4, parameters: 3, wantErr: true},
+		{name: "negative parameter count", optional: 0, parameters: -1, wantErr: true},
+		{name: "excessive parameter count", optional: 0, parameters: 4097, wantErr: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := nativeAutomationValidateOptionalParameterCount(test.optional, test.parameters)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("validate optional=%d parameters=%d error=%v, wantErr %v", test.optional, test.parameters, err, test.wantErr)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationParameterArrayValidation(t *testing.T) {
 	if values, err := nativeAutomationParameterArray(0, 0); err != nil || len(values) != 0 {
 		t.Fatalf("empty parameter array = %#v, %v", values, err)
