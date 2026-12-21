@@ -227,6 +227,64 @@ func nativeAutomationFreeBSTR(pointer uintptr) {
 	if pointer != 0 { nativeSysFreeStringProc.Call(pointer) }
 }
 
+// NativeAutomationTypeInfoDescriptorReleaseError retains a descriptor cleanup
+// obligation when ReleaseTypeAttr/ReleaseFuncDesc/ReleaseVarDesc cannot finish.
+type NativeAutomationTypeInfoDescriptorReleaseError struct {
+	Cause   error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *NativeAutomationTypeInfoDescriptorReleaseError) Error() string {
+	if err == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("%v (ITypeInfo descriptor release remains pending)", err.Cause)
+}
+
+func (err *NativeAutomationTypeInfoDescriptorReleaseError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	return err.Cause
+}
+
+// RetryCleanup retries the exact descriptor Release call retained by Cleanup.
+func (err *NativeAutomationTypeInfoDescriptorReleaseError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil {
+		return nil
+	}
+	return err.Cleanup.Close()
+}
+
+var nativeTypeInfoDescriptorReleaseCall = func(function, infoPointer, descriptorPointer uintptr) {
+	syscall.SyscallN(function, infoPointer, descriptorPointer)
+}
+
+func nativeAutomationReleaseTypeInfoDescriptor(function, infoPointer, descriptorPointer uintptr, method string) error {
+	if descriptorPointer == 0 {
+		return nil
+	}
+	var cleanup AutomationResourceScope
+	if _, err := cleanup.Own(func() error {
+		return runNativeAutomationCallback("ITypeInfo."+method, func() error {
+			nativeTypeInfoDescriptorReleaseCall(function, infoPointer, descriptorPointer)
+			return nil
+		})
+	}); err != nil {
+		return &NativeAutomationTypeInfoDescriptorReleaseError{
+			Cause: fmt.Errorf("register ITypeInfo.%s cleanup: %w", method, err), Cleanup: &cleanup,
+		}
+	}
+	if err := cleanup.Close(); err != nil {
+		runtime.KeepAlive(infoPointer)
+		return &NativeAutomationTypeInfoDescriptorReleaseError{
+			Cause: fmt.Errorf("ITypeInfo.%s: %w", method, err), Cleanup: &cleanup,
+		}
+	}
+	runtime.KeepAlive(infoPointer)
+	return nil
+}
+
 // Metadata copies TYPEATTR and ITypeInfo documentation into Go-owned values.
 // The TYPEATTR allocation is always returned with ReleaseTypeAttr, including
 // when documentation retrieval fails.
@@ -237,8 +295,7 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 // metadataWithDepth carries the reference depth across GetRefTypeInfo calls.
 // A new ITypeInfo wrapper is created for each COM reference, so pointer or
 // mutex identity alone cannot detect cyclic alias graphs.
-func (info *NativeAutomationTypeInfo) metadataWithDepth(depth int) (NativeAutomationTypeInfoMetadata, error) {
-	var result NativeAutomationTypeInfoMetadata
+func (info *NativeAutomationTypeInfo) metadataWithDepth(depth int) (result NativeAutomationTypeInfoMetadata, retErr error) {
 	if err := nativeAutomationValidateTypeInfoDepth(depth); err != nil {
 		return result, err
 	}
@@ -255,15 +312,26 @@ func (info *NativeAutomationTypeInfo) metadataWithDepth(depth int) (NativeAutoma
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	runtime.KeepAlive(info)
 	if int32(hr) < 0 {
-		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
-		return result, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+		failure := fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+		if attrPointer != 0 {
+			if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseAttr, pointer, attrPointer, "ReleaseTypeAttr"); releaseErr != nil {
+				failure = errors.Join(failure, releaseErr)
+			}
+		}
+		return result, failure
 	}
 	if attrPointer == 0 { return result, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
 	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeAttrLayout{}), "TYPEATTR"); err != nil {
-		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseAttr, pointer, attrPointer, "ReleaseTypeAttr"); releaseErr != nil {
+			return result, errors.Join(err, releaseErr)
+		}
 		return result, err
 	}
-	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	defer func() {
+		if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseAttr, pointer, attrPointer, "ReleaseTypeAttr"); releaseErr != nil {
+			retErr = errors.Join(retErr, releaseErr)
+		}
+	}()
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	result.GUID = attr.GUID
 	result.TypeKind = attr.TypeKind
