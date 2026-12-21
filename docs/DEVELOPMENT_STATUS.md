@@ -1,3 +1,12 @@
+## 2026-12-21 — Cross-library alias-depth regression follow-up
+
+- [x] Extend the existing consolidated TypeLib provider-resolution test to build a chain of aliases across separately registered, explicitly referenced libraries and accept exactly 128 hops.
+- [x] Add the over-limit cross-library case and assert bounded-depth rejection.
+- [x] Keep both cases in the existing `internal/typelib/provider_resolution_test.go`; no test file added.
+- [ ] Execute focused TypeLib tests and the Linux/Windows CI matrix; the latest observed run for the previous HEAD had no jobs, so it is not validation evidence.
+- Progress: regression source committed (1/2 implementation/validation stages); runtime and CI validation remain pending.
+- Commit: `da05bb1687201e529c8eae9d8fb3fbe65f4d9a9e`.
+
 ## 2026-12-21 — Follow-up CI queue checkpoint and native TypeLib ownership audit
 
 - [x] Confirm the PARAMFLAGS fixture fix commit `a208dac1` received Actions run #27192 (ID 50755671353), but GitHub reports it as cancelled.
