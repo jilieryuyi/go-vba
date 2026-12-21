@@ -103,9 +103,25 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 func parseNativeAutomationEventIID(value string) (NativeAutomationInterfaceID, error) {
 	var result NativeAutomationInterfaceID
 	text := strings.TrimSpace(value)
-	text = strings.TrimPrefix(strings.TrimSuffix(text, "}"), "{")
-	text = strings.ReplaceAll(text, "-", "")
-	if len(text) != 32 { return result, fmt.Errorf("invalid interface GUID %q", value) }
+	if strings.HasPrefix(text, "{") || strings.HasSuffix(text, "}") {
+		if len(text) < 2 || text[0] != '{' || text[len(text)-1] != '}' {
+			return result, fmt.Errorf("invalid interface GUID %q: braces must be balanced", value)
+		}
+		text = text[1 : len(text)-1]
+	}
+	// Accept the canonical 8-4-4-4-12 form and the compact 32-hex-digit
+	// form. Removing arbitrary hyphens would also accept malformed GUIDs
+	// such as misplaced separators or partially braced identifiers.
+	if len(text) == 36 {
+		for _, position := range []int{8, 13, 18, 23} {
+			if text[position] != '-' {
+				return result, fmt.Errorf("invalid interface GUID %q: malformed separator placement", value)
+			}
+		}
+		text = strings.ReplaceAll(text, "-", "")
+	} else if len(text) != 32 || strings.Contains(text, "-") {
+		return result, fmt.Errorf("invalid interface GUID %q", value)
+	}
 	decoded, err := hex.DecodeString(text)
 	if err != nil { return result, fmt.Errorf("invalid interface GUID %q: %w", value, err) }
 	for i := 0; i < 4; i++ { result.Data1 = (result.Data1 << 8) | uint32(decoded[i]) }
