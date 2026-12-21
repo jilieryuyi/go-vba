@@ -1,3 +1,13 @@
+## 2026-12-21 — Make deferred resource detaches atomic with scope close completion
+
+- [x] Record resource detach attempts that arrive while a scope close snapshot is active instead of dropping them.
+- [x] Apply deferred detach records while holding the scope lock as the close pass reopens the scope.
+- [x] Publish the close result and signal WaitForClose only after the final ownership registry is reconciled.
+- [x] Reuse the existing concurrent direct-close regression in `internal/runtime/automation_resources_test.go`.
+- [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
+- Progress: replaced the two-phase post-close retry with a lock-atomic deferred-detach handoff; executable validation pending.
+- Commit: `0ba1f6351203ffd79e947fb658dc5406976ae1d5`.
+
 ## 2026-12-21 — Close the late-completion window in resource reconciliation
 
 - [x] Keep the existing post-snapshot reconciliation for resources that completed while the scope close pass was assembling its pending registry.
