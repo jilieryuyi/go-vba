@@ -12987,3 +12987,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Windows BYREF tests, Windows native Automation/Vet, and Linux full suite; do not treat queued Actions as validation.
 - Progress: implementation and regression authoring committed; A3 runtime validation remains pending. No new test file created.
 - Commits: d652a404e12a5737699fe0ef8acf96bb5b8aefd6 (implementation), b65ac57e84091d56621e7cd16c271e8b540fc142 (regression), 80d05574cd66353ea817100832c834b592995a78 (assertion correction).
+
+
+## 2026-12-21 — Lease scope during ByRef VARIANT SAFEARRAY replacement
+
+- [x] Extend the ByRef VARIANT replacement audit to the SAFEARRAY branch: array construction was scope-owned, but the path did not hold a scope-use lease through VariantClear and TransferToVariant.
+- [x] Acquire an AutomationResourceScope use lease before constructing the replacement SAFEARRAY and hold it until the array is transferred into the caller's VARIANT cell or the error path returns.
+- [x] Reuse the existing TestNativeAutomationByRefVariantArrayReplacementIsTransactional coverage for build failure, original VariantClear failure, and scope cleanup retry; keep tests consolidated in the existing BYREF module.
+- [ ] Execute Windows native tests/Vet and Linux suite; queued Actions are not validation.
+- Progress: additional A3 race-hardening fix committed; A3 implementation continues, validation pending.
+- Commit: b10d344b7990a985d49bcaa53a38eda1b844d30f.
