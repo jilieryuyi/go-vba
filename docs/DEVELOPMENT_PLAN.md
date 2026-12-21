@@ -17297,3 +17297,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve handle-close errors when WAL open validation fails.
 - [ ] Validate Windows native build/tests and Linux/macOS regression once Actions runners are assigned; no runtime pass is claimed.
 - Progress: implementation committed in `679d6148`, imports in `e33baea5`, cleanup error aggregation in `33eac7fa`; validation pending.
+- [x] Follow-up hardening: open Windows WAL snapshots relative to the pinned directory handle with `FILE_OPEN_REPARSE_POINT`; remove the pathname-based parent-check/open sequence so snapshot reads and stat cannot race a path swap.
+- Progress update: snapshot open/read/stat now share the same directory-relative handle validation after commit `076e06ba`.
