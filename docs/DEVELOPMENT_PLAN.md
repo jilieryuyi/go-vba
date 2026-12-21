@@ -18783,3 +18783,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add native macOS tests with an ACL granting another principal directory mutation rights if descriptor-bound ACL inspection is implemented.
 - Evidence: macOS ACL API documents `acl_get_fd_np` and `ACL_TYPE_EXTENDED` (https://keith.github.io/xcode-man-pages/acl_get.3.html); GNU portability notes explain that macOS access/default ACL queries are not the extended ACL interface (https://fossies.org/linux/gettext/gettext-tools/lib/acl-internal.c is not relied upon; see https://fossies.org/linux/gettext/gettext-tools/lib/get-permissions.c); x/sys v0.28.0 Darwin source (https://raw.githubusercontent.com/golang/sys/v0.28.0/unix/syscall_darwin.go) has xattr wrappers but no ACL wrapper.
 - Progress: audit and explicit trust-boundary documentation complete; ACL enforcement remains intentionally open rather than overstated.
+
+
+## 2026-12-22 — Portable recovery lease marker read-name validation
+
+- [x] Audit the portable readRecoveryLeaseMarkerAtRoot boundary: unlike the paired removal helper, it joined the supplied entry name to the trusted root without first applying the repository's single-component store-entry validator.
+- [x] Validate the entry name before constructing/opening the marker path; invalid empty, nested, and parent-traversal names now fail closed.
+- [x] Add TestRecoveryLeaseFallbackReadRejectsInvalidEntryNames to the existing Unix platform test file; no new test file.
+- [ ] Run gofmt, focused fallback tests, full tests/race/vet/Checkptr, and native macOS/BSD/AIX/Solaris validation on actual runners.
+- Progress: source guard and grouped regression committed; execution and cross-platform validation pending. This closes the missing name-validation check at the portable marker-read boundary, but does not remove the documented portable pathname check-to-open/remove race.
