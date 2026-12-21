@@ -1,3 +1,12 @@
+## 2026-12-22 — Repeated Linux WAL quarantine restore-collision aggregation
+
+- Test commit: `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`.
+- Extended the existing `TestWALSnapshotPinnedTempCleanupContinuesAfterRestoreCollision` in `host_argument_platform_linux_test.go` to exercise two independent unsafe-temp quarantine validation failures with two concurrent replacement entries at the original names.
+- The regression verifies `errors.Is` preserves both injected causes and the restore collision sentinel; both replacement files and both quarantined symlinks survive; a third safe regular temp is still removed; and the pinned directory is synced exactly once for the batch.
+- No production code change was justified: the current cleanup loop already continues after each candidate failure and aggregates errors while syncing once after mutations.
+- No local Go test execution is claimed. Push workflow lookup for the test commit returned no run at inspection time; runner-backed validation remains pending. Existing main HEAD before this test commit had all three CI jobs queued, not passed.
+- Plan update records implementation/test complete and runner-backed validation open. Registered-plan checkbox count after this update: 0 / 0 = NaN% (registered task delivery ratio only, not VBA compatibility).
+
 ## 2026-12-22 — WAL acquire verification failure injection
 
 - Source/test commits: `aa61eefe` (isolated final post-create verification seam), `f04e2f72` (end-to-end regression).
