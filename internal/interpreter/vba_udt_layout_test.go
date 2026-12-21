@@ -6591,3 +6591,53 @@ func TestVBAUDTLayoutCodecRevalidatesMutatedFixedArrayBounds(t *testing.T) {
 		t.Fatal("Decode accepted mutated out-of-range fixed array bounds")
 	}
 }
+
+
+func TestVBAUDTLayoutCodecRevalidatesMutatedNestedFixedArrayBounds(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 1, Upper: 2}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{1}, runtime.Long(11)); err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{2}, runtime.Long(22)); err != nil {
+		t.Fatal(err)
+	}
+
+	child, err := NewVBAUDTLayout("MutableNestedArray", []VBAUDTFieldLayout{{
+		Name: "Values", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: bounds, ElementKind: runtime.LongKind,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTLayout("MutableNestedParent", []VBAUDTFieldLayout{{
+		Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	childValue := runtime.UserDefinedValue("MutableNestedArray", map[string]runtime.Variant{
+		"Values": values,
+	})
+	parentValue := runtime.UserDefinedValue("MutableNestedParent", map[string]runtime.Variant{
+		"Child": childValue,
+	})
+	encoded, err := parent.Encode(map[string]runtime.Variant{"Child": childValue})
+	if err != nil {
+		t.Fatalf("encode valid nested fixed array: %v", err)
+	}
+
+	// Nested layout metadata is exported too. Revalidate it at both public
+	// codec boundaries after a caller mutates the already-constructed layout.
+	parent.Fields[0].Nested.Fields[0].ArrayBounds[0].Upper = math.MaxInt64
+	if _, err := parent.Encode(map[string]runtime.Variant{"Child": childValue}); err == nil {
+		t.Fatal("Encode accepted mutated nested out-of-range fixed array bounds")
+	}
+	if _, err := parent.Decode(encoded); err == nil {
+		t.Fatal("Decode accepted mutated nested out-of-range fixed array bounds")
+	}
+	_ = parentValue
+}
