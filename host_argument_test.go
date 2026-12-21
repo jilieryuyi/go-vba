@@ -32729,3 +32729,38 @@ func TestWALWriterLeaseExistingMarkerDiagnosticIsBounded(t *testing.T) {
 		t.Fatalf("existing marker was modified: bytes=%d err=%v", len(got), readErr)
 	}
 }
+
+
+func TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement(t *testing.T) {
+	parent := t.TempDir()
+	path := filepath.Join(parent, "wal")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := path + ".original"
+	if err := os.Rename(path, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, _, err := openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(path, expected)
+	if directory != nil {
+		_ = directory.Close()
+		t.Fatal("verified directory open returned a handle for the replacement directory")
+	}
+	if err == nil || !strings.Contains(err.Error(), "changed while opening") {
+		t.Fatalf("verified directory open error = %v, want replacement refusal", err)
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("replacement directory was unexpectedly modified: %v", entries)
+	}
+}
