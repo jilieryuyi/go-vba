@@ -835,7 +835,7 @@ func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.
 	hr := nativeEventInvoke(sink.Pointer(), 14, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
 	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
 	if AutomationVARTYPE(caller.vt) != AutomationVTBSTR { t.Fatalf("caller VARTYPE=%#x want VT_BSTR", caller.vt) }
-	updated, err := copyNativeAutomationEventArgument(uintptr(unsafe.Pointer(caller)))
+	updated, err := copyNativeAutomationEventArgument(unsafe.Pointer(caller))
 	if err != nil { t.Fatal(err) }
 	if got := updated.String.String(); got != "variant-after" { t.Fatalf("caller VARIANT BSTR=%q want=variant-after", got) }
 }
@@ -1049,8 +1049,8 @@ func TestNativeAutomationEventDateAndDecimalRoundTrips(t *testing.T) {
 	}
 
 	var decimal [16]byte
-	if err := writeNativeAutomationDecimal(uintptr(unsafe.Pointer(&decimal[0])), "123.45"); err != nil { t.Fatal(err) }
-	gotDecimal, err := readNativeAutomationDecimal(uintptr(unsafe.Pointer(&decimal[0])))
+	if err := writeNativeAutomationDecimal(unsafe.Pointer(&decimal[0]), "123.45"); err != nil { t.Fatal(err) }
+	gotDecimal, err := readNativeAutomationDecimal(unsafe.Pointer(&decimal[0]))
 	if err != nil { t.Fatal(err) }
 	if gotDecimal != "2469/20" { t.Fatalf("DECIMAL round trip=%q want=2469/20", gotDecimal) }
 }
@@ -1620,7 +1620,7 @@ func TestNativeAutomationEventByRefSnapshotFailureReturnsLeaseForFinalCleanup(t 
 	argument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
 	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(arrayPointer))))
 
-	_, reference, err := copyNativeAutomationEventByRefArgument(uintptr(unsafe.Pointer(argument)))
+	_, reference, err := copyNativeAutomationEventByRefArgument(unsafe.Pointer(argument))
 	if err == nil {
 		t.Fatal("copyNativeAutomationEventByRefArgument succeeded despite a SAFEARRAY descriptor failure")
 	}
@@ -1718,7 +1718,7 @@ func TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceR
 	nativeArgument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
 	binary.LittleEndian.PutUint64(nativeArgument.unionBytes(), uint64(uintptr(unsafe.Pointer(&arrayPointer))))
 
-	_, reference, decodeErr := copyNativeAutomationEventByRefArgument(uintptr(unsafe.Pointer(&nativeArgument)))
+	_, reference, decodeErr := copyNativeAutomationEventByRefArgument(unsafe.Pointer(&nativeArgument))
 	if decodeErr == nil {
 		t.Fatal("expected second SAFEARRAY element to fail decoding")
 	}
