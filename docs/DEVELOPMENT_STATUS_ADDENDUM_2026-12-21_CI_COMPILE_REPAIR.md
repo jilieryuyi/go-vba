@@ -77,3 +77,12 @@ Both fixes extend existing module-level test files. No new test file was added.
 - [x] Source audit confirmed typed UDT encoding happens before `PutFileRecord`; this commit closes a regression-coverage gap rather than changing runtime behavior.
 - [ ] Execute the focused test and full Linux/Windows validation on actual runners; current Actions runs remain queued before runner assignment.
 - Progress: grouped test commit `cfdc3b17424a02ab236d0528449fb4972089fca5`; no new test file and no runtime source change.
+
+
+## 2026-12-21 — UDT stream codec top-level array metadata revalidation
+
+- [x] Audited fixed and dynamic nested/multidimensional UDT array descriptor paths, including element-count bounds, descriptor truncation, payload truncation, dimension order, and nested declaration snapshots. Existing validation caps array element counts before allocation and rejects malformed descriptors before publishing decoded fields.
+- [x] Extended the existing `vba_udt_layout_test.go` with `TestVBAUDTStreamCodecRevalidatesMutatedTopLevelArrayBounds`: after successful encoding, mutate the exported top-level fixed Variant-array bound beyond VBA Long; both public EncodeRandom and DecodeRandom must reject the mutated declaration.
+- [x] No runtime defect found in this audit; public stream codec entry points reconstruct/validate layouts before processing values or bytes. This is regression coverage for the exported-metadata mutation boundary.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and cross-compilation on actual runners; latest Actions runs still queue without runner assignment.
+- Progress: grouped test commit `8a40bc7c397b778bee44305bc38a2940673c4c13`; no new test file and no runtime source change.
