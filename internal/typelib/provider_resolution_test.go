@@ -476,3 +476,27 @@ func TestResolveTypeReferenceRejectsInvalidProviderSnapshots(t *testing.T) {
 		t.Fatalf("valid qualified type resolution: %v", err)
 	}
 }
+
+
+func TestResolveInterfaceInheritanceWithProviderRequiresProviderOnlyForExternalReferences(t *testing.T) {
+	externalIdentity := Identity{GUID: "{NO-PROVIDER-EXTERNAL}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: Identity{GUID: "{NO-PROVIDER-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "NoProviderRoot",
+		References: []Identity{externalIdentity},
+		Types: []Type{
+			{Name: "ILocal", Kind: KindInterface},
+			{
+				Name: "IExternalAlias", Kind: KindAlias,
+				BaseType: "IExternal", BaseTypeLibrary: &externalIdentity,
+			},
+		},
+	}
+	if _, err := root.ResolveInterfaceInheritanceWithProvider(context.Background(), nil, TypeReference{Name: "ILocal"}); err != nil {
+		t.Fatalf("resolve local interface without provider: %v", err)
+	}
+	_, err := root.ResolveInterfaceInheritanceWithProvider(context.Background(), nil, TypeReference{Name: "IExternalAlias"})
+	if err == nil || !strings.Contains(err.Error(), "requires a provider") {
+		t.Fatalf("external resolution error = %v, want missing-provider error", err)
+	}
+}
