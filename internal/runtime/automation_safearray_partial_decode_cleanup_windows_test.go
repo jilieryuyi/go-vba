@@ -21,9 +21,7 @@ func TestNativeAutomationSafeArrayPartialDecodeRetainsFailedCOMReleaseForScopeRe
 
 	// Minimal fake IDispatch object with IUnknown-compatible vtable slots.
 	var vtable [3]uintptr
-	var object [2]uintptr
-	object[0] = uintptr(unsafe.Pointer(&vtable[0]))
-	interfacePointer := uintptr(unsafe.Pointer(&object[0]))
+	interfacePointer := newNativeSafeArrayTestCOMObject(t, &vtable)
 	vtable[1], vtable[2] = 1, 2
 	refCount := 1 // source SAFEARRAY element reference
 	addRefCalls, releaseCalls := 0, 0
