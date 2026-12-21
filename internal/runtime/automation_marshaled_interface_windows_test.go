@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"strings"
 	"unsafe"
 )
 
@@ -108,6 +109,67 @@ func TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot(t *testing.T) {
 	}
 	if err := source.Do(func() error { return reference.Close() }); err != nil { t.Fatal(err) }
 }
+
+func TestNativeAutomationMarshalFailedHRESULTReleasesUnexpectedStreamForRetry(t *testing.T) {
+	unknown, keepUnknown := newMarshaledTestCOMPointer()
+	defer keepUnknown()
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+
+	oldMarshal, oldRelease := nativeCOMMarshalCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMMarshalCall = oldMarshal
+		nativeCOMReleaseCall = oldRelease
+	}()
+
+	const failedHRESULT = uintptr(0x80004005)
+	panicCause := errors.New("injected unexpected IStream Release panic")
+	var temporaryReleases, streamReleases int
+	nativeCOMMarshalCall = func(iid, pointer, streamOut uintptr) uintptr {
+		if pointer != unknown {
+			t.Errorf("marshal pointer=%#x want=%#x", pointer, unknown)
+		}
+		*(*uintptr)(unsafe.Pointer(streamOut)) = stream
+		return failedHRESULT
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		switch pointer {
+		case unknown:
+			temporaryReleases++
+		case stream:
+			streamReleases++
+			if streamReleases == 1 {
+				panic(panicCause)
+			}
+		default:
+			t.Errorf("unexpected Release pointer %#x", pointer)
+		}
+	}
+
+	_, err := marshalNativeAutomationPointer(unknown, NativeAutomationInterfaceID(nativeCOMIIDDispatch))
+	if !errors.Is(err, panicCause) || !errors.Is(err, errors.New("CoMarshalInterThreadInterfaceInStream failed")) {
+		if err == nil || !strings.Contains(err.Error(), "CoMarshalInterThreadInterfaceInStream failed") || !errors.Is(err, panicCause) {
+			t.Fatalf("marshal error=%v want failed HRESULT and retained stream Release panic", err)
+		}
+	}
+	var cleanupErr *NativeAutomationReferenceCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("marshal error type=%T want *NativeAutomationReferenceCleanupError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("unexpected IStream output Release obligation was not retained")
+	}
+	if temporaryReleases != 1 || streamReleases != 1 {
+		t.Fatalf("initial Release attempts: temporary=%d stream=%d want=1/1", temporaryReleases, streamReleases)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("retry unexpected IStream Release: %v", err)
+	}
+	if temporaryReleases != 1 || streamReleases != 2 {
+		t.Fatalf("Release attempts after retry: temporary=%d stream=%d want=1/2", temporaryReleases, streamReleases)
+	}
+}
+
 
 func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *testing.T) {
 	unknown, keepUnknown := newMarshaledTestCOMPointer()
