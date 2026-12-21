@@ -1354,7 +1354,7 @@ func nativeAutomationReadImplementedType(
 	return value.metadata, value.identity, readErr, closeErr
 }
 
-func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImplementedTypeMetadata, error) {
+func (info *NativeAutomationTypeInfo) ImplementedTypes() (result []NativeAutomationImplementedTypeMetadata, retErr error) {
 	if info == nil { return nil, errors.New("ITypeInfo is nil") }
 	info.mu.Lock()
 	defer info.mu.Unlock()
@@ -1367,15 +1367,26 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	if int32(hr) < 0 {
-		if attrPointer != 0 { syscall.SyscallN(releaseAttr, pointer, attrPointer) }
-		return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+		failure := fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr))
+		if attrPointer != 0 {
+			if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseAttr, pointer, attrPointer, "ReleaseTypeAttr"); releaseErr != nil {
+				failure = errors.Join(failure, releaseErr)
+			}
+		}
+		return nil, failure
 	}
 	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
 	if err := nativeAutomationValidateDescriptorPointer(attrPointer, unsafe.Alignof(nativeAutomationTypeAttrLayout{}), "TYPEATTR"); err != nil {
-		syscall.SyscallN(releaseAttr, pointer, attrPointer)
+		if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseAttr, pointer, attrPointer, "ReleaseTypeAttr"); releaseErr != nil {
+			return nil, errors.Join(err, releaseErr)
+		}
 		return nil, err
 	}
-	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	defer func() {
+		if releaseErr := nativeAutomationReleaseTypeInfoDescriptor(releaseAttr, pointer, attrPointer, "ReleaseTypeAttr"); releaseErr != nil {
+			retErr = errors.Join(retErr, releaseErr)
+		}
+	}()
 	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
 	count := attr.ImplementedTypeCount
 	if err := nativeAutomationValidateDescriptorCount(count, "implemented type"); err != nil {
@@ -1388,7 +1399,7 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 	if err != nil { return nil, err }
 	getRefTypeInfo, err := nativeAutomationTypeInfoMethod(pointer, 14, "GetRefTypeInfo")
 	if err != nil { return nil, err }
-	result := make([]NativeAutomationImplementedTypeMetadata, 0, count)
+	result = make([]NativeAutomationImplementedTypeMetadata, 0, count)
 	for index := uint16(0); index < count; index++ {
 		var reference uintptr
 		hr, _, _ = syscall.SyscallN(getRefTypeOfImpl, pointer, uintptr(index), uintptr(unsafe.Pointer(&reference)))
