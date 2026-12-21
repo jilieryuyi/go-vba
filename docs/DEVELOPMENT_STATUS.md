@@ -25699,3 +25699,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Regression: TestRecoveryLeaseFallbackReadRejectsInvalidEntryNames is grouped in host_argument_platform_unix_test.go; no new test file.
 - Commits: 4d1c0087 (source validation), 0311946e (grouped regression).
 - CI: check the test commit's push workflow; no runtime pass is claimed until jobs execute and publish logs.
+
+
+## 2026-12-22 — Recovery lease marker read boundedness and FIFO-race hardening
+
+- Status: **source and grouped regression tests committed; runtime validation pending**.
+- Finding: the non-Linux marker reader used blocking os.Open after Lstat and read the marker without a size limit. A FIFO replacement in the Lstat/open window could hang cleanup; an oversized marker could consume unbounded memory. Linux marker reads were also unbounded.
+- Fix: native non-Linux reads now use the existing nonblocking open flag, compare opened-file identity with the Lstat identity, bound reads to 64 KiB + 1, reject oversized markers, and close the handle before returning. Linux reads now enforce the same 64 KiB bound. js/wasip1 retain a separate bounded implementation without native nonblocking flags.
+- Tests: FIFO replacement and oversized-marker regressions are grouped in host_argument_platform_unix_test.go and host_argument_platform_linux_test.go; no new test files.
+- Commits: 10bc8969 (native portable reader), d90ab667 (target build-tag scoping), 54460922 (FIFO regression), 13e6b841 (js/wasip1 reader), 43506b04 (Linux bound), dae2b81c (portable size regression), e0f778f9 (Linux size regression).
+- CI: issue #10 remains open; inspect each push run for runner assignment. No tests or target builds are claimed passed until actual logs exist.
