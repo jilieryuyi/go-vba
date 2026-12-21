@@ -68,7 +68,7 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	defer func() { safeArrayDestroyCall = original }()
 	calls := 0
 	var received uintptr
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		calls++
 		received = pointer
 		if calls == 1 {
@@ -279,7 +279,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyCalls++
 		if pointer != nilx44 {
 			t.Fatalf("SafeArrayDestroy pointer=%#x, want 0x44", pointer)
@@ -325,7 +325,7 @@ func TestBuildNativeAutomationSafeArrayRetriesFailedTemporaryVariantClearFromSco
 		}
 		return originalClear(pointer)
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyCalls++
 		return originalDestroy(pointer)
 	}
@@ -423,7 +423,7 @@ safeArrayPutElementCall = func(array uintptr, indices unsafe.Pointer, value unsa
 		}
 		return originalClear(pointer)
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyCalls++
 		if clearCalls < 3 {
 			t.Fatalf("SafeArrayDestroy ran after only %d temporary VariantClear calls", clearCalls)
@@ -881,7 +881,7 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, element unsafe.P
 	}
 
 	var destroyed []uintptr
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyed = append(destroyed, pointer)
 		return 0
 	}
@@ -961,7 +961,7 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 		}
 		return safeArrayDestroyCall(nested)
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		if pointer == nilx4000 { events = append(events, "nested-destroyed") }
 		if pointer == nilx3000 { events = append(events, "outer-destroyed") }
 		return 0
@@ -1006,7 +1006,7 @@ func TestNativeAutomationSafeArrayDoesNotDestroyBeforeTemporaryCleanupRetry(t *t
 	}); err != nil {
 		t.Fatal(err)
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		if pointer != nilx7788 {
 			t.Errorf("SafeArrayDestroy pointer=%#x, want 0x7788", pointer)
 		}
@@ -1143,7 +1143,7 @@ safeArrayPutElementCall = func(uintptr, unsafe.Pointer, unsafe.Pointer) uintptr 
 		clearCalls++
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyCalls++
 		return originalDestroy(pointer)
 	}
@@ -1247,7 +1247,7 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 	}()
 	array := &NativeAutomationSafeArray{pointer: 0x5566}
 	destroyCalls := 0
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		if pointer != nilx5566 {
 			t.Fatalf("destroy pointer=%#x, want 0x5566", pointer)
 		}
@@ -1371,7 +1371,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		if pointer != nilx6677 {
 			t.Fatalf("destroy pointer=%#x, want 0x6677", pointer)
 		}
@@ -1432,7 +1432,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		*layout = nativeVARIANTARGLayout{}
 		return 0
 	}
-	safeArrayDestroyCall = func(unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(uintptr) uintptr {
 		destroyCalls++
 		if destroyCalls == 1 {
 			return uintptr(uint32(0x80004005))
