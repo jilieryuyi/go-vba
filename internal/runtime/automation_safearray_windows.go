@@ -220,10 +220,15 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	if err := procSafeArrayCreate.Find(); err != nil {
 		return nil, err
 	}
-	pointer, createErr := safeArrayCreateCall(uintptr(AutomationVTVariant), uintptr(uint16(len(bounds))), unsafe.Pointer(&bounds[0]))
+	var pointer uintptr
+	var createErr error
+	callbackErr := runNativeAutomationCallback("SafeArrayCreate", func() error {
+		pointer, createErr = safeArrayCreateCall(uintptr(AutomationVTVariant), uintptr(uint16(len(bounds))), unsafe.Pointer(&bounds[0]))
+		return createErr
+	})
 	runtime.KeepAlive(bounds)
-	if createErr != nil {
-		return nil, createErr
+	if callbackErr != nil {
+		return nil, callbackErr
 	}
 	if pointer == 0 {
 		return nil, fmt.Errorf("SafeArrayCreate returned NULL")
