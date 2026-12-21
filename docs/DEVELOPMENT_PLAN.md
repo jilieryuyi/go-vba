@@ -12939,3 +12939,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native tests/Vet and Linux suite; latest Actions runs remain queued.
 - Progress: A4 Event Sink final-release lifecycle hardening now includes retryable cleanup and non-exposure of dead COM pointers. A4 Connection Point review and A5 validation remain open.
 - Commits: `9e4ee2b8ca0921793f2e0f566174fc244cb71e0d`, `ffd775f7b736f6ae755c4a521b37041531a53e8f`.
+
+
+## 2026-12-21 — Event Sink pointer visibility during Close transition
+
+- [x] Make `Pointer()` and `SupportsOutgoingInterface()` reject the wrapper's `closing` state, not only fully closed or zero-ref states.
+- [x] Add a deterministic regression in the existing `automation_event_sink_windows_test.go`: verify the pointer and outgoing IID are visible before Close, hidden while the Close reservation is active, and visible again if that reservation is rolled back.
+- [ ] Execute Windows native tests/Vet and Linux suite; latest Actions runs remain queued.
+- Progress: A4 Event Sink wrapper lifecycle guard strengthened; Connection Point and SAFEARRAY/BYREF review remains in progress. A5 cross-platform validation pending.
+- Commits: `a70b2c609ff0dcba8a734c868f85d4f00993c727`, `20abd370f5188ae085e6de2285d821cbd03e9e69`.
