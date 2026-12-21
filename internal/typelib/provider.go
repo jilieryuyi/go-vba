@@ -405,11 +405,33 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 	if !ok { return result, fmt.Errorf("CoClass %q does not exist in type library %q", name, l.Identity.Key()) }
 	if coclass.Kind != KindCoClass { return result, fmt.Errorf("type %q is %s, not a CoClass", coclass.Name, coclass.Kind) }
 
+	libraries := map[string]*Library{l.Identity.Key(): l}
+	load := func(owner *Library, identity Identity) (*Library, error) {
+		declared := false
+		for _, reference := range owner.References {
+			if reference.Key() == identity.Key() {
+				declared = true
+				break
+			}
+		}
+		if !declared {
+			return nil, fmt.Errorf("referenced type library %q is not declared by %q", identity.Key(), owner.Identity.Key())
+		}
+		if cached := libraries[identity.Key()]; cached != nil {
+			return cached, nil
+		}
+		loaded, err := loadReferencedLibrary(ctx, provider, owner, identity)
+		if err != nil {
+			return nil, err
+		}
+		libraries[identity.Key()] = loaded
+		return loaded, nil
+	}
 	resolve := func(reference TypeReference) (TypeIdentity, error) {
 		owner := l
 		if reference.Library != nil {
 			var err error
-			owner, err = loadReferencedLibrary(ctx, provider, l, *reference.Library)
+			owner, err = load(l, *reference.Library)
 			if err != nil { return TypeIdentity{}, err }
 		}
 		currentLibrary := owner
@@ -436,7 +458,7 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 			target := strings.TrimSpace(typ.BaseType)
 			if target == "" { return TypeIdentity{}, fmt.Errorf("type alias %q has no base type", typ.Name) }
 			if typ.BaseTypeLibrary == nil { currentName = target; continue }
-			loaded, loadErr := loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
+			loaded, loadErr := load(currentLibrary, *typ.BaseTypeLibrary)
 			if loadErr != nil { return TypeIdentity{}, loadErr }
 			currentLibrary = loaded
 			currentName = target
