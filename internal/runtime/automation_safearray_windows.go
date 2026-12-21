@@ -160,6 +160,11 @@ func nativeSafeArrayBounds(portable []ArrayBound) ([]nativeSAFEARRAYBOUND, error
 			bound.Upper < -2147483648 || bound.Upper > 2147483647 {
 			return nil, fmt.Errorf("SAFEARRAY bound %d cannot be represented by Windows LONG", len(portable)-1-i)
 		}
+		// Check ordering before unsigned subtraction. Reversed extreme LONG
+		// endpoints can otherwise wrap to a small, apparently valid count.
+		if bound.Upper < bound.Lower {
+			return nil, fmt.Errorf("SAFEARRAY bound %d has upper limit below lower limit", len(portable)-1-i)
+		}
 		count := uint64(bound.Upper) - uint64(bound.Lower) + 1
 		if count == 0 || count > uint64(^uint32(0)) {
 			return nil, fmt.Errorf("SAFEARRAY bound %d element count cannot be represented by Windows ULONG", len(portable)-1-i)
