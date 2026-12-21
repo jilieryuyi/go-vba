@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL lease marker symlink-open test resource ownership correction
+
+- [x] Re-audit the new symlink-open regression after commit and identify that the WAL file returned by `openHostArgumentTransactionWALFiles` was not retained/closed by the test.
+- [x] Retain and defer-close both the pinned directory and WAL file handles in the test; commit correction as `de42b036`.
+- [x] Verify push workflow run `50893012980` was created for `de42b036`.
+- [ ] Linux, Windows, and macOS jobs have been inspected and remain `queued` with `steps=null`; wait for real runner execution and inspect logs. Do not count queue state as test evidence.
+- Progress: test resource ownership correction committed; runtime validation remains pending under Issue #10.
+
 ## 2026-12-22 — WAL lease marker symlink-open regression
 
 - [x] Add `TestWALWriterLeaseMarkerOpenAtDirectoryRejectsSymlink` to the existing shared `host_argument_test.go` group.
