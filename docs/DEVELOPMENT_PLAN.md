@@ -14395,3 +14395,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: release-panic double-cleanup fixed and regression committed; Actions runner-backed validation remains pending.
 - Commits: `7c06eeda37d3`, `7b91f22f53cf`.
+
+
+## 2026-12-21 — Index named event parameters by DISPID
+
+- [x] Reuse the existing parameter-DISPID index for named-argument resolution instead of rescanning the full parameter list for every named argument.
+- [x] Preserve explicit rejection of duplicate metadata DISPIDs and unknown named DISPIDs.
+- [x] Retain the consolidated existing Event Sink tests for valid named mapping, unknown IDs, duplicate supplied IDs, and ambiguous metadata.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: named-argument resolution now uses indexed lookup; runner-backed CI validation remains pending.
+- Commit: `d1de62af6ed6`.
