@@ -1,4 +1,12 @@
 
+## 2026-12-21 — Shared TypeLib temporary COM-reference cleanup
+
+- Replaced duplicated deferred-plus-explicit release patterns in TYPEDESC user-defined references and containing TypeLib identity reads with a shared generic cleanup scope. This also fixes the subtle case where a panic inside the normal release could previously trigger a second release attempt.
+- Reused the shared helper for ImplementedTypes child reads; existing test grouping retained.
+- Added grouped tests covering normal exactly-once release, simultaneous read/release errors, panic fallback, and release-panic no-retry.
+- Actions validation has not yet been observed for this change; no test pass is claimed.
+
+
 ## 2026-12-21 — Implemented-type child ITypeInfo cleanup scope
 
 - Removed the per-iteration deferred Close in ImplementedTypes. Child COM references are now released immediately after their metadata is copied, rather than accumulating deferred calls until the entire type list returns.
