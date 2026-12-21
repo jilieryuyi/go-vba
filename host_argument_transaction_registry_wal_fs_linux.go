@@ -106,8 +106,9 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", name))
 			continue
 		}
-		stat, ok := info.Sys().(*syscall.Stat_t)\n\t\tif !ok || stat.Nlink != 1 {\n\t\t\tcleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing aliased WAL snapshot temp %s", name))\n\t\t\tcontinue\n\t\t}\n\t\tif false {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing aliased WAL snapshot temp %s: %w", name, err))
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || stat.Nlink != 1 {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing aliased WAL snapshot temp %s", name))
 			continue
 		}
 		if err := syscall.Unlinkat(int(directory.Fd()), name); err != nil {
