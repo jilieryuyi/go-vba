@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL stale-marker complete JSON value validation
+
+- [x] Fix stale-marker classification to decode the first JSON value as `json.RawMessage` before interpreting it as a lease record. A complete JSON array, string, number, boolean, or null is no longer mistaken for an interrupted/truncated marker.
+- [x] Preserve strict object validation, duplicate-key rejection, unknown-field rejection, and trailing-data rejection for complete marker content.
+- [x] Extend the existing grouped stale-marker table in `host_argument_test.go` with complete array/string/number/boolean/null values; rejected bytes must remain unchanged.
+- [ ] Run the focused tests and full Linux/macOS/Windows CI; repair any runner-backed failures.
+- [ ] Continue the cross-platform anchored unlink investigation; parent-directory replacement between the final identity check and pathname removal remains an explicit open TOCTOU issue.
+- Progress: parser hardening and grouped regressions committed; CI validation and cross-platform atomic cleanup remain open.
+
 ## 2026-12-22 — WAL stale-marker non-regular entry regression
 
 - [x] Add a grouped regression proving stale cleanup rejects a directory at the writer-lock marker path and leaves that directory intact.
