@@ -1601,3 +1601,47 @@ func TestWindowsWALVerifyPathIdentityRejectsReplacedParentDirectory(t *testing.T
 	}
 }
 
+func TestWindowsWALWriterLeaseMarkerCreationUsesPinnedDirectory(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "store")
+	moved := filepath.Join(parent, "store-original")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(root, "registry.wal.writer-lock")
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarker(markerPath, directoryInfo, 0600)
+	if err != nil {
+		t.Fatalf("create marker relative to pinned directory: %v", err)
+	}
+	if err := os.Rename(root, moved); err != nil {
+		_ = marker.Close()
+		t.Fatalf("rename pinned directory: %v", err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		_ = marker.Close()
+		t.Fatalf("create replacement directory: %v", err)
+	}
+	if _, err := marker.Write([]byte("pinned lease marker")); err != nil {
+		_ = marker.Close()
+		t.Fatalf("write marker through opened handle: %v", err)
+	}
+	if err := marker.Sync(); err != nil {
+		_ = marker.Close()
+		t.Fatalf("sync marker: %v", err)
+	}
+	if err := marker.Close(); err != nil {
+		t.Fatalf("close marker: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "registry.wal.writer-lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement directory received WAL writer marker: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(moved, "registry.wal.writer-lock"))
+	if err != nil || string(got) != "pinned lease marker" {
+		t.Fatalf("pinned directory marker=%q err=%v", got, err)
+	}
+}
+
