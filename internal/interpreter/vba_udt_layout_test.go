@@ -6555,3 +6555,39 @@ func TestGetFileUDTRecordTruncatedRecordPreservesDestination(t *testing.T) {
 	}
 }
 
+
+
+func TestVBAUDTLayoutCodecRevalidatesMutatedFixedArrayBounds(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	values, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{-1}, runtime.Long(11)); err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{0}, runtime.Long(22)); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTLayout("MutableFixedArray", []VBAUDTFieldLayout{{
+		Name: "Values", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: bounds, ElementKind: runtime.LongKind,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Values": values})
+	if err != nil {
+		t.Fatalf("encode valid fixed array: %v", err)
+	}
+
+	// The layout is public and mutable; malformed bounds must be rejected
+	// again at both codec boundaries before they can affect byte sizing.
+	layout.Fields[0].ArrayBounds[0].Upper = math.MaxInt64
+	if _, err := layout.Encode(map[string]runtime.Variant{"Values": values}); err == nil {
+		t.Fatal("Encode accepted mutated out-of-range fixed array bounds")
+	}
+	if _, err := layout.Decode(encoded); err == nil {
+		t.Fatal("Decode accepted mutated out-of-range fixed array bounds")
+	}
+}
