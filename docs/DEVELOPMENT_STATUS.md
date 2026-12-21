@@ -25643,3 +25643,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestAIXSolarisWALWriterLeaseRejectsGroupWorldWritableDirectory` to the existing grouped `host_argument_platform_nonlinux_test.go`; it checks create and remove rejection, marker preservation, and cleanup after restoring mode 0700.
 - Security scope: the check mirrors the partial owner/mode gate used on Darwin/BSD. It does not inspect extended AIX ACLs or Solaris NFSv4/ZFS ACEs and does not eliminate the documented check-to-`Unlinkat` final-name replacement race.
 - Validation: source-level change committed; AIX/ppc64 and Solaris/amd64 CI cross-compilation plus native tests remain pending runner allocation. Do not infer a pass from queued jobs.
+
+
+## 2026-12-22 — AIX/Solaris WAL lease open-path trust gate
+
+- Closed a consistency gap: descriptor-relative WAL writer-lease marker open now enforces the same effective-user ownership and group/world-write directory check already applied to create and remove.
+- Extended `TestAIXSolarisWALWriterLeaseRejectsGroupWorldWritableDirectory` in the existing `host_argument_platform_nonlinux_test.go` to verify open is rejected while the parent is unsafe, without creating another test file.
+- Security scope is unchanged: this is a traditional owner/mode gate, not full AIX/Solaris ACL enumeration; marker removal remains descriptor-relative but not inode-conditional against a final-component replacement race.
+- Validation: source and grouped regression committed; platform cross-compilation/native execution remain pending actual Actions runner allocation.

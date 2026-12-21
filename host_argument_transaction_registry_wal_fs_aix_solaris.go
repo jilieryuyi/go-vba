@@ -129,6 +129,9 @@ func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.Fi
 	}); err != nil {
 		return nil, err
 	}
+	if err := verifyAIXSolarisWALWriterLeaseDirectory(directoryInfo); err != nil {
+		return nil, err
+	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err

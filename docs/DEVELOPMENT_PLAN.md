@@ -18219,3 +18219,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add one grouped AIX/Solaris regression in the existing `host_argument_platform_nonlinux_test.go` covering both creation and removal rejection in a group/world-writable directory, marker preservation, and successful cleanup after restoring safe permissions.
 - [ ] Cross-compile AIX/ppc64 and Solaris/amd64 and run native tests, full suite, race, vet, Windows/macOS jobs when Actions allocates runners; queued jobs are not validation passes.
 - Progress: implementation and regression committed; runtime validation pending. Existing limitation remains: AIX/Solaris marker deletion uses descriptor-relative `Unlinkat`, not inode-conditional deletion, and ACL entries are not inspected.
+
+
+## 2026-12-22 — AIX/Solaris WAL lease open-path trust gate
+
+- [x] Audit all descriptor-relative WAL writer-lease marker entry points after the owner/mode gate landed; found that marker open validated pinned-directory identity but did not enforce the same owner/mode policy as create/remove.
+- [x] Apply the AIX/Solaris effective-user ownership and group/world-write gate before opening the lease marker.
+- [x] Extend the existing grouped AIX/Solaris directory-trust regression to assert that open is also rejected while the directory is group/world-writable; retain marker-preservation and successful cleanup assertions.
+- [ ] Run AIX/ppc64 and Solaris/amd64 cross-compilation and native tests, plus full suite/race/vet and Windows/macOS CI when runners execute. Queued jobs are not validation passes.
+- Progress: create/open/remove now share the same partial owner/mode boundary. Extended ACL inspection and inode-conditional unlink remain explicit limitations.

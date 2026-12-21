@@ -500,6 +500,9 @@ func TestAIXSolarisWALWriterLeaseRejectsGroupWorldWritableDirectory(t *testing.T
 	if _, err := os.Lstat(markerPath); err != nil {
 		t.Fatalf("unsafe-directory rejection removed the marker: %v", err)
 	}
+	if _, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath); err == nil {
+		t.Fatal("marker open accepted a group/world-writable WAL directory")
+	}
 	if err := os.Chmod(directoryPath, 0700); err != nil {
 		t.Fatal(err)
 	}
