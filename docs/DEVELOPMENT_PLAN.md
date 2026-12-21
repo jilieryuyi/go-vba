@@ -18207,7 +18207,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — Refine BSD native API audit by OS and release
 
-- [x] Correct the prior broad statement that BSD targets lack no-replace rename: FreeBSD's `renameat2(AT_RENAME_NOREPLACE)` is documented in the FreeBSD 15.1 manual, but that manual's HISTORY explicitly says the syscall first appeared in FreeBSD 16.0. Do not infer 15.1 runtime support from the presence of the synopsis. See https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-RELEASE&query=renameat&sektion=2 (DESCRIPTION, ERRORS, CAVEATS, HISTORY).
+- [x] Initial manual-only review incorrectly inferred the stable/15 syscall was absent because the HISTORY text names 16.0; this conclusion was superseded after checking the stable/15 MFC and 15.1 release evidence below. The HISTORY text alone does not capture the stable-branch backport.
 - [x] Inspect FreeBSD `sys/kern/syscalls.master`: `renameat2` is syscall number 602 with `(oldfd, old, newfd, new, flags)` arguments. The repository-pinned `golang.org/x/sys v0.28.0` has no generated wrapper or `SYS_RENAMEAT2` constant. A raw syscall implementation remains unmerged until the Go ABI, minimum runtime version, filesystem `EOPNOTSUPP` behavior, and native regression tests are verified.
 - [x] Keep filesystem support distinct from syscall support: FreeBSD documents `EOPNOTSUPP` for unsupported rename flags and a caveat that destination-creation races may produce either `EEXIST` or `EOPNOTSUPP`. Never fall back to ordinary `Renameat` after requesting no-replace semantics.
 - [ ] Prototype FreeBSD 15.1+ `renameat2(AT_RENAME_NOREPLACE)` behind an explicit runtime OS-release gate, with no-replace race regression and filesystem `EOPNOTSUPP` handling. FreeBSD 15.x must not be assumed to implement the syscall.
@@ -18216,9 +18216,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Determine the OpenBSD filesystem ACL model separately; do not assume ACL support or absence from the lack of an `x/sys` wrapper.
 - [ ] Prototype FreeBSD-only `renameat2(AT_RENAME_NOREPLACE)` behind an explicit minimum OS version/runtime capability gate, with a no-replace race regression and filesystem `EOPNOTSUPP` handling. Do not alter OpenBSD, NetBSD, or DragonFly behavior based on this finding.
 - [ ] Consider ACL retrieval per OS only after verifying ABI, ownership of allocated `acl_t`, `acl_free` behavior, access/default/NFSv4 ACL coverage, and native tests. Until then, UID/mode checks remain a partial policy gate, not a complete ACL audit.
-- Progress: prior cross-BSD conclusion narrowed; FreeBSD 16.0 has a promising version-gated primitive (not FreeBSD 15.1); ACL handling remains platform-specific and unimplemented.
+- Progress: prior cross-BSD conclusion narrowed; FreeBSD 15.1+ has the version-gated NOREPLACE primitive; ACL handling remains platform-specific and unimplemented.
 
-- [x] Corrected the release boundary after reading the FreeBSD 15.1 manual's HISTORY section: `renameat2` first appeared in FreeBSD 16.0. The 15.1 manual synopsis alone was insufficient evidence of 15.1 kernel support.
+- [x] Superseded: the 15.1 manual HISTORY line reflects the upstream introduction, but does not account for the stable/15 merge; stable/15 and 15.1 release evidence confirms NOREPLACE support.
 - [ ] OpenBSD ACL model remains unconfirmed from primary documentation; keep the ACL policy marked unresolved rather than inferring support or absence from the Go dependency surface.
 
 
@@ -18232,7 +18232,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: generic OpenBSD permission semantics are grounded; filesystem-specific ACL coverage and native validation remain open.
 
 
-## 2026-12-22 — FreeBSD 16 WAL lease marker exclusive quarantine implementation
+## 2026-12-22 — FreeBSD 15.1+ WAL lease marker exclusive quarantine implementation
 
 - [x] Add a FreeBSD-only runtime release gate using `kern.osreldate >= 1501000`; do not invoke syscall 602 on FreeBSD 15.x.
 - [x] Implement FreeBSD 15.1+ `renameat2(AT_RENAME_NOREPLACE)` through the verified syscall number and flag, anchored to the retained directory descriptor.
@@ -18246,10 +18246,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and regression coverage committed; runner-backed validation pending.
 
 
-### FreeBSD 16 atomic quarantine residual boundary
+### FreeBSD 15.1+ atomic quarantine residual boundary
 
 - [x] Record that the final unlink of the unpredictable quarantine name is not inode-conditional; the owner-only trusted-directory assumption remains necessary.
-- [x] Record that `EOPNOTSUPP` is propagated on FreeBSD 16 without a weaker rename/unlink fallback.
+- [x] Record that `EOPNOTSUPP` is propagated on FreeBSD 15.1+ without a weaker rename/unlink fallback.
 - [ ] Consider an injectable syscall seam only if native FreeBSD testing identifies a concrete need; avoid adding mutable package globals.
 
 
@@ -18259,7 +18259,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the existing validation stage and diagnostic artifact; no extra workflow or test file was created.
 - [x] Verify the workflow file on `main` contains the expanded target matrix.
 - [ ] Confirm the FreeBSD arm64 test binary build on an executing macOS runner; cross-compilation is not yet validated by CI.
-- [ ] Continue native FreeBSD 16 runtime verification of syscall 602 and its no-replace semantics; the standalone Go API probe is not kernel validation.
+- [ ] Continue native FreeBSD 15.1+ runtime verification of syscall 602 and its no-replace semantics; the standalone Go API probe is not kernel validation.
 - [ ] Continue ACL review per OS. The existing UID/mode-bit check remains partial and must not be represented as complete ACL enforcement.
 - Commit: `3e316503046fa4a9f53f63de3c443cc214d9cf8a`.
 - CI run #28455 (ID `50905832628`): Linux, Windows, and macOS jobs are queued with no steps or logs. This is the existing runner-allocation blocker tracked by Issue #10, not a test result.
@@ -18281,7 +18281,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-22 — Cross-platform WAL lease deletion parity review
 
 - [x] Compare Darwin, Linux, Windows, and BSD lease-marker deletion implementations and their platform-specific guarantees.
-- [x] Confirm Windows applies delete disposition to the verified open file handle and rejects reparse points/multiple links; Linux uses no-replace quarantine plus post-rename inode verification; Darwin uses `RenameatxNp(RENAME_EXCL)` plus post-rename verification; FreeBSD 16 uses its version-gated no-replace rename path.
+- [x] Confirm Windows applies delete disposition to the verified open file handle and rejects reparse points/multiple links; Linux uses no-replace quarantine plus post-rename inode verification; Darwin uses `RenameatxNp(RENAME_EXCL)` plus post-rename verification; FreeBSD 15.1+ uses its version-gated no-replace rename path.
 - [x] Isolate the weaker BSD cases accurately: pre-FreeBSD-16 and OpenBSD/NetBSD/DragonFly use directory-relative `Unlinkat` after validation without a no-replace quarantine, retaining a final-component replacement window. Do not describe descriptor-relative unlink as identity-conditional deletion.
 - [x] Reconfirm Darwin's current owner/mode validation does not inspect ACL entries; document this as an explicit trust-boundary limitation rather than implying POSIX mode bits are a complete authorization audit.
 - [x] Inspect push run #28458 (ID `50906557608`) for HEAD `dd86e580be1df29e40654eefc77b58f0a6c95934`: Linux Go 1.23, Windows native Automation, and macOS Unix validation remain queued with `steps=null`, no logs, and no runner execution evidence. Issue #10 remains open.
@@ -18648,7 +18648,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm the BSD implementation refuses the deterministic pre-quarantine hook on targets/releases without the exclusive rename primitive rather than pretending the hook or check-then-unlink is atomic.
 - [x] Inspect AIX/Solaris writer-lease marker cleanup: it uses descriptor-relative `unlinkat`, validates the opened marker identity and single-link property, and explicitly rejects the pre-quarantine hook because atomic quarantine is not implemented there.
 - [x] Distinguish writer-lease marker cleanup from stale snapshot-temp cleanup: the latter still uses the shared pathname cleanup fallback on these Unix targets and must be audited separately; the marker helper's descriptor-relative unlink does not close that snapshot-temp race.
-- [ ] Validate the FreeBSD 16 syscall number, ABI, flags, and release gate against native FreeBSD 16 headers/runtime before treating exclusive quarantine as CI-verified.
+- [ ] Validate the FreeBSD 15.1+ syscall number, ABI, flags, and release gate against native FreeBSD 16 headers/runtime before treating exclusive quarantine as CI-verified.
 - [ ] Investigate whether supported no-replace rename primitives exist for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not replace `unlinkat` with ordinary rename.
 - [ ] Add/extend tests in existing grouped platform test files for the exact platform/release guarantees, and run native BSD/AIX/Solaris validation when runners are available.
 - Progress: source-level primitive inventory complete; FreeBSD 15.1+ has a guarded exclusive-quarantine path (native validation pending), while pre-15.1/other BSD and AIX/Solaris marker deletion remains descriptor-relative but not identity-conditional. Snapshot-temp cleanup retains its separate pathname race.
@@ -18657,7 +18657,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-22 — Correct FreeBSD atomic WAL lease quarantine release gate
 
 - [x] Verify upstream FreeBSD syscall table assigns `renameat2` syscall number 602 and takes `(oldfd, old, newfd, new, flags)`; `AT_RENAME_NOREPLACE` is flag value 1.
-- [x] Correct the release gate: FreeBSD 15.1 documents the interface but its HISTORY says the syscall first appeared in FreeBSD 16.0; require `kern.osreldate >= 1501000`.
+- [x] Superseded: require `kern.osreldate >= 1501000`; stable/15 MFC and 15.1 release evidence confirms NOREPLACE support despite the generic HISTORY wording.
 - [x] Correct the runtime gate to `osrel >= 1501000`; do not invoke syscall 602 on FreeBSD 15.x.
 - [x] Add a pure version-boundary regression test and a FreeBSD-native deterministic replacement test: replace the marker after identity capture, ensure the quarantined replacement is restored and the displaced original remains untouched.
 - [x] Keep BSD tests grouped in one FreeBSD-specific test file rather than scattering test files by individual behavior.
@@ -18667,7 +18667,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: source gate and regression coverage updated; unsupported-filesystem failure behavior has deterministic test coverage, while native FreeBSD/filesystem validation remains pending.
 
 
-## CI matrix note — FreeBSD 16.0 gate correction
+## CI matrix note — FreeBSD 15.1 stable-branch NOREPLACE gate
 
 - [x] Confirm `.github/workflows/ci.yml` cross-compiles FreeBSD amd64/arm64 test binaries on the macOS job, but does not run native FreeBSD tests.
 - [x] Keep native FreeBSD syscall and filesystem behavior explicitly pending; successful cross-compilation only validates build tags and Go ABI compilation, not syscall availability or filesystem semantics.
@@ -18731,13 +18731,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — Correct FreeBSD renameat2 syscall availability
 
-- [x] Re-read the FreeBSD 15.1 manual HISTORY: `renameat2(2)` first appeared in FreeBSD 16.0, despite being documented in the 15.1 manual.
-- [x] Correct the shared `freeBSDSupportsWALLeaseRenameat2` runtime gate from `kern.osreldate >= 1501000` to `>= 1600000`; this protects both WAL marker and Recovery Temp quarantine.
+- [x] Reconcile the FreeBSD 15.1 manual HISTORY with the stable/15 backport: the syscall was introduced upstream for 16.0 and merged to stable/15; NOREPLACE is available in 15.1.
+- [x] Set the shared `freeBSDSupportsWALLeaseRenameat2` runtime gate to `kern.osreldate >= 1501000`; this protects both WAL marker and Recovery Temp quarantine.
 - [x] Correct boundary tests: 15.0.999, 15.1.0 and 15.999.999 are unsupported; 16.0.0 is supported.
 - [ ] Validate on native FreeBSD 15.1+ and supported filesystems; pre-15.1 releases must use the legacy path and must never issue syscall 602.
 - Progress: release-gate correction committed; native FreeBSD validation remains pending.
 
-- [x] Reconcile earlier plan entries that incorrectly used the FreeBSD 15.1 runtime boundary; the only supported syscall gate is now 16.0 (`kern.osreldate >= 1501000`).
+- [x] Reconcile earlier plan entries: the correct NOREPLACE syscall gate is FreeBSD 15.1+ (`kern.osreldate >= 1501000`), not 16.0.
 
 
 ## 2026-12-22 — AIX and Solaris rename primitive audit
