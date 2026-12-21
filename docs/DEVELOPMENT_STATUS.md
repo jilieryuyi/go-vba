@@ -3,8 +3,8 @@
 - Status: **expanded regression tests committed; runtime validation pending**.
 - Source audit confirmed `json.Decoder.Token` compares decoded field-name strings; strict struct decoding rejects unknown fields and the follow-up decode rejects trailing JSON values.
 - Commit `fdb5a20a`: expanded the existing `host_argument_test.go` validator regression to cover escaped aliases for all six recognized fields (`version`, `pid`, `hostname`, `token`, `wal_path`, `created_at`). The stale-cleanup integration fixture now uses an escaped alias and still asserts the marker bytes remain unchanged after rejection.
-- Documentation commit `c1c22e89` records the plan progress. No production code or extra test file was added.
-- CI: latest confirmed run #28310 (ID `50888964180`, HEAD `fb0ddb2`) and the subsequent documentation-triggered runs #28311/#28312 remain queued with no assigned runners, steps, or logs. The workflow run lookup for the test commit has not yet returned a run.
+- Documentation commit `c1c22e89` records the plan progress; follow-up status commit `7d89b027` records the test coverage. No production code or extra test file was added.
+- CI: push run #28313 (ID `50889305894`) is now associated with test commit `fdb5a20a`; all three jobs (Ubuntu Go tests/race/vet/Windows cross-compile, native Windows, native macOS) are queued with `runner_id=null`, empty steps and no logs. The immediately preceding runs are similarly queued; no actual test failure is available to diagnose.
 - Validation: no local execution is available through the repository connector; no test, race, vet, or platform pass is claimed. Check Actions again and fix any actual failure while continuing the WAL audit.
 
 ## 2026-12-22 — WAL lease escaped field-name alias
