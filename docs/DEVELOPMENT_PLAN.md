@@ -1,3 +1,13 @@
+## 2026-12-21 — Preserve caller ownership when partial clone returns the source wrapper
+
+- [x] Inspect the partial-clone-with-error rollback path in `cloneOwnedAutomationValue`.
+- [x] Detect pointer-identifiable partial results that alias the source wrapper before adding them to the rollback set.
+- [x] Preserve the provider error while reporting the independent-wrapper contract violation.
+- [x] Add a regression to the existing `internal/runtime/automation_value_test.go` proving the caller-owned source is not closed.
+- [ ] Run focused Runtime tests, full Linux/race/Vet, and Windows native/cross-compilation CI; repair any confirmed failures.
+- Progress: source-wrapper aliasing can no longer cause rollback to release the caller's existing ownership. Changes are committed; executable validation is pending.
+- Commits: `cb8d840f62326a25bbb00f3f6432c800c560ca6b` (fix), `e9eba06d60ec2827aa9772b494a5d718fa3c6073` (regression).
+
 ## 2026-12-21 — Record CI cancellation after resource-scope formatting correction
 
 - [x] Inspect Actions run #27493 (ID `50791889754`) for commit `075533b4878ab5daf1c58d7268fe6669e544dea2`.
