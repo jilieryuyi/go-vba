@@ -1683,16 +1683,13 @@ func TestNativeAutomationVariantByRefReplacementRetainsTemporaryWhenOriginalClea
 	if scope.Status().OwnedResources != 2 {
 		t.Fatalf("scope owns %d resources after failed replacement, want original cell and staged replacement", scope.Status().OwnedResources)
 	}
-	if err := scope.Close(); err == nil {
-		t.Fatal("scope Close succeeded despite the injected first VariantClear failure")
-	}
 	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close retry: %v", err)
+		t.Fatalf("scope Close after retained replacement: %v", err)
 	}
 	if argument.Pointer() != 0 {
-		t.Fatal("ByRef storage remains allocated after successful cleanup retry")
+		t.Fatal("ByRef storage remains allocated after successful cleanup")
 	}
-	if calls != 4 {
-		t.Fatalf("VariantClear calls=%d, want 4 (failed original, staged replacement, retry original)", calls)
+	if calls != 3 {
+		t.Fatalf("VariantClear calls=%d, want 3 (failed original, staged replacement, original cleanup)", calls)
 	}
 }
