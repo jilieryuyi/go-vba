@@ -71,6 +71,7 @@ type HostArgumentTransactionRegistryWAL struct {
 	syncFile func() error
 	publishSnapshot func(string, []byte) error
 	truncateFile func(int64) error
+	truncateTailFn func(int64) error
 	rememberDiskStateFn func() error
 }
 
@@ -357,6 +358,7 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 		directory: w.directory,
 		lock: w.lock,
 		currentRecords: make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord),
+		truncateTailFn: w.truncateTailFn,
 	}
 	if err := staged.loadWALSnapshot(); err != nil {
 		return err
@@ -517,6 +519,9 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 }
 
 func (w *HostArgumentTransactionRegistryWAL) truncateTail(offset int64) error {
+	if w.truncateTailFn != nil {
+		return w.truncateTailFn(offset)
+	}
 	if err := w.file.Truncate(offset); err != nil {
 		return fmt.Errorf("govba: truncate incomplete transaction WAL tail: %w", err)
 	}
