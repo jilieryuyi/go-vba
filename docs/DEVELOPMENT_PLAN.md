@@ -13720,3 +13720,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Implementation commit: `96987c792bba39e533334929d687ba8ac5095f67`.
 - Test commit: `22778c34507a5277b1e562a5fd3d5d994bd702ae`.
 - Next: inspect CI runner allocation; then continue auditing cross-queue cleanup ordering and nested SAFEARRAY/UDT object graphs.
+
+
+## 2026-12-21 — Close pass preserves explicit Clone Rollback prerequisites
+
+- [x] Strengthen the existing cross-queue Host Close regression to include both an independent dependent-Stage snapshot and a snapshot explicitly linked to the pending Clone Rollback token.
+- [x] Verify the same Close pass releases the independent snapshot despite the injected Clone Rollback failure.
+- [x] Verify the explicitly linked snapshot remains queued and its cleanup token remains owned by the dependent-Stage domain until Clone Rollback succeeds.
+- [x] Verify the retry releases the blocked snapshot once, drains all registry obligations, and invokes underlying Host Close exactly once.
+- [ ] Run focused Host transaction tests, Linux full/race/Vet, Windows native Automation/Vet, and amd64/arm64 cross-compilation through Actions; execution is still pending.
+- Progress: regression strengthened and committed; CI validation pending.
+- Test commit: `235946ffb0597eba108e3d91b215e8d3442c7a61`.
+- Next: inspect the CI queue again, then continue with other Host callback reentrancy and cleanup-ledger invariants.
