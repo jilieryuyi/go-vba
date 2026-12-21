@@ -1018,13 +1018,11 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// preserves only its failed entries, so joining both errors is safe.
 	cloneCleanupErr := t.retryPendingCloneCleanup()
 	stageCleanupErr := t.retryPendingStageCleanup()
-	var dependentStageCleanupErr error
-	t.mu.Lock()
-	cloneQueueEmpty := len(t.pendingCloneCleanup) == 0
-	t.mu.Unlock()
-	if cloneCleanupErr == nil && cloneQueueEmpty {
-		dependentStageCleanupErr = t.retryPendingDependentStageCleanup()
-	}
+	// The dependency registry, rather than the mere presence of a failed
+	// Clone Rollback queue entry, decides which dependent Stage snapshots are
+	// safe to release. This lets independent dependent-stage obligations make
+	// progress while explicitly linked snapshots remain blocked by CanComplete.
+	dependentStageCleanupErr := t.retryPendingDependentStageCleanup()
 	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
