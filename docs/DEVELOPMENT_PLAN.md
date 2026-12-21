@@ -1,3 +1,11 @@
+## 2026-12-21 — Make VBA Array argument evaluation failure-safe
+
+- [x] Preflight every Array argument before evaluating any expression, so a malformed later named/omitted argument cannot trigger earlier side effects.
+- [x] Release already-evaluated object-reference graphs if a later argument expression fails; retain failed cleanup obligations through the EvaluationContext retry path.
+- [x] Keep both regressions in the existing `internal/interpreter/builtin_functions_test.go`; no new test file.
+- [ ] Validate focused interpreter tests, Linux full/race/Vet, Windows native Automation/Vet, and Windows amd64/arm64 cross-compilation on Actions; inspect actual job logs and repair confirmed failures.
+- Progress: implementation and grouped regressions committed; runtime and CI validation pending.
+
 ## 2026-12-21 — Cover CoClass alias cycles and cancellation
 
 - [x] Add a cross-library alias-cycle regression for CoClass interface resolution.

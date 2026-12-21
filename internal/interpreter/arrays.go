@@ -436,17 +436,34 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 func (c *EvaluationContext) evaluateArrayBuiltin(name string, arguments []*ast.Argument) (runtime.Variant, bool, error) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "array":
-		values := make([]runtime.Variant, len(arguments))
+		// Validate the complete argument shape before evaluating any argument.
+		// A malformed later argument must not allow earlier expressions to
+		// produce side effects.
 		for i, argument := range arguments {
 			if argument == nil || argument.Value == nil || argument.Name != "" {
-				return runtime.Variant{}, true, fmt.Errorf("%w: Array accepts positional values only", ErrUnsupportedArgument)
+				return runtime.Variant{}, true, fmt.Errorf("%w: Array argument %d must be positional", ErrUnsupportedArgument, i+1)
 			}
+		}
+		values := make([]runtime.Variant, len(arguments))
+		releaseEvaluatedValues := func() error {
+			var cleanupErr error
+			for i := range values {
+				if err := c.releaseAssignmentTemporary(values[i]); err != nil {
+					cleanupErr = errors.Join(cleanupErr, err)
+				}
+				values[i] = runtime.Variant{}
+			}
+			return cleanupErr
+		}
+		for i, argument := range arguments {
 			value, err := c.Evaluate(argument.Value)
 			if err != nil {
-				return runtime.Variant{}, true, err
+				return runtime.Variant{}, true, errors.Join(err, releaseEvaluatedValues())
 			}
 			values[i] = value
 		}
+		// ArrayWithLowerBound takes ownership of the evaluated argument graph;
+		// do not release these values after successful construction.
 		return runtime.ArrayWithLowerBound(values, int64(c.Options.Base)), true, nil
 	case "lbound", "ubound":
 		if len(arguments) < 1 || len(arguments) > 2 || arguments[0] == nil || arguments[0].Value == nil || arguments[0].Name != "" {

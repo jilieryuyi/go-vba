@@ -1772,3 +1772,65 @@ func TestVBAMacIDAcceptsEverySingleByteAtEveryPosition(t *testing.T) {
 		}
 	}
 }
+
+
+type arrayBuiltinReferenceState struct {
+	clones   int
+	releases int
+}
+
+type arrayBuiltinObjectReference struct {
+	state  *arrayBuiltinReferenceState
+	closed bool
+}
+
+func (r *arrayBuiltinObjectReference) CloneAutomationObjectReference() (runtime.Object, error) {
+	r.state.clones++
+	return &arrayBuiltinObjectReference{state: r.state}, nil
+}
+
+func (r *arrayBuiltinObjectReference) Close() error {
+	if !r.closed {
+		r.closed = true
+		r.state.releases++
+	}
+	return nil
+}
+
+func TestArrayBuiltinReleasesEarlierObjectArgumentsWhenLaterEvaluationFails(t *testing.T) {
+	state := &arrayBuiltinReferenceState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(&arrayBuiltinObjectReference{state: state})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("Array(obj, MissingArrayArgument())")); err == nil {
+		t.Fatal("Array with an invalid later argument unexpectedly succeeded")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("object reference clone/release mismatch after failed Array evaluation: clones=%d releases=%d", state.clones, state.releases)
+	}
+}
+
+func TestArrayBuiltinPreflightsAllArgumentsBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	calls := 0
+	if err := ctx.RegisterBuiltinFunction("ArraySideEffect", func([]runtime.Variant) (runtime.Variant, error) {
+		calls++
+		return runtime.Long(1), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.Evaluate(parseExpressionForContext("Array(ArraySideEffect(), named:=2)"))
+	if err == nil {
+		t.Fatal("Array with a named argument unexpectedly succeeded")
+	}
+	if calls != 0 {
+		t.Fatalf("earlier argument evaluations = %d, want 0 for malformed argument list", calls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
