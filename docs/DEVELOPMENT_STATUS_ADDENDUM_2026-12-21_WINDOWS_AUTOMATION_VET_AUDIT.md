@@ -91,3 +91,12 @@ A queued or in-progress run is not a pass. A job-level green result is not a ful
 - [x] The test verifies failed SafeArrayPutElement balances the temporary VT_DISPATCH AddRef through VariantClear, defers descriptor destruction to scope cleanup, and leaves the original COM reference independently owned.
 - [ ] Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite remain unverified.
 - Commit: 585fb6be61a612fab3d5ea8ae175f58106e1983d.
+
+
+## 2026-12-21 — SAFEARRAY VT_UNKNOWN VariantClear retry
+
+- [x] Added TestBuildNativeAutomationSafeArrayRetriesFailedUnknownVariantClear to the existing SAFEARRAY Windows test file.
+- [x] Injected the first VariantClear failure after a successful array copy; verified scope cleanup retries the retained temporary VARIANT before destroying the SAFEARRAY.
+- [x] Verified exact AddRef/Release balance for temporary, array-owned, and original IUnknown references.
+- [ ] Windows amd64 runtime validation and Linux suite remain unverified; latest GitHub Actions runs are queued.
+- Commit: 67d52392b1ca37a4ab6bfdea30b6494ad74299e5.
