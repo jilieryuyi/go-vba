@@ -607,12 +607,15 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 // pure [out] parameter. In particular, BSTR* and interface** cells must start
 // NULL rather than owning an allocated empty value that a callee may replace.
 func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
-	if argument == nil || argument.pointer == 0 {
+	if argument == nil {
 		return fmt.Errorf("native ByRef storage is closed")
 	}
 	releaseUse, err := argument.scope.BeginUse()
 	if err != nil { return fmt.Errorf("begin ByRef output initialization scope use: %w", err) }
 	defer releaseUse()
+	if argument.pointer == 0 {
+		return fmt.Errorf("native ByRef storage is closed")
+	}
 	switch argument.base {
 	case AutomationVTVariant:
 		return argument.clearVariantCell()
