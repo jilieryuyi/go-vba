@@ -1456,3 +1456,37 @@ func TestWindowsWALSnapshotTempCleanupRejectsReplacedParentDirectory(t *testing.
 		t.Fatalf("replacement-directory temp changed: got %q", got)
 	}
 }
+
+func TestWindowsWALWriterLeaseMarkerRemovalRejectsHardLinkAlias(t *testing.T) {
+	directoryPath := t.TempDir()
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	aliasPath := markerPath + ".alias"
+	payload := []byte("owned writer lease marker")
+	if err := os.WriteFile(markerPath, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(markerPath, aliasPath); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+
+	directoryInfo, err := os.Stat(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarker(markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("Windows WAL lease marker removal accepted a hard-link alias")
+	}
+	for _, path := range []string{markerPath, aliasPath} {
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("hard-linked marker %s was removed: %v", path, err)
+		}
+		if !bytes.Equal(got, payload) {
+			t.Fatalf("hard-linked marker %s changed: got %q", path, got)
+		}
+	}
+}
