@@ -1,3 +1,11 @@
+## 2026-12-22 — WAL acquire rollback success-path regression
+
+- [x] Add a grouped regression for the final directory-verification failure when the parent directory and marker remain unchanged.
+- [x] Verify the original injected verification cause is preserved, the exact marker created by the failed acquire is removed, and a subsequent acquire/release succeeds.
+- [x] Reuse the existing `host_argument_test.go`; no new test file was added.
+- [ ] Run the focused regression and Linux/macOS/Windows validation on an assigned CI runner.
+- Progress: successful owned-marker rollback is now covered alongside the existing replacement-directory case, which verifies that cleanup refuses to remove a replacement marker. Runner-backed execution remains pending.
+
 ## 2026-12-22 — WAL lease acquire verification failure cleanup
 
 - [x] Add a grouped regression for the identity-guarded cleanup helper: replacing the parent directory after marker creation is rejected and the replacement marker remains byte-for-byte unchanged (`TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory` in `host_argument_test.go`). This validates the cleanup guard, but does not yet inject failure through the complete acquire call.
