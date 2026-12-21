@@ -6026,6 +6026,56 @@ func TestGetFileUDTRecordPreflightsRecordLengthAndDestination(t *testing.T) {
 }
 
 
+func TestGetFileUDTRecordDecodeFailureRestoresCursorAndLastLoc(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Task", []VBAUDTFieldLayout{
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, fs := newFileIOContext()
+	stream := &memoryVBAStream{}
+	fs.files["udt-get-decode-failure.dat"] = stream
+	if err := ctx.OpenFileNumber(35, "udt-get-decode-failure.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(35, layout.Size); err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Label": runtime.String("OK")})
+	if err := ctx.PutFileUDTRecord(35, 1, layout, value); err != nil {
+		t.Fatal(err)
+	}
+	// Record 2 is complete at the stream layer but invalid for the declared
+	// ASCII UDT field, so decoding must not commit the Random Get state.
+	if _, err := stream.Seek(0, io.SeekEnd); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := stream.Write([]byte{0x80, 'B', ' ', ' '}); err != nil || n != 4 {
+		t.Fatalf("write invalid record: %d, %v", n, err)
+	}
+	destination := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Label": runtime.String("")})
+	if _, err := ctx.GetFileUDTRecord(35, 1, layout, destination); err != nil {
+		t.Fatal(err)
+	}
+	before, err := stream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ctx.Loc(35); err != nil || got != 1 {
+		t.Fatalf("prior Random Loc = %d, %v; want 1", got, err)
+	}
+	if _, err := ctx.GetFileUDTRecord(35, 2, layout, destination); err == nil || !strings.Contains(err.Error(), "non-ASCII") {
+		t.Fatalf("GetFileUDTRecord decode error = %v, want non-ASCII failure", err)
+	}
+	if after, err := stream.Seek(0, io.SeekCurrent); err != nil || after != before {
+		t.Fatalf("stream position after failed typed Get = %d, %v; want %d", after, err, before)
+	}
+	if got, err := ctx.Loc(35); err != nil || got != 1 {
+		t.Fatalf("Random Loc after failed typed Get = %d, %v; want prior record 1", got, err)
+	}
+}
+
 func TestGetFileUDTRecordAllowsUnencodableDestinationStringValue(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Task", []VBAUDTFieldLayout{
 		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
