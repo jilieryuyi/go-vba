@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	"strings"
 )
 
 // ErrHostArgumentTransactionWALWriterOwned reports that another process
