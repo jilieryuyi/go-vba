@@ -3,8 +3,9 @@
 - [x] Re-audit `AutomationOwnedReferenceCell.Write`, `Close`, `closeSnapshot`, and `RetryCleanupStatus` for close-vs-registration races, re-entrant Release callbacks, and cleanup queue restoration.
 - [x] Confirm late failed owners/scopes are registered under the cell mutex and trigger an immediate retry when the cell is already closed; the retry mutex is non-blocking for re-entry.
 - [x] Confirm cleanup drains detached batches outside `cell.mu`, preserves reverse acquisition order, and restores failed work ahead of re-entrant registrations.
-- [ ] Continue audit of transaction-level cleanup ordering and run race/native suites on real runners.
-- Progress: no additional correctness defect was confirmed in this cell-level pass; no speculative source change made. Existing consolidated tests already exercise concurrent retry, re-entrant Close, late registration, transient Release failure, and cleanup status.
+- [x] Audit transaction-scope terminal ordering across successful/failed Commit, cancellation-detached Rollback, partial-Begin Close, panic conversion, and retryable Close obligations; confirm unknown Commit outcomes never trigger Rollback.
+- [ ] Obtain runner-backed Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation results.
+- Progress: the cell-level and transaction-scope audits found no additional confirmed correctness defect, so no speculative source change was made. Existing grouped interpreter/runtime transaction tests cover partial Begin cleanup, Rollback panic, cancellation, unknown Commit outcome, failed Close retry, and serialized concurrent retries. Latest push run `50821391675` is pending with zero jobs; earlier adjacent runs are cancelled with zero jobs, so none count as validation.
 
 ## 2026-12-21 — Roll back owned event argument clones on mapping failure
 
