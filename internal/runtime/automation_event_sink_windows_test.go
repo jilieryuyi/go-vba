@@ -226,6 +226,28 @@ func TestNativeAutomationEventCallKeepsBorrowedByRefObjectUncloned(t *testing.T)
 	if err := CloseAutomationVariantObjects(arguments[1].Value); err != nil { t.Fatal(err) }
 }
 
+func TestNativeAutomationEventCallReleasesEarlierByValueClonesWhenLaterArgumentIsInvalid(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	value := ObjectValue(object)
+	call := NativeAutomationEventCall{Arguments: []NativeAutomationEventArgument{
+		{Value: value},
+		{Value: Long(7)},
+	}}
+	_, err := call.AutomationArguments([]NativeAutomationEventParameter{
+		{Name: "Owned", Direction: "in"},
+		{Name: "RequiredByRef", Direction: "inout", ByReference: true},
+	})
+	if err == nil || !strings.Contains(err.Error(), "requires a ByRef VARIANTARG") {
+		t.Fatalf("AutomationArguments error=%v; want later ByRef contract violation", err)
+	}
+	if object.clones != 1 {
+		t.Fatalf("object clone count=%d want=1", object.clones)
+	}
+	if object.lastClone == nil || object.lastClone.closeCalls != 1 {
+		t.Fatalf("earlier by-value clone cleanup=%+v; want exactly one Release", object.lastClone)
+	}
+}
+
 func TestNativeAutomationEventCallMapsNamedArgumentsByDISPID(t *testing.T) {
 	call := NativeAutomationEventCall{
 		DISPID: 92,
