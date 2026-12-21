@@ -14910,3 +14910,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests and Linux/Windows CI; inspect runner logs and repair confirmed failures.
 - Progress: regression and fix committed; runner-backed validation pending.
 - Test commit: `aadde94a`; fix commit: `3e9775cc`.
+
+
+## 2026-12-21 — Require mandatory property setter value arguments
+
+- [x] Reject Property Let/Set final value parameters marked Optional or carrying a default value.
+- [x] Reject Property Let/Set final value parameters marked ParamArray; assignment requires one concrete value argument.
+- [x] Add cases to the existing malformed property-accessor validation test group.
+- [ ] Run focused TypeLib tests and Linux/Windows CI; inspect runner logs and repair confirmed failures.
+- Progress: validation hardening and regression cases committed; runner-backed validation pending.
+- Test commit: `5182a372`; fix commit: `10dcaf2f`.
