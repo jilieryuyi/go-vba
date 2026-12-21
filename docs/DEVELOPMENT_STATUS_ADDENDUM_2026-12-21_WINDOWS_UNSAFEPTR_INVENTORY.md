@@ -176,3 +176,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - No new test files were created. SAFEARRAY output pointers, element pointers, and fake native callback seams remain separate ABI-boundary audit items; the original 65 SAFEARRAY test diagnostic inventory is not yet marked resolved.
 - Commits: `710b58d0e157a03aec9bc6af2abaad7051bca385`, `81fd42e152948d9078e90984107590c91f16813a`, `b06b8f6347cf1ba0e44285be3b14ac1d7ed1ccbc`.
 - Actions runs #26608–#26610 are queued; no Windows test/Vet result is available.
+
+## SAFEARRAY callback seams retain typed output and element pointers (2026-12-21)
+
+- Changed the SAFEARRAY test seams for GetLBound/GetUBound, GetElement/PutElement, and Create so Go-side callback parameters for bounds, indices, VARIANT storage, and SAFEARRAYBOUND storage are `unsafe.Pointer`; only the real `syscall.SyscallN`/LazyProc boundary converts them to uintptr.
+- Updated all six existing SAFEARRAY test files to use the typed callback signatures and directly dereference typed pointers. The production implementation now passes typed bounds/index/value pointers to those seams and does not round-trip them through uintptr.
+- SAFEARRAY handle identity and dimension/VARTYPE scalar arguments remain uintptr because they are opaque COM handles or ABI scalars, not Go memory owners. The independent VariantClear ABI seam still uses uintptr and remains part of the broader shared Automation callback audit.
+- No test files were added or split. The prior 65-diagnostic SAFEARRAY test inventory is not marked complete until the Windows Vet run reports the new baseline and remaining sites are reconciled.
+- Commits: `03fb032cef8e84d78389f35fa6c051d0097a8c43`, `d50f7549e02b16ed9b8f966aeea6ee8b4bfa20a0`, `567cbc9f7222ce13971bb73c5b2fac1162b80aee`, `fb450accac7a9a9a532d8398419bfed3c7de32c4`, `f624ea60d1a1741df046c7efc7708f9ee225c6a7`, `4beed4b41f35a133c21c807971f35c0ba16dcd08`, `79b3f9af55d62441eb1704d519f88b3c2cf0c87d`, `0c94396957c5f2cdce795c0832bc608a8567e4a2`, `c4452dc60252a90e7638ce29c21b487980bdeabd`, `ea5018d0a6209fafdf63085060c9856a3d5dcce9`, `e1d5e803c933bc1edd73b6846af426c00cfdad93`.
+- Latest Actions run #26623 is queued; no Windows compile, test, or Vet result is available.
