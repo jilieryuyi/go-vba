@@ -573,6 +573,23 @@ type nativeAutomationFuncDescLayout struct {
 	_2 [6]byte
 }
 
+// nativeAutomationValidateFunctionFlags rejects reserved FUNCFLAGS bits at the native boundary.
+func nativeAutomationValidateFunctionFlags(flags uint16) error {
+	if unknown := flags &^ typelib.FuncFlagKnownMask; unknown != 0 {
+		return fmt.Errorf("FUNCDESC contains unknown FUNCFLAGS bits 0x%04X", unknown)
+	}
+	return nil
+}
+
+// nativeAutomationValidateParameterFlags rejects reserved PARAMFLAGS bits before
+// interpreting direction, optionality, or a borrowed PARAMDESCEX pointer.
+func nativeAutomationValidateParameterFlags(flags uint16) error {
+	if unknown := flags &^ typelib.ParamFlagKnownMask; unknown != 0 {
+		return fmt.Errorf("PARAMDESC contains unknown PARAMFLAGS bits 0x%04X", unknown)
+	}
+	return nil
+}
+
 // nativeAutomationValidateFunctionDescriptorCodes rejects unknown FUNCKIND and INVOKEKIND values.
 // nativeAutomationValidateVariableFlags rejects reserved VARFLAGS bits while
 // preserving every flag defined by Automation, including FIMMEDIATEBIND.
@@ -934,6 +951,9 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			if err := nativeAutomationValidateOptionalParameterCount(desc.OptionalParameterCount, desc.ParameterCount); err != nil {
 				return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
 			}
+			if err := nativeAutomationValidateFunctionFlags(desc.FunctionFlags); err != nil {
+				return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
+			}
 			entry := NativeAutomationFunctionMetadata{
 				MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
 				InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
@@ -955,6 +975,9 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
 			for paramIndex, param := range params {
 				p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
+				if err := nativeAutomationValidateParameterFlags(param.Param.Flags); err != nil {
+					return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d: %w", index, paramIndex, err)
+				}
 				parameterType, typeErr := info.resolveTypeDescLocked(param.Type)
 				if typeErr != nil {
 					return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d type: %w", index, paramIndex, typeErr)
