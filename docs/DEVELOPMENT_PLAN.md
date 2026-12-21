@@ -15540,3 +15540,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - Event Sink rollback commits: e9bc4309ad472807316a3563576a546c35b052c0, 0ec6b8e486f2b12c44bcd0260abc0f920fa6ee71, 2737ed2f866237f57e486c9f70e255f292e9e785.
 - Event Sink Close retry integration: 7bdedab188eca4410494eebb91c8e4481fccf5a5.
+
+
+## 2026-12-21 — Preserve failed CoGetInterfaceAndReleaseStream output cleanup
+
+- [x] Audit the one-shot unmarshal path for an unexpected non-NULL interface output when CoGetInterfaceAndReleaseStream returns a failing HRESULT.
+- [x] Replace direct Release with cleanupNativeAutomationReferenceAfterFailure so a failed Release retains its AutomationResourceScope and can be retried without consuming/releasing the stream twice.
+- [x] Add a regression in the existing automation_marshaled_interface_windows_test.go that injects a failed HRESULT plus unexpected interface output and a first-attempt Release panic, then verifies RetryCleanup releases only that output pointer.
+- [ ] Continue auditing CoMarshalInterThreadInterfaceInStream failure outputs and CoReleaseMarshalData/stream ownership transitions, especially callback panic and partial output cases.
+- [ ] Run focused Windows marshaling tests, full Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. Runner-backed validation remains pending because recent Actions runs were cancelled before job allocation.
+- Progress: failed unmarshal outputs now preserve the unexpected interface Release obligation and expose RetryCleanup through NativeAutomationReferenceCleanupError. The one-shot stream remains consumed exactly once, preventing duplicate CoGetInterfaceAndReleaseStream calls.
+- Commits: 6322ee633ff9ace9fa1250f7511a84f7cf421420, 7817784ce82fb546039f364c9f85f2f67473d0df.
