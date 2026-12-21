@@ -110,9 +110,15 @@ func TestNativeAutomationParameterDefaultFlagGate(t *testing.T) {
 	}
 
 	descriptor := nativeAutomationParamDescExLayout{
-		Size: uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})),
+		Size: 0,
 		Default: nativeAutomationVariantLayout{VARTYPE: 3},
 	}
+	// Even a non-nil but malformed Extra must remain untouched for FOPT alone.
+	if value, hasDefault, err := nativeAutomationParameterDefault(typelib.ParamFlagOptional, unsafe.Pointer(&descriptor)); err != nil || hasDefault || value != nil {
+		t.Fatalf("optional-only parameter inspected malformed Extra = %#v, %v, %v", value, hasDefault, err)
+	}
+
+	descriptor.Size = uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{}))
 	value, hasDefault, err := nativeAutomationParameterDefault(typelib.ParamFlagHasDefault, unsafe.Pointer(&descriptor))
 	if err != nil || !hasDefault || value == nil || value.Kind != typelib.VariantI4 {
 		t.Fatalf("FHASDEFAULT with valid descriptor = %#v, %v, %v", value, hasDefault, err)
