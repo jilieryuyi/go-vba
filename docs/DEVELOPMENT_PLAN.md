@@ -17299,3 +17299,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation committed in `679d6148`, imports in `e33baea5`, cleanup error aggregation in `33eac7fa`; validation pending.
 - [x] Follow-up hardening: open Windows WAL snapshots relative to the pinned directory handle with `FILE_OPEN_REPARSE_POINT`; remove the pathname-based parent-check/open sequence so snapshot reads and stat cannot race a path swap.
 - Progress update: snapshot open/read/stat now share the same directory-relative handle validation after commit `076e06ba`.
+- [x] Follow-up cleanup: propagate close failures from Windows WAL identity re-open and Snapshot read/stat handles instead of silently discarding them.
+- Progress update: directory-relative verification and snapshot paths now preserve close errors after commit `cc3ab6a7`.
