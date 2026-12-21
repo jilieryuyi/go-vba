@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
 func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []string) error {
@@ -100,7 +99,7 @@ func removeRecoveryTempPathWithIdentity(root string, expectedRoot os.FileInfo, p
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expectedRoot); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	file, err := os.OpenFile(path, os.O_RDONLY|recoveryTempOpenNonblockFlag, 0)
 	if err != nil {
 		return err
 	}
