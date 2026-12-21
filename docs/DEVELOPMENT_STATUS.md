@@ -1,3 +1,12 @@
+## 2026-12-21 — CoClass alias-depth hardening
+
+- [x] Bound the iterative alias traversal inside `ResolveCoClassInterfacesWithProvider`; this path handles default, implemented, and source interfaces and previously could follow an arbitrarily long acyclic cross-library alias chain.
+- [x] Added cross-library exact-128 and 129-hop rejection regression tests.
+- [x] Kept coverage in the existing `internal/typelib/coclass_resolution_test.go`; no additional test file.
+- [ ] Run focused TypeLib tests and Linux full/race/Vet plus Windows native/Vet/checkptr and amd64/arm64 cross-compilation. Actions has repeatedly cancelled prior runs before job creation; no test pass is claimed.
+- Progress: implementation and grouped tests committed (1/2 implementation/validation stages); execution validation pending.
+- Commits: `3fcc5080611869e720f08ac355cc2a5672153a75`, `3b87a77fb3d1568981b08cdb795d5306fb331984`.
+
 ## 2026-12-21 — Interface-inheritance alias-depth hardening
 
 - [x] Bound the iterative alias traversal in `ResolveInterfaceInheritanceWithProvider` to the same 128-hop maximum as canonical type-reference resolution; this closes the adjacent unbounded path for long acyclic alias chains.
