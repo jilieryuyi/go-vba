@@ -29,3 +29,13 @@
 - [ ] Continue auditing FUNCDESC/VARDESC early-return cleanup and BSTR/VARIANT ownership only where a concrete unhandled path is demonstrated.
 
 Progress: source-level VARDESC kind/value/flag validation is implemented and has grouped tests; runtime/CI validation remains unverified because recent Actions runs were cancelled or queued without jobs. No CI pass is claimed.
+
+## Follow-up — VARIANT_BOOL canonical encoding audit
+
+- [x] Enforce the Automation `VARIANT_BOOL` canonical encodings in TypeLib scalar-default decoding: `VARIANT_FALSE == 0`, `VARIANT_TRUE == -1`; reject other 16-bit values rather than silently interpreting every nonzero bit pattern as true.
+- [x] Add grouped regression coverage in the existing `internal/runtime/automation_typelib_native_windows_test.go` for malformed encodings `1`, `2`, `0x7fff`, `0x8000`, and `0xfffe`; existing true/false canonical cases remain covered.
+- [ ] Obtain a real Windows amd64 test execution for the new Windows-only test and run Linux full/race/Vet plus Windows amd64/arm64 cross-compilation.
+- [ ] Revisit strictness against supported Automation provider compatibility if CI fixtures or real type libraries demonstrate noncanonical VARIANT_BOOL values in constant metadata; do not silently normalize malformed values.
+- Commits: `dade951892a6c0313dba92a696407b9366375861` (decoder), `985b070808549e3e54edd2f88f7ad3fb238b7702` (tests).
+- CI: run #27231 (ID `50758351345`) was cancelled; run #27232 (ID `50758359044`) is pending and its Jobs endpoint currently returns no jobs. No execution pass is claimed.
+- Progress: implementation and focused regression authored (2/2 source/test tasks); runtime validation remains open.
