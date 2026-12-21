@@ -3,9 +3,9 @@
 - [x] Audit `VT_VARIANT | VT_BYREF` replacement cleanup on marshal failure, `VariantClear` lookup failure, and caller-value clear failure.
 - [x] Route temporary replacement cleanup through an `AutomationResourceScope` and retain that scope on the ByRef reference when the first cleanup attempt fails, allowing event-dispatch teardown to retry.
 - [x] Keep replacement ownership local until the caller's prior VARIANT has been cleared; publish the replacement only after successful preparation and clear.
-- [ ] Add deterministic injected-failure coverage for temporary `VariantClear` cleanup and verify retry through reference close.
+- [x] Add deterministic injected-failure coverage for temporary `VariantClear` cleanup; force failure of the old-value clear, immediate replacement cleanup, and scope retry, then verify reference-close retry succeeds without changing the caller's original BSTR.
 - [ ] Verify Windows native tests, Windows Vet/checkptr, and Linux full/race/Vet on actual runners.
-- Progress: implementation commits `4b0c1c7d` and `254f7a22`. This closes a cleanup-obligation gap in error paths; deterministic native cleanup-failure injection and runner validation remain outstanding. No local test execution is claimed.
+- Progress: implementation commits `4b0c1c7d` and `254f7a22`; regression coverage commits `5bf3c815`, `32d4ef04`, and `727b62f9`. No local test execution is claimed; runner validation remains outstanding.
 
 ## 2026-12-21 — Preserve caller SAFEARRAY during ByRef replacement failure
 
