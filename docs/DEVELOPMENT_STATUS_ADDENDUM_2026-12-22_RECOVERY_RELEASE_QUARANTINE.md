@@ -149,3 +149,12 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Refined `TestRecoveryTempFallbackRejectsFIFOWithoutBlocking`: it now captures a regular file's identity, removes that name, publishes a FIFO at the same path, then calls `removeRecoveryTempPathWithIdentity` with the original regular-file identity. The test requires prompt rejection and verifies the replacement FIFO remains. This directly exercises the nonblocking open against a raced FIFO rather than passing a FIFO identity as the expected entry.
 - Test commit: `cf9c3ab9`; plan commit: `848e637b`.
 - CI run #28577 (`50920923949`) remained queued at the latest check; no test result or runner log is available yet.
+
+
+## 2026-12-22 continuation — Windows disposition and Linux quarantine review
+
+- Reviewed Windows `FileDispositionInformation` deletion through an already-open handle. The production orphan cleanup obtains DELETE access through the pinned directory, rejects directory/reparse entries, and aggregates unlink and close errors. The existing grouped Windows regression covers insufficient DELETE access followed by successful retry through the production access mask; no source change was justified by this review.
+- Reviewed Linux WAL/recovery lease marker removal and its tests. The protocol validates pinned directory identity and owner/mode policy, checks regular-file identity and single-link status, atomically quarantines with `RENAME_NOREPLACE`, verifies the quarantined inode, restores on mismatch, and preserves directory-sync retry behavior.
+- Explicit residual trust boundary remains: same-effective-UID processes and ACL-based grants able to mutate the owner-controlled directory are trusted; final unlink is not conditional on inode identity at the kernel syscall boundary.
+- Source-level audit found no additional defect warranting a code change. Windows/Linux runtime validation remains pending because Run #28580 (`50921103881`) has all three jobs queued and no logs.
+- Plan update commit: `de4d21c27de6dc2c4efd522eb9bc819fed9635af`.
