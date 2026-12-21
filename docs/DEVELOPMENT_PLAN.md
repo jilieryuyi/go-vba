@@ -13348,11 +13348,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-21 — LP-03 UDT Get destination shape validation
 
-- [x] Follow-up review found the prior preflight encoded the current destination values. That was too strict for output-only fields: a valid default Long backing an Enum field need not already carry the Enum declaration identity, because Get restores that identity from the record.
-- [x] Replaced value-encoding preflight with recursive structural validation: UDT kind/name/declaration identity, required fields, fixed-array allocation/bounds, and nested UDT element structure are checked without requiring current scalar or Enum values to be serializable.
-- [x] Added a regression test that reads a typed Enum field into a fresh destination containing an ordinary Long and verifies the decoded value and Enum declaration identity.
+- [x] Follow-up review found the prior preflight encoded current destination values. That was too strict for output-only fields: a destination String containing a character outside the file codec's repertoire must still be replaceable by valid bytes from the record.
+- [x] Replaced value-encoding preflight with recursive declaration-shape validation: UDT kind/name/declaration identity, field kinds, Enum metadata, fixed-array allocation/bounds/default element declarations, and nested UDT element structure are checked without encoding old scalar/string values.
+- [x] Added a regression test that reads a fixed ASCII String record into a structurally valid destination whose old value is non-ASCII, and verifies the decoded fixed-width value replaces it.
 - [x] Retained the previous cursor-atomicity regression for wrong UDT type and mismatched record length.
 - [ ] Run focused interpreter tests and full Linux/Windows CI; Actions status remains pending/queued and no local test execution is claimed.
 - Status: follow-up correctness fix and regression committed; runtime validation pending.
 - Implementation commit: `6a6172c228ba19fc27578503710d206ed3924526`.
-- Regression commit: `33356b52f81c6e771351a860b9e0ecb5d64422d9`.
+- Regression test refined in commit: `5449fc4f063e74e3efd9c78aeda3ec53cd9380f8`.
+
+
+- [x] Tightened the structural preflight to validate scalar field kinds and declared Enum identities, plus array default/element kinds, Enum metadata, and nested UDT shapes; this prevents SetField coercion from silently losing declaration metadata.
+- Follow-up implementation commits: `3be6abfb27d610f90c7fed74cf70e1380df6da8c`, `0c0d7d1222c78fec8b1274ddcccc4bd0dc7c0a3f`.
