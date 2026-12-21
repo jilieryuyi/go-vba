@@ -1,3 +1,13 @@
+## 2026-12-22 — Linux WAL snapshot quarantine orphan recovery
+
+- [x] Extend the existing Linux quarantine restore-failure regression instead of adding another test file.
+- [x] After forcing a restore collision, verify the replacement remains intact and the original bytes remain reachable under the quarantine name.
+- [x] Simulate a later cleanup/recovery pass using the pinned WAL directory. Move the replacement outside the protocol temp namespace, then verify fresh enumeration and the existing regular-file, inode, and single-link checks reclaim the stranded quarantine entry.
+- [x] Verify the replacement payload remains intact after quarantine reclamation.
+- [x] Commit the follow-up regression on `main` (`3c7a923f`).
+- [ ] Run focused Linux test, race/vet, and cross-platform CI. Actions runner execution remains pending.
+- Progress: demonstrated that a stranded quarantine entry is recoverable by a later normal stale-temp pass without introducing a separate recovery scanner or trusting quarantine names alone. A live writer must remain excluded by the existing writer-lease serialization contract.
+
 ## 2026-12-22 — Windows WAL handle-delete failure and retry regression
 
 - [x] Extend the existing `host_argument_platform_windows_test.go`; no additional test file.
