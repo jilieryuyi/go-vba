@@ -46,3 +46,6 @@
 
 - [x] Strengthened the 3-D Put/Get round-trip test to independently verify every expected COM coordinate vector for the 2×3×2 asymmetric shape.
 - [ ] CI pending for latest test commit `6030942a7ed57b0aa7f5ea4cb819dbd7ced50484`; no pass/failure result has been reported.
+
+- [x] Added `TestBuildNativeAutomationSafeArrayCleansUpWhenNestedPutFails`: nested population failure leaves no child descriptor inserted into the parent; temporary scalar VARIANT is cleared once; scope cleanup destroys nested then outer descriptor; repeated Close does not repeat successful cleanup.
+- [ ] CI pending for latest test commit; no test pass is claimed.
