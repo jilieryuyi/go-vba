@@ -1522,7 +1522,7 @@ func TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation(t *tes
 		return 0 // deterministic failure on the second BSTR
 	}
 	var freed []uintptr
-	nativeEventFreeBSTRForException = func(pointer uintptr) { freed = append(freed, pointer) }
+	nativeEventFreeBSTRForException = func(pointer uintptr) error { freed = append(freed, pointer); return nil }
 
 	info := newNativeEventEXCEPINFO()
 	err := NewHostError(438, "member unavailable", "Fixture.Widget", "widget.chm", 73, nil)
@@ -1539,6 +1539,58 @@ func TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation(t *tes
 	}
 	if info.Scode != int32(-2147024882) {
 		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(nativeCOMEOutOfMemory))
+	}
+}
+
+
+func TestNativeAutomationEventExceptionBSTRRollbackRetainsFailedFreeForRetry(t *testing.T) {
+	oldFree := nativeEventFreeBSTRForException
+	t.Cleanup(func() { nativeEventFreeBSTRForException = oldFree })
+	if err := nativeEventRetryPendingExceptionBSTRCleanup(); err != nil {
+		t.Fatalf("clear pending cleanup before test: %v", err)
+	}
+
+	const first = uintptr(0x3111)
+	const second = uintptr(0x3222)
+	var attempts []uintptr
+	panicCause := errors.New("injected Event Sink SysFreeString panic")
+	nativeEventFreeBSTRForException = func(pointer uintptr) error {
+		attempts = append(attempts, pointer)
+		if pointer == second && len(attempts) == 1 {
+			panic(panicCause)
+		}
+		return nil
+	}
+
+	err := nativeEventReleaseExceptionBSTRs([]uintptr{first, second})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("partial EXCEPINFO cleanup error = %v, want injected panic", err)
+	}
+	if len(attempts) != 2 || attempts[0] != second || attempts[1] != first {
+		t.Fatalf("initial cleanup attempts = %#v, want reverse-order [%#x %#x]", attempts, second, first)
+	}
+	nativeEventPendingExceptionBSTRCleanup.mu.Lock()
+	pendingScopes := len(nativeEventPendingExceptionBSTRCleanup.scopes)
+	pendingResources := 0
+	for _, scope := range nativeEventPendingExceptionBSTRCleanup.scopes {
+		pendingResources += scope.Status().OwnedResources
+	}
+	nativeEventPendingExceptionBSTRCleanup.mu.Unlock()
+	if pendingScopes != 1 || pendingResources != 1 {
+		t.Fatalf("retained cleanup scopes/resources = %d/%d, want 1/1", pendingScopes, pendingResources)
+	}
+
+	if err := nativeEventRetryPendingExceptionBSTRCleanup(); err != nil {
+		t.Fatalf("retry pending Event Sink BSTR cleanup: %v", err)
+	}
+	if len(attempts) != 3 || attempts[2] != second {
+		t.Fatalf("attempts after retry = %#v, want only pending pointer %#x retried", attempts, second)
+	}
+	nativeEventPendingExceptionBSTRCleanup.mu.Lock()
+	pendingScopes = len(nativeEventPendingExceptionBSTRCleanup.scopes)
+	nativeEventPendingExceptionBSTRCleanup.mu.Unlock()
+	if pendingScopes != 0 {
+		t.Fatalf("pending cleanup scopes after retry = %d, want 0", pendingScopes)
 	}
 }
 
@@ -1560,7 +1612,7 @@ func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundar
 				return uintptr(0x2000 + attempts)
 			}
 			var freed []uintptr
-			nativeEventFreeBSTRForException = func(pointer uintptr) { freed = append(freed, pointer) }
+			nativeEventFreeBSTRForException = func(pointer uintptr) error { freed = append(freed, pointer); return nil }
 
 			info := newNativeEventEXCEPINFO()
 			err := NewHostError(438, "member unavailable", "Fixture.Widget", "widget.chm", 73, nil)
