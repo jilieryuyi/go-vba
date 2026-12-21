@@ -1,3 +1,12 @@
+## 2026-12-21 — Retain nested COM and temporary VARIANT cleanup independently
+
+- [x] Audit nested SAFEARRAY partial-decode rollback when a decoded COM reference and its temporary VARIANT both require cleanup.
+- [x] Add a regression where nested COM Release fails once and nested VariantClear independently fails once.
+- [x] Verify scope cleanup retries both obligations, continues after one failure, and does not repeat a successful COM Release.
+- [ ] Run focused Windows SAFEARRAY tests, Linux tests, race, vet, and Windows cross-compilation on an actual CI runner.
+- Progress: regression committed; runtime validation remains pending.
+- Commit: `b57064ab4fa9a27d4f977ef63842ddf514953ec1`.
+
 ## 2026-12-21 — Reuse an active scope lease for nested SAFEARRAY decoding
 
 - [x] Trace nested VARIANT array decoding and identify redundant BeginUse acquisition beneath an already leased outer traversal.
