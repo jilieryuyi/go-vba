@@ -706,3 +706,27 @@ func TestNativeAutomationTypeLibMethodValidatesVTableAddress(t *testing.T) {
 	}
 	runtime.KeepAlive(vtable)
 }
+
+func TestNativeAutomationValidateReturnedNameCount(t *testing.T) {
+	tests := []struct {
+		name     string
+		returned uint32
+		capacity uint32
+		wantErr  bool
+	}{
+		{name: "empty buffer", returned: 0, capacity: 0},
+		{name: "no names", returned: 0, capacity: 1},
+		{name: "exact capacity", returned: 1, capacity: 1},
+		{name: "multiple names", returned: 3, capacity: 4},
+		{name: "provider over-reports", returned: 2, capacity: 1, wantErr: true},
+		{name: "provider reports with zero capacity", returned: 1, capacity: 0, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := nativeAutomationValidateReturnedNameCount(test.returned, test.capacity)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("validate(%d, %d) error = %v, wantErr %v", test.returned, test.capacity, err, test.wantErr)
+			}
+		})
+	}
+}

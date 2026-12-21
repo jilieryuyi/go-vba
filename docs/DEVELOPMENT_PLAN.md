@@ -14224,3 +14224,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Validate Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; runner execution remains pending/cancelled.
 - Progress: ImplementedTypes now follows the same failed-output and dual-error ownership policy as the nested TYPEDESC path. Runtime validation and targeted fault-injection coverage remain open.
 - Commit: 4a2ee62d3e00245c7c64eff371393654f47067e8.
+
+
+## 2026-12-21 — Reject malformed ITypeInfo.GetNames result counts
+
+- [x] Add a shared validator that rejects a COM provider reporting more names than the caller-provided GetNames buffer capacity.
+- [x] Apply the count check to both FUNCDESC and VARDESC name extraction; keep the existing deferred BSTR cleanup active on rejection.
+- [x] Add boundary and over-reporting cases to the existing native TypeLib test module; no new test file.
+- [ ] Execute Windows amd64 native TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: source validation and consolidated regression coverage authored; executable validation remains pending.
+- Next: continue auditing descriptor-derived COM output counts and HRESULT cleanup; preserve CI status honestly and proceed while runners queue.

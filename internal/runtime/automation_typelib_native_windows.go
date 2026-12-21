@@ -722,6 +722,15 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 	}
 }
 
+// nativeAutomationValidateReturnedNameCount rejects a COM provider that reports
+// more names than the caller-provided GetNames buffer can hold.
+func nativeAutomationValidateReturnedNameCount(returned, capacity uint32) error {
+	if returned > capacity {
+		return fmt.Errorf("ITypeInfo.GetNames returned %d names for capacity %d", returned, capacity)
+	}
+	return nil
+}
+
 // Functions reads all FUNCDESC entries and copies names, flags, VARTYPEs and
 // supported scalar PARAMDESCEX defaults before releasing each descriptor.
 func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMetadata, error) {
@@ -824,8 +833,10 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&namePointers[0])), uintptr(nameCapacity), uintptr(unsafe.Pointer(&namesReturned)))
 			if int32(hr) >= 0 {
+				if countErr := nativeAutomationValidateReturnedNameCount(namesReturned, uint32(len(namePointers))); countErr != nil {
+					return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d names: %w", index, countErr)
+				}
 				count := int(namesReturned)
-				if count > len(namePointers) { count = len(namePointers) }
 				if count > 0 { entry.Name = nativeAutomationCopyBSTR(namePointers[0]) }
 				for i := 1; i < count && i <= len(entry.Parameters); i++ {
 					entry.Parameters[i-1].Name = nativeAutomationCopyBSTR(namePointers[i])
@@ -1204,7 +1215,12 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			var namesReturned uint32
 			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&names[0])), uintptr(1), uintptr(unsafe.Pointer(&namesReturned)))
-			if int32(hr) >= 0 && namesReturned > 0 { entry.Name = nativeAutomationCopyBSTR(names[0]) }
+			if int32(hr) >= 0 {
+				if countErr := nativeAutomationValidateReturnedNameCount(namesReturned, uint32(len(names))); countErr != nil {
+					return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d names: %w", index, countErr)
+				}
+				if namesReturned > 0 { entry.Name = nativeAutomationCopyBSTR(names[0]) }
+			}
 			var memberName, help, helpFile uintptr
 			var helpContext uint32
 			hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
