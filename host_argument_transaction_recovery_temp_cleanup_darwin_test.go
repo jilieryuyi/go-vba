@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
-
 )
 
 func TestDarwinRecoveryTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
@@ -82,8 +81,29 @@ func TestDarwinRecoveryTempRemovalRefusesUnsupportedRename(t *testing.T) {
 	if statErr != nil || !os.SameFile(info, current) {
 		t.Fatalf("unsupported rename changed recovery temp identity: info=%v err=%v", current, statErr)
 	}
-	if got, readErr := os.ReadFile(path); readErr != nil || got != payload {
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
 		t.Fatalf("unsupported rename changed recovery temp data: data=%q err=%v", got, readErr)
 	}
 }
 
+
+func TestDarwinRecoveryTempCleanupRemovesVerifiedOrphan(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".recovery-lease-key-success.tmp")
+	if err := os.WriteFile(path, []byte("verified orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupRecoveryTempsAtRoot(root, rootInfo, []string{".recovery-lease-key-"}); err != nil {
+		t.Fatalf("cleanup verified orphan: %v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("verified orphan still exists or has unexpected stat error: %v", err)
+	}
+}
