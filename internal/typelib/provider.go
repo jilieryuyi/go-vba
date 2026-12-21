@@ -79,7 +79,7 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 				currentName = target
 				continue
 			}
-			loaded, err := loadReferencedLibrary(ctx, currentLibrary, currentLibrary, *typ.BaseTypeLibrary)
+			loaded, err := loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
 			if err != nil {
 				return nil, nil, fmt.Errorf("resolve interface alias %q: %w", typ.Name, err)
 			}
