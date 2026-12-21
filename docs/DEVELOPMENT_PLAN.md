@@ -18131,3 +18131,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Audit all symbols referenced by the new AIX/Solaris file against build-tagged platform sources; the Linux-only helper was not available on AIX/Solaris.
 - [x] Add a local single-link validator using the exported Nlink field from os.FileInfo.Sys() via reflection, avoiding unsafe ABI assumptions and accommodating the verified Solaris uint32 and AIX int16 field representations.
 - [ ] Validate both target builds in CI; the workflow now has dedicated cross-compilation stages, but no run has been allocated for the current HEAD yet.
+
+
+## 2026-12-22 — AIX/Solaris WAL data and snapshot descriptor operations
+
+- [x] Open the WAL directory without following a symlink and open/create the WAL entry relative to the pinned directory descriptor.
+- [x] Verify the WAL directory entry by reopening it with Openat, checking regular-file type, same-file identity, and single-link status.
+- [x] Open/read/stat snapshot entries relative to the pinned directory with O_NOFOLLOW and single-link validation.
+- [x] Add grouped AIX/Solaris regression coverage proving WAL verification and snapshot reads continue to address the original directory after its parent pathname is renamed and replaced.
+- [ ] Convert stale snapshot-temp enumeration/quarantine/removal to a verified atomic AIX/Solaris primitive. Until then, the conservative portable cleanup implementation remains in use and does not claim descriptor-relative per-entry cleanup.
+- [ ] Run gofmt, unit/race/vet and AIX/Solaris cross-compilation through allocated CI runners; queued Actions runs still provide no execution evidence.

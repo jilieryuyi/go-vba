@@ -392,6 +392,63 @@ func TestAIXSolarisWALWriterLeaseMarkerOperationsStayPinnedToDirectory(t *testin
 	}
 }
 
+func TestAIXSolarisWALFilesAndSnapshotsUsePinnedDirectory(t *testing.T) {
+	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
+		t.Skip("AIX/Solaris descriptor-relative implementation")
+	}
+	parent := t.TempDir()
+	root := filepath.Join(parent, "wal")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	directory, wal, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer wal.Close()
+	if _, err := wal.Write([]byte("wal-data")); err != nil {
+		t.Fatal(err)
+	}
+	snapshotFD, err := unix.Openat(int(directory.Fd()), "registry.wal.snapshot", unix.O_CREAT|unix.O_EXCL|unix.O_WRONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := os.NewFile(uintptr(snapshotFD), "registry.wal.snapshot")
+	if _, err := snapshot.Write([]byte("snapshot-data")); err != nil {
+		_ = snapshot.Close()
+		t.Fatal(err)
+	}
+	if err := snapshot.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, wal, nil); err != nil {
+		t.Fatalf("verify pinned WAL: %v", err)
+	}
+	got, err := readHostArgumentTransactionWALSnapshot(directory, walPath)
+	if err != nil || string(got) != "snapshot-data" {
+		t.Fatalf("read pinned snapshot = %q, err=%v", got, err)
+	}
+	displaced := root + ".original"
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, wal, nil); err != nil {
+		t.Fatalf("verify WAL through pinned directory after parent rename: %v", err)
+	}
+	got, err = readHostArgumentTransactionWALSnapshot(directory, walPath)
+	if err != nil || string(got) != "snapshot-data" {
+		t.Fatalf("read snapshot through pinned directory after parent rename = %q, err=%v", got, err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "registry.wal")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement directory unexpectedly contains WAL: %v", err)
+	}
+}
+
 func TestWALSnapshotPortablePinnedCleanupRejectsReplacedParentBeforeMutation(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows directory-handle rename semantics differ")
