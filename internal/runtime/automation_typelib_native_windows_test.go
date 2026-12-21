@@ -368,6 +368,16 @@ func TestNativeAutomationVariantDefaultSpecialScalarValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationVariantDefaultRejectsNonzeroReservedFields(t *testing.T) {
+	for index := range [3]uint16{} {
+		value := nativeAutomationVariantLayout{VARTYPE: 3}
+		value.Reserved[index] = 1
+		if _, err := nativeAutomationVariantDefault(value); err == nil {
+			t.Errorf("nonzero VARIANT reserved field %d was accepted", index+1)
+		}
+	}
+}
+
 func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	for _, vt := range []uint16{
 		0x4003, // VT_BYREF | VT_I4
