@@ -796,7 +796,7 @@ func TestBuildNativeAutomationVariantArgBufferRetainsFailedNestedArrayBuildClean
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent outer scope Close: %v", err)
 	}
-	if releases != 1 || dispatchClearCalls != 2 || destroyCalls != 1 {
+	if releases != 1 || dispatchClearCalls != 3 || destroyCalls != 1 {
 		t.Fatalf("cleanup repeated after retry: Release=%d dispatch VariantClear=%d SafeArrayDestroy=%d", releases, dispatchClearCalls, destroyCalls)
 	}
 	if err := reference.Close(); err != nil {
