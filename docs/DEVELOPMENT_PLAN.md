@@ -14565,3 +14565,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: reserved-field validation and three focused regression cases committed; CI runner-backed verification remains pending.
 - Commits: `978ebec3`, `eaeb7ddf`.
+
+
+## 2026-12-21 — Validate VARDESC variable-kind discriminants
+
+- [x] Audit native VARDESC decoding: unknown VARKIND values previously fell through the portable mapper and were silently treated as per-instance variables.
+- [x] Validate VARKIND against the four Automation values (PERINSTANCE, STATIC, CONST, DISPATCH) before decoding the descriptor payload.
+- [x] Add grouped valid/invalid discriminant tests to the existing Windows TypeLib native test file.
+- [ ] Continue auditing constant VARIANT compatibility with declared TYPEDESC, including aliases and enum representations; avoid assuming a one-to-one scalar VARTYPE match without accounting for Automation coercion rules.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: invalid VARKIND rejection and regression coverage committed; deeper constant-type compatibility and runner-backed verification remain open.
+- Commits: `a6e0fc96`, `7175efba`.
