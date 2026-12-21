@@ -17331,3 +17331,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve marker-handle close errors alongside write/flush failures and failed-create cleanup errors.
 - [ ] Runtime validation and CI remain pending runner assignment.
 - Progress: implementation committed as b80ffcbb; runtime validation pending.
+## Linux WAL lease directory-open cleanup
+
+- [x] Preserve the pinned directory handle close error when its identity inspection fails during marker creation.
+- [x] Preserve the close error when the pinned directory identity no longer matches the expected directory.
+- [ ] Refactor lease ownership to retain the pinned directory handle through marker write, directory durability sync, and cleanup; current path-based post-create sync/cleanup remains a separately tracked race window.
+- [ ] Runtime validation and CI remain pending runner assignment.
+- Progress: Linux early-cleanup hardening committed as 98e2c1fb; pinned-handle lifecycle refactor remains open.
