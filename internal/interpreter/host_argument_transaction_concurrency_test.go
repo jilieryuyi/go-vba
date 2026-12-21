@@ -837,3 +837,81 @@ func TestHostArgumentTransactionScopeRetriesFailedCloseObligationUntilSuccess(t 
 		t.Fatalf("Close calls = %d, want initial attempt plus two retries", transaction.closeCalls)
 	}
 }
+
+
+type blockingRetryScopeCloseTransaction struct {
+	closeCalls int
+	retryEntered chan struct{}
+	releaseRetry chan struct{}
+}
+
+func (*blockingRetryScopeCloseTransaction) Read(context.Context, runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	return runtime.Long(1), nil
+}
+func (*blockingRetryScopeCloseTransaction) Stage(context.Context, runtime.HostArgumentTransactionLocation, runtime.Variant) error {
+	return nil
+}
+func (*blockingRetryScopeCloseTransaction) Commit(context.Context) error { return nil }
+func (*blockingRetryScopeCloseTransaction) Rollback(context.Context) error { return nil }
+func (tx *blockingRetryScopeCloseTransaction) Close() error {
+	tx.closeCalls++
+	switch tx.closeCalls {
+	case 1:
+		return errors.New("initial Close failed")
+	case 2:
+		close(tx.retryEntered)
+		<-tx.releaseRetry
+		return errors.New("first retry Close failed")
+	default:
+		return nil
+	}
+}
+
+func TestHostArgumentTransactionScopeSerializesConcurrentCloseRetries(t *testing.T) {
+	transaction := &blockingRetryScopeCloseTransaction{
+		retryEntered: make(chan struct{}),
+		releaseRetry: make(chan struct{}),
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: transaction,
+		state: hostArgumentTransactionActive,
+	}
+	primary := errors.New("ByRef execution failed")
+	if err := scope.finish(primary); !errors.Is(err, primary) {
+		t.Fatalf("finish error = %v, want primary execution error", err)
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("initial Close failure did not provide retry callback")
+	}
+
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- retry() }()
+	<-transaction.retryEntered
+
+	secondStarted := make(chan struct{})
+	secondResult := make(chan error, 1)
+	go func() {
+		close(secondStarted)
+		secondResult <- retry()
+	}()
+	<-secondStarted
+	close(transaction.releaseRetry)
+
+	if err := <-firstResult; err == nil {
+		t.Fatal("first concurrent retry unexpectedly succeeded")
+	}
+	if err := <-secondResult; err != nil {
+		t.Fatalf("serialized second retry: %v", err)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("retry after concurrent success should be idempotent: %v", err)
+	}
+	if transaction.closeCalls != 3 {
+		t.Fatalf("Close calls = %d, want initial attempt plus two serialized retries", transaction.closeCalls)
+	}
+	if !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("final Close outcome: succeeded=%v error=%v, want true/nil", scope.closeSucceeded, scope.closeErr)
+	}
+}
