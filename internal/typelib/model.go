@@ -663,6 +663,7 @@ func (l *Library) ResolveTypeReference(name string) (canonical string, resolved 
 		return "", nil, fmt.Errorf("type reference is empty")
 	}
 	seen := make(map[string]bool)
+	aliasDepth := 0
 	for {
 		key := strings.ToLower(current)
 		if seen[key] {
@@ -675,6 +676,10 @@ func (l *Library) ResolveTypeReference(name string) (canonical string, resolved 
 		}
 		if typ.Kind != KindAlias {
 			return typ.Identity(l.Identity).Key(), typ, nil
+		}
+		aliasDepth++
+		if aliasDepth > maxTypeAliasResolutionDepth {
+			return "", nil, fmt.Errorf("type alias resolution exceeds maximum depth %d", maxTypeAliasResolutionDepth)
 		}
 		target := strings.TrimSpace(typ.BaseType)
 		if target == "" {
@@ -957,6 +962,7 @@ func hasExternalAliasReference(library *Library, name string) bool {
 		return false
 	}
 	seen := make(map[string]bool)
+	aliasDepth := 0
 	for {
 		key := strings.ToLower(strings.TrimSpace(name))
 		if key == "" || seen[key] {
@@ -965,6 +971,10 @@ func hasExternalAliasReference(library *Library, name string) bool {
 		seen[key] = true
 		typ, ok := library.FindType(name)
 		if !ok || typ.Kind != KindAlias {
+			return false
+		}
+		aliasDepth++
+		if aliasDepth > maxTypeAliasResolutionDepth {
 			return false
 		}
 		if typ.BaseTypeLibrary != nil {
