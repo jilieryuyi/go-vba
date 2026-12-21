@@ -1756,6 +1756,59 @@ func TestNativeAutomationByRefBuilderRejectsScopeClosingBeforeAllocation(t *test
 }
 
 
+func TestNativeAutomationByRefSyncReleasesOperationBeforeScopeLease(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-sync-close-order", AutomationValue{
+		VARTYPE: AutomationVTI4,
+		Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	argument.SetWriteback(func(Variant) error {
+		close(entered)
+		<-resume
+		return nil
+	})
+	syncDone := make(chan error, 1)
+	go func() { syncDone <- argument.Sync() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Sync did not enter writeback callback")
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	deadline := time.Now().Add(2 * time.Second)
+	for !scope.Status().CloseRequested {
+		if time.Now().After(deadline) {
+			close(resume)
+			t.Fatal("scope Close did not request closure")
+		}
+		runtime.Gosched()
+	}
+	close(resume)
+	if err := <-syncDone; err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("scope Close after Sync released its lease: %v", err)
+	}
+	if argument.Pointer() != 0 {
+		t.Fatal("native ByRef storage remains after scope Close")
+	}
+	if status := scope.Status(); !status.CleanupComplete {
+		t.Fatalf("scope cleanup incomplete: %#v", status)
+	}
+}
+
+
 func TestNativeAutomationByRefOperationsRejectClosingScope(t *testing.T) {
 	cell, err := NewAutomationReferenceCell("byref-operations-closing-scope", AutomationValue{
 		VARTYPE: AutomationVTI4,
