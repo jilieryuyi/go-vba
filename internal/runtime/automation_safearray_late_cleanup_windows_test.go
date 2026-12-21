@@ -210,10 +210,15 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		*layout = nativeVARIANTARGLayout{}
 		return 0
 	}
+	outerDestroyPanics := true
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyed = append(destroyed, pointer)
 		if pointer != outerPointer && pointer != nestedPointer {
 			t.Fatalf("SafeArrayDestroy pointer=%#x is unknown", pointer)
+		}
+		if pointer == outerPointer && outerDestroyPanics {
+			outerDestroyPanics = false
+			panic("injected outer SafeArrayDestroy panic after nested cleanup")
 		}
 		return 0
 	}
@@ -238,19 +243,27 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		t.Fatalf("scope status after failed temporary clear = %+v, want retained cleanup", status)
 	}
 
+	firstCloseErr := scope.Close()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(firstCloseErr, &panicErr) {
+		t.Fatalf("first scope Close error=%v, want outer SafeArrayDestroy panic", firstCloseErr)
+	}
+	if clearCalls != 2 || len(destroyed) != 2 || destroyed[0] != nestedPointer || destroyed[1] != outerPointer {
+		t.Fatalf("first Close cleanup: clear=%d destroyed=%#v, want nested success then outer panic", clearCalls, destroyed)
+	}
 	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close retry: %v", err)
+		t.Fatalf("scope Close retry of outer descriptor: %v", err)
 	}
 	if clearCalls != 2 {
-		t.Fatalf("VariantClear calls after retry=%d, want 2", clearCalls)
+		t.Fatalf("VariantClear calls after outer retry=%d, want unchanged 2", clearCalls)
 	}
-	if len(destroyed) != 2 || destroyed[0] != nestedPointer || destroyed[1] != outerPointer {
-		t.Fatalf("SafeArrayDestroy order = %#v, want nested then outer descriptor", destroyed)
+	if len(destroyed) != 3 || destroyed[2] != outerPointer {
+		t.Fatalf("SafeArrayDestroy order after retry = %#v, want nested, outer panic, outer retry", destroyed)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent scope Close: %v", err)
 	}
-	if clearCalls != 2 || len(destroyed) != 2 {
+	if clearCalls != 2 || len(destroyed) != 3 {
 		t.Fatalf("idempotent Close repeated cleanup: clear=%d destroyed=%#v", clearCalls, destroyed)
 	}
 }
