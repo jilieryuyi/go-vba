@@ -6144,6 +6144,52 @@ func TestVBAUDTDestinationShapeRejectsUnexpectedEnumMetadata(t *testing.T) {
 	}
 }
 
+func TestPutFileUDTRecordPropagatesPartialRecordWrite(t *testing.T) {
+	providerErr := errors.New("partial UDT record write")
+	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Right", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, fs := newFileIOContext()
+	path := "udt-put-partial.dat"
+	fs.files[path] = &memoryVBAStream{data: make([]byte, layout.Size)}
+	if err := ctx.OpenFileNumber(36, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetRandomRecordLength(36, layout.Size); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[36]
+	file.stream = prefixWriteVBAStream{VBAFileStream: file.stream, writeErr: providerErr}
+	value := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
+		"Left": runtime.Long(0x01020304), "Right": runtime.Long(0x05060708),
+	})
+
+	err = ctx.PutFileUDTRecord(36, 1, layout, value)
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("PutFileUDTRecord error = %v, want provider error", err)
+	}
+	if !strings.Contains(err.Error(), "write record 1: wrote 7 of 8 bytes") {
+		t.Fatalf("PutFileUDTRecord error = %v, want record and byte-count context", err)
+	}
+	if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 61 {
+		t.Fatalf("PutFileUDTRecord mapped error = %#v, want VBA 61", mapped)
+	}
+	if got, want := fs.files[path].data, []byte{4, 3, 2, 1, 8, 7, 6, 0}; !bytes.Equal(got, want) {
+		t.Fatalf("partial UDT record bytes = %v, want %v", got, want)
+	}
+	if position, seekErr := fs.files[path].Seek(0, io.SeekCurrent); seekErr != nil || position != 7 {
+		t.Fatalf("stream position after partial UDT Put = %d, %v; want 7", position, seekErr)
+	}
+	if got, locErr := ctx.Loc(36); locErr != nil || got != 0 {
+		t.Fatalf("Random Loc after partial UDT Put = %d, %v; want no completed record (0)", got, locErr)
+	}
+}
+
 func TestGetFileUDTRecordTruncatedRecordPreservesDestination(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
 		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
