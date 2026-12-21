@@ -16685,3 +16685,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows native/full/Vet/checkptr plus Linux/macOS/BSD build and test jobs on actual runners; source edits are not runtime validation.
 - [ ] Continue macOS/BSD review: their path-based fallback remains identity-checked but not handle-conditional. Assess dirfd-relative unlinkat implementations and supported OS build constraints before adding platform-specific code.
 - Progress: implementation `e1f07244c696ed9f80f8d6d9704a29331c04bc0c`, fallback split `220d6a647d6038222ccd0675c4952435fc37d728`, and tests `305a0ffb926253de742a4dfda981fce19df7380a` are on main. Windows CI validation remains pending.
+
+## 2026-12-22 — macOS/BSD WAL marker deletion portability audit
+
+- [x] Inspect the Go 1.23 standard-library syscall sources for Darwin and the supported BSD targets. Darwin has an internal generated `unlinkat` wrapper, but it is unexported; the BSD syscall-number interfaces differ by OS and architecture.
+- [x] Confirm the repository currently has no external module dependencies (`go.mod` contains only the module declaration and Go 1.23 version). Avoid introducing raw syscall numbers or unsafe ABI assumptions solely to imitate Linux `unlinkat`.
+- [x] Keep the generic `!linux && !windows` implementation conservative and explicitly document that its identity checks plus `os.Remove(path)` do not eliminate the leaf-entry or parent-path TOCTOU window.
+- [ ] Decide whether to accept a narrowly scoped `golang.org/x/sys/unix` dependency or maintain audited per-OS wrappers before implementing Darwin/BSD directory-relative removal. A dirfd-relative unlink narrows parent-path replacement but still is not inode-conditional; retain the trusted-directory boundary and marker identity checks.
+- [ ] Add platform-specific race/replacement regressions only alongside the chosen primitive, then run macOS and FreeBSD/NetBSD/OpenBSD/DragonFly compile/test coverage where supported.
+- Progress: source-level API audit completed; no unsafe or unverified platform syscall implementation added. Latest Actions runs through `be5169fd6733f50a8ce60f28dc0c6195602ac1ca` are queued with no runner steps, so native validation remains pending.
