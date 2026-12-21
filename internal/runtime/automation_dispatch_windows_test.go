@@ -1585,7 +1585,7 @@ func TestNativeDISPPARAMSRetainsEarlierDecodedDispatchWhenLaterByRefDecodeFails(
 	}
 
 	if err := scope.Close(); err == nil {
-		t.Fatal("scope Close succeeded despite injected first Release failure")
+		t.Fatal("scope Close succeeded despite injected partial Release failure")
 	}
 	if len(successfulReleases) != 1 {
 		t.Fatalf("successful releases before retry = %#v, want exactly one", successfulReleases)
