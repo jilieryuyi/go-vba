@@ -14385,3 +14385,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: special scalar and sentinel regression cases committed; Actions runner-backed validation remains pending.
 - Commit: `21507cd7e2d1`.
+
+
+## 2026-12-21 — Prevent duplicate TypeInfo release after cleanup panic
+
+- [x] Fix SnapshotTypeInfo cleanup fallback so a panic from the normal Close callback does not trigger a second Close/COM Release.
+- [x] Add a regression proving a panicking release callback is invoked exactly once.
+- [x] Preserve the existing panic fallback when the snapshot callback itself panics before normal cleanup begins.
+- [ ] Run focused Windows native TypeLib tests with Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: release-panic double-cleanup fixed and regression committed; Actions runner-backed validation remains pending.
+- Commits: `7c06eeda37d3`, `7b91f22f53cf`.
