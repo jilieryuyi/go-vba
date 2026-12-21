@@ -17303,3 +17303,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress update: directory-relative verification and snapshot paths now preserve close errors after commit `cc3ab6a7`.
 - [x] Validate the WAL basename against transaction-store entry-name rules before issuing the Windows native open-or-create call; preserve directory-handle cleanup on invalid names.
 - [x] Least-privilege review: limit the Windows WAL open-or-create access mask to read/write data, read attributes, and synchronize; do not require DELETE or write-attributes permissions for routine WAL open.
+## Windows WAL parent-directory replacement regression
+
+- [x] Add `TestWindowsWALVerifyPathIdentityRejectsReplacedParentDirectory` to the existing Windows platform test file.
+- [x] Verify that a WAL handle pinned to the original directory rejects `VerifyPathIdentity` after the pathname is replaced, and that the replacement directory remains untouched.
+- [ ] Windows native test execution and cross-platform regression remain pending CI runner assignment.
+- Progress: regression test committed as `867d03c8`; runtime validation pending.
