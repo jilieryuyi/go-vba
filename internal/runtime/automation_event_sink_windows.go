@@ -274,8 +274,10 @@ type NativeAutomationEventSinkLease struct {
 
 type nativeAutomationEventSinkState struct {
 	pointer uintptr
+	objectStorage unsafe.Pointer
 	apartment *NativeAutomationSTA
 	vtable uintptr
+	vtableStorage unsafe.Pointer
 	refs atomic.Uint32
 	handler NativeAutomationEventHandler
 	outgoingIID nativeCOMGUID
@@ -288,18 +290,19 @@ var nativeAutomationEventSinks = struct {
 	items map[uintptr]*nativeAutomationEventSinkState
 }{items: make(map[uintptr]*nativeAutomationEventSinkState)}
 
-func nativeEventAlloc(size uintptr) (uintptr, error) {
-	pointer, _, callErr := nativeEventVirtualAlloc.Call(0, size, nativeCOMMemCommitReserve, nativeCOMPageReadWrite)
-	if pointer == 0 {
-		if callErr != syscall.Errno(0) { return 0, fmt.Errorf("VirtualAlloc: %w", callErr) }
-		return 0, errors.New("VirtualAlloc returned NULL")
+func nativeEventAlloc(size uintptr) (unsafe.Pointer, error) {
+	address, _, callErr := nativeEventVirtualAlloc.Call(0, size, nativeCOMMemCommitReserve, nativeCOMPageReadWrite)
+	if address == 0 {
+		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("VirtualAlloc: %w", callErr) }
+		return nil, errors.New("VirtualAlloc returned NULL")
 	}
-	return pointer, nil
+	// Keep the VirtualAlloc result typed for Go-side memory access.
+	return unsafe.Pointer(address), nil
 }
 
-func nativeEventFree(pointer uintptr) error {
-	if pointer == 0 { return nil }
-	result, _, callErr := nativeEventVirtualFree.Call(pointer, 0, nativeCOMMemRelease)
+func nativeEventFree(pointer unsafe.Pointer) error {
+	if pointer == nil { return nil }
+	result, _, callErr := nativeEventVirtualFree.Call(uintptr(pointer), 0, nativeCOMMemRelease)
 	if result == 0 {
 		if callErr != syscall.Errno(0) { return fmt.Errorf("VirtualFree: %w", callErr) }
 		return errors.New("VirtualFree failed")
@@ -460,8 +463,8 @@ func nativeEventReleaseCore(this uintptr) uintptr {
 	if !shouldFree {
 		return uintptr(remaining)
 	}
-	_ = nativeEventFree(state.vtable)
-	_ = nativeEventFree(state.pointer)
+	_ = nativeEventFree(state.vtableStorage)
+	_ = nativeEventFree(state.objectStorage)
 	return 0
 }
 
@@ -1493,11 +1496,13 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler, nameIDs map[string]int32, members map[int32]NativeAutomationEventMember) (*NativeAutomationEventSink, error) {
 	if handler == nil { return nil, errors.New("nil COM event handler") }
 	if outgoingIID == nativeCOMIIDUnknown || outgoingIID == nativeCOMIIDDispatch { return nil, errors.New("outgoing event IID must be a custom interface IID") }
-	object, err := nativeEventAlloc(24)
+	objectStorage, err := nativeEventAlloc(24)
 	if err != nil { return nil, err }
-	vtable, err := nativeEventAlloc(7 * unsafe.Sizeof(uintptr(0)))
-	if err != nil { _ = nativeEventFree(object); return nil, err }
-	slots := unsafe.Slice((*uintptr)(unsafe.Pointer(vtable)), 7)
+	vtableStorage, err := nativeEventAlloc(7 * unsafe.Sizeof(uintptr(0)))
+	if err != nil { _ = nativeEventFree(objectStorage); return nil, err }
+	object := uintptr(objectStorage)
+	vtable := uintptr(vtableStorage)
+	slots := unsafe.Slice((*uintptr)(vtableStorage), 7)
 	slots[0] = nativeEventQueryInterfaceCallback
 	slots[1] = nativeEventAddRefCallback
 	slots[2] = nativeEventReleaseCallback
@@ -1505,10 +1510,10 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 	slots[4] = nativeEventGetTypeInfoCallback
 	slots[5] = nativeEventGetIDsOfNamesCallback
 	slots[6] = nativeEventInvokeCallback
-	*(*uintptr)(unsafe.Pointer(object)) = vtable
+	*(*uintptr)(objectStorage) = vtable
 	normalizedNames := make(map[string]int32, len(nameIDs))
-	for name, id := range nameIDs { if strings.TrimSpace(name) == "" { _ = nativeEventFree(vtable); _ = nativeEventFree(object); return nil, errors.New("event name cannot be empty") }; normalizedNames[strings.ToLower(name)] = id }
-	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames, members: members}
+	for name, id := range nameIDs { if strings.TrimSpace(name) == "" { _ = nativeEventFree(vtableStorage); _ = nativeEventFree(objectStorage); return nil, errors.New("event name cannot be empty") }; normalizedNames[strings.ToLower(name)] = id }
+	state := &nativeAutomationEventSinkState{pointer: object, objectStorage: objectStorage, vtable: vtable, vtableStorage: vtableStorage, handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames, members: members}
 	state.refs.Store(1)
 	nativeAutomationEventSinks.Lock()
 	nativeAutomationEventSinks.items[object] = state
