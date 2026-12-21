@@ -13934,3 +13934,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows amd64 native tests/Vet and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation; CI run #27007 remains pending with no jobs exposed at last inspection.
 - Progress: flag-independence and pointer-gate regression coverage complete; executable validation remains outstanding.
 - Commit: `32c85961`.
+
+## 2026-12-21 — Verify independent optional/default projection in native metadata adapter
+
+- [x] Extend the existing native TypeInfo test module's `nativeAutomationFunctionMember` mapping fixture with an FOPT-only parameter and an FHASDEFAULT-only parameter.
+- [x] Assert FOPT-only projects `Optional=true`, `HasDefault=false`, and no default value.
+- [x] Assert FHASDEFAULT-only projects `Optional=false`, `HasDefault=true`, and retains the decoded typed default.
+- [x] Keep both cases in the existing native Windows TypeInfo test file; no extra test file.
+- [ ] Add a fake ITypeInfo integration fixture only if it can safely exercise the COM vtable and descriptor release contract without introducing brittle platform-specific callback behavior; current helper-level tests exercise the actual importer gate and adapter-level tests exercise the portable projection.
+- [ ] Obtain real CI execution results for Windows native tests/Vet, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. Recent push runs are repeatedly queued/cancelled before jobs are exposed; pending/cancelled are not passing results.
+- Progress: flag gate 100%; native-to-portable independent flag projection regression 100%; fake COM integration 0%; CI acceptance 0%. This increment improves regression coverage but does not claim runtime test success.
+- Commit: `219d0d67`.
+- Next: review Windows importer error-path cleanup and add a testable extraction seam where it reduces risk; continue implementation independently of CI queue availability.
