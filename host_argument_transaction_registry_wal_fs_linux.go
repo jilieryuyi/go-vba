@@ -16,6 +16,30 @@ import (
 	"unsafe"
 )
 
+// createHostArgumentTransactionWALWriterLeaseMarker pins the parent and
+// creates the marker relative to that directory, avoiding a pathname swap
+// between parent verification and O_EXCL creation.
+func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
+	if expectedDirectory == nil || !expectedDirectory.IsDir() {
+		return nil, fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
+	}
+	dirFD, err := syscall.Open(filepath.Dir(path), syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	if err != nil { return nil, err }
+	directory := os.NewFile(uintptr(dirFD), filepath.Dir(path))
+	dirInfo, err := directory.Stat()
+	if err != nil || !os.SameFile(expectedDirectory, dirInfo) {
+		_ = directory.Close()
+		if err != nil { return nil, err }
+		return nil, fmt.Errorf("govba: WAL writer lease directory changed before marker creation")
+	}
+	fd, err := syscall.Openat(dirFD, filepath.Base(path), syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, uint32(mode.Perm()))
+	closeErr := directory.Close()
+	if err != nil { return nil, errors.Join(err, closeErr) }
+	file := os.NewFile(uintptr(fd), path)
+	if closeErr != nil { return nil, errors.Join(closeErr, file.Close()) }
+	return file, nil
+}
+
 func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error) {
 	dirPath := filepath.Dir(path)
 	dirFD, err := syscall.Open(dirPath, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
