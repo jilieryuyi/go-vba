@@ -383,6 +383,32 @@ func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateFunctionDescriptorCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		functionKind int32
+		invokeKind int32
+		wantError string
+	}{
+		{name: "virtual method", functionKind: 0, invokeKind: 1},
+		{name: "static method", functionKind: 3, invokeKind: 1},
+		{name: "dispatch property get", functionKind: 4, invokeKind: 2},
+		{name: "property let", functionKind: 4, invokeKind: 4},
+		{name: "property set", functionKind: 4, invokeKind: 8},
+		{name: "unknown function kind", functionKind: 5, invokeKind: 1, wantError: "invalid FUNCKIND"},
+		{name: "unknown invocation kind", functionKind: 0, invokeKind: 3, wantError: "invalid INVOKEKIND"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateFunctionDescriptorCodes(tc.functionKind, tc.invokeKind)
+			if tc.wantError == "" {
+				if err != nil { t.Fatalf("valid descriptor rejected: %v", err) }
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("descriptor validation error = %v, want %q", err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationVARTYPENameAndCallingConvention(t *testing.T) {
 	if got := nativeAutomationVARTYPEName(8); got != "String" { t.Fatalf("BSTR type name = %q", got) }
 	if got := nativeAutomationVARTYPEName(16); got != "SByte" { t.Fatalf("VT_I1 signed type name = %q", got) }
