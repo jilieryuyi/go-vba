@@ -643,6 +643,15 @@ func TestRandomFileUDTRecordRequiresMatchingRecordLengthAndType(t *testing.T) {
 	if err := ctx.PutFileUDTRecord(32, 1, layout, value); err == nil {
 		t.Fatal("expected configured record length mismatch")
 	}
+	if len(fs.files["udt-mismatch.dat"].data) != 0 {
+		t.Fatalf("record-length mismatch wrote bytes: %v", fs.files["udt-mismatch.dat"].data)
+	}
+	if position, err := fs.files["udt-mismatch.dat"].Seek(0, io.SeekCurrent); err != nil || position != 0 {
+		t.Fatalf("record-length mismatch moved stream to %d, %v; want 0", position, err)
+	}
+	if got, err := ctx.Loc(32); err != nil || got != 0 {
+		t.Fatalf("record-length mismatch changed Random Loc to %d, %v; want 0", got, err)
+	}
 	if err := ctx.SetRandomRecordLength(32, layout.Size); err != nil {
 		t.Fatal(err)
 	}
