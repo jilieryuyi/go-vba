@@ -114,5 +114,8 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 // Keep the shared non-Linux test source linkable. BSD uses descriptor-relative
 // unlink; the Darwin-specific replacement hook has no equivalent BSD seam.
 func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo, beforeQuarantine func() error) error {
+	if beforeQuarantine != nil {
+		return fmt.Errorf("govba: pre-quarantine test hook is unsupported by the BSD unlink implementation")
+	}
 	return removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, markerInfo)
 }
