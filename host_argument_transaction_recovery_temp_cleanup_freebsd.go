@@ -18,7 +18,13 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 	return cleanupRecoveryTempsAtRootWithEnumerationHook(root, expected, prefixes, nil)
 }
 
-func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.FileInfo, prefixes []string, afterEnumeration func() error) (retErr error) {
+func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.FileInfo, prefixes []string, afterEnumeration func() error) error {
+	return cleanupRecoveryTempsAtRootWithSyncHook(root, expected, prefixes, func(dir *os.File) error { return dir.Sync() }, afterEnumeration)
+}
+
+// The sync callback is invocation-scoped so directory durability failures can
+// be tested deterministically without process-wide hooks.
+func cleanupRecoveryTempsAtRootWithSyncHook(root string, expected os.FileInfo, prefixes []string, syncDirectory func(*os.File) error, afterEnumeration func() error) (retErr error) {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
 		return err
 	}
@@ -72,6 +78,7 @@ func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.File
 			return fmt.Errorf("govba: after FreeBSD recovery temp enumeration: %w", err)
 		}
 	}
+	cleanupAttempted := false
 	for _, name := range names {
 		if !freeBSDRecoveryTempNameMatches(name, prefixes) {
 			continue
@@ -96,8 +103,18 @@ func cleanupRecoveryTempsAtRootWithEnumerationHook(root string, expected os.File
 			retErr = errors.Join(retErr, fmt.Errorf("govba: refusing to remove non-regular FreeBSD recovery temp %s", name))
 			continue
 		}
+		cleanupAttempted = true
 		if err := removeFreeBSDRecoveryTempAtDirectory(dir, name, expectedEntry, nil); err != nil && !errors.Is(err, os.ErrNotExist) {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: remove FreeBSD recovery temp %s: %w", name, err))
+		}
+	}
+	// Persist quarantine/unlink/restore mutations, including a clean retry
+	// after an earlier directory-sync failure.
+	if cleanupAttempted || retErr == nil {
+		if syncDirectory == nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: persist FreeBSD recovery temp cleanup: directory sync callback is unavailable"))
+		} else if syncErr := syncDirectory(dir); syncErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: persist FreeBSD recovery temp cleanup: %w", syncErr))
 		}
 	}
 	return retErr
