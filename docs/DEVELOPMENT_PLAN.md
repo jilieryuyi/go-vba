@@ -6,7 +6,7 @@
 - [x] Keep the regression with the existing `internal/runtime/automation_resources_test.go` resource-scope tests.
 - [ ] Validate focused Runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect and repair confirmed failures.
 - Progress: race-window fix and regression committed; executable validation pending.
-- Commits: `cc0732babba2ac42d67818724f4425f0e23df98` (implementation), `6bc60bc3338f3244ed23b0fe4017aa7a08b0bc9b` (initial regression), `9b5cf7a40266a43689f9226a40a556fbcd267a58` (test setup correction).
+- Commits: `cc0732babba2ac42d678391741e9567fcb58e490` (implementation), `6bc60bc3338f3244ed23b0fe4017aa7a08b0bc9b` (initial regression), `9b5cf7a40266a43689f9226a40a556fbcd267a58` (test setup correction).
 
 ## 2026-12-21 — Verify WaitForClose spans active leases and cleanup
 
