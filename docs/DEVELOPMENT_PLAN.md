@@ -16701,3 +16701,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep marker-handle close error aggregation intact; both handles now report cleanup failures without masking the primary error.
 - [ ] Obtain Windows native and cross-platform CI execution; queued jobs have not started and this change is not runtime-validated.
 - Progress: implementation committed as `7d853877a8cf3a8d6473c5ade438afebaffccf9a`.
+
+## 2026-12-22 — Preserve Linux WAL cleanup handle close errors
+
+- [x] Change the Linux WAL lease-marker removal helper to aggregate close failures from the opened marker handle and pinned directory handle with any primary validation, quarantine, or unlink error.
+- [x] Preserve close ordering: marker handle is closed before the pinned directory handle; an earlier operation error remains discoverable through `errors.Is`/error unwrapping.
+- [ ] Run Linux focused/full/race/Vet and supported-architecture CI; no local execution is claimed.
+- [ ] Continue audit of WAL snapshot temp cleanup and checkpoint publication close/unlink error reporting.
+- Progress: implementation committed as `394cdacaa8c16dce1266a374a5fa041ae99e3512`; runtime validation pending queued Actions.
