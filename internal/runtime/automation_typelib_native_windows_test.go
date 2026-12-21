@@ -5,6 +5,8 @@ package runtime
 import (
 	"encoding/binary"
 	"math"
+	"runtime"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -665,4 +667,35 @@ func TestNativeAutomationCloseRetainsPointerWhenReleaseValidationFails(t *testin
 	if library.pointer != pointer {
 		t.Fatal("TypeLibrary.Close discarded its pointer after release validation failed")
 	}
+}
+
+
+func TestNativeAutomationTypeLibMethodValidatesVTableAddress(t *testing.T) {
+	if _, err := nativeAutomationTypeLibMethod(0, 3, "GetTypeInfoCount"); err == nil {
+		t.Fatal("nil ITypeLib pointer accepted")
+	}
+
+	var nilVTable uintptr
+	if _, err := nativeAutomationTypeLibMethod(uintptr(unsafe.Pointer(&nilVTable)), 3, "GetTypeInfoCount"); err == nil {
+		t.Fatal("nil ITypeLib vtable accepted")
+	}
+
+	var object uintptr
+	object = 1
+	if _, err := nativeAutomationTypeLibMethod(uintptr(unsafe.Pointer(&object)), ^uintptr(0)/unsafe.Sizeof(uintptr(0))+1, "overflow"); err == nil {
+		t.Fatal("vtable slot multiplication overflow accepted")
+	}
+
+	object = ^uintptr(0) - (unsafe.Sizeof(uintptr(0)) - 1)
+	if _, err := nativeAutomationTypeLibMethod(uintptr(unsafe.Pointer(&object)), 1, "overflow"); err == nil || !strings.Contains(err.Error(), "vtable address overflows") {
+		t.Fatalf("vtable address overflow error=%v", err)
+	}
+
+	vtable := []uintptr{0, 0, 0, 0x1234}
+	object = uintptr(unsafe.Pointer(&vtable[0]))
+	got, err := nativeAutomationTypeLibMethod(uintptr(unsafe.Pointer(&object)), 3, "GetTypeInfoCount")
+	if err != nil || got != 0x1234 {
+		t.Fatalf("valid vtable method=%#x, err=%v; want 0x1234", got, err)
+	}
+	runtime.KeepAlive(vtable)
 }
