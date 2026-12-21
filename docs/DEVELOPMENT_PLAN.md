@@ -13049,3 +13049,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows amd64 Dispatch/BYREF tests, Windows native Automation/Vet, and Linux full suite.
 - Progress: A3/A4 transaction lifecycle now has scope lifetime protection plus object-level serialization for sync/rollback/status; runtime validation pending.
 - Commits: a1fcf796693efaa0d3f9ead78fb3accb96eb46bc, c289d881a8c030a9bbd8948e6cf1be0601f152da.
+
+
+## 2026-12-21 — Lease scope during recursive SAFEARRAY construction
+
+- [x] Hold AutomationResourceScope.BeginUse across SAFEARRAY descriptor allocation, recursive nested-array construction, element marshaling, temporary VARIANT registration/cleanup, and final ownership registration.
+- [x] Reject construction before SafeArrayCreate when scope Close has already started.
+- [x] Add TestBuildNativeAutomationSafeArrayRejectsClosingScopeBeforeAllocation to the existing SAFEARRAY Windows test file.
+- [ ] Execute Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite.
+- Progress: A2/A3 native SAFEARRAY construction now shares the same scope-lifetime boundary already applied to BYREF and DISPPARAMS; runtime validation pending.
+- Commits: 6cc80f632abb3d3fcdea3baede182d426b713862, 555997f56a6ed9880ab6731111da5c140a326b21.
