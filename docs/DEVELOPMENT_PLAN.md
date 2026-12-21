@@ -1,3 +1,13 @@
+## 2026-12-21 — Complete formatting of resource-scope status snapshot
+
+- [x] Inspect the consolidated runtime resource-scope implementation after the prior formatting pass.
+- [x] Expand compact one-line conditionals in `AutomationResourceScope.Status` to standard gofmt layout.
+- [x] Align the status snapshot composite literal fields.
+- [x] Keep the change in the existing resource-scope implementation file; no new files.
+- [ ] Verify `gofmt -l .`, focused runtime/project tests, Linux full/race/Vet, and Windows native/cross-compilation on Actions.
+- Progress: source formatting corrected and committed; Actions runner execution remains pending with no job logs available. No test pass is claimed.
+- Commit: `075533b4878ab5daf1c58d7268fe6669e544dea2`.
+
 ## 2026-12-21 — Normalize consolidated Go test and resource-scope formatting
 
 - [x] Align the new deferred-detach and scope-status fields in `internal/runtime/automation_resources.go`.
