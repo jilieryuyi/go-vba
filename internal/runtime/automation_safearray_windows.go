@@ -237,13 +237,33 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 			if item.VARTYPE != AutomationVTArray|AutomationVTVariant {
 				return nil, fmt.Errorf("marshal SAFEARRAY element %d: unsupported nested array VARTYPE %#x", flatIndex, item.VARTYPE)
 			}
-			nested, err := BuildNativeAutomationSafeArray(item, scope)
+			// Build the nested descriptor in a short-lived child scope. The
+			// outer construction holds a lease on its scope, and Disown
+			// correctly rejects ownership changes while that scope is in use.
+			// Isolating the nested descriptor lets us transfer it into this
+			// temporary VARIANT without weakening the parent scope's lease.
+			nestedScope := &AutomationResourceScope{}
+			nested, err := BuildNativeAutomationSafeArray(item, nestedScope)
 			if err != nil {
 				return nil, fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err)
 			}
 			nestedPointer, err := nested.TransferToVariant()
 			if err != nil {
-				return nil, errors.Join(fmt.Errorf("transfer nested SAFEARRAY element %d: %w", flatIndex, err), nested.Close())
+				return nil, errors.Join(
+					fmt.Errorf("transfer nested SAFEARRAY element %d: %w", flatIndex, err),
+					nestedScope.Close(),
+				)
+			}
+			if err := nestedScope.Close(); err != nil {
+				// Transfer has already moved the descriptor into native.
+				// Clear it before returning so ownership is not abandoned.
+				native.vt = uint16(item.VARTYPE)
+				binary.LittleEndian.PutUint64(native.unionBytes(), uint64(nestedPointer))
+				clearErr := clearTemporaryNativeVariant(&native, fmt.Sprintf("nested SAFEARRAY element %d", flatIndex))
+				return nil, errors.Join(
+					fmt.Errorf("close nested SAFEARRAY construction scope: %w", err),
+					clearErr,
+				)
 			}
 			native.vt = uint16(item.VARTYPE)
 			binary.LittleEndian.PutUint64(native.unionBytes(), uint64(nestedPointer))
