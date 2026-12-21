@@ -18181,3 +18181,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Do not implement private-directory quarantine based only on Mkdirat(0700). Need a documented, tested way to inspect and sanitize inherited ACLs or a different isolation strategy before relying on private namespace secrecy.
 - [ ] Continue investigating native ACL APIs and filesystem-independent isolation alternatives without adding cgo or guessed ABI bindings.
 - Progress: private quarantine isolation is now a demonstrated platform/filesystem ACL concern, especially Solaris ZFS inheritable ACEs, not merely an untested theoretical possibility. Stale-temp cleanup remains on the conservative path-identity-checked fallback.
+
+
+## 2026-12-22 — Native AIX/Solaris ACL API audit
+
+- [x] Confirm IBM AIX exposes ACL inspection/update through the ACL library front-ends `aclx_get`/`aclx_fget` and `aclx_put`/`aclx_fput`; the interfaces dispatch through generic syscalls and ACL-type-specific loadable modules rather than a documented simple syscall ABI.
+- [x] Confirm Oracle Solaris documents descriptor-based `facl(fd, GETACL/GETACLCNT, ...)` for its ACL API; however, this legacy ACL interface must not be assumed to enumerate or sanitize the newer NFSv4/ZFS ACE model without target-specific validation.
+- [x] Confirm Solaris ZFS ACL inheritance is policy- and ACE-flag-dependent: propagation is not unconditional by default, but inheritable ACEs and the filesystem `aclinherit` property can change newly-created object ACLs.
+- [ ] Determine whether the supported Go toolchain can access the complete AIX ACL library and Solaris NFSv4 ACL model without cgo, private ABI guesses, or incomplete legacy ACL coverage.
+- [ ] Until complete ACL inspection/sanitization is available, do not use a newly-created quarantine directory as a security boundary. Keep current conservative stale-temp cleanup and its directory-path identity checks.
+- [ ] CI run #28470 and earlier #28462–#28469 remain queued; cross-compilation, unit, race, vet, macOS, and Windows results are still unverified.
+- Progress: platform ACL interfaces are better understood, but there is no verified pure-Go API covering the complete ACL models on both targets. No code change is justified yet.
