@@ -94,9 +94,9 @@ func TestCopyAndClearNativeEXCEPINFO(t *testing.T) {
 	}
 	native := nativeEXCEPINFOLayout{
 		wCode:           91,
-		bstrSource:      allocate("Excel.Application"),
+		bstrSource:      unsafe.Pointer(allocate("Excel.Application")),
 		bstrDescription: allocate("failed\x00operation"),
-		bstrHelpFile:    allocate("excel.chm"),
+		bstrHelpFile:    unsafe.Pointer(allocate("excel.chm")),
 		dwHelpContext:   77,
 		scode:           -2146828279,
 	}
@@ -110,7 +110,7 @@ func TestCopyAndClearNativeEXCEPINFO(t *testing.T) {
 	if err := clearNativeEXCEPINFO(&native); err != nil {
 		t.Fatal(err)
 	}
-	if native.bstrSource != 0 || native.bstrDescription != 0 || native.bstrHelpFile != 0 {
+	if native.bstrSource != nil || native.bstrDescription != nil || native.bstrHelpFile != nil {
 		t.Fatal("EXCEPINFO BSTR pointers were not cleared")
 	}
 }
@@ -220,9 +220,9 @@ func TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned(t *testing
 			t.Fatalf("deferred callback=%#x, want 0x1234", callback)
 		}
 		info := (*nativeEXCEPINFOLayout)(pointer)
-		info.bstrSource = allocate("fixture.source")
-		info.bstrDescription = allocate("deferred failure")
-		info.bstrHelpFile = allocate("fixture.chm")
+		info.bstrSource = unsafe.Pointer(allocate("fixture.source"))
+		info.bstrDescription = unsafe.Pointer(allocate("deferred failure"))
+		info.bstrHelpFile = unsafe.Pointer(allocate("fixture.chm"))
 		info.wCode = 17
 		info.scode = -2147352567
 		return uintptr(uint32(0x80004005))
@@ -258,7 +258,7 @@ func TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned(t *testing
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope cleanup of partially filled EXCEPINFO: %v", err)
 	}
-	if info.bstrSource != 0 || info.bstrDescription != 0 || info.bstrHelpFile != 0 {
+	if info.bstrSource != nil || info.bstrDescription != nil || info.bstrHelpFile != nil {
 		t.Fatal("scope did not release BSTRs populated by failed deferred fill")
 	}
 }
@@ -558,9 +558,9 @@ func TestInvokeNativeAutomationDispatchMapsEXCEPINFOAndRawArgumentIndex(t *testi
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
 		exception.wCode = 0
 		exception.scode = -2147352571 // DISP_E_TYPEMISMATCH
-		exception.bstrSource = allocate("Example.Dispatch")
-		exception.bstrDescription = allocate("Argument conversion failed")
-		exception.bstrHelpFile = allocate("example.chm")
+		exception.bstrSource = unsafe.Pointer(allocate("Example.Dispatch"))
+		exception.bstrDescription = unsafe.Pointer(allocate("Argument conversion failed"))
+		exception.bstrHelpFile = unsafe.Pointer(allocate("example.chm"))
 		exception.dwHelpContext = 73
 		*(*uint32)(unsafe.Pointer(args[8])) = 4
 		return uintptr(uint32(0x80020005)), 0, 0
@@ -1094,14 +1094,14 @@ func TestCopyNativeEXCEPINFOPreservesReadableFieldsWhenOneBSTRFails(t *testing.T
 	helpFile := allocate("server-help.chm")
 	var info nativeEXCEPINFOLayout
 	info.wCode = 91
-	info.bstrSource = source
-	info.bstrDescription = description
-	info.bstrHelpFile = helpFile
+	info.bstrSource = unsafe.Pointer(source)
+	info.bstrDescription = unsafe.Pointer(description)
+	info.bstrHelpFile = unsafe.Pointer(helpFile)
 	info.dwHelpContext = 42
 	info.scode = int32(-2147352571)
 
 	nativeBSTRLenCall = func(pointer uintptr) uintptr {
-		if pointer == description {
+		if pointer == uintptr(description) {
 			return ^uintptr(0)
 		}
 		return originalLength(pointer)
@@ -1184,8 +1184,8 @@ func TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS
 		}
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
 		exception.scode = int32(-2147352571)
-		exception.bstrSource = allocate("Fixture.Dispatch")
-		exception.bstrDescription = allocate("second argument rejected")
+		exception.bstrSource = unsafe.Pointer(allocate("Fixture.Dispatch"))
+		exception.bstrDescription = unsafe.Pointer(allocate("second argument rejected"))
 		*(*uint32)(unsafe.Pointer(args[8])) = rawIndex
 		return uintptr(uint32(0x80020005)), 0, 0
 	}
@@ -1261,7 +1261,7 @@ func TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr(t *testi
 		if value != "replacement" { t.Fatalf("native property value=%q want replacement", value) }
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
 		exception.scode = int32(-2147352571)
-		exception.bstrDescription = allocate("property value rejected")
+		exception.bstrDescription = unsafe.Pointer(allocate("property value rejected"))
 		*(*uint32)(unsafe.Pointer(args[8])) = 0
 		return uintptr(uint32(0x80020005)), 0, 0
 	}
@@ -1312,9 +1312,9 @@ func TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException
 		info := (*nativeEXCEPINFOLayout)(pointer)
 		info.wCode = 23
 		info.scode = int32(-2147352567)
-		info.bstrSource = allocate("Deferred.Server")
-		info.bstrDescription = allocate("deferred automation exception")
-		info.bstrHelpFile = allocate("deferred-help.chm")
+		info.bstrSource = unsafe.Pointer(allocate("Deferred.Server"))
+		info.bstrDescription = unsafe.Pointer(allocate("deferred automation exception"))
+		info.bstrHelpFile = unsafe.Pointer(allocate("deferred-help.chm"))
 		info.dwHelpContext = 91
 		return 0
 	}
@@ -1370,8 +1370,8 @@ func TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFai
 		info := (*nativeEXCEPINFOLayout)(pointer)
 		info.wCode = 37
 		info.scode = int32(-2147352567)
-		info.bstrSource = allocate("Partial.Deferred.Server")
-		info.bstrDescription = allocate("partial diagnostic retained")
+		info.bstrSource = unsafe.Pointer(allocate("Partial.Deferred.Server"))
+		info.bstrDescription = unsafe.Pointer(allocate("partial diagnostic retained"))
 		return uintptr(uint32(0x80004005))
 	}
 	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
@@ -1410,11 +1410,11 @@ func TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFai
 func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) {
 	original := nativeSysFreeStringCall
 	defer func() { nativeSysFreeStringCall = original }()
-	failedPointer := uintptr(0x222)
+	failedPointer := unsafe.Pointer(uintptr(0x222))
 	failedOnce := false
 	freed := make([]uintptr, 0, 3)
 	nativeSysFreeStringCall = func(pointer uintptr) error {
-		if pointer == failedPointer && !failedOnce {
+		if pointer == uintptr(failedPointer) && !failedOnce {
 			failedOnce = true
 			return errors.New("simulated SysFreeString failure")
 		}
@@ -1422,9 +1422,9 @@ func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) 
 		return nil
 	}
 	info := nativeEXCEPINFOLayout{
-		bstrHelpFile: 0x111,
-		bstrDescription: 0x222,
-		bstrSource: 0x333,
+		bstrHelpFile: unsafe.Pointer(uintptr(0x111)),
+		bstrDescription: unsafe.Pointer(uintptr(0x222)),
+		bstrSource: unsafe.Pointer(uintptr(0x333)),
 	}
 	var scope AutomationResourceScope
 	if _, err := scope.Own(func() error { return clearNativeEXCEPINFO(&info) }); err != nil {
@@ -1433,14 +1433,14 @@ func TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry(t *testing.T) 
 	if err := scope.Close(); err == nil {
 		t.Fatal("first scope Close succeeded despite one failed BSTR release")
 	}
-	if info.bstrHelpFile != 0 || info.bstrDescription != failedPointer || info.bstrSource != 0 {
-		t.Fatalf("first cleanup pointers help=%#x description=%#x source=%#x", info.bstrHelpFile, info.bstrDescription, info.bstrSource)
+	if info.bstrHelpFile != nil || info.bstrDescription != failedPointer || info.bstrSource != nil {
+		t.Fatalf("first cleanup pointers help=%p description=%p source=%p", info.bstrHelpFile, info.bstrDescription, info.bstrSource)
 	}
 	if len(freed) != 2 || freed[0] != 0x111 || freed[1] != 0x333 {
 		t.Fatalf("successful frees=%#v want help and source", freed)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("scope cleanup retry: %v", err) }
-	if info.bstrHelpFile != 0 || info.bstrDescription != 0 || info.bstrSource != 0 {
+	if info.bstrHelpFile != nil || info.bstrDescription != nil || info.bstrSource != nil {
 		t.Fatalf("retry left EXCEPINFO pointers: %#v", info)
 	}
 	if len(freed) != 3 || freed[2] != failedPointer {
