@@ -393,6 +393,32 @@ func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateVariableValue(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		kind int32
+		hasValue bool
+		wantError bool
+	}{
+		{name: "constant has value", kind: 2, hasValue: true},
+		{name: "constant missing value", kind: 2, wantError: true},
+		{name: "instance variable has no constant value", kind: 0},
+		{name: "static variable has no constant value", kind: 1},
+		{name: "dispatch variable has no constant value", kind: 3},
+		{name: "nonconstant with constant value", kind: 0, hasValue: true, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateVariableValue(tc.kind, tc.hasValue)
+			if tc.wantError && err == nil {
+				t.Fatal("expected variable value invariant error")
+			}
+			if !tc.wantError && err != nil {
+				t.Fatalf("valid variable value metadata rejected: %v", err)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateVariableKind(t *testing.T) {
 	for _, tc := range []struct {
 		name string
