@@ -2509,8 +2509,11 @@ func TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree(t *testi
 	if err := sink.Close(); !errors.Is(err, injected) {
 		t.Fatalf("first Close error=%v; want injected VirtualFree failure", err)
 	}
-	if sink.Pointer() != pointer {
-		t.Fatalf("sink pointer after partial free=%#x; want %#x", sink.Pointer(), pointer)
+	if sink.Pointer() != 0 {
+		t.Fatalf("sink exposed pointer after final Release began: %#x; want 0", sink.Pointer())
+	}
+	if sink.SupportsOutgoingInterface(NativeAutomationInterfaceID{}) {
+		t.Fatal("partially freed sink still reports an outgoing interface")
 	}
 	if nativeEventState(pointer) != state {
 		t.Fatal("partial final Release discarded retryable native state")
