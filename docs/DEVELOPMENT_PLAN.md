@@ -1,3 +1,13 @@
+## 2026-12-22 — Portable WAL regular-file replacement checks
+
+- [x] Fix the portable WAL open identity gap: when the WAL existed before open, compare the captured `Lstat` identity with the opened file handle as well as the post-open path identity.
+- [x] Apply the same before/opened/after identity comparison to portable snapshot opens.
+- [x] Add deterministic replacement injection coverage in a build-tagged portable-only test file. The test replaces an existing regular WAL after identity capture and verifies the replacement and displaced original remain unchanged while open is rejected.
+- [x] Keep non-portable platform tests in the existing grouped test file; the new file is restricted to the portable fallback build-tag set so platform-specific helpers are not referenced on unrelated targets.
+- [x] Commits on `main`: `3fbe563bc159309c4ba5a592ae62d96d8ac135e3`, `21e371f010ddad1a8cb437b05aab8cb2fbd09a50`, `f99cecb3b17af00427503c62eaba76ab5b44ef44`, `4809bfaa8fd484699644fb3d76d6c9aca66c2f9b`.
+- [ ] Portable runtime tests, race, vet, gofmt and full CI remain unverified until an Actions runner executes. The existing run is still queued with no runner steps.
+- Progress: implementation and deterministic regression test committed; execution validation pending.
+
 ## 2026-12-22 — Portable WAL open parent-path revalidation
 
 - [x] Revalidate that the pathname parent still identifies the retained directory handle immediately before the portable pathname-based WAL open/create.
