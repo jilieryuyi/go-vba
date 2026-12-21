@@ -3,11 +3,16 @@
 package govba
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
+	"unsafe"
 )
 
 func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error) {
@@ -118,7 +123,7 @@ func renameat2NoReplace(dirFD int, oldName, newName string) error {
 	case "riscv64":
 		trap = linuxRenameAt2RISCV64
 	case "386":
-		trap = linuxRenameAt2_386
+		trap = linuxRenameAt2386
 	case "ppc64":
 		trap = linuxRenameAt2PPC64
 	case "ppc64le":
