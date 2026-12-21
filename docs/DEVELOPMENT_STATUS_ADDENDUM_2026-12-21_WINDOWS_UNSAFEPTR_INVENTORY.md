@@ -205,3 +205,14 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Numeric pointer offsets retained in a few table tests are only for asserting contiguous VARIANT buffer slot order; they are not converted back to pointers or dereferenced.
 - Actions runs #26628–#26641 are queued; no Windows compile/test/Vet or Linux suite result is available at this checkpoint.
 - Status: typed callback migration committed; Windows diagnostics and runtime validation remain pending. No clean Vet result is claimed.
+
+
+## Shared VariantClear typed-pointer migration — current main checkpoint (2026-12-21)
+
+- Current main HEAD: `0ee6e4592ee6ab3f8c74d11874d7b86fffdaac55` (`docs: inventory VariantClear typed pointer migration`).
+- The shared `variantClearCall` migration described above is now committed: its callback accepts `unsafe.Pointer`, and conversion to `uintptr` is confined to the immediate `LazyProc.Call` boundary. Production consumers in VARIANT, SAFEARRAY, Event Sink, and BYREF cleanup now pass typed storage pointers.
+- Existing callbacks were migrated in their current module test files (VARIANT, SAFEARRAY and its lifetime/lease tests, Invoke, Event Sink, BYREF, and Invoke SAFEARRAY-bounds); no test files were added.
+- The prior SAFEARRAY note about `variantClearCall` retaining a uintptr callback is superseded by this migration. The 65 SAFEARRAY test findings and 417 total findings remain historical counts from run #26538, not a current post-fix diagnostic count.
+- Current Actions push run: [#26647](https://github.com/jilieryuyi/go-vba/actions/runs/50705747719), run ID `50705747719`, for this HEAD. Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` are queued with no steps/results. This is pending, not a pass or failure.
+- Next: obtain the first post-migration Windows Vet output, reconcile the new diagnostic baseline by file and site, then continue A2/A3/A4 based on actual remaining diagnostics. Do not mechanically rewrite opaque COM handles, vtable addresses, HREFTYPE tokens, or syscall ABI values. Keep tests consolidated in existing subsystem files.
+- Status: shared callback contract migration implemented; A2/A3/A4 semantic audit and A5 validation remain open. Overall five-package audit remains 1/5 (20%); no percentage increase is claimed before Windows validation.
