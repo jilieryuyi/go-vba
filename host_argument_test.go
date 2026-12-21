@@ -25883,7 +25883,21 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointPartialTruncateFailu
 	if err != nil { t.Fatalf("recover partial truncate failure: %v", err) }
 	defer recovered.Close()
 	current, err := recovered.CurrentRecords()
-	if err != nil || len(current) != 2 { t.Fatalf("recovered current records=%d err=%v", len(current), err) }
+	if err != nil { t.Fatalf("read compact snapshot after partial truncate: %v", err) }
+	if len(current) != 2 || current[0] != first || current[1] != second {
+		t.Fatalf("recovered current records = %+v, want both original records", current)
+	}
+	if seq, err := recovered.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-truncate-failure-after-reopen")); err != nil || seq != 3 {
+		t.Fatalf("append after partial compact truncate recovery: sequence=%d err=%v, want sequence 3", seq, err)
+	}
+	if err := recovered.Close(); err != nil { t.Fatal(err) }
+	reopenedAgain, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("reopen compact snapshot after recovery append: %v", err) }
+	defer reopenedAgain.Close()
+	current, err = reopenedAgain.CurrentRecords()
+	if err != nil || len(current) != 3 {
+		t.Fatalf("second recovery current records=%d err=%v, want 3", len(current), err)
+	}
 }
 
 func TestHostArgumentTransactionRegistryWALCompactCheckpointSyncFailureRecovers(t *testing.T) {
