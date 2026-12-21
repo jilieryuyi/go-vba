@@ -2446,6 +2446,74 @@ func TestNativeAutomationEventByRefCleanupQueueDeduplicatesWhileRetryIsInFlight(
 }
 
 
+
+func TestNativeAutomationEventByRefConcurrentCleanupRetriesShareInFlightWork(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending cleanup count=%d; want 0", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apartment.Close()
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var resumeOnce sync.Once
+	defer resumeOnce.Do(func() { close(resume) })
+	var calls atomic.Int32
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-resume
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+	reference.retainScope(scope)
+	enqueueNativeAutomationEventByRefCleanup(reference)
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- RetryNativeAutomationEventByRefCleanup(apartment) }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first cleanup retry did not enter the release callback")
+	}
+
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- RetryNativeAutomationEventByRefCleanup(apartment) }()
+	// The second request is serialized behind the first on the owning STA;
+	// it must not extract or execute the same reference a second time.
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 1 {
+		t.Fatalf("in-flight cleanup ownership count=%d; want exactly 1", got)
+	}
+	resumeOnce.Do(func() { close(resume) })
+
+	for name, done := range map[string]<-chan error{"first": firstDone, "second": secondDone} {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("%s cleanup retry: %v", name, err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s cleanup retry did not finish", name)
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("resource release calls=%d; concurrent retry duplicated cleanup (want 1)", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(apartment); got != 0 {
+		t.Fatalf("completed concurrent retries left cleanup ownership count=%d", got)
+	}
+	if reference.active || reference.pointer != nil {
+		t.Fatal("reference remained active after concurrent cleanup retries")
+	}
+}
+
 func TestNativeAutomationEventByRefCleanupQueueRetainsSingleRetryAfterConcurrentEnqueueAndFailure(t *testing.T) {
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
 		t.Fatalf("pre-existing pending cleanup count=%d; want 0", got)

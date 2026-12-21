@@ -14297,3 +14297,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Extend the existing partial VirtualFree regression in the Event Sink test module.
 - [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
 - Progress: zero-reference COM resurrection guard regression committed; executable CI validation remains pending.
+
+
+## 2026-12-21 — Concurrent ByRef cleanup retry requests on one STA
+
+- [x] Queue one callback-scoped ByRef reference with a blocking release callback.
+- [x] Issue two concurrent public cleanup retry requests for the same owning STA.
+- [x] Verify in-flight ownership remains singular while the first release is blocked.
+- [x] Verify both requests finish without error, the release callback runs exactly once, and ownership is cleared.
+- [x] Keep coverage in the existing Event Sink Windows test module.
+- [ ] Run Windows native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: same-STA concurrent retry serialization regression committed; executable CI validation remains pending.
