@@ -6774,3 +6774,69 @@ func TestVBAUDTLayoutCodecPreservesNestedTailPadding(t *testing.T) {
 		t.Fatalf("decoded nested value = %d, %v; want %d", got, err, int64(0x12345678))
 	}
 }
+
+func TestVBAUDTLayoutCodecPreservesNestedArrayElementTailPadding(t *testing.T) {
+	child, err := NewVBAUDTLayout("PaddedArrayElement", []VBAUDTFieldLayout{{
+		Name: "Value", Kind: runtime.LongKind, Offset: 0,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.Size = 8 // Four bytes of explicit tail padding per element.
+
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	first := runtime.UserDefinedValue("PaddedArrayElement", map[string]runtime.Variant{
+		"Value": runtime.Long(0x10203040),
+	})
+	second := runtime.UserDefinedValue("PaddedArrayElement", map[string]runtime.Variant{
+		"Value": runtime.Long(0x506070),
+	})
+	elements, err := runtime.ArrayWithBounds(bounds, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := elements.SetArrayAt([]int64{0}, second); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := NewVBAUDTLayout("PaddedArrayContainer", []VBAUDTFieldLayout{{
+		Name: "Items", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: bounds, ElementKind: runtime.UserDefinedKind,
+		ArrayElementNested: &child,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Items": elements})
+	if err != nil {
+		t.Fatalf("encode nested UDT array with tail padding: %v", err)
+	}
+	if len(encoded) != 16 {
+		t.Fatalf("encoded array size = %d, want 16", len(encoded))
+	}
+	for _, start := range []int{4, 12} {
+		if !bytes.Equal(encoded[start:start+4], []byte{0, 0, 0, 0}) {
+			t.Fatalf("nested array element padding at [%d:%d] = %v, want zero-filled bytes", start, start+4, encoded[start:start+4])
+		}
+	}
+
+	decoded, err := layout.Decode(encoded)
+	if err != nil {
+		t.Fatalf("decode nested UDT array with tail padding: %v", err)
+	}
+	array := decoded["Items"]
+	for index, want := range map[int64]int64{-1: 0x10203040, 0: 0x506070} {
+		item, itemErr := array.ArrayAt([]int64{index})
+		if itemErr != nil {
+			t.Fatal(itemErr)
+		}
+		value, fieldErr := item.Field("Value")
+		if fieldErr != nil {
+			t.Fatal(fieldErr)
+		}
+		got, valueErr := value.Int64()
+		if valueErr != nil || got != want {
+			t.Fatalf("Items(%d).Value = %d, %v; want %d", index, got, valueErr, want)
+		}
+	}
+}
