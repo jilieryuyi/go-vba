@@ -2,6 +2,8 @@ package govba
 
 import (
 	"context"
+	"os"
+	"os/exec"
 	"errors"
 	"fmt"
 	"reflect"
@@ -2086,5 +2088,42 @@ func TestHostArgumentTransactionCallbacksConvertPanicsToErrors(t *testing.T) {
 				t.Fatalf("publish panic error = %v, want original panic payload", err)
 			}
 		})
+	}
+}
+
+
+// TestHostArgumentTransactionLegacyPanicNilHelper runs in a subprocess with
+// GODEBUG=panicnil=1 so the recovery wrappers are exercised when recover()
+// returns nil for panic(nil), as on legacy Go runtime behavior.
+func TestHostArgumentTransactionLegacyPanicNilHelper(t *testing.T) {
+	if os.Getenv("GOVBA_LEGACY_PANICNIL_HELPER") != "1" {
+		return
+	}
+	_, stageErr := callHostArgumentTransactionStage(func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+		panic(nil)
+	}, context.Background())
+	if stageErr == nil {
+		t.Fatal("stage panic(nil) was not converted to an error")
+	}
+	_, publishErr := callHostArgumentTransactionPublish(func(context.Context) (string, error) {
+		panic(nil)
+	}, context.Background())
+	if publishErr == nil {
+		t.Fatal("publish panic(nil) was not converted to an error")
+	}
+}
+
+func TestHostArgumentTransactionCallbacksRecoverLegacyNilPanics(t *testing.T) {
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHostArgumentTransactionLegacyPanicNilHelper$")
+	env := make([]string, 0, len(os.Environ())+2)
+	for _, entry := range os.Environ() {
+		if strings.HasPrefix(entry, "GODEBUG=") || strings.HasPrefix(entry, "GOVBA_LEGACY_PANICNIL_HELPER=") {
+			continue
+		}
+		env = append(env, entry)
+	}
+	cmd.Env = append(env, "GODEBUG=panicnil=1", "GOVBA_LEGACY_PANICNIL_HELPER=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("legacy panicnil subprocess failed: %v\n%s", err, output)
 	}
 }
