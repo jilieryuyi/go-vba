@@ -279,8 +279,8 @@ func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testi
 		// Only trailing parameters may be omitted; the leading required
 		// parameter is supplied and the two optionals are materialized.
 		{Name: "Required", Direction: "in"},
-		{Name: "OptionalMissing", Direction: "in", Optional: true},
-		{Name: "OptionalDefault", Direction: "in", Optional: true, HasDefault: true, Default: Long(7)},
+		{Name: "OptionalMissing", Direction: "in", ByReference: true, Optional: true},
+		{Name: "OptionalDefault", Direction: "in", ByReference: true, Optional: true, HasDefault: true, Default: Long(7)},
 	}
 	arguments, err := call.AutomationArguments(parameters)
 	if err != nil { t.Fatal(err) }
@@ -288,7 +288,13 @@ func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testi
 	if !arguments[1].Missing || arguments[1].Value.Kind() != MissingKind {
 		t.Fatalf("omitted optional argument=%+v, want Missing", arguments[1])
 	}
+	if !arguments[1].Optional || arguments[1].ByReference {
+		t.Fatalf("omitted optional ByRef argument=%+v; want Missing without an acquired native reference", arguments[1])
+	}
 	if arguments[2].Missing { t.Fatal("optional parameter with a default was marked Missing") }
+	if !arguments[2].Optional || arguments[2].ByReference {
+		t.Fatalf("defaulted optional ByRef argument=%+v; want materialized default without a native reference", arguments[2])
+	}
 	if got, _ := arguments[2].Value.Int64(); got != 7 { t.Fatalf("default value=%d want=7", got) }
 	// A required parameter is only omitted when it follows the arguments that
 	// were actually supplied; leading parameters cannot be skipped.
