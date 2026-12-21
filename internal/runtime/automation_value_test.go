@@ -589,6 +589,33 @@ func TestCloneOwnedAutomationValueRetainsPartialCloneReturnedWithError(t *testin
 }
 
 
+func TestCloneOwnedAutomationValueDoesNotReleaseSourceWhenProviderReturnsItWithError(t *testing.T) {
+	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+	providerErr := errors.New("provider failed after returning source wrapper")
+	source := &partialAutomationCloneRetryObject{
+		name: "Source", state: state,
+	}
+	source.returnClone = source
+	source.returnErr = providerErr
+
+	_, err := CloneOwnedAutomationValue(AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value:   source,
+	})
+	if err == nil {
+		t.Fatal("expected clone contract error")
+	}
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("clone error %v does not preserve provider error", err)
+	}
+	if !strings.Contains(err.Error(), "source wrapper") {
+		t.Fatalf("clone error %v does not identify source-wrapper reuse", err)
+	}
+	if state.calls["Source"] != 0 {
+		t.Fatalf("source wrapper Close calls = %d, want 0; caller ownership must remain intact", state.calls["Source"])
+	}
+}
+
 // ---- Consolidated from automation_value_typed_nil_owned_reference_test.go ----
 
 func TestCloneOwnedAutomationValueRejectsTypedNilOwnedReference(t *testing.T) {
