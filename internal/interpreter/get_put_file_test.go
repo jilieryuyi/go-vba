@@ -7392,7 +7392,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 	}
 }
 
-//// TestRandomGetVariantExtendedLengthMarkerPreservesDestinationAndConsumesRecord
+// TestRandomGetVariantExtendedLengthMarkerPreservesDestinationAndConsumesRecord
 // verifies that the reserved 0xffff Random String length marker is rejected
 // without treating it as an ordinary 65535-byte length. A physically complete
 // record is consumed even though its logical Variant payload is unsupported.
