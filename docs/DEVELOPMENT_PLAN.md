@@ -1,3 +1,12 @@
+## 2026-12-21 — Event Sink public argument adapter and CI checkpoint
+
+- [x] Share the parameter-direction normalizer between metadata construction and the public `NativeAutomationEventCall.AutomationArguments` adapter.
+- [x] Validate direct adapter calls independently of Sink construction; canonicalize direction in a private metadata snapshot without mutating caller-owned slices.
+- [x] Keep direction boundary cases grouped in the existing `automation_event_sink_windows_test.go`.
+- [ ] Obtain actual Windows native test/Vet/checkptr and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation results.
+- Progress: implementation and focused regression source are committed at `c564e3e199ac718e7bfa92c39c64df3171d20911`. Push Actions run #27677 (ID `50815464591`) is pending and currently exposes zero jobs; no runner-backed validation is claimed.
+- Next: continue adjacent Event Sink argument-contract audit while tracking runner allocation; fix any concrete CI failures once logs exist.
+
 ## 2026-12-21 — Validate Event Sink parameter directions at the public argument adapter
 
 - [x] Extract one direction normalizer shared by metadata construction and argument adaptation.
