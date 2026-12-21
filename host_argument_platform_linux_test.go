@@ -1229,3 +1229,40 @@ func openTestDirectory(t *testing.T, path string) *os.File {
 	})
 	return file
 }
+
+
+func TestWALSnapshotTempCleanupContinuesAfterNonRegularEntry(t *testing.T) {
+	root := t.TempDir()
+	snapshotPath := filepath.Join(root, "registry.wal.snapshot")
+	link := filepath.Join(root, walSnapshotTempPatternPrefix(snapshotPath)+"a-linked.tmp")
+	orphan := filepath.Join(root, walSnapshotTempPatternPrefix(snapshotPath)+"z-orphan.tmp")
+	target := filepath.Join(t.TempDir(), "outside")
+	const sentinel = "snapshot temp symlink target"
+	if err := os.WriteFile(target, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := os.WriteFile(orphan, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := cleanupStaleWALSnapshotTemps(snapshotPath)
+	if err == nil {
+		t.Fatal("cleanup succeeded despite a non-regular temp entry")
+	}
+	if _, statErr := os.Lstat(link); statErr != nil {
+		t.Fatalf("rejected symlink was removed: %v", statErr)
+	}
+	if _, statErr := os.Lstat(orphan); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("safe orphan was not removed after symlink rejection: %v", statErr)
+	}
+	got, readErr := os.ReadFile(target)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(got) != sentinel {
+		t.Fatalf("symlink target changed: got %q, want %q", got, sentinel)
+	}
+}
