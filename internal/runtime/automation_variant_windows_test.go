@@ -698,6 +698,115 @@ func TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip(t *testing.T)
 	}
 }
 
+func TestBuildNativeAutomationVariantArgBufferRetainsFailedNestedArrayBuildCleanup(t *testing.T) {
+	oldCreate, oldPut, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall
+	oldClear, oldAddRef, oldRelease := variantClearCall, nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall = oldCreate, oldPut, oldDestroy
+		variantClearCall, nativeCOMAddRefCall, nativeCOMReleaseCall = oldClear, oldAddRef, oldRelease
+	}()
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := newNativeSafeArrayTestCOMObject(t, &vtable)
+	reference, err := AdoptNativeAutomationDispatchReference(object)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(_, pointer uintptr) uintptr {
+		if pointer != object {
+			t.Fatalf("AddRef pointer=%#x, want %#x", pointer, object)
+		}
+		addRefs++
+		return uintptr(addRefs + 1)
+	}
+	nativeCOMReleaseCall = func(_, pointer uintptr) {
+		if pointer != object {
+			t.Fatalf("Release pointer=%#x, want %#x", pointer, object)
+		}
+		releases++
+	}
+
+	const arrayPointer = uintptr(0x771100)
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
+		return arrayPointer, nil
+	}
+	safeArrayPutElementCall = func(pointer uintptr, _, element unsafe.Pointer) uintptr {
+		if pointer != arrayPointer {
+			t.Fatalf("SafeArrayPutElement pointer=%#x, want %#x", pointer, arrayPointer)
+		}
+		layout := (*nativeVARIANTARGLayout)(element)
+		if layout.vt != uint16(AutomationVTDispatch) {
+			t.Fatalf("element VARTYPE=%#x, want VT_DISPATCH", layout.vt)
+		}
+		return uintptr(uint32(0x80004005))
+	}
+	destroyCalls := 0
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer != arrayPointer {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, arrayPointer)
+		}
+		destroyCalls++
+		return 0
+	}
+	dispatchClearCalls, emptyClearCalls := 0, 0
+	variantClearCall = func(address unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(address)
+		switch AutomationVARTYPE(layout.vt) {
+		case AutomationVTDispatch:
+			dispatchClearCalls++
+			if dispatchClearCalls == 1 {
+				// Keep the COM reference in the failed child-scope cleanup so
+				// only the retained retry can release it.
+				return uintptr(uint32(0x80004005))
+			}
+			nativeCOMReleaseCall(3, uintptr(binary.LittleEndian.Uint64(layout.unionBytes())))
+			*layout = nativeVARIANTARGLayout{}
+		case AutomationVTEmpty:
+			emptyClearCalls++
+		default:
+			t.Fatalf("unexpected cleanup VARTYPE %#x", layout.vt)
+		}
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value:   []AutomationValue{{VARTYPE: AutomationVTDispatch, Value: reference}},
+	}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{value}, &scope); err == nil ||
+		!strings.Contains(err.Error(), "SafeArrayPutElement element 0 failed") {
+		t.Fatalf("buffer build error=%v, want nested SAFEARRAY PutElement failure", err)
+	}
+	if addRefs != 1 || releases != 0 {
+		t.Fatalf("COM refs after failed child cleanup: AddRef=%d Release=%d, want 1 and 0", addRefs, releases)
+	}
+	if dispatchClearCalls != 1 || destroyCalls != 1 || emptyClearCalls != 1 {
+		t.Fatalf("initial cleanup: dispatch VariantClear=%d SafeArrayDestroy=%d empty VariantClear=%d, want 1 each", dispatchClearCalls, destroyCalls, emptyClearCalls)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("outer scope Close should retry retained child cleanup: %v", err)
+	}
+	if releases != 1 || dispatchClearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("after child cleanup retry: Release=%d dispatch VariantClear=%d SafeArrayDestroy=%d, want 1, 2, 1", releases, dispatchClearCalls, destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent outer scope Close: %v", err)
+	}
+	if releases != 1 || dispatchClearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("cleanup repeated after retry: Release=%d dispatch VariantClear=%d SafeArrayDestroy=%d", releases, dispatchClearCalls, destroyCalls)
+	}
+	if err := reference.Close(); err != nil {
+		t.Fatalf("close source COM reference: %v", err)
+	}
+	if releases != 2 {
+		t.Fatalf("total COM Release calls=%d, want temporary plus source reference", releases)
+	}
+}
+
 func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure(t *testing.T) {
 	oldCreate, oldPut, oldDestroy, oldClear := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall, variantClearCall
 	defer func() {
