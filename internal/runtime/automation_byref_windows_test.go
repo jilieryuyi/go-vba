@@ -1694,3 +1694,36 @@ func TestNativeAutomationVariantByRefReplacementRetainsTemporaryWhenOriginalClea
 		t.Fatalf("VariantClear calls=%d, want 3 (failed original, staged replacement, original cleanup)", calls)
 	}
 }
+
+
+func TestNativeAutomationByRefBuilderRejectsScopeClosingBeforeAllocation(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-builder-closing-scope", AutomationValue{
+		VARTYPE: AutomationVTI4,
+		Value: int32(7),
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+
+	var scope AutomationResourceScope
+	releaseUse, err := scope.BeginUse()
+	if err != nil { t.Fatal(err) }
+	closed := make(chan error, 1)
+	go func() { closed <- scope.Close() }()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for !scope.Status().CloseRequested {
+		if time.Now().After(deadline) { releaseUse(); t.Fatal("scope Close did not request closure") }
+		runtime.Gosched()
+	}
+	if argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
+		if argument != nil { _ = argument.Close() }
+		releaseUse()
+		t.Fatal("ByRef builder accepted a scope after Close had started")
+	}
+	releaseUse()
+	if err := <-closed; err != nil { t.Fatalf("scope Close: %v", err) }
+	if status := scope.Status(); !status.CleanupComplete {
+		t.Fatalf("scope not clean after rejected construction: %#v", status)
+	}
+}
