@@ -18209,3 +18209,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Remove the extra link and verify cleanup succeeds once the marker is again single-linked. This exercises the AIX/Solaris FileInfo.Sys().Nlink reflection path on native CI runners.
 - [ ] Native AIX/Solaris execution remains pending; the current Actions backlog is queued, so this test is not yet reported as passing.
 - Progress: regression coverage now directly exercises both the unsupported-quarantine fail-closed contract and the single-hard-link invariant without adding a new test file.
+
+
+## 2026-12-22 — AIX/Solaris WAL lease directory trust gate
+
+- [x] Compare AIX/Solaris writer-lease marker creation/removal with the Darwin and BSD implementations; found that AIX/Solaris pinned the directory descriptor and verified marker identity/link count but did not enforce the effective-user ownership and group/world-write gate used on those platforms.
+- [x] Add a fail-closed owner/mode validator using the already-established reflection approach for platform stat fields; reject missing or unsupported UID metadata rather than assuming an ABI layout.
+- [x] Apply the validator before descriptor-relative lease marker creation and removal. Keep the ACL boundary explicit: traditional UID/mode checks do not enumerate all AIX ACL types or Solaris NFSv4/ZFS ACEs, so this is not a complete ACL audit or proof against inherited ACL grants.
+- [x] Add one grouped AIX/Solaris regression in the existing `host_argument_platform_nonlinux_test.go` covering both creation and removal rejection in a group/world-writable directory, marker preservation, and successful cleanup after restoring safe permissions.
+- [ ] Cross-compile AIX/ppc64 and Solaris/amd64 and run native tests, full suite, race, vet, Windows/macOS jobs when Actions allocates runners; queued jobs are not validation passes.
+- Progress: implementation and regression committed; runtime validation pending. Existing limitation remains: AIX/Solaris marker deletion uses descriptor-relative `Unlinkat`, not inode-conditional deletion, and ACL entries are not inspected.

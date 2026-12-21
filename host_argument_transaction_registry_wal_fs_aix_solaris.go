@@ -21,6 +21,40 @@ func openHostArgumentTransactionWALDirectory(path string) (*os.File, error) {
 	return os.NewFile(uintptr(fd), path), nil
 }
 
+// verifyAIXSolarisWALWriterLeaseDirectory enforces the same owner/mode gate
+// used by the Darwin and BSD lease-removal paths. It deliberately does not
+// claim to inspect extended ACL entries: callers must keep WAL directories
+// within their trusted filesystem boundary until complete ACL coverage exists.
+func verifyAIXSolarisWALWriterLeaseDirectory(info os.FileInfo) error {
+	if info == nil || !info.IsDir() {
+		return fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
+	}
+	stat := reflect.ValueOf(info.Sys())
+	if !stat.IsValid() || stat.Kind() != reflect.Ptr || stat.IsNil() {
+		return fmt.Errorf("govba: WAL writer lease directory owner is unavailable")
+	}
+	uid := stat.Elem().FieldByName("Uid")
+	if !uid.IsValid() {
+		return fmt.Errorf("govba: WAL writer lease directory owner is unavailable")
+	}
+	var owner uint64
+	switch uid.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		if uid.Int() < 0 {
+			return fmt.Errorf("govba: WAL writer lease directory owner is invalid")
+		}
+		owner = uint64(uid.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		owner = uid.Uint()
+	default:
+		return fmt.Errorf("govba: WAL writer lease directory owner has an unsupported representation")
+	}
+	if owner != uint64(os.Geteuid()) || info.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
+	}
+	return nil
+}
+
 func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
 	if expectedDirectory == nil || !expectedDirectory.IsDir() {
 		return nil, fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
@@ -57,6 +91,9 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 	}
 	if !info.IsDir() || !os.SameFile(info, expectedDirectory) {
 		return nil, fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
+	if err := verifyAIXSolarisWALWriterLeaseDirectory(info); err != nil {
+		return nil, err
 	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC|unix.O_NOFOLLOW, uint32(mode.Perm()))
 	if err != nil {
@@ -118,6 +155,9 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(directory *o
 	pinned, err := directory.Stat()
 	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) {
 		return fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
+	if err := verifyAIXSolarisWALWriterLeaseDirectory(pinned); err != nil {
+		return err
 	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(path), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {

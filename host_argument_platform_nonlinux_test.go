@@ -448,6 +448,66 @@ func TestAIXSolarisWALWriterLeaseRemovalRejectsUnverifiedQuarantineHook(t *testi
 	}
 }
 
+func TestAIXSolarisWALWriterLeaseRejectsGroupWorldWritableDirectory(t *testing.T) {
+	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
+		t.Skip("AIX/Solaris descriptor-relative implementation")
+	}
+	directoryPath := filepath.Join(t.TempDir(), "wal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(directoryPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	if err := os.Chmod(directoryPath, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600); err == nil {
+		t.Fatal("marker creation accepted a group/world-writable WAL directory")
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unsafe directory creation left a marker behind: %v", err)
+	}
+	if err := os.Chmod(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := marker.Write([]byte("protected lease")); err != nil {
+		_ = marker.Close()
+		t.Fatal(err)
+	}
+	markerInfo, statErr := marker.Stat()
+	closeErr := marker.Close()
+	if statErr != nil || closeErr != nil {
+		t.Fatalf("inspect marker: stat=%v close=%v", statErr, closeErr)
+	}
+	if err := os.Chmod(directoryPath, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("marker removal accepted a group/world-writable WAL directory")
+	}
+	if _, err := os.Lstat(markerPath); err != nil {
+		t.Fatalf("unsafe-directory rejection removed the marker: %v", err)
+	}
+	if err := os.Chmod(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err != nil {
+		t.Fatalf("marker removal failed after restoring safe directory mode: %v", err)
+	}
+}
+
 func TestAIXSolarisWALWriterLeaseRemovalRejectsHardLinkedMarker(t *testing.T) {
 	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
 		t.Skip("AIX/Solaris descriptor-relative implementation")

@@ -25635,3 +25635,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Push run #28455 (ID `50905832628`) has Linux, Windows, and macOS jobs queued; latest jobs have no steps/logs and no runner execution evidence. No pass or source failure is inferred.
 - Issue #10 remains open and tracks the runner-allocation blocker. FreeBSD arm64 repository cross-compilation and FreeBSD 16 native syscall execution remain pending.
 - Security scope unchanged: FreeBSD 16 exclusive quarantine is version-gated; older BSD final-component unlink race remains documented. UID/mode checks do not inspect extended ACL grants.
+
+
+## 2026-12-22 — AIX/Solaris WAL lease directory trust gate
+
+- Added effective-user ownership and group/world-write checks to AIX/Solaris WAL writer-lease marker creation and removal. The UID field is read reflectively and unknown/missing representations fail closed, avoiding unsafe platform struct assumptions.
+- Added `TestAIXSolarisWALWriterLeaseRejectsGroupWorldWritableDirectory` to the existing grouped `host_argument_platform_nonlinux_test.go`; it checks create and remove rejection, marker preservation, and cleanup after restoring mode 0700.
+- Security scope: the check mirrors the partial owner/mode gate used on Darwin/BSD. It does not inspect extended AIX ACLs or Solaris NFSv4/ZFS ACEs and does not eliminate the documented check-to-`Unlinkat` final-name replacement race.
+- Validation: source-level change committed; AIX/ppc64 and Solaris/amd64 CI cross-compilation plus native tests remain pending runner allocation. Do not infer a pass from queued jobs.
