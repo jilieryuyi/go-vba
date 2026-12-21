@@ -241,7 +241,11 @@ func consumeNativeAutomationMarshaledInterface(lease *NativeAutomationMarshaledI
 	runtime.KeepAlive(lease)
 	if int32(uint32(hr)) < 0 {
 		err := fmt.Errorf("CoGetInterfaceAndReleaseStream failed: HRESULT %#x", uint32(hr))
-		if result != 0 { err = errors.Join(err, releaseNativeAutomationInterface(result)) }
+		if result != 0 {
+			// COM returned an unexpected owned interface despite failure. Keep
+			// the Release obligation retryable if native cleanup itself fails.
+			return 0, cleanupNativeAutomationReferenceAfterFailure(result, err)
+		}
 		return 0, err
 	}
 	if result == 0 { return 0, errors.New("CoGetInterfaceAndReleaseStream succeeded with NULL COM interface") }
