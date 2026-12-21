@@ -315,6 +315,18 @@ func (s *AutomationResourceScope) Close() error {
 	s.closing = false
 	close(attempt.done)
 	s.mu.Unlock()
+
+	// A resource may finish an independent Close after the scope snapshot
+	// classified it as pending but before this pass committed its registry.
+	// Its detach is intentionally deferred while s.closing is true, so
+	// reconcile completed snapshot entries after publishing the close pass.
+	// If completion races this scan, detach observes closing=false and
+	// removes the entry itself.
+	for _, resource := range pending {
+		if resource.isDone() {
+			detachAutomationResource(s, resource)
+		}
+	}
 	return result
 }
 
