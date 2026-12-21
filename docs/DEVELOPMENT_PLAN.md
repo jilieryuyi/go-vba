@@ -1,3 +1,20 @@
+## 2026-12-21 — Assert SAFEARRAY partial rollback release order
+
+- [x] Extend the existing Windows amd64 partial-decode cleanup test group; do not create another test file.
+- [x] Cover rollback ordering across a partially decoded current element and two previously decoded elements.
+- [x] Assert COM Release runs current element first, then prior elements in reverse decode order.
+- [ ] Run focused Windows SAFEARRAY tests and the complete Linux/race/Vet/Windows CI matrix; repair any confirmed failures.
+- Progress: regression committed; executable validation is still blocked by Actions runs remaining queued before job creation.
+- Test commit: `32a29bd4abc7ba2fc67164138343816e9b8a6712`.
+
+## 2026-12-21 — Track Actions queue state without treating cancellation as validation
+
+- [x] Inspect Actions run #27521 for `d791e3e`; it remains pending and its Jobs API reports zero jobs.
+- [x] Confirm earlier runs #27517–#27520 were cancelled before runner jobs were created; no test failure log is available.
+- [x] Keep validation tasks open and do not classify cancelled or unstarted runs as passing.
+- [ ] Obtain a run with actual Linux and Windows runner jobs; inspect stage logs and fix any real failures.
+- Progress: workflow configuration is already split into independent validation stages; runner execution remains the external blocker.
+
 ## 2026-12-21 — Make partial SAFEARRAY element rollback directly testable
 
 - [x] Extract current-element plus reverse-order prior-element rollback into `cleanupFailedNativeSafeArrayDecode`; keep the decode loop and regression on the same helper.
