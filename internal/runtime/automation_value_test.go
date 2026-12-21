@@ -2105,3 +2105,68 @@ func TestAutomationValueToVariantSnapshotsRepeatedOwnedByRefAliasesIndependently
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+
+func TestAutomationValueToVariantRollsBackRepeatedOwnedByRefAliasesIndependently(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/repeated-byref-aliases-rollback",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byRef := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 2}},
+		Value: []AutomationValue{
+			byRef,
+			byRef,
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+
+	if _, err := AutomationValueToVariant(value); err == nil {
+		t.Fatal("expected later Decimal conversion to fail")
+	}
+	if object.clones != 2 || len(object.cloneValues) != 2 {
+		t.Fatalf("snapshot clones = %d (%d recorded), want two", object.clones, len(object.cloneValues))
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 1 {
+			t.Fatalf("snapshot %d rollback Release attempts = %d, want one failed attempt", i, clone.closed)
+		}
+	}
+	if object.closed != 0 {
+		t.Fatal("failed conversion released the source reference-cell object")
+	}
+
+	for _, clone := range object.cloneValues {
+		clone.failClose = false
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry both failed alias snapshot releases: %v", err)
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 2 {
+			t.Fatalf("snapshot %d Release attempts after retry = %d, want 2", i, clone.closed)
+		}
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent cleanup retry: %v", err)
+	}
+	for i, clone := range object.cloneValues {
+		if clone.closed != 2 {
+			t.Fatalf("snapshot %d Release repeated after successful retry: %d", i, clone.closed)
+		}
+	}
+
+	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}

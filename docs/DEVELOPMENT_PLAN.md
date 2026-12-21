@@ -1,3 +1,11 @@
+## 2026-12-21 — Roll back repeated owned VT_BYREF aliases independently
+
+- [x] Force a later sibling conversion failure after two occurrences of the same owned ByRef cell have produced snapshots.
+- [x] Make both snapshot Release operations fail transiently and verify both obligations remain retryable.
+- [x] Verify retry releases both snapshots exactly once after success and never releases the source owner early.
+- [x] Keep coverage in the existing `internal/runtime/automation_value_test.go`; no new test file.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: repeated-alias conversion rollback and independent cleanup retry regression committed; execution validation pending.
 ## 2026-12-21 — Verify repeated owned VT_BYREF aliases retain independent snapshots
 
 - [x] Convert an array containing the same owned reference-cell descriptor twice.
