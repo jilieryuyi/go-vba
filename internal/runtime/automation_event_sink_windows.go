@@ -1046,6 +1046,20 @@ func destroyTransferredEventByRefSafeArray(scope *AutomationResourceScope, point
 	return errors.Join(resource.Close(), scope.Close())
 }
 
+// cleanupNativeEventByRefVariantReplacement retains failed cleanup on the
+// ByRef reference so close() can retry it on every event-dispatch exit path.
+func cleanupNativeEventByRefVariantReplacement(reference *nativeAutomationEventByRefReference, temporary *NativeAutomationVariantArg) error {
+	if temporary == nil || !temporary.initialized { return nil }
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(temporary.Clear)
+	if err != nil { return errors.Join(err, temporary.Clear()) }
+	if err := resource.Close(); err != nil {
+		reference.retainScope(scope)
+		return errors.Join(err, scope.Close())
+	}
+	return scope.Close()
+}
+
 func (reference *nativeAutomationEventByRefReference) Write(value Variant) error {
 	if reference == nil { return errors.New("nil COM event ByRef reference") }
 	reference.mu.Lock()
@@ -1170,15 +1184,15 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 			binary.LittleEndian.PutUint64(replacement.unionBytes(), uint64(pointer))
 			if err := scope.Close(); err != nil {
 				temporary := &NativeAutomationVariantArg{layout: replacement, initialized: true}
-				return errors.Join(err, temporary.Clear())
+				return errors.Join(err, cleanupNativeEventByRefVariantReplacement(reference, temporary))
 			}
 		} else if err := populateNativeAutomationVariantArg(encoded, &replacement); err != nil {
 			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
-			return errors.Join(err, temporary.Clear())
+			return errors.Join(err, cleanupNativeEventByRefVariantReplacement(reference, temporary))
 		}
+		temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
 		if err := procVariantClear.Find(); err != nil {
-			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
-			return errors.Join(err, temporary.Clear())
+			return errors.Join(err, cleanupNativeEventByRefVariantReplacement(reference, temporary))
 		}
 		var clearErr error
 		callbackErr := runNativeAutomationCallback("VariantClear event ByRef target", func() error {
@@ -1189,8 +1203,19 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 			return nil
 		})
 		if err := errors.Join(clearErr, callbackErr); err != nil {
-			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
-			return errors.Join(err, temporary.Clear())
+			return errors.Join(err, cleanupNativeEventByRefVariantReplacement(reference, temporary))
+		}
+		// The caller now owns the replacement. Disown its cleanup obligation
+		// before publishing the bytes so an error path cannot clear caller data.
+		if temporary.initialized {
+			cleanupScope := &AutomationResourceScope{}
+			cleanupResource, ownErr := cleanupScope.Own(temporary.Clear)
+			if ownErr != nil {
+				return errors.Join(ownErr, temporary.Clear())
+			}
+			if disownErr := cleanupResource.Disown(); disownErr != nil {
+				return errors.Join(disownErr, cleanupScope.Close())
+			}
 		}
 		copy(unsafe.Slice((*byte)(reference.pointer), 24), unsafe.Slice((*byte)(unsafe.Pointer(&replacement)), 24))
 	case AutomationVTBSTR:
