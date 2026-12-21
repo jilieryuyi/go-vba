@@ -393,3 +393,32 @@ func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) 
 	return file, nil
 }
 
+
+
+// openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory opens the
+// marker relative to the retained directory handle without following reparse points.
+func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.File, path string) (*os.File, error) {
+	if directory == nil { return nil, fmt.Errorf("govba: WAL writer lease directory handle is unavailable") }
+	return openHostArgumentTransactionStoreEntryForCleanupAt(directory, filepath.Base(path))
+}
+
+// removeHostArgumentTransactionWALLeaseMarkerAtDirectory deletes the verified
+// marker object through a handle opened relative to the retained directory.
+func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, path string, directoryInfo, markerInfo os.FileInfo) error {
+	if directory == nil || directoryInfo == nil || markerInfo == nil { return fmt.Errorf("govba: WAL writer lease marker identity is unavailable") }
+	pinned, err := directory.Stat()
+	if err != nil || !pinned.IsDir() || !os.SameFile(pinned, directoryInfo) { return fmt.Errorf("govba: pinned WAL writer lease directory identity changed") }
+	marker, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, path)
+	if err != nil { return err }
+	var native syscall.ByHandleFileInformation
+	infoErr := syscall.GetFileInformationByHandle(syscall.Handle(marker.Fd()), &native)
+	openedInfo, statErr := marker.Stat()
+	if infoErr == nil && (native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 || native.NumberOfLinks != 1) {
+		infoErr = fmt.Errorf("govba: WAL writer lease marker is not a single-link regular non-reparse file")
+	}
+	if infoErr == nil && (statErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo)) {
+		infoErr = fmt.Errorf("govba: WAL writer lease marker changed; refusing handle deletion")
+	}
+	if infoErr == nil { infoErr = unlinkHostArgumentTransactionStoreEntryAt(marker) }
+	return errors.Join(infoErr, marker.Close())
+}
