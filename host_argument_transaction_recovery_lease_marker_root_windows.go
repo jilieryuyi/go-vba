@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -64,7 +65,7 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 // removeRecoveryEntryAtRoot marks the opened child handle for deletion. The
 // handle was opened relative to the verified root with OPEN_REPARSE_POINT;
 // unlink therefore cannot be redirected by replacing the root pathname.
-func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) (retErr error) {
+func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string, expectedData []byte) (retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return err
 	}
@@ -88,6 +89,11 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) (
 	}
 	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
 		return closeWindowsTransactionStoreFileOnError(file, "reject recovery entry before removal", fmt.Errorf("govba: recovery entry is not a regular non-reparse file"))
+	}
+	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
+	if readErr != nil || len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
+		if readErr == nil { readErr = fmt.Errorf("govba: recovery entry changed before removal") }
+		return closeWindowsTransactionStoreFileOnError(file, "verify recovery entry before removal", readErr)
 	}
 	unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file)
 	closeErr := file.Close()
