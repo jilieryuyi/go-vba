@@ -15583,3 +15583,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows Event Sink/Connection Point tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
 - Progress: corrected regression source committed; executable validation remains pending. The allocator API cannot expose a pointer held only inside a callback that panics before returning; this test now covers the caller-visible rollback guarantee instead.
 - Original test commit: 292a541af4565309a7b7fddbc7005f92102f5aa7; corrected test commit: c0aa640f3c53a02e3169ca951fb09464882c5651.
+
+
+## 2026-12-21 — Reject ambiguous Event Sink name lookup metadata before allocation
+
+- [x] Audit the lower-level Event Sink constructor used by caller-supplied GetIDsOfNames tables.
+- [x] Normalize lookup keys by trimming surrounding whitespace and applying case-insensitive matching.
+- [x] Reject blank names and duplicate normalized names instead of silently overwriting one DISPID with another.
+- [x] Add table-driven regressions to the existing automation_event_sink_windows_test.go and assert invalid metadata is rejected before native allocation.
+- [ ] Run focused Windows amd64 Event Sink tests, full Linux tests/race/vet, and Windows amd64/arm64 cross-compilation on actual CI runners; repair any confirmed failures.
+- Progress: implementation and regression committed; executable validation remains pending.
+- Commits: 84572ef9832130b1d02a078603ceb713db74751a, 645f24beab4714c16e1f674e5076a3453fda7528.
