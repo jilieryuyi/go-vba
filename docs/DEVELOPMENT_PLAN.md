@@ -14587,3 +14587,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: VARKIND discriminants and constant-value ownership invariants now have focused validation and regression coverage; declared-type compatibility and CI verification remain open.
 - Commits: `a22b3d18`, `61a48428`.
+
+
+## 2026-12-21 — Reject reserved VARDESC VARFLAGS bits
+
+- [x] Audited the VARDESC wVarFlags field and enumerated the documented Automation VARFLAGS through FIMMEDIATEBIND (mask `0x1fff`).
+- [x] Reject unknown/reserved bits before adapting native variable metadata; preserve all documented flag combinations.
+- [x] Add grouped Windows-native regression cases for documented flags, the complete documented mask, and reserved high bits in the existing TypeLib native test file.
+- [ ] Continue compatibility audit for constant VARIANT values versus declared TYPEDESC, with explicit handling for aliases and user-defined enum types before considering stricter checks.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: VARDESC discriminants, constant-value ownership, and VARFLAGS reserved-bit validation now have focused guards; declared-type compatibility and runner-backed verification remain open.
+- Commits: `39aa0f9d`, `378c029d`.
