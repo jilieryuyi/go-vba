@@ -428,6 +428,32 @@ type nativeAutomationFuncDescLayout struct {
 	_2 [6]byte
 }
 
+// nativeAutomationParameterArray validates the count and address arithmetic before
+// constructing a slice over the COM-owned ELEMDESC array. The COM descriptor's
+// allocation extent itself is owned by the provider and cannot be proven from
+// a raw pointer; this helper enforces the bounds available to the caller.
+func nativeAutomationParameterArray(pointer uintptr, count int16) ([]nativeAutomationElemDescLayout, error) {
+	if count < 0 || count > 4096 {
+		return nil, fmt.Errorf("invalid parameter count %d", count)
+	}
+	if count == 0 {
+		return nil, nil
+	}
+	if pointer == 0 {
+		return nil, errors.New("parameters are nil for a non-empty parameter array")
+	}
+	alignment := uintptr(unsafe.Alignof(nativeAutomationElemDescLayout{}))
+	if pointer%alignment != 0 {
+		return nil, fmt.Errorf("parameter array pointer 0x%X is not aligned to %d bytes", pointer, alignment)
+	}
+	elementSize := unsafe.Sizeof(nativeAutomationElemDescLayout{})
+	maximum := ^uintptr(0)
+	if uintptr(count) > (maximum-pointer)/elementSize {
+		return nil, errors.New("parameter array address range overflows uintptr")
+	}
+	return unsafe.Slice((*nativeAutomationElemDescLayout)(unsafe.Pointer(pointer)), int(count)), nil
+}
+
 type nativeAutomationVariantLayout struct {
 	VARTYPE uint16
 	Reserved [3]uint16
@@ -598,10 +624,6 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		}
 		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) returned nil FUNCDESC", index) }
 		desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
-		if desc.ParameterCount < 0 || desc.ParameterCount > 4096 {
-			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-			return nil, fmt.Errorf("FUNCDESC %d has invalid parameter count %d", index, desc.ParameterCount)
-		}
 		entry := NativeAutomationFunctionMetadata{
 			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
 			InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
@@ -617,11 +639,11 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		}
 		entry.ReturnType = returnType.Type
 		entry.ReturnTypeLibrary = returnType.TypeLibrary
-		if desc.ParameterCount > 0 && desc.Parameters == 0 {
+		params, paramsErr := nativeAutomationParameterArray(desc.Parameters, desc.ParameterCount)
+		if paramsErr != nil {
 			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-			return nil, fmt.Errorf("FUNCDESC %d has parameters but a nil ELEMDESC array", index)
+			return nil, fmt.Errorf("FUNCDESC %d parameter array: %w", index, paramsErr)
 		}
-		params := unsafe.Slice((*nativeAutomationElemDescLayout)(unsafe.Pointer(desc.Parameters)), int(desc.ParameterCount))
 		entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
 		for paramIndex, param := range params {
 			p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
