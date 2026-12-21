@@ -2425,3 +2425,65 @@ func TestNativeAutomationSafeArrayTransferRejectsActiveScopeUse(t *testing.T) {
 		t.Fatalf("scope destroyed transferred SAFEARRAY: %d calls", destroyCalls)
 	}
 }
+
+func TestNativeAutomationSafeArrayTransferRejectedWhileScopeLeaseActive(t *testing.T) {
+	oldDestroy := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = oldDestroy }()
+
+	const pointer = uintptr(0x993300)
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatal(err)
+	}
+	array.resource = resource
+
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		t.Fatalf("BeginUse: %v", err)
+	}
+	if transferred, err := array.TransferToVariant(); err == nil {
+		t.Fatalf("TransferToVariant succeeded during active scope lease: %#x", transferred)
+	}
+	if got := array.Pointer(); got != pointer {
+		t.Fatalf("pointer after rejected transfer=%#x, want %#x", got, pointer)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy ran during active lease: %d", destroyCalls)
+	}
+
+	releaseUse()
+	transferred, err := array.TransferToVariant()
+	if err != nil {
+		t.Fatalf("TransferToVariant after lease release: %v", err)
+	}
+	if transferred != pointer {
+		t.Fatalf("transferred pointer=%#x, want %#x", transferred, pointer)
+	}
+	if got := array.Pointer(); got != 0 {
+		t.Fatalf("array retained pointer after transfer: %#x", got)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close after transfer: %v", err)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("scope destroyed transferred SAFEARRAY: %d", destroyCalls)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("Close after ownership transfer: %v", err)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("Close destroyed transferred SAFEARRAY: %d", destroyCalls)
+	}
+}
+
