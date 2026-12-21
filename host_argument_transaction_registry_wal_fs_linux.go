@@ -56,6 +56,12 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	openedInfo, err := opened.Stat()
 	if err != nil { return fmt.Errorf("govba: inspect WAL directory entry: %w", err) }
 	if !openedInfo.Mode().IsRegular() { return ErrHostArgumentTransactionWALPathReplaced }
+	// Hard links give one WAL inode multiple path-based lock and lease keys.
+	// Reject them so aliases cannot bypass the process-local mutex and writer lease.
+	stat, ok := openedInfo.Sys().(*syscall.Stat_t)
+	if !ok || stat.Nlink != 1 {
+		return fmt.Errorf("%w: WAL file must have exactly one hard link", ErrHostArgumentTransactionWALPathReplaced)
+	}
 	if knownInfo == nil {
 		knownInfo, err = walFile.Stat()
 		if err != nil { return fmt.Errorf("govba: inspect open WAL: %w", err) }
