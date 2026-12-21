@@ -28185,6 +28185,56 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 	}
 }
 
+func TestWALWriterLeaseReleaseRejectsMarkerSymlink(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "symlink-release.wal")
+	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(lease.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "lease-target")
+	if err := os.WriteFile(target, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(lease.path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, lease.path); err != nil {
+		t.Skipf("symlinks are unavailable on this platform: %v", err)
+	}
+
+	if err := releaseHostArgumentTransactionWALWriterLease(path, lease); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Fatalf("release with symlink marker = %v, want regular-file rejection", err)
+	}
+	info, err := os.Lstat(lease.path)
+	if err != nil {
+		t.Fatalf("release removed marker symlink: %v", err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("marker mode = %v, want symlink", info.Mode())
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read symlink target: %v", err)
+	}
+	if !bytes.Equal(got, original) {
+		t.Fatalf("symlink target changed: got %q, want %q", got, original)
+	}
+
+	if err := os.Remove(lease.path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lease.path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(path, lease); err != nil {
+		t.Fatalf("release after restoring regular marker: %v", err)
+	}
+}
+
 func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "retry-close.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
