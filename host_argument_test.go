@@ -28621,6 +28621,46 @@ func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
 }
 
 
+func TestWALWriterLeaseReferenceCountExhaustionFailsClosed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reference-overflow.wal")
+	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		hostArgumentTransactionWALWriterLeases.Lock()
+		if entry := hostArgumentTransactionWALWriterLeases.byPath[path]; entry != nil && entry.lease == lease {
+			entry.refs = 1
+		}
+		hostArgumentTransactionWALWriterLeases.Unlock()
+		if err := releaseHostArgumentTransactionWALWriterLease(path, lease); err != nil {
+			t.Errorf("release original lease: %v", err)
+		}
+	}()
+
+	hostArgumentTransactionWALWriterLeases.Lock()
+	entry := hostArgumentTransactionWALWriterLeases.byPath[path]
+	if entry == nil || entry.lease != lease {
+		hostArgumentTransactionWALWriterLeases.Unlock()
+		t.Fatal("newly acquired lease is missing from process registry")
+	}
+	entry.refs = int(^uint(0) >> 1)
+	hostArgumentTransactionWALWriterLeases.Unlock()
+
+	if got, err := acquireHostArgumentTransactionWALWriterLease(path); err == nil || got != nil {
+		t.Fatalf("acquire at exhausted reference count = (%v, %v), want (nil, error)", got, err)
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	gotRefs := hostArgumentTransactionWALWriterLeases.byPath[path].refs
+	hostArgumentTransactionWALWriterLeases.Unlock()
+	if gotRefs != int(^uint(0)>>1) {
+		t.Fatalf("reference count after rejected acquire = %d, want max int", gotRefs)
+	}
+	if _, err := os.Stat(lease.path); err != nil {
+		t.Fatalf("lease marker changed after rejected acquire: %v", err)
+	}
+}
+
 func TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release-sync-retry.wal")
 	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
