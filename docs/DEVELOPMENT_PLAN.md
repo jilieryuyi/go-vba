@@ -12918,3 +12918,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue the same ownership/lifetime review for Connection Point and Event Sink callbacks; obtain post-fix Windows Vet output before declaring any diagnostic baseline resolved.
 - [ ] Validate Windows amd64 compile/native tests/Vet and Linux tests. Run #26651 (HEAD `f7bba6ce2469aa864ec858b361faa6756c76a939`) has both jobs queued with no steps; validation remains pending.
 - Progress: dispatch/invoke site classification increment complete; A4/A5 remain in progress/pending. No tests are claimed as executed by this audit pass.
+
+
+## 2026-12-21 — Event Sink final native allocation release retry
+
+- [x] Fix final COM Release so failed VirtualFree calls do not discard the event-sink registry state.
+- [x] Track vtable and object allocation frees independently; serialize retries and remove the registry entry only after both native allocations are successfully released.
+- [x] Keep zero-ref state non-resurrectable: AddRef/QueryInterface reject it while the Go-owned sink Close retains the retry path.
+- [x] Add a failure-injection regression to the existing `automation_event_sink_windows_test.go`; verify partial free is remembered, the first successful free is not repeated, and Close retries the remaining allocation. No new test file.
+- [ ] Run Windows amd64 compile/native tests/Vet and Linux suite. Latest run #26656 is queued; no job has started and no test result is claimed.
+- Progress: A4 Event Sink cleanup fix and regression committed; A4 broader Connection Point review and A5 cross-platform validation remain open.
+- Commits: `4af1a283f73314424f444414ec06d8698bf621cb` (retryable final release), `773aea1f17dfd9a9f4c4c5a87c050e473770d05f` (free seam), `5a803e5b1bb574feea435358841b85b6ed64f206` (regression test).
