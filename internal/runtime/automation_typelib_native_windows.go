@@ -690,9 +690,10 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 	defer info.mu.Unlock()
 	if info.pointer == 0 { return nil, errors.New("ITypeInfo is closed") }
 	pointer := info.pointer
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
-	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	getAttr, err := nativeAutomationTypeInfoMethod(pointer, 3, "GetTypeAttr")
+	if err != nil { return nil, err }
+	releaseAttr, err := nativeAutomationTypeInfoMethod(pointer, 19, "ReleaseTypeAttr")
+	if err != nil { return nil, err }
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	if int32(hr) < 0 {
@@ -711,10 +712,14 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		return nil, err
 	}
 
-	getFuncDesc := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
-	releaseFuncDesc := *(*uintptr)(unsafe.Pointer(vtable + 20*unsafe.Sizeof(uintptr(0))))
-	getNames := *(*uintptr)(unsafe.Pointer(vtable + 7*unsafe.Sizeof(uintptr(0))))
-	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	getFuncDesc, err := nativeAutomationTypeInfoMethod(pointer, 5, "GetFuncDesc")
+	if err != nil { return nil, err }
+	releaseFuncDesc, err := nativeAutomationTypeInfoMethod(pointer, 20, "ReleaseFuncDesc")
+	if err != nil { return nil, err }
+	getNames, err := nativeAutomationTypeInfoMethod(pointer, 7, "GetNames")
+	if err != nil { return nil, err }
+	getDocumentation, err := nativeAutomationTypeInfoMethod(pointer, 12, "GetDocumentation")
+	if err != nil { return nil, err }
 	result := make([]NativeAutomationFunctionMetadata, 0, functionCount)
 	for index := uint16(0); index < functionCount; index++ {
 		var descPointer uintptr
@@ -940,9 +945,10 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 	defer info.mu.Unlock()
 	if info.pointer == 0 { return nil, errors.New("ITypeInfo is closed") }
 	pointer := info.pointer
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
-	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	getAttr, err := nativeAutomationTypeInfoMethod(pointer, 3, "GetTypeAttr")
+	if err != nil { return nil, err }
+	releaseAttr, err := nativeAutomationTypeInfoMethod(pointer, 19, "ReleaseTypeAttr")
+	if err != nil { return nil, err }
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	if int32(hr) < 0 {
@@ -961,9 +967,12 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		return nil, err
 	}
 
-	getRefTypeOfImpl := *(*uintptr)(unsafe.Pointer(vtable + 8*unsafe.Sizeof(uintptr(0))))
-	getImplTypeFlags := *(*uintptr)(unsafe.Pointer(vtable + 9*unsafe.Sizeof(uintptr(0))))
-	getRefTypeInfo := *(*uintptr)(unsafe.Pointer(vtable + 14*unsafe.Sizeof(uintptr(0))))
+	getRefTypeOfImpl, err := nativeAutomationTypeInfoMethod(pointer, 8, "GetRefTypeOfImplType")
+	if err != nil { return nil, err }
+	getImplTypeFlags, err := nativeAutomationTypeInfoMethod(pointer, 9, "GetImplTypeFlags")
+	if err != nil { return nil, err }
+	getRefTypeInfo, err := nativeAutomationTypeInfoMethod(pointer, 14, "GetRefTypeInfo")
+	if err != nil { return nil, err }
 	result := make([]NativeAutomationImplementedTypeMetadata, 0, count)
 	for index := uint16(0); index < count; index++ {
 		var reference uintptr
@@ -1069,9 +1078,10 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 	defer info.mu.Unlock()
 	if info.pointer == 0 { return nil, errors.New("ITypeInfo is closed") }
 	pointer := info.pointer
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
-	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	getAttr, err := nativeAutomationTypeInfoMethod(pointer, 3, "GetTypeAttr")
+	if err != nil { return nil, err }
+	releaseAttr, err := nativeAutomationTypeInfoMethod(pointer, 19, "ReleaseTypeAttr")
+	if err != nil { return nil, err }
 	var attrPointer uintptr
 	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
 	if int32(hr) < 0 {
@@ -1090,10 +1100,14 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 		return nil, err
 	}
 
-	getVarDesc := *(*uintptr)(unsafe.Pointer(vtable + 6*unsafe.Sizeof(uintptr(0))))
-	releaseVarDesc := *(*uintptr)(unsafe.Pointer(vtable + 21*unsafe.Sizeof(uintptr(0))))
-	getNames := *(*uintptr)(unsafe.Pointer(vtable + 7*unsafe.Sizeof(uintptr(0))))
-	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	getVarDesc, err := nativeAutomationTypeInfoMethod(pointer, 6, "GetVarDesc")
+	if err != nil { return nil, err }
+	releaseVarDesc, err := nativeAutomationTypeInfoMethod(pointer, 21, "ReleaseVarDesc")
+	if err != nil { return nil, err }
+	getNames, err := nativeAutomationTypeInfoMethod(pointer, 7, "GetNames")
+	if err != nil { return nil, err }
+	getDocumentation, err := nativeAutomationTypeInfoMethod(pointer, 12, "GetDocumentation")
+	if err != nil { return nil, err }
 	result := make([]NativeAutomationVariableMetadata, 0, count)
 	for index := uint16(0); index < count; index++ {
 		var descPointer uintptr
