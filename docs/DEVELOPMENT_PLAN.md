@@ -14108,3 +14108,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Validate the release slot before acquiring TLIBATTR, preserving the invariant that every acquired descriptor has a callable release method.
 - [ ] Run Windows native tests/Vet and Linux/cross-architecture validation; Actions has repeatedly cancelled runs before job allocation.
 - Progress: TypeLib and TypeInfo metadata/descriptor vtable lookup is guarded; shared IUnknown Release and runtime validation remain separate audit items.
+
+## 2026-12-21 — Shared IUnknown Release hardening
+
+- [x] Route shared COM pointer release through the checked ITypeInfo vtable accessor at the IUnknown Release slot.
+- [x] Return validation/dispatch errors instead of dereferencing nil vtables or calling a nil function pointer.
+- [x] Propagate release errors from TypeLib and TypeInfo Close; existing best-effort cleanup call sites remain safe to invoke as statements.
+- [x] Add nil pointer, nil vtable and nil Release-slot regression coverage to the existing native TypeLib test file.
+- [ ] Review HRESULT handling and descriptor release error paths; run native Windows and cross-platform CI validation.
+- Progress: shared COM release entry point is guarded; execution validation pending.
