@@ -1627,6 +1627,53 @@ func TestNativeAutomationReleaseCOMPointerRetainsFailedReleaseForRetry(t *testin
 }
 
 
+func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t *testing.T) {
+	originalRelease := nativeTypeInfoDescriptorReleaseCall
+	defer func() { nativeTypeInfoDescriptorReleaseCall = originalRelease }()
+
+	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const descriptorPointer = uintptr(0x12340)
+	const releaseFunction = uintptr(0x56780)
+	var attempts int
+	panicCause := errors.New("injected descriptor Release panic")
+	nativeTypeInfoDescriptorReleaseCall = func(function, gotInfo, gotDescriptor uintptr) {
+		if function != releaseFunction || gotInfo != infoPointer || gotDescriptor != descriptorPointer {
+			t.Errorf("Release args = (%#x, %#x, %#x), want (%#x, %#x, %#x)",
+				function, gotInfo, gotDescriptor, releaseFunction, infoPointer, descriptorPointer)
+		}
+		attempts++
+		if attempts == 1 {
+			panic(panicCause)
+		}
+	}
+
+	err := nativeAutomationReleaseTypeInfoDescriptor(releaseFunction, infoPointer, descriptorPointer, "ReleaseTypeAttr")
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("first descriptor Release error = %v, want injected panic", err)
+	}
+	var cleanupErr *NativeAutomationTypeInfoDescriptorReleaseError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("first descriptor Release error type = %T, want *NativeAutomationTypeInfoDescriptorReleaseError", err)
+	}
+	if cleanupErr.Cleanup == nil {
+		t.Fatal("failed descriptor Release did not retain a cleanup scope")
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 1 || status.CleanupComplete {
+		t.Fatalf("pending descriptor cleanup status = %#v, want one owned incomplete resource", status)
+	}
+	if err := cleanupErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("descriptor Release attempts after retry = %d, want 2", attempts)
+	}
+	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
+		t.Fatalf("completed descriptor cleanup status = %#v, want zero owned resources and complete", status)
+	}
+}
+
+
 func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
 	vtable := []uintptr{0, 0, 0, 1}
 	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
