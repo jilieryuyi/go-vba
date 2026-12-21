@@ -1928,3 +1928,37 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		t.Fatalf("final cleanup counts/state: clear=%d destroy=%d pointer=%#x closed=%v", clearCalls, destroyCalls, array.pointer, array.closed)
 	}
 }
+
+
+func TestBuildNativeAutomationSafeArrayRejectsClosingScopeBeforeAllocation(t *testing.T) {
+	oldCreate := safeArrayCreateCall
+	defer func() { safeArrayCreateCall = oldCreate }()
+	createCalls := 0
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
+		createCalls++
+		return 0xabc100, nil
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(1)}},
+	}
+	var scope AutomationResourceScope
+	blockerStarted, releaseBlocker := make(chan struct{}), make(chan struct{})
+	if _, err := scope.Own(func() error {
+		close(blockerStarted)
+		<-releaseBlocker
+		return nil
+	}); err != nil { t.Fatal(err) }
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	<-blockerStarted
+	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil || !strings.Contains(err.Error(), "begin SAFEARRAY construction scope use") {
+		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want closing-scope lease rejection", err)
+	}
+	if createCalls != 0 {
+		t.Fatalf("SafeArrayCreate calls=%d, want 0 after scope close started", createCalls)
+	}
+	close(releaseBlocker)
+	if err := <-closeDone; err != nil { t.Fatalf("scope.Close: %v", err) }
+}
