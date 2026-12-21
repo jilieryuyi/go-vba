@@ -782,7 +782,7 @@ func TestNativeAutomationEventByRefSafeArrayReadsAndWritesBack(t *testing.T) {
 		}
 	}()
 
-	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&initialPointer)), AutomationVTArray|AutomationVTVariant)
+	reference, err := newNativeAutomationEventByRefReference(unsafe.Pointer(&initialPointer), AutomationVTArray|AutomationVTVariant)
 	if err != nil { t.Fatal(err) }
 	defer reference.close()
 
@@ -855,7 +855,7 @@ func TestNativeAutomationEventVariantByRefSupportsDispatchPayload(t *testing.T) 
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
-	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(caller)), AutomationVTVariant)
+	reference, err := newNativeAutomationEventByRefReference(unsafe.Pointer(caller), AutomationVTVariant)
 	if err != nil { t.Fatal(err) }
 	defer reference.close()
 
@@ -876,7 +876,7 @@ func TestNativeAutomationEventVariantByRefSupportsSAFEARRAYPayload(t *testing.T)
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
-	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&caller)), AutomationVTVariant)
+	reference, err := newNativeAutomationEventByRefReference(unsafe.Pointer(&caller), AutomationVTVariant)
 	if err != nil { t.Fatal(err) }
 	defer reference.close()
 
@@ -1057,7 +1057,7 @@ func TestNativeAutomationEventDateAndDecimalRoundTrips(t *testing.T) {
 
 func TestNativeAutomationEventByRefPromotedUnsignedWrites(t *testing.T) {
 	uint16Target := newNativeEventUint16()
-	uint16Ref, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(uint16Target)), AutomationVTUI2)
+	uint16Ref, err := newNativeAutomationEventByRefReference(unsafe.Pointer(uint16Target), AutomationVTUI2)
 	if err != nil { t.Fatal(err) }
 	defer uint16Ref.close()
 	if err := uint16Ref.Write(Long(65535)); err != nil { t.Fatal(err) }
@@ -1066,7 +1066,7 @@ func TestNativeAutomationEventByRefPromotedUnsignedWrites(t *testing.T) {
 	if *uint16Target != 65535 { t.Fatalf("VT_UI2 target changed after rejected write: %d", *uint16Target) }
 
 	uint32Target := newNativeEventUint32()
-	uint32Ref, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(uint32Target)), AutomationVTUI4)
+	uint32Ref, err := newNativeAutomationEventByRefReference(unsafe.Pointer(uint32Target), AutomationVTUI4)
 	if err != nil { t.Fatal(err) }
 	defer uint32Ref.close()
 	if err := uint32Ref.Write(LongLong(4294967295)); err != nil { t.Fatal(err) }
@@ -1077,7 +1077,7 @@ func TestNativeAutomationEventByRefPromotedUnsignedWrites(t *testing.T) {
 
 func TestNativeAutomationEventByRefAliasesSynchronizeConcurrentAccess(t *testing.T) {
 	var callerValue int32
-	pointer := uintptr(unsafe.Pointer(&callerValue))
+	pointer := unsafe.Pointer(&callerValue)
 	first, err := newNativeAutomationEventByRefReference(pointer, AutomationVTI4)
 	if err != nil { t.Fatal(err) }
 	second, err := newNativeAutomationEventByRefReference(pointer, AutomationVTI4)
@@ -1391,7 +1391,7 @@ func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansRepl
 		}
 	}()
 
-	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(caller)), AutomationVTVariant)
+	reference, err := newNativeAutomationEventByRefReference(unsafe.Pointer(caller), AutomationVTVariant)
 	if err != nil { t.Fatal(err) }
 	original := variantClearCall
 	defer func() { variantClearCall = original }()
