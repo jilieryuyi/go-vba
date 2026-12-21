@@ -4,7 +4,7 @@
 - Extended the existing `TestWALSnapshotPinnedTempCleanupContinuesAfterRestoreCollision` in `host_argument_platform_linux_test.go` to exercise two independent unsafe-temp quarantine validation failures with two concurrent replacement entries at the original names.
 - The regression verifies `errors.Is` preserves both injected causes and the restore collision sentinel; both replacement files and both quarantined symlinks survive; a third safe regular temp is still removed; and the pinned directory is synced exactly once for the batch.
 - No production code change was justified: the current cleanup loop already continues after each candidate failure and aggregates errors while syncing once after mutations.
-- No local Go test execution is claimed. Push workflow lookup for the test commit returned no run at inspection time; runner-backed validation remains pending. Existing main HEAD before this test commit had all three CI jobs queued, not passed.
+- No local Go test execution is claimed. Push run #28100 (ID `50866684952`) for the test commit is queued. Jobs API reports Linux Test, Windows native Automation, and macOS Unix validation all queued with `steps: null` and no logs; no Go test result is available. Runner-backed validation remains pending.
 - Plan update records implementation/test complete and runner-backed validation open. Registered-plan checkbox count after this update: 5405 / 8138 = 66.42% (registered task delivery ratio only, not VBA compatibility).
 
 ## 2026-12-22 — WAL acquire verification failure injection
