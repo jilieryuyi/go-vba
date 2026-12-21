@@ -628,6 +628,51 @@ func nativeAutomationValidateVariableMetadataValue(kind int32, hasValue bool, va
 	return nil
 }
 
+func nativeAutomationValidateVariableVARTYPE(declaredVARTYPE uint16, value *typelib.AutomationValue) error {
+	if value == nil {
+		return errors.New("constant VARDESC has no decoded VARIANT payload")
+	}
+	// User-defined aliases/enums and VT_VARIANT intentionally accept payloads
+	// whose concrete VARIANT kind is not encoded by the declared TYPEDESC.
+	if declaredVARTYPE&0xF000 != 0 {
+		return fmt.Errorf("declared VARDESC VARTYPE 0x%04X contains unsupported modifiers", declaredVARTYPE)
+	}
+	var expected typelib.VariantKind
+	known := true
+	switch declaredVARTYPE {
+	case 0: expected = typelib.VariantEmpty
+	case 1: expected = typelib.VariantNull
+	case 2: expected = typelib.VariantI2
+	case 3, 22: expected = typelib.VariantI4
+	case 4: expected = typelib.VariantR4
+	case 5: expected = typelib.VariantR8
+	case 6: expected = typelib.VariantCurrency
+	case 7: expected = typelib.VariantDate
+	case 8: expected = typelib.VariantBSTR
+	case 10: expected = typelib.VariantError
+	case 11: expected = typelib.VariantBool
+	case 12, 29: known = false
+	case 14: expected = typelib.VariantDecimal
+	case 16: expected = typelib.VariantI1
+	case 17: expected = typelib.VariantUI1
+	case 18: expected = typelib.VariantUI2
+	case 19, 23: expected = typelib.VariantUI4
+	case 20: expected = typelib.VariantI8
+	case 21: expected = typelib.VariantUI8
+	default: known = false
+	}
+	if !known {
+		return nil
+	}
+	if declaredVARTYPE == 10 && value.Kind == typelib.VariantMissing {
+		return nil
+	}
+	if value.Kind != expected {
+		return fmt.Errorf("declared VARDESC VARTYPE %d requires VARIANT kind %q, got %q", declaredVARTYPE, expected, value.Kind)
+	}
+	return nil
+}
+
 func nativeAutomationValidateVariableKind(kind int32) error {
 	switch kind {
 	case 0, 1, 2, 3: // VAR_PERINSTANCE, VAR_STATIC, VAR_CONST, VAR_DISPATCH
@@ -1423,6 +1468,11 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			}
 			if valueErr := nativeAutomationValidateVariableMetadataValue(desc.VariableKind, entry.HasValue, entry.Value); valueErr != nil {
 				return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d: %w", index, valueErr)
+			}
+			if entry.HasValue {
+				if typeErr := nativeAutomationValidateVariableVARTYPE(entry.VARTYPE, entry.Value); typeErr != nil {
+					return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, typeErr)
+				}
 			}
 			var names [1]uintptr
 			defer func() { nativeAutomationFreeBSTR(names[0]) }()
