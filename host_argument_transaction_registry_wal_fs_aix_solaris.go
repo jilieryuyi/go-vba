@@ -201,6 +201,10 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	if err != nil || !directoryInfo.IsDir() {
 		return errors.Join(fmt.Errorf("%w: pinned WAL directory is unavailable", ErrHostArgumentTransactionWALPathReplaced), err)
 	}
+	pathDirectoryInfo, pathErr := os.Stat(filepath.Dir(walPath))
+	if pathErr != nil || !pathDirectoryInfo.IsDir() || !os.SameFile(directoryInfo, pathDirectoryInfo) {
+		return fmt.Errorf("%w: WAL parent directory was replaced", ErrHostArgumentTransactionWALPathReplaced)
+	}
 	fd, err := unix.Openat(int(directory.Fd()), filepath.Base(walPath), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return fmt.Errorf("%w: reopen WAL relative to pinned directory: %v", ErrHostArgumentTransactionWALPathReplaced, err)
@@ -236,6 +240,10 @@ func verifyHostArgumentTransactionWALSnapshotDirectoryPath(directory *os.File, w
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("govba: pinned WAL snapshot handle is not a directory")
+	}
+	pathInfo, err := os.Stat(filepath.Dir(walPath))
+	if err != nil || !pathInfo.IsDir() || !os.SameFile(info, pathInfo) {
+		return fmt.Errorf("govba: WAL snapshot parent directory changed; refusing pathname cleanup")
 	}
 	return nil
 }

@@ -411,16 +411,7 @@ func TestAIXSolarisWALFilesAndSnapshotsUsePinnedDirectory(t *testing.T) {
 	if _, err := wal.Write([]byte("wal-data")); err != nil {
 		t.Fatal(err)
 	}
-	snapshotFD, err := unix.Openat(int(directory.Fd()), "registry.wal.snapshot", unix.O_CREAT|unix.O_EXCL|unix.O_WRONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot := os.NewFile(uintptr(snapshotFD), "registry.wal.snapshot")
-	if _, err := snapshot.Write([]byte("snapshot-data")); err != nil {
-		_ = snapshot.Close()
-		t.Fatal(err)
-	}
-	if err := snapshot.Close(); err != nil {
+	if err := os.WriteFile(walPath+".snapshot", []byte("snapshot-data"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, wal, nil); err != nil {
@@ -437,8 +428,8 @@ func TestAIXSolarisWALFilesAndSnapshotsUsePinnedDirectory(t *testing.T) {
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, wal, nil); err != nil {
-		t.Fatalf("verify WAL through pinned directory after parent rename: %v", err)
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, wal, nil); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("expected public WAL path replacement to be rejected, got %v", err)
 	}
 	got, err = readHostArgumentTransactionWALSnapshot(directory, walPath)
 	if err != nil || string(got) != "snapshot-data" {

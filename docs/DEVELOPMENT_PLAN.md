@@ -18141,3 +18141,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped AIX/Solaris regression coverage proving WAL verification and snapshot reads continue to address the original directory after its parent pathname is renamed and replaced.
 - [ ] Convert stale snapshot-temp enumeration/quarantine/removal to a verified atomic AIX/Solaris primitive. Until then, the conservative portable cleanup implementation remains in use and does not claim descriptor-relative per-entry cleanup.
 - [ ] Run gofmt, unit/race/vet and AIX/Solaris cross-compilation through allocated CI runners; queued Actions runs still provide no execution evidence.
+
+
+## 2026-12-22 — AIX/Solaris descriptor-path validation correction
+
+- [x] Confirm O_NONBLOCK and the other required open flags are present in the pinned x/sys v0.28.0 generated constants for both AIX/ppc64 and Solaris/amd64.
+- [x] Keep the path-identity checks required by pathname-based stale-temp cleanup; descriptor-relative WAL verification additionally checks the entry under the pinned directory.
+- [x] Keep snapshot reading descriptor-relative even after the public parent pathname changes, while rejecting cleanup that would fall back to a replaced pathname.
+- [x] Keep cross-platform tests free of unix-only imports because the grouped !linux test file also compiles on Windows.
+- [ ] Verify these changes on actual AIX/Solaris cross-compile runners; current Actions runs remain queued.
