@@ -1,3 +1,12 @@
+## 2026-12-22 — Windows WAL handle-delete failure and retry regression
+
+- [x] Extend the existing `host_argument_platform_windows_test.go`; no additional test file.
+- [x] Add `TestWindowsWALSnapshotTempHandleDeleteFailureCanRetryWithDeleteAccess`: open a stale temp through a read-only handle, require handle-based delete disposition to fail, close the failed handle, and verify payload preservation.
+- [x] Reopen the same entry relative to the pinned directory with the production `DELETE` access mask, validate single-link regular-file metadata, retry disposition, and verify the pathname is gone after close.
+- [x] Commit the regression and required metadata import on `main` (`597f360b`, `efb2a746`).
+- [ ] Run focused Windows test and native Windows CI. Runner execution remains pending while Actions jobs are queued.
+- Progress: the failure/close/reopen/retry lifecycle is now covered at the native handle helper level; actual filesystem-specific disposition timing remains to be confirmed on Windows CI.
+
 ## 2026-12-22 — Windows WAL snapshot-temp reparse replacement regression
 
 - [x] Extend the existing `host_argument_platform_windows_test.go`; no additional test file.
