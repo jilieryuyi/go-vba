@@ -17325,3 +17325,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Join inspection and close failures rather than discarding cleanup errors on early-return paths.
 - [ ] Runtime validation and CI remain pending runner assignment.
 - Progress: implementation committed as aaba64f7; runtime validation pending.
+## WAL writer lease creation cleanup error propagation
+
+- [x] Preserve marker-handle close errors when post-create `Stat` fails or the created entry is not a regular file.
+- [x] Preserve marker-handle close errors alongside write/flush failures and failed-create cleanup errors.
+- [ ] Runtime validation and CI remain pending runner assignment.
+- Progress: implementation committed as b80ffcbb; runtime validation pending.
