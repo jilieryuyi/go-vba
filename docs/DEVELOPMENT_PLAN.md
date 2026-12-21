@@ -1,3 +1,9 @@
+## 2026-12-22 — Standard Checkpoint post-truncate sync failure
+- [x] Add regression coverage for a standard Checkpoint whose Snapshot is published and WAL truncation succeeds, but WAL file Sync fails.
+- [x] Assert the failed handle is poisoned and reopening recovers the complete record from the already-published Snapshot despite an empty WAL.
+- [ ] Run focused, full, race, vet, and native platform CI validation; GitHub Actions runners remain queued.
+- Progress: standard Checkpoint now covers both partial-truncate and post-truncate-sync failure recovery in the consolidated test file; execution validation pending.
+
 ## 2026-12-22 — Standard WAL checkpoint partial-truncate recovery
 - [x] Add a regression for a crash-like partial WAL truncate after the standard (history-preserving) snapshot has been published.
 - [x] Verify reopening trusts the complete snapshot, repairs the incomplete old WAL tail, and retains the original sequence/record.

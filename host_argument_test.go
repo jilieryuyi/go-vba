@@ -32239,3 +32239,49 @@ func TestHostArgumentTransactionRegistryWALCheckpointRecoversAfterPartialTruncat
 		t.Fatalf("WAL size after recovery=%d; want 0 after incomplete old tail repair", info.Size())
 	}
 }
+
+
+// Source: host_argument_transaction_registry_wal_checkpoint_test.go
+func TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversPublishedSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-sync-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-sync-failure-recovery")
+	if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+		t.Fatalf("append sequence=%d err=%v; want sequence 1", sequence, err)
+	}
+
+	injectedFailure := errors.New("injected checkpoint WAL sync failure")
+	wal.syncFile = func() error { return injectedFailure }
+	if _, err := wal.Checkpoint(); !errors.Is(err, injectedFailure) {
+		t.Fatalf("Checkpoint error=%v; want injected sync failure", err)
+	}
+	if state := wal.State(); !state.Poisoned {
+		t.Fatalf("WAL state after post-truncate sync failure=%+v; want poisoned", state)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatalf("close after failed checkpoint: %v", err)
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != 0 {
+		t.Fatalf("WAL size after successful truncate=%d; want 0", info.Size())
+	}
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after checkpoint sync failure: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+		t.Fatalf("recovered checkpoint history=%+v; want original sequence-1 entry", entries)
+	}
+}
