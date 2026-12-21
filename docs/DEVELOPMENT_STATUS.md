@@ -1,3 +1,9 @@
+## 2026-12-22 — WAL writer lease retained-handle follow-up
+
+- Additional source fix `1ccb3465de1533c3d4f3a4a3ac0a7d4a48e7c232`: initial directory-entry durability sync now calls `Sync` on the retained directory handle, and failed-acquisition cleanup aggregates errors from closing that handle instead of discarding them.
+- Plan refinement `e2fe737f592be430aeea1f96f950685e72a4cc4b` records these additional completed sub-items. Still open: make marker removal and failed-create cleanup use the retained directory handle (not reopen the pathname), add grouped lifecycle regressions, and obtain actual test/CI results.
+- The latest known CI run #28218 (ID `50880058267`) remains queued on Linux, Windows, and macOS as of the last job inspection; no new run was returned for the documentation/source commits in this API lookup. No CI pass is claimed.
+
 ## 2026-12-22 — WAL writer lease retained parent-handle implementation checkpoint
 
 - Source commits: `8bb03702e9c7e6a8cd5707e608a34f3a1318fd7` retains a verified parent-directory handle in each active lease and uses that handle for directory sync; `114c83157d4510ce27cb8c6c3e76681746fa9f2b` keeps zero-ref bookkeeping intact if closing the retained handle fails; `09a781b607a95c8fc45c247251b32806a50f3c06` closes the old retained handle before a later acquire replaces the lease.
