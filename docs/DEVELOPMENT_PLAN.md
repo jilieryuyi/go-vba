@@ -1,3 +1,13 @@
+## 2026-12-22 — Linux post-quarantine replacement regression
+
+- [x] Add a narrowly scoped post-rename/pre-verification injection seam in `host_argument_transaction_registry_wal_fs_linux.go`; production behavior remains a no-op.
+- [x] Add `TestWALWriterLeaseMarkerRemovalRestoresQuarantineEntryReplacedBeforeVerification` to the existing `host_argument_platform_linux_test.go` rather than creating another test file.
+- [x] Deterministically replace the random quarantine entry after the atomic rename but before the helper opens it; verify the replacement is restored to the marker name and the displaced original inode remains intact.
+- [x] Keep the already-documented final identity-check-to-`unlinkat` interval explicit: this test covers replacement before verification, not an inode-conditional unlink guarantee.
+- [ ] Run the focused Linux test and full Linux/macOS/Windows CI on actual runners; the previous push run's jobs were still queued at the last inspection.
+- [ ] Continue platform-specific review of the non-Linux pathname removal fallback and document any platform-specific limitations without claiming equivalent Linux guarantees.
+- Progress: one additional deterministic quarantine-boundary case is implemented and committed in the grouped Linux test file; runtime validation is pending.
+
 ## 2026-12-22 — WAL directory trust contract documented
 
 - [x] Decide against silently enforcing restrictive permissions on existing WAL directories: that would be a compatibility-breaking mutation and would not validate platform ACL semantics consistently.
