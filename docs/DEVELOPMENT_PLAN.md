@@ -16210,3 +16210,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/runtime/automation_owned_reference_test.go`; no new test file.
 - [ ] Execute focused/full Go tests, race detector, and Windows native Automation/checkptr on assigned CI runners.
 - Progress: production fix `3f94068b0c8a12d6d389f1748d254f169ac21413`; regression test `802be7429318b8909024197df20019b207344319`; CI validation pending.
+
+## 2026-12-21 — Resource-scope and owned-reference cleanup handoff audit
+
+- [x] Re-audit `AutomationResourceScope.Close`, `AutomationResource.Close`, `Disown`, `TransferTo`, `TransferResourcesTo`, `OwnAfter`, and `WaitForClose` for lock ordering, close admission, dependency preservation, and late cleanup registration.
+- [x] Re-audit `AutomationOwnedReferenceCell.Write`, rejected-owner cleanup, `Close`, and `RetryCleanupStatus` for the close-vs-write cleanup handoff and re-entrant Release callbacks.
+- [x] Confirm the latest replacement cleanup handoff fix and grouped regression remain in `internal/runtime/automation_owned_reference.go` and `internal/runtime/automation_owned_reference_test.go`; no additional test file was introduced.
+- [x] Confirm resource-scope regressions remain grouped in `internal/runtime/automation_resources_test.go`.
+- [ ] Obtain actual runner-backed Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation results.
+- Progress: this audit found no additional confirmed production defect beyond the already committed Replace cleanup handoff fix. No speculative runtime change was made. Latest main HEAD at checkpoint: `550f7fa2550b1a8add8310661b09af4ec3daabc8`. Actions runs #27838–#27841 are queued with `runner_id=0` and no steps; these are not test passes or source-level failures. Issue #10 remains open for runner allocation. Continue adjacent ownership-lifecycle audits and address any actionable CI diagnostics without stopping implementation work.
