@@ -2882,3 +2882,53 @@ func TestRecoveryTempCleanupRetriesAfterQuarantineFailure(t *testing.T) {
 		t.Fatalf("retry did not remove original temp: %v", err)
 	}
 }
+
+
+func TestWALSnapshotPinnedTempCleanupRetriesDirectorySyncAfterPriorFailure(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"retry.tmp")
+	if err := os.WriteFile(temp, []byte("removed before failed directory sync"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	syncFailure := errors.New("injected first directory sync failure")
+	firstSyncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(got *os.File) error {
+		firstSyncCalls++
+		if got != directory {
+			t.Fatal("first sync callback received a different directory handle")
+		}
+		return syncFailure
+	})
+	if !errors.Is(err, syncFailure) {
+		t.Fatalf("first cleanup error = %v, want injected directory sync failure", err)
+	}
+	if firstSyncCalls != 1 {
+		t.Fatalf("first directory sync calls = %d, want 1", firstSyncCalls)
+	}
+	if _, statErr := os.Lstat(temp); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("stale temp remains after first cleanup: %v", statErr)
+	}
+
+	retrySyncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithSync(directory, walPath, walFile, func(got *os.File) error {
+		retrySyncCalls++
+		if got != directory {
+			t.Fatal("retry sync callback received a different directory handle")
+		}
+		return got.Sync()
+	})
+	if err != nil {
+		t.Fatalf("retry cleanup and directory sync: %v", err)
+	}
+	if retrySyncCalls != 1 {
+		t.Fatalf("retry directory sync calls = %d, want 1 even with no remaining temp entries", retrySyncCalls)
+	}
+}
