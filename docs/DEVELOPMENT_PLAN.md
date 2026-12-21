@@ -16756,4 +16756,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Mark the directory dirty only when a regular temp was actually removed; an already-absent entry no longer triggers an unnecessary directory sync.
 - [x] Add a regression to the existing Linux platform test group: a lexically earlier symlink is rejected and preserved, a later regular orphan is still removed, and the symlink target remains unchanged.
 - [ ] Run focused WAL temp-cleanup/checkpoint tests, full Linux/macOS/Windows suites, race tests, and Vet; verify actual CI logs.
-- Progress: implementation committed as `71fbbffef911ca8565ca475036509fb0d781e443`; regression committed as `8da173e65c2a896b427d708bd996acca151f7ab9`. The previous HEAD's run #28021 remains queued with no assigned runners; new commit validation is pending.
+- Progress: implementation committed as `71fbbffef911ca8565ca475036509fb0d781e443`; regression committed as `8da173e65c2a896b427d708bd996acca151f7ab9`. The previous HEAD's run #28021 and this change's run #28023 are both queued with Linux, macOS, and Windows jobs unassigned; no runtime result is available yet.
