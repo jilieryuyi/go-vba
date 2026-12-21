@@ -2,9 +2,11 @@
 package govba
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -58,5 +60,53 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsHardLinkAliasOnUnix(
 	}
 	if err := wal.VerifyPathIdentity(); err != nil {
 		t.Fatalf("VerifyPathIdentity after alias removal: %v", err)
+	}
+}
+
+
+func TestPortableWALSnapshotRejectsReplacedParentDirectory(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux opens snapshots relative to the pinned directory handle")
+	}
+	parent := t.TempDir()
+	directoryPath := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	if err := os.WriteFile(walPath+".snapshot", []byte("original snapshot"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directoryPath, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("replacement snapshot must not be read")
+	if err := os.WriteFile(walPath+".snapshot", replacement, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := statHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
+		t.Fatal("snapshot stat accepted a replaced parent directory")
+	}
+	if file, err := openHostArgumentTransactionWALSnapshot(directory, walPath); err == nil {
+		_ = file.Close()
+		t.Fatal("snapshot open accepted a replaced parent directory")
+	}
+	got, err := os.ReadFile(walPath + ".snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement snapshot changed: got %q, want %q", got, replacement)
 	}
 }
