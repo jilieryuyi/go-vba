@@ -1474,3 +1474,41 @@ func TestNativeDISPPARAMSByRefSyncRejectsClosingScope(t *testing.T) {
 		t.Fatalf("scope not clean after rejected sync: %#v", status)
 	}
 }
+
+
+func TestNativeDISPPARAMSTransactionOperationsSerialize(t *testing.T) {
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(AutomationInvokeCall{}, &scope)
+	if err != nil { t.Fatal(err) }
+	native.transactionMu.Lock()
+	closeStarted := make(chan struct{})
+	closeDone := make(chan error, 1)
+	go func() {
+		close(closeStarted)
+		closeDone <- native.CloseTransactions()
+	}()
+	statusStarted := make(chan struct{})
+	statusDone := make(chan NativeAutomationByRefSyncStatus, 1)
+	go func() {
+		close(statusStarted)
+		statusDone <- native.ByRefStatus()
+	}()
+	<-closeStarted
+	<-statusStarted
+	select {
+	case err := <-closeDone:
+		native.transactionMu.Unlock()
+		t.Fatalf("CloseTransactions bypassed transaction serialization: %v", err)
+	case <-time.After(25 * time.Millisecond):
+	}
+	select {
+	case <-statusDone:
+		native.transactionMu.Unlock()
+		t.Fatal("ByRefStatus bypassed transaction serialization")
+	case <-time.After(25 * time.Millisecond):
+	}
+	native.transactionMu.Unlock()
+	if err := <-closeDone; err != nil { t.Fatalf("CloseTransactions: %v", err) }
+	<-statusDone
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
