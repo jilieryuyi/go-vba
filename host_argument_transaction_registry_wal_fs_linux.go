@@ -179,6 +179,15 @@ func removeHostArgumentTransactionWALLeaseMarkerWithHooks(
 	if err != nil || !openedDirectoryInfo.IsDir() || !os.SameFile(directoryInfo, openedDirectoryInfo) {
 		return fmt.Errorf("govba: WAL writer lease directory changed; refusing anchored removal")
 	}
+	// The quarantine rename and inode check cannot make the final unlink
+	// conditional on inode identity. Restrict the directory to its owner so
+	// unrelated users cannot replace the random quarantine entry between the
+	// check and unlink. Same-UID processes and ACL-based grants remain within
+	// the caller's trust boundary.
+	directoryStat, ok := openedDirectoryInfo.Sys().(*syscall.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || openedDirectoryInfo.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: WAL writer lease directory must be owned by the effective user and not group/world-writable")
+	}
 	markerName := filepath.Base(path)
 	markerFD, err := syscall.Openat(dirFD, markerName, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
