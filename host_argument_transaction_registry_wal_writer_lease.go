@@ -216,9 +216,41 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		return fmt.Errorf("govba: WAL writer is active in this process")
 	}
 	lockPath := absolute + ".writer-lock"
-	data, err := os.ReadFile(lockPath)
+	parentPath := filepath.Dir(lockPath)
+	parentInfo, err := os.Stat(parentPath)
+	if err != nil {
+		return fmt.Errorf("govba: inspect stale WAL writer lease directory: %w", err)
+	}
+	if !parentInfo.IsDir() {
+		return fmt.Errorf("govba: stale WAL writer lease parent is not a directory")
+	}
+	markerInfo, err := os.Lstat(lockPath)
 	if err != nil {
 		return err
+	}
+	if !markerInfo.Mode().IsRegular() {
+		return fmt.Errorf("govba: stale WAL writer lease marker is not a regular file; refusing cleanup")
+	}
+	marker, err := os.Open(lockPath)
+	if err != nil {
+		return err
+	}
+	openedInfo, statErr := marker.Stat()
+	if statErr != nil {
+		_ = marker.Close()
+		return fmt.Errorf("govba: inspect stale WAL writer lease marker: %w", statErr)
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
+		_ = marker.Close()
+		return fmt.Errorf("govba: stale WAL writer lease marker changed during inspection; refusing cleanup")
+	}
+	data, readErr := io.ReadAll(marker)
+	closeErr := marker.Close()
+	if readErr != nil {
+		return fmt.Errorf("govba: read stale WAL writer lease marker: %w", readErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("govba: close stale WAL writer lease marker: %w", closeErr)
 	}
 	var record hostArgumentTransactionWALWriterLeaseRecord
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -253,10 +285,21 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	// JSON. The explicit operator verification above the API boundary is the
 	// authority for removing such an incomplete marker. A syntactically
 	// complete marker, however, must pass the strict validation above.
+	currentParent, err := os.Stat(parentPath)
+	if err != nil || !currentParent.IsDir() || !os.SameFile(parentInfo, currentParent) {
+		return fmt.Errorf("govba: stale WAL writer lease directory changed; refusing cleanup")
+	}
+	currentMarker, err := os.Lstat(lockPath)
+	if err != nil {
+		return err
+	}
+	if !currentMarker.Mode().IsRegular() || !os.SameFile(markerInfo, currentMarker) {
+		return fmt.Errorf("govba: stale WAL writer lease marker changed before removal; refusing cleanup")
+	}
 	if err := os.Remove(lockPath); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease: %w", err)
 	}
-	if err := syncWALSnapshotDirectory(filepath.Dir(lockPath)); err != nil {
+	if err := syncWALSnapshotDirectory(parentPath); err != nil {
 		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
 	return nil
