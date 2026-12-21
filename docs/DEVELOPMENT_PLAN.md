@@ -17224,3 +17224,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add `TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire` to the existing `host_argument_test.go`: inject a one-shot sync failure after marker removal, assert the marker is absent and zero-reference ownership is retained, then reacquire and assert cleanup sync is retried before a new lease is published.
 - [ ] Run the focused writer-lease tests, full Linux suite, race, Vet, and native Windows/macOS jobs; latest workflow runs remain queued, so source changes are not yet runtime-validated.
 - Progress: regression and deterministic fault-injection seam committed; runner-backed validation pending.
+
+ 
+## 2026-12-22 — WAL writer lease reference-count exhaustion
+
+- [x] Guard same-process writer-lease reuse against signed integer reference-count overflow; return an explicit error before incrementing.
+- [x] Add `TestWALWriterLeaseReferenceCountExhaustionFailsClosed` to the existing `host_argument_test.go`; force the internal count to max int and verify acquire is rejected, the count is unchanged, and the marker remains present.
+- [x] Keep the existing final-release sync retry regression and the new overflow regression together in the WAL lease test section; no new test file.
+- [ ] Runtime validation pending; latest GitHub Actions runs have remained queued. Recheck Linux, Windows, and macOS runner results after this commit.
+- Progress: overflow guard and regression committed; runtime validation not yet available.
