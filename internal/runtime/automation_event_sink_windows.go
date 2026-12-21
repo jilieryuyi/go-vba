@@ -833,11 +833,11 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if !ok { return Variant{}, fmt.Errorf("unsupported event ByRef VARIANT payload VARTYPE %#x", argument.VARTYPE) }
 		value = AutomationValue{VARTYPE: argument.VARTYPE, Value: payload}
 	case AutomationVTBSTR:
-		bstr := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(reference.pointer), 8)))
-		length, _, _ := nativeEventSysStringLen.Call(bstr)
+		bstr := *(*unsafe.Pointer)(reference.pointer)
+		length, _, _ := nativeEventSysStringLen.Call(uintptr(bstr))
 		if length > uintptr(^uint(0)>>1) { return Variant{}, errors.New("event ByRef BSTR exceeds Go int limit") }
 		units := make([]uint16, int(length))
-		if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(bstr)), int(length))) }
+		if length != 0 { copy(units, unsafe.Slice((*uint16)(bstr), int(length))) }
 		value = AutomationValue{VARTYPE: AutomationVTBSTR, Value: AutomationBSTR{Units: units}.String()}
 	default:
 		return Variant{}, fmt.Errorf("unsupported event ByRef VARTYPE %#x", reference.base)
@@ -1179,12 +1179,12 @@ func copyNativeAutomationEventArgument(pointer unsafe.Pointer) (NativeAutomation
 		if err != nil { return result, err }
 		result.Decimal = decimal
 	case AutomationVTBSTR:
-		bstr := uintptr(binary.LittleEndian.Uint64(bytes[8:16]))
-		if bstr != 0 {
-			length, _, _ := nativeEventSysStringLen.Call(bstr)
+		bstr := *(*unsafe.Pointer)(unsafe.Pointer(&bytes[8]))
+		if bstr != nil {
+			length, _, _ := nativeEventSysStringLen.Call(uintptr(bstr))
 			if length > uintptr(^uint(0)>>1) { return result, errors.New("event BSTR exceeds Go int limit") }
 			units := make([]uint16, int(length))
-			if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(bstr)), int(length))) }
+			if length != 0 { copy(units, unsafe.Slice((*uint16)(bstr), int(length))) }
 			result.String = AutomationBSTR{Units: units}
 		}
 	default:
