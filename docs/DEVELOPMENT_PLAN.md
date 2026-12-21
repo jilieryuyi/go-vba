@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL stale snapshot-temp symlink cleanup regression
+
+- [x] Add `TestCleanupStaleWALSnapshotTempsAtDirectoryRejectsSymlink` beside the existing stale snapshot-temp cleanup tests in `host_argument_test.go`.
+- [x] Exercise the shared pinned-directory cleanup entry point with a matching stale-temp symlink to an external sentinel; require cleanup to fail closed, preserve the symlink, and leave the target bytes unchanged.
+- [x] Retain and close both WAL directory and WAL file handles in the test. Skip only when the host cannot create symlinks.
+- [x] Commit regression on `main` as `716da6c5`.
+- [ ] Run focused/full/race/vet and native Linux/Windows/macOS CI. No runner execution evidence has been established for this new commit yet; keep validation pending.
+- Progress: regression source committed; runtime validation pending. Existing CI runner allocation blocker remains tracked in Issue #10.
+
 ## 2026-12-22 — WAL lease marker symlink-open test resource ownership correction
 
 - [x] Re-audit the new symlink-open regression after commit and identify that the WAL file returned by `openHostArgumentTransactionWALFiles` was not retained/closed by the test.
