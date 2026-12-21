@@ -2886,3 +2886,46 @@ func TestReDimPreserveRetainsFailedRollbackCleanupForRetry(t *testing.T) {
 		t.Fatalf("close source array: %v", err)
 	}
 }
+
+func TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases(t *testing.T) {
+	failedState := &redimRetryReleaseState{failNext: true}
+	succeededState := &redimRetryReleaseState{}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 2}}, Nothing())
+	if err != nil {
+		t.Fatalf("create source array: %v", err)
+	}
+	if err := array.SetElement(0, ObjectValue(&redimRetryReleaseObject{state: failedState})); err != nil {
+		t.Fatalf("set first source element: %v", err)
+	}
+	if err := array.SetElement(1, ObjectValue(&redimRetryReleaseObject{state: succeededState})); err != nil {
+		t.Fatalf("set second source element: %v", err)
+	}
+	array.array[2] = ObjectValue(&failingCloneOwnedObject{
+		state: &ownedVariantObjectState{},
+		err:   errors.New("injected final preserved-element AddRef failure"),
+	})
+
+	_, err = array.ReDim([]ArrayBound{{Lower: 0, Upper: 3}}, true)
+	if err == nil || !strings.Contains(err.Error(), "injected final preserved-element AddRef failure") {
+		t.Fatalf("ReDim error = %v, want final preserved-element retain failure", err)
+	}
+	if failedState.releases != 1 || succeededState.releases != 1 {
+		t.Fatalf("initial rollback releases = failed:%d succeeded:%d, want 1/1", failedState.releases, succeededState.releases)
+	}
+	if got := len(array.cleanup.pending); got != 1 {
+		t.Fatalf("retained rollback cleanup entries = %d, want only the failed lease", got)
+	}
+
+	if err := array.cleanupState().drain(); err != nil {
+		t.Fatalf("retry retained ReDim rollback cleanup: %v", err)
+	}
+	if failedState.releases != 2 || succeededState.releases != 1 {
+		t.Fatalf("releases after retry = failed:%d succeeded:%d, want 2/1", failedState.releases, succeededState.releases)
+	}
+	if got := len(array.cleanup.pending); got != 0 {
+		t.Fatalf("pending rollback cleanup after retry = %d, want 0", got)
+	}
+	if err := CloseOwnedObjectReferences(array); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+}
