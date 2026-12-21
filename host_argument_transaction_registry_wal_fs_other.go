@@ -1,4 +1,4 @@
-//go:build !linux && !windows
+//go:build !linux
 
 package govba
 
@@ -56,6 +56,3 @@ func openHostArgumentTransactionWALSnapshot(_ *os.File, walPath string) (*os.Fil
 	return os.Open(walPath + ".snapshot")
 }
 
-// Platforms without a portable link-count API retain their existing path
-// identity checks; platform-specific implementations may strengthen this.
-func verifyHostArgumentTransactionWALSingleLink(_ *os.File) error { return nil }
