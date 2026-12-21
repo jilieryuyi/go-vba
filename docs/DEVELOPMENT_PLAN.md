@@ -13069,3 +13069,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows amd64 SAFEARRAY/Automation/Vet and Linux full suite.
 - Progress: A2/A3 now has explicit failed-PutElement reference-count rollback coverage in addition to successful VT_DISPATCH/VT_UNKNOWN copy coverage; runtime validation pending.
 - Commit: 585fb6be61a612fab3d5ea8ae175f58106e1983d.
+
+
+## 2026-12-21 — SAFEARRAY VT_UNKNOWN VariantClear retry
+
+- [x] Add a regression for successful SafeArrayPutElement followed by a failed temporary VT_UNKNOWN VariantClear.
+- [x] Verify failed cleanup retains the temporary interface reference and prevents SAFEARRAY destruction until scope cleanup retries VariantClear.
+- [x] Verify retry releases the temporary reference once, destroys the array-owned copy once, and leaves the adopted IUnknown reference independently owned.
+- [ ] Execute Windows amd64 Automation tests/Vet and Linux full suite; Actions are queued.
+- Progress: A2/A3 failure-path coverage now includes both PutElement failure rollback and VariantClear retry for COM interface elements.
+- Commit: 67d52392b1ca37a4ab6bfdea30b6494ad74299e5.
