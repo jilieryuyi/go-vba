@@ -601,6 +601,9 @@ func TestNativeAutomationValidateVariableVARTYPE(t *testing.T) {
 		{name: "mismatched date", declared: 7, value: typelib.AutomationValue{Kind: typelib.VariantR8, Float64: 1}, wantError: true},
 		{name: "mismatched string", declared: 8, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
 		{name: "unsupported modifier", declared: 0x2003, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
+		{name: "unsupported pointer type", declared: 26, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
+		{name: "unsupported void type", declared: 24, value: typelib.AutomationValue{Kind: typelib.VariantEmpty}, wantError: true},
+		{name: "unknown declared type", declared: 0xffff, value: typelib.AutomationValue{Kind: typelib.VariantI4}, wantError: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := nativeAutomationValidateVariableVARTYPE(tc.declared, &tc.value)

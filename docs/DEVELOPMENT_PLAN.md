@@ -1,3 +1,11 @@
+## 2026-12-21 — Reject unsupported declared VARDESC VARTYPEs
+
+- [x] Restrict permissive payload matching to the two intentional cases: VT_VARIANT and VT_USERDEFINED.
+- [x] Reject unknown and non-constant-compatible declared types instead of silently accepting them.
+- [x] Add grouped regression cases for VT_PTR, VT_VOID, and an unknown VARTYPE in the existing TypeLib test module.
+- [ ] Validate on Windows native runner and Linux CI/cross-compilation; current Actions runs have not started jobs.
+- Progress: validation hardening and regression tests committed; execution awaits Actions.
+
 ## 2026-12-21 — TypeLib constant VARTYPE compatibility matrix
 
 - [x] Expand the existing grouped native TypeLib validation table across all supported scalar VARTYPE-to-VARIANT mappings, including signed/unsigned widths, currency, date, decimal, error, and Boolean.

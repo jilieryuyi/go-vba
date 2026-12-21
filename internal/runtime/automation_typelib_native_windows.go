@@ -786,8 +786,10 @@ func nativeAutomationValidateVariableVARTYPE(declaredVARTYPE uint16, value *type
 	if declaredVARTYPE&0xF000 != 0 {
 		return fmt.Errorf("declared VARDESC VARTYPE 0x%04X contains unsupported modifiers", declaredVARTYPE)
 	}
+	if declaredVARTYPE == 12 || declaredVARTYPE == 29 {
+		return nil
+	}
 	var expected typelib.VariantKind
-	known := true
 	switch declaredVARTYPE {
 	case 0: expected = typelib.VariantEmpty
 	case 1: expected = typelib.VariantNull
@@ -800,7 +802,6 @@ func nativeAutomationValidateVariableVARTYPE(declaredVARTYPE uint16, value *type
 	case 8: expected = typelib.VariantBSTR
 	case 10: expected = typelib.VariantError
 	case 11: expected = typelib.VariantBool
-	case 12, 29: known = false
 	case 14: expected = typelib.VariantDecimal
 	case 16: expected = typelib.VariantI1
 	case 17: expected = typelib.VariantUI1
@@ -808,10 +809,8 @@ func nativeAutomationValidateVariableVARTYPE(declaredVARTYPE uint16, value *type
 	case 19, 23: expected = typelib.VariantUI4
 	case 20: expected = typelib.VariantI8
 	case 21: expected = typelib.VariantUI8
-	default: known = false
-	}
-	if !known {
-		return nil
+	default:
+		return fmt.Errorf("unsupported declared VARDESC VARTYPE %d", declaredVARTYPE)
 	}
 	if declaredVARTYPE == 10 && value.Kind == typelib.VariantMissing {
 		return nil
