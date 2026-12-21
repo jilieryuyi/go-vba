@@ -1236,6 +1236,10 @@ func TestNativeAutomationEventCallNormalizesDispEParamNotFound(t *testing.T) {
 
 
 func TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR(t *testing.T) {
+	if got := unsafe.Sizeof(nativeEventEXCEPINFO{}); got != 64 { t.Fatalf("EXCEPINFO size=%d want=64", got) }
+	if got := unsafe.Offsetof(nativeEventEXCEPINFO{}.Source); got != 8 { t.Fatalf("EXCEPINFO Source offset=%d want=8", got) }
+	if got := unsafe.Offsetof(nativeEventEXCEPINFO{}.Description); got != 16 { t.Fatalf("EXCEPINFO Description offset=%d want=16", got) }
+	if got := unsafe.Offsetof(nativeEventEXCEPINFO{}.HelpFile); got != 24 { t.Fatalf("EXCEPINFO HelpFile offset=%d want=24", got) }
 	info := newNativeEventEXCEPINFO()
 	cause := errors.New("event callback conversion failed")
 	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(info)), cause)
