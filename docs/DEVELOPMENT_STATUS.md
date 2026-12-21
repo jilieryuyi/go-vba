@@ -25170,3 +25170,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Reverted the unnecessary GOOS-specific narrowing immediately. Final test constraint remains `//go:build unix` in the existing `host_argument_platform_unix_test.go`.
 - Correction commit: `06f93c663aedf1d13200cf4e4609ea9a8352fa4e`. The transient edit commit was `62ec6f7906d90723f1501feac39a82e11dd755a1`.
 - No source/test coverage gap is claimed from this build tag. No local test execution is claimed. The preceding run #27894 had all Linux, macOS, and Windows jobs queued without runner execution; CI for the correction commit is being tracked separately.
+
+
+## 2026-12-22 — Strict stale WAL writer-marker validation
+
+- Audited `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease`: a syntactically complete marker was decoded with permissive `json.Unmarshal`, allowing duplicate JSON keys and unknown fields to pass the structural check.
+- Complete marker JSON now requires unique keys, known fields only, exactly one JSON value, supported version and canonical WAL path, positive PID, a 16-byte hex token, and a valid RFC3339Nano creation timestamp. Invalid complete markers are retained and rejected, not deleted.
+- Deliberately preserved recovery for syntactically incomplete marker JSON: after explicit operator verification that no writer can access the WAL, an interrupted marker can still be removed.
+- Added six regression cases to the existing `host_argument_test.go`; each verifies cleanup rejects the invalid marker and preserves its exact bytes. No new test file was created.
+- Commits: implementation `1ad90698f3cee29c47a4339f420328902cc37b7d`; tests `04358c0b1ed4ca20831f520f1002c7be0bd42d0b`.
+- Validation: no local Go test execution is claimed. Run #27900 (ID `50845067429`) still has Linux, Windows, and macOS jobs queued with no steps/logs. A push-run lookup for the regression commit returned no run at the time of this update. CI remains unverified, not passed.
