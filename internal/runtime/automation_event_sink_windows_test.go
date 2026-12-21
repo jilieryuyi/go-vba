@@ -570,6 +570,41 @@ func TestNativeAutomationEventSinkRejectsObjectReferenceDefaults(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationEventArgumentsValidateDefaultsOutsideSinkConstruction(t *testing.T) {
+	object := ObjectValue(&struct{}{})
+	cases := []struct {
+		name string
+		value Variant
+	}{
+		{name: "direct object", value: object},
+		{name: "nested array", value: Array([]Variant{Array([]Variant{object})})},
+		{name: "nested UDT field", value: UserDefinedValue("Payload", map[string]Variant{"Target": object})},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := (NativeAutomationEventCall{DISPID: 15}).AutomationArguments([]NativeAutomationEventParameter{{
+				Name: "Target", Optional: true, HasDefault: true, Default: test.value,
+			}})
+			if err == nil || !strings.Contains(err.Error(), "object-reference default") {
+				t.Fatalf("AutomationArguments error=%v; want object-reference default rejection", err)
+			}
+		})
+	}
+}
+
+func TestNativeAutomationEventArgumentsIgnoreUnsetDefaults(t *testing.T) {
+	arguments, err := (NativeAutomationEventCall{DISPID: 16}).AutomationArguments([]NativeAutomationEventParameter{{
+		Name: "Target", Optional: true, Default: ObjectValue(&struct{}{}),
+	}})
+	if err != nil { t.Fatal(err) }
+	if len(arguments) != 1 || !arguments[0].Missing {
+		t.Fatalf("mapped optional argument=%+v; want one Missing argument", arguments)
+	}
+	if variantContainsObjectReference(arguments[0].Default) {
+		t.Fatal("unset default leaked an unowned object reference into mapped metadata")
+	}
+}
+
 func TestNativeAutomationEventSinkMetadataRejectsDuplicateMembers(t *testing.T) {
 	iid := NativeAutomationInterfaceID{Data1: 0x10203041, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
 	_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
