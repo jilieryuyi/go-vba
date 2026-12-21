@@ -1,3 +1,14 @@
+## Continuation — 2026-12-22 00:42 +08:00
+
+- Current main HEAD at handoff: `40ebb274823e81f731d731dd901b4f5303dc3e64` (plan documentation commit); latest source/test commit: `0da1a0bd511abe1d3d0935221c01a2714145ab0b`.
+- Added a grouped WAL failed-acquire cleanup guard regression in the existing `host_argument_test.go`. It proves parent-directory replacement prevents cleanup and preserves the replacement marker. It does not yet drive the complete acquire path with injected verification failure.
+- Plan updated in `docs/DEVELOPMENT_PLAN.md`; status checkpoint recorded in `docs/DEVELOPMENT_STATUS.md`.
+- Actions run #27937 (ID `50849248376`) for the source/test commit remains queued; no runner-backed result is available. Run #27936 has three queued jobs (Windows native Automation, macOS Unix validation, Linux Go 1.23), all without steps/logs.
+- Next: introduce deterministic verification-boundary failure injection, add complete acquire-path assertions (including original error preservation and marker cleanup), then continue platform-specific unlink semantics. Do not mark CI validation complete until actual jobs execute.
+- Continue directly on `main`; keep same-module regressions in `host_argument_test.go`.
+
+---
+
 ## Continuation — 2026-12-21 18:12 +08:00
 
 - Latest code/test commit: `6c38166f39eadbd04ce7405fa3d7e1485143fe64`; plan update: `31b86caf0fedddac9852779fd4b9805a3bc2d61b`; status update: `3a34c6d51a0282eccfef1d531befc8befadfc10c`.
