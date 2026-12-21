@@ -5986,6 +5986,18 @@ func TestGetFileUDTRecordPreflightsRecordLengthAndDestination(t *testing.T) {
 		t.Fatalf("stream position after invalid destination = %d, %v; want 3", position, err)
 	}
 
+	// Reject an impossible VBA Long record number before inspecting the
+	// destination or touching stream/EOF bookkeeping.
+	if _, err := ctx.GetFileUDTRecord(33, math.MaxInt32+1, layout, wrongDestination); err == nil || !strings.Contains(err.Error(), "exceeds the VBA Long maximum") {
+		t.Fatalf("GetFileUDTRecord invalid record error = %v, want VBA Long range error", err)
+	}
+	if position, err := stream.Seek(0, 1); err != nil || position != 3 {
+		t.Fatalf("stream position after invalid record = %d, %v; want 3", position, err)
+	}
+	if got, err := ctx.Loc(33); err != nil || got != 1 {
+		t.Fatalf("Random Loc after invalid record = %d, %v; want prior record 1", got, err)
+	}
+
 	extraFieldDestination := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
 		"Left": runtime.Long(0), "Right": runtime.Long(0), "Unexpected": runtime.Long(99),
 	})
