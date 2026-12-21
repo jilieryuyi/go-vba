@@ -1,3 +1,11 @@
+## CI checkpoint — Event Sink public argument adapter
+
+- Main HEAD: `c564e3e199ac718e7bfa92c39c64df3171d20911` (`fix(event-sink): reject apartment changes during close`).
+- Latest push Actions run #27677 (ID `50815464591`) is `pending`; Jobs API currently returns an empty list. This is not a test pass or a Go test failure.
+- The latest commit includes Event Sink apartment teardown protection, parameter direction normalization in the public argument adapter, and grouped Windows regression coverage.
+- Required runner-backed checks remain pending: Windows native Automation tests, Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation.
+- CI blocker Issue #10 remains open; continue independent code and test work while monitoring for actual runner jobs/logs.
+
 ## CI checkpoint — SAFEARRAY/CARRAY recursion-depth expansion
 
 - Source/test commit: `6c38166f39eadbd04ce7405fa3d7e1485143fe64`.
