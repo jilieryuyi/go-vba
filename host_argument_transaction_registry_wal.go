@@ -320,13 +320,7 @@ func (w *HostArgumentTransactionRegistryWAL) Close() error {
 	directoryErr := w.directory.Close()
 	leaseErr := releaseHostArgumentTransactionWALWriterLease(w.path, w.writerLease)
 	w.writerLease = nil
-	if fileErr != nil {
-		return fileErr
-	}
-	if directoryErr != nil {
-		return directoryErr
-	}
-	return leaseErr
+	return errors.Join(fileErr, directoryErr, leaseErr)
 }
 
 // refreshFromDiskIfChanged keeps the in-memory history and current-state
