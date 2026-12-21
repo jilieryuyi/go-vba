@@ -17278,3 +17278,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing Windows platform test file; no new file or production hook.
 - [ ] Run the focused Windows test and native suite, plus Linux/macOS regression, race and Vet; CI runner execution remains pending.
 - Progress: regression committed as `e55779a6`; source audit found the production guard already present, so no unnecessary production change was made.
+## 2026-12-22 — Complete Windows WAL open, identity, and snapshot helpers
+
+- [x] Audit platform build-tag coverage and identify that the Windows WAL filesystem file lacked the shared open/verify/snapshot helper implementations present in Linux and portable builds.
+- [x] Implement Windows WAL open and path-identity verification with handle-based `GetFileInformationByHandle` checks; reject directories, reparse points, and files whose `NumberOfLinks` is not exactly one.
+- [x] Implement Windows snapshot open/read/stat helpers with the same single-link validation; preserve the documented portable pathname identity boundary rather than claiming Linux-equivalent directory-relative race resistance.
+- [x] Add `TestWindowsWALSnapshotOpenRejectsHardLinkAlias` to the existing Windows platform test file; assert both read and stat reject aliases and preserve both names and payload.
+- [x] Keep all regressions in `host_argument_platform_windows_test.go`; no new test file.
+- [ ] Verify Windows compile and native tests, then Linux/macOS regression, race and Vet. CI runner execution remains pending; no local Windows runner is available in this workflow.
+- Progress: Windows helper implementation committed in `5c10d492`, import correction in `e6ca49c2`, and grouped regression in `bbb74c4e`; runtime validation pending.
