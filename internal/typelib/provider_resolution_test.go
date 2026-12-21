@@ -566,3 +566,44 @@ func TestResolveInterfaceInheritanceWithProviderHonorsCanceledContextBeforeExter
 		t.Fatalf("resolution error = %v, want context.Canceled", err)
 	}
 }
+
+
+func TestResolveInterfaceMembersWithProviderReusesDeclaringLibrarySnapshot(t *testing.T) {
+	externalIdentity := Identity{GUID: "{MEMBER-SNAPSHOT-EXTERNAL}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalIdentity,
+		Name: "MemberSnapshotExternal",
+		Types: []Type{
+			{Name: "IFirst", Kind: KindInterface, Members: []Member{{Name: "First", Kind: MemberMethod, InvokeKind: InvokeMethod}}},
+			{Name: "ISecond", Kind: KindInterface, Members: []Member{{Name: "Second", Kind: MemberMethod, InvokeKind: InvokeMethod}}},
+		},
+	}
+	root := &Library{
+		Identity: Identity{GUID: "{MEMBER-SNAPSHOT-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "MemberSnapshotRoot",
+		References: []Identity{externalIdentity},
+		Types: []Type{{
+			Name: "IRoot", Kind: KindInterface,
+			Members: []Member{{Name: "Root", Kind: MemberMethod, InvokeKind: InvokeMethod}},
+			ImplementedInterfaces: []ImplementedInterface{
+				{Reference: TypeReference{Name: "IFirst", Library: &externalIdentity}},
+				{Reference: TypeReference{Name: "ISecond", Library: &externalIdentity}},
+			},
+		}},
+	}
+	loads := 0
+	provider := resolverProviderFunc(func(context.Context, Identity) (*Library, error) {
+		loads++
+		return external.Clone(), nil
+	})
+	members, err := root.ResolveInterfaceMembersWithProvider(context.Background(), provider, TypeReference{Name: "IRoot"})
+	if err != nil {
+		t.Fatalf("resolve inherited members: %v", err)
+	}
+	if loads != 2 {
+		t.Fatalf("external snapshot loads = %d, want 2 (one inheritance traversal and one member snapshot)", loads)
+	}
+	if len(members) != 3 {
+		t.Fatalf("resolved members = %d, want root plus two external declarations", len(members))
+	}
+}
