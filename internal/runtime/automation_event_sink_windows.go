@@ -1011,7 +1011,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		}
 		var clearErr error
 		callbackErr := runNativeAutomationCallback("VariantClear event ByRef target", func() error {
-			hr := variantClearCall(uintptr(reference.pointer))
+			hr := variantClearCall(reference.pointer)
 			if int32(uint32(hr)) < 0 {
 				clearErr = fmt.Errorf("VariantClear event ByRef target failed with HRESULT %#x", uint32(hr))
 			}
