@@ -1,3 +1,12 @@
+## 2026-12-21 — Consistent provider-free local CoClass resolution
+
+- [x] Extend the provider-on-demand contract to `ResolveCoClassInterfacesWithProvider`: local implemented/default/source interface references can resolve without a Provider.
+- [x] Preserve a descriptive error when a local CoClass references an external library and no Provider is supplied; the shared referenced-library loader owns that check.
+- [x] Add one consolidated regression in `internal/typelib/provider_resolution_test.go` for local default/implemented interface success and external-reference rejection.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows amd64/arm64 CI; inspect actual runner logs.
+- Progress: implementation and regression committed; execution validation pending.
+- Commits: `e5d69228` (implementation), `f9ccd23f` (regression).
+
 ## 2026-12-21 — Allow provider-free local interface inheritance
 
 - [x] Found an API-contract inconsistency: `ResolveInterfaceInheritanceWithProvider` rejected a nil provider unconditionally, while its local-only traversal path and existing 8,192-node regression require no external loading.
