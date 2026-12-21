@@ -18192,3 +18192,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Until complete ACL inspection/sanitization is available, do not use a newly-created quarantine directory as a security boundary. Keep current conservative stale-temp cleanup and its directory-path identity checks.
 - [ ] CI run #28470 and earlier #28462–#28469 remain queued; cross-compilation, unit, race, vet, macOS, and Windows results are still unverified.
 - Progress: platform ACL interfaces are better understood, but there is no verified pure-Go API covering the complete ACL models on both targets. No code change is justified yet.
+
+
+## 2026-12-22 — AIX/Solaris marker-removal regression guard
+
+- [x] Add a grouped AIX/Solaris regression test proving the marker-removal hook refuses to run when no verified atomic quarantine primitive is available.
+- [x] Assert the rejected hook is not invoked and the original marker payload remains intact; then remove the marker through the existing descriptor-relative path to leave the test directory clean.
+- [ ] This guard does not eliminate the check-to-Unlinkat final-name replacement race. Treat it as a fail-closed contract test, not as proof that AIX/Solaris marker deletion is identity-conditional.
+- [ ] Native AIX/Solaris execution and all queued CI validations remain pending.
+- Progress: improved regression coverage without changing the platform's cleanup security guarantee or adding another test file.

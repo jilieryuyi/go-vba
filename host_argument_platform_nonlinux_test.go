@@ -392,6 +392,62 @@ func TestAIXSolarisWALWriterLeaseMarkerOperationsStayPinnedToDirectory(t *testin
 	}
 }
 
+func TestAIXSolarisWALWriterLeaseRemovalRejectsUnverifiedQuarantineHook(t *testing.T) {
+	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
+		t.Skip("AIX/Solaris descriptor-relative implementation")
+	}
+	root := t.TempDir()
+	directoryPath := filepath.Join(root, "wal")
+	if err := os.Mkdir(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(directoryPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const markerPayload = "must remain until safe quarantine exists"
+	if _, err := marker.Write([]byte(markerPayload)); err != nil {
+		_ = marker.Close()
+		t.Fatal(err)
+	}
+	markerInfo, err := marker.Stat()
+	closeErr := marker.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("marker stat=%v close=%v", err, closeErr)
+	}
+
+	hookCalled := false
+	err = removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
+		directory, markerPath, directoryInfo, markerInfo,
+		func() error {
+			hookCalled = true
+			return nil
+		},
+	)
+	if err == nil {
+		t.Fatal("AIX/Solaris removal accepted an unsupported quarantine hook")
+	}
+	if hookCalled {
+		t.Fatal("unsupported quarantine hook was invoked")
+	}
+	if got, readErr := os.ReadFile(markerPath); readErr != nil || string(got) != markerPayload {
+		t.Fatalf("marker changed after rejected quarantine request: data=%q err=%v", got, readErr)
+	}
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err != nil {
+		t.Fatalf("descriptor-relative cleanup after rejected hook: %v", err)
+	}
+}
+
 func TestAIXSolarisWALFilesAndSnapshotsUsePinnedDirectory(t *testing.T) {
 	if runtime.GOOS != "aix" && runtime.GOOS != "solaris" {
 		t.Skip("AIX/Solaris descriptor-relative implementation")
