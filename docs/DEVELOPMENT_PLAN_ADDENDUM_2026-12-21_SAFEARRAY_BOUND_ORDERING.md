@@ -95,3 +95,10 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 
 - [x] The 3-D round-trip regression now independently asserts all 12 expected COM coordinate vectors and their stored values, rather than relying only on matching Put/Get behavior.
 - [ ] CI pending for latest test commit `6030942a7ed57b0aa7f5ea4cb819dbd7ced50484`.
+
+## Nested construction failure-path coverage
+
+- [x] Added a regression where the nested SAFEARRAY's own SafeArrayPutElement fails before it can be transferred into the parent.
+- [x] Verified the outer array never receives an incomplete nested descriptor.
+- [x] Verified the scalar temporary VARIANT is cleared once and the nested then outer descriptors are destroyed in dependency-safe order.
+- [ ] CI pending for this regression; local execution is not available in this workflow.
