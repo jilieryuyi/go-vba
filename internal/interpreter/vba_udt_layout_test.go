@@ -5993,52 +5993,42 @@ func TestGetFileUDTRecordPreflightsRecordLengthAndDestination(t *testing.T) {
 }
 
 
-func TestGetFileUDTRecordAllowsDefaultEnumDestinationValue(t *testing.T) {
-	const enumName = "Priority"
-	const enumIdentity = "project:module:Priority"
+func TestGetFileUDTRecordAllowsUnencodableDestinationStringValue(t *testing.T) {
 	layout, err := NewVBAUDTLayout("Task", []VBAUDTFieldLayout{
-		{Name: "Level", Kind: runtime.LongKind, Offset: 0, EnumTypeName: enumName, EnumTypeIdentity: enumIdentity},
+		{Name: "Label", Kind: runtime.StringKind, Offset: 0, Size: 4, Encoding: "ASCII"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	encodedEnum, err := runtime.Long(7).WithEnumType(enumName, enumIdentity)
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, fs := newFileIOContext()
-	fs.files["udt-enum-get.dat"] = &memoryVBAStream{}
-	if err := ctx.OpenFileNumber(34, "udt-enum-get.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
+	fs.files["udt-string-get.dat"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(34, "udt-string-get.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.SetRandomRecordLength(34, layout.Size); err != nil {
 		t.Fatal(err)
 	}
-	value := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Level": encodedEnum})
+	value := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Label": runtime.String("OK")})
 	if err := ctx.PutFileUDTRecord(34, 1, layout, value); err != nil {
 		t.Fatal(err)
 	}
 
-	// A freshly initialized destination can hold the underlying Long without
-	// already carrying the enum declaration identity; Get must overwrite it.
-	destination := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Level": runtime.Long(0)})
+	// The destination's old value is output-only. Its non-ASCII content must
+	// not prevent Get from replacing it with the valid on-disk ASCII value.
+	destination := runtime.UserDefinedValue("Task", map[string]runtime.Variant{"Label": runtime.String("é")})
 	got, err := ctx.GetFileUDTRecord(34, 1, layout, destination)
 	if err != nil {
-		t.Fatalf("GetFileUDTRecord rejected a structurally valid default enum destination: %v", err)
+		t.Fatalf("GetFileUDTRecord rejected an unencodable old destination value: %v", err)
 	}
-	level, err := got.Field("Level")
+	label, err := got.Field("Label")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, identity, ok := level.EnumType()
-	if !ok {
-		t.Fatal("decoded Long did not retain its Enum declaration identity")
-	}
-	number, err := level.Int64()
+	text, err := label.Text()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if identity != enumIdentity || number != 7 {
-		t.Fatalf("decoded enum = (%q, %d), want (%q, 7)", identity, number, enumIdentity)
+	if text != "OK  " {
+		t.Fatalf("decoded Label = %q, want fixed-width %q", text, "OK  ")
 	}
 }
