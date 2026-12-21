@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 )
@@ -20,6 +21,7 @@ type nativeDISPPARAMSLayout struct {
 }
 
 type NativeAutomationDispatchParameters struct {
+	transactionMu sync.Mutex
 	scope *AutomationResourceScope
 	layout       nativeDISPPARAMSLayout
 	arguments    *NativeAutomationVariantArgBuffer
@@ -313,6 +315,8 @@ func (value *NativeAutomationDispatchParameters) KeepAlive() {
 // scope so every early Invoke failure has a deterministic cleanup path.
 func (value *NativeAutomationDispatchParameters) CloseTransactions() error {
 	if value == nil { return nil }
+	value.transactionMu.Lock()
+	defer value.transactionMu.Unlock()
 	var result error
 	if value.pendingByRefTransaction != nil {
 		if err := value.pendingByRefTransaction.RetryCleanup(); err != nil {
@@ -397,6 +401,8 @@ type NativeAutomationByRefSyncStatus struct {
 // ByRefStatus returns a snapshot of the current native ByRef synchronization.
 func (value *NativeAutomationDispatchParameters) ByRefStatus() NativeAutomationByRefSyncStatus {
 	if value == nil { return NativeAutomationByRefSyncStatus{Outcome: NativeAutomationByRefSyncUnknown, Complete: true} }
+	value.transactionMu.Lock()
+	defer value.transactionMu.Unlock()
 	status := NativeAutomationByRefSyncStatus{Outcome: NativeAutomationByRefSyncPending, LastError: value.lastByRefSyncError}
 	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
 	for _, reference := range value.byReferences {
@@ -442,6 +448,8 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() (result erro
 	releaseUse, err := value.scope.BeginUse()
 	if err != nil { return fmt.Errorf("begin DISPPARAMS ByRef sync scope use: %w", err) }
 	defer releaseUse()
+	value.transactionMu.Lock()
+	defer value.transactionMu.Unlock()
 	value.byRefSyncAttempted = true
 	defer func() { value.lastByRefSyncError = result }()
 	if value.pendingByRefTransaction != nil {
