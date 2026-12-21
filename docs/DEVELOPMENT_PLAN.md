@@ -14138,3 +14138,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - CI checkpoint (2026-12-21): overflow-guard commit 5137bc4c triggered Run #27069 (50731771708), cancelled before jobs were exposed; regression commit 8a65eb53 triggered Run #27070 (50731786309), also cancelled before jobs were exposed. Neither run is a pass. Continue implementation and retry validation when Actions allocates runners.
 
 - Regression follow-up: b06eac50 adds an explicit nil ITypeLib method-slot case to the same consolidated test; no new test file.
+
+
+## 2026-12-21 — Connection Point vtable access hardening
+
+- [x] Add a shared checked COM vtable accessor for IConnectionPointContainer/IConnectionPoint methods; validate nil object, nil vtable, slot multiplication overflow, base-plus-offset overflow, and nil method entry before indirect calls.
+- [x] Replace unchecked direct vtable reads in FindConnectionPoint, Advise, and Unadvise with the checked accessor.
+- [x] Add regression coverage to the existing automation_connection_point_windows_test.go for malformed objects/entries, arithmetic overflow, and valid lookup; do not create a new test file.
+- [ ] Execute Windows/amd64 Connection Point tests and Vet/checkptr; run Linux full suite and Windows cross-compilation when CI runners are available.
+- Progress: implementation and consolidated regression committed; runtime validation pending.
+- Commits: adb570dc (checked accessor and call-site hardening), afd056bf (regression coverage).
