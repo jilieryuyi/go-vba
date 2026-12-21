@@ -284,6 +284,7 @@ type nativeAutomationEventSinkState struct {
 	outgoingIID nativeCOMGUID
 	nameIDs map[string]int32
 	members map[int32]NativeAutomationEventMember
+	parameterNameIDs map[int32]map[string]int32
 }
 
 var nativeAutomationEventSinks = struct {
@@ -586,11 +587,9 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 		var id int32
 		var ok bool
 		if len(state.members) != 0 && index > 0 {
-			member, exists := state.members[ids[0]]
+			parameterIDs, exists := state.parameterNameIDs[ids[0]]
 			if !exists { return nativeCOMDispEUnknownName }
-			for _, parameter := range member.Parameters {
-				if strings.EqualFold(parameter.Name, name) { id, ok = parameter.DISPID, true; break }
-			}
+			id, ok = parameterIDs[name]
 		} else {
 			id, ok = state.nameIDs[name]
 		}
@@ -1565,7 +1564,19 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 	*(*uintptr)(objectStorage) = vtable
 	normalizedNames := make(map[string]int32, len(nameIDs))
 	for name, id := range nameIDs { if strings.TrimSpace(name) == "" { _ = nativeEventFree(vtableStorage); _ = nativeEventFree(objectStorage); return nil, errors.New("event name cannot be empty") }; normalizedNames[strings.ToLower(name)] = id }
-	state := &nativeAutomationEventSinkState{pointer: object, objectStorage: objectStorage, vtable: vtable, vtableStorage: vtableStorage, handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames, members: members}
+	parameterNameIDs := make(map[int32]map[string]int32, len(members))
+	for memberID, member := range members {
+		parameterIDs := make(map[string]int32, len(member.Parameters))
+		for _, parameter := range member.Parameters {
+			parameterIDs[strings.ToLower(parameter.Name)] = parameter.DISPID
+		}
+		parameterNameIDs[memberID] = parameterIDs
+	}
+	state := &nativeAutomationEventSinkState{
+		pointer: object, objectStorage: objectStorage, vtable: vtable, vtableStorage: vtableStorage,
+		handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames,
+		members: members, parameterNameIDs: parameterNameIDs,
+	}
 	state.refs.Store(1)
 	nativeAutomationEventSinks.Lock()
 	nativeAutomationEventSinks.items[object] = state
