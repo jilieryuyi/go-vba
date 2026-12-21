@@ -24329,3 +24329,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Added `ast.Module.BodyStartLine` so project loading correctly distinguishes the header from the body even when `Implements` is the first body construct.
 - [x] Added parser and project regressions to existing `internal/parser/parser_test.go` and `internal/project/model_test.go`.
 - [ ] Focused/full tests and CI remain pending; the newest main push must be checked before marking the work validated.
+
+
+## 2026-12-21 — Current main/CI checkpoint and next Automation audit slice
+
+- Current main HEAD: `d28e6d9957f4ccc6709204a323cd3ac077183095` (commit: `docs: record ByRef Sync close ordering fix`).
+- Latest push run #26797 (ID `50711538821`): `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` are both `queued`, with zero steps and no conclusion. Run #26796 for the preceding plan commit is also queued. No tests, Vet checks, or full CI pass are claimed.
+- Latest committed runtime increment: `80d9875b0efefc5926fd9780d6132beb6208ced1` fixes BYREF Sync/scope.Close ordering; regression `f0dbae5f87fd441576ed58aa765e9c2069db301d` is in the existing `automation_byref_windows_test.go`.
+- Continue A4 with the six Connection Point production diagnostic sites in `automation_connection_point_windows.go`. Classify foreign COM interface/vtable addresses separately from Go-owned callback output storage; do not convert opaque ABI identities into Go pointers, and retain typed owners wherever Go memory is dereferenced.
+- Test organization: extend `automation_connection_point_windows_test.go` and existing interface-reference tests; do not create one-off test files.
+- Audit progress remains 1/5 (20%) overall: inventory complete; SAFEARRAY/BYREF/VARIANT and Dispatch/Event Sink remediation increments are committed but not fully classified/validated; final cross-platform acceptance is pending.
+- CI policy: queued jobs are not passes. When a runner starts, inspect steps/logs, fix concrete failures, and continue other work while the queue is delayed.
