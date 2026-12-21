@@ -1679,8 +1679,12 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 	// Validate all fallible metadata before allocating native memory.
 	normalizedNames := make(map[string]int32, len(nameIDs))
 	for name, id := range nameIDs {
-		if strings.TrimSpace(name) == "" { return nil, errors.New("event name cannot be empty") }
-		normalizedNames[strings.ToLower(name)] = id
+		key := strings.ToLower(strings.TrimSpace(name))
+		if key == "" { return nil, errors.New("event name cannot be empty") }
+		if _, exists := normalizedNames[key]; exists {
+			return nil, fmt.Errorf("duplicate event or parameter name %q", name)
+		}
+		normalizedNames[key] = id
 	}
 	parameterNameIDs := make(map[int32]map[string]int32, len(members))
 	for memberID, member := range members {
