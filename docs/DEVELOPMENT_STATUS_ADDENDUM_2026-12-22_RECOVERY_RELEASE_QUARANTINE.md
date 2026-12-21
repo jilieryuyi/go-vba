@@ -78,3 +78,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Commits: `0f01116c` (Linux enumeration identity), `999ff8c6` (Linux caller-level regression), `1d68c3a4` (Windows enumeration identity), `9975dbfb` (Windows caller-level regression), `6ec5b476` (plan update).
 - CI: runs #28553 (`50919277531`), #28554 (`50919298238`), #28555 (`50919329512`), and #28556 (`50919350595`) are queued; each has Linux Go tests, Windows native Automation, and macOS Unix validation queued without runner steps or logs. No runtime pass is claimed.
 - Remaining: generic Unix final pathname check-to-remove race is documented and cannot be fully closed with the portable pathname-only fallback; cross-platform runtime validation remains pending.
+
+
+## CI follow-up — enumeration identity changes
+
+- The workflow definition confirms three independent jobs: Linux Go tests/race/vet plus Windows amd64/arm64, AIX ppc64, and Solaris amd64 cross-compilation; native Windows tests/vet/Checkptr; and macOS Unix race/vet validation.
+- Runs #28553 (`50919277531`), #28554 (`50919298238`), #28555 (`50919329512`), and #28556 (`50919350595`) were rechecked; all Linux, Windows, and macOS jobs remain queued with `steps: null` and no logs.
+- The documentation update commit `923e041c` has run #28558 (`50919456128`), also queued at inspection time.
+- No job has started, so no formatting, test, race, vet, Checkptr, or cross-compile result can yet be reported. The queued workflow is retained rather than cancelled; continue source work while waiting for runners.
