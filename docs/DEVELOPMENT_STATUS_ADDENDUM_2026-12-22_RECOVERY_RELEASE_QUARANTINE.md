@@ -201,3 +201,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Source commits: `59da5863` (case-fold duplicate scanner), `e4467330` (alias regression cases), `b823892b` and `8a634d20` (escaped-key fixture corrections).
 - CI: Issue #10 remains open. The most recently observed prior run #28690 (ID `50929632092`) still had all three jobs queued with `steps=null` and no logs. New commits have not yet produced a visible workflow-run record at the time of this update; re-check Actions and do not treat the queue as a test result.
 - File organization: modified the existing WAL checkpoint decoder and grouped WAL tests only.
+
+
+## CI follow-up — WAL/snapshot JSON key-alias hardening
+
+- Push run #28697 (ID `50930101084`) was created for the latest test fixture correction. Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs are all still `queued`; the Jobs API reports `steps=null` and `logs_url=null`.
+- Earlier run #28694 (ID `50930010624`) was also queued. No Go compiler or test process has executed, so this does not establish pass/fail for the source change.
+- Issue #10 remains the tracked runner-allocation blocker. Continue source-level work while preserving all CI gates; do not mark the verification checklist complete until real runner logs exist.
+- Latest source/test commits: `59da5863`, `e4467330`, `b823892b`, `8a634d20`; plan update: `4e259d24`.
