@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 	"unsafe"
 )
@@ -154,7 +155,7 @@ func TestNativeAutomationSafeArrayNestedVariantClearFailureRetriesChildDestroy(t
 		}
 		destroyCalls++
 		if destroyCalls == 1 {
-			return uintptr(uint32(0x80004005))
+			panic("injected nested SafeArrayDestroy panic")
 		}
 		return 0
 	}
@@ -186,8 +187,9 @@ func TestNativeAutomationSafeArrayNestedVariantClearFailureRetriesChildDestroy(t
 	}
 
 	firstCloseErr := scope.Close()
-	if firstCloseErr == nil {
-		t.Fatal("first scope Close succeeded, want nested SafeArrayDestroy failure")
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(firstCloseErr, &panicErr) {
+		t.Fatalf("first scope Close error=%v, want NativeAutomationCallbackPanicError from nested SafeArrayDestroy", firstCloseErr)
 	}
 	if destroyCalls != 1 || clearCalls != 1 {
 		t.Fatalf("first cleanup calls: destroy=%d VariantClear=%d, want 1 each", destroyCalls, clearCalls)
