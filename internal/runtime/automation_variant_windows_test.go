@@ -90,6 +90,78 @@ func TestBuildNativeAutomationVariantArgRejectsUnsupportedPayloadKinds(t *testin
 	}
 }
 
+func TestNativeAutomationVariantArgBufferBuildLeaseBlocksConcurrentScopeClose(t *testing.T) {
+	originalAddRef, originalRelease, originalClear := nativeCOMAddRefCall, nativeCOMReleaseCall, variantClearCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall, variantClearCall = originalAddRef, originalRelease, originalClear
+	}()
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	addRefEntered := make(chan struct{})
+	continueAddRef := make(chan struct{})
+	closeDone := make(chan error, 1)
+	var clears, releases int
+	nativeCOMAddRefCall = func(_ uintptr, got uintptr) uintptr {
+		if got != pointer { t.Fatalf("AddRef pointer=%#x want %#x", got, pointer) }
+		close(addRefEntered)
+		<-continueAddRef
+		return 2
+	}
+	nativeCOMReleaseCall = func(_ uintptr, got uintptr) {
+		if got != pointer { t.Fatalf("Release pointer=%#x want %#x", got, pointer) }
+		releases++
+	}
+	variantClearCall = func(address unsafe.Pointer) uintptr {
+		clears++
+		layout := (*nativeVARIANTARGLayout)(address)
+		if AutomationVARTYPE(layout.vt) != AutomationVTDispatch {
+			t.Fatalf("VariantClear VARTYPE=%#x want VT_DISPATCH", layout.vt)
+		}
+		nativeCOMReleaseCall(3, uintptr(binary.LittleEndian.Uint64(layout.unionBytes())))
+		layout.vt = uint16(AutomationVTEmpty)
+		return 0
+	}
+
+	reference := &NativeAutomationDispatchReference{pointer: pointer}
+	var scope AutomationResourceScope
+	buildDone := make(chan error, 1)
+	go func() {
+		_, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{
+			{VARTYPE: AutomationVTDispatch, Value: reference},
+		}, &scope)
+		buildDone <- err
+	}()
+	<-addRefEntered
+	go func() { closeDone <- scope.Close() }()
+
+	select {
+	case err := <-closeDone:
+		t.Fatalf("scope Close completed during active buffer build lease: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(continueAddRef)
+	if err := <-buildDone; err != nil {
+		t.Fatalf("build buffer while Close waits: %v", err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("scope Close after buffer build: %v", err)
+	}
+	if clears != 1 || releases != 1 {
+		t.Fatalf("VariantClear=%d Release=%d, want one each", clears, releases)
+	}
+	if reference.Pointer() != pointer {
+		t.Fatal("buffer cleanup released caller-owned source reference")
+	}
+	if err := reference.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if releases != 2 {
+		t.Fatalf("total Release calls=%d want 2", releases)
+	}
+}
+
 func TestNativeAutomationVariantArgBufferUsesContiguousABIStride(t *testing.T) {
 	values := []AutomationValue{
 		{VARTYPE: AutomationVTI4, Value: int32(11)},
