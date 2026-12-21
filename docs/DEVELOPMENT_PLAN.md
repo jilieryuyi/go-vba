@@ -17898,3 +17898,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Decide whether a supported ACL inspection strategy is practical without adding cgo/platform dependencies; if not, retain the explicit limitation and require/document a trusted directory policy.
 - [ ] Add/execute focused Darwin regression only if an ACL inspection implementation is introduced; continue native macOS, Linux, and Windows validation when runners execute.
 - Progress: trust-boundary documentation corrected; ACL inspection decision and runtime validation remain open.
+
+## 2026-12-22 — Darwin WAL lease marker same-directory replacement regression
+
+- [x] Add a Darwin-only regression in `host_argument_transaction_registry_wal_fs_darwin_test.go` for replacement of the final marker name after the original inode has been validated but before quarantine rename.
+- [x] Use the existing invocation-scoped removal hook to deterministically displace the original marker and publish a replacement in the same pinned directory.
+- [x] Assert removal fails closed and preserves both the replacement at the lease name and the displaced original bytes; no timing-dependent race or extra shared test file is introduced.
+- [ ] Native macOS execution, full suite, race, vet, and Linux/Windows regression CI remain pending runner execution.
+- [ ] The quarantine-and-verify sequence is not an inode-conditional unlink primitive; the residual same-directory race remains bounded by the documented trusted-directory threat model.
+- Progress: the previously implicit same-directory replacement behavior is now pinned by a deterministic Darwin-specific regression. Existing shared platform tests remain grouped; this single platform-specific test file is justified by the Darwin-only hook/API.
