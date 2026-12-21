@@ -1,3 +1,13 @@
+## 2026-12-22 — Checkpoint directory-sync failure recovery
+
+- [x] Exercise the post-rename snapshot directory-sync failure boundary through the existing injectable snapshot file operations.
+- [x] Verify a directory-sync error is returned after publication, while the original WAL remains non-empty and the live WAL is not poisoned because truncation has not begun.
+- [x] Close and reopen the journal; verify snapshot plus retained WAL replay yields exactly the original sequence-1 record (no loss or duplication).
+- [x] Keep the regression in the existing grouped non-Linux WAL platform test file; no new test file.
+- [x] Commit on `main`: `232b301a28c2e0e86c0871c541fd261750f203a0`.
+- [ ] Runtime test, gofmt, race, vet and supported-platform CI remain pending.
+- Progress: deterministic post-publication directory-sync failure/reopen coverage committed; execution validation pending.
+
 ## 2026-12-22 — Snapshot temp sync-failure recovery test
 
 - [x] Add a deterministic failure-injection test for snapshot temp-file Sync failure before publication.
