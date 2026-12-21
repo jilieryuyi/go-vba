@@ -9702,7 +9702,10 @@ func TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace(t *test
 		}
 		// StageBatch can finish before the terminal operation, or observe the
 		// transaction after it has closed and clean up its private candidates.
-		_ = <-stageResult
+		stageErr := <-stageResult
+		if stageErr != nil && !strings.Contains(stageErr.Error(), "owned Automation transaction is closed") {
+			t.Fatalf("iteration %d StageBatch error = %v, want success or terminal-close rejection", iteration, stageErr)
+		}
 
 		firstValue, firstVersion, err := firstCell.Read()
 		if err != nil {
