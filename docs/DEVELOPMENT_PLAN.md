@@ -17958,3 +17958,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Keep the final BSD `Unlinkat` check-to-unlink race documented; these tests cover unsafe static entries, not atomic inode-conditional deletion.
 - Regression commit: `b3079aa8`.
 - Progress: static symlink and hard-link rejection now have explicit grouped regressions; runtime validation is pending.
+
+
+## 2026-12-22 — BSD WAL lease removal trusted-directory regression
+
+- [x] Add a grouped BSD-only regression that creates a marker in a private directory, changes the directory to group/world-writable, and verifies descriptor-relative removal refuses to unlink the marker.
+- [x] Assert the marker remains present after the policy rejection; this complements the existing creation-side writable-directory test.
+- [ ] Execute on native FreeBSD, OpenBSD, NetBSD, and DragonFly runners; current GitHub Actions runs still have no assigned runner evidence.
+- [ ] ACL entries remain outside this traditional owner/mode-bit gate and must remain an explicit trusted-filesystem limitation.
+- Regression commit: `a7895626`.
+- Progress: both marker creation and removal now have focused regression coverage for writable-directory rejection; native runtime verification remains pending.
