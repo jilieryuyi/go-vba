@@ -13891,10 +13891,22 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reconcile current `main` HEAD `957e935fde1d64228d58b4bea3ad9581e6b6cf26` and the latest completed PARAMFLAGS direction/retval projection increments before extending the plan.
 - [x] Re-inspect `internal/runtime/automation_event_typelib_windows.go`: event projection currently computes Optional from normalized `Parameter.Optional` OR raw `PARAMFLAG_FOPT`, and HasDefault from normalized `Parameter.HasDefault` OR raw `PARAMFLAG_FHASDEFAULT`; default conversion is attempted whenever either source marks a default.
 - [x] Re-inspect the existing `internal/runtime/automation_event_typelib_windows_test.go` and `internal/typelib/model_test.go`; current fixtures cover normalized optional/default, raw optional flags, raw direction fallback, and retval/LCID filtering. Keep further coverage in these existing module files.
-- [ ] Trace the Windows native TypeInfo import path from `ITypeInfo::GetFuncDesc` / `ELEMDESC` / `PARAMDESC` through `PARAMDESCEX` and confirm the importer reads the default VARIANT only when `PARAMFLAG_FHASDEFAULT` is set and the descriptor pointer is valid.
+- [x] Trace the Windows native TypeInfo import path from `ITypeInfo::GetFuncDesc` / `ELEMDESC` / `PARAMDESC` through `PARAMDESCEX`; confirm default VARIANT access is gated by `PARAMFLAG_FHASDEFAULT`, and `PARAMFLAG_FOPT` is retained independently.
 - [ ] Add table-driven native-import regressions for FHASDEFAULT absent/present, nil/valid PARAMDESCEX, malformed/truncated default metadata where representable by the test seam, and the independent FOPT flag; assert no accidental default materialization.
 - [ ] Verify the normalized `Optional`, `HasDefault`, `Default`, `ParamFlags`, and `HasParamFlags` fields remain mutually consistent through validation, clone/serialization, and event projection.
 - [ ] Run focused TypeLib/event projection tests, Linux full/race/Vet, Windows amd64 native tests/Vet, and amd64/arm64 cross-compilation; inspect actual CI job logs and repair any concrete failures without pausing implementation.
-- Progress: planning and downstream projection audit 2/5 (40%); native importer trace, targeted regressions, and executable validation remain open. No test or CI pass is claimed by this audit.
+- Progress: plan/downstream audit 2/5; native importer trace and descriptor-size regression 2/2 complete; cross-layer normalization review and executable validation remain open. Overall 4/5 (80% of implementation/audit steps; test/CI acceptance is still pending).
 - CI checkpoint: push run #26993 (ID `50724391221`) for the inspected HEAD is pending and currently exposes no jobs; pending is not a pass.
-- Next: locate and audit the native TypeInfo parameter descriptor importer, then add only missing regressions to existing TypeLib/event TypeInfo test modules.
+- Next: inspect importer resource-release/error paths and confirm cross-layer consistency; then run focused Windows native tests and CI.
+## 2026-12-21 — PARAMDESCEX pre-read size validation
+
+- [x] Trace NativeAutomationTypeInfo.Functions() through FUNCDESC.Parameters, ELEMDESC.paramdesc, PARAMDESC.wParamFlags, and the optional PARAMDESCEX pointer.
+- [x] Confirm default metadata is accessed only when PARAMFLAG_FHASDEFAULT (0x0020) is present; PARAMFLAG_FOPT (0x0010) remains independent and is projected from the raw flags.
+- [x] Fix the unsafe read order: read only the fixed 32-bit PARAMDESCEX.cBytes header first, reject undersized descriptors, and only then copy the complete descriptor/embedded VARIANT.
+- [x] Preserve FUNCDESC release on nil/truncated descriptor errors.
+- [x] Add tests to the existing internal/runtime/automation_typelib_native_windows_test.go for nil, zero-sized, undersized, and valid descriptors, including a valid descriptor after rejected inputs. No new test file.
+- [ ] Add/confirm an integration-level importer fixture proving absent FHASDEFAULT never touches PARAMDESCEX and FHASDEFAULT requires a valid pointer; current branch inspection establishes the gate, but a dedicated fake-ITypeInfo integration seam is not yet present.
+- [ ] Verify Optional/HasDefault/Default/raw flags consistency through portable import, validation, clone/codec and event projection; run focused tests and CI.
+- Progress: implementation 4/5 (80%); integration-level gating regression and runtime/CI validation remain open. No test pass claimed; workflow run for the latest commit has not yet appeared in the Actions query.
+- Commits: 994eef3d (pre-read validation), b19d767c (regression coverage).
+- Next: build a focused fake-ITypeInfo test seam if it can be kept within the existing test module; otherwise document the coverage boundary and proceed to cross-layer tests.
