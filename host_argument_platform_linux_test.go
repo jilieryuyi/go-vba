@@ -2932,3 +2932,50 @@ func TestWALSnapshotPinnedTempCleanupRetriesDirectorySyncAfterPriorFailure(t *te
 		t.Fatalf("retry directory sync calls = %d, want 1 even with no remaining temp entries", retrySyncCalls)
 	}
 }
+
+
+func TestRecoveryTempCleanupRetriesDirectorySyncAfterFailure(t *testing.T) {
+	root := t.TempDir()
+	directoryInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = ".recovery-sync-retry.tmp"
+	path := filepath.Join(root, name)
+	if err := os.WriteFile(path, []byte("removed before failed directory sync"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	syncFailure := errors.New("injected recovery directory sync failure")
+	firstSyncCalls := 0
+	err = cleanupRecoveryTempsAtRootWithSyncHook(root, directoryInfo, []string{".recovery-sync-"}, func(dir *os.File) error {
+		firstSyncCalls++
+		if dir == nil {
+			t.Fatal("first sync callback received nil directory")
+		}
+		return syncFailure
+	}, nil)
+	if !errors.Is(err, syncFailure) {
+		t.Fatalf("first cleanup error = %v, want injected directory sync failure", err)
+	}
+	if firstSyncCalls != 1 {
+		t.Fatalf("first directory sync calls = %d, want 1", firstSyncCalls)
+	}
+	if _, statErr := os.Lstat(path); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("recovery temp remains after first cleanup: %v", statErr)
+	}
+
+	retrySyncCalls := 0
+	err = cleanupRecoveryTempsAtRootWithSyncHook(root, directoryInfo, []string{".recovery-sync-"}, func(dir *os.File) error {
+		retrySyncCalls++
+		if dir == nil {
+			t.Fatal("retry sync callback received nil directory")
+		}
+		return dir.Sync()
+	}, nil)
+	if err != nil {
+		t.Fatalf("retry cleanup and directory sync: %v", err)
+	}
+	if retrySyncCalls != 1 {
+		t.Fatalf("retry directory sync calls = %d, want 1 on empty cleanup pass", retrySyncCalls)
+	}
+}
