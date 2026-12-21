@@ -141,11 +141,24 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	file, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directoryHandle, lockPath, directoryInfo, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := os.ReadFile(lockPath)
-			if readErr != nil {
-				return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionWALWriterOwned, lockPath, readErr)
+			existing, openErr := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directoryHandle, lockPath)
+			if openErr != nil {
+				return nil, fmt.Errorf("%w: %s (cannot safely open marker through pinned directory: %v)", ErrHostArgumentTransactionWALWriterOwned, lockPath, openErr)
 			}
-			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionWALWriterOwned, lockPath, string(existing))
+			const maxExistingMarkerDiagnosticSize = 4 << 10
+			diagnostic, readErr := io.ReadAll(io.LimitReader(existing, maxExistingMarkerDiagnosticSize+1))
+			closeErr := existing.Close()
+			if readErr != nil || closeErr != nil {
+				return nil, errors.Join(
+					fmt.Errorf("%w: %s (cannot read existing marker safely)", ErrHostArgumentTransactionWALWriterOwned, lockPath),
+					readErr,
+					closeErr,
+				)
+			}
+			if len(diagnostic) > maxExistingMarkerDiagnosticSize {
+				diagnostic = append(diagnostic[:maxExistingMarkerDiagnosticSize], []byte("…")...)
+			}
+			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionWALWriterOwned, lockPath, string(diagnostic))
 		}
 		return nil, fmt.Errorf("govba: create WAL writer lease marker: %w", err)
 	}
