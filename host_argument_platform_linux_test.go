@@ -2821,3 +2821,64 @@ func TestRecoveryTempCleanupRejectsSymlinkReplacementAfterEnumeration(t *testing
 		t.Fatalf("enumerated original temp identity changed: info=%v err=%v", movedInfo, err)
 	}
 }
+
+
+func TestRecoveryTempCleanupRetriesAfterQuarantineFailure(t *testing.T) {
+	root := t.TempDir()
+	directoryInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = ".recovery-lease-key-retry.tmp"
+	path := filepath.Join(root, name)
+	payload := []byte("recovery temp survives quarantine failure")
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected post-quarantine failure")
+	quarantineObserved := false
+
+	err = cleanupRecoveryTempEntryAtRootWithHooks(root, directoryInfo, name, originalInfo, nil,
+		func(quarantinePath, originalPath string) error {
+			quarantineObserved = true
+			if originalPath != path {
+				t.Fatalf("quarantine original path = %q, want %q", originalPath, path)
+			}
+			if quarantinePath == path || filepath.Dir(quarantinePath) != root {
+				t.Fatalf("invalid quarantine path %q", quarantinePath)
+			}
+			return injected
+		})
+	if !errors.Is(err, injected) {
+		t.Fatalf("cleanup error = %v, want injected post-quarantine failure", err)
+	}
+	if !quarantineObserved {
+		t.Fatal("post-quarantine hook was not called")
+	}
+	restoredInfo, err := os.Lstat(path)
+	if err != nil || !os.SameFile(originalInfo, restoredInfo) {
+		t.Fatalf("original temp was not restored after quarantine failure: info=%v err=%v", restoredInfo, err)
+	}
+	restored, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(restored, payload) {
+		t.Fatalf("restored temp content changed: data=%q err=%v", restored, err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != name {
+		t.Fatalf("quarantine artifact leaked after successful restore: entries=%v", entries)
+	}
+
+	if err := cleanupRecoveryTempEntryAtRootWithHooks(root, directoryInfo, name, originalInfo, nil, nil); err != nil {
+		t.Fatalf("cleanup retry after restored quarantine failure: %v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("retry did not remove original temp: %v", err)
+	}
+}
