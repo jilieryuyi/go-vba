@@ -1,3 +1,12 @@
+## 2026-12-22 — WAL stale marker file-type hardening
+
+- [x] Reject stale writer-lock markers unless the directory entry and opened file are regular files; this prevents cleanup from following a marker symlink to an unrelated target.
+- [x] Compare the marker's lstat identity with the opened descriptor before reading, then re-check parent-directory and marker identity immediately before unlink.
+- [x] Add `TestVerifiedStaleWALWriterLeaseRejectsMarkerSymlink` to the existing `host_argument_test.go`; it verifies both the symlink and its target remain unchanged after rejected cleanup.
+- [ ] Run Linux/macOS/Windows CI and inspect runner logs; the latest run is queued at the time of this plan update.
+- [ ] Complete an OS-specific anchored unlink design (directory-handle-relative open/unlink) to close the remaining race between the final identity check and pathname unlink. Current identity rechecks narrow the race but do not provide atomic protection against a concurrent parent-directory swap.
+- Progress: implementation and grouped regression test committed; CI validation and full TOCTOU closure remain open.
+
 ## 2026-12-22 — WAL stale-marker cleanup path-identity follow-up
 
 - [x] Trace the explicit stale-lease cleanup path from WAL path canonicalization through marker read, strict JSON validation, unlink, and directory sync.
