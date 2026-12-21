@@ -24595,5 +24595,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - `ImplementedTypes` now defers each successfully acquired child ITypeInfo Close immediately, so unexpected panics cannot leak child COM references; the existing explicit Close still reports normal-path release errors.
 - `nativeAutomationContainingLibrary` retains deferred cleanup and now checks/returns the normal-path ITypeLib Close error.
 - No new test file created; existing consolidated TypeLib native tests retained.
-- CI: prior Run #27107 (`50734168704`) was cancelled before jobs were exposed. No push run was visible for commit `96f9d6f4` at inspection time. Windows native/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified.
+- CI: Run #27108 (`50734276894`) for source commit `96f9d6f4` completed as cancelled before jobs were exposed; prior Run #27107 (`50734168704`) was also cancelled with zero jobs. Neither is a test pass or a code failure. Windows native/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified.
 - Commit: `96f9d6f4`.
