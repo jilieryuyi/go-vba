@@ -1,3 +1,14 @@
+## 2026-12-22 — WAL directory trust contract documented
+
+- [x] Decide against silently enforcing restrictive permissions on existing WAL directories: that would be a compatibility-breaking mutation and would not validate platform ACL semantics consistently.
+- [x] Document the security precondition on `OpenHostArgumentTransactionRegistryWAL`: the WAL parent directory must be writable only by trusted coordination principals.
+- [x] Clarify that the writer lease excludes cooperating processes but does not defend against a hostile same-directory writer that can replace directory entries.
+- [x] Clarify that newly created directories request mode 0700, while existing directory permissions and ACLs are neither tightened nor validated.
+- [ ] Add deterministic post-quarantine-name replacement coverage in the existing Linux platform test module if the test seam can be made local and race-free.
+- [ ] Add platform-specific documentation/tests for directory-entry removal guarantees on macOS and Windows.
+- [ ] Obtain runner-backed validation; push run #27967 (ID `50853365503`) was observed with Linux, macOS, and Windows jobs queued.
+- Progress: public API security precondition documented; no unsafe chmod/ACL mutation or claim of protection against same-directory adversaries introduced.
+
 ## 2026-12-22 — WAL quarantine final-unlink threat-model decision
 
 - [x] Trace the writer-lease acquire/release/stale-cleanup call paths and the Linux quarantine regression in the existing grouped platform test module.
