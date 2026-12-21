@@ -31899,3 +31899,58 @@ func TestWALWriterLeaseFailedAcquireCleanupRefusesReplacedDirectory(t *testing.T
 		t.Fatalf("replacement marker changed: got %q, want %q", got, replacement)
 	}
 }
+
+
+func TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker(t *testing.T) {
+	parent := t.TempDir()
+	directory := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(directory, "registry.wal")
+	displaced := filepath.Join(parent, "journal-original")
+	markerPath := walPath + ".writer-lock"
+	replacement := []byte("replacement marker must survive")
+	injected := errors.New("injected final directory verification failure")
+
+	originalVerify := verifyHostArgumentTransactionWALWriterDirectoryAfterCreate
+	t.Cleanup(func() { verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = originalVerify })
+	verifyHostArgumentTransactionWALWriterDirectoryAfterCreate = func(lease *hostArgumentTransactionWALWriterLease) error {
+		if err := os.Rename(directory, displaced); err != nil {
+			return err
+		}
+		if err := os.Mkdir(directory, 0700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(markerPath, replacement, 0600); err != nil {
+			return err
+		}
+		return injected
+	}
+
+	lease, err := acquireHostArgumentTransactionWALWriterLease(walPath)
+	if lease != nil {
+		t.Fatal("acquire returned a lease after injected final verification failure")
+	}
+	if !errors.Is(err, injected) {
+		t.Fatalf("acquire error = %v, want injected verification cause", err)
+	}
+	if !strings.Contains(err.Error(), "directory changed") {
+		t.Fatalf("acquire error = %v, want guarded cleanup failure to be reported", err)
+	}
+
+	got, readErr := os.ReadFile(markerPath)
+	if readErr != nil {
+		t.Fatalf("replacement marker was removed: %v", readErr)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got %q, want %q", got, replacement)
+	}
+	originalMarker, readErr := os.ReadFile(filepath.Join(displaced, filepath.Base(markerPath)))
+	if readErr != nil {
+		t.Fatalf("original marker in displaced directory is missing: %v", readErr)
+	}
+	if len(originalMarker) == 0 {
+		t.Fatal("original marker is empty")
+	}
+}
