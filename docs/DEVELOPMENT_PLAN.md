@@ -16201,3 +16201,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress update: batch implementation `681fa98fbc855d66fdebb9141b4d05bc208aceb0`; batch tests `f5198b7c4e4006134918db62941aea41cf5f2c03`; scope-close expectation correction `7d2768d7e8bd5d093e4cec924ffab03438a112c0`.
 - [x] Validate prerequisite membership for every batch resource, including detached resources without a current owner scope.
 - Progress update: detached-resource dependency validation committed as `45a6c24a0dbeb68f5406debd52279ff1a4cb33fc`.
+
+## 2026-12-21 — Preserve Replace rollback cleanup across concurrent owner Close
+
+- [x] Route all rejected/replacement-failure cleanup scopes through `retainPendingCleanup` instead of directly appending to `pendingCleanup`.
+- [x] Ensure a cleanup scope enqueued after owner Close has drained its queue triggers another Close pass; scopes enqueued during an active pass are merged by the existing retry handoff.
+- [x] Add a deterministic regression where old-resource Close blocks, Replace fails its ownership handoff, replacement cleanup re-enters owner Close, then fails once; verify the pending replacement cleanup is retried and no obligation is lost.
+- [x] Reuse `internal/runtime/automation_owned_reference_test.go`; no new test file.
+- [ ] Execute focused/full Go tests, race detector, and Windows native Automation/checkptr on assigned CI runners.
+- Progress: production fix `3f94068b0c8a12d6d389f1748d254f169ac21413`; regression test `802be7429318b8909024197df20019b207344319`; CI validation pending.
