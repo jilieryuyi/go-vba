@@ -163,6 +163,11 @@ func (value *NativeAutomationVariantArg) VARTYPE() uint16 {
 	}
 	value.mu.Lock()
 	defer value.mu.Unlock()
+	// VariantClear mutates the native layout outside the mutex so callbacks
+	// can safely re-enter Clear. Do not expose a concurrently-mutated VARTYPE.
+	if value.closing {
+		return 0
+	}
 	return value.layout.vt
 }
 
