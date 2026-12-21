@@ -18032,3 +18032,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Inspect the new Actions runs and repair any actual compile/test failures. Current CI runner allocation issue #10 remains open.
 - Implementation commit: `fe048016`; grouped regression commits: `d9e235b9`, `90ec2f10`; comment clarification: recorded separately.
 - Progress: implementation and regression coverage committed; runner-backed validation pending.
+
+
+### FreeBSD 16 atomic quarantine residual boundary
+
+- [x] Record that the final unlink of the unpredictable quarantine name is not inode-conditional; the owner-only trusted-directory assumption remains necessary.
+- [x] Record that `EOPNOTSUPP` is propagated on FreeBSD 16 without a weaker rename/unlink fallback.
+- [ ] Consider an injectable syscall seam only if native FreeBSD testing identifies a concrete need; avoid adding mutable package globals.
