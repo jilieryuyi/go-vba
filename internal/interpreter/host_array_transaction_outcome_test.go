@@ -597,8 +597,10 @@ func TestHostArrayReplacementRetainsOldObjectGraphWhenReleaseFails(t *testing.T)
 	if writeErr != nil || !committed {
 		t.Fatalf("retry replacement outcome = (%v, %v), want committed", committed, writeErr)
 	}
-	if err := runtime.CloseOwnedObjectReferences(host.values["a"]); err != nil {
-		t.Fatalf("close replacement Host value: %v", err)
+	for name, value := range host.values {
+		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+			t.Fatalf("close Host value %s: %v", name, err)
+		}
 	}
 	if got := host.state.active; got != 0 {
 		t.Fatalf("active object references after retry and teardown = %d, want 0", got)
