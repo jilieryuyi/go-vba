@@ -1,3 +1,13 @@
+## 2026-12-21 — Cover multiple failures in nested COM cleanup
+
+- [x] Extend the existing SAFEARRAY partial-decode cleanup test group with a three-level nested value graph.
+- [x] Inject one failed Release attempt for each nested COM reference in the same cleanup pass.
+- [x] Verify cleanup continues after each failure, preserving deepest-first/reverse-parent order.
+- [x] Verify one retained scope cleanup retries all failed references and does not repeat successful releases.
+- [ ] Run focused Windows tests, Linux tests, race, vet, and Windows cross-compilation on an actual CI runner.
+- Progress: regression committed; execution remains unverified because recent Actions runs have no runner jobs.
+- Test commit: `f413f959a6507dbb102471915c69e2a4f2dcbe53`.
+
 ## 2026-12-21 — Verify nested SAFEARRAY rollback cleanup and retry
 
 - [x] Add a nested AutomationValue graph regression to the existing SAFEARRAY partial-decode cleanup test file.
