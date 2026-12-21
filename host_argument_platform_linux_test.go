@@ -1461,3 +1461,46 @@ func TestWALSnapshotPinnedTempCleanupRecoversQuarantineAndLongNames(t *testing.T
 		t.Fatalf("unexpected entries after quarantine recovery: %v", entries)
 	}
 }
+
+// An interrupted quarantine can itself contain an unsafe entry. Recovery must
+// keep the symlink quarantined (or restore it to the same name), never follow
+// it, and leave its external target untouched.
+func TestWALSnapshotPinnedTempCleanupPreservesInterruptedQuarantineSymlink(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	quarantine := filepath.Join(root, prefix+"0123456789abcdef0123456789abcdef.tmp")
+	target := filepath.Join(t.TempDir(), "outside-target")
+	const sentinel = "outside quarantine target"
+	if err := os.WriteFile(target, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, quarantine); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("cleanup accepted an interrupted quarantine symlink")
+	}
+	if info, err := os.Lstat(quarantine); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("interrupted quarantine symlink was not preserved: info=%v err=%v", info, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("external symlink target changed: data=%q err=%v", got, err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("cleanup leaked or removed quarantine entries: %v", entries)
+	}
+}
