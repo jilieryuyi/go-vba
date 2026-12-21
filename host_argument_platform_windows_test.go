@@ -1650,33 +1650,60 @@ func TestWindowsWALWriterLeaseMarkerCreationUsesPinnedDirectory(t *testing.T) {
 func TestWindowsWALWriterLeaseRemovalUsesRetainedDirectoryAfterPathReplacement(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "wal")
-	moved := root + ".original"
-	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
 	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(root, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer directory.Close()
 	directoryInfo, err := directory.Stat()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	markerPath := filepath.Join(root, "registry.wal.writer-lock")
 	marker, err := createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, 0600)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	payload := []byte("retained directory lease marker")
-	if _, err := marker.Write(payload); err != nil { _ = marker.Close(); t.Fatal(err) }
-	if err := marker.Sync(); err != nil { _ = marker.Close(); t.Fatal(err) }
-	if err := marker.Close(); err != nil { t.Fatal(err) }
-	markerInfo, err := os.Lstat(markerPath)
-	if err != nil { t.Fatal(err) }
+	if _, err := marker.Write(payload); err != nil {
+		_ = marker.Close()
+		t.Fatal(err)
+	}
+	if err := marker.Sync(); err != nil {
+		_ = marker.Close()
+		t.Fatal(err)
+	}
+	if err := marker.Close(); err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(filepath.Join(root, filepath.Base(markerPath)))
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if err := os.Rename(root, moved); err != nil { t.Fatalf("rename pinned directory: %v", err) }
-	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	displaced := root + ".original"
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
 	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err != nil {
 		t.Fatalf("remove marker through retained directory: %v", err)
 	}
-	if _, err := os.Lstat(filepath.Join(moved, filepath.Base(markerPath))); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Lstat(filepath.Join(displaced, filepath.Base(markerPath))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("pinned directory marker remains after removal: %v", err)
 	}
 	entries, err := os.ReadDir(root)
-	if err != nil { t.Fatal(err) }
-	if len(entries) != 0 { t.Fatalf("replacement directory was modified: %v", entries) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("replacement directory was modified: %v", entries)
+	}
 }
+
