@@ -6030,9 +6030,9 @@ func TestGetFileUDTRecordAllowsDefaultEnumDestinationValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity, err := level.EnumTypeIdentity()
-	if err != nil {
-		t.Fatalf("decoded enum identity: %v", err)
+	_, identity, ok := level.EnumType()
+	if !ok {
+		t.Fatal("decoded Long did not retain its Enum declaration identity")
 	}
 	number, err := level.Int64()
 	if err != nil {
