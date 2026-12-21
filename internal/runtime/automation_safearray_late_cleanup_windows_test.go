@@ -5,6 +5,9 @@ package runtime
 import (
 	"errors"
 	"strings"
+	"encoding/binary"
+	"fmt"
+	"unsafe"
 	"testing"
 )
 
@@ -152,5 +155,98 @@ func TestFailedNestedSafeArrayTransferRetainsChildScopeForCleanupRetry(t *testin
 	}
 	if cleanupCalls != 2 {
 		t.Fatalf("idempotent parent Close repeated nested cleanup: %d calls", cleanupCalls)
+	}
+}
+
+func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(t *testing.T) {
+	originalCreate, originalPut := safeArrayCreateCall, safeArrayPutElementCall
+	originalClear, originalDestroy := variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall = originalCreate, originalPut
+		variantClearCall, safeArrayDestroyCall = originalClear, originalDestroy
+	}()
+
+	const (
+		outerPointer  = uintptr(0xA600)
+		nestedPointer = uintptr(0xB700)
+	)
+	createCalls, putCalls, clearCalls, destroyCalls := 0, 0, 0, 0
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
+		createCalls++
+		if createCalls == 1 {
+			return outerPointer, nil
+		}
+		if createCalls == 2 {
+			return nestedPointer, nil
+		}
+		return 0, fmt.Errorf("unexpected SafeArrayCreate call %d", createCalls)
+	}
+	safeArrayPutElementCall = func(pointer uintptr, _ unsafe.Pointer, value uintptr) uintptr {
+		if pointer != outerPointer {
+			t.Fatalf("SafeArrayPutElement descriptor=%#x, want outer descriptor", pointer)
+		}
+		if value == 0 {
+			t.Fatal("SafeArrayPutElement received nil VARIANT")
+		}
+		putCalls++
+		return 0
+	}
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		if AutomationVARTYPE(layout.vt) != AutomationVTArray|AutomationVTVariant {
+			t.Fatalf("temporary VARTYPE=%#x, want nested VT_ARRAY|VT_VARIANT", layout.vt)
+		}
+		if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != nestedPointer {
+			t.Fatalf("temporary nested pointer=%#x, want %#x", got, nestedPointer)
+		}
+		if clearCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyCalls++
+		if pointer != outerPointer && pointer != nestedPointer {
+			t.Fatalf("SafeArrayDestroy pointer=%#x is unknown", pointer)
+		}
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+			Value:   []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(8)}},
+		}},
+	}
+	scope := &AutomationResourceScope{}
+	if _, err := BuildNativeAutomationSafeArray(value, scope); err == nil {
+		t.Fatal("BuildNativeAutomationSafeArray succeeded, want temporary VariantClear failure")
+	}
+	if createCalls != 2 || putCalls != 1 || clearCalls != 1 {
+		t.Fatalf("construction calls: create=%d put=%d clear=%d, want 2/1/1", createCalls, putCalls, clearCalls)
+	}
+	if status := scope.Status(); status.PendingResources == 0 {
+		t.Fatalf("scope status after failed temporary clear = %+v, want retained cleanup", status)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("VariantClear calls after retry=%d, want 2", clearCalls)
+	}
+	if destroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls after parent cleanup=%d, want outer descriptor only", destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope Close: %v", err)
+	}
+	if clearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("idempotent Close repeated cleanup: clear=%d destroy=%d", clearCalls, destroyCalls)
 	}
 }
