@@ -138,6 +138,16 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			want: "unsupported FUNCFLAGS bits",
 		},
 		{
+			name: "optional parameter count below varargs sentinel",
+			edit: func(library *Library) { library.Types[0].Members[0].OptionalParameterCount = -2 },
+			want: "invalid optional parameter count",
+		},
+		{
+			name: "optional parameter count exceeds signature",
+			edit: func(library *Library) { library.Types[0].Members[0].OptionalParameterCount = 2 },
+			want: "invalid optional parameter count",
+		},
+		{
 			name: "unknown parameter direction",
 			edit: func(library *Library) { library.Types[0].Members[0].Parameters[0].Direction = ParameterDirection("sideways") },
 			want: "invalid direction",
@@ -197,6 +207,19 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			test.edit(library)
 			if err := library.Validate(); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("validation error = %v, want substring %q", err, test.want)
+			}
+		})
+	}
+}
+
+
+func TestLibraryValidateAcceptsOptionalParameterCountBoundaries(t *testing.T) {
+	for _, count := range []int16{-1, 0, 1} {
+		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
+			library := sampleLibrary()
+			library.Types[0].Members[0].OptionalParameterCount = count
+			if err := library.Validate(); err != nil {
+				t.Fatalf("optional parameter count %d rejected: %v", count, err)
 			}
 		})
 	}
