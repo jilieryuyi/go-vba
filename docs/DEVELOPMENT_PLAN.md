@@ -6,6 +6,8 @@
 - [x] Extend the existing fixture and keep the regression in `internal/runtime/automation_value_test.go`.
 - [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
 - Progress: second-alias clone-failure rollback regression committed; execution validation pending.
+- Code commit: `6aed0f2115680114c0ddb94c11841e2ba5be8654`.
+- CI execution remains pending; no local test result is claimed.
 ## 2026-12-21 — Roll back repeated owned VT_BYREF aliases independently
 
 - [x] Force a later sibling conversion failure after two occurrences of the same owned ByRef cell have produced snapshots.
