@@ -224,3 +224,14 @@ Keep SAFEARRAY bounds, dimension, index, element, and lifecycle tests in the exi
 - [ ] CI validation pending; check Actions after the latest commit and do not infer success from pending/cancelled runs.
 - Progress: transient Host Release retry ownership regression committed; runtime validation outstanding.
 - Next: inspect Windows/Unix CI and any failures; then cover Host replacement where multiple object leaves fail independently during one old-value cleanup, reusing the same test module.
+
+## Follow-up — independent failed object leaves during Host replacement
+
+- [x] Extended the shared object-reference fixture with stable leaf identities and independent one-shot Release failures.
+- [x] Updated the existing object-bearing Host array fixture to contain distinct object references in the array default and materialized elements.
+- [x] Added `TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently`, injecting failures in two separate leaves during one old-value replacement cleanup.
+- [x] Verified both failed leaves remain retryable, already released siblings are not released again, the next replacement succeeds, and all leases balance after teardown.
+- [x] Reused `host_array_transaction_outcome_test.go`; no additional test file.
+- [ ] CI validation pending; latest Actions run must be checked before reporting validation.
+- Progress: multi-leaf independent Release retry regression committed; runtime validation outstanding.
+- Next: review CI feedback and inspect whether nested UDT/array cleanup uses the same per-leaf retry guarantees under Host replacement.
