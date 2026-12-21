@@ -2125,3 +2125,59 @@ func TestWALSnapshotPinnedTempCleanupAbortsAfterEnumerationError(t *testing.T) {
 		t.Fatalf("stale temp changed after enumeration failure: data=%q err=%v", got, readErr)
 	}
 }
+
+
+func TestWALLeaseMarkerRemovalPreservesQuarantineAfterRestoreCollision(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	original := []byte("original owned marker")
+	replacement := []byte("replacement marker must survive")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	injected := errors.New("injected post-quarantine validation failure")
+	var quarantineName string
+	err = removeHostArgumentTransactionWALLeaseMarkerWithHooks(path, directoryInfo, markerInfo, nil, func(gotPath, quarantine string) error {
+		if gotPath != path {
+			t.Fatalf("quarantine hook path = %q, want %q", gotPath, path)
+		}
+		quarantineName = quarantine
+		if err := os.WriteFile(path, replacement, 0600); err != nil {
+			return err
+		}
+		return injected
+	})
+	if !errors.Is(err, injected) {
+		t.Fatalf("removal error = %v, want injected post-quarantine failure", err)
+	}
+	if !errors.Is(err, syscall.EEXIST) {
+		t.Fatalf("removal error = %v, want restore-name collision", err)
+	}
+	got, readErr := os.ReadFile(path)
+	if readErr != nil || !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got=%q err=%v", got, readErr)
+	}
+	if quarantineName == "" {
+		t.Fatal("quarantine name was not recorded")
+	}
+	quarantined, readErr := os.ReadFile(filepath.Join(directory, quarantineName))
+	if readErr != nil || !bytes.Equal(quarantined, original) {
+		t.Fatalf("original marker was not preserved under quarantine name %q: got=%q err=%v", quarantineName, quarantined, readErr)
+	}
+	entries, readErr := os.ReadDir(directory)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after restore collision = %v, want replacement and preserved quarantine", entries)
+	}
+}
