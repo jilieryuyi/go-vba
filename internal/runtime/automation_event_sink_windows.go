@@ -1362,6 +1362,7 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 				}
 			}
 		}()
+		args := unsafe.Pointer(layout.Args)
 		for i := uint32(0); i < layout.ArgCount; i++ {
 			// COM stores named arguments first in rgvarg, followed by
 			// positional arguments in reverse formal-parameter order.
@@ -1370,14 +1371,14 @@ func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, excep
 			offset := uintptr(rawIndex) * unsafe.Sizeof(nativeVARIANTARGLayout{})
 			var argument NativeAutomationEventArgument
 			var err error
-			raw := layout.Args+offset
-			vt := AutomationVARTYPE(*(*uint16)(unsafe.Pointer(raw)))
+			raw := unsafe.Add(args, offset)
+			vt := AutomationVARTYPE(*(*uint16)(raw))
 			if vt&AutomationVTByRef != 0 {
 				var reference *nativeAutomationEventByRefReference
-				argument, reference, err = copyNativeAutomationEventByRefArgument(unsafe.Pointer(raw))
+				argument, reference, err = copyNativeAutomationEventByRefArgument(raw)
 				if reference != nil { reference.apartment = state.apartment; references = append(references,reference) }
 			} else {
-				argument, err = copyNativeAutomationEventArgument(unsafe.Pointer(raw))
+				argument, err = copyNativeAutomationEventArgument(raw)
 				if err == nil {
 					if payload, supported := automationEventArgumentPayload(argument); supported {
 						argument.Value, err = AutomationValueToVariant(AutomationValue{VARTYPE:argument.VARTYPE,Value:payload})
