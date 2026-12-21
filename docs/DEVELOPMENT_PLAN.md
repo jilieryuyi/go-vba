@@ -18161,3 +18161,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped tests for marker removal after parent replacement and WAL/snapshot access through the pinned directory after parent rename.
 - [ ] Native AIX/Solaris runtime, cross-compilation, Go 1.23 test, race, vet, macOS, and Windows CI validation. Runs #28462–#28467 are all queued; no CI result is yet available.
 - [ ] Research a verified atomic quarantine strategy for AIX/Solaris stale snapshot-temp cleanup; do not substitute check-then-rename or claim Unlinkat is inode-conditional.
+
+
+## 2026-12-22 — AIX/Solaris atomic quarantine primitive audit
+
+- [x] Inspect the pinned x/sys v0.28.0 generated AIX/ppc64 and Solaris/amd64 syscall wrappers: both targets expose Mkdirat, Renameat, and Unlinkat.
+- [x] Confirm neither generated target wrapper exposes Renameat2; the available Renameat API has no no-replace flag or expected-inode parameter. A direct rename into a guessed sibling name is therefore not a safe quarantine operation in an attacker-writable directory.
+- [ ] Verify a private quarantine-directory design end-to-end, including ownership, effective mode, inherited ACL behavior, and safe cleanup after parent-directory replacement. Mkdirat(mode 0700) alone is not sufficient evidence that inherited ACLs cannot grant access.
+- [ ] Do not enable quarantine/unlink cleanup until the private directory's access isolation and post-rename identity checks are verified on both targets. Continue using the conservative existing cleanup path with parent identity checks.
+- [ ] Actions run #28468 remains queued (Windows native, macOS Unix, Go 1.23 test jobs); no steps or logs are available. The preceding runs #28462–#28467 are also queued. No CI success is claimed.
+- Progress: syscall availability is now established, but the required security property for a private quarantine namespace is not yet proven. The next implementation decision is gated on ACL and ownership semantics, not on syscall symbol availability.
