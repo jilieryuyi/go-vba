@@ -13902,11 +13902,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Trace NativeAutomationTypeInfo.Functions() through FUNCDESC.Parameters, ELEMDESC.paramdesc, PARAMDESC.wParamFlags, and the optional PARAMDESCEX pointer.
 - [x] Confirm default metadata is accessed only when PARAMFLAG_FHASDEFAULT (0x0020) is present; PARAMFLAG_FOPT (0x0010) remains independent and is projected from the raw flags.
-- [x] Fix the unsafe read order: read only the fixed 32-bit PARAMDESCEX.cBytes header first, reject undersized descriptors, and only then copy the complete descriptor/embedded VARIANT.
+- [x] Fix the unsafe read order: read only the fixed 32-bit PARAMDESCEX.cBytes header first, reject undersized descriptors, and only then copy the complete descriptor/embedded VARIANT; keep the helper parameter typed as unsafe.Pointer.
 - [x] Preserve FUNCDESC release on nil/truncated descriptor errors.
-- [x] Add tests to the existing internal/runtime/automation_typelib_native_windows_test.go for nil, zero-sized, undersized, and valid descriptors, including a valid descriptor after rejected inputs. No new test file.
+- [x] Add tests to the existing internal/runtime/automation_typelib_native_windows_test.go for nil, zero-sized, undersized, and valid descriptors, including a valid descriptor after rejected inputs; pass typed pointers without uintptr round-trips. No new test file.
 - [ ] Add/confirm an integration-level importer fixture proving absent FHASDEFAULT never touches PARAMDESCEX and FHASDEFAULT requires a valid pointer; current branch inspection establishes the gate, but a dedicated fake-ITypeInfo integration seam is not yet present.
 - [ ] Verify Optional/HasDefault/Default/raw flags consistency through portable import, validation, clone/codec and event projection; run focused tests and CI.
 - Progress: implementation 4/5 (80%); integration-level gating regression and runtime/CI validation remain open. No test pass claimed; workflow run for the latest commit has not yet appeared in the Actions query.
-- Commits: 994eef3d (pre-read validation), b19d767c (regression coverage).
+- Commits: 994eef3d (pre-read validation), b19d767c (regression coverage), 4858a04c/00c44242 (typed pointer refinement).
 - Next: build a focused fake-ITypeInfo test seam if it can be kept within the existing test module; otherwise document the coverage boundary and proceed to cross-layer tests.
