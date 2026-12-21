@@ -1,3 +1,11 @@
+## CI checkpoint — latest main HEAD
+
+- Main HEAD remains `a4a77502c50e63a9aef76888b876e9718443c46f`.
+- Push Actions Run #27683 (ID `50816548802`) is `pending`; Jobs API returns an empty job list. No runner-backed tests have executed.
+- Issue #10 remains the documented infrastructure blocker: jobs have historically failed before runner assignment (runner_id=0, no steps/logs). This is not evidence of a Go compile/test failure.
+- Source audit of `AutomationOwnedReferenceCell` lifecycle found the existing late-registration, non-blocking re-entry, reverse-order drain, and failed-work restoration safeguards covered by consolidated tests. No unverified code change was introduced.
+- Next source focus: transaction-level cleanup ordering and retry state; required Linux/Windows validation remains pending until real runner execution is visible.
+
 ## CI and implementation checkpoint — Event Sink argument clone rollback
 
 - Main includes implementation `f4f0397a9b32f31f06faa6c7d700a6e09670487e` and regression coverage `e6288ce38624053329d73872b69cc898e0a5868c`.
