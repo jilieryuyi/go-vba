@@ -12967,3 +12967,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute Windows native tests/Vet and Linux suite; Actions remain queued.
 - Progress: A3 now covers final Release and initial VARIANT marshal cleanup retry; continue ownership review for UNKNOWN/SAFEARRAY/VARIANT transitions.
 - Commits: `bfd10f9b7cbdf50b190aa49de41a935ad9329eef`, `c52b142e0ea182cc5cb6fe7f955cc351c2280efd`.
+
+
+## 2026-12-21 — SAFEARRAY reversed LONG endpoint overflow
+
+- [x] Reject `Upper < Lower` explicitly in `nativeSafeArrayBounds` before unsigned inclusive element-count arithmetic.
+- [x] Add `TestNativeSafeArrayBoundsRejectsReversedExtremeLongEndpoints` to the existing SAFEARRAY test file; cover MaxInt32..MinInt32, which previously wrapped to a small positive count.
+- [ ] Execute Windows native tests/Vet and Linux suite; Actions remain queued.
+- Progress: A2 found and fixed a concrete boundary-arithmetic defect; continue multidimensional coordinate and native descriptor validation.
+- Commits: `dc1e774f88f2716fe13fbcd1cc02f4382ae148b9`, `f30ed7f35e5a1249d85d870a871c5b1e69a5bec4`.
