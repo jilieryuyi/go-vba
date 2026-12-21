@@ -25662,3 +25662,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Issue #10 remains open. This is still a runner-allocation failure before test execution, not an observed source/test failure.
 - Remaining security limitations: traditional UID/mode validation does not inspect extended AIX ACLs or Solaris NFSv4/ZFS ACEs; descriptor-relative Unlinkat is not inode-conditional and retains a final-component replacement window.
 - Validation status: source-level audit and regression coverage committed; AIX/ppc64 and Solaris/amd64 cross-builds, native tests, full suite, race, vet, Windows, and macOS execution remain pending an assigned runner.
+
+
+## 2026-12-22 — WAL stale snapshot-temp cleanup cross-platform audit
+
+- Source-audited Linux stale snapshot-temp cleanup: directory-entry identities are captured before mutation; the WAL path is revalidated; the parent directory owner/mode gate is enforced; entries are moved using exclusive no-replace quarantine; the quarantined inode is checked for regular-file type, identity, and a single hard link; mismatches trigger restoration; directory metadata is synced after attempted mutations.
+- Source-audited Windows cleanup: directory enumeration captures entry identity before the test hook; children are opened relative to the retained directory handle without following reparse points; opened handle identity/type/link count are checked; deletion is applied to the verified handle.
+- This is a source review only, not execution evidence. Darwin, BSD, AIX/Solaris, and generic fallback cleanup paths remain to be audited before claiming cross-platform parity.
+- Push run #28477 (ID 50910676533), for prior main HEAD 41a78d2be317e2bb1010e8331962484f3131572f, has Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs queued; the Jobs API reports steps=null and logs_url=null. No runner executed, and no pass/failure is inferred.
+- Issue #10 remains open as the runner-allocation blocker. Focused cleanup tests, platform cross-builds, full suite, race, and vet remain pending actual execution.
+- Plan checkpoint: 60e77e6e5fcd5a6320946fcf041ad088f75bc414.
