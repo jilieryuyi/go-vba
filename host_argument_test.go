@@ -28163,6 +28163,7 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 		{name: "complete JSON number", data: []byte(`123`)},
 		{name: "complete JSON boolean", data: []byte(`true`)},
 		{name: "complete JSON null", data: []byte(`null`)},
+		{name: "oversized interrupted marker", data: bytes.Repeat([]byte("x"), maxWALWriterLeaseMarkerSize+1)},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
