@@ -18507,3 +18507,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Confirm Darwin/BSD/AIX/Solaris compilation and test execution through native/cross-platform CI. The test uses `golang.org/x/sys/unix.Mkfifo`; any platform API availability issue reported by CI must be fixed rather than bypassed.
 - Progress: regression added; runtime validation pending.
 
+
+
+## 2026-12-22 — Strengthen FIFO replacement race coverage
+
+- [x] Refine `TestRecoveryTempFallbackRejectsFIFOWithoutBlocking` to capture the identity of an ordinary regular temp first, replace its pathname with a FIFO, and then invoke the identity-bound fallback removal helper.
+- [x] Assert that the raced FIFO replacement is rejected promptly and remains present. This now exercises the exact nonblocking-open race rather than merely inspecting an already-enumerated FIFO.
+- [ ] Await macOS/Unix CI execution and confirm the test compiles/runs on supported Unix targets.
+- Progress: deterministic replacement-race coverage strengthened; runtime validation pending.
