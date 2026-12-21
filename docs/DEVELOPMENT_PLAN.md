@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL writer-lease failed-acquire cleanup identity
+
+- [x] Capture the identity of the newly created regular marker from its open file descriptor before writing.
+- [x] On write, sync, close, or directory-sync failure, remove the marker only when the current parent directory and marker still match the identities captured by this acquire attempt.
+- [x] Preserve unrelated/replacement marker entries when cleanup detects an identity or type mismatch; report cleanup errors alongside the original failure.
+- [x] Add a focused regression in the existing host-argument test file proving failed-acquire cleanup refuses to remove a replacement marker.
+- [ ] Run focused and full Linux/macOS/Windows CI when runners become available.
+- [ ] Convert final marker removal to platform-specific directory-handle-relative unlink; the guarded pathname removal still has a final TOCTOU interval.
+- Progress: failed-acquire cleanup identity checks and regression committed; CI execution and atomic unlink remain open.
+
 ## 2026-12-22 — WAL writer-lease release marker validation
 
 - [x] Harden final lease release to inspect the marker with `Lstat`, reject non-regular entries, and compare the opened descriptor identity with the inspected entry before reading.
