@@ -6729,3 +6729,48 @@ func TestVBAUDTLayoutCodecRejectsMutatedNestedArrayElementSize(t *testing.T) {
 		t.Fatal("Decode accepted nested array-element size smaller than its occupied field extent")
 	}
 }
+
+func TestVBAUDTLayoutCodecPreservesNestedTailPadding(t *testing.T) {
+	child, err := NewVBAUDTLayout("PaddedChild", []VBAUDTFieldLayout{{
+		Name: "Value", Kind: runtime.LongKind, Offset: 0,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Explicit tail padding is part of the declared ABI record size even
+	// though no field occupies the final bytes.
+	child.Size = 8
+
+	parent, err := NewVBAUDTLayout("PaddedParent", []VBAUDTFieldLayout{{
+		Name: "Child", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := runtime.UserDefinedValue("PaddedChild", map[string]runtime.Variant{
+		"Value": runtime.Long(0x12345678),
+	})
+	encoded, err := parent.Encode(map[string]runtime.Variant{"Child": value})
+	if err != nil {
+		t.Fatalf("encode nested UDT with tail padding: %v", err)
+	}
+	if len(encoded) != 8 {
+		t.Fatalf("encoded parent size = %d, want 8", len(encoded))
+	}
+	if !bytes.Equal(encoded[4:], []byte{0, 0, 0, 0}) {
+		t.Fatalf("nested tail padding = %v, want zero-filled bytes", encoded[4:])
+	}
+
+	decoded, err := parent.Decode(encoded)
+	if err != nil {
+		t.Fatalf("decode nested UDT with tail padding: %v", err)
+	}
+	childValue, err := decoded["Child"].Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := childValue.Int64()
+	if err != nil || got != 0x12345678 {
+		t.Fatalf("decoded nested value = %d, %v; want %d", got, err, int64(0x12345678))
+	}
+}
