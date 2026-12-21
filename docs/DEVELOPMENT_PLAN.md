@@ -15536,6 +15536,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm ByRef BSTR cleanup keeps the pointer in its owner cell until SysFreeString succeeds, and Invoke EXCEPINFO cleanup joins SysFreeString errors.
 - [x] Replace TypeLib's private raw SysFreeString procedure call with the shared nativeSysFreeStringCall seam, so procedure lookup failures are retained and retryable.
 - [x] Harden Event Sink EXCEPINFO allocation-failure rollback with error-returning SysFreeString cleanup, retained AutomationResourceScope ownership, and retry on subsequent event error conversions.
-- Progress: TypeLib and Event Sink partial BSTR rollback now share the repository-wide SysFreeString error seam. Failed Event Sink frees remain reachable in retained scopes and are retried on subsequent error conversions; ByRef and Invoke paths already preserve or surface their cleanup obligations.
+- Progress: TypeLib and Event Sink partial BSTR rollback now share the repository-wide SysFreeString error seam. Failed Event Sink frees remain reachable in retained scopes and are retried on subsequent error conversions and before the Event Sink releases its owner COM reference; ByRef and Invoke paths already preserve or surface their cleanup obligations.
 
 - Event Sink rollback commits: e9bc4309ad472807316a3563576a546c35b052c0, 0ec6b8e486f2b12c44bcd0260abc0f920fa6ee71, 2737ed2f866237f57e486c9f70e255f292e9e785.
+- Event Sink Close retry integration: 7bdedab188eca4410494eebb91c8e4481fccf5a5.
