@@ -153,6 +153,13 @@ func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination run
 			return fmt.Errorf("%w: destination requires declaration %s, got %s", ErrUDTTypeMismatch, layout.TypeIdentity, identity)
 		}
 	}
+	destinationFields, fieldsErr := destination.Fields()
+	if fieldsErr != nil {
+		return fieldsErr
+	}
+	if len(destinationFields) != len(layout.Fields) {
+		return fmt.Errorf("destination has %d fields, layout requires exactly %d", len(destinationFields), len(layout.Fields))
+	}
 	for _, field := range layout.Fields {
 		current, fieldErr := destination.Field(field.Name)
 		if fieldErr != nil {
