@@ -25236,3 +25236,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Latest observed push Actions run #27954 (ID `50850965067`), for commit `40ed57e83070f581f57b676bac56b834f7215385`, is `queued`; no jobs have executed, so no runner-backed pass or failure is claimed.
 - Plan checkpoint: recorded in the immediately preceding plan update (commit `37da479ea0730039ecaa5c223b1bb2f1aef857c5`).
 - No Go tests were executed in this environment. Continue the quarantine-boundary review and monitor CI; queued CI does not block independent development.
+
+
+## 2026-12-22 — WAL quarantine deletion guarantee clarification
+
+- Updated the comment above `removeHostArgumentTransactionWALLeaseMarker` in `host_argument_transaction_registry_wal_fs_linux.go` (commit `16ad1abc8742dba56429943613c9a01727f0411b`) to state the exact guarantee: an entry replaced at the original marker name at the atomic rename boundary is detected and restored; the final unlink of the quarantine name is not inode-conditional.
+- No runtime behavior changed. This avoids overstating protection against a same-directory adversary.
+- Push-run lookup for `16ad1abc8742dba56429943613c9a01727f0411b` returned no associated run at inspection time. This is not evidence of a pass or failure; runner-backed validation remains open.
+- Plan update: `8cdcc3fc76c52bf741fb0aadbfec312f654127f4`.
