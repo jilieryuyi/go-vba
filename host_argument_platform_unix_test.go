@@ -220,6 +220,9 @@ func TestRecoveryTempFallbackRemovalDoesNotBlockOnFIFO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if fifoInfo.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("created entry mode = %v, want FIFO", fifoInfo.Mode())
+	}
 	if err := removeRecoveryEntryAtRoot(root, rootInfo, filepath.Base(path), nil); err == nil {
 		t.Fatal("portable cleanup accepted a FIFO")
 	}
