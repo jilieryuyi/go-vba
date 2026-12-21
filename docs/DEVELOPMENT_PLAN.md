@@ -13246,3 +13246,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows amd64 Connection Point/Event Sink tests, native Automation/Vet, and Linux full/race/Vet checks when Actions runners execute.
 - Status: A4 Unadvise/Close lifetime review complete by source and existing regression inspection; executable validation remains pending. Overall A4 and A5 remain open.
 - CI evidence at review: main HEAD `63302681b5ed59b6e6ac8cd73e27dbbc1e922e26`; Actions run #26811 (ID `50712227267`) and the immediately preceding main runs were queued, with no job execution evidence. Queued runs are not counted as passes.
+
+
+
+## 2026-12-21 — A2 SAFEARRAY test-only pointer-site classification
+
+- [x] Classified the `automation_safearray_windows_test.go` pointer conversions: the only uintptr retention of Go storage is the fake COM object's address; its owner is retained by `t.Cleanup(runtime.KeepAlive)` for the full test lifetime.
+- [x] Confirmed remaining test-side `unsafe.Pointer` uses are typed callback parameters or direct addresses of live test-owned storage; no uintptr-to-pointer reconstruction or delayed integer arithmetic was found in this file.
+- [x] Kept the audit within the existing SAFEARRAY test module; no test file was added.
+- [ ] Reconcile historical Vet diagnostic inventory against a fresh Windows amd64 `go vet` execution and native test run. The current Actions Windows runner has not started, so this source classification is not a Vet pass.
+- Status: A2 test-only pointer-site source classification complete; executable validation and remaining A2 production-site reconciliation remain open.
+- Review base: `main` HEAD `30b6e0527f04bebcfdc9e0d8702a07843785dd08`.
