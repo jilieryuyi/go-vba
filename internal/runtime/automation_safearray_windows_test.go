@@ -1266,6 +1266,67 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, element unsafe.P
 }
 
 
+func TestBuildNativeAutomationSafeArrayRetainsFailedNestedScopeCleanup(t *testing.T) {
+	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall = oldCreate, oldPut
+		variantClearCall, safeArrayDestroyCall = oldClear, oldDestroy
+	}()
+
+	createCalls := 0
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
+		createCalls++
+		switch createCalls {
+		case 1: return 0x6100, nil
+		case 2: return 0x6200, nil
+		default: t.Fatalf("unexpected SafeArrayCreate call %d", createCalls); return 0, nil
+		}
+	}
+	safeArrayPutElementCall = func(array uintptr, _, _ unsafe.Pointer) uintptr {
+		if array != 0x6200 { t.Fatalf("PutElement array=%#x, want nested %#x", array, uintptr(0x6200)) }
+		return uintptr(uint32(0x80004005))
+	}
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		if got := (*nativeVARIANTARGLayout)(pointer).vt; got != uint16(AutomationVTI4) {
+			t.Fatalf("temporary VARTYPE=%#x, want VT_I4", got)
+		}
+		return 0
+	}
+	var destroyed []uintptr
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyed = append(destroyed, pointer)
+		if pointer == 0x6200 && len(destroyed) == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+			Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(7)}},
+		}},
+	}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil {
+		t.Fatal("BuildNativeAutomationSafeArray succeeded despite nested PutElement failure")
+	}
+	if !reflect.DeepEqual(destroyed, []uintptr{0x6200}) {
+		t.Fatalf("initial nested cleanup attempts=%v, want one failed nested destroy", destroyed)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("parent scope cleanup retry: %v", err) }
+	if !reflect.DeepEqual(destroyed, []uintptr{0x6200, 0x6200, 0x6100}) {
+		t.Fatalf("cleanup attempts=%v, want nested failure, nested retry, outer destroy", destroyed)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("repeated parent scope Close: %v", err) }
+	if !reflect.DeepEqual(destroyed, []uintptr{0x6200, 0x6200, 0x6100}) {
+		t.Fatalf("cleanup repeated after success: %v", destroyed)
+	}
+}
+
 func TestBuildNativeAutomationSafeArrayCleansUpThreeNestedLevelsInOwnershipOrder(t *testing.T) {
 	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
 	defer func() {
