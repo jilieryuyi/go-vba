@@ -147,9 +147,11 @@ func renameat2NoReplace(dirFD int, oldName, newName string) error {
 
 // removeHostArgumentTransactionWALLeaseMarker removes the marker by first
 // atomically moving the current directory entry to a unique quarantine name.
-// It then verifies the moved inode before unlinking it. This closes the
-// check-then-unlink race: a replacement present at rename time is detected
-// under the quarantine name and restored without overwriting a new entry.
+// It then verifies the moved inode before unlinking it. A replacement
+// present at the original name at rename time is detected under quarantine
+// and restored without overwriting a new entry. This does not make the final
+// quarantine-name unlink conditional on inode identity; callers must not
+// assume protection from an adversary that can mutate the same directory.
 func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
 	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
