@@ -18535,3 +18535,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `host_argument_platform_unix_test.go`; no additional test file.
 - [ ] Run gofmt, focused fallback tests, full tests/race/vet/Checkptr, and native macOS/BSD validation. Actions currently show jobs queued without runner assignment; no runtime pass is claimed.
 - Progress: the marker fallback's exact Lstat-to-open FIFO race is now deterministically covered at source level; the portable final pathname check-to-remove race remains an explicit platform limitation.
+
+
+- [x] Preserve Linux compilation of the shared Unix regression file: its build tag includes Linux while the portable fallback hook is excluded there. Added a Linux-test-only compile stub; the regression itself skips on Linux because Linux uses the descriptor-relative implementation.
