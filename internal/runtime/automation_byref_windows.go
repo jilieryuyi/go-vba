@@ -123,7 +123,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
 	}
 	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, storage:unsafe.Pointer(pointer), variantCell:base == AutomationVTVariant, scope:scope}
-	clear(unsafe.Slice((*byte)(unsafe.Pointer(pointer)), int(size)))
+	clear(unsafe.Slice((*byte)(result.storage), int(size)))
 	if initial != nil {
 		if err := result.writeNative(*initial); err != nil {
 			if result.variantCell { _ = result.clearVariantCell() }
