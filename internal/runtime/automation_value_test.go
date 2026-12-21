@@ -536,9 +536,10 @@ func (object *partialAutomationCloneRetryObject) Close() error {
 }
 
 type partialOwnedAutomationSnapshotReference struct {
-	value      AutomationValue
-	readErr    error
-	closeCalls int
+	value       AutomationValue
+	readErr     error
+	closeCalls  int
+	closePanic  any
 }
 
 func (*partialOwnedAutomationSnapshotReference) Identity() string { return "partial-owned-snapshot" }
@@ -549,7 +550,38 @@ func (*partialOwnedAutomationSnapshotReference) Write(AutomationValue) error { r
 func (*partialOwnedAutomationSnapshotReference) ownsAutomationReferenceSnapshots() {}
 func (reference *partialOwnedAutomationSnapshotReference) closeSnapshot(value AutomationValue) error {
 	reference.closeCalls++
+	if reference.closePanic != nil {
+		panic(reference.closePanic)
+	}
 	return CloseOwnedAutomationValue(value)
+}
+
+func TestOwnedByRefReadErrorContainsPartialSnapshotCleanupPanic(t *testing.T) {
+	readErr := errors.New("snapshot provider read failed")
+	cleanupPanic := errors.New("snapshot cleanup panicked")
+	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+	partial := &partialAutomationCloneRetryObject{name: "PanicCleanupSnapshot", state: state}
+	reference := &partialOwnedAutomationSnapshotReference{
+		value: AutomationValue{VARTYPE: AutomationVTUnknown, Value: partial},
+		readErr: readErr,
+		closePanic: cleanupPanic,
+	}
+	descriptor := AutomationValue{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: reference}
+
+	err := descriptor.Validate()
+	if !errors.Is(err, readErr) {
+		t.Fatalf("Validate error = %v, want original read error", err)
+	}
+	var callbackPanic *AutomationReferenceCallbackPanicError
+	if !errors.As(err, &callbackPanic) {
+		t.Fatalf("Validate error = %T, want contained cleanup callback panic", err)
+	}
+	if callbackPanic.Operation != "AutomationReference.closeSnapshot" {
+		t.Fatalf("cleanup panic operation = %q, want AutomationReference.closeSnapshot", callbackPanic.Operation)
+	}
+	if reference.closeCalls != 1 {
+		t.Fatalf("partial snapshot cleanup calls = %d, want 1", reference.closeCalls)
+	}
 }
 
 func TestOwnedByRefReadErrorReleasesPartialSnapshot(t *testing.T) {
