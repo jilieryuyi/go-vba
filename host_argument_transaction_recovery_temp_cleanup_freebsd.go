@@ -8,10 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"syscall"
-	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -143,7 +141,7 @@ func statFreeBSDRecoveryTempAt(dir *os.File, name string) (os.FileInfo, error) {
 }
 
 func removeFreeBSDRecoveryTempAtDirectory(dir *os.File, name string, expected os.FileInfo, beforeQuarantine func() error) error {
-	return removeFreeBSDRecoveryTempAtDirectoryWithRename(dir, name, expected, beforeQuarantine, renameFreeBSDRecoveryTempEntryNoReplace)
+	return removeFreeBSDRecoveryTempAtDirectoryWithRename(dir, name, expected, beforeQuarantine, renameFreeBSDWALLeaseEntryNoReplace)
 }
 
 func removeFreeBSDRecoveryTempAtDirectoryWithRename(
@@ -208,29 +206,5 @@ func removeFreeBSDRecoveryTempAtDirectoryWithRename(
 		return nil
 	}
 	return fmt.Errorf("govba: could not allocate an exclusive FreeBSD recovery temp quarantine name")
-}
-
-// FreeBSD 15.1 added renameat2(AT_RENAME_NOREPLACE) as syscall 602.
-// The version check is performed by the cleanup entry point before use.
-func renameFreeBSDRecoveryTempEntryNoReplace(dirFD int, oldName, newName string) error {
-	oldPath, err := syscall.BytePtrFromString(oldName)
-	if err != nil {
-		return err
-	}
-	newPath, err := syscall.BytePtrFromString(newName)
-	if err != nil {
-		return err
-	}
-	_, _, errno := syscall.Syscall6(602,
-		uintptr(dirFD), uintptr(unsafe.Pointer(oldPath)),
-		uintptr(dirFD), uintptr(unsafe.Pointer(newPath)),
-		uintptr(1), 0,
-	)
-	runtime.KeepAlive(oldPath)
-	runtime.KeepAlive(newPath)
-	if errno != 0 {
-		return errno
-	}
-	return nil
 }
 
