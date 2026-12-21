@@ -16257,3 +16257,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm the legacy unfenced mutation APIs reject records after a positive recovery fencing epoch has been persisted; fenced mutation APIs require the exact current epoch.
 - [ ] Obtain actual Linux and Windows runner execution for formatting, full tests, race, vet, native Automation, checkptr, and amd64/arm64 cross-compilation.
 - Progress: import-only formatting correction committed as `c7a08c9de348a1b91703191a8bf46cf693e4e364`. Registry review found no additional confirmed state-machine defect; no speculative runtime change was made. Runner validation remains blocked/pending.
+
+
+## 2026-12-21 — Canonicalize file-registry lock identity
+
+- [x] Audit file-backed registry instance coordination and compare its lock-key construction with WAL path-identity handling.
+- [x] Confirmed OpenFileHostArgumentTransactionOperationRegistry used filepath.Abs only; symlinked directory aliases therefore selected different process-local mutexes for the same snapshot file, permitting concurrent writers to bypass serialization.
+- [x] Canonicalize the registry path after parent-directory creation and before selecting the shared lock, reusing the repository's existing symlink-aware canonical-path helper.
+- [x] Add a regression to existing govba_test.go proving real-directory and symlink-directory handles share the same lock; skip only on Windows where symlink creation may require privileges.
+- [ ] Run focused/full Go tests, race, Vet, formatting, Windows native/checkptr, and Windows amd64/arm64 cross-compilation on actual CI runners.
+- Progress: implementation 78adc15f1f536d2ae47e1afd262c40f37a1b6baf; regression e29fec47de98ffb9f833e978c6d7639c1793c727. No runner-backed test result is claimed.
