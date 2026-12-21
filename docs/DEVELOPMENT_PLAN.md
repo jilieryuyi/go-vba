@@ -1,3 +1,12 @@
+## 2026-12-22 — Snapshot temp sync-failure recovery test
+
+- [x] Add a deterministic failure-injection test for snapshot temp-file Sync failure before publication.
+- [x] Assert the previously published snapshot remains byte-for-byte unchanged and the unpublished temp entry is removed by deferred cleanup.
+- [x] Reuse `host_argument_platform_nonlinux_test.go`; no additional test file.
+- [x] Commit on `main`: `a228cb8c93dace379d94588bab4d6d35659f3fdc`.
+- [ ] Runtime test, gofmt, race, vet and supported-platform CI remain pending.
+- Progress: deterministic failure-path regression committed; execution validation pending.
+
 ## 2026-12-22 — Portable snapshot open replacement regression
 
 - [x] Add a hook-free production wrapper and a test seam around portable snapshot pathname open, allowing the Lstat-to-open replacement window to be exercised deterministically.
