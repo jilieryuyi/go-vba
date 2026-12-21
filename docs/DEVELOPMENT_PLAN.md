@@ -1,24 +1,23 @@
 ## WAL writer lease pinned-directory lifecycle refactor — implementation checkpoint
 
-- [x] Retain an opened parent-directory handle in the in-process lease object from acquisition through successful release.
+- [x] Retain an opened parent-directory handle in the in-process lease object from acquisition through successful release or failed-cleanup retry.
 - [x] Verify the retained handle identifies the originally inspected directory before marker creation.
-- [x] Use the retained directory handle for initial and final directory durability sync instead of reopening the parent pathname.
-- [x] Aggregate retained-directory close failures on failed acquisition rather than silently discarding them.
-- [x] Close the retained handle on successful final release and before retrying acquisition after prior final-cleanup failure; preserve the zero-reference entry if close fails so cleanup can be retried.
-- [ ] Route marker removal and failed-create cleanup through the retained directory handle on Linux, Windows, and portable implementations; current helpers still reopen/use the pathname.
-- [ ] Add focused regression coverage for retained-handle ownership, parent replacement, sync failure, and close failure in existing grouped WAL test files.
+- [x] Use the retained directory handle for marker creation, inspection, removal, and directory durability sync on Linux and Windows; portable fallback uses explicit path checks and documents its residual TOCTOU limitation.
+- [x] Aggregate retained-directory and marker close failures on failed acquisition rather than silently discarding them.
+- [x] Keep zero-reference bookkeeping only while marker cleanup or directory sync remains incomplete; once cleanup is durable, retire the entry before closing the handle so a close error cannot poison future acquires.
+- [x] Add grouped regressions for parent replacement, marker replacement, failed-cleanup retry, stale cleanup, and directory-close failures.
 - [ ] Run Go tests, race, vet, and all native CI jobs.
-- Progress: first source slice committed as `8bb03702`, with close-error bookkeeping correction `114c8315` and reacquire cleanup `09a781b6`, with acquisition sync/close-error handling in `1ccb3465`. This is a partial lifecycle refactor, not completion: marker cleanup remains pathname-based and needs the next increment.
+- Progress: implementation spans Linux/Windows retained-handle operations, portable fail-closed fallback, explicit stale cleanup, deterministic retry/close-failure coverage, and bounded existing-marker diagnostics. Runtime validation remains pending.
 
 ## 2026-12-22 — WAL writer lease pinned-directory lifecycle refactor (continuation)
 
-- [ ] Introduce an owned, closeable parent-directory handle in the lease object; capture identity from that handle rather than a one-time pathname Stat.
-- [ ] Change platform marker creation to return/retain the directory capability used for creation, and keep it alive until the lease is fully released or failed acquisition cleanup finishes.
-- [ ] Route marker durability sync, failed-create removal, normal release, and retry-after-sync-failure through the retained directory capability; do not reopen the parent pathname between lifecycle phases.
-- [ ] Define ownership transfer and close-error aggregation for every acquisition exit path, including marker create/write/sync/close, directory sync, post-create verification, and in-process lease reuse.
-- [ ] Add deterministic parent-rename/replacement regressions at creation, marker-write, directory-sync, failed-cleanup, and final-release boundaries, grouped in existing WAL lease test files.
+- [x] Introduce an owned, closeable parent-directory handle in the lease object; capture identity from the opened handle before marker creation.
+- [x] Keep the directory capability alive until the lease is released or failed-acquisition cleanup finishes.
+- [x] Route marker durability sync, failed-create removal, normal release, and retry-after-cleanup through the retained directory capability.
+- [x] Define ownership transfer and close-error aggregation for marker create/write/sync/close, directory sync, post-create verification, and in-process lease reuse.
+- [x] Add deterministic parent-rename/replacement and marker-substitution regressions in the existing grouped WAL test files.
 - [ ] Run focused WAL lease tests, full Go tests, race, vet, and native Windows/macOS plus Linux CI; queued jobs are not validation.
-- Progress: source audit confirms the current lease stores only os.FileInfo; the create helper returns a marker file after its temporary directory handle is closed, while cleanup/release/sync use path-based operations. No lifecycle refactor is claimed yet; implementation is the active next step.
+- Progress: source lifecycle implementation and deterministic regressions are committed. Close errors after durable cleanup now retire bookkeeping; failed cleanup/sync continues to retain the pinned capability for retry.
 
 ## 2026-12-22 — Stale WAL handle observes compacted history boundary
 - [x] Extend the existing multi-instance compact-checkpoint regression to call Entries through a handle opened before compaction.
@@ -17466,3 +17465,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Make explicit stale-marker cleanup return directory-close failures on both normal and error exits instead of silently discarding deferred close errors.
 - [ ] Run focused WAL lease tests, full Linux/Windows/macOS CI, race, vet, and cross-compilation. Latest run `50884446701` for main SHA `db872b9bb289d0badf88d78ba377e9c76d411ac5` is queued; all previous observed runs remain queued without job steps/logs.
 - Progress: lease creation, failure cleanup, retry, normal release, stale cleanup, and close-error bookkeeping are implemented with regression coverage; execution validation remains pending runner allocation.
+
+
+## 2026-12-22 — Pinned-directory existing-marker diagnostics
+
+- [x] Replace the existing-marker error path's raw `os.ReadFile(lockPath)` with a marker open through the already pinned directory handle, preserving the same no-follow/platform validation as normal lease reads.
+- [x] Bound diagnostic reads to 4 KiB and truncate oversized marker payloads, preventing unbounded error construction from attacker-controlled marker contents.
+- [x] Add a regression in the existing consolidated WAL test file asserting the writer-owned sentinel, bounded diagnostic size, truncation marker, and unchanged on-disk marker.
+- [ ] Execute focused and full test suites plus race/vet and native platform CI; Actions runner allocation remains unresolved.
+- Progress: all WAL writer-lease marker reads in the acquisition diagnostic branch now use the pinned-directory abstraction; runtime verification pending.
