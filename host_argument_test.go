@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jilieryuyi/go-vba/internal/interpreter"
+	runtimebridge "github.com/jilieryuyi/go-vba/internal/runtime"
 	"hash/crc32"
 	"io"
 	"os"
@@ -24,7 +25,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	runtimebridge "github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // Source: host_argument_host_close_reentrant_cleanup_test.go
