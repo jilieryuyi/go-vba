@@ -24526,7 +24526,7 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 ## 2026-12-21 — TypeLib vtable address overflow follow-up
 
 - [x] Added an explicit uintptr addition-overflow check after validating vtable slot multiplication and before reading the ITypeLib vtable entry.
-- [x] Added consolidated regression cases in the existing automation_typelib_native_windows_test.go for nil object/vtable, multiplication overflow, addition overflow, and valid method lookup. No test file was added.
+- [x] Added consolidated regression cases in the existing automation_typelib_native_windows_test.go for nil object/vtable/method slot, multiplication overflow, addition overflow, and valid method lookup. No test file was added.
 - [ ] Windows/amd64 focused test, Vet/checkptr, Linux full suite, and Windows cross-compilation are not yet confirmed.
 - Source commit: 5137bc4c26e757da8b147a6ff1e242d9f534cd62.
 - Test commit: 8a65eb530bdf14dd30b3068f5c03e8baddc593ea.
@@ -24538,3 +24538,6 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Run #27069 (ID 50731771708), for source commit 5137bc4c, completed as cancelled with no jobs exposed.
 - Run #27070 (ID 50731786309), for regression commit 8a65eb53, completed as cancelled with no jobs exposed.
 - These are runner/workflow cancellations, not test failures and not successful validation. The TypeLib vtable overflow guard and regression remain committed; Windows execution, Vet/checkptr, Linux suite, and cross-compilation remain pending.
+
+- Regression follow-up commit: b06eac50c3b7d421022b6f5724c6673b6bf45761 adds nil method-slot coverage in the same test module.
+- CI: no push run was returned for b06eac50 at checkpoint; no execution result is available.
