@@ -17032,4 +17032,4 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Verify cleanup still proceeds to remove a third safe regular candidate and performs exactly one pinned-directory sync for the whole batch.
 - [x] Keep the regression in `host_argument_platform_linux_test.go`; no new test file or package-global hook.
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Linux tests, race, Vet, and native macOS/Windows CI; inspect actual job steps/logs and repair any actionable failures.
-- Progress: grouped regression committed as `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`; runtime validation remains pending.
+- Progress: grouped regression committed as `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`; push run #28100 (`50866684952`) has Linux, Windows, and macOS jobs queued with `steps: null` and no logs; runtime validation remains pending.
