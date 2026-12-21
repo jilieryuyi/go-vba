@@ -880,8 +880,18 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 			}
 		}
 		for _, setter := range []*Member{family.put, family.putRef} {
-			if setter != nil && len(visibleAutomationPropertyParameters(setter)) == 0 {
+			if setter == nil {
+				continue
+			}
+			parameters := visibleAutomationPropertyParameters(setter)
+			if len(parameters) == 0 {
 				return fmt.Errorf("property %q accessor %s must declare a final value parameter", family.name, setter.InvokeKind)
+			}
+			value := parameters[len(parameters)-1]
+			direction := effectiveParameterDirection(value)
+			if direction == DirectionOut || direction == DirectionInOut ||
+				(value.HasParamFlags && value.ParamFlags&(ParamFlagOut|ParamFlagRetval|ParamFlagLCID) != 0) {
+				return fmt.Errorf("property %q accessor %s final value parameter must be input-only", family.name, setter.InvokeKind)
 			}
 		}
 		var accessors []*Member
