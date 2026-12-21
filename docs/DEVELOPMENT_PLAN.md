@@ -16038,3 +16038,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse the existing UDT layout test module; no additional test file and no production change (the snapshot validator already rejects undersized nested records).
 - [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
 - Progress: regression committed as `a64c84e3c56eab5ed5efbcaa99d14c6a2e6ba4cc`; runtime execution remains pending CI runner results.
+
+## 2026-12-21 — Nested UDT ABI tail-padding preservation
+
+- [x] Add a regression in the existing `internal/interpreter/vba_udt_layout_test.go` for a nested UDT whose declared record size includes unoccupied tail-padding bytes.
+- [x] Verify nested Encode preserves the full declared record width, zero-fills padding, and Decode still recovers the field value.
+- [x] Reuse the existing UDT layout test file; no additional test module or production change.
+- [ ] Run focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on assigned CI runners.
+- Progress: test committed as `992a5c3f2b1b8f03ef894ca8bd31a3671eccd0bb`; runtime execution awaits Actions runners.
