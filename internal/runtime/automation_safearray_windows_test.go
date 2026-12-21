@@ -376,6 +376,18 @@ func TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip(t *testing.T) 
 	array, err := BuildNativeAutomationSafeArray(input, &scope)
 	if err != nil { t.Fatalf("BuildNativeAutomationSafeArray: %v", err) }
 	if len(stored) != len(items) { t.Fatalf("stored coordinates=%d, want %d", len(stored), len(items)) }
+	// Independently verify every COM coordinate. For this 2x3x2 shape,
+	// the right-most portable dimension varies fastest and occupies rgIndices[0].
+	for flat, item := range items {
+		wantKey := [3]int32{
+			7 + int32(flat%2),
+			-2 + int32((flat/2)%3),
+			4 + int32(flat/6),
+		}
+		if got, ok := stored[wantKey]; !ok || got != item.Value.(int32) {
+			t.Fatalf("stored coordinate %v=%d present=%v, want value %v", wantKey, got, ok, item.Value)
+		}
+	}
 
 	for flat, want := range items {
 		got, err := array.Element(flat)
