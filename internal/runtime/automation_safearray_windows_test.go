@@ -1049,7 +1049,7 @@ func TestNativeAutomationSafeArrayElementPanicReleasesReadPin(t *testing.T) {
 		return 0
 	}
 	cause := fmt.Errorf("injected SafeArrayGetElement panic")
-safeArrayGetElementCall = func(_, _, output unsafe.Pointer) uintptr {
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		panic(cause)
