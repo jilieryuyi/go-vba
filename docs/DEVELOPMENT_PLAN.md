@@ -17474,3 +17474,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression in the existing consolidated WAL test file asserting the writer-owned sentinel, bounded diagnostic size, truncation marker, and unchanged on-disk marker.
 - [ ] Execute focused and full test suites plus race/vet and native platform CI; Actions runner allocation remains unresolved.
 - Progress: all WAL writer-lease marker reads in the acquisition diagnostic branch now use the pinned-directory abstraction; runtime verification pending.
+
+
+## 2026-12-22 — Stale WAL directory identity and existing-marker diagnostic hardening
+
+- [x] Preserve the parent-directory identity observed before opening during explicit stale-marker cleanup; compare it with the opened handle identity before reading or deleting anything.
+- [x] Centralize the open-and-verify operation in `openVerifiedHostArgumentTransactionWALWriterLeaseDirectory`, closing the handle and returning joined errors on identity mismatch.
+- [x] Add a deterministic regression that renames the originally inspected directory, creates a replacement at the same path, and verifies the helper refuses to return a handle to the replacement.
+- [x] Change the existing-marker acquisition diagnostic to open the marker through the already pinned directory capability rather than `os.ReadFile(lockPath)`.
+- [x] Bound existing-marker diagnostic reads to 4 KiB and add a regression asserting truncation, the writer-owned error sentinel, and no marker mutation.
+- [ ] Run focused WAL lease tests, full Go suite, race, vet, and native Linux/Windows/macOS CI. Latest Actions run `50885034988` targets main SHA `4d2dda602ce444546e2d2ceff09dc003e2fd37f8`; all three jobs are queued with no steps/logs, so no validation is claimed.
+- Progress: stale-directory identity replacement and unbounded marker diagnostics are addressed in code and grouped regressions. Runtime execution remains blocked by Actions runner allocation.
