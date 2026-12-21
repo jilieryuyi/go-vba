@@ -96,6 +96,35 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationParameterArrayValidation(t *testing.T) {
+	if values, err := nativeAutomationParameterArray(0, 0); err != nil || len(values) != 0 {
+		t.Fatalf("empty parameter array = %#v, %v", values, err)
+	}
+	if _, err := nativeAutomationParameterArray(0, 1); err == nil {
+		t.Fatal("nil non-empty parameter array was accepted")
+	}
+	if _, err := nativeAutomationParameterArray(1, 1); err == nil {
+		t.Fatal("misaligned parameter array was accepted")
+	}
+	if _, err := nativeAutomationParameterArray(unsafe.Alignof(nativeAutomationElemDescLayout{}), -1); err == nil {
+		t.Fatal("negative parameter count was accepted")
+	}
+	if _, err := nativeAutomationParameterArray(unsafe.Alignof(nativeAutomationElemDescLayout{}), 4097); err == nil {
+		t.Fatal("excessive parameter count was accepted")
+	}
+	values := [2]nativeAutomationElemDescLayout{
+		{Type: nativeAutomationTypeDescLayout{VARTYPE: 3}},
+		{Type: nativeAutomationTypeDescLayout{VARTYPE: 8}},
+	}
+	got, err := nativeAutomationParameterArray(uintptr(unsafe.Pointer(&values[0])), 2)
+	if err != nil {
+		t.Fatalf("valid parameter array rejected: %v", err)
+	}
+	if len(got) != 2 || got[0].Type.VARTYPE != 3 || got[1].Type.VARTYPE != 8 {
+		t.Fatalf("parameter array contents = %#v", got)
+	}
+}
+
 func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
 	if _, err := nativeAutomationReadParamDescEx(nil); err == nil {
 		t.Fatal("nil PARAMDESCEX unexpectedly accepted")
