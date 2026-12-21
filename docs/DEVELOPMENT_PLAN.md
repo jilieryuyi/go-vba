@@ -17917,3 +17917,22 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue runner-allocation investigation under issue #10; do not classify queued jobs as Go failures or passing tests.
 - [ ] Continue independent WAL hardening while Actions infrastructure remains blocked; when jobs execute, inspect logs and fix actual source/test failures without bypassing validation.
 - Progress: duplicate test-file growth corrected; main HEAD at checkpoint `3fbee0dc48cb3f9ca0bf888ae060970bb6a764ac`. Runtime validation remains blocked before runner assignment.
+
+
+## 2026-12-22 — BSD WAL writer-lease marker operations use pinned directory descriptors
+
+- [x] Split FreeBSD, OpenBSD, NetBSD, and DragonFly from the generic pathname fallback; retain the fallback for platforms without the verified BSD descriptor-relative APIs.
+- [x] Add `host_argument_transaction_registry_wal_fs_bsd.go` using `unix.Openat(O_CREAT|O_EXCL|O_NOFOLLOW)` for marker creation and `unix.Unlinkat` for marker removal relative to the retained directory descriptor.
+- [x] Preserve pre-operation directory identity checks, regular-file and inode checks, and single-link validation before removal.
+- [x] Add one grouped regression to `host_argument_platform_nonlinux_test.go` that renames the pinned directory, installs a replacement at the original pathname, and verifies both create and remove affect only the pinned original directory.
+- [x] Confirm the pinned x/sys v0.28.0 generated APIs expose `Openat`, `Unlinkat`, `O_CLOEXEC`, and `O_NOFOLLOW` on FreeBSD, OpenBSD, NetBSD, and DragonFly.
+- [ ] Run gofmt, BSD cross-compilation, and native platform tests in an assigned runner; current Actions jobs are queued without steps.
+- [ ] The BSD final `Unlinkat` is descriptor-relative but not inode-conditional after the preceding identity check. Keep the residual same-directory replacement race explicit under the trusted-directory assumption; do not claim Linux-style exclusive quarantine semantics.
+- Implementation commits: fallback build-tag split `c262a047`; BSD implementation `b3afce82`; grouped regression `d9c06905`.
+- Progress: BSD marker creation and removal no longer re-resolve the parent pathname at the operation point; runtime and CI verification remain pending.
+
+## CI checkpoint — 2026-12-22
+
+- [x] Inspect latest push runs #28423–#28425 and their job records.
+- [ ] Linux, Windows, and macOS jobs remain queued with no runner ID/steps; no test result is inferred from queue state.
+- [ ] Recheck after subsequent commits and repair actual runner-reported failures.
