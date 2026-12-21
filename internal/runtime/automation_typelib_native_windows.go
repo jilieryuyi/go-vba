@@ -739,81 +739,79 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
 			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
 		}
-		desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
-		if err := nativeAutomationValidateOptionalParameterCount(desc.OptionalParameterCount, desc.ParameterCount); err != nil {
-			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-			return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
-		}
-		entry := NativeAutomationFunctionMetadata{
-			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
-			InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
-			FunctionFlags: desc.FunctionFlags,
-			OptionalParameterCount: desc.OptionalParameterCount,
-			VTableOffset: desc.VTableOffset,
-			ReturnVARTYPE: desc.Return.Type.VARTYPE,
-		}
-		returnType, typeErr := info.resolveTypeDescLocked(desc.Return.Type)
-		if typeErr != nil {
-			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-			return nil, fmt.Errorf("FUNCDESC %d return type: %w", index, typeErr)
-		}
-		entry.ReturnType = returnType.Type
-		entry.ReturnTypeLibrary = returnType.TypeLibrary
-		params, paramsErr := nativeAutomationParameterArray(desc.Parameters, desc.ParameterCount)
-		if paramsErr != nil {
-			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-			return nil, fmt.Errorf("FUNCDESC %d parameter array: %w", index, paramsErr)
-		}
-		entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
-		for paramIndex, param := range params {
-			p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
-			parameterType, typeErr := info.resolveTypeDescLocked(param.Type)
+		entry, entryErr := func() (NativeAutomationFunctionMetadata, error) {
+			defer syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
+			if err := nativeAutomationValidateOptionalParameterCount(desc.OptionalParameterCount, desc.ParameterCount); err != nil {
+							return NativeAutomationFunctionMetadata{}, fmt.Errorf("ITypeInfo.GetFuncDesc(%d): %w", index, err)
+			}
+			entry := NativeAutomationFunctionMetadata{
+				MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
+				InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
+				FunctionFlags: desc.FunctionFlags,
+				OptionalParameterCount: desc.OptionalParameterCount,
+				VTableOffset: desc.VTableOffset,
+				ReturnVARTYPE: desc.Return.Type.VARTYPE,
+			}
+			returnType, typeErr := info.resolveTypeDescLocked(desc.Return.Type)
 			if typeErr != nil {
-				syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-				return nil, fmt.Errorf("FUNCDESC %d parameter %d type: %w", index, paramIndex, typeErr)
+							return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d return type: %w", index, typeErr)
 			}
-			p.Type = parameterType.Type
-			p.TypeLibrary = parameterType.TypeLibrary
-			defaultValue, hasDefault, defaultErr := nativeAutomationParameterDefault(
-				param.Param.Flags, unsafe.Pointer(param.Param.Extra),
-			)
-			if defaultErr != nil {
-				syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-				return nil, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, defaultErr)
+			entry.ReturnType = returnType.Type
+			entry.ReturnTypeLibrary = returnType.TypeLibrary
+			params, paramsErr := nativeAutomationParameterArray(desc.Parameters, desc.ParameterCount)
+			if paramsErr != nil {
+							return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter array: %w", index, paramsErr)
 			}
-			p.HasDefault = hasDefault
-			p.Default = defaultValue
-			entry.Parameters[paramIndex] = p
-		}
+			entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
+			for paramIndex, param := range params {
+				p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
+				parameterType, typeErr := info.resolveTypeDescLocked(param.Type)
+				if typeErr != nil {
+									return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d type: %w", index, paramIndex, typeErr)
+				}
+				p.Type = parameterType.Type
+				p.TypeLibrary = parameterType.TypeLibrary
+				defaultValue, hasDefault, defaultErr := nativeAutomationParameterDefault(
+					param.Param.Flags, unsafe.Pointer(param.Param.Extra),
+				)
+				if defaultErr != nil {
+									return NativeAutomationFunctionMetadata{}, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, defaultErr)
+				}
+				p.HasDefault = hasDefault
+				p.Default = defaultValue
+				entry.Parameters[paramIndex] = p
+			}
 
-		nameCapacity := int(desc.ParameterCount) + 1
-		namePointers := make([]uintptr, nameCapacity)
-		var namesReturned uint32
-		hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
-			uintptr(unsafe.Pointer(&namePointers[0])), uintptr(nameCapacity), uintptr(unsafe.Pointer(&namesReturned)))
-		if int32(hr) >= 0 {
-			count := int(namesReturned)
-			if count > len(namePointers) { count = len(namePointers) }
-			if count > 0 { entry.Name = nativeAutomationCopyBSTR(namePointers[0]) }
-			for i := 1; i < count && i <= len(entry.Parameters); i++ {
-				entry.Parameters[i-1].Name = nativeAutomationCopyBSTR(namePointers[i])
+			nameCapacity := int(desc.ParameterCount) + 1
+			namePointers := make([]uintptr, nameCapacity)
+			defer func() { for _, bstr := range namePointers { nativeAutomationFreeBSTR(bstr) } }()
+			var namesReturned uint32
+			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
+				uintptr(unsafe.Pointer(&namePointers[0])), uintptr(nameCapacity), uintptr(unsafe.Pointer(&namesReturned)))
+			defer func() { nativeAutomationFreeBSTR(memberName); nativeAutomationFreeBSTR(help); nativeAutomationFreeBSTR(helpFile) }()
+			if int32(hr) >= 0 {
+				count := int(namesReturned)
+				if count > len(namePointers) { count = len(namePointers) }
+				if count > 0 { entry.Name = nativeAutomationCopyBSTR(namePointers[0]) }
+				for i := 1; i < count && i <= len(entry.Parameters); i++ {
+					entry.Parameters[i-1].Name = nativeAutomationCopyBSTR(namePointers[i])
+				}
 			}
-		}
-		for _, bstr := range namePointers { nativeAutomationFreeBSTR(bstr) }
-		var memberName, help, helpFile uintptr
-		var helpContext uint32
-		hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
-			uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
-			uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
-		if int32(hr) >= 0 {
-			if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
-			entry.HelpString = nativeAutomationCopyBSTR(help)
-		}
-		if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
-		nativeAutomationFreeBSTR(memberName)
-		nativeAutomationFreeBSTR(help)
-		nativeAutomationFreeBSTR(helpFile)
-		syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			var memberName, help, helpFile uintptr
+			var helpContext uint32
+			hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
+				uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
+				uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+			if int32(hr) >= 0 {
+				if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
+				entry.HelpString = nativeAutomationCopyBSTR(help)
+			}
+			if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
+					result = append(result, entry)
+			return entry, nil
+		}()
+		if entryErr != nil { return nil, entryErr }
 		result = append(result, entry)
 	}
 	runtime.KeepAlive(info)
@@ -1127,57 +1125,56 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			syscall.SyscallN(releaseVarDesc, pointer, descPointer)
 			return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d): %w", index, err)
 		}
-		desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
-		entry := NativeAutomationVariableMetadata{
-			VARTYPE: desc.Element.Type.VARTYPE,
-			Kind: desc.VariableKind,
-			Flags: desc.Flags,
-		}
-		variableType, typeErr := info.resolveTypeDescLocked(desc.Element.Type)
-		if typeErr != nil {
-			syscall.SyscallN(releaseVarDesc, pointer, descPointer)
-			return nil, fmt.Errorf("VARDESC %d type: %w", index, typeErr)
-		}
-		entry.Type = variableType.Type
-		entry.TypeLibrary = variableType.TypeLibrary
-		if desc.VariableKind == 2 {
-			if desc.Value == 0 {
-				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
-				return nil, fmt.Errorf("VARDESC %d is constant but has nil VARIANT pointer", index)
+		entry, entryErr := func() (NativeAutomationVariableMetadata, error) {
+			defer syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+			desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
+			entry := NativeAutomationVariableMetadata{
+				VARTYPE: desc.Element.Type.VARTYPE,
+				Kind: desc.VariableKind,
+				Flags: desc.Flags,
 			}
-			raw, readErr := nativeAutomationReadVariantPointer(desc.Value)
-			if readErr != nil {
-				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
-				return nil, fmt.Errorf("VARDESC %d constant: %w", index, readErr)
+			variableType, typeErr := info.resolveTypeDescLocked(desc.Element.Type)
+			if typeErr != nil {
+							return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d type: %w", index, typeErr)
 			}
-			decoded, decodeErr := nativeAutomationVariantDefault(raw)
-			if decodeErr != nil {
-				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
-				return nil, fmt.Errorf("VARDESC %d constant: %w", index, decodeErr)
+			entry.Type = variableType.Type
+			entry.TypeLibrary = variableType.TypeLibrary
+			if desc.VariableKind == 2 {
+				if desc.Value == 0 {
+									return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d is constant but has nil VARIANT pointer", index)
+				}
+				raw, readErr := nativeAutomationReadVariantPointer(desc.Value)
+				if readErr != nil {
+									return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, readErr)
+				}
+				decoded, decodeErr := nativeAutomationVariantDefault(raw)
+				if decodeErr != nil {
+									return NativeAutomationVariableMetadata{}, fmt.Errorf("VARDESC %d constant: %w", index, decodeErr)
+				}
+				entry.HasValue = true
+				entry.Value = &decoded
 			}
-			entry.HasValue = true
-			entry.Value = &decoded
-		}
-		var names [1]uintptr
-		var namesReturned uint32
-		hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
-			uintptr(unsafe.Pointer(&names[0])), uintptr(1), uintptr(unsafe.Pointer(&namesReturned)))
-		if int32(hr) >= 0 && namesReturned > 0 { entry.Name = nativeAutomationCopyBSTR(names[0]) }
-		nativeAutomationFreeBSTR(names[0])
-		var memberName, help, helpFile uintptr
-		var helpContext uint32
-		hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
-			uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
-			uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
-		if int32(hr) >= 0 {
-			if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
-			entry.HelpString = nativeAutomationCopyBSTR(help)
-		}
-		if entry.Name == "" { entry.Name = fmt.Sprintf("variable_%d", desc.MemberID) }
-		nativeAutomationFreeBSTR(memberName)
-		nativeAutomationFreeBSTR(help)
-		nativeAutomationFreeBSTR(helpFile)
-		syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+			var names [1]uintptr
+			defer func() { nativeAutomationFreeBSTR(names[0]) }()
+			var namesReturned uint32
+			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
+				uintptr(unsafe.Pointer(&names[0])), uintptr(1), uintptr(unsafe.Pointer(&namesReturned)))
+			if int32(hr) >= 0 && namesReturned > 0 { entry.Name = nativeAutomationCopyBSTR(names[0]) }
+			var memberName, help, helpFile uintptr
+			var helpContext uint32
+			hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
+				uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
+				uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+			defer func() { nativeAutomationFreeBSTR(memberName); nativeAutomationFreeBSTR(help); nativeAutomationFreeBSTR(helpFile) }()
+			if int32(hr) >= 0 {
+				if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
+				entry.HelpString = nativeAutomationCopyBSTR(help)
+			}
+			if entry.Name == "" { entry.Name = fmt.Sprintf("variable_%d", desc.MemberID) }
+					result = append(result, entry)
+			return entry, nil
+		}()
+		if entryErr != nil { return nil, entryErr }
 		result = append(result, entry)
 	}
 	runtime.KeepAlive(info)
